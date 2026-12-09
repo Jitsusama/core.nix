@@ -92,8 +92,9 @@ it to its sshd inside about two seconds.
     the rooms beside it. The room's own bound is stated (its sshd's ten
     unauthenticated at once, and a sum of connects that ended before
     login, kept for each source) and the per-machine rates of every home
-    together stay well under it: at most 5 new connections a second at any
-    one room from all diallers together (`FAR_STARTS_A_SECOND`). No node
+    together stay well under it: about 5 new connections a second at any
+    one room from all diallers together, as the mean of what each draws
+    alone and not a most (`FAR_STARTS_A_SECOND`). No node
     speaks to another for it. A node that dials a machine other nodes dial
     too draws its wait after a drop across a window sized by how many
     nodes hold that machine, which the ways it holds count: a node of 55
@@ -111,7 +112,8 @@ it to its sshd inside about two seconds.
 Red first: N windows (4 and 20) and M links (55) dropped together for three
 minutes, then the way returns, once whole and once in three pieces; and a
 resume from suspend; and a node's start. A stand-in for ssh and for the
-provider's program writes the second it was started. Shown: starts a second
+provider's program writes the second it was started. To be shown, the
+windows' part once the join's change is in: starts a second
 at the far end never pass the budget; every watched window is back within
 10 s of the return for eight windows or fewer, and within count over rate
 plus 10 s beyond; a far end that refuses sees fewer tries each round. Waits
@@ -173,24 +175,24 @@ So: THE BUDGET AND THE JITTER LIVE IN EVERY NODE, not home's alone
 other nodes dial too draws its first wait after a drop across a window
 sized by how many nodes hold that machine (the ways it holds count them),
 so the far end's sum stays under its bound with no node speaking to
-another: at most 5 new connections a second at any one room from all of
-them together.
+another: about 5 new connections a second at any one room from all of
+them together, as a mean.
 
 ## 7. The Far End's Penalty
 
 K205V7 17557db9, RAW, 18:57Z; WCJQSG 042bdb04.
 
-RAW: from home, by the join's own words and road (gcloud's tunnel), a
+RAW: from home, by the join's own words and road (the provider's tunnel), a
 room's banner comes at 1.04 to 1.36 s and key exchange ends by 1.45 s, so
 the 5 s connect bound has about 3.5 s to spare. After about twenty connects
 to one room that ended before login, that room's sshd refused the next two:
 «Not allowed at this time» at about 1.1 s. Under the bound each refusal
 cost the whole five seconds and read as «Connection timed out during banner
-exchange». READ (9R6RA6 db2f25f8): the rooms run OpenSSH 10.6p1 at its
-defaults: a connect that ends before auth earns 1 s; a source is refused
-once its sum reaches 15 s, for up to ten minutes; the source is one IPv4
-address; a tunnelled connect shows an address of gcloud's tunnel in
-35.235.240.0/20, shared by whoever leaves the tunnel there. So fifteen dead
+exchange». READ (9R6RA6 db2f25f8): the rooms run an OpenSSH that sums a
+source's penalties, at its defaults: a connect that ends before auth earns
+1 s; a source is refused once its sum reaches 15 s, for up to ten minutes;
+the source is one IPv4 address; a tunnelled connect shows an address in the
+tunnel's range, shared by whoever leaves the tunnel there. So fifteen dead
 dials from ANY program at home can shut one room to his window for minutes.
 READ in sshd's source (3FF1KI d8c58508: sshd.c, srclimit.c, servconf.c): a
 REFUSED try adds nothing (the listener drops it before any child is made);
@@ -220,19 +222,63 @@ Rule 12, beside the ten-unauthenticated bound:
 3. A PROGRAM THAT ONLY MEASURES OR PROVES FINISHES ITS LOGIN, so it leaves
    no penalty behind for his window (the measure above earned one).
 4. THE FAR END'S OWN CURE (WCJQSG 35b3c1b3, ruled): the room's sshd exempts
-   the tunnel's range, `PerSourcePenaltyExemptList 35.235.240.0/20`,
-   9R6RA6's, on the next image. It is the far end's half and no reason to
-   dial harder: rooms on images 25 to 29 keep the default until their seats
-   are carried, so rules 12.1 to 12.3 stand in the code whatever the image
-   does.
+   the tunnel's range, `PerSourcePenaltyExemptList` with the range the
+   room's image holds, 9R6RA6's, on the next image. It is the far end's
+   half and no reason to dial harder: rooms on images older than the one
+   that holds the exemption keep the default until their seats are carried,
+   so rules 12.1 to 12.3 stand in the code whatever the image does.
 5. THE NUMBERS, from the read: per room, from all of home together, at most
    7 dials ending before login in any 15 s (half the threshold):
    `UNHEARD_MOST` in any `UNHEARD_WITHIN`. The node counts a dial from its
    start until its link says hello, and a window's turn as one that died,
-   since it can't see a window's dial end: of eight or more windows on one
-   room the eighth waits out fifteen seconds from the first, until a join
-   that held says so and is uncounted.
+   since it can't see a window's dial end. Turns asked fill five of the
+   seven and no more (`ASKED_MOST`, §8): of six or more windows on one
+   room the sixth waits out fifteen seconds from the first. A join that
+   held saying so, to be uncounted, comes with the join's change: nothing
+   lets one say it yet.
 
 Red cases: twenty joins and a link to one room, all dying before login,
 make no more than 7 connects there in any 15 s; a try that died short of a
 held join never puts the wait back to its least.
+
+## 8. What Asks at the Socket May Cost
+
+Any process that reaches a node's socket may ask `DialTurn`, and head 2
+gave each ask a start of its own under whatever name it said: two asks a
+second, by made-up names or real ones, kept every dial of the node's own
+from starting for as long as they came; seven naming one room held that
+room's own link off; each name was kept ten minutes; each ask spent one
+of a way's three hurries (VTE40Q, HBZALA and KP0L6A, read on 9 December
+at ec54b126). Nothing on main asked it then. The cure, each with its red
+case, and none of it by knowing who asks:
+
+1. EVERY OTHER START IS THE NODE'S. Where a dial of the node's own waits
+   on the pace, the start before each turn asked is kept for it
+   (`Paced::keeps_a_start`), so a loop halves the node's pace and never
+   stops it. A dial that starts to wait behind turns given already waits
+   them out, 30 s at the most (`COUNTED_AHEAD_MOST`).
+2. ASKS FILL FIVE OF A ROOM'S SEVEN (`ASKED_MOST`). The last two are the
+   link's own; an ask past five is told `NotYet`, or held until the
+   oldest clears. It costs an honest burst: the sixth and seventh window
+   on one room inside fifteen seconds wait where they went before.
+3. A NAME THE NODE KEEPS NO WAY TO is counted with every other such as
+   one machine (`NO_WAY`) and watched nowhere, so the budget keeps no
+   name but those of the node's own ways, however long and however many
+   are asked.
+4. ONE HURRY IN TEN MINUTES FOR A MACHINE. The first ask at a machine in
+   `WATCHED_FOR` has its waiting way dialled early; one after it in that
+   time keeps the machine watched and hurries nothing.
+5. THE LOG SAYS IT. A way that waited while ten starts or more went to
+   turns asked (`ASKED_SAID_FROM`) says so as it is dialled, once in ten
+   minutes for the node, so a stuck asker shows.
+6. `NotYet` is documented as both: the link down, or the count spent.
+7. A DIAL THAT HAS SAID NOTHING GIVES ITS TURN ON AFTER 3 S
+   (`SILENT_WITHIN`), where it held it 30 s. The dial itself goes on
+   waiting for its hello as it did; it only stops being one of the four.
+   RAW (K205V7 7b875f91): on 9 December a home's path moved, 56 links
+   failed, 29 were up again inside 39 s of the first to fail, and 27 hung
+   four minutes each. Held 30 s each, those 27 would have kept the 29
+   waiting minutes behind them. The number: a living dial at home said
+   hello 1.5 s after it started, and a connect is given 5 s; 3 s is twice
+   the first and under the second. Its cost: where every dial is slow to
+   say hello, six fly at a time and not four (two a second by 3 s).

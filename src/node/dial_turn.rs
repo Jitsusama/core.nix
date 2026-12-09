@@ -8,6 +8,7 @@
 use std::time::Duration;
 
 use super::Shared;
+use crate::link::budget::NO_WAY;
 use crate::store::Store;
 use crate::wire::DialTurn;
 
@@ -21,18 +22,32 @@ impl<S: Store> Shared<S> {
     /// and no longer than [`HELD_MOST`] while this node keeps a way
     /// to it and no link here carries it, or while as many dials of
     /// it as may ended before their login
-    /// ([`crate::link::budget::UNHEARD_MOST`]). Asking marks the
+    /// ([`crate::link::budget::UNHEARD_MOST`]) or as many turns
+    /// were asked there as asks may fill
+    /// ([`crate::link::budget::ASKED_MOST`]). Asking marks the
     /// machine as one a window watches
-    /// ([`crate::link::budget::Budget::watch`]).
+    /// ([`crate::link::budget::Budget::watch`]). A machine this node
+    /// keeps no way to is watched nowhere and counted with every
+    /// other such under one name that is no machine's
+    /// ([`NO_WAY`]), so no name is kept but those of the node's own
+    /// ways, whatever is asked and however long its name: until
+    /// the change after head 2 of 9 December 2026 every name asked
+    /// was kept ten minutes, each with a pace and a count of its
+    /// own.
     pub(super) async fn dial_turn(&self, machine: &str, within: u32) -> DialTurn {
         let budget = self.bringing.budget();
-        budget.watch(machine);
+        let kept = self.bringing.reaches(machine);
+        let machine = if kept {
+            budget.watch(machine);
+            machine
+        } else {
+            NO_WAY
+        };
         let mut stood = budget.stood();
         let held = Duration::from_secs(within.into()).min(HELD_MOST);
         let until = tokio::time::Instant::now() + held;
         loop {
-            let down =
-                self.bringing.reaches(machine) && !self.store.claimed_here().contains(machine);
+            let down = kept && !self.store.claimed_here().contains(machine);
             let spent = budget.spent(machine);
             if !down && spent.is_none() {
                 let millis = budget.counted(machine).as_millis();

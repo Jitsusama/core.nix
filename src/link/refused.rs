@@ -235,12 +235,27 @@ impl Drop for Carrying {
     }
 }
 
-/// How long a way holds its turn at the most: what an end that
+/// How long a way's dial is watched for its link's hello, which
+/// uncounts it as one that ended before its login: what an end that
 /// answers at once has to say hello ([`super::dial::HELLO_WITHIN`]).
-/// Under those 69 starts a way took 24 to 30 seconds to its link's
-/// first line, so a start among four ends well inside it, and a way
-/// that hangs holds one turn this long and no longer.
+/// Until the change after head 2 of 9 December 2026 a way held its
+/// turn that long too.
 pub const BROUGHT_UP_WITHIN: Duration = super::dial::HELLO_WITHIN;
+
+/// How long a dial that has said nothing holds its turn at the
+/// most: its link then goes on waiting for its hello as it did, and
+/// is one of the four in flight no longer. A dial that reaches its
+/// far end says hello in a second or two (a link at home came up
+/// 1.5 seconds after its dial on 9 December 2026), and one that
+/// rides a path that is gone says nothing for minutes: that day 27
+/// of a home's 56 links hung four minutes each on an SSH master
+/// whose path had moved, and held thirty seconds each they would
+/// have kept the 29 that answered waiting behind them. Three
+/// seconds is twice what a living dial takes and under the five a
+/// connect is given. It costs the four their hold over slow
+/// starts: where every dial is slow, six fly at a time and not
+/// four, two a second by three seconds.
+pub const SILENT_WITHIN: Duration = Duration::from_secs(3);
 
 /// How often the log says at the most that a way waits its turn: ways
 /// no link reaches are dialled again every minute, and each may wait.
@@ -251,8 +266,9 @@ pub const WAIT_SAID_EVERY: Duration = Duration::from_secs(600);
 /// budget of dials ([`Budget`]), which holds how many are in flight
 /// and how far apart they start. A way gives its turn back once its
 /// dial is up or over: its link said hello or ended, or
-/// [`BROUGHT_UP_WITHIN`] passed, whichever is first, so a turn is
-/// held for a dial's start and never for a link's life. Until the
+/// [`SILENT_WITHIN`] passed with nothing said, whichever is first,
+/// so a turn is held for a dial's start and never for a link's
+/// life, nor for a dial that hangs. Until the
 /// change after 9 December 2026 only a provider's programs took one,
 /// four at a time and as close together as they came, and a way over
 /// SSH took none: a room that started dialled every room beside it
@@ -266,10 +282,15 @@ pub struct Bringing(Arc<Turns>);
 struct Turns {
     /// What the turns are taken from.
     budget: Budget,
+    /// How long a dial that has said nothing holds its turn.
+    silent: Duration,
     /// How many ways wait for one.
     waiting: AtomicUsize,
     /// When the log last said a way waits.
     said: Mutex<Option<tokio::time::Instant>>,
+    /// When the log last said a way waited behind turns asked at
+    /// the node's socket.
+    said_asked: Mutex<Option<tokio::time::Instant>>,
     /// Each machine a way reaches, by the name the
     /// way keeps or the store keeps for it, and when its first turn
     /// since the node started was over: none while it waits for that
@@ -280,7 +301,7 @@ struct Turns {
 
 impl Default for Bringing {
     fn default() -> Self {
-        Self::of(Budget::default())
+        Self::of(Budget::default(), SILENT_WITHIN)
     }
 }
 
@@ -316,12 +337,15 @@ impl Drop for Waiting<'_> {
 }
 
 impl Bringing {
-    /// Turns taken from `budget`.
-    fn of(budget: Budget) -> Self {
+    /// Turns taken from `budget`, a dial that has said nothing
+    /// holding its for `silent`.
+    fn of(budget: Budget, silent: Duration) -> Self {
         Self(Arc::new(Turns {
             budget,
+            silent,
             waiting: AtomicUsize::new(0),
             said: Mutex::new(None),
+            said_asked: Mutex::new(None),
             first: Mutex::default(),
         }))
     }
@@ -330,7 +354,22 @@ impl Bringing {
     /// to say it ([`Budget::drawing`]).
     #[cfg(test)]
     pub(crate) fn drawing(part: impl Fn() -> f64 + Send + Sync + 'static) -> Self {
-        Self::of(Budget::drawing(part))
+        Self::of(Budget::drawing(part), SILENT_WITHIN)
+    }
+
+    /// As [`Self::default`], a dial that has said nothing holding
+    /// its turn for `silent`: for a test whose far ends are programs
+    /// that take time of their own to start.
+    #[cfg(test)]
+    pub(crate) fn silent_for(silent: Duration) -> Self {
+        Self::of(Budget::default(), silent)
+    }
+
+    /// How long a dial that has said nothing holds its turn
+    /// ([`SILENT_WITHIN`]).
+    #[must_use]
+    pub fn silent(&self) -> Duration {
+        self.0.silent
     }
 
     /// The node's budget of dials, which the turns are taken from.
@@ -346,18 +385,22 @@ impl Bringing {
     /// [`WAIT_SAID_EVERY`], so ways that are dialled again and again
     /// say it no oftener; a way that waits only for the pace between
     /// two starts says nothing. A wait let go, as its link is, takes
-    /// no turn.
+    /// no turn. A way that waited while
+    /// [`super::budget::ASKED_SAID_FROM`] starts or more went to
+    /// turns asked at the node's socket says so as it is dialled,
+    /// no more than once every [`WAIT_SAID_EVERY`] for the node, so
+    /// what asks there without end shows in the log.
     pub async fn turn(&self, machine: &str, described: &str) -> Flight {
         let mut waiting = None;
         let held = || {
             let first = self.0.waiting.fetch_add(1, Ordering::Relaxed) == 0;
-            if first && self.says_now() {
+            if first && Self::says_now(&self.0.said) {
                 said!(
                     "{described} waits its turn to be dialled: {IN_FLIGHT} dials are in \
                      flight at a time, each giving its turn on as its link says hello or \
                      ends, or {} seconds on; said once while any way waits, and no more \
                      than once every {} seconds",
-                    BROUGHT_UP_WITHIN.as_secs(),
+                    self.0.silent.as_secs(),
                     WAIT_SAID_EVERY.as_secs()
                 );
             }
@@ -365,6 +408,18 @@ impl Bringing {
         };
         let flight = self.0.budget.turn(machine, held).await;
         drop(waiting);
+        if let Some((waited, asked)) = flight.asked()
+            && Self::says_now(&self.0.said_asked)
+        {
+            said!(
+                "{described} waited {} seconds for its turn to be dialled while {asked} \
+                 starts went to turns asked at this node's socket, as a window's join asks \
+                 one: where a dial of the node's own waits, every other start is kept for \
+                 it; said no more than once every {} seconds",
+                waited.as_secs(),
+                WAIT_SAID_EVERY.as_secs()
+            );
+        }
         flight
     }
 
@@ -413,8 +468,8 @@ impl Bringing {
 
     /// Whether the log may say now that a way waits: where it hasn't
     /// within [`WAIT_SAID_EVERY`], which this marks it as saying.
-    fn says_now(&self) -> bool {
-        let mut said = self.0.said.lock().unwrap_or_else(PoisonError::into_inner);
+    fn says_now(said: &Mutex<Option<tokio::time::Instant>>) -> bool {
+        let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
         let now = tokio::time::Instant::now();
         if said.is_some_and(|said| now.duration_since(said) < WAIT_SAID_EVERY) {
             return false;
