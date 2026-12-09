@@ -241,6 +241,8 @@ Scope {
             source.thingsChanged.connect(count);
             source.answered.connect(count);
             source.changed.connect(count);
+            // After the count, so a making it leaves due finds the place changed.
+            source.answered.connect(() => root.spotsOwedBy(name));
             made.push(source);
         }
         sources = made;
@@ -1011,7 +1013,11 @@ Scope {
             // Freshening, its figures, as they were when it was last made
             // whole: a source that says neither keeps them, since any
             // change makes it whole as it closes.
-            const same = before !== undefined && (freshening
+            // One its source had said nothing of is never the same once
+            // it can be made, whatever its stamp, or it would stay owed
+            // and be made again at each answer (spotsOwedBy).
+            const late = before?.unsaid === true && root.resolved(id) !== null;
+            const same = before !== undefined && !late && (freshening
                 ? (shape === null || before.shape === shape)
                     && (shape === null && !own || before.figures === stamp)
                 : shape === null ? before.stamp === stamp : before.shape === shape);
@@ -1027,7 +1033,7 @@ Scope {
             // read again; a closing keeps each thing whose stamp holds.
             const whole = freshening || before === undefined || !own;
             kept[where] = same ? before : Object.assign({ stamp: stamp, shape: shape,
-                figures: whole ? stamp : before.figures },
+                figures: whole ? stamp : before.figures, from: name, id: id },
                 make(whole ? undefined : before, source));
             (same ? said.kept : said.made).push(where);
             return kept[where];
@@ -1045,7 +1051,7 @@ Scope {
         for (const id of Words.home.filter(one => !root.placeNamed(one)))
             out = out.concat(piece(`home/${id}`, id, () => {
                 const place = root.resolved(id);
-                return { answers: true,
+                return { answers: true, unsaid: !place,
                     spots: place && place.answered ? root.answerSpots(place, [place]) : [] };
             }).spots);
         spotsKept = kept;
@@ -1070,6 +1076,53 @@ Scope {
     // Whether a search read the spots before a making ended, so it's said
     // again in place once it does (spotsListedAgain).
     property bool spotsSearchedEarly: false
+    // The sources that answered while a making was under way, which may
+    // have passed their places already: weighed again as it ends
+    // (spotsOwedBy).
+    property var spotsOwedWhile: []
+
+    // A place its source had said nothing of when the spots were last made
+    // has no parts among them, as Power's has none before the machine
+    // daemon first answers, and a making came only with a closing: once
+    // its source answered, in an opening or after the closing's making,
+    // its parts stayed unfound from the root until the launcher next
+    // closed. Battery's Health was unfound on the net in 8 of its 92
+    // goes-places runs from 6 to 9 Dec 2026, and in a lab run that held
+    // the machine daemon still through a shell's start (9 Dec). So a source
+    // answering with such a place, one it can now make, leaves the spots
+    // due: made after this opening's frames with the search said again, or
+    // while closed as a closing's are. Only such a place does, so a source
+    // that answers each second makes nothing more under his keys.
+    function spotsOwedBy(name) {
+        if (!spotsMade || spotsDue)
+            return;
+        if (spotsSlicing || spotsClosedSlicing) {
+            if (!spotsOwedWhile.includes(name))
+                spotsOwedWhile = spotsOwedWhile.concat([name]);
+            return;
+        }
+        const owed = Object.values(spotsKept).some(one => one.unsaid === true
+            && one.from === name && resolved(one.id) !== null);
+        if (!owed)
+            return;
+        Report.say(`spots owed by ${name}`);
+        spotsDue = true;
+        if (open || opening) {
+            spotsSearchedEarly = true;
+            spotsBegin();
+        } else {
+            spotsLater.restart();
+        }
+    }
+
+    // Weighs again each source that answered while the making just ended
+    // was under way.
+    function spotsOwedSince() {
+        const names = spotsOwedWhile;
+        spotsOwedWhile = [];
+        for (const name of names)
+            spotsOwedBy(name);
+    }
     // Every making held where it stands, by a test (holdSpots), so an
     // opening comes before a closing's making and a search before it ends.
     property bool spotsHeld: false
@@ -1150,6 +1203,7 @@ Scope {
         Report.say(`spots made after frames in ${spotsSlices} slices`);
         // In a frame of its own, since this one spent the budget making.
         afterFrame(spotsListedAgain);
+        spotsOwedSince();
     }
 
     // A search made while the spots were being made found only those made
@@ -1185,7 +1239,7 @@ Scope {
         }
         const answers = !!row && row.answered === true;
         return { answers: answers, spots: answers ? answerSpots(row, [shown, row]) : spots,
-            things: answers ? null : things };
+            things: answers ? null : things, unsaid: !row };
     }
 
     // What's asked whole at the top, by any thing's words: a part named
@@ -15742,6 +15796,7 @@ Scope {
             textsAfterSpots = false;
             textsMadeClosed();
         }
+        spotsOwedSince();
     }
 
     // A frame's time between slices, as the texts' turns are (readying).

@@ -449,9 +449,21 @@ def test_a_closing_makes_again_only_the_details_whose_source_changed(
     machine.succeed("rmmod test_power")
     machine.wait_until_fails(battery)
     assert "energy/power" in closing()["made"], said[-1]
+    # One coming back is something Power couldn't say at the last making,
+    # so its details are owed as Power says it and made then, ahead of the
+    # closing, which keeps them: made by either, whichever came first.
+    since = desktop.mark()
     machine.succeed("modprobe test_power")
     machine.wait_until_succeeds(battery)
-    assert "energy/power" in closing()["made"], said[-1]
+    closing()
+
+    def made_again(rest: str) -> bool:
+        whole = "made while closed "
+        return rest == "owed by power" or (
+            rest.startswith(whole) and "energy/power" in json.loads(rest[len(whole) :])["made"]
+        )
+
+    desktop.reported("spots ", made_again, since)
 
 
 def test_an_opening_is_traced_and_sent_to_the_collector_as_it_closes(desktop: Desktop) -> None:
