@@ -73,7 +73,7 @@ impl<S: Store> Shared<S> {
     /// for one that dropped lately, so what names a machine at rest
     /// is judged as of a machine in reach.
     pub(super) async fn dialled(&self, machine: &str, why: &str) {
-        if !self.at_rest.dial(machine, why) {
+        if !self.at_rest.waits_on(machine, why) {
             return;
         }
         let linked = || {
@@ -94,7 +94,7 @@ impl<S: Store> Shared<S> {
     /// waited for. The dial comes first: a machine at rest whose link
     /// also ended lately was waited for with nothing dialling it.
     pub(super) fn start_awaits(&self, machine: &str, since: i64) -> Option<&'static str> {
-        if self.at_rest.dial(machine, "a start names it") {
+        if self.at_rest.waits_on(machine, "a start names it") {
             Some("which was let rest")
         } else if self.store.endings(machine, since) > 0 {
             Some("which dropped lately")

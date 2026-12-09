@@ -5,4 +5,5 @@ hold, a file for each thing a rest must keep to, so the file that
 keeps the rests stays short.
 
 `asked.rs` holds what is asked of a machine's link: a rest asked
-meanwhile is taken by no way, and is taken once the ask ends.
+meanwhile is taken by no way, and is taken once the ask ends; and
+an ask put to the link through the node's asks holds it off so.

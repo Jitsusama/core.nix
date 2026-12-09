@@ -3328,10 +3328,15 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
 /// ([`link::at_rest::AtRest`]), the link is dropped, and dialled
 /// again only once something has it dialled: the first way to drop
 /// it marks the machine out of reach, with no ending counted, so a
-/// rest reads as no drop, and says so in one line. A way that keeps
-/// no machine's name never rests. The link stands until a way has
-/// taken the rest, so one taken back as something is asked of the
-/// machine ([`link::at_rest::AtRest::taken`]) drops nothing. And a
+/// rest reads as no drop, and says so in one line; each other way
+/// marks as it drops too, since the claim may be free only then, and
+/// a rest that can't be marked is taken back ([`rest_marked`]). A way
+/// that keeps no machine's name never rests. The link stands until a
+/// way has taken the rest, so one taken back as something is asked of
+/// the machine ([`link::at_rest::AtRest::taken`]) drops nothing: the
+/// rest is taken and the link dropped with no wait between, on the
+/// one thread a node's links run on, so nothing is asked between the
+/// two. And a
 /// rest goes with the way that waits on it ([`Forgets`]).
 async fn keep_linked(
     dial: Arc<impl Dial>,
@@ -3353,9 +3358,14 @@ async fn keep_linked(
             kept.clone(),
         ));
         let (machine, rest, at) = loop {
+            // The rest is heard first: a way that gave way to
+            // another's link is let go as that way drops its link
+            // for the rest, and looked at first it dialled, to be
+            // dropped a moment on.
             let machine = tokio::select! {
-                linked = &mut up => return linked,
+                biased;
                 machine = at_rest.down(|| dial.machine()) => machine,
+                linked = &mut up => return linked,
             };
             let at = jiff::Timestamp::now();
             let rest = at_rest.taken(&machine, at.as_second());
@@ -3366,13 +3376,22 @@ async fn keep_linked(
             }
         };
         drop(up);
+        // Each way marks as it drops what it kept: two ways to one
+        // machine are one link, and the claim is free only once the
+        // way that carried it has dropped, which may be after the way
+        // that took the rest tried.
+        let marked = rest_marked(&store, &machine, at.as_millisecond());
         if let Some(rest) = rest {
-            let marked = rest_marked(&store, &machine, at.as_millisecond());
             said!(
                 "{machine}'s link is let rest: {}; {marked}, and it is dialled again before \
                  anything is asked of it",
                 rest.why
             );
+        }
+        // One that can't be marked would read ready with no link for
+        // as long as it rested, so its rest is taken back, said.
+        if marked == UNMARKED {
+            at_rest.dial(&machine, "it could not be marked out of reach");
         }
         tokio::select! {
             () = at_rest.up(&machine) => {}
@@ -3388,6 +3407,11 @@ async fn keep_linked(
 /// by what keeps it while its way waits here, and its rest, left
 /// standing, was said dialled again of a room that was gone, and
 /// dropped the first link of a room made again under its name.
+///
+/// Where two ways reach one machine, the one kept no longer forgets
+/// the rest the other waits on, and the other dials at once with no
+/// line of the dial: the machine is linked again early, which costs a
+/// link, and no rest stands that a way gone might have held alone.
 struct Forgets<D: Dial>(link::at_rest::AtRest, Arc<D>);
 
 impl<D: Dial> Drop for Forgets<D> {
@@ -3402,20 +3426,34 @@ impl<D: Dial> Drop for Forgets<D> {
 /// link this node kept with it is let rest, and says which it did:
 /// with no ending counted ([`Store::mark_ended`]), since a rest is no
 /// drop, and only where no other link holds the machine's claim,
-/// whose link it is to mark.
+/// whose link it is to mark; [`UNMARKED`] where the claim can't be
+/// asked for, or the machine's record can't be written, each said.
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
             store::out_of_reach(store, machine, at, Some(at));
-            "it reads out of reach, with no ending counted"
+            // A record that couldn't be written is said there and
+            // reads ready still, which is all a reader goes by
+            // (council 000023: F1, F8, F14, F18).
+            let ready = (store.machines().iter())
+                .any(|one| one.name == machine && one.state == Readiness::Ready);
+            if ready {
+                UNMARKED
+            } else {
+                "it reads out of reach, with no ending counted"
+            }
         }
         Ok(None) => "another link holds it still",
         Err(error) => {
             said!("couldn't claim {machine} to mark it out of reach: {error}");
-            "it was not marked out of reach"
+            UNMARKED
         }
     }
 }
+
+/// What [`rest_marked`] says of a machine whose claim can't be asked
+/// for, or whose record can't be written, so nothing marked it.
+const UNMARKED: &str = "it was not marked out of reach";
 
 /// Keeps a link up as [`keep_linked`] says, but for a rest.
 async fn keep_up(
@@ -12805,8 +12843,11 @@ impl<S: Store> Shared<S> {
             }),
             // Held off on purpose, for minutes, nothing is wrong either:
             // it is said as one stopped is, in the words it refused by.
-            Readiness::Stopped | Readiness::Unreachable => match self.held_off(&machine.name) {
-                Some((why, _)) => {
+            // Nor is it where this node let its link rest: said so on
+            // the node's own word, as its machines list says it.
+            Readiness::Stopped | Readiness::Unreachable => match self.held_or_rested(&machine.name)
+            {
+                Some(why) => {
                     serde_json::json!({"name": machine.name, "state": "stopped", "why": why})
                 }
                 None => serde_json::json!({
@@ -12821,6 +12862,17 @@ impl<S: Store> Shared<S> {
                 }),
             },
         }
+    }
+
+    /// Why `machine`, out of reach, is no lost machine: the words it
+    /// holds this one off by ([`Self::held_off`]), or else this
+    /// node's own word that it let its link rest ([`Self::as_at_rest`]).
+    fn held_or_rested(&self, machine: &str) -> Option<String> {
+        let held = self.held_off(machine).map(|(why, _)| why);
+        held.or_else(|| {
+            let rest = self.at_rest.of_machine(machine)?;
+            Some(format!("{}; {}", rest.why, link::at_rest::SAID))
+        })
     }
 
     /// The words `machine` holds this one off by, where it does now,
@@ -25988,8 +26040,9 @@ impl<S: Store> Shared<S> {
         // One whose link this node let rest is answered as one that
         // dropped lately is: nothing is dialled here, and the start
         // that follows dials it and waits for it.
+        let rested = |name: &str| self.at_rest.awaited(name);
         let awaited = redial_awaited(work, &self.machine, &others, |name| {
-            self.store.endings(name, since) > 0 || self.at_rest.of_machine(name).is_some()
+            self.store.endings(name, since) > 0 || rested(name)
         });
         let answered = awaiting_redial(placement.clone(), awaited);
         // The placement kept in the log is what the work missed; the
@@ -25997,7 +26050,7 @@ impl<S: Store> Shared<S> {
         if answered != placement
             && let Some(awaited) = awaited
         {
-            let lately = if self.at_rest.rests(awaited) {
+            let lately = if rested(awaited) {
                 "was let rest"
             } else {
                 "dropped lately"
@@ -28170,6 +28223,12 @@ mod tests {
     // And what keeps a rest honest: it goes with its way, none is
     // taken under an ask, and a start dials one though it dropped.
     mod rest_kept;
+    // And what marks one out of reach, over two ways or unclaimed.
+    mod rest_marks;
+    // And what it says of one to readers that would read it lost.
+    mod rest_said;
+    // And a link that stands under a rest taken back.
+    mod rest_stands;
     // And a way in whose machine says this one's login ran out.
     mod ran_out;
     // And what dials such a way sooner, and how often.

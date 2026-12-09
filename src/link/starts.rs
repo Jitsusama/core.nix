@@ -464,7 +464,7 @@ impl Asks {
     /// then is asked as any machine no link reaches.
     async fn dialled_first(&self, machine: &str) {
         let at_rest = self.at_rest();
-        if !at_rest.dial(machine, "something is asked of it") {
+        if !at_rest.waits_on(machine, "something is asked of it") {
             return;
         }
         let until = tokio::time::Instant::now() + DIALLED_WITHIN;

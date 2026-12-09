@@ -51,6 +51,14 @@ impl Pace {
     };
 }
 
+/// For how long a machine dialled again out of its rest is still
+/// awaited by whatever names it ([`AtRest::waits_on`]): as long as an
+/// ask waits for its link and a turn of its way's besides. Only the
+/// first to name it took it out of its rest; a start, a run or an
+/// ask that named it seconds later read a machine plainly out of
+/// reach, and was refused where the first one waited.
+pub const DIALLED_FOR: Duration = Duration::from_secs(60);
+
 /// The machines at rest, and those whose rest is asked.
 #[derive(Debug, Clone, Default)]
 pub struct AtRest(Arc<Kept>);
@@ -72,6 +80,9 @@ struct Of {
     /// How many asks are put to each machine's link now and not yet
     /// answered ([`AtRest::asked_of`]).
     asking: BTreeMap<String, usize>,
+    /// Each machine dialled again out of its rest, with until when
+    /// it is awaited still ([`DIALLED_FOR`]).
+    dialled: BTreeMap<String, tokio::time::Instant>,
 }
 
 /// An ask put to a machine's link, for as long as this is kept: no
@@ -157,15 +168,52 @@ impl AtRest {
     }
 
     /// Has `machine` dialled again, saying `why` in the one line the
-    /// log holds of it: whether it was at rest, so whoever needs its
-    /// link waits for it. A rest asked that no way took yet is taken
-    /// back unsaid: nothing was dropped for it.
+    /// log holds of it: whether it was at rest. A rest asked that no
+    /// way took yet is taken back unsaid: nothing was dropped for it.
     pub fn dial(&self, machine: &str, why: &str) -> bool {
-        let rested = self.forget(machine);
+        // The rest goes and the dial is noted under one guard: what
+        // named the machine between the two would read it neither at
+        // rest nor dialled, and not wait (council 000023: F3, F15,
+        // F21).
+        let mut of = self.of();
+        let asked = of.asked.remove(machine).is_some();
+        let rested = of.resting.remove(machine).is_some();
+        if rested {
+            let until = tokio::time::Instant::now() + DIALLED_FOR;
+            of.dialled.insert(machine.to_owned(), until);
+        }
+        drop(of);
+        if asked || rested {
+            self.0.moved.notify_waiters();
+        }
         if rested {
             said!("{machine}'s link, let rest, is dialled again: {why}");
         }
         rested
+    }
+
+    /// Has `machine` dialled again as [`Self::dial`] does, for one
+    /// that needs its link: whether it waits for the link, as the
+    /// first to name a machine at rest does and each that names it
+    /// within [`DIALLED_FOR`] of that dial.
+    pub fn waits_on(&self, machine: &str, why: &str) -> bool {
+        self.dial(machine, why) || self.dialled(machine)
+    }
+
+    /// Whether `machine` was dialled out of its rest within
+    /// [`DIALLED_FOR`], its link perhaps not in yet.
+    fn dialled(&self, machine: &str) -> bool {
+        let now = tokio::time::Instant::now();
+        let mut of = self.of();
+        of.dialled.retain(|_, until| now < *until);
+        of.dialled.contains_key(machine)
+    }
+
+    /// Whether whatever names `machine` waits for its link: it is at
+    /// rest, and is dialled as it is named, or was dialled out of
+    /// its rest within [`DIALLED_FOR`].
+    pub fn awaited(&self, machine: &str) -> bool {
+        self.rests(machine) || self.dialled(machine)
     }
 
     /// Forgets `machine`'s rest, and one asked of it, saying nothing:

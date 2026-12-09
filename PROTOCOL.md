@@ -9704,7 +9704,12 @@ why. Every judge of the node reads such a machine as any out of reach,
 so a rest is never evidence of anything. Only `Machines` answers it as
 `stopped`, since its link was dropped, by words that end `its link is
 let rest`: `mycelium machines` reads that as `rested`, and a balance
-counts the machine as one that runs still. The node names it in no
+counts the machine as one that runs still. The node's health says it a
+`stopped` source by the same words, where one out of reach is
+`refused`. Where more than one way reaches the machine, each marks it
+as it drops, since the way that carried its link may drop last; and a
+rest whose machine can't be marked is taken back, its way dialling
+again, said in one line. The node names it in no
 `stands` it says, and keeps what a room tells of a session on it, as
 of a machine it links no longer. A machine at rest is dialled again,
 one line in the log saying why: before anything is asked of it over
@@ -9715,16 +9720,23 @@ where the node holds a session there, a start, a run or a carry of its
 own names it, a room beside tells of a session on it, no room whose
 own link is kept names it in `stands`, it has rested an hour, or fewer
 than three rooms stand linked as ground, the one that rested longest
-first. So a session a machine at rest gains by a road that is not the
+first. For a minute after it is dialled so, each start, run, carry or
+ask that names it waits for its link as the first did, and the log's
+one line is not said again. So a session a machine at rest gains by a
+road that is not the
 node's, as a carry between two rooms brings one, is heard within a
 minute of a room beside telling of it, and a run there, which no room
 tells of another, within the hour. A row on its way to a rest that
 comes to be kept is said in the log with what keeps it. No rest is
-taken while anything asked of the machine over its link is unanswered:
-the rest is taken back, the link stands, and the log says so in one
-line. A rest goes with the way that waited on it, so a machine the
-node made and let go while it rested rests no more, and one made again
-under its name is linked as any. A start that waits for a machine at
+taken while an ask that names the machine and waits for its answer
+over its link is unanswered: the rest is taken back, the link stands,
+and the log says so in one line. What a round asks for the word alone
+of how a take went, a strand asked of a quest's keeper and what a lend
+streams once it is answered hold no rest off. A rest goes with the way
+that waited on it, so a machine the node made and let go while it
+rested rests no more, and one made again under its name is linked as
+any; where two ways reach one machine and one is kept no longer, the
+other dials at once. A start that waits for a machine at
 rest says in the log that its link was let rest, where it says of any
 other that it dropped lately. Nothing of a
 rest is kept across a start of the node, which dials every way it is
