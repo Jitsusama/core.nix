@@ -210,6 +210,45 @@ fn an_owner_read_through_gh_is_asked_with_gh_s_sign_in_and_never_the_broker() {
 }
 
 #[test]
+fn owners_named_with_commas_go_to_gh_and_every_other_to_the_broker_each_failure_said() {
+    let machine = Machine::new();
+    machine.broker_refuses();
+    let gh = machine.gh_signed_out();
+    let wanted = format!(
+        "{TERN}\n{}",
+        r#"{"unit": "changes/github.com/other/fern", "fields": {}}"#
+    );
+    let ran = run(
+        machine
+            .command()
+            .env("CHANGES_GITHUB_THROUGH_GH", "someone,JSama")
+            .env("CHANGES_GITHUB_GH", &gh),
+        &wanted,
+    );
+    assert_eq!(ran.code, Some(69), "{}", ran.errors);
+    let refused: Vec<String> = refusals(&ran).into_iter().map(|(unit, _)| unit).collect();
+    assert_eq!(
+        refused,
+        [
+            "changes/github.com/other/fern",
+            "changes/github.com/jsama/tern"
+        ]
+    );
+    assert!(machine.at("gh.asked").exists(), "gh wasn't asked");
+    // Each asker's failure is said, so one mended never hides the other.
+    for said in [
+        "the GitHub broker gave no token",
+        "gh has no sign-in for github.com",
+    ] {
+        assert!(
+            ran.errors.contains(said),
+            "{said:?} wasn't said: {}",
+            ran.errors
+        );
+    }
+}
+
+#[test]
 fn no_state_folder_or_runtime_folder_ends_it_as_misconfigured() {
     let machine = Machine::new();
     for unset in ["STATE_DIRECTORY", "XDG_RUNTIME_DIR"] {
