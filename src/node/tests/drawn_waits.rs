@@ -5,6 +5,8 @@
 //! that machine. Time stands still in each but for what the test
 //! waits on.
 
+use std::sync::atomic::Ordering;
+
 use super::one_budget::{Fails, Reached, WREN, keeping};
 use super::*;
 use crate::link::refused::Bringing;
@@ -71,5 +73,47 @@ async fn a_window_asking_in_a_stretch_drawn_after_a_drop_has_its_link_dialled_tw
         Some(Duration::from_secs(2)),
         "wren is dialled again the two seconds every wait keeps after its link \
          dropped, and not at the 13.2 its node drew"
+    );
+}
+
+// Where a node keeps many ways, the most a wait is drawn up to is
+// no less than two seconds and a window, a fifth of a second for
+// each way and one more, so that all who dial a machine reach it
+// five a second together. The change that drew every wait from
+// half of it laid that window on the half, so a node of 55 ways
+// drew a wait of eight seconds up to 15.2 and one of sixteen up to
+// 19.2, past the whole of each, which no page said (council 000001
+// of 9 December 2026: F21).
+#[tokio::test(start_paused = true)]
+async fn a_node_of_many_ways_lays_its_window_on_two_seconds_and_not_on_half_the_wait() {
+    let began = tokio::time::Instant::now();
+    let mut node = keeping(
+        0,
+        Fails::Dialling(Duration::ZERO),
+        Bringing::drawing(|| 1.0),
+    );
+    let wren = Reached::at("wren", &node.tells);
+    wren.up.store(false, Ordering::Relaxed);
+    node.keep(wren);
+    for room in 0..54 {
+        let reached = Reached::at(&format!("room-{room:02}"), &node.tells);
+        node.keep(reached);
+    }
+    tokio::time::sleep(Duration::from_secs(110)).await;
+    let at: Vec<Duration> = (node.dialled(began).into_iter())
+        .filter(|(room, _)| *room == WREN)
+        .map(|(_, at)| at)
+        .collect();
+    let waited: Vec<u128> = (at.windows(2))
+        .map(|pair| pair[1].saturating_sub(pair[0]).as_millis())
+        .collect();
+    // The first two waits are left out: the other 54 ways are still
+    // being dialled for the first time through them, two a second,
+    // and wren waits its turn behind those.
+    assert_eq!(
+        waited.get(2..4),
+        Some(&[13_200, 16_000][..]),
+        "nothing reaches wren, and the most its node draws of a wait of 8 seconds is \
+         the 13.2 its window makes of two, and of 16 the whole: {waited:?}"
     );
 }
