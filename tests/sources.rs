@@ -498,3 +498,40 @@ fn each_place_that_says_a_hold_was_not_read_says_it_by_the_one_constant() {
         );
     }
 }
+
+// The Mac's keeper (9 December 2026): a device read off a file's
+// record as Linux types it, then asked its two numbers by calls that
+// take it as the system types it, compiled on Linux and on no Mac,
+// where the type is narrower; no check on Linux builds for a Mac, so
+// mains went on for hours that no Mac could build. Each such call
+// takes the `st_dev` of the system's own stat, whose type is the
+// call's on every system. It leans on each call standing on one
+// line with what it takes, as the formatter lays them.
+#[test]
+fn a_devices_numbers_are_read_off_the_systems_own_stat() {
+    let mut sources = Vec::new();
+    walk(&src(), &[], &mut sources);
+    let mut reads = 0;
+    for path in sources {
+        let text = std::fs::read_to_string(&path).expect("a source");
+        for line in uncommented(&text).lines() {
+            let calls = ["fs::major(", "fs::minor("];
+            if !calls.iter().any(|call| line.contains(call)) {
+                continue;
+            }
+            reads += 1;
+            assert!(
+                line.contains(".st_dev)"),
+                "{} asks a device's number of what is no `st_dev` of the system's own \
+                 stat, which a Mac doesn't compile: {}",
+                path.display(),
+                line.trim()
+            );
+        }
+    }
+    assert!(
+        reads >= 2,
+        "the sources ask a device's numbers where a done file's holder is found; this \
+         found {reads} such lines, so it looked at none"
+    );
+}
