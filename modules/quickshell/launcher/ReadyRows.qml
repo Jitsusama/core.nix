@@ -612,6 +612,14 @@ Scope {
     // a refresh searches again with the daemon still gone: the link answers that ask at once,
     // with nothing, and stamped there, the hello's answer was timed from the refresh.
     property double askedAt: 0
+    // The words asked whose answers are still on their way, since the search last ended.
+    // Words among them aren't asked a second time: searched again, the ask on its way is
+    // the one awaited. Any search of words not yet answered asked them over whatever was
+    // asked, so a refresh of the words last listed, come inside the hold of a key typed
+    // on from them, asked those words again and the key's own a second time once its hold
+    // ended, four asks for two keys, each stamped as a key's (a council, 2026-12-08), and
+    // Backspace to words still asked did the same. Kept in place, as `typedAsks` is.
+    readonly property var onTheirWay: ({})
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0
@@ -674,6 +682,9 @@ Scope {
         const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
+            if (onTheirWay[words])
+                return null;
+            onTheirWay[words] = true;
             // Words still lost here are these words, others having let it go above.
             const keyed = lost === null && reasked !== words;
             lost = null;
@@ -721,6 +732,8 @@ Scope {
     // what was typed inside one is let go too (typedAgain).
     function ended() {
         letFoundGo();
+        for (const words of Object.keys(onTheirWay))
+            delete onTheirWay[words];
         asking = "";
         lost = null;
         reasked = "";
@@ -737,14 +750,21 @@ Scope {
             delete foundMade[key];
     }
 
-    // An answer taken, even one to words typed over since, unless it was
-    // asked before the search last ended. One that didn't come, the daemon
-    // gone, is asked again once it's back (`lost`), if it's still what's
-    // asked and the rows are drawn, and only once (`reasked`).
+    // An answer taken, even one to words typed over since, while what was
+    // typed on is asked, unless it was asked before the search last ended.
+    // One to words typed over that comes with nothing asked is let go, and
+    // nothing said of it: what's typed was answered before it, words asked
+    // before these and typed back to (`onTheirWay`), and taken, it stood in
+    // that answer's place till the words were asked a third time. One that
+    // didn't come, the daemon gone, is asked again once it's back (`lost`),
+    // if it's still what's asked and the rows are drawn, and only once
+    // (`reasked`).
     function answered(words, answer, ending, most) {
         if (ending !== searchesEnded)
             return;
+        delete onTheirWay[words];
         const awaited = asking === words;
+        const wanted = awaited || asking !== "";
         if (awaited)
             asking = "";
         if (answer === null) {
@@ -773,6 +793,8 @@ Scope {
             return;
         }
         searchless = false;
+        if (!wanted)
+            return;
         letFoundGo();
         found = Found.foundOf(words, answer);
         searched(words);
