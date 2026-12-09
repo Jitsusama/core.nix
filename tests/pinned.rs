@@ -757,6 +757,12 @@ fn the_machine_that_keeps_copies_is_sent_what_a_view_reads_and_no_more() {
         !scratch(far, QUEST).join("notes").exists(),
         "nothing of the quest's scratch is sent, nor is its folder named"
     );
+    let ledger = far.join("s/mycelium/shared").join(format!("{QUEST}.json"));
+    let ledger = fs::read_to_string(ledger).expect("tern's ledger of the quest");
+    assert!(
+        !ledger.contains("notes"),
+        "no folder of its scratch is named in the ledger tern keeps of it: {ledger}"
+    );
     assert_eq!(
         folders_named(home, "given"),
         Vec::<PathBuf>::new(),

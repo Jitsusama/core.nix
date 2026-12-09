@@ -22628,6 +22628,106 @@ mod tests {
         );
     }
 
+    // 3FF1KI on #1982 (2f302c87) and our council (000042, F4, F12):
+    // that nothing that machine says is taken was proved by two
+    // nodes whose looks race, and a hand mutant that took its word
+    // passed. Here it says what it holds and pushes a file, with no
+    // clock between.
+    #[test]
+    fn nothing_the_machine_that_keeps_copies_holds_or_pushes_is_asked_for_or_written() {
+        const PLAN: &str = "record/plans/PLAN-20261117-WRENS1.md";
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        holds_said(&mut near);
+        let theirs = [
+            (README, b"# As wren would have it\n".as_slice()),
+            (PLAN, b"# A plan of wren's\n".as_slice()),
+        ];
+        let files = theirs.map(|(key, body)| (key.to_owned(), holding(body)));
+        let holds = Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from(files),
+        };
+        assert_eq!(
+            near.hear(holds).expect("heard"),
+            Vec::<Say>::new(),
+            "nothing it says it holds of a quest it is served is asked of it"
+        );
+        for (key, body) in theirs {
+            let pushed = Say::File {
+                quest: QUEST.to_owned(),
+                file: key.to_owned(),
+                state: holding(body),
+                body: Some(STANDARD.encode(body)),
+                mode: None,
+            };
+            assert_eq!(near.hear(pushed).expect("heard"), Vec::<Say>::new());
+        }
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "what it wrote over its copy is not taken"
+        );
+        assert_eq!(
+            kestrel.read("plans/PLAN-20261117-WRENS1.md"),
+            None,
+            "nor is a document of its own written here"
+        );
+    }
+
+    // Our council on #1982 (000042, F13, F15) and two hand mutants
+    // that passed: that machine is told no folder of a quest's
+    // scratch, and no deletion of a file it was never sent.
+    #[test]
+    fn the_machine_that_keeps_copies_is_told_no_scratch_and_no_deletion_past_a_view() {
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("attachments/chart.md", "a chart\n");
+        let notes = kestrel.places.scratch.join(QUEST).join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        fs::write(notes.join("tide.md"), "low at six\n").expect("written");
+        kestrel
+            .places
+            .offer(QUEST, &["notes".to_owned()])
+            .expect("shared");
+        let folders = |near: &mut Exchange| {
+            near.watch.hear_anything();
+            let says = near.look().expect("it looks");
+            let named = says.into_iter().find_map(|say| match say {
+                Say::Shares { scratch, .. } => Some(scratch),
+                _ => None,
+            });
+            let named = named.expect("it says what it shares");
+            named.into_values().flatten().collect::<Vec<_>>()
+        };
+        assert_eq!(
+            folders(&mut kestrel.exchange(&wren)),
+            ["notes"],
+            "a machine of the person's own is told the folder"
+        );
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(
+            folders(&mut near),
+            Vec::<String>::new(),
+            "the machine that keeps copies is told none"
+        );
+        fs::remove_file(
+            kestrel
+                .places
+                .quests
+                .join(QUEST)
+                .join("attachments/chart.md"),
+        )
+        .expect("deleted");
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::new(),
+            "and the deletion of a file it was never sent is not named to it"
+        );
+    }
+
     // On 4 December a room given a quest only to read took 343 MB of its
     // handover at 9 MB a minute, the whole uplink, most of it one 218 MB
     // tar under two names that no carry had put there. A worker is sent

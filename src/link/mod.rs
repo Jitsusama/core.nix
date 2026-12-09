@@ -27666,6 +27666,26 @@ mod tests {
         );
     }
 
+    // Our council on #1982 (000042, F16) and a hand mutant that
+    // passed: the arm that shares with the machine that keeps copies
+    // as its link was made, whatever either end declares, could be
+    // taken out with every test passing.
+    #[test]
+    fn the_machine_that_keeps_copies_is_shared_with_as_made_before_any_end_declares() {
+        // Named from the module above: a test here has a `There` and
+        // a `Reached` of its own.
+        let homed =
+            |reached| Homed::new(true, Here::Lasting, super::There::Unheard, false, reached).now();
+        assert!(
+            matches!(homed(super::Reached::KeepingCopies), Some(Carrying::AsMade)),
+            "it is shared with as its link was made, having said nothing yet"
+        );
+        assert!(
+            homed(super::Reached::AsItDeclares).is_none(),
+            "where a lasting machine waits on any other end to say its machine"
+        );
+    }
+
     // Our council, on #408's fix-forward (2026-11-24): a link another
     // machine dialled runs apart from the node and may drop while it is
     // stopped, so its drop must not be marked as seen.
