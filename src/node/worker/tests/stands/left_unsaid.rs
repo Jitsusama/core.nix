@@ -77,27 +77,6 @@ async fn a_seat_that_names_its_own_sessions_id_is_told_by_the_book() {
     );
 }
 
-// What a seat answers to is kept with its connection, which stands
-// through a reading that comes up short. An unread seat the book
-// names as its own hold's starter was told of itself, since its own
-// names were taken from the presence that could not be read
-// (council 000052). It is told to the owner alone, as one read is.
-#[tokio::test(start_paused = true)]
-async fn an_unread_seat_the_book_names_as_its_own_starter_is_told_to_the_owner_alone() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "OAR001"));
-    assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
-    shared.store.refuse_presences(&["05f6"]);
-    later(10).await;
-    holdings.let_go_ended(&shared);
-    assert_eq!(told_to(&shared), ["peer.own001"], "never the seat itself");
-}
-
 /// Has the book of `shared` say `starter` started what is held here
 /// as 5e551011, for no owner.
 pub(super) fn started_alone(shared: &Shared<Memory>, starter: &str) {
@@ -107,39 +86,6 @@ pub(super) fn started_alone(shared: &Shared<Memory>, starter: &str) {
     let admitted = shared.starts.admit(asked).expect("it may start");
     let landed = ("skiff".to_owned(), "5e551011".to_owned());
     shared.starts.keep(admitted, Ok(landed), 0);
-}
-
-// Where the book names the seat itself as its hold's starter, and
-// no owner, nobody is told, and the log said the book named no
-// starter or owner, which it did (council 000053). The log says the
-// book names none but the seat itself.
-#[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_alone_is_said_so_in_the_log() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "OAR001");
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "OAR001"));
-    assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    assert!(said.is_empty(), "nobody is told: {said:?}");
-    assert_eq!(
-        says(
-            "its last presence names no orchestrator but itself and the book none but \
-             the seat itself as starter or owner of its hold"
-        ),
-        1,
-        "and the log says whom the book names"
-    );
-    assert_eq!(
-        says("the book no starter or owner of its hold"),
-        0,
-        "not that it names none"
-    );
 }
 
 // A connection keeps the first 64 addresses its presence lists, and
@@ -275,7 +221,6 @@ async fn a_seat_that_lists_its_holds_starter_and_owner_is_told_of_to_them() {
         ["peer.oar001", "peer.own001"],
         "its hold's starter and owner, which other sessions answer to"
     );
-    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
 
 // A name no other session answers to was the seat's own on its
@@ -298,7 +243,6 @@ async fn a_cell_of_the_book_its_presence_alone_lists_is_still_told() {
         ["peer.2wrkr6"],
         "the starter the book names, which its presence alone calls its own"
     );
-    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
 
 // What a presence named is known only of one that reads as a
@@ -612,7 +556,6 @@ async fn a_cell_of_the_book_its_connection_answered_to_later_is_still_told() {
         ["peer.alt002"],
         "the starter the book names, which the seat's connection answered to as well"
     );
-    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
 
 // The plain case had no test: a seat whose connection and presence
@@ -697,7 +640,6 @@ async fn a_seat_that_says_itself_again_with_its_starter_first_has_that_starter_t
         ["peer.alt002"],
         "the starter the book names, which the seat listed first as it said itself again"
     );
-    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
 
 // The same of its lead: a seat that said itself again with its
@@ -724,5 +666,96 @@ async fn a_lead_a_seat_lists_first_as_it_says_itself_again_is_still_told() {
         told_to(&shared),
         ["peer.lead01"],
         "the lead, which a session on another machine answers to"
+    );
+}
+
+// Where the book names the seat itself as its hold's starter,
+// nobody was told, and the log said the book named none but the
+// seat (council 000053). A seat's name is its session's word and
+// the book is the node's own record, so a name could silence a
+// starter (councils 000060 to 000062). The cell the book names is
+// told whatever the seat calls itself; the notice and the log say
+// that the seat's own connection answered to it.
+#[tokio::test(start_paused = true)]
+async fn a_seat_the_book_names_as_its_own_starter_is_told_of_at_that_address() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "OAR001");
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "OAR001"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001"], "the cell the book names");
+    assert!(
+        said[0].1.contains(
+            "Its own connection answered to OAR001: read there, this is about an earlier \
+             connection that answered to that address, not about another cell."
+        ),
+        "the notice says whose address it is read at: {}",
+        said[0].1
+    );
+    assert_eq!(
+        says(
+            "of the cells to be told that 05f6, which hung up in the hold 5e551011, was not \
+             said again there, its own connection answered to OAR001, where no other reader \
+             may hear it"
+        ),
+        1,
+        "and the log says no other reader may hear it there"
+    );
+}
+
+// The first address a connection took is its session's word too:
+// a seat that connected under its hold's starter's address, first
+// of two, was that starter to this node, and nobody was told. The
+// starter is told.
+#[tokio::test(start_paused = true)]
+async fn a_seat_that_connects_under_its_starters_address_first_has_that_starter_told() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "ALT002");
+    let seat = connects(&shared, &holdings, Some(500));
+    let mut said = presence("05f6", "ALT002");
+    said["addresses"] = json!(["ALT002", "3WRKR5"]);
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.alt002"],
+        "the starter the book names, though the seat connected under its address"
+    );
+}
+
+// What a seat answers to is kept with its connection, which stands
+// through a reading that comes up short. An unread seat the book
+// names as its own hold's starter was told to the owner alone, by
+// the first address its connection took. That address is its
+// session's word, so the starter is told beside the owner.
+#[tokio::test(start_paused = true)]
+async fn an_unread_seat_the_book_names_as_its_own_starter_has_both_its_cells_told() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "OAR001"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    shared.store.refuse_presences(&["05f6"]);
+    later(10).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.oar001", "peer.own001"],
+        "the starter too, whatever the seat called itself"
     );
 }

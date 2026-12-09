@@ -6,6 +6,7 @@
 use serde_json::json;
 
 use super::super::presence;
+use super::connects;
 use super::left_unsaid::{lists, started_alone};
 use super::says;
 use super::unsaid::{booked, later, told};
@@ -120,26 +121,6 @@ async fn a_telling_to_the_lead_alone_on_a_short_reading_is_said_so_in_the_log() 
     );
 }
 
-// That line said the book named nobody else where it named the
-// seat itself, and no test reached the case (council 000060). It
-// says the book names no other cell to tell, true of both.
-#[tokio::test(start_paused = true)]
-async fn a_lead_told_alone_where_the_book_names_the_seat_itself_is_said_so_in_the_log() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "3WRKR5");
-    short(&shared, &holdings);
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    assert_eq!(told(&shared).len(), 1, "the lead alone");
-    assert_eq!(
-        says("the book naming no other cell to tell, is alone to be told that 05f6"),
-        1,
-        "the log says the book names no other cell to tell"
-    );
-}
-
 // One presence that stays unread keeps every reading short, and
 // nothing in the log said that a telling went to both for that
 // (council 000057). The log says it at each such telling.
@@ -160,30 +141,6 @@ async fn a_telling_to_both_on_a_short_reading_is_said_in_the_log() {
         ),
         1,
         "the log says why both are told"
-    );
-}
-
-// The log's reason where the book names the seat alone and the
-// seat named a lead nobody answers to was reached by no test
-// (council 000057).
-#[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_said_so() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "3WRKR5");
-    lists(&shared, &holdings, &[], Some("LONE01"));
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    assert!(said.is_empty(), "nobody is told: {said:?}");
-    assert_eq!(
-        says(
-            "its last presence names an orchestrator no other session this node reads of \
-             answers to and the book none but the seat itself as starter or owner of its hold"
-        ),
-        1,
-        "the log says what it named and that the book names the seat alone"
     );
 }
 
@@ -240,32 +197,6 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_as_unchecke
     );
 }
 
-// The log's line of a lead told alone was mended to say the book
-// names no other cell to tell; the notice that lead reads still
-// said the book names nobody else, where it names the seat itself
-// (council 000061). The notice says what the log says.
-#[tokio::test(start_paused = true)]
-async fn a_lead_told_alone_where_the_book_names_the_seat_itself_reads_so_in_its_notice() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "3WRKR5");
-    short(&shared, &holdings);
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
-    assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
-    assert!(
-        said[0].1.contains(
-            "whom alone this is told: the book of starts names no other cell to tell for \
-             its hold."
-        ),
-        "the notice says the book names no other cell to tell: {}",
-        said[0].1
-    );
-}
-
 // A notice says of its reader's address that the seat's own
 // connection answered to it only where it did: one told to cells
 // the seat never answered to says nothing of it, nor does the log.
@@ -290,5 +221,124 @@ async fn a_notice_to_cells_the_seat_never_answered_to_says_nothing_of_its_connec
         says("its own connection answered to"),
         0,
         "and the log says nothing of it"
+    );
+}
+
+// A short reading where the book names the seat itself told the
+// lead alone: the seat's address was taken out of the book's cells
+// as its own (council 000062). The book is the node's own record
+// and a seat's name is its session's word, so that cell is told
+// beside the lead, and the log says both are.
+#[tokio::test(start_paused = true)]
+async fn a_short_reading_where_the_book_names_the_seat_tells_the_lead_and_that_cell() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "3WRKR5");
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let mut to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    to.sort_unstable();
+    assert_eq!(to, ["peer.3wrkr5", "peer.lead01"], "the cell and the lead");
+    assert_eq!(
+        says("the orchestrator named and the book's cells are both to be told that 05f6"),
+        1,
+        "the log says both are told"
+    );
+}
+
+// A seat the book names alone that named a lead nobody answers to
+// was told to nobody (council 000057). The cell the book names is
+// told, its notice naming the lead passed over and saying that the
+// seat's own connection answered to the address it is read at.
+#[tokio::test(start_paused = true)]
+async fn a_seat_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_told_there() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "3WRKR5");
+    lists(&shared, &holdings, &[], Some("LONE01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.3wrkr5"], "the cell the book names");
+    assert!(
+        said[0].1.contains(
+            "It named an orchestrator, LONE01, that no other session this node reads of \
+             answers to, so this is told to the starter and owner the book of starts names \
+             for its hold."
+        ),
+        "the notice names the lead passed over: {}",
+        said[0].1
+    );
+    assert!(
+        said[0].1.contains(
+            "Its own connection answered to 3WRKR5: read there, this is about an earlier \
+             connection that answered to that address, not about another cell."
+        ),
+        "and says whose address it is read at: {}",
+        said[0].1
+    );
+}
+
+// The notice says so of each address the seat's connection answered
+// to, a later one of its presence as its first: a starter the seat
+// listed second read nothing of it.
+#[tokio::test(start_paused = true)]
+async fn a_notice_names_a_cell_told_that_the_seat_listed_after_its_first_address() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    let seat = connects(&shared, &holdings, Some(500));
+    let mut listed = presence("05f6", "3WRKR5");
+    listed["addresses"] = json!(["3WRKR5", "OAR001"]);
+    let answer = seat.be(listed);
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
+    assert!(
+        said[0].1.contains(
+            "Its own connection answered to OAR001: read there, this is about an earlier \
+             connection that answered to that address, not about another cell."
+        ),
+        "the notice says whose address the starter's is: {}",
+        said[0].1
+    );
+}
+
+// And of the first address its connection took, which a later
+// presence of the seat no longer lists: a seat that connected as
+// its hold's starter and then took another address had that
+// starter told of nothing.
+#[tokio::test(start_paused = true)]
+async fn a_notice_names_a_cell_told_that_was_the_first_address_the_seat_took() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "OAR001");
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "OAR001"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let answer = seat.be(presence("05f6", "3WRKR5"));
+    assert!(answer.is_ok(), "it is present again: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001"], "the starter the book names");
+    assert!(
+        said[0]
+            .1
+            .contains("Its own connection answered to OAR001: read there,"),
+        "the notice says whose address the starter's was: {}",
+        said[0].1
     );
 }
