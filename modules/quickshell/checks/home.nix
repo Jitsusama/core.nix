@@ -155,7 +155,22 @@
     # each ask made again past its bound once, as it's made, and each ask
     # left once, by how long ago it was made
     # (modules/quickshell/tests/refusing-notices-heard.sh).
-    after = "${pkgs.runtimeShell} ${../tests/refusing-notices-heard.sh} said.log";
+    # And a send refused over an answer out past when a word of it comes is
+    # warned of with how long it's been out, where one refused inside the
+    # node's answering is not: both were warned of in the same words. The
+    # level is matched apart from the line: as one run of letters with the
+    # line it matched nothing in the shell's log, though the line was there.
+    after = ''
+      ${pkgs.runtimeShell} ${../tests/refusing-notices-heard.sh} said.log
+      if ! grep -a 'WARN.*Now: not sending .* out [0-9]* s with no word of it' said.log; then
+        echo "the journal didn't warn of a send refused over an answer long out"
+        exit 1
+      fi
+      if grep -a 'WARN.*Now: not sending .* may still reach its session' said.log; then
+        echo "the journal warned of a send refused inside the node's answering"
+        exit 1
+      fi
+    '';
   };
 
   # An opening into a place that shows none of For You's rows places no

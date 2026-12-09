@@ -523,7 +523,8 @@ QtObject {
                 LookWants.staleAs(seen, [seen], [retitled])],
             ["again", "", "again", "unlisted", "again", ""]);
         // A file's look told no longer was settled or ran out since its row was drawn; and
-        // each is found among its own kind, though a file's look may carry a want's id.
+        // each is found among its own kind. The to-do daemon tells no file's look under a
+        // want's id, and this holds the filter all the same.
         const filedAsSeen = Object.assign({}, filed(1), { id: seen.id });
         expect("a row is stale where its file's look is told no longer, and a look of the"
             + " other kind under its id is none of it",
@@ -540,16 +541,26 @@ QtObject {
                 LookWants.staleSaid("unlisted", { sent: 1, failed: "untaken" })],
             ["answeredAlready", "offList", "offList"]);
         // A press on a look that still stands: what's kept under its id says whether it
-        // goes, with whether that answer is still out, and out past when a word of it comes.
+        // goes, read at so long after that answer went. A file's look waits or has gone
+        // quiet; a session's want look always waits.
+        const waits = Object.assign({ state: "waiting" }, filed(1));
+        const quiet = Object.assign({ state: "quiet" }, filed(1));
+        const out = { at: 1000, sent: 1 };
         expect("a press on a look that stands sends nothing once its answer was taken, or"
-            + " while one is out: on its way, or nothing come of it once it's late; with"
-            + " one that failed, none kept, or none out, it may be answered",
-            [[undefined, false, false], [null, true, false], [{ sent: 1 }, true, false],
-                [{ sent: 1 }, true, true], [{ sent: 1 }, false, true],
-                [{ sent: 1, failed: "dropped" }, true, true],
-                [{ sent: 1, taken: true }, false, false], [{ sent: 1, taken: true }, true, true]]
-                .map(row => LookWants.spentAs(row[0], row[1], row[2])),
-            ["", "", "answerOnItsWay", "answerUnheard", "", "", "answeredAlready",
+            + " while one is out to a session's want or a file's look still waiting: on its"
+            + " way, or nothing come of it from 5 s on; with one that failed, or none kept, or"
+            + " a file's look gone quiet, it may be answered",
+            [[waits, undefined, 0], [waits, null, 0], [waits, out, 0], [waits, out, 4999],
+                [waits, out, 5000], [quiet, out, 0], [quiet, out, 3600000],
+                [waits, Object.assign({ failed: "dropped" }, out), 3600000],
+                [waits, Object.assign({ taken: true }, out), 0],
+                [quiet, Object.assign({ taken: true }, out), 3600000], [seen, out, 0],
+                [seen, out, 3600000], [seen, Object.assign({ failed: "untaken" }, out), 0],
+                [seen, Object.assign({ taken: true }, out), 0]]
+                .map(row => LookWants.spentAs(row[0],
+                    row[1] === undefined ? {} : { [row[0].id]: row[1] }, out.at + row[2])),
+            ["", "", "answerOnItsWay", "answerOnItsWay", "answerUnheard", "", "", "",
+                "answeredAlready", "answeredAlready", "answerOnItsWay", "answerUnheard", "",
                 "answeredAlready"]);
         expect("a stale press is told it's off his list, or shown again: listed as it now"
             + " reads, or answered since where an answer to that is taken or still out",
