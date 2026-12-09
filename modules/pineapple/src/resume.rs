@@ -482,14 +482,17 @@ const QUIET_MOST: usize = 8;
 /// Ends, as [`as_joel`] does, the stops each of `reaches` names, for a
 /// resume of Joel's a reader heard at `at.0`, in milliseconds, said at
 /// `at.1`, in microseconds, and gives `tell` what the journal is told
-/// of it: a line for each reach ([`told`]), as soon as that reach is
-/// weighed, so a reader stopped part-way has told each stop it ended.
-/// Of the reaches past [`QUIET_MOST`] that ended no stop, one last
-/// line tells together, once every reach is weighed: how many they
-/// were, the stops they name that weren't ended, and the first thing
-/// one of them couldn't read. A reader stopped before that line
-/// leaves those reaches untold. A reach that failed is told however
-/// many did, as it ever was.
+/// of it. Each reach but those counted below has a line of its own
+/// ([`told`]), told once that reach is weighed and before the next
+/// is, so a reader stopped part-way has told each such reach it
+/// finished weighing. Of the reaches past [`QUIET_MOST`] that ended
+/// no stop, one last line tells together, once every reach is
+/// weighed: how many they were, the stops they name that weren't
+/// ended, and the first thing one of them couldn't read; a reader
+/// stopped before that line leaves those reaches untold. No line
+/// tells what a reach ended before it failed ([`told`]), or before a
+/// reader was stopped within it. A reach that failed is told however
+/// many ended none, as it ever was.
 pub fn told_each(
     folder: &Path,
     reaches: &[Target],

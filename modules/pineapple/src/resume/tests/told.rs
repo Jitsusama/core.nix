@@ -281,11 +281,14 @@ fn a_resumes_line_keeps_each_stops_id_and_its_scope_short_and_on_the_line() {
         ..Ends::default()
     });
     let failed = Err(io::Error::other("the disk\n<3>is full"));
+    let wordy = Err(io::Error::other(format!("a{}b", fill(3 * most))));
+    let short = format!("{AT}: a{} ... {}b", fill(most - 101), fill(99));
     assert!(
         told(&all, "all", true, AT).ends_with(&format!(", s39 and 5 more: {AT}"))
-            && told(&failed, "all", true, AT).ends_with(&format!("{AT}: the disk <3>is full")),
+            && told(&failed, "all", true, AT).ends_with(&format!("{AT}: the disk <3>is full"))
+            && told(&wordy, "all", true, AT).ends_with(&short),
         "of more stops ended than a line names, the rest are counted too, and why a \
-         resume failed is told on one line"
+         resume failed is told on one line, cut to its start and its end where long"
     );
     let none = Ok(Ends {
         ended: Vec::new(),
