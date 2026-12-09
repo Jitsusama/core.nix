@@ -318,3 +318,22 @@ async fn a_machine_holding_all_it_may_is_asked_no_session_and_no_trees_of_no_car
         );
     }
 }
+
+// What our council (000222) found no test held: the person's own
+// carry, whose arrival says no order, has its trees asked of a
+// machine holding all it may too, where the person asks them.
+#[tokio::test]
+async fn the_persons_own_trees_are_asked_of_a_machine_holding_all_it_may() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern_filled(dir.path(), true).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let starts = starts_counted(&shared);
+    starts.asking();
+    starts.answered(true);
+    let answer = harbours_arrival_answered(&shared, By::Person, None, HARBOURS_QUEST).await;
+    assert!(
+        answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+        "the person's trees are asked of tern, which holds all it may: {answer}"
+    );
+}
