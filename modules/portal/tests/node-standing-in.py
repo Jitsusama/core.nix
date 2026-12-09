@@ -21,7 +21,11 @@ answers one it handed on, and a moment later every watch of cells still open
 is told that cell has gone, as a session that closed is no more among the
 node's cells; the one whose session ended is refused, the node holding
 nothing at its address. Every session works in a worktree but the
-steward's, which works in a folder. Once a file is there beside SOCKET, named as
+steward's, which works in a folder. The stand-in for the desktop's shell
+(shell-standing-in.py) says here which sessions it brought back, by an ask
+no node has, as nothing in a check starts a session again: a moment later
+each is among the cells once more, and every watch of cells still open is
+told so, as a session started again registers. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
 it's ended.
@@ -110,6 +114,13 @@ ENDS = 6.0
 # and the addresses of the cells closed, which the node lists no more.
 WATCHING: list[tuple[socket.socket, object]] = []
 CLOSED: set[str] = set()
+# What the stand-in for the desktop's shell asks, which no node is asked: it
+# brought the sessions it names back.
+REOPENED = "standing-in-reopened"
+# How long a session brought back takes to run, in seconds: long enough
+# that the line is read, and pictured, saying it is coming before its row
+# returns.
+RUNS = 6.0
 # Where the one session that works outside a worktree does.
 FOLDERS = {"STEWRD": "/home/joel/notes"}
 # How long the cell that needs Joel has waited on him, which its row in the
@@ -160,27 +171,26 @@ def turned(address: str) -> str:
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def cells(*, needing: bool) -> list[dict[str, object]]:
-    """Give each cell's record, as the node's watch of its cells does.
+def cell(of: tuple[str, str, str, str], *, needing: bool) -> dict[str, object]:
+    """Give one cell's record, the one that needs Joel moving once he has answered it."""
+    address, name, standing, quest = of
+    return {
+        "key": f"cell:{address}",
+        "kind": "cell",
+        "type": "session",
+        "name": address,
+        "title": f"\u03c0 - {name} - core.nix",
+        "id": f"id-{address}",
+        "standing": standing if needing or standing != NEEDS else "moving",
+        "asks": ASKS if needing and standing == NEEDS else "",
+        "quest": quest,
+        "usage": {"last_turn": turned(address)},
+    }
 
-    The one that needs Joel is moving instead once he has answered it.
-    """
-    return [
-        {
-            "key": f"cell:{address}",
-            "kind": "cell",
-            "type": "session",
-            "name": address,
-            "title": f"\u03c0 - {name} - core.nix",
-            "id": f"id-{address}",
-            "standing": standing if needing or standing != NEEDS else "moving",
-            "asks": ASKS if needing and standing == NEEDS else "",
-            "quest": quest,
-            "usage": {"last_turn": turned(address)},
-        }
-        for address, name, standing, quest in CELLS
-        if address not in CLOSED
-    ]
+
+def cells(*, needing: bool) -> list[dict[str, object]]:
+    """Give each open cell's record, as the node's watch of its cells does."""
+    return [cell(of, needing=needing) for of in CELLS if of[0] not in CLOSED]
 
 
 def receptors() -> list[dict[str, object]]:
@@ -329,6 +339,8 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
         said |= {"error": {"code": "not-found", "message": f"no session is at {ENDED}"}}
     elif asked.get("ask") == "steer":
         said |= {"steered": {"machine": MACHINE}}
+    elif asked.get("ask") == REOPENED:
+        said |= {"reopened": len(shut(asked.get("sessions")))}
     else:
         said |= {"error": "not here"}
     return said
@@ -356,6 +368,24 @@ def closed(address: str) -> None:
             stream.sendall((json.dumps(said) + "\n").encode())
 
 
+def shut(sessions: object) -> list[tuple[str, str, str, str]]:
+    """Give the closed cells whose sessions are among those named."""
+    named = sessions if isinstance(sessions, list) else []
+    return [of for of in CELLS if of[0] in CLOSED and f"id-{of[0]}" in named]
+
+
+def reopened(sessions: object, quiet: Path) -> None:
+    """Hold again each closed cell whose session is named, and tell every watch of cells."""
+    back = shut(sessions)
+    for of in back:
+        CLOSED.discard(of[0])
+    records = [cell(of, needing=not quiet.exists()) for of in back]
+    for stream, watch in WATCHING if back else []:
+        said = {"id": watch, "changed": records}
+        with contextlib.suppress(OSError):
+            stream.sendall((json.dumps(said) + "\n").encode())
+
+
 def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
     """Answer each line one connection asks, until it closes."""
     with stream, stream.makefile("r") as lines:
@@ -373,6 +403,10 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
                 ends = threading.Timer(ENDS, closed, args=(str(asked.get("address")),))
                 ends.daemon = True
                 ends.start()
+            if "reopened" in said:
+                runs = threading.Timer(RUNS, reopened, args=(asked.get("sessions"), quiet))
+                runs.daemon = True
+                runs.start()
 
 
 def main() -> None:

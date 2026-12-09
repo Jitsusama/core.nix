@@ -110,7 +110,8 @@ onLinux {
   # says nothing of the terminal Joel opens it in. Here it runs in the
   # account's kitty, with the account's own configuration, on the
   # account's niri nested in the sandbox (tests/lib/nested-niri.sh),
-  # against a node and a cell standing in, and wtype types at it,
+  # against a node, a cell and the desktop's shell standing in, the last
+  # as the `qs` the portal runs to bring a closed cell back, and wtype types at it,
   # Shift+Escape with Shift held as his keyboard sends it, and wlrctl
   # turns the pointer's wheel over it: the window is titled by the cell
   # that needs him, the wheel scrolls its lines, Shift+Escape gives Normal, a
@@ -161,6 +162,9 @@ onLinux {
           pkgs.grim
           pkgs.kitty
           pkgs.python3
+          (pkgs.writeShellScriptBin "qs" ''
+            exec ${lib.getExe pkgs.python3} ${./tests/shell-standing-in.py} "$@"
+          '')
           pkgs.sway-unwrapped
           pkgs.wl-clipboard
           pkgs.wtype

@@ -50,7 +50,11 @@ by its deadline:
   twice the line asks whether to close it, Escape keeps it, and d twice
   and Return close it: the line says it is closing, and once the stand-in
   node says it has ended its row goes and the line says it closed, no key
-  pressed; and `:q` and
+  pressed; then u has the line say the cell is being brought back in a
+  window of its own, which takes the portal handing its session and folder
+  to the `qs` on the path, a stand-in for the desktop's shell that tells
+  the stand-in node the session runs again, and its row returns and the
+  line says it is back, no key pressed; and `:q` and
   Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
@@ -242,6 +246,11 @@ ITS_ROW = "  LAUNCH"
 CLOSE = "close The Launcher Finds"
 CLOSING = "closing The Launcher Finds"
 HAS_CLOSED = "closed The Launcher Finds"
+# How the line says that cell is being brought back, where it opens, and
+# that it is back.
+BRINGING = "bringing The Launcher Finds"
+OPENS = "it opens in a window of its own"
+IS_BACK = " is back"
 # The later of the two things the other cell murmured, and a word of the
 # earlier, which is no row until a word of it is typed.
 LATER = "murmured  The first pair is linked"
@@ -849,7 +858,7 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
 
 
 def a_cell_closed(desk: Desk, pictures: Path) -> None:
-    """Come out to the list of every cell, ask to close one, keep it, then close it."""
+    """Out in the list of every cell, ask to close one, keep it, close it, and bring it back."""
     held, shows = desk.held, desk.shows
     press(*MINUS)
     press("gg")
@@ -870,6 +879,15 @@ def a_cell_closed(desk: Desk, pictures: Path) -> None:
     held(lambda: not shows(ITS_ROW), "the cell closed was still listed once the node said it ended")
     held(lambda: shows(HAS_CLOSED), "the line hadn't said the cell closed once its row had gone")
     shot(pictures, "17f-no-key-pressed")
+    press("u")
+    held(
+        lambda: shows(BRINGING) and shows(OPENS) and not shows(ITS_ROW),
+        "u hadn't said the cell closed is being brought back in a window of its own",
+    )
+    shot(pictures, "17g-u")
+    held(lambda: shows(ITS_ROW), "the cell brought back wasn't listed once the node said it runs")
+    held(lambda: shows(IS_BACK), "the line hadn't said the cell is back once its row had returned")
+    shot(pictures, "17h-no-key-pressed")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
@@ -934,6 +952,8 @@ def main() -> None:
     seen = Path(os.environ["XDG_STATE_HOME"]) / "portal" / "seen" / REALM
     seen.parent.mkdir(parents=True)
     seen.write_text(SEEN)
+    # Where the stand-in for the desktop's shell says what it brought back.
+    os.environ["SHELL_STANDING_IN_TELLS"] = str(socket)
     output = next(iter(json.loads(niri("--json", "outputs"))))
     niri("output", output, "scale", SCALE)
     serving = subprocess.Popen([sys.executable, node, str(socket), *command])

@@ -7,7 +7,9 @@
 //! they are asked on threads of their own and answered to the window
 //! as they come, and a key never waits on the node. The cells Joel
 //! said to close are closed on a thread of their own too, each one
-//! asked: what's asked there gives way to nothing.
+//! asked: what's asked there gives way to nothing. Nor does what
+//! the desktop's shell is handed, on one more, to bring back cells
+//! he closed (shell.rs).
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -19,6 +21,7 @@ use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::node::{self, Node, Watched};
+use crate::shell::{self, Back};
 
 /// The node a window's cells are read from, and how a join asks it.
 #[derive(Clone, Debug)]
@@ -75,6 +78,19 @@ impl Reach {
         cells::joining(&self.session(cell)?, self.asks(), cell)
     }
 
+    /// Closes a cell as Joel, and gives its session as the node held
+    /// it just before: where it ran and in which folder, which is
+    /// what brings it back (shell.rs). None where the node didn't
+    /// say it, which stops no close.
+    ///
+    /// # Errors
+    ///
+    /// The node isn't answering, or refused to close it.
+    pub fn closes(&self, cell: &Cell) -> Ended {
+        let session = self.session(cell).ok();
+        node::close(&self.node, &cell.address).map(|()| session)
+    }
+
     /// How a join asks this node.
     fn asks(&self) -> Asks<'_> {
         Asks {
@@ -125,6 +141,10 @@ fn told_apart(session: Result<Value, Failure>) -> Result<Result<Value, Failure>,
     }
 }
 
+/// What became of a cell Joel said to close: its session as the node
+/// held it just before, where it said one, or why it wasn't closed.
+pub type Ended = Result<Option<Value>, Failure>;
+
 /// What hears each answer to the window, from whichever thread has
 /// one.
 type Answers = dyn Fn(Answered) + Send + Sync;
@@ -161,9 +181,13 @@ pub enum Answered {
     /// asked to, with why not where it wasn't closed, and those it
     /// was never asked to, the node having stopped answering.
     Closed {
-        asked: Vec<(Cell, Result<(), Failure>)>,
+        asked: Vec<(Cell, Ended)>,
         unasked: Vec<Cell>,
     },
+    /// What became of cells he closed and said to bring back, each
+    /// with what the shell was handed to reopen it by: that it took
+    /// them, or why not.
+    Reopened(Vec<(Cell, Back)>, Result<(), Failure>),
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -221,18 +245,38 @@ fn answering(
 /// what's sent after it, however slow the node. The thread ends when
 /// the window drops what this gives.
 pub fn closing(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Vec<Cell>> {
-    each(move |cell| node::close(&reach.node, &cell.address), answer)
+    each(
+        move |cells| closed(|cell| reach.closes(cell), cells),
+        answer,
+    )
 }
 
-/// The thread itself, over whatever closes one cell.
-fn each(
-    close: impl Fn(&Cell) -> Result<(), Failure> + Send + 'static,
+/// Starts the thread that has the desktop's shell bring back cells
+/// he closed, and gives where to send them, each with what reopens
+/// it. As with those closed, every lot sent is handed over, in the
+/// order sent, however slow the shell.
+pub fn reopening(answer: impl Fn(Answered) + Send + 'static) -> Sender<Vec<(Cell, Back)>> {
+    each(|shut| brought(shell::reopen, shut), answer)
+}
+
+/// Hands the shell what reopens each of `shut`, and says what became
+/// of them.
+fn brought(reopen: impl Fn(&[Back]) -> Result<(), Failure>, shut: Vec<(Cell, Back)>) -> Answered {
+    let backs: Vec<Back> = shut.iter().map(|(_, back)| back.clone()).collect();
+    let opened = reopen(&backs);
+    Answered::Reopened(shut, opened)
+}
+
+/// The thread itself, over whatever is done with each thing said:
+/// every one in turn, none giving way.
+fn each<Said: Send + 'static>(
+    does: impl Fn(Said) -> Answered + Send + 'static,
     answer: impl Fn(Answered) + Send + 'static,
-) -> Sender<Vec<Cell>> {
-    let (said, closes) = mpsc::channel::<Vec<Cell>>();
+) -> Sender<Said> {
+    let (said, all) = mpsc::channel::<Said>();
     thread::spawn(move || {
-        for cells in closes {
-            answer(closed(&close, cells));
+        for one in all {
+            answer(does(one));
         }
     });
     said
@@ -242,7 +286,7 @@ fn each(
 /// doesn't answer for one isn't asked for those after it: each would
 /// wait as long to hear the same, and they are said as never asked,
 /// which is not what the one it didn't answer for is.
-fn closed(close: impl Fn(&Cell) -> Result<(), Failure>, cells: Vec<Cell>) -> Answered {
+fn closed(close: impl Fn(&Cell) -> Ended, cells: Vec<Cell>) -> Answered {
     let mut asked = Vec::new();
     let mut cells = cells.into_iter();
     for cell in cells.by_ref() {
@@ -339,9 +383,10 @@ mod tests {
                 started.send(()).expect("the test waits");
                 released.recv().expect("the test lets it go");
             }
-            Ok(())
+            Ok(None)
         };
-        let said = each(close, move |answered| {
+        let in_turn = move |cells| closed(&close, cells);
+        let said = each(in_turn, move |answered| {
             let Answered::Closed { asked, unasked } = answered else {
                 panic!("not what became of cells closed: {answered:?}");
             };
@@ -373,7 +418,7 @@ mod tests {
         let close = |cell: &Cell| match cell.address.as_str() {
             "REFUSE" => Err(Failure::new(Exit::Refused, "the node refused")),
             "SILENT" => Err(Failure::new(Exit::Unavailable, "the node isn't answering")),
-            _ => Ok(()),
+            _ => Ok(None),
         };
         let said = ["TAKEN1", "REFUSE", "SILENT", "AFTER1", "AFTER2"].map(cell);
         let Answered::Closed { asked, unasked } = closed(close, said.to_vec()) else {
@@ -402,6 +447,34 @@ mod tests {
     }
 
     #[test]
+    fn the_shell_is_handed_what_reopens_each_cell_and_its_answer_goes_with_them() {
+        let back = |id: &str| Back {
+            id: id.to_owned(),
+            folder: format!("/home/joel/{id}"),
+        };
+        let shut = vec![
+            (cell("GATE01"), back("0d6c")),
+            (cell("ROOMS1"), back("0e7d")),
+        ];
+        let handed = std::cell::RefCell::new(Vec::new());
+        let reopen = |backs: &[Back]| {
+            handed.borrow_mut().extend(backs.to_vec());
+            Err(Failure::new(Exit::Refused, "the shell didn't reopen it"))
+        };
+        let Answered::Reopened(cells, opened) = brought(reopen, shut.clone()) else {
+            panic!("not what became of cells brought back");
+        };
+        assert_eq!(handed.into_inner(), [back("0d6c"), back("0e7d")]);
+        assert_eq!(cells, shut, "the cells it was asked of go with its answer");
+        assert_eq!(opened.map_err(|no| no.exit), Err(Exit::Refused));
+        let took = brought(|_| Ok(()), shut);
+        assert!(
+            matches!(took, Answered::Reopened(_, Ok(()))),
+            "a shell that took them is said to have refused: {took:?}"
+        );
+    }
+
+    #[test]
     fn what_s_asked_gives_way_to_what_s_asked_after_it_while_the_node_is_slow() {
         let (started, starts) = mpsc::channel();
         let (release, released) = mpsc::channel::<()>();
@@ -426,6 +499,7 @@ mod tests {
                 Answered::Waited(..) => "waits".to_owned(),
                 Answered::Lines(_) => "lines".to_owned(),
                 Answered::Closed { .. } => "closed".to_owned(),
+                Answered::Reopened(..) => "reopened".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });

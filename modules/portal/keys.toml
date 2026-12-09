@@ -645,7 +645,9 @@ group = "finder/rows"
 # anything: the line asks once, naming the cell and what stays, and only
 # the next key answers. Return closes what it named; Escape keeps it, and
 # so does any other key, which then does what it always does. A row that
-# is no cell has nothing to close. u brings no closed cell back yet.
+# is no cell has nothing to close. u takes the last close back, whole, as
+# his editor's u takes back one change: the desktop's shell reopens each
+# cell it closed that ran here, in a window of its own, once it has ended.
 
 [[key]]
 chord = "d d"
@@ -672,6 +674,13 @@ chord = "Escape"
 does = "Keep what the line asks about"
 when = "while the line asks whether to close"
 act = "back"
+group = "finder/rows"
+
+[[key]]
+chord = "u"
+does = "Bring back the cells last closed here"
+when = "in the finder's list"
+act = "undo"
 group = "finder/rows"
 
 [[key]]

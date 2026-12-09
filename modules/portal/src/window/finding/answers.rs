@@ -37,7 +37,8 @@ impl<Out: Write> Window<Out> {
             }
             Answered::Waited(wants, since) => self.waited(wants, since),
             Answered::Lines(sessions) => self.gathered(sessions),
-            Answered::Closed { asked, unasked } => self.closed(&asked, unasked.len()),
+            Answered::Closed { asked, unasked } => self.closed(asked, unasked.len()),
+            Answered::Reopened(shut, opened) => self.reopened(shut, &opened),
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
                     return Ok(());
