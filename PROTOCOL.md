@@ -9110,7 +9110,15 @@ are all there is it carries nothing,
 and the look says with the rest, once of each, `NAME hasn't said its
 room lately, so nothing shows a session carried there would start`
 or `NAME is cordoned, so being emptied, and a session carried there
-would move again`. Rooms and workers alike are ranked as placement
+would move again`. The first is said of a machine whose facts are
+fresh while its room's word is old, as one whose queue's record
+stopped being written: a machine gone quiet altogether is too stale
+to place by half a minute sooner, and is no machine with room at
+all, as the look's first words then say. One that refuses by the
+cordon's key, said as `never`, is refused in its own words, as any
+taint refuses. And `no session runs on NAME`, said where the look
+has none to choose, is followed by why each machine was left out
+or set aside. Rooms and workers alike are ranked as placement
 ranks machines it heard: within its limits, then over one, then
 saturated, and in each, one kept lively after one that isn't; then
 the most headroom, then by name. That order is among the machines
@@ -12440,9 +12448,11 @@ taints. It is one JSON object,
 `at` the moment it was written, RFC 3339, MACHINE the name the machine
 says for itself, what else it holds passed over. An empty list
 cordons none, which is how a cordon is lifted. The node keeps the
-bounds on it, whatever wrote it. A cordon never refuses work: work
-that only the machine fits, or that names it, still goes there, and
-none is made in its place. A file naming more than one machine
+bounds on it, whatever wrote it. A cordon never refuses work a
+start places: work that only the machine fits, or that names it,
+still goes there, and none is made in its place. Only a look easing
+a machine takes it as more, and carries no session there (below). A
+file naming more than one machine
 cordons none, as does one naming what could be no machine's name: a
 name is 1 to 64 bytes of ASCII letters, digits, `-`, `_` and `.`. So
 does one whose `at` is more than five minutes before
@@ -12473,12 +12483,16 @@ own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
 look easing sessions off a machine carries none to a machine
 `cordoned`, cloud ground or a worker, as it carries none to the
-person's machines outside the cloud, in easing's own words. A
+person's machines outside the cloud, in easing's own words: so
+where the cordoned machine is the only ground with room, a machine
+over its limits keeps its sessions, and a file gone unread for a
+look may cost a session carried onto the machine being emptied. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
 write the file as the node's user may turn new work from any one
-machine while others fit, as a machine saying `cordoned` of itself
-turns it from itself. A node older than the flag
+machine while others fit, and eased sessions from it whether others
+fit or not, as a machine saying `cordoned` of itself
+turns both from itself. A node older than the flag
 refuses to start
 with it.
 

@@ -7,7 +7,8 @@
 //! and the node only holds the file's name and hands this the machines
 //! it heard and its own machine's name ([`Cordon::over`]). Its taint
 //! only prefers not, so work that only the machine
-//! fits still goes there, and none is made in its place. The node's
+//! fits still goes there, and none is made in its place; a look easing
+//! a machine alone carries no session to it. The node's
 //! own machine is never given it. A file naming
 //! more than one machine gives nothing, as does one naming what could
 //! be no machine's name. One that says it was written
@@ -20,7 +21,8 @@
 //! refused, gone or unread fails toward work going on as before:
 //! nothing is held between reads but what the journal was last told,
 //! since a cordon lost for one placement costs one start on a machine
-//! that still takes work. Why a file gives nothing is said in this
+//! that still takes work, or one session eased onto it. Why a file
+//! gives nothing is said in this
 //! module's own words, with none of the file's, and where the machine
 //! it names is given nothing, the journal says that too.
 
