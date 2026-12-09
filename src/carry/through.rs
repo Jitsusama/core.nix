@@ -2620,6 +2620,95 @@ pub fn held(handover: &Path, session: &str, asked_for: Duration) -> io::Result<O
     }
 }
 
+/// The process that holds a done file another has ([`held`]), as the
+/// system's list of locks names it ([`holder`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Holder {
+    /// Its process's id, as the list says it.
+    pub pid: u32,
+    /// The name its program runs under, as the system says it of the
+    /// process: its own word, which it may set. None where it can't
+    /// be read, as of a process gone since.
+    pub program: Option<String>,
+}
+
+impl Holder {
+    /// How it is said in a log line: its id, and its program's name
+    /// where one was read, escaped and cut, since the process chose
+    /// it.
+    #[must_use]
+    pub fn said(&self) -> String {
+        match &self.program {
+            Some(program) => {
+                let program = escaped_and_cut(program, STRAY_NAMED);
+                format!("process {} ({program})", self.pid)
+            }
+            None => format!("process {}, whose program's name can't be read", self.pid),
+        }
+    }
+}
+
+/// How the system's list of locks says the kind of lock a done file
+/// is held by ([`held`]).
+const HELD_AS: &str = "FLOCK";
+
+/// The process `locks`, the system's list of locks as Linux says it
+/// in `/proc/locks`, names as holding the file at the device and
+/// inode `stands` by the kind of lock a done file is held by
+/// ([`HELD_AS`]): the first such, as only one can hold it. A line
+/// reads `1: FLOCK  ADVISORY  WRITE 4242 fd:01:5767 0 EOF`, the
+/// device's two numbers in hex; one that only waits for a lock has
+/// `->` after its number and is passed over, as is one of another
+/// kind, of another file, or that says no process or no place.
+fn named_in(locks: &str, stands: (u32, u32, u64)) -> Option<u32> {
+    locks.lines().find_map(|line| {
+        let mut words = line.split_whitespace().skip(1);
+        if words.next() != Some(HELD_AS) {
+            return None;
+        }
+        // Past whether it is advised and what it bars.
+        let process = words.nth(2)?.parse().ok()?;
+        let mut place = words.next()?.split(':');
+        let major = u32::from_str_radix(place.next()?, 16).ok()?;
+        let minor = u32::from_str_radix(place.next()?, 16).ok()?;
+        let inode = place.next()?.parse().ok()?;
+        ((major, minor, inode) == stands).then_some(process)
+    })
+}
+
+/// Who holds `session`'s done file in `handover` where another has
+/// it ([`held`]), as the system's list of locks in `procs`, Linux's
+/// `/proc` or a stand-in for it, names the process ([`named_in`]),
+/// with the name its program runs under. The hold's file is looked
+/// at through no link. None where the list can't be read, as on a
+/// Mac, which has none, or names no holder: one in a process
+/// namespace the reader can't see into is left out of the list, and
+/// on a disk whose files say another device than its locks do none
+/// matches.
+///
+/// What it gives: where a session is kept from coming back, the log
+/// names the process that keeps it, so its reader knows what to end.
+#[must_use]
+pub fn holder(procs: &Path, handover: &Path, session: &str) -> Option<Holder> {
+    use std::os::unix::fs::MetadataExt as _;
+    if !names_a_mark(session) {
+        return None;
+    }
+    let hold = fs::symlink_metadata(handover.join(format!(".{session}{CARRY_HELD}"))).ok()?;
+    let device = hold.dev();
+    let stands = (
+        rustix::fs::major(device),
+        rustix::fs::minor(device),
+        hold.ino(),
+    );
+    let locks = fs::read_to_string(procs.join("locks")).ok()?;
+    let pid = named_in(&locks, stands)?;
+    let program = fs::read_to_string(procs.join(pid.to_string()).join("comm"))
+        .ok()
+        .map(|name| name.trim_end().to_owned());
+    Some(Holder { pid, program })
+}
+
 /// How the name of the mark beside a done file its session was
 /// brought back from ends ([`mark_back`]).
 pub const CARRY_BACK: &str = ".carry-back";

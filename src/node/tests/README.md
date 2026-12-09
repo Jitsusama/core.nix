@@ -278,6 +278,10 @@ areas sharing one would hide one from a reader:
   file of a session it brings back from its word until its own
   start is answered, its wait between them, and goes on without the
   hold where it can't be asked for, asking again as its wait ends.
+  One whose done file another program than mycelium's holds, by
+  the system's list of locks, is brought back without the hold,
+  the log naming the process; one a carry may hold, or the list
+  names no holder of, is left, the log saying which.
   One that runs here again, by
   that start or its own holder, has its done file marked, so no
   carry starts from it as its log opens, but for one written afresh

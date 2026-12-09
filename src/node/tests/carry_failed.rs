@@ -3039,8 +3039,9 @@ async fn a_start_looser_than_strict_isnt_believed_off_a_record_another_account_c
 }
 
 // And where it believes one, it says so in its log, once, with the
-// session and as whom: a line written into the record by another
-// hand leaves that trace of the start it made.
+// session and as whom, as the look takes it and whatever comes of
+// the start: a line written into the record by another hand leaves
+// that trace.
 #[tokio::test]
 async fn a_look_says_in_its_log_as_whom_its_record_has_it_bring_a_session_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -3163,5 +3164,274 @@ async fn a_look_says_an_agents_fence_and_whether_it_was_shown_unfenced_in_its_lo
             "{as_whom}: {said:?}"
         );
         let (_given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    }
+}
+
+/// Has skiff read its machine's processes, the system's list of
+/// locks among them, in a folder of `dir` that stands in for the
+/// system's own, and answers that folder: empty, so no lock is
+/// listed until [`locks_listed`] says one.
+fn processes_in(skiff: &mut Shared<Memory>, dir: &Path) -> PathBuf {
+    let procs = dir.join("proc");
+    fs::create_dir_all(&procs).expect("a folder of processes");
+    skiff.processes = Arc::new(Processes::Folder(procs.clone()));
+    procs
+}
+
+/// Lists `locks` in `procs` as the system's list of locks says them,
+/// and names the program each process of `programs` runs.
+fn locks_listed(procs: &Path, locks: &str, programs: &[(u32, &str)]) {
+    fs::write(procs.join("locks"), locks).expect("the list of locks");
+    for (process, program) in programs {
+        let process = procs.join(process.to_string());
+        fs::create_dir_all(&process).expect("a process");
+        fs::write(process.join("comm"), format!("{program}\n")).expect("its program's name");
+    }
+}
+
+/// Where the system's list of locks says the file stands that the
+/// done file of HARBOR's session on skiff is held by: its device's
+/// two numbers and its inode.
+fn hold_stands(skiff: &Shared<Memory>) -> (u32, u32, u64) {
+    let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
+    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let hold = fs::metadata(handover.join(".s-harbour.carry-held")).expect("the hold's file");
+    let device = hold.dev();
+    (
+        rustix::fs::major(device),
+        rustix::fs::minor(device),
+        hold.ino(),
+    )
+}
+
+/// The line the system's list of locks holds of the lock a done file
+/// is held by, where `process` has it on the file that `stands` at
+/// the device and inode named.
+fn lock_listed(process: u32, (major, minor, inode): (u32, u32, u64)) -> String {
+    format!("1: FLOCK  ADVISORY  WRITE {process} {major:02x}:{minor:02x}:{inode} 0 EOF\n")
+}
+
+/// What skiff's node told its orderer, and said in its log, once
+/// HARBOR's carry failed at its push with its done file held by
+/// another, the system's list of locks saying `listed` of where the
+/// hold's file stands and naming `programs`: nothing was given to
+/// start and no word left.
+async fn left_held(
+    listed: impl Fn((u32, u32, u64)) -> String,
+    programs: &[(u32, &str)],
+) -> (String, Vec<String>) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let procs = processes_in(&mut skiff, dir.path());
+    let _other = holds_done(&skiff, "s-harbour").expect("another holds it");
+    locks_listed(&procs, &listed(hold_stands(&skiff)), programs);
+    let before = crate::lines::said().len();
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(word_left(&skiff, "s-harbour"), None, "and no word is left");
+    let said = crate::lines::said();
+    (told_orderer(&skiff), said[before..].to_vec())
+}
+
+/// What a session left to the holder of its done file has its
+/// orderer told.
+const LEFT_TO_A_CARRY: &str = "HARBOR doesn't run again here, on skiff: another carry holds its \
+                               done file, so it may start it where it goes, and nothing is \
+                               started here.";
+
+// A security reader's row of 9 December 2026 on the hold: whoever
+// can read the file a done file is held by can keep it locked, and
+// for that long the node brought its session back from no failed
+// carry, saying a carry held it and naming nobody. The system's list
+// of locks names the process, and every carry is a program of
+// mycelium's name.
+#[tokio::test]
+async fn a_session_whose_done_file_another_program_holds_is_brought_back_without_the_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let procs = processes_in(&mut skiff, dir.path());
+    let _other = holds_done(&skiff, "s-harbour").expect("another holds it");
+    let listed = lock_listed(4242, hold_stands(&skiff));
+    // This node's own program runs under a name of its own here,
+    // which the holder's is not either.
+    let programs = [(4242, "sleep"), (std::process::id(), "heron")];
+    locks_listed(&procs, &listed, &programs);
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        word_left(&skiff, "s-harbour").is_some(),
+        "on the word left for it"
+    );
+    let said = crate::lines::said();
+    let words = "is held by process 4242 (sleep), which is no program of mycelium's name, so \
+                 no carry holds it: its session is brought back without the hold, and ending \
+                 that process lets the hold go";
+    let named: Vec<&String> = (said.iter())
+        .filter(|line| line.starts_with("s-harbour's done file in ") && line.ends_with(words))
+        .collect();
+    assert!(!named.is_empty(), "the log names who holds it: {said:?}");
+}
+
+// The same, where the process takes hold in the minute the node
+// waits for the session's window, having left its word with no hold
+// to ask for: it asks again as its wait ends, and goes on past that
+// process as it would have then.
+#[tokio::test]
+async fn a_done_file_another_program_takes_hold_of_as_the_node_waits_is_started_from_all_the_same()
+{
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let procs = processes_in(&mut skiff, dir.path());
+    let join = joined(dir.path(), "5e551011");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
+    let mut failing = Box::pin(failing);
+    word_seen(&skiff, &mut failing).await;
+    fs::remove_dir(handover.join(".s-harbour.carry-held")).expect("the folder goes");
+    let _other = holds_done(&skiff, "s-harbour").expect("a process takes hold of it");
+    let listed = lock_listed(4242, hold_stands(&skiff));
+    locks_listed(&procs, &listed, &[(4242, "sleep")]);
+    fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
+    drop(join);
+    let (given, _let_go) = given_and_held(dir.path(), failing).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        word_left(&skiff, "s-harbour").is_some(),
+        "and its word stands"
+    );
+}
+
+// One a carry may hold is left to it as before, and the log names
+// the process, so whoever reads it knows what to end where it is
+// none: this node itself, whatever name the list gives it, a program
+// of mycelium's name, as a carry the person typed is, and one whose
+// program's name can't be read.
+#[tokio::test]
+async fn a_done_file_a_carry_may_hold_is_left_to_it_and_the_log_names_the_process() {
+    let own = std::process::id();
+    let itself = format!("process {own} (sleep), which is this node");
+    let cases: [(u32, Option<&str>, &str); 3] = [
+        (
+            4243,
+            Some("mycelium"),
+            "process 4243 (mycelium), a program of mycelium's name",
+        ),
+        (own, Some("sleep"), &itself),
+        (
+            4244,
+            None,
+            "process 4244, whose program's name can't be read",
+        ),
+    ];
+    for (process, program, named) in cases {
+        let programs: Vec<(u32, &str)> = program.map(|name| (process, name)).into_iter().collect();
+        let listed = |stands| lock_listed(process, stands);
+        let (told, said) = Box::pin(left_held(listed, &programs)).await;
+        assert!(told.contains(LEFT_TO_A_CARRY), "{named}: {told}");
+        let words = format!(
+            "is held by {named}, so it is left as a carry's; where it is none, ending that \
+             process lets the hold go"
+        );
+        assert!(
+            said.iter().any(|line| line.ends_with(&words)),
+            "{words}: {said:?}"
+        );
+    }
+}
+
+// And one the list names no holder of is left as a carry's too, the
+// log saying that it names none: a list that holds no line, a lock on
+// another file or on another device's file of that number, one that
+// only waits for the hold, a lock of another kind, and lines that
+// say no process or no place.
+#[tokio::test]
+async fn a_done_file_the_list_of_locks_names_no_holder_of_is_left_as_a_carrys() {
+    type Listed = fn((u32, u32, u64)) -> String;
+    let cases: [(&str, Listed); 7] = [
+        ("no line", |_| String::new()),
+        ("another file", |(major, minor, inode)| {
+            lock_listed(4242, (major, minor, inode + 1))
+        }),
+        ("another device", |(major, minor, inode)| {
+            lock_listed(4242, (major + 1, minor, inode))
+        }),
+        ("one that waits", |stands| {
+            lock_listed(4242, stands).replacen("1: ", "1: -> ", 1)
+        }),
+        ("another kind", |stands| {
+            lock_listed(4242, stands).replacen("FLOCK ", "POSIX ", 1)
+        }),
+        ("no process", |stands| {
+            lock_listed(4242, stands).replacen(" 4242 ", " -1 ", 1)
+        }),
+        ("no place", |stands| {
+            let line = lock_listed(4242, stands);
+            line[..line.find(" 4242 ").expect("its process") + 5].to_owned() + "\n"
+        }),
+    ];
+    for (how, listed) in cases {
+        let (told, said) = Box::pin(left_held(listed, &[(4242, "sleep")])).await;
+        assert!(told.contains(LEFT_TO_A_CARRY), "{how}: {told}");
+        let words = "is held, and the system's list of locks names no process that holds it, \
+                     so it is left as a carry's";
+        assert!(
+            said.iter().any(|line| line.ends_with(words)),
+            "{how}: {said:?}"
+        );
+    }
+}
+
+// Three keepers' row of 9 December 2026: the name the system gives a
+// process is its program file's, cut at fifteen bytes, so a mycelium
+// installed under another file's name, as a wrapper leaves it, read
+// as no carry's, and its session would have been started here while
+// that carry held its done file. One whose name holds mycelium's, or
+// is the name this node's own process runs under, is left as a
+// carry's.
+#[tokio::test]
+async fn a_done_file_held_under_a_wrapped_name_or_the_nodes_own_is_left_as_a_carrys() {
+    let own = std::process::id();
+    let cases: [(&[(u32, &str)], &str); 2] = [
+        (
+            &[(4245, ".mycelium-wrapp")],
+            "process 4245 (.mycelium-wrapp), a program of mycelium's name",
+        ),
+        (
+            &[(4246, "heron"), (own, "heron")],
+            "process 4246 (heron), a program of this node's own name",
+        ),
+    ];
+    for (programs, named) in cases {
+        let holder = programs[0].0;
+        let listed = move |stands| lock_listed(holder, stands);
+        let (told, said) = Box::pin(left_held(listed, programs)).await;
+        assert!(told.contains(LEFT_TO_A_CARRY), "{named}: {told}");
+        let words = format!(
+            "is held by {named}, so it is left as a carry's; where it is none, ending that \
+             process lets the hold go"
+        );
+        assert!(
+            said.iter().any(|line| line.ends_with(&words)),
+            "{words}: {said:?}"
+        );
     }
 }

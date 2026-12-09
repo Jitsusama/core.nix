@@ -708,7 +708,7 @@ fn keep_asked_within(
     let lock = file.with_extension("jsonl.lock");
     let keeping = super::settle::locked(&lock, waited);
     for line in lines {
-        super::ordered::keep(file, line)?;
+        super::ordered::keep_as_it_stands(file, line)?;
     }
     let shown = file.display();
     match keeping {
