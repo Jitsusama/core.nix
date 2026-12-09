@@ -56,6 +56,10 @@ pub(super) fn help() -> Help {
             "--count was asked by an account that isn't root",
         )
         .exit(Exit::TryAgain, "a count of the disk is already under way")
+        .exit(
+            Exit::Unavailable,
+            "--count was asked of a disk that isn't Btrfs",
+        )
 }
 
 /// A share of a whole, to a tenth of a percent.
@@ -121,6 +125,7 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         std::io::ErrorKind::NotFound => {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         }
+        std::io::ErrorKind::Unsupported => Failure::new(Exit::Unavailable, error.to_string()),
         _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
     })?;
     match counted {
@@ -174,23 +179,27 @@ fn items_said(classes: &[Class]) -> Vec<Vec<String>> {
     rows
 }
 
-/// When the classes were counted, in words, or how they come to be
-/// where the disk is one the machine's guard can count and hasn't.
-fn counted_said(account: &Account) -> Option<String> {
+/// When the classes were counted, in words, with what that count said
+/// of the declaration, or how they come to be where the disk is one the
+/// machine's guard can count and hasn't.
+fn counted_said(account: &Account) -> Vec<String> {
     let Some(at) = account.counted_at else {
-        return account.pool.is_some().then(|| {
-            "The machine's guard hasn't counted this disk's classes: it counts a Btrfs disk \
-             by night once its machine declares classes, and root can ask with --count."
-                .to_owned()
-        });
+        let uncounted = "The machine's guard hasn't counted this disk's classes: it counts a \
+                         Btrfs disk by night once its machine declares classes, and root can \
+                         ask with --count.";
+        return account.pool.iter().map(|_| uncounted.to_owned()).collect();
     };
     // A wall clock's seconds fit; one that doesn't names no time.
     let at = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);
-    Some(format!(
+    let when = format!(
         "The classes are as the machine's guard counted them at {}; what the disk stores \
          is as it is now.",
         terminal_kit::time::rfc3339(at),
-    ))
+    );
+    let notes = account.notes.iter();
+    std::iter::once(when)
+        .chain(notes.map(|note| format!("The count says: {note}.")))
+        .collect()
 }
 
 /// The account of the disk `path` is on.
@@ -268,8 +277,8 @@ pub(super) fn account(
         context.room,
         &[3],
     ));
-    if let Some(counted) = counted_said(&account) {
-        blocks.push(layout::paragraph(&counted, 0, context.room.for_prose()));
+    for said in counted_said(&account) {
+        blocks.push(layout::paragraph(&said, 0, context.room.for_prose()));
     }
     let items = items_said(&account.classes);
     if !items.is_empty() {

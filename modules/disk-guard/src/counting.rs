@@ -15,7 +15,9 @@
 //! A subvolume no root lies in is one place whole, and its file keeps no
 //! places: where it lies is asked afresh at every count, so a tree moved
 //! or a class declared anew costs no read. One a root lies in has each
-//! file placed as it is read, and is read again when the classes change.
+//! file placed as it is read, and is read again when the classes change
+//! or the subvolume comes to lie in another place, whose its files under
+//! no root of its own are.
 
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
 use crate::runs::{self, Kept, Place, Run, Source, Tally};
@@ -50,6 +52,9 @@ struct Read {
     /// and under which declaration of the classes.
     marked: bool,
     declared: u64,
+    /// Where a marked one lay, by a number for that place's name: its
+    /// files under no root of its own are that place's.
+    lay: u64,
 }
 
 /// What a count is asked.
@@ -62,7 +67,8 @@ pub struct Asked<'a> {
     pub declared: u64,
     /// Where this disk's runs are kept.
     pub folder: &'a Path,
-    /// Whether to stop, asked between files' runs: a writers' hold began.
+    /// Whether to stop, asked between files' runs and through the
+    /// tally: a writers' hold began.
     pub stop: &'a dyn Fn() -> bool,
 }
 
@@ -261,14 +267,22 @@ fn sweep(folder: &Path, kept: &BTreeMap<u64, Read>) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether what was read of a subvolume still says what it holds.
-fn fresh(read: &Read, subvolume: &Subvolume, marked: bool, asked: &Asked) -> bool {
+/// Whether what was read of a subvolume still says what it holds: it
+/// stands as it stood, is placed as it was, and every file of its runs
+/// is there and whole.
+fn fresh(read: &Read, subvolume: &Subvolume, now: &Read, asked: &Asked) -> bool {
     let tree = subvolume.root.id;
-    read.generation == subvolume.root.generation
-        && read.at == subvolume.root.at
-        && read.marked == marked
-        && (!marked || read.declared == asked.declared)
-        && (0..read.files).all(|index| file(asked.folder, tree, index).exists())
+    read.generation == now.generation
+        && read.at == now.at
+        && read.marked == now.marked
+        && (!now.marked || (read.declared == now.declared && read.lay == now.lay))
+        && (0..read.files).all(|index| Kept::open(&file(asked.folder, tree, index)).is_ok())
+}
+
+/// Whether an error says the thing asked of is gone, as a subvolume
+/// deleted since the count listed it is.
+fn gone(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotFound
 }
 
 /// Counts the filesystem `trees` reads. None where `asked.stop` said to
@@ -292,24 +306,40 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
         let tree = subvolume.root.id;
         let marked = placing.marked(tree);
         let before = kept.get(&tree).copied();
-        if before.is_some_and(|read| fresh(&read, subvolume, marked, asked)) {
+        // One deleted since the listing is counted no more.
+        let lay = match lies(&mut placing, asked, tree, marked) {
+            Ok(lay) => lay,
+            Err(error) if gone(&error) => {
+                kept.remove(&tree);
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        let mut now = Read {
+            generation: subvolume.root.generation,
+            at: subvolume.root.at,
+            files: 0,
+            marked,
+            declared: asked.declared,
+            lay,
+        };
+        if before.is_some_and(|read| fresh(&read, subvolume, &now, asked)) {
             continue;
         }
         if (asked.stop)() {
             return Ok(None);
         }
         let had = before.map_or(0, |read| read.files);
-        let Some(files) = read(trees, &mut placing, asked, tree, had)? else {
-            return Ok(None);
+        now.files = match read(trees, &mut placing, asked, tree, had) {
+            Ok(Some(files)) => files,
+            Ok(None) => return Ok(None),
+            Err(error) if gone(&error) => {
+                kept.remove(&tree);
+                continue;
+            }
+            Err(error) => return Err(error),
         };
         placing.forget();
-        let now = Read {
-            generation: subvolume.root.generation,
-            at: subvolume.root.at,
-            files,
-            marked,
-            declared: asked.declared,
-        };
         kept.insert(tree, now);
         // Kept after each, so a count stopped later goes on from here.
         crate::state::save_unflushed(&note, &kept)?;
@@ -318,34 +348,76 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
     }
     crate::state::save_unflushed(&note, &kept)?;
     sweep(asked.folder, &kept)?;
-    let mut sources = Vec::new();
-    let mut kept_bytes = 0;
-    for (&tree, read) in &kept {
-        for index in 0..read.files {
-            let path = file(asked.folder, tree, index);
-            kept_bytes += fs::metadata(&path)?.len();
-            let kept = Kept::open(&path)?;
-            let places = match &kept.places {
-                Some(named) => named
-                    .iter()
-                    .map(|place| placing.number_of(place, asked.classes))
-                    .collect(),
-                None => vec![placing.of_subvolume(tree)?],
-            };
-            sources.push(Source { kept, places });
-        }
+    let tallied = tallied(&mut placing, asked, &kept);
+    if tallied
+        .as_ref()
+        .is_err_and(|error| error.kind() == io::ErrorKind::InvalidData)
+    {
+        // Runs that won't read are let go, so the next count reads
+        // every subvolume again rather than failing as this one did.
+        let _ = fs::remove_file(&note);
     }
-    let places = placing.places().to_vec();
-    let class_of: Vec<u32> = places.iter().map(|(class, _)| *class).collect();
-    let tally = runs::tally(sources, &class_of, asked.classes.len())?;
+    let Some((tally, kept_bytes)) = tallied? else {
+        return Ok(None);
+    };
     Ok(Some(Count {
         tally,
-        places,
+        places: placing.places().to_vec(),
         subvolumes: subvolumes.len(),
         read: read_now,
         tree_bytes,
         kept_bytes,
     }))
+}
+
+/// Where the subvolume `tree` lies, as a number for that place's name,
+/// where it is `marked`; nothing where it isn't, since it is then placed
+/// afresh at every count.
+fn lies<T: Trees>(
+    placing: &mut Placing<T>,
+    asked: &Asked,
+    tree: u64,
+    marked: bool,
+) -> io::Result<u64> {
+    if !marked {
+        return Ok(0);
+    }
+    let place = placing.of_subvolume(tree)?;
+    let named = placing.named(place, asked.classes);
+    Ok(fingerprint(&format!("{named:?}")))
+}
+
+/// Tallies the runs kept of every subvolume in `kept`, and gives what
+/// their files take beside it. None where `asked.stop` said to stop.
+fn tallied<T: Trees>(
+    placing: &mut Placing<T>,
+    asked: &Asked,
+    kept: &BTreeMap<u64, Read>,
+) -> io::Result<Option<(Tally, u64)>> {
+    let mut sources = Vec::new();
+    let mut kept_bytes = 0;
+    for (&tree, read) in kept {
+        for index in 0..read.files {
+            let path = file(asked.folder, tree, index);
+            kept_bytes += fs::metadata(&path)?.len();
+            let mut kept = Kept::open(&path)?;
+            let places = match kept.places.take() {
+                Some(named) => named
+                    .iter()
+                    .map(|place| placing.number_of(place, asked.classes))
+                    .collect(),
+                // One whose holder went since the listing lies nowhere.
+                None => vec![match placing.of_subvolume(tree) {
+                    Err(error) if gone(&error) => 0,
+                    place => place?,
+                }],
+            };
+            sources.push(Source { kept, places });
+        }
+    }
+    let class_of: Vec<u32> = placing.places().iter().map(|(class, _)| *class).collect();
+    let tally = runs::tally(sources, &class_of, asked.classes.len(), asked.stop)?;
+    Ok(tally.map(|tally| (tally, kept_bytes)))
 }
 
 /// The classes a count found, by the names it numbered them under:
@@ -396,14 +468,114 @@ fn classes_counted(
             .items
             .sort_by(|one, other| other.own.cmp(&one.own).then(one.name.cmp(&other.name)));
     }
-    classes.retain(|class| class.own + class.shared > 0 || declared.contains_key(&class.name));
+    // Swap files marked are a class though they hold nothing, so the
+    // account doesn't count them again from the kernel's list.
+    classes.retain(|class| {
+        class.own + class.shared > 0
+            || declared.contains_key(&class.name)
+            || (class.name == SWAP && !class.roots.is_empty())
+    });
     classes
 }
 
+/// How long a disk's runs and its count are kept after it was last
+/// counted: one gone that long is let go.
+pub const KEPT_FOR: std::time::Duration = std::time::Duration::from_hours(30 * 24);
+
+/// Removes from `account`, the folder every disk's runs are kept under,
+/// the runs of each disk but `ours` whose note was last written thirty
+/// days or more before `now`, unless a count of it is under way.
+pub fn let_go(account: &Path, ours: &Path, now: std::time::SystemTime) {
+    // A folder that won't list holds nothing this could let go.
+    let Ok(disks) = fs::read_dir(account) else {
+        return;
+    };
+    for disk in disks.flatten() {
+        let folder = disk.path();
+        // One with no note yet may be a disk's first count, under way.
+        let Ok(noted) = fs::metadata(folder.join(READ)).and_then(|note| note.modified()) else {
+            continue;
+        };
+        let old = now
+            .duration_since(noted)
+            .is_ok_and(|since| since >= KEPT_FOR);
+        // One whose lock won't open or is held is left to its count.
+        let free = fs::File::open(folder.join(LOCK)).is_ok_and(|lock| {
+            let asked = rustix::fs::FlockOperation::NonBlockingLockExclusive;
+            rustix::fs::flock(&lock, asked).is_ok()
+        });
+        if folder != ours && old && free {
+            // What stays is tried again after the next count.
+            let _ = fs::remove_dir_all(&folder);
+        }
+    }
+}
+
+/// What the class roots and swap files of one disk are on it.
+#[cfg(target_os = "linux")]
+struct Marked {
+    marks: BTreeMap<(u64, u64), Mark>,
+    /// The swap files on this disk.
+    swaps: Vec<PathBuf>,
+    /// What the account says beside the count: each root left unmarked
+    /// that its machine would expect counted.
+    notes: Vec<String>,
+}
+
+/// Marks each root of `declared` and each of `swaps` that is on `disk`.
+/// `number` gives a class's number by its name.
+#[cfg(target_os = "linux")]
+fn marked(
+    disk: u64,
+    declared: &BTreeMap<String, crate::config::Class>,
+    swaps: &[PathBuf],
+    number: &dyn Fn(&str) -> u32,
+) -> io::Result<Marked> {
+    use crate::linux::Rooted;
+    let mut found = Marked {
+        marks: BTreeMap::new(),
+        swaps: Vec::new(),
+        notes: Vec::new(),
+    };
+    let roots = declared.iter().flat_map(|(name, class)| {
+        let roots = class.roots.iter();
+        roots.map(move |root| (root, number(name), class.each, false))
+    });
+    let swapped = swaps
+        .iter()
+        .map(|swap| (swap, number(crate::accounting::SWAP), false, true));
+    for (root, class, each, swap) in roots.chain(swapped) {
+        // A root that isn't there marks nothing, as one on another
+        // disk or another kind of filesystem doesn't.
+        match crate::linux::rooted(root) {
+            Ok(Rooted::At { pool, tree, inode }) if pool == disk => {
+                found.marks.insert((tree, inode), Mark { class, each });
+                if swap {
+                    found.swaps.push(root.clone());
+                }
+            }
+            Ok(Rooted::Linked) => found.notes.push(format!(
+                "{} is reached through a link, so nothing is counted as it: declare the \
+                 path the link leads to",
+                root.display()
+            )),
+            Ok(Rooted::Unsaid) => {
+                return Err(io::Error::other(
+                    "this kernel doesn't say which subvolume a folder is in, which Linux \
+                     does from 6.10, so no class could be placed",
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(found)
+}
+
 /// Counts the Btrfs disk `path` is on by the classes `declared`, with
-/// each of `swaps`, the swap files the kernel lists, its own class's.
-/// The runs read are kept beneath the state folder `state`. None where
-/// `stop` said to stop.
+/// each of `swaps`, the swap files the kernel lists, its own class's
+/// where it is on this disk. The runs read are kept beneath the state
+/// folder `state`. None where `stop` said to stop; unsupported where
+/// the disk isn't Btrfs, before anything is made.
 #[cfg(target_os = "linux")]
 pub fn disk(
     path: &Path,
@@ -413,8 +585,17 @@ pub fn disk(
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<crate::accounting::Counted>> {
     use crate::accounting::{Counted, SWAP};
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let walk = crate::disk_reads::Walk::start();
+    if crate::pool::btrfs_sysfs(path)?.is_none() {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!(
+                "{} isn't on a Btrfs disk, the one kind counted",
+                path.display()
+            ),
+        ));
+    }
     let disk = crate::pool::pool(path)?;
     // Class 0 is no class; swap files are a class though none declares
     // them, since the kernel says where each is.
@@ -427,35 +608,31 @@ pub fn disk(
         let found = names.iter().position(|class| class == name);
         u32::try_from(found.unwrap_or_default()).unwrap_or_default()
     };
-    let mut marks = BTreeMap::new();
-    let mut mark = |root: &Path, class: u32, each: bool| {
-        // A root that isn't there, or lies on another disk, marks
-        // nothing here.
-        if crate::pool::pool(root).is_ok_and(|on| on == disk)
-            && let Ok(Some(named)) = crate::linux::named_in_tree(root)
-        {
-            marks.insert(named, Mark { class, each });
-        }
-    };
-    for (name, class) in declared {
-        for root in &class.roots {
-            mark(root, number(name), class.each);
-        }
-    }
-    for swap in swaps {
-        mark(swap, number(SWAP), false);
-    }
+    let Marked {
+        marks,
+        swaps,
+        notes,
+    } = marked(disk, declared, swaps, &number)?;
     // The roots as the disk names them, so one moved or made anew has
     // the subvolumes placed file by file read again.
     let declared_as = fingerprint(&format!("{names:?} {marks:?}"));
-    let folder = state.join("account").join(format!("{disk:016x}"));
-    fs::create_dir_all(&folder)?;
-    // Its files name every quest and tree: the machine's alone to read.
-    fs::set_permissions(state.join("account"), fs::Permissions::from_mode(0o700))?;
+    let account = state.join("account");
+    let folder = account.join(format!("{disk:016x}"));
+    // The guard's own working files, which nothing else reads: made
+    // the machine's alone, and one made otherwise closed.
+    let mut closed = fs::DirBuilder::new();
+    closed.recursive(true).mode(0o700).create(&folder)?;
+    fs::set_permissions(&account, fs::Permissions::from_mode(0o700))?;
     let lock = fs::File::create(folder.join(LOCK))?;
     // Held until this returns; the kernel lets it go however that is.
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;
-    let trees = crate::tree_search::Search::through(path)?;
+    // Any folder of the disk serves a search, so a root that is a
+    // file is searched through the folder it lies in.
+    let through = match path.parent() {
+        Some(above) if !path.is_dir() => above,
+        _ => path,
+    };
+    let trees = crate::tree_search::Search::through(through)?;
     let asked = Asked {
         classes: &names,
         marks: marks.into_iter().collect(),
@@ -466,7 +643,8 @@ pub fn disk(
     let Some(count) = count(&trees, &asked)? else {
         return Ok(None);
     };
-    let classes = classes_counted(&names, declared, swaps, &count);
+    let_go(&account, &folder, std::time::SystemTime::now());
+    let classes = classes_counted(&names, declared, &swaps, &count);
     let walked = walk.end();
     Ok(Some(Counted {
         disk,
@@ -481,5 +659,6 @@ pub fn disk(
         seconds: walked.seconds,
         disk_read: walked.read,
         kept_bytes: count.kept_bytes,
+        notes,
     }))
 }

@@ -74,7 +74,9 @@ in
       # What a Btrfs disk's account is divided by wherever the guard
       # runs. A machine adds its own classes beside these, nearer roots
       # winning, so what it names comes out of the rest of home or of
-      # the system. A root that isn't there marks nothing.
+      # the system. A root that isn't there marks nothing. A machine
+      # that wants no nightly count sets `account.classes` to
+      # `lib.mkForce { }`.
       account.classes = {
         "Nix store" = lib.mkDefault {
           roots = [ "/nix" ];

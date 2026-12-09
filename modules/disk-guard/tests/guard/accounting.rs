@@ -51,6 +51,7 @@ fn account(pool: Pool) -> Account {
         }],
         between: 0,
         counted_at: None,
+        notes: Vec::new(),
     }
 }
 
@@ -176,6 +177,7 @@ fn counted(disk: u64, at: f64) -> Counted {
         seconds: 1.5,
         disk_read: Some(4096),
         kept_bytes: 2_000,
+        notes: Vec::new(),
     }
 }
 
@@ -240,6 +242,30 @@ fn a_count_is_kept_for_any_account_to_read_in_place_of_the_last_of_its_disk() {
     }
     fs::write(state.join("account.json"), "{ cut sho").unwrap();
     assert_eq!(kept(&state), [], "one that won't read is a count not made");
+}
+
+#[test]
+fn a_count_thirty_days_older_than_the_one_kept_is_of_a_disk_gone_and_let_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let day = 24.0 * 3600.0;
+    keep(dir.path(), counted(1, 100.0)).unwrap();
+    keep(dir.path(), counted(2, 100.0 + day)).unwrap();
+    keep(dir.path(), counted(3, 100.0 + 30.0 * day)).unwrap();
+    let disks: Vec<u64> = kept(dir.path()).iter().map(|count| count.disk).collect();
+    assert_eq!(disks, [2, 3], "the one thirty days older is let go");
+}
+
+#[test]
+fn what_a_count_says_of_the_declaration_is_said_with_the_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut account = account(pool(&sysfs(dir.path())).unwrap());
+    assert_eq!(account.json()["count_notes"], serde_json::json!([]));
+    account.notes = vec!["/home/u/trees is reached through a link".to_owned()];
+    let said = account.json();
+    assert_eq!(
+        said["count_notes"][0], "/home/u/trees is reached through a link",
+        "{said}"
+    );
 }
 
 #[test]
@@ -409,13 +435,22 @@ mod said {
             "a swap file the count placed in no class is still the kernel's to say: {out}"
         );
         assert_eq!(said["classes"][0]["items"].as_array().unwrap().len(), 7);
-        let own = 40 * super::GIB + 2048 * 1024;
-        let divided = said["divided_bytes"].as_u64().unwrap();
-        assert_eq!(
-            said["uncounted_bytes"].as_u64().unwrap(),
-            divided.saturating_sub(own + 2 * super::GIB),
-            "{out}"
-        );
+        assert_eq!(said["shared_between_classes_bytes"], 2 * super::GIB);
+        assert_eq!(said["count_notes"], serde_json::json!([]), "{out}");
+    }
+
+    #[test]
+    fn an_account_in_words_says_what_the_count_said_of_the_declaration() {
+        let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        let mut counted = super::counted(disk, 1_796_850_000.0);
+        counted.notes = vec!["/home/u/trees is reached through a link".to_owned()];
+        super::keep(&machine.env.system_state, counted).unwrap();
+        let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let said = "The count says: /home/u/trees is reached through a link.";
+        assert!(out.contains(said), "{said:?} isn't said: {out}");
     }
 
     #[test]

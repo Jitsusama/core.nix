@@ -101,7 +101,11 @@ fn a_file_cut_short_within_a_run_is_damage_rather_than_fewer_runs() {
     let mut runs = vec![run(BLOCK, BLOCK, 0), run(900 * BLOCK, 700 * BLOCK, 0)];
     write(&path, None, &mut runs).unwrap();
     let whole = fs::read(&path).unwrap();
-    fs::write(&path, &whole[..whole.len() - 1]).unwrap();
+    // The second run's length, spoiled where it stands: its top bit
+    // says more follows, and the file ends.
+    let mut spoiled = whole.clone();
+    *spoiled.last_mut().unwrap() |= 0x80;
+    fs::write(&path, &spoiled).unwrap();
     let mut kept = Kept::open(&path).unwrap();
     assert_eq!(kept.next_run().unwrap(), Some(run(BLOCK, BLOCK, 0)));
     let error = kept.next_run().unwrap_err();
@@ -111,6 +115,51 @@ fn a_file_cut_short_within_a_run_is_damage_rather_than_fewer_runs() {
         Kept::open(&path).is_err(),
         "nor is a file that opens wrongly"
     );
+}
+
+#[test]
+fn a_file_that_isnt_as_long_as_its_opening_says_is_damage_wherever_it_was_cut() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("cut.runs");
+    let mut runs = vec![run(BLOCK, BLOCK, 0), run(900 * BLOCK, 700 * BLOCK, 0)];
+    write(&path, None, &mut runs).unwrap();
+    let whole = fs::read(&path).unwrap();
+    let opening = whole.iter().position(|&byte| byte == b'\n').unwrap() + 1;
+    // The first run takes two bytes, so this ends between two runs,
+    // where a reader that only read on would see one run and no damage.
+    for (length, how) in [
+        (whole.len() - 1, "within a run"),
+        (opening + 2, "between two runs"),
+        (opening, "before any run"),
+    ] {
+        fs::write(&path, &whole[..length]).unwrap();
+        let error = Kept::open(&path).err().map(|error| error.kind());
+        assert_eq!(error, Some(ErrorKind::InvalidData), "cut {how}");
+    }
+    let mut longer = whole.clone();
+    longer.extend([1, 1]);
+    fs::write(&path, &longer).unwrap();
+    assert!(Kept::open(&path).is_err(), "nor one added to");
+    fs::write(&path, &whole).unwrap();
+    assert_eq!(read(&path).len(), 2, "the file as it was written reads");
+}
+
+#[test]
+fn a_tally_told_to_stop_says_nothing_rather_than_a_part() {
+    let dir = tempfile::tempdir().unwrap();
+    let runs: Vec<Run> = (0..(1 << 17)).map(|at| run(at * BLOCK, BLOCK, 0)).collect();
+    let asked = std::cell::Cell::new(0);
+    let stop = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    let sources = vec![source(dir.path(), "a.runs", &[1], &runs)];
+    let stopped = tally(sources, &[0, 1], 2, &stop).unwrap();
+    assert_eq!(stopped, None, "stopped the second time it asked");
+    assert_eq!(asked.get(), 2, "asked once every 65,536 runs");
+    let sources = vec![source(dir.path(), "a.runs", &[1], &runs)];
+    let whole = tally(sources, &[0, 1], 2, &|| false).unwrap().unwrap();
+    assert_eq!(whole.runs, 1 << 17, "and one never stopped counts all");
 }
 
 #[test]
@@ -168,7 +217,7 @@ fn a_run_is_its_places_own_when_nothing_else_names_it_and_shared_when_something_
             &[run(4 * BLOCK, BLOCK, 0), run(8 * BLOCK, 5 * BLOCK, 0)],
         ),
     ];
-    let tally = tally(sources, &class_of, 3).unwrap();
+    let tally = tally(sources, &class_of, 3, &|| false).unwrap().unwrap();
     let held = |own: u64, shared: u64| Held {
         own: own * BLOCK,
         shared: shared * BLOCK,
@@ -197,7 +246,7 @@ fn a_run_two_files_of_one_place_name_is_that_places_own() {
         source(dir.path(), "a.runs", &[1], &[run(0, BLOCK, 0)]),
         source(dir.path(), "b.runs", &[1], &[run(0, BLOCK, 0)]),
     ];
-    let tally = tally(sources, &class_of, 2).unwrap();
+    let tally = tally(sources, &class_of, 2, &|| false).unwrap().unwrap();
     let own = Held {
         own: BLOCK,
         shared: 0,
@@ -220,7 +269,7 @@ fn one_file_naming_a_run_for_two_places_shares_it_between_them() {
         run(9 * BLOCK, BLOCK, 1),
     ];
     let sources = vec![source(dir.path(), "home.runs", &[1, 2], &runs)];
-    let tally = tally(sources, &[0, 1, 1], 2).unwrap();
+    let tally = tally(sources, &[0, 1, 1], 2, &|| false).unwrap().unwrap();
     assert_eq!(
         tally.places[1..],
         [

@@ -310,7 +310,7 @@ impl Guard {
         // band reads healthy until this step reads it, so the first measure
         // waited out a whole pass, and passes took 20 and 29 minutes on 26
         // October.
-        self.read_disks(tick.wall);
+        self.read_disks(tick.wall, powered(senses.power, senses.saver));
         self.watch_roots();
         self.list_garbage(tick.wall, spare_moment, overload, roomy(senses.pressure));
         // Before the garbage's own pass is weighed, which needs no survey

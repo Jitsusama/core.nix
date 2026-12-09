@@ -3,7 +3,7 @@
 //! each a subvolume, and a folder of quests' scratch, beside a swap
 //! file's subvolume. The same filesystem serves `counting.rs`.
 
-use disk_guard::places::{Entry, Mark, Placing, REMEMBERED, Subvolume, Trees};
+use disk_guard::places::{Entry, Mark, PLACES, Placing, REMEMBERED, Subvolume, Trees};
 use disk_guard::runs::Place;
 use disk_guard::tree_search::{Lies, Root, TOP};
 use std::cell::{Cell, RefCell};
@@ -57,6 +57,8 @@ pub(crate) struct Disk {
     /// The subvolume whose search sets `stopped` as it begins.
     pub(crate) stops_in: Cell<Option<u64>>,
     pub(crate) stopped: Cell<bool>,
+    /// A subvolume deleted since it was listed: its search finds none.
+    pub(crate) gone: Cell<Option<u64>>,
 }
 
 impl Disk {
@@ -151,6 +153,9 @@ impl Trees for Disk {
     }
 
     fn scan(&self, tree: u64, each: &mut dyn FnMut(Entry) -> io::Result<bool>) -> io::Result<()> {
+        if self.gone.get() == Some(tree) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
         self.scans.borrow_mut().push(tree);
         if self.stops_in.get() == Some(tree) {
             self.stopped.set(true);
@@ -334,6 +339,25 @@ fn folders_past_what_a_climb_remembers_are_let_go_and_climbed_afresh() {
         "the first folder was let go, so it is asked where it lies again"
     );
     assert_eq!(placing.places().len(), 2, "and no place is made twice");
+}
+
+#[test]
+fn a_root_of_more_folders_than_a_count_names_counts_the_rest_as_the_class() {
+    let disk = Disk::new();
+    let mut placing = Placing::new(&disk, &disk.subvolumes, Disk::marks());
+    let mut last = 0;
+    for tree in 0..PLACES + 5 {
+        let name = format!("tree-{tree}");
+        last = placing.of_file(HOME, 1, TREES, name.as_ref()).unwrap();
+    }
+    assert_eq!(placing.places().len(), PLACES + 1, "no more are named");
+    assert_eq!(
+        named(&placing, last),
+        place("trees", None),
+        "one past them is its class's, with no name of its own"
+    );
+    let known = placing.of_file(HOME, 1, TREES, "tree-0".as_ref()).unwrap();
+    assert_eq!(named(&placing, known), place("trees", Some("tree-0")));
 }
 
 #[test]

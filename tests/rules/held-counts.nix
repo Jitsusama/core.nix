@@ -148,10 +148,12 @@
 # asker it judges the person's by the machine's processes; it is a test
 # of its own rather than a case of the switch's, whose machine it shares
 # the shape of, so that a red names the search and not the pace, then by
-# 129 that day for a disk counted from its own trees by class, tree and
+# 177 that day for a disk counted from its own trees by class, tree and
 # quest, in a test of its own: only root's search of a mounted Btrfs
-# disk gives its files' runs, tells one two trees share from one a tree
-# holds alone, and leaves a subvolume nothing changed unread; the
+# disk gives its files' runs, carries on past what one search gives
+# back, tells one two trees share from one a tree holds alone, and
+# leaves a subvolume nothing changed unread, and only the machine's unit
+# started again shows the count kept still any account's to read; the
 # placing, the tally and the kept runs are the guard's own cases.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
@@ -169,7 +171,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46932;
+    vm-test-lines = 46980;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

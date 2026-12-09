@@ -79,6 +79,12 @@ const DEEPEST: usize = 4096;
 /// files are read together few are climbed twice.
 pub const REMEMBERED: usize = 1 << 18;
 
+/// How many places a count names at most. Past it, a class that counts
+/// each folder in its roots apart counts the next ones as itself, so a
+/// root of a million folders grows neither the count's memory nor what
+/// it keeps without end.
+pub const PLACES: usize = 1 << 15;
+
 /// The places of one count, and the climb that finds a file's.
 pub struct Placing<'a, T: Trees> {
     trees: &'a T,
@@ -121,6 +127,9 @@ impl<'a, T: Trees> Placing<'a, T> {
     fn number(&mut self, class: u32, item: Option<String>) -> u32 {
         if let Some(&number) = self.numbers.get(&(class, item.clone())) {
             return number;
+        }
+        if item.is_some() && self.places.len() >= PLACES {
+            return self.number(class, None);
         }
         let number = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
         self.places.push((class, item.clone()));

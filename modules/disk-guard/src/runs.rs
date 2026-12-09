@@ -52,6 +52,9 @@ pub struct Place {
 struct Opening {
     /// What each number of bytes is counted in.
     unit: u64,
+    /// How many bytes of runs follow the line: a file that holds another
+    /// number was cut short or added to, and isn't read.
+    bytes: u64,
     /// The places its runs name by number, or none where every run is of
     /// one place its reader knows.
     places: Option<Vec<Place>>,
@@ -82,22 +85,27 @@ pub fn write(path: &Path, places: Option<&[Place]>, runs: &mut Vec<Run>) -> io::
     runs.dedup_by_key(|run| (run.at, run.place));
     let whole = |run: &Run| run.at.is_multiple_of(BLOCK) && run.bytes.is_multiple_of(BLOCK);
     let unit = if runs.iter().all(whole) { BLOCK } else { 1 };
-    let mut out = BufWriter::new(File::create(path)?);
-    let opening = Opening {
-        unit,
-        places: places.map(<[Place]>::to_vec),
-    };
-    serde_json::to_writer(&mut out, &opening)?;
-    out.write_all(b"\n")?;
+    // Written to memory first, a few bytes a run, so the opening line
+    // says how long they are.
+    let mut body = Vec::new();
     let mut last = 0;
     for run in runs.iter() {
-        put(&mut out, (run.at - last) / unit)?;
-        put(&mut out, run.bytes / unit)?;
+        put(&mut body, (run.at - last) / unit)?;
+        put(&mut body, run.bytes / unit)?;
         if places.is_some() {
-            put(&mut out, u64::from(run.place))?;
+            put(&mut body, u64::from(run.place))?;
         }
         last = run.at;
     }
+    let opening = Opening {
+        unit,
+        bytes: body.len() as u64,
+        places: places.map(<[Place]>::to_vec),
+    };
+    let mut out = BufWriter::new(File::create(path)?);
+    serde_json::to_writer(&mut out, &opening)?;
+    out.write_all(b"\n")?;
+    out.write_all(&body)?;
     out.flush()?;
     Ok(runs.len())
 }
@@ -117,7 +125,10 @@ pub struct Kept {
     part: Vec<u8>,
     taken: usize,
     unit: u64,
-    /// The places its runs name by number, where it holds more than one.
+    /// Whether each run says which of the file's places names it.
+    placed: bool,
+    /// The places its runs name by number, where it holds more than one,
+    /// for its reader to take: a tally needs their numbers alone.
     pub places: Option<Vec<Place>>,
     last: u64,
 }
@@ -128,11 +139,18 @@ fn cut_short() -> io::Error {
 }
 
 impl Kept {
+    /// Opens the file at `path`. One whose opening line doesn't read,
+    /// or that isn't as long as the line says, is damage.
     pub fn open(path: &Path) -> io::Result<Kept> {
-        let mut from = BufReader::new(File::open(path)?);
+        let file = File::open(path)?;
+        let length = file.metadata()?.len();
+        let mut from = BufReader::new(file);
         let mut line = String::new();
         from.read_line(&mut line)?;
         let opening: Opening = serde_json::from_str(&line)?;
+        if length != line.len() as u64 + opening.bytes {
+            return Err(cut_short());
+        }
         Ok(Kept {
             path: path.to_owned(),
             next: line.len() as u64,
@@ -140,6 +158,7 @@ impl Kept {
             part: Vec::new(),
             taken: 0,
             unit: opening.unit.max(1),
+            placed: opening.places.is_some(),
             places: opening.places,
             last: 0,
         })
@@ -200,9 +219,10 @@ impl Kept {
             return Ok(None);
         };
         let bytes = self.take()?.ok_or_else(cut_short)?;
-        let place = match self.places {
-            Some(_) => self.take()?.ok_or_else(cut_short)?,
-            None => 0,
+        let place = if self.placed {
+            self.take()?.ok_or_else(cut_short)?
+        } else {
+            0
         };
         self.last = self.last.saturating_add(gap.saturating_mul(self.unit));
         Ok(Some(Run {
@@ -282,10 +302,19 @@ impl Tally {
     }
 }
 
+/// How many runs a tally counts between asking whether to stop.
+const ASKED_EVERY: u64 = 1 << 16;
+
 /// Counts every run `sources` hold once. `class_of` gives each place's
 /// class by the place's number, and there are `classes` classes. A run
 /// two files give different lengths for is as long as the longer says.
-pub fn tally(mut sources: Vec<Source>, class_of: &[u32], classes: usize) -> io::Result<Tally> {
+/// None where `stop`, asked every 65,536 runs, said to stop.
+pub fn tally(
+    mut sources: Vec<Source>,
+    class_of: &[u32],
+    classes: usize,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Option<Tally>> {
     let mut tally = Tally {
         places: vec![Held::default(); class_of.len()],
         classes: vec![Held::default(); classes],
@@ -300,6 +329,9 @@ pub fn tally(mut sources: Vec<Source>, class_of: &[u32], classes: usize) -> io::
     }
     let mut named = Vec::new();
     while let Some(&Reverse((at, ..))) = next.peek() {
+        if tally.runs.is_multiple_of(ASKED_EVERY) && stop() {
+            return Ok(None);
+        }
         let mut bytes = 0;
         named.clear();
         while let Some(&Reverse((same, index, length, place))) = next.peek() {
@@ -322,5 +354,5 @@ pub fn tally(mut sources: Vec<Source>, class_of: &[u32], classes: usize) -> io::
         }
         tally.count(bytes, &mut named, class_of);
     }
-    Ok(tally)
+    Ok(Some(tally))
 }

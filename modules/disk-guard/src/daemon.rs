@@ -24,6 +24,9 @@ mod surveying;
 mod swapping;
 mod wont_run;
 
+#[cfg(target_os = "linux")]
+pub use counting::Counter;
+
 use crate::band::{Band, Space};
 use crate::config::{Config, GARBAGE, Source};
 use crate::decide::{Decision, Fill};

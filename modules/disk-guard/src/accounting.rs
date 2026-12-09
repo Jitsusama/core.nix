@@ -221,6 +221,10 @@ pub struct Counted {
     pub seconds: f64,
     pub disk_read: Option<u64>,
     pub kept_bytes: u64,
+    /// What the count has to say of the declaration: each root it took
+    /// as none for a reason its machine can mend.
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 /// The file the machine's guard keeps its counts in, in its state
@@ -237,11 +241,23 @@ pub fn kept(state: &Path) -> Vec<Counted> {
         .unwrap_or_default()
 }
 
+/// The file held locked while the counts kept are read, changed and
+/// written again, so two disks counted at once each keep theirs.
+const KEEPING: &str = "account.lock";
+
 /// Keeps `counted` in the state folder `state`, in place of the count
-/// kept of the same disk.
+/// kept of the same disk, and lets go of each count made thirty days or
+/// more before it: of a disk gone since.
 pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut keeping = fs::OpenOptions::new();
+    keeping.create(true).append(true).mode(0o600);
+    let lock = keeping.open(state.join(KEEPING))?;
+    // Held until this returns; the kernel lets it go however that is.
+    rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
+    let kept_for = crate::counting::KEPT_FOR.as_secs_f64();
     let mut all = kept(state);
-    all.retain(|other| other.disk != counted.disk);
+    all.retain(|other| other.disk != counted.disk && counted.at - other.at < kept_for);
     all.push(counted);
     crate::state::share(&state.join(KEPT), &all)
 }
@@ -262,8 +278,10 @@ pub struct Account {
     pub classes: Vec<Class>,
     /// The runs more than one class names, counted once.
     pub between: u64,
-    /// When the machine's guard counted the classes, where it has.
+    /// When the machine's guard counted the classes, where it has, and
+    /// what that count had to say of the declaration.
     pub counted_at: Option<f64>,
+    pub notes: Vec<String>,
 }
 
 impl Account {
@@ -288,7 +306,8 @@ impl Account {
         let (between, counted_at) = counted
             .as_ref()
             .map_or((0, None), |count| (count.between, Some(count.at)));
-        let mut classes = counted.map_or_else(Vec::new, |count| count.classes);
+        let (mut classes, notes) =
+            counted.map_or_else(Default::default, |count| (count.classes, count.notes));
         // A count places swap files itself; with none, the kernel's list
         // says what they hold.
         if !swap.is_empty() && !classes.iter().any(|class| class.name == SWAP) {
@@ -308,6 +327,7 @@ impl Account {
             classes,
             between,
             counted_at,
+            notes,
         })
     }
 
@@ -423,6 +443,7 @@ impl Account {
             "divided_bytes": self.divided(),
             "classes": classes,
             "counted_at": self.counted_at,
+            "count_notes": self.notes,
             "shared_between_classes_bytes": self.between,
             "uncounted_bytes": self.uncounted(),
             "swap_files": swap,

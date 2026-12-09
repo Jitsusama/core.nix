@@ -1169,21 +1169,44 @@ or launchd, and [`home.nix`][2] the account's.
   it last read them: the tree of roots says each one's last transaction
   and where its tree's top block is, which stand still exactly while it
   does. What was read is kept as files of runs under the state folder's
-  `account/`, root's alone since they name every tree and quest, a
-  million runs to a file so the guard holds 24 MB of them at most, the
-  tally 8 KiB of each file and the climb a quarter of a million folders
-  before it lets them go. A subvolume no root lies in is one place
-  whole and is placed afresh at each count, so a tree moved costs no
-  read; one a root lies in is read again when the classes change. The
-  guard counts once a night within `account.hours` (01:30 to 07:00 unless
-  told, null for any hour), at idle priority on a thread of its own,
-  stands down as a writers' hold begins or the hours end, goes on from
-  the subvolumes it finished, and journals a `walk` line for step
-  `account` with what it read. `sudo disk-guard account --count` counts
-  at once. The result is `account.json` in the machine's state folder,
-  which any account reads. `src/counting.rs` holds the count,
-  `src/places.rs` the climb, `src/runs.rs` the files and the tally,
-  `src/tree_search.rs` the searches.
+  `account/`, the guard's working files and root's alone, a million runs
+  to a file so the guard holds 24 MB of them at most, the tally 8 KiB of
+  each file and the climb a quarter of a million folders before it lets
+  them go. A count names 32,768 places at most; past that a class counts
+  the next folders as itself. Each file says how long its runs are, so
+  one cut short, emptied or added to has its subvolume read again, and
+  runs that still won't tally fail that count and have the next read
+  every subvolume. A subvolume no root lies in is one place whole and is
+  placed afresh at each count, so a tree moved costs no read; one a root
+  lies in is read again when the classes change or it comes to lie in
+  another place. A subvolume deleted while a count runs is left out of
+  it. A root is declared by its real path: one that is a link, or
+  reached through one, is taken as no root and the account says so,
+  since whoever owns a folder on the way could aim it anywhere. A kernel
+  before 6.10 doesn't say a folder's subvolume, and the count fails
+  saying that rather than reading a disk it can't place.
+  The guard counts once a night within `account.hours` (01:30 to 07:00
+  unless told, null for any hour), at idle priority on a thread of its
+  own. A count begins only while the machine is on the charger or well
+  charged and not saving power, no writers' hold stands and no disk is
+  nearly full, since it keeps its runs on one, a few bytes a run. Under
+  way, it stands down as a writers' hold begins or the hours end,
+  through the tally too, and goes on from the subvolumes it finished. It
+  journals a `walk` line for step `account` with what it read, cut short
+  where it stood down or failed; one that failed is tried again the
+  next night. `sudo disk-guard account --count` counts at once: a count
+  holds its disk's `lock`, so one asked for while another runs ends 75,
+  and a disk that isn't Btrfs ends 69 with nothing made. The result is
+  `account.json` in the machine's state folder, kept through a start of
+  the guard and read by any account, as its status file is: it names
+  every class and every thing straight in an `each` root with its bytes,
+  so declare `each` only where those names may be read by every account
+  on the machine. A disk not counted for thirty days has its count and
+  its runs let go. A machine turns the count off with
+  `account.classes = lib.mkForce { }`, and `/var/lib/disk-guard/account`
+  and `account.json` may then be removed. `src/counting.rs` holds the
+  count, `src/places.rs` the climb, `src/runs.rs` the files and the
+  tally, `src/tree_search.rs` the searches.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
