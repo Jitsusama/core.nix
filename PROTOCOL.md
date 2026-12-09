@@ -3781,10 +3781,13 @@ Three seams shape a link:
   said of a text no look judged. The next look of its quest on
   that link enters it, hashing the file whatever its size and
   time say, and judges it again, so it is said then where a
-  view would say it. One that can't be read then is tried at
-  each look until it can. Where the link ends first, the next
-  link's first look finds it parted and the look after enters
-  it. An ask for one gone is answered that it is gone.
+  view would say it. One that can't be read, then or at the
+  look that would say it, is owed until it can be: it waits
+  as any path this machine may not read does, named once in
+  the log and looked for again less and less often, to once
+  a minute. Where the link ends first, the next link's first
+  look finds it parted or unread and owes it again.
+  An ask for one gone is answered that it is gone.
   Nothing else of a quest is sent or named: no attachment,
   the daily files of a journey among them, no file in a folder under
   those four, nothing of its scratch, no folder of scratch and no
