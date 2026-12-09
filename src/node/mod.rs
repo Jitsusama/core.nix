@@ -3722,9 +3722,13 @@ fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
 /// turn that long and no longer, while its link is looked at for
 /// its hello on: until then the dial counts as one out unheard
 /// ([`link::budget::ALIVE_MOST`]), for as long as a named machine
-/// has to say hello ([`link::dial::NAMED_HELLO_WITHIN`]) and, of a
-/// way that names no machine, whose link can't be seen to stand
-/// here, for [`refused::BROUGHT_UP_WITHIN`] as before. It is
+/// has to say hello ([`link::dial::NAMED_HELLO_WITHIN`]), whether
+/// or not a link has said its name yet ([`Dial::names`]), and, of
+/// a way that keeps no name, whose link can't be seen to stand
+/// here, for [`refused::BROUGHT_UP_WITHIN`] as before. Until the
+/// change after that one a way was counted so long only once it
+/// named its machine, which none does on a node just started, so
+/// there the count held nothing. It is
 /// taken after a way has given way or rested, so one that waits on
 /// another link holds none. Until the change after 9 December 2026
 /// a way over SSH took none, and until the one after that a dial
@@ -3752,10 +3756,13 @@ async fn taking_a_turn(
         };
         let began = tokio::time::Instant::now();
         let (silent, first_until) = (began + silent, began + refused::BROUGHT_UP_WITHIN);
-        // A way that names no machine can't be seen to stand, so
-        // its dial is counted for what an end that answers at once
-        // is given and no longer.
-        let named = dial.machine().map(|_| link::dial::NAMED_HELLO_WITHIN);
+        // A way that keeps no name can't be seen to stand, so its
+        // dial is counted for what an end that answers at once is
+        // given and no longer. One that keeps a name is counted on
+        // though it has none yet, as every way on a node just
+        // started: its link fills the name as it says hello, read
+        // anew at each look.
+        let named = dial.names().then_some(link::dial::NAMED_HELLO_WITHIN);
         let until = began + named.unwrap_or(refused::BROUGHT_UP_WITHIN);
         while !said_hello() && tokio::time::Instant::now() < until {
             if tokio::time::Instant::now() >= silent {
@@ -4117,7 +4124,9 @@ impl Hurried {
     /// The wait is drawn, where the budget draws
     /// ([`link::budget::Budget::drawn`]): evenly from half of `now`,
     /// or from [`REDIAL_FIRST`] where that is more, which what the
-    /// last dial started is always given to end, up to `now`. Drawn
+    /// last dial started is always given to end, up to `now`, or to
+    /// the window a node of many ways lays on [`REDIAL_FIRST`]
+    /// where that is more. Drawn
     /// so, a machine that stays down is dialled a third oftener than
     /// its waits say, as a mean; drawn from [`REDIAL_FIRST`], as
     /// every wait up to [`REDIAL_MOST`] was until that same change,
@@ -4146,7 +4155,7 @@ impl Hurried {
     ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
         let to = dialled_as(dial, store);
-        let drawn = self.budget.drawn(&to, (now / 2).max(REDIAL_FIRST), now);
+        let drawn = self.budget.drawn(&to, REDIAL_FIRST, now);
         let waited = tokio::time::sleep(drawn);
         tokio::pin!(waited);
         let (mut asks, mut watched) = (self.budget.watches(), self.budget.watched(&to));

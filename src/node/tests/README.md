@@ -518,11 +518,14 @@ areas sharing one would hide one from a reader:
   it has stood wakes no waiting way, and the one back after it has
   each dialled once when it has stood.
 - `drawn_waits.rs`: what a drawn wait may be. No wait is drawn from
-  under half of it; and a window that asks its turn in the stretch
-  drawn after a drop has its machine's link dialled at two seconds.
+  under half of it; a window that asks its turn in the stretch drawn
+  after a drop has its machine's link dialled at two seconds; and a
+  node of many ways lays its window on two seconds, not on the half.
 - `dials_alive.rs`: how many dials are out at once that have said no
   hello. Of forty ways that hang four minutes each, 32 are dialled
-  and the rest wait until one ends.
+  and the rest wait until one ends, whether or not a link has said
+  their machines' names yet; a way that keeps no name is counted
+  thirty seconds, and a named one that hangs five minutes.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

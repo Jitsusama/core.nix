@@ -3958,9 +3958,10 @@ Three seams shape a link:
   No more than 32 dials are out at once that the node began and has
   neither heard say hello nor seen end, those in flight among them,
   since each is a program alive on its machine: past 32 none starts
-  until one is heard or ends. A way that names its machine counts
-  until its hello or its end, 5 minutes at the most; one that names
-  none, whose link the node can't see stand, for 30 seconds.
+  until one is heard or ends. A way that keeps its machine's name
+  counts until its hello or its end, 5 minutes at the most, whether
+  or not a link has said the name yet; one that keeps none, whose
+  link the node can't see stand, for 30 seconds.
   No more than seven dials of one machine start in any fifteen
   seconds, of those not known to have reached their login: a dial
   counts from its start until its link says hello, and for fifteen
