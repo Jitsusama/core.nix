@@ -37243,6 +37243,153 @@ esac
         );
     }
 
+    /// Skiff beside tern, a room that says it takes carries and starts
+    /// them, booked by a make of skiff's for `booked` where it names
+    /// an asker, whose stand-in node in `dir` says it started the one
+    /// start relayed to it.
+    async fn carrying_to_tern(
+        dir: &Path,
+        booked: Option<&str>,
+    ) -> (Shared<Memory>, tokio::task::JoinHandle<()>) {
+        let socket = dir.join("skiff").join("work.sock");
+        // Each room runs each fence, so the quest's own trees, which
+        // arrive as any agent's start does, land no looser there.
+        let room = |name| {
+            let mut room = fenced_each_way(name, false);
+            room.declared.get_or_insert_default().costs_money = true;
+            room
+        };
+        let beside = (room("skiff"), room("tern"));
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), beside).await;
+        let mut tern = room("tern");
+        let said = tern.declared.as_mut().expect("declared");
+        said.takes_carries = true;
+        said.starts_carried = crate::declared::StartsCarried::Yes;
+        if let Some(asker) = booked {
+            let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+            let mut made = made_by("/usr/bin/lend", "tern", stays);
+            made.asker = Some(asker.to_owned());
+            shared.book_for(&made);
+        }
+        let linked = tern_starting_one(&shared, dir, tern).await;
+        (shared, linked)
+    }
+
+    /// The quest HARBOR's session is carried in.
+    const HARBOURS_QUEST: &str = "QEST-20261115-HARBOR";
+
+    /// Keeps in `skiff`'s record of carries the carry of HARBOR's
+    /// session from skiff to `to` that `by` asked, `ago` before now.
+    fn keeps_harbours_carry(skiff: &Shared<Memory>, by: &str, to: &str, ago: jiff::SignedDuration) {
+        let at = jiff::Timestamp::now() - ago;
+        let carry = json!({"at": at.to_string(), "by": by, "session": "s-harbour",
+                           "address": "HARBOR", "quest": HARBOURS_QUEST,
+                           "from": "skiff", "to": to, "why": "skiff is short of memory",
+                           "fence": "fence"});
+        ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    }
+
+    /// What `skiff` answers the start that arrives `arriving` at tern,
+    /// HARBOR's session or its quest's own trees, asked as a carry
+    /// asks it once the session has ended: with no client, judged
+    /// `by` as who asked the carry was while it ran, the arrival of a
+    /// carry `asked_by` ordered, or of the person's.
+    async fn harbours_arrival_answered(
+        skiff: &Shared<Memory>,
+        by: By,
+        asked_by: Option<&str>,
+        arriving: &str,
+    ) -> String {
+        let mut node = skiff.clone();
+        node.client = None;
+        node.client_started = None;
+        node.vouched = Some(Arc::new(Vouched {
+            by,
+            charged: Some("s-harbour".to_owned()),
+            unfenced: None,
+            sprouted_from: None,
+        }));
+        let ordered = asked_by.map(|by| crate::carry::Ordered {
+            by: by.to_owned(),
+            why: "skiff is short of memory".to_owned(),
+        });
+        let one = crate::carry::Done {
+            session: arriving.to_owned(),
+            started_before: None,
+        };
+        let start = crate::carry::arriving(HARBOURS_QUEST, "skiff", "tern", &one, ordered.as_ref());
+        match answered(&node, Ok(Request::Start(start))).await {
+            Answer::Ok(response) => format!("{response:?}"),
+            Answer::Err(why) => format!("refused: {why}"),
+            Answer::Refused(refused) => format!("refused: {}", refused.why),
+        }
+    }
+
+    // The node owner's second probe (9 December 2026): a carry of a
+    // session that somebody asked, its own or its orchestrator's, to
+    // a room that session's own make booked and agent-rooms doesn't
+    // name is judged as taking it as it runs, kept and told. The node
+    // then asks its start as it carries on, once the session and the
+    // command that asked have ended: as nobody a make knows, so
+    // placement gave that start no machine booked here, and the
+    // session ended here and started nowhere. The arrival of the
+    // newest carry this node kept of a session is placed as the
+    // address that line names, the asker the carry was judged by,
+    // and its quest's own trees' arrival with it, which our placement
+    // reader asked for: the session would else land and its trees be
+    // refused.
+    #[tokio::test]
+    async fn a_carry_carried_on_starts_its_session_in_the_room_its_own_make_booked() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let now = jiff::SignedDuration::ZERO;
+        let carries = [
+            (None, "HARBOR"),
+            (Some("HARBOR"), "HARBOR"),
+            (Some("HARBOR"), "WCJQSG"),
+        ];
+        for (booked, asked_by) in carries {
+            for arriving in ["s-harbour", HARBOURS_QUEST] {
+                let dir = tempfile::tempdir().expect("a temporary folder");
+                let (shared, _tern) = carrying_to_tern(dir.path(), booked).await;
+                let _stops = Stops(shared.stopped.clone());
+                assert!(
+                    matches!(
+                        shared.carry_floor("tern", "HARBOR", false),
+                        Ok(crate::declared::Kind::None)
+                    ),
+                    "an asked carry of HARBOR there is let through as it runs (booked: {booked:?})"
+                );
+                keeps_harbours_carry(&shared, asked_by, "tern", now);
+                let answer =
+                    harbours_arrival_answered(&shared, agent, Some(asked_by), arriving).await;
+                assert!(
+                    answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+                    "{arriving}'s start is asked of tern (booked for {booked:?}, carried by \
+                     {asked_by}): {answer}"
+                );
+            }
+        }
+    }
+
+    // The same of a carry the person asked: its start is asked as the
+    // person, whose starts take only the person's own bookings, so the
+    // room an agent's session made for itself refused the arrival of
+    // that very session.
+    #[tokio::test]
+    async fn a_carry_the_person_asked_starts_a_session_in_the_room_its_own_make_booked() {
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
+            assert!(
+                answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+                "{arriving}'s start is asked of tern: {answer}"
+            );
+        }
+    }
+
     // The probe the node owner set for the look (9 December 2026): a
     // room a make of this node booked for another asker, one that
     // stays and says it takes carries, was chosen by the look each
