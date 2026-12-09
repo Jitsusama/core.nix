@@ -631,12 +631,13 @@ enum Action {
     /// to have ended keeps it, as does a claim that can't be read,
     /// and a tree one claim keeps is kept for every claim of it
     /// by that path, of a tree within it and of one around it.
-    /// It removes nothing. The rules it takes are `own` with
-    /// `seen`, as a node says that notes a hold's end by when it
-    /// last saw the session running there. An end by `own` alone
-    /// frees no tree, since a node older than `seen` could note
-    /// a session carried away as ended here, and every end such
-    /// a node noted reads so while the node keeps it. Its tree
+    /// It removes nothing. The rules it takes are `own`, `seen`
+    /// and `leaving`, as a node says of a session it saw running,
+    /// each look since taking what it saw of its leaving. An end
+    /// by `own` alone, or by `own` then `seen`, frees no tree: an
+    /// older node, or one that didn't watch the session, could
+    /// note a session carried away as ended here, and every such
+    /// end reads so while the node keeps it. Its tree
     /// is said `lesser`, neither kept nor free, once the grace
     /// is past and nothing else keeps it: the node tells an end
     /// only while no other machine says anything of its session,
@@ -646,11 +647,11 @@ enum Action {
     /// is gone; one cleared and made again before the end was
     /// noted shows no such carry, so that reading is no proof.
     /// What removes a tree said `free` holds each session's
-    /// `by` to those two itself. One
-    /// end by the two is still wrong: a session that left more
-    /// than an hour after its carry was ordered, whose hold
-    /// outlived it, unheard of here since; only `--grace`
-    /// stands between that and a tree said free.
+    /// `by` to those three itself. One
+    /// end by the three is still wrong: a session whose leaving
+    /// came and went between two looks of its node, unheard of
+    /// here since; only `--grace` stands between that and a tree
+    /// said free.
     /// `--socket` is always named: the node's own, or on a room
     /// its worker socket, never one this process is only told
     /// of. `-o json` prints each as a JSON line, the sessions as

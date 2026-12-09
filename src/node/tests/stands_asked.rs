@@ -6,7 +6,7 @@
 //! ([`super::every_end`]): ended is answered of no session that
 //! record wouldn't tell as it is asked.
 
-use super::every_end::{began, ended, looks, session};
+use super::every_end::{began, ended, looked_through, looks, runs_here, session, yet_to_look};
 use super::told_lost::{ended_here, started};
 use super::*;
 
@@ -116,35 +116,52 @@ async fn an_end_is_answered_with_the_rules_it_was_noted_by() {
 
 // What purges trees (`mycelium claims`, src/claims.rs) frees one
 // only on an end by exactly the rules it takes, and a node notes
-// its own by `ended::every::OWN`. When `seen` joined `own` there on
-// 9 December 2026 the reader still took `own` alone, so it would
-// have kept every tree for good and said only `rules`. The node's
-// own answer of an end it noted is judged by the reader's own code
-// here, so the two lists can't part unseen again.
+// its own by `ended::every::OWN`, with `ended::every::LEAVING`
+// after them of a session it watched. When `seen` joined `own`
+// there on 9 December 2026 the reader still took `own` alone, so it
+// would have kept every tree for good and said only `rules`. The
+// node's own answer of an end it noted is judged by the reader's
+// own code here, so the two lists can't part unseen again: an end
+// of a session the node saw running and watched since is one the
+// reader takes, and an end of one it never saw running is said
+// apart and frees no tree.
 #[tokio::test]
 async fn an_end_this_node_notes_of_its_own_is_one_the_claims_reader_takes() {
     use crate::claims::{Claim, Is, Why};
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 2);
     let store = Memory::default();
-    session(&store, "0e5c", false, 0, &json!({}));
-    let skiff = started(dir.path(), &store);
+    session(&store, "0e5d", false, 0, &json!({}));
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.scratch = Some(dir.path().join("scratch"));
+    looked_through(&skiff, 60, 24);
+    runs_here(&store, "0e5c", &json!({}));
+    looked_through(&skiff, 20, 16);
+    session(&store, "0e5c", false, 15, &json!({}));
+    looked_through(&skiff, 12, 0);
     looks(&skiff);
-    let asked = serde_json::from_value(json!({"Stands": ["0e5c"]})).expect("an ask the node knows");
+    let asked =
+        serde_json::from_value(json!({"Stands": ["0e5c", "0e5d"]})).expect("an ask the node knows");
     let Ok(Response::Stands(stands)) = skiff.answer(asked) else {
         panic!("the node answered nothing of how its session stands");
     };
-    let claim = Claim {
-        claim: "harbor.json".to_owned(),
-        tree: Some("/trees/harbor".to_owned()),
-        sessions: Some(vec!["0e5c".to_owned()]),
+    let claim = |name: &str, session: &str| Claim {
+        claim: format!("{name}.json"),
+        tree: Some(format!("/trees/{name}")),
+        sessions: Some(vec![session.to_owned()]),
     };
+    let claims = [claim("harbor", "0e5c"), claim("quay", "0e5d")];
     let now = jiff::Timestamp::now();
-    let judged = crate::claims::all(&[claim], &stands, now, jiff::SignedDuration::ZERO);
+    let judged = crate::claims::all(&claims, &stands, now, jiff::SignedDuration::ZERO);
     assert_eq!(
         (judged[0].is, judged[0].why),
         (Is::Free, Why::Ended),
-        "an end the node noted by its own rules, given no grace: {judged:?}"
+        "an end of a session the node watched, given no grace: {judged:?}"
+    );
+    assert_eq!(
+        (judged[1].is, judged[1].why),
+        (Is::Lesser, Why::Lesser),
+        "an end of a session the node never saw running: {judged:?}"
     );
 }
 

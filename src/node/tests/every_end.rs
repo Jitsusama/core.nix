@@ -302,7 +302,7 @@ async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
 
 /// Stands `id` as a session running here, its presence saying
 /// `more` beside.
-fn runs_here(store: &Memory, id: &str, more: &Value) {
+pub(super) fn runs_here(store: &Memory, id: &str, more: &Value) {
     let mut says = json!({"session": id, "addresses": [id.to_ascii_uppercase()],
                           "groups": [], "busy": false, "state": "listening",
                           "at": jiff::Timestamp::now().to_string(),
@@ -591,7 +591,7 @@ async fn a_leaving_is_found_under_the_quest_a_session_last_named_here() {
 /// Skiff's node over `dir` as one started there is, but yet to
 /// look: its first look is the first a test has it take, so a test
 /// can say the node began looking long ago.
-fn yet_to_look(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn yet_to_look(dir: &Path, store: &Memory) -> Shared<Memory> {
     let first = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(48);
     let line = json!({"first": first.to_string()});
     fs::write(dir.join("lost-asked-work.jsonl"), format!("{line}\n")).expect("kept");
@@ -605,7 +605,7 @@ fn yet_to_look(dir: &Path, store: &Memory) -> Shared<Memory> {
 /// `to` minutes ago, as a node that never stops looking does: one
 /// that looked no more than a few minutes apart watched all the
 /// while.
-fn looked_through(skiff: &Shared<Memory>, from: i64, to: i64) {
+pub(super) fn looked_through(skiff: &Shared<Memory>, from: i64, to: i64) {
     let mut minutes = from;
     while minutes >= to {
         looked(skiff, minutes);
