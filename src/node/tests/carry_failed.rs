@@ -1102,9 +1102,8 @@ async fn a_session_whose_word_is_taken_away_as_the_node_waits_is_started_by_nobo
     );
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again here, on skiff: the word that its carry failed is \
-                 gone from its handover, which a carry that starts all that rests there takes \
-                 as it gathers, so it may be started where that carry goes, and nothing is \
-                 started here.";
+                 gone from its handover, which a carry takes once it holds its done file, so \
+                 it may be started where that carry goes, and nothing is started here.";
     assert!(told.contains(words), "{words}: {told}");
 }
 

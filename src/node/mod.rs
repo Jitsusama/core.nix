@@ -4978,12 +4978,12 @@ const STARTED_FROM: &str = "its done file has been started from, or is gone, so 
                             where that start went, and nothing is started here";
 
 /// Why a session isn't started here again where the word left for it
-/// is gone by the end of its wait: a carry that starts all that rests
-/// in a handover takes every word there as it gathers, and holds each
-/// done file it found from then until it starts it where it goes.
+/// is gone by the end of its wait: a carry takes the word of each
+/// done file it holds, once it holds it, and starts that file where
+/// it goes or fails saying so.
 const WORD_GONE: &str = "the word that its carry failed is gone from its handover, which a carry \
-                         that starts all that rests there takes as it gathers, so it may be \
-                         started where that carry goes, and nothing is started here";
+                         takes once it holds its done file, so it may be started where that \
+                         carry goes, and nothing is started here";
 
 /// Why nothing is said or started here of a session whose done file
 /// another carry holds ([`through::held`]): that carry gathered it
@@ -16999,8 +16999,8 @@ impl<S: Store> Shared<S> {
     /// from or gone, it may run where that start went, nothing is
     /// started here, and the word is taken back
     /// ([`Self::unsay_failed`]). And where the word itself is gone,
-    /// such a carry took it as it gathered and holds the done file
-    /// yet, so nothing is started here either ([`WORD_GONE`]).
+    /// a carry took it once it held the done file, so nothing is
+    /// started here either ([`WORD_GONE`]).
     async fn back_here(&self, id: &str, handover: &Path) -> Result<Option<Started>, String> {
         match self.waits_here(id, |runs, held| runs || !held).await? {
             (true, _) => return Ok(None),
@@ -17066,7 +17066,7 @@ impl<S: Store> Shared<S> {
     fn unsay_failed(handover: &Path, id: &str) {
         let shown = id.escape_debug();
         let of = std::collections::BTreeSet::from([id]);
-        match through::forget_failed(handover, Some(&of)) {
+        match through::forget_failed(handover, &of) {
             Ok(gone) if gone.is_empty() => {}
             Ok(_) => said!(
                 "took back the word that the carry of {shown} failed with nothing started, \

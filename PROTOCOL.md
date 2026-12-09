@@ -7713,13 +7713,13 @@ own carry's and `done` is the done file's `at` as the file writes
 it. The harness, which refuses the log of a session it holds as
 carried away, opens it on that word only where `done` is the `at` of
 the done file beside it. A done file that says no `at` gets no word.
-A carry that starts all that rests in the handover, as one the
-person types does, takes every such word away before it pushes,
-since it starts a done file at rest as it stands, and the word would
-answer that file still once its session ran where it went. A carry
-that starts only the sessions it was told, as one a node carries on
-does, takes away theirs alone. So a word that stands for a session
-as a carry comes to start it was left since that carry gathered, by
+A carry takes away the word of each done file it holds, once it
+holds it and before it shares, since it starts that file as it
+stands, and the word would answer the file still once its session
+ran where it went. It takes no other's: the word of a done file it
+leaves to another carry, or to the node bringing that session back,
+still says what is so. So a word that stands for a session as a
+carry comes to start it was left since that carry took hold, by
 another carry over the same done file that failed meanwhile: the
 carry starts nothing of that session, and its `start` step fails
 saying so. Then, for each session it was told
@@ -7735,16 +7735,20 @@ as a carry the person made meanwhile does, or the sessions here
 couldn't be judged anew, so whether it runs is unknown: then nothing
 is started. Seen on another machine or started from, the session
 has its word taken back, which would answer its done file still.
-And where the word itself is gone by then, a carry that starts all
-that rests took it as it gathered and holds the done file yet, so
-nothing is started either. The node makes those looks and asks its
+And where the word itself is gone by then, a carry took it once it
+held the done file, and starts that file where it goes or fails
+saying so, so nothing is started either. The node makes those looks and asks its
 start holding the done file as a carry does, so they are one act:
 where another carry holds it by then, nothing is started and the
 word is taken back. Once its start is answered the node writes
 `<session>.carry-back` beside the done file, the session's id and
 this machine on a line each, which a carry reads as it reads
-`<session>.started`: none starts from that done file until it is
-written afresh. That start declares at least the fence
+`<session>.started` for five minutes from its writing: none starts
+from that done file meanwhile unless it is written afresh. The
+start may open nothing, and the node sees no more of it: the
+harness sets the done file aside as the session's log opens, so one
+that stands past those minutes never opened from it, and a carry
+taken again starts it as any. That start declares at least the fence
 the session ran
 in here, which the carry's line keeps as `ran` beside the `fence`
 the start of its arrival would declare, a room's floor and the agent

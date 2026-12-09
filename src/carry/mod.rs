@@ -330,15 +330,15 @@ pub trait Hands {
     }
     /// Takes away what an earlier carry that failed left in the
     /// handover for the harness, the word that nothing of a session
-    /// started where it went, before this carry pushes what is there
-    /// again ([`gathered`]): every such word, or where `of` names
-    /// sessions, theirs alone.
-    fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+    /// started where it went, for each of the sessions `of`, whose
+    /// done files this carry holds ([`Hands::hold`]), before it
+    /// shares what is there again ([`rest`]).
+    fn forget_failed(&mut self, of: &BTreeSet<&str>) {
         let _ = of;
     }
     /// Whether the word that a carry of `session` failed with nothing
     /// started stands in the handover. A carry takes away the words
-    /// of what it starts as it gathers ([`Hands::forget_failed`]), so
+    /// of what it holds once it holds it ([`Hands::forget_failed`]), so
     /// one standing as it comes to start was left since: by another
     /// carry over the same done file that failed meanwhile, whose
     /// node may be bringing the session back here by that word.
@@ -869,8 +869,10 @@ fn rest<F: FnMut(&Value)>(
     let gathering = gathered(
         hands,
         (quest, here, to),
-        (sessions, whole, own),
-        &mut |waiting| said.line(Step::Push, Stood::Doing, waiting),
+        (sessions, whole),
+        &mut |waiting| {
+            said.line(Step::Push, Stood::Doing, waiting);
+        },
     );
     let mut done = said.or_failed(Step::Push, gathering)?;
     if own {
@@ -885,6 +887,15 @@ fn rest<F: FnMut(&Value)>(
     }
     let holding = held_alone(hands, quest, &done, sessions);
     let done = said.or_failed(Step::Push, holding)?;
+    // A done file at rest here from a carry that failed is started
+    // from as it stands, so the word that failure left for it goes
+    // first: nothing may say nothing started once this carry starts
+    // it. Only the words of what it holds go, once it holds them:
+    // another's still says what is so, and whoever holds that done
+    // file, this machine's node bringing its session back among
+    // them, may be starting it by that word this minute.
+    let held: BTreeSet<&str> = done.iter().map(|one| one.session.as_str()).collect();
+    hands.forget_failed(&held);
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
     let first = shared_there(hands, (quest, to), (&done, sessions), said)?;
@@ -1952,13 +1963,11 @@ fn tell(
 
 /// Waits until each of `sessions`, told, has carried its work, then,
 /// where `whole`, carries what none of them held, and answers everything
-/// carried. A session that refuses stops it at once. Where `own`, the
-/// carry starts only what it told, so it takes away the words of a
-/// failed carry for those alone ([`Hands::forget_failed`]).
+/// carried. A session that refuses stops it at once.
 fn gathered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
-    (sessions, whole, own): (&[Session], bool, bool),
+    (sessions, whole): (&[Session], bool),
     say_waiting: &mut impl FnMut(String),
 ) -> Result<Vec<Done>, String> {
     let waiting: BTreeSet<&str> = sessions.iter().filter_map(session_id).collect();
@@ -2005,14 +2014,6 @@ fn gathered(
             return Err(not_in_time(hands, sessions, &left));
         }
     }
-    // A done file at rest here from a carry that failed is started
-    // from, as it stands, by a carry that starts all that is here, so
-    // the word that failure left for it goes first: nothing may say
-    // nothing started once this one starts it. A carry that starts
-    // only what it told takes away theirs alone: another's word still
-    // says what is so, and the failure that left it may be bringing
-    // its session back by it this minute.
-    hands.forget_failed(own.then_some(&waiting));
     // What none of them held stays with the sessions that stay.
     if whole {
         hands.carry_rest(quest, to)?;
@@ -2943,9 +2944,8 @@ mod tests {
         /// Whether the words an earlier failure left were taken away
         /// before anything was shared, once they were.
         forgot_before_share: Option<bool>,
-        /// Each time words were taken away, the sessions whose
-        /// alone were, or none where every word was.
-        forgot_of: Vec<Option<Vec<String>>>,
+        /// Each time words were taken away, the sessions whose were.
+        forgot_of: Vec<Vec<String>>,
         /// The sessions, by id, whose done files another carry holds.
         held_elsewhere: Vec<String>,
         /// The sessions, by id, whose done files are started from as
@@ -3300,10 +3300,10 @@ mod tests {
         fn left_since_told(&mut self, session: &str) -> bool {
             !self.earlier.iter().any(|one| one == session)
         }
-        fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+        fn forget_failed(&mut self, of: &BTreeSet<&str>) {
             self.forgot_before_share = Some(self.shared.is_empty());
             self.forgot_of
-                .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
+                .push(of.iter().map(|one| (*one).to_owned()).collect());
         }
         fn failed_stands(&mut self, session: &str) -> bool {
             self.worded.iter().any(|one| one == session)
@@ -6767,7 +6767,7 @@ mod tests {
             .cloned()
             .collect();
         let named = (QUEST, "skiff", "tern");
-        super::gathered(realm, named, (&told, whole, false), &mut |_| {}).map(|done| done.len())
+        super::gathered(realm, named, (&told, whole), &mut |_| {}).map(|done| done.len())
     }
 
     /// A session's id and why nothing starts from its done file.
@@ -7342,8 +7342,7 @@ mod tests {
     /// The sessions whose words `realm`'s carry took away, each time
     /// it took any.
     fn forgot(realm: &Realm) -> Vec<Vec<String>> {
-        let of = |of: &Option<Vec<String>>| of.clone().unwrap_or_default();
-        realm.forgot_of.iter().map(of).collect()
+        realm.forgot_of.clone()
     }
 
     // A carry of one session took away the word a sibling's failed

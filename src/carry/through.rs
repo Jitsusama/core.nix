@@ -1072,7 +1072,7 @@ impl Hands for Through {
         left(&self.handover, session, self.began)
     }
 
-    fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+    fn forget_failed(&mut self, of: &BTreeSet<&str>) {
         match forget_failed(&self.handover, of) {
             Ok(gone) => {
                 for session in gone {
@@ -2386,7 +2386,7 @@ fn read_done(
     session: &str,
 ) -> Option<Result<(Done, String), String>> {
     let mark = handover.join(format!("{session}{STARTED}"));
-    if marked(path, &mark) || marked(path, &handover.join(format!("{session}{CARRY_BACK}"))) {
+    if marked(path, &mark) || back_marked(path, &handover.join(format!("{session}{CARRY_BACK}"))) {
         return None;
     }
     let read = match done_read(path) {
@@ -2450,22 +2450,25 @@ fn mark_started(
 /// ([`mark_failed`]), after the session's id, as its done file's does.
 pub const CARRY_FAILED: &str = ".carry-failed.json";
 
-/// Takes away each word of a failed carry in `handover`
-/// ([`mark_failed`]), of the sessions `of` where it names some, and
-/// answers the sessions they were of, in order. A carry does so
-/// before it pushes: one that starts all that is there starts, as it
-/// stands, the done file of a session at rest that a failed carry
-/// left, whose word would still answer that file once this carry
-/// went through and the session ran where it went (8 December 2026).
-/// One that starts only what it told takes away only theirs, since
-/// another session's word still says what is so, and the failure
-/// that left it may be bringing that session back by it. A folder
-/// at a word's name is passed over, since nothing reads it as one.
+/// Takes away the word of a failed carry in `handover`
+/// ([`mark_failed`]) of each of the sessions `of`, and answers the
+/// sessions whose word went, in order. A carry does so of the done
+/// files it holds, once it holds them and before it shares: it
+/// starts, as it stands, the done file of a session at rest that a
+/// failed carry left, whose word would still answer that file once
+/// this carry went through and the session ran where it went (8
+/// December 2026). It takes no other's, since that word still says
+/// what is so, and whoever holds that done file, this machine's node
+/// among them, may be bringing its session back by it: until 9
+/// December 2026 a carry of all that rests took every word as it
+/// gathered, that of a done file it then left to the node among
+/// them, whose start then opened nothing. A folder at a word's name
+/// is passed over, since nothing reads it as one.
 ///
 /// # Errors
 ///
 /// Where the handover can't be listed or a word can't be taken away.
-pub fn forget_failed(handover: &Path, of: Option<&BTreeSet<&str>>) -> Result<Vec<String>, String> {
+pub fn forget_failed(handover: &Path, of: &BTreeSet<&str>) -> Result<Vec<String>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -2483,7 +2486,7 @@ pub fn forget_failed(handover: &Path, of: Option<&BTreeSet<&str>>) -> Result<Vec
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             continue;
         }
-        if of.is_some_and(|of| !of.contains(session)) {
+        if !of.contains(session) {
             continue;
         }
         match fs::remove_file(entry.path()) {
@@ -2574,9 +2577,10 @@ pub const CARRY_BACK: &str = ".carry-back";
 /// Marks `session`'s done file in `handover` as one its session was
 /// brought back from: started again on `here`, this machine, after
 /// its carry failed. A carry reads a done file no newer than the mark
-/// as started from ([`read_done`]), so none starts that session where
-/// it goes while it runs here; one carried again writes its done file
-/// afresh, newer than the mark. A start on another machine is marked
+/// as started from ([`read_done`]) while the mark is young
+/// ([`BACK_OPENS_WITHIN`]), so none starts that session where it goes
+/// as it opens here; one carried again writes its done file afresh,
+/// newer than the mark. A start on another machine is marked
 /// otherwise ([`mark_started`]), which says the session left.
 ///
 /// # Errors
@@ -2592,6 +2596,29 @@ pub fn mark_back(handover: &Path, session: &str, here: &str) -> Result<(), Strin
     }
     let said = format!("{session}\n{here}\n");
     laid_whole(handover, &format!("{session}{CARRY_BACK}"), said.as_bytes())
+}
+
+/// How long the mark a session was brought back by ([`mark_back`])
+/// keeps its done file from a carry. The start that brought it back
+/// may open nothing, refused by the harness or its program gone at
+/// once, and nothing here sees which: a session that does open has
+/// its done file set aside by the harness as its log opens, so one
+/// that stands past this never opened from it, and a carry taken
+/// again starts it as any. Long beside a program's start on a busy
+/// machine, and short beside how soon a person takes a carry again.
+pub const BACK_OPENS_WITHIN: Duration = Duration::from_secs(300);
+
+/// Whether `mark` says the session of the done file at `done` was
+/// brought back here from it and may be opening yet: a mark no older
+/// than the file ([`marked`]), written within [`BACK_OPENS_WITHIN`].
+/// One from a time yet to come counts, as one just written.
+fn back_marked(done: &Path, mark: &Path) -> bool {
+    let young =
+        |at: std::time::SystemTime| at.elapsed().map_or(true, |since| since < BACK_OPENS_WITHIN);
+    marked(done, mark)
+        && fs::metadata(mark)
+            .and_then(|file| file.modified())
+            .is_ok_and(young)
 }
 
 /// Writes `said` as the file `named` in `handover`, whole: aside,
@@ -2635,8 +2662,8 @@ pub fn failed_stands(handover: &Path, session: &str) -> bool {
 /// file writes it. The harness reads it where it would refuse the
 /// session's log as carried away, and takes it only where `done` is
 /// the `at` of the done file beside it, so one left for a file since
-/// written afresh opens nothing; a carry takes each away before it
-/// pushes ([`forget_failed`]). Until 8 December 2026 nothing told the
+/// written afresh opens nothing; a carry takes away that of each done
+/// file it holds ([`forget_failed`]). Until 8 December 2026 nothing told the
 /// harness a carry had failed, so a session whose carry failed was
 /// refused its own log for good.
 ///
@@ -8232,7 +8259,7 @@ mod tests {
     /// done files it holds.
     fn words_forgotten_of(hands: &mut super::Through, told: &[&str]) {
         let told: BTreeSet<&str> = told.iter().copied().collect();
-        super::Hands::forget_failed(hands, Some(&told));
+        super::Hands::forget_failed(hands, &told);
     }
 
     #[test]
