@@ -13,8 +13,10 @@
 //! where its ask said who asked for the cell, `"resumes"`
 //! with the session's id when it brings one back uncounted, `"reopens"`
 //! with it when it brings one back counted or not,
-//! `"left_with_no_starter"` with it when the node itself brings one
-//! back whose failed carry kept no starter of it, then where it
+//! `"left_with_no_starter"` with a session's id when the start is
+//! the arrival of a carry the node kept of it, or the node's own
+//! bringing back of it once its carry failed, and that carry's line
+//! kept no starter of it, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
 //! why it was refused (`"refused"`). The person's stop is the file
 //! `starts.stopped` beside it, there for as long as starts are stopped.
@@ -218,14 +220,16 @@ pub struct Kept {
     /// ([`Starts::starters`]), in place of the cell that asked it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_started_by: Option<String>,
-    /// The session this start brings back, where it is this node's
-    /// own resume of one whose carry failed and the node read no
-    /// starter of it off that carry's line, as of a session the
-    /// person started. The node says it of its own ask alone, from
-    /// its own carry's line, never of a client's start or of one
-    /// relayed here. The start still counts toward whichever cell
-    /// the node's asks for that carry do ([`Kept::started_by`]), as
-    /// the cell that ordered it, which started no hold by it, so
+    /// The session this start brings in or back, where the node
+    /// read no starter of it off the line of the carry it left by,
+    /// as of a session the person started: of the arrival of a
+    /// carry this node kept, whoever asks it, and of this node's
+    /// own resume of a session whose carry failed. The node says
+    /// it from its own carry's line alone, never on an asker's
+    /// word or of a start relayed here. The start still counts
+    /// toward whichever cell asked it ([`Kept::started_by`]), as
+    /// the cell that ordered the carry, which started no hold by
+    /// it, so
     /// the book names no starter of a line that says this
     /// ([`Starts::starters`]), no quest as its starter's
     /// ([`Starts::named`]) and nobody as asking for its cell
@@ -1355,10 +1359,11 @@ impl Starts {
             // start is the person's, and before the cell that asked it
             // where an agent's, which gains no end by carrying. So
             // does the node's own resume of a session whose carry
-            // failed, where that carry's line keeps one; where it
-            // keeps none the line says so and names nobody, whichever
-            // cell it counts toward, and so takes away what an older
-            // line named for the same machine and hold.
+            // failed, where that carry's line keeps one. Where the
+            // carry's line keeps none, either start's line says so
+            // and names nobody, whichever cell it counts toward,
+            // and so takes away what an older line named for the
+            // same machine and hold.
             let left = one.left_started_by.as_ref();
             let starter = match one.by {
                 By::Agent(_) => left.or(one.started_by.as_ref()),

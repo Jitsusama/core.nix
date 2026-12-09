@@ -12499,12 +12499,12 @@ word, kept as a start's `starter` below says, where the carry arrives
 here; and, of the start by which this node itself brings back a
 session whose carry it carried on failed, the cell that carry's line
 kept; the book then names it as the starter of that start, as below,
-`left_with_no_starter` the id of the session such a start of the
-node's own brings back, where the node read no starter of it off
-that carry's line, written of no other start, only where it is so
-and only by a node that keeps it, so a line an older node wrote
-again says none; the book then names no starter of that start, as
-below,
+`left_with_no_starter` the id of the session a carry's arrival
+asked here brings in, or such a start of the node's own brings
+back, where the node read no starter of it off the line it kept of
+that carry, written of no other start, only where it is so and
+only by a node that keeps it, so a line an older node wrote again
+says none; the book then names no starter of that start, as below,
 `arrives` true where the node read the start's command as shaped like
 a carried session's arrival, whoever asked it and however it counted,
 which only a node that keeps it writes, so a line an older node wrote,
@@ -22145,9 +22145,17 @@ one ordered, it keeps on the carry's line, as `starter`, the cell its
 book names as starting the hold of its own that session runs in
 then. Of the start that brings the session in where it goes, where
 it is that carry's arrival, the book names that cell, in place of
-the cell that asked the carry; where the line keeps none, the
-arrival is as any start is, the person's naming none and an agent's
-the cell that asked. The arrival is the person's carry's where the
+the cell that asked the carry; where the line keeps none, as of a
+session the person started, the arrival's own line says so
+(`left_with_no_starter`) and the book names no starter of the hold
+it lands in, whichever cell asked it: a carry makes nobody a
+starter who was not one, so the cell that ordered it gains no end
+of that session from this node. Such an arrival is relayed saying
+no starter. A machine that takes the relay as the person's, as one
+from the machine that made it, books it naming none; one that
+takes it as an agent's names whichever cell it counts the start
+toward, until a word on the wire says the session left with none.
+The arrival is the person's carry's where the
 person asks it, and an ordered carry's where its command is word
 for word what that carry gives its session, whoever asks it; the
 carry is the newest the node kept of the session, within the hour.

@@ -20680,9 +20680,10 @@ impl<S: Store> Shared<S> {
         Some(("starter".to_owned(), starter.into()))
     }
 
-    /// The cell that started the session `asked` carries away, where
-    /// that session ran here, as the newest carry this node kept of
-    /// the session says ([`Self::starter_left`]): for a start, asked
+    /// The session `asked` carries away and the cell that started
+    /// it, where that session ran here, as the newest carry this
+    /// node kept of the session says ([`Self::starter_left`]), with
+    /// no cell where that line names none: for a start, asked
     /// by one judged `by`, that is the arrival of that carry. The
     /// carry is from here, to the one machine the start needs, in the
     /// arrival's quest, kept within the last
@@ -20698,9 +20699,14 @@ impl<S: Store> Shared<S> {
     /// ([`starts::Kept::left_started_by`]), the machine it goes to
     /// may name it the hold's starter there in its own book
     /// ([`Self::starter_relayed`]), and this node sends that cell's
-    /// end of the start on as its starter's ([`Self::end_on`]). None
+    /// end of the start on as its starter's ([`Self::end_on`]). It
+    /// makes nobody a starter who was not one: where the line names
+    /// no cell, as of a session the person started, the start's
+    /// line says so ([`starts::Kept::left_with_no_starter`]) and
+    /// the book names no starter of the hold it lands in, the cell
+    /// that asked the carry least of all. None
     /// for the quest's own trees, which no session is.
-    fn started_what_it_carries(&self, by: By, asked: &Start) -> Option<String> {
+    fn started_what_it_carries(&self, by: By, asked: &Start) -> Option<(String, Option<String>)> {
         let arrives = crate::carry::arrives(&asked.command)?;
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
@@ -20713,7 +20719,8 @@ impl<S: Store> Shared<S> {
         let within = crate::carry::ORDERED_ARRIVES_WITHIN;
         let kept = self.carries_arriving(&arrives, asked_by, to, within);
         let starter = kept.first()?.said("starter");
-        (!starter.is_empty()).then(|| starter.to_owned())
+        let starter = (!starter.is_empty()).then(|| starter.to_owned());
+        Some((arrives.session.to_owned(), starter))
     }
 
     /// The carries this node kept that `arrives` is the arrival of, as
@@ -20834,9 +20841,10 @@ impl<S: Store> Shared<S> {
     /// [`Self::starter_relayed`] keeps one, by the proof the relay is
     /// counted beside its machine's alone by
     /// ([`starts::Kept::relay_proven`]). With it, the session that
-    /// start brings back where it is this node's own bringing back
-    /// and that carry's line kept no starter, which the line says in
-    /// place of one ([`starts::Kept::left_with_no_starter`]).
+    /// start brings in or back where it is the arrival of a carry
+    /// this node kept, or this node's own bringing back, and that
+    /// carry's line kept no starter, which the line says in place
+    /// of one ([`starts::Kept::left_with_no_starter`]).
     fn starter_carried(
         &self,
         by: By,
@@ -20845,16 +20853,19 @@ impl<S: Store> Shared<S> {
     ) -> (Option<String>, Option<String>) {
         use crate::wire::Maker;
         let said = asked.starter.take();
-        let back = self.brought_back(asked).filter(|_| relayed.is_none());
-        let left = match relayed {
-            Some(relay) => Self::starter_relayed(relay, said, asked),
-            None => self
-                .started_what_it_carries(by, asked)
-                .or_else(|| back.and_then(|back| back.starter.clone())),
+        let (left, unstarted) = if let Some(relay) = relayed {
+            (Self::starter_relayed(relay, said, asked), None)
+        } else {
+            let back = self.brought_back(asked);
+            let back = || back.map(|back| (back.session.clone(), back.starter.clone()));
+            match self.started_what_it_carries(by, asked).or_else(back) {
+                Some((session, None)) => (None, Some(session)),
+                Some((_, starter)) => (starter, None),
+                None => (None, None),
+            }
         };
         asked.starter = left.clone().map(Maker::Cell).and_then(Maker::fit);
-        let unstarted = back.filter(|_| left.is_none());
-        (left, unstarted.map(|back| back.session.clone()))
+        (left, unstarted)
     }
 
     /// What this node's own carry kept of who started the session
