@@ -4,13 +4,17 @@ pragma ComponentBehavior: Bound
 // serving its receptors (kind `receptor`, changes saying only what
 // differs), with the launcher stood in (tests/lib/PlaceCase.qml).
 // Receptors lists the one failing first in the alert's colour, then the
-// one off, dimmed, then those reading and quiet, and counts them so; a
-// row's drawer waits to be asked for and a step in reads its figures from
-// it; a row is found by its name or by how it stands; a receptor reading
-// again in the same minute makes no row; one whose count moves has its
-// row alone made again; and one that starts failing joins those listed
-// first. It exits 0 once every case holds, and otherwise 1, saying which
-// didn't.
+// one off in the muted one, a row like the rest that steps into its
+// figures, then those reading and quiet, and counts them so; each is
+// listed under the realm whose socket said it, whatever its record names;
+// a row's drawer waits to be asked for and a step in reads its figures
+// from it; a row is found by its name or by how it stands; a receptor
+// reading again in the same minute makes no row; one whose count moves
+// has its row alone made again; one that starts failing joins those
+// listed first; with the node gone every row is held as it last stood and
+// says the node isn't answering, until it answers again; and a realm
+// whose node was never there says so rather than that it holds none. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -36,18 +40,22 @@ PlaceCase {
             realm: "work", machine: "anchor", state: state, every: 120,
             read_at: root.readFirst, counts: { hour: 1, today: 4, addressed: 2 } }, fields);
     }
+    // Mail's record names no realm and GitHub's names another's: each is
+    // the realm's whose socket said it.
     readonly property var served: [
         receptor("slack", "reading", { counts: { hour: 11, today: 47, addressed: 9 } }),
-        receptor("mail", "quiet", {}),
-        receptor("github", "failing", {}),
+        receptor("mail", "quiet", { realm: undefined }),
+        receptor("github", "failing", { realm: "personal" }),
         receptor("calendar", "off", {})
     ]
 
     // The shell's watch, so the node can tell it more.
     property var watch: null
+    // Whether the node is there at all: its socket goes with it.
+    property bool serving: true
 
     SocketServer {
-        active: true
+        active: root.serving
         path: `${root.runtime}/mycelium/work.sock`
         handler: Socket {
             id: asked
@@ -77,6 +85,14 @@ PlaceCase {
 
         launcher: root.launcher
         settings: ({ name: "receptors", realms: ["work"] })
+    }
+
+    // A realm whose node was never there.
+    Launcher.Receptors {
+        id: unserved
+
+        launcher: root.launcher
+        settings: ({ name: "receptors", realms: ["absent"] })
     }
 
     Until {
@@ -120,9 +136,18 @@ PlaceCase {
     function first() {
         same("the one failing first, then off, reading and quiet", names(),
             ["GitHub", "Calendar", "Slack", "Mail"]);
-        same("the one failing wears the alert's colour and the one off dims",
+        same("the one failing wears the alert's colour and the one off the muted one, a row"
+            + " like the rest and never one gone",
             theReceptors.all.map(row => [row.hue, row.gone === true]),
-            [["alert", false], ["machine", true], ["machine", false], ["machine", false]]);
+            [["alert", false], ["muted", false], ["machine", false], ["machine", false]]);
+        const off = named("Calendar");
+        same("the one off steps into its figures as the rest do",
+            [off.verb, off.verbs().map(row => row.name)], ["more", ["State", "Last Read",
+                "Reads", "This Hour", "Today", "For You", "Machine"]]);
+        same("each is listed under the realm whose socket said it, whatever its record names",
+            theReceptors.all.map(row => row.key), ["receptors:work/github@anchor",
+                "receptors:work/calendar@anchor", "receptors:work/slack@anchor",
+                "receptors:work/mail@anchor"]);
         // The drawer goes by kind, so a row with a drawer and no word that
         // it's a thing never shows it (main's walk of every row, 9 Dec).
         same("each row says it's a thing, so the drawer it holds is shown",
@@ -187,6 +212,41 @@ PlaceCase {
         expect("Mail's row alone is made again as it starts failing",
             keptBut("Mail") && made() === 1, `${made()} rows`);
         same("the count follows", theReceptors.counted(), "2 failing, 1 off, 1 reading");
+        // The node goes, its socket with it.
+        root.serving = false;
+        root.watch.socket.connected = false;
+        waits.until("the node gone", () => theReceptors.all.length === 4
+            && theReceptors.all.every(row => row.hue === "muted"), () => root.nodeGone());
+    }
+
+    // With the node gone its rows are held as they last stood, each saying
+    // the node isn't answering and when it last read, in the muted colour
+    // and ahead of any other; then the node comes back.
+    function nodeGone() {
+        same("with the node gone every row is held, by name", names(),
+            ["Calendar", "GitHub", "Mail", "Slack"]);
+        expect("each says the node isn't answering, and when it last read as its last",
+            theReceptors.all.every(row => row.side.startsWith(
+                "not answering \u00b7 last read ")),
+            JSON.stringify(theReceptors.all.map(row => row.side)));
+        same("the count says so of each", theReceptors.counted(), "4 not answering");
+        same("and they're found by it",
+            theReceptors.search("not answering").rows.length, 4);
+        same("a realm whose node was never there says so, not that it holds none",
+            [unserved.all.length, unserved.counted()], [0, "not answering"]);
+        root.watch = null;
+        root.serving = true;
+        waits.until("the node answering again", () => root.watch !== null
+            && theReceptors.counted() === "1 failing, 1 off, 1 reading, 1 quiet",
+            () => root.answersAgain());
+    }
+
+    // Answering again, the node's own words are said again, as it serves
+    // them anew.
+    function answersAgain() {
+        same("once the node answers again its rows say its own words",
+            theReceptors.all.map(row => [row.name, row.hue]), [["GitHub", "alert"],
+                ["Calendar", "muted"], ["Slack", "machine"], ["Mail", "machine"]]);
         Qt.exit(0);
     }
 }

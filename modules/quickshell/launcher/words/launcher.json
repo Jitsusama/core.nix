@@ -599,6 +599,7 @@
         "quiet": "quiet",
         "failing": "failing",
         "off": "off",
+        "silent": "not answering",
         "asOf": "as of {time}",
         "lastRead": "last read {time}",
         "hour": "{count} this hour",
@@ -610,7 +611,9 @@
         "count:failing": "{count} failing",
         "count:off": "{count} off",
         "count:reading": "{count} reading",
-        "count:quiet": "{count} quiet"
+        "count:quiet": "{count} quiet",
+        "count:silent": "{count} not answering",
+        "count:other": "{count} other"
       },
       "parts": [
         "receptors:state",
