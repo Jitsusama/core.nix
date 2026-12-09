@@ -2393,6 +2393,25 @@ struct Kept {
     windows: Vec<(u64, Window)>,
     next: u64,
     ended: bool,
+    /// Whether a change couldn't be written and none has been written
+    /// whole since, so the file says what an earlier one did.
+    stale: bool,
+}
+
+/// What the log says as a record is first left unwritten. `id` is
+/// escaped, as `holder --id` takes any words.
+fn unwritten_line(id: &str, error: &io::Error) -> String {
+    let id = id.as_bytes().escape_ascii();
+    format!(
+        "mycelium: {id}'s record couldn't be written, so it may say what it last \
+         did until a change is written: {error}"
+    )
+}
+
+/// What the log says once a record left unwritten is written whole.
+fn rewritten_line(id: &str) -> String {
+    let id = id.as_bytes().escape_ascii();
+    format!("mycelium: {id}'s record is written again, whole")
 }
 
 impl Record {
@@ -2405,6 +2424,7 @@ impl Record {
                 windows: Vec::new(),
                 next: 0,
                 ended: false,
+                stale: false,
             }),
         };
         record.save(&record.kept())?;
@@ -2436,46 +2456,83 @@ impl Record {
         fs::rename(&self.staged, &self.path)
     }
 
+    /// Makes `change` to what the record says and writes it whole
+    /// ([`Self::writes`]), saying on the log what that has to say only
+    /// once the record is let go, so the record isn't held while the
+    /// log is written. The lines keep the order of the changes, as a
+    /// holder's tasks share one thread and nothing here waits between
+    /// letting go and saying.
+    fn changes(&self, change: impl FnOnce(&mut Kept)) {
+        let line = {
+            let mut kept = self.kept();
+            change(&mut kept);
+            self.writes(&mut kept)
+        };
+        if let Some(line) = line {
+            crate::lines::say(&line);
+        }
+    }
+
+    /// Writes the record whole after a change, answering the line the
+    /// log is owed. One that can't be written keeps what it said
+    /// before, and the next change writes it whole again: the log says
+    /// when the file is first left behind, as what it says may then be
+    /// wrong, and when a change is written again. A hold that has
+    /// ended writes its record no more, so nothing is written or said
+    /// of it. Only a holder with a log says either
+    /// line: one a node started, or one in the scope kept apart for a
+    /// node's holds. A person's own `mycelium hold` has none.
+    fn writes(&self, kept: &mut Kept) -> Option<String> {
+        if kept.ended {
+            return None;
+        }
+        match (self.save(kept), kept.stale) {
+            (Err(error), false) => {
+                kept.stale = true;
+                Some(unwritten_line(&kept.held.id, &error))
+            }
+            (Ok(()), true) => {
+                kept.stale = false;
+                Some(rewritten_line(&kept.held.id))
+            }
+            (Err(_), true) | (Ok(()), false) => None,
+        }
+    }
+
     /// Adds a joined terminal's window, the latest, answering its key.
     fn joined(&self, window: Window) -> u64 {
-        let mut kept = self.kept();
-        let key = kept.next;
-        kept.next += 1;
-        kept.windows.push((key, window));
-        // A record that can't be written keeps what it said before; the
-        // next join or leave writes it whole again.
-        let _ = self.save(&kept);
+        let mut key = 0;
+        self.changes(|kept| {
+            key = kept.next;
+            kept.next += 1;
+            kept.windows.push((key, window));
+        });
         key
     }
 
     /// Takes away the window of the terminal keyed `key`, which has left.
     fn left(&self, key: u64) {
-        let mut kept = self.kept();
-        kept.windows.retain(|(each, _)| *each != key);
-        // As in `joined`, the next change writes it whole again.
-        let _ = self.save(&kept);
+        self.changes(|kept| kept.windows.retain(|(each, _)| *each != key));
     }
 
     /// Counts a terminal that joined, said which window it is or not.
     fn sits(&self) {
-        let mut kept = self.kept();
-        kept.held.joined = Some(kept.held.joined.unwrap_or_default().saturating_add(1));
-        kept.held.unjoined_since = None;
-        // As in `joined`, the next change writes it whole again.
-        let _ = self.save(&kept);
+        self.changes(|kept| {
+            kept.held.joined = Some(kept.held.joined.unwrap_or_default().saturating_add(1));
+            kept.held.unjoined_since = None;
+        });
     }
 
     /// Counts a terminal that joined as gone, and says since when none
     /// is joined where it was the last.
     fn rises(&self) {
-        let mut kept = self.kept();
-        let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
-        kept.held.joined = Some(left);
-        if left == 0 {
-            kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
-        }
-        // As in `joined`, the next change writes it whole again.
-        let _ = self.save(&kept);
+        self.changes(|kept| {
+            let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
+            kept.held.joined = Some(left);
+            if left == 0 {
+                kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
+            }
+        });
     }
 
     /// Says none is joined since now, where none is: its command
@@ -2486,31 +2543,28 @@ impl Record {
     /// start, so it reads as a terminal lost rather than as none
     /// ever joined: listed, never hidden.
     fn names_another(&self) {
-        let mut kept = self.kept();
-        if kept.held.joined == Some(0) {
-            kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
-        }
-        // As in `joined`, the next change writes it whole again.
-        let _ = self.save(&kept);
+        self.changes(|kept| {
+            if kept.held.joined == Some(0) {
+                kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
+            }
+        });
     }
 
     /// Says the program is parked, with no process of its own.
     fn parks(&self) {
-        let mut kept = self.kept();
-        kept.held.pid = 0;
-        kept.held.parked = true;
-        // As in `joined`, the next change writes it whole again.
-        let _ = self.save(&kept);
+        self.changes(|kept| {
+            kept.held.pid = 0;
+            kept.held.parked = true;
+        });
     }
 
     /// Says the program runs again, as `pid`, started with `command`.
     fn runs(&self, pid: u32, command: &[String]) {
-        let mut kept = self.kept();
-        kept.held.pid = pid;
-        command.clone_into(&mut kept.held.command);
-        kept.held.parked = false;
-        // As in `joined`, the next change writes it whole again.
-        let _ = self.save(&kept);
+        self.changes(|kept| {
+            kept.held.pid = pid;
+            command.clone_into(&mut kept.held.command);
+            kept.held.parked = false;
+        });
     }
 
     /// What it says now of the terminals joined, kept with how the
