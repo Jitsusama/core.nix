@@ -20,7 +20,11 @@ by its deadline:
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and then, no key pressed, what the node says it does next, which
   takes the portal watching that cell's session;
-- after Escape and - the finder names each thing it lists, and after j and
+- after Escape, V, j and j the portal's line says three lines are selected,
+  and after y the clipboard holds the list's first three rows as they read,
+  each cell's name and its address, and the line says three lines were
+  yanked, which takes the list's rows being copied as lines of a buffer;
+- after - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him;
   after -, j and Return it lists the two cells the check says a window of
   the realm's showed before the turn each last took, and no other; after j
@@ -59,7 +63,8 @@ is text and what a step waits on before the next key goes. After each step
 the screen is written to PICTURES as a PNG once it holds still, for a person
 to look at: no step is held to what a picture shows. A step that fails says what niri,
 the clipboard and kitty's screen held, since a failed build keeps no
-picture.
+picture. Long because it is one walk of one desktop from the window's
+opening to its close, each step standing on the screen the last one left.
 """
 
 import json
@@ -103,6 +108,16 @@ DOES = ("Reading what the build said", "Cutting the next build")
 # the title the stand-in node gives that cell.
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
+# What the portal's line says while three rows of the finder's list are
+# selected and once they're copied, and those rows as they read: the first
+# three cells the stand-in node lists, each with its address.
+THREE = "3 lines"
+TOOK = "3 lines yanked"
+ROWS = [
+    "The Mirror Builds Every Hour  MIRROR",
+    "A Drawer Draws in Time While Joel Types  DRAWER",
+    "Keys for Rooms, Cut by the Node  KEYS02",
+]
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -590,6 +605,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(DOES[1]), "the finder hadn't followed its chosen cell with no key pressed")
     shot(pictures, "7-no-key-pressed")
     press("-k", "Escape")
+    rows_copied(desk, pictures)
     press(*MINUS)
     held(lambda: shows(NEEDING), "- in the finder's list hadn't gone out to what it lists")
     shot(pictures, "8-minus")
@@ -624,6 +640,20 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
+
+
+def rows_copied(desk: Desk, pictures: Path) -> None:
+    """Select the finder's first three rows as lines of a buffer, and copy them as they read."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press("Vjj")
+    held(lambda: opens(LINES) and shows(THREE), "V, j and j hadn't selected three rows")
+    shot(pictures, "7a-escape-capital-v-j-j")
+    press("y")
+    held(
+        lambda: clipboard().splitlines() == ROWS, f"the rows as they read, {ROWS!r}, weren't yanked"
+    )
+    held(lambda: opens(NORMAL) and shows(TOOK), "y hadn't ended the selection and said how many")
+    shot(pictures, "7b-y")
 
 
 def to_the_receptors(desk: Desk, pictures: Path) -> None:

@@ -131,6 +131,7 @@ mod tests {
     const LIST: &str = "in the finder's list";
     const LINES: &str = "typing in the finder, or on the command or search line";
     const SELECTING: &str = "while selecting";
+    const ROWS: &str = "while selecting rows";
     const MENU: &str = "in the command line's menu";
 
     /// What's typed where a key is tried on a line: two words in the
@@ -272,6 +273,14 @@ mod tests {
         modes
     }
 
+    /// The finder's list with a selection of its rows standing.
+    fn selecting_rows() -> Modes {
+        let mut modes = finder_list();
+        pressed(&mut modes, &[one("V")]);
+        assert!(modes.selects_rows(), "V selected no rows");
+        modes
+    }
+
     fn search_line() -> Modes {
         on_a_line("/", SOUGHT)
     }
@@ -291,6 +300,7 @@ mod tests {
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
             SELECTING => vec![selecting()],
+            ROWS => vec![selecting_rows()],
             MENU => vec![menu()],
             other => panic!("a key works {other}, which is nowhere the tests know"),
         }
@@ -358,6 +368,12 @@ mod tests {
                     let did = pressed(&mut modes, keys);
                     !refused(&modes) && did.is_empty() && modes.selects().is_none()
                 }
+                // Over rows selected too, and the list stays.
+                (ROWS, "Escape") => {
+                    let mut modes = selecting_rows();
+                    let did = pressed(&mut modes, keys);
+                    !refused(&modes) && did.is_empty() && !modes.selects_rows()
+                }
                 // Putting the menu away has work only once the menu
                 // wrote on the line: the line is then as typed again.
                 (MENU, "Ctrl+E") => {
@@ -398,6 +414,14 @@ mod tests {
             }
             "close" => return Some((vec![], Mode::Normal)),
             "back" => return Some((vec![], Mode::Listed(typed.to_owned()))),
+            // A row has no letters, so either kind selects rows.
+            "select" | "select-lines" => {
+                return Some((vec![Does::Pick], Mode::Listed(typed.to_owned())));
+            }
+            // One row at y y, and the rows selected at y or Ctrl+C.
+            "copy" | "copy-selection" => {
+                return Some((vec![Does::Copy(1)], Mode::Listed(typed.to_owned())));
+            }
             "out" => return Some((vec![Does::Out], Mode::Listed(typed.to_owned()))),
             _ => return None,
         };
@@ -712,6 +736,11 @@ mod tests {
     #[test]
     fn the_finder_s_list_says_a_key_isn_t_here_exactly_where_the_key_map_lists_none_for_it() {
         says_not_here_but_where_listed(finder_list, &[FINDER, LIST], &[]);
+    }
+
+    #[test]
+    fn selecting_rows_takes_the_list_s_keys_and_its_own() {
+        says_not_here_but_where_listed(selecting_rows, &[FINDER, LIST, ROWS], &[]);
     }
 
     #[test]
