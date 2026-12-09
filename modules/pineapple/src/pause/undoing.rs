@@ -86,7 +86,7 @@ impl Unmarked {
         let mut took = if paused["undone"].is_null() {
             steps(plan, state, paused, host, at, runs)
         } else {
-            vec![here(host, Vec::new())]
+            vec![here(host, &id, Vec::new())]
         };
         if let Err(why) = write_paused(state, &id, paused) {
             took[0].failed.push(mark_unwritten(&why.to_string()));
@@ -114,15 +114,16 @@ fn id_of(paused: &Value) -> String {
     paused["id"].as_str().unwrap_or_default().to_owned()
 }
 
-/// How this machine, `host`, took an undo whose steps in `failed` it
-/// couldn't take.
-fn here(host: &str, failed: Vec<String>) -> Took {
+/// How this machine, `host`, took the undo of the stop `id` whose
+/// steps in `failed` it couldn't take.
+fn here(host: &str, id: &str, failed: Vec<String>) -> Took {
     Took {
         machine: host.to_owned(),
         failed,
         recorded: true,
         reached: true,
         realm: None,
+        stop: id.to_owned(),
     }
 }
 
@@ -350,7 +351,7 @@ fn steps(
         Err(why) if !resume::reads_as_none(why) => UNREAD_HERE,
         _ => NO_RECORD,
     };
-    let mut took = vec![here(host, failed)];
+    let mut took = vec![here(host, &id, failed)];
     let mut machines_left = Vec::new();
     for machine in &machines {
         let one = match &said {
@@ -361,6 +362,7 @@ fn steps(
                 recorded: false,
                 reached: true,
                 realm: machine.realm.clone(),
+                stop: id.clone(),
             },
         };
         if one.failed.is_empty() {

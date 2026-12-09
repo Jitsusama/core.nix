@@ -190,6 +190,7 @@ fn a_stops_last_line_ends_as_the_stop_was_taken_with_a_session_mid_turn_or_none(
         recorded,
         reached: true,
         realm: None,
+        stop: String::new(),
     };
     let whole = [took("here", true, &[]), took("mac", true, &[])];
     let part = [took("here", true, &["couldn't freeze jobs.service"])];

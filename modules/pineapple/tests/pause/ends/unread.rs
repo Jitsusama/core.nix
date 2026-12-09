@@ -552,7 +552,9 @@ fn a_record_told_unread_and_then_taken_away_is_undone_here_and_its_end_said() {
     fs::remove_dir(state.join(RECORD)).expect("what is in the record's place taken away");
     here.asked.clear();
     let read = minded(&mut tending, &state, 4, &mut here);
-    let mac = format!("resuming every session on here; mac {HOLDS_ON}; told again hourly");
+    let mac = format!(
+        "resuming every session on here; mac (for stop-all-1) {HOLDS_ON}; told again hourly"
+    );
     let held_on: Vec<&String> = read.iter().filter(|line| line.contains(&mac)).collect();
     assert!(
         !asked_with(&here, "thaw").is_empty()
@@ -604,26 +606,33 @@ fn a_record_taken_away_in_a_folder_that_wont_list_is_found_gone_only_once_it_lis
 
 #[test]
 fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
-    let took = |machine: &str, failed: &[&str], realm: Option<&str>| Took {
+    let took = |machine: &str, failed: &[&str], realm: Option<&str>, stop: &str| Took {
         machine: machine.to_owned(),
         failed: failed.iter().map(|why| (*why).to_owned()).collect(),
         recorded: machine == "here",
         reached: true,
         realm: realm.map(str::to_owned),
+        stop: stop.to_owned(),
     };
     let said = pause::said(
         "resuming",
         &[
-            took("here", &[], None),
-            took("mac", &[HOLDS_ON], None),
-            took("mini", &["its stop's record here can't be read"], None),
-            took("studio", &[HOLDS_ON], Some("work")),
-            took("mac", &[HOLDS_ON], None),
-            took("studio", &[HOLDS_ON], Some("home")),
-            took("studio", &[HOLDS_ON], Some("work")),
-            took("mac", &[HOLDS_ON], None),
-            took("air\tbook", &[HOLDS_ON], None),
-            took("air book", &[HOLDS_ON], None),
+            took("here", &[], None, "one"),
+            took("mac", &[HOLDS_ON], None, "one"),
+            took(
+                "mini",
+                &["its stop's record here can't be read"],
+                None,
+                "one",
+            ),
+            took("studio", &[HOLDS_ON], Some("work"), "one"),
+            took("mac", &[HOLDS_ON], None, "two\n<3>forged"),
+            took("studio", &[HOLDS_ON], Some("home\r"), "two\n<3>forged"),
+            took("studio", &[HOLDS_ON], Some("work"), "three"),
+            took("mac", &[HOLDS_ON], None, "three"),
+            took("mac", &[HOLDS_ON], None, "one"),
+            took("air\tbook", &[HOLDS_ON], None, "one"),
+            took("air book", &[HOLDS_ON], None, "three"),
         ],
         None,
     );
@@ -631,16 +640,17 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
         said,
         format!(
             "resuming every session on here; mini its stop's record here can't be read, \
-             and no look tries again until that record reads as resumed; mac (for each \
-             of 3 stops), studio (in work, for each of 2 stops), studio (in home), air \
-             book and air book {HOLDS_ON}"
+             and no look tries again until that record reads as resumed; mac (for one, \
+             two <3>forged, three), studio (in work, for one, three), studio (in home, \
+             for two <3>forged), air book (for one) and air book (for three) {HOLDS_ON}"
         ),
         "what ends the wait of machines nothing here can ask is said once for them \
          all, after each other machine's own line, so a stop given to many leaves \
-         none of them unnamed; each is named once, with for how many stops where two \
-         or more with no record reached it, since each one's record is owed back, and a realm \
-         is bound to its own machine's name; two machines whose names read alike on \
-         the line are two still, each of one stop"
+         none of them unnamed; each is named once, with each stop that reached it \
+         with no record, by its id and once, since it is that stop's record that is \
+         owed back; an id or a realm can't break the line; a realm is bound to its own \
+         machine's name; and two machines whose names read alike on the line are \
+         two still, each with its own stop"
     );
 }
 

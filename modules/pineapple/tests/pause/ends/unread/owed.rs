@@ -395,7 +395,8 @@ fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothin
     assert_eq!(
         line,
         format!(
-            "thawing every session on here; mac {HOLDS_ON}; stop-all-9 still stands, so \
+            "thawing every session on here; mac (for stop-all-1) {HOLDS_ON}; stop-all-9 still \
+             stands, so \
              agents stay stopped at least until it is resumed too\n"
         ),
         "and its line says so under the stop that stands, with no minute's try and no \
@@ -432,20 +433,30 @@ fn two_stops_whose_records_are_gone_are_counted_on_the_line_a_typed_resume_says(
         .filter(|one| one.machine == "mac" && one.failed == [HOLDS_ON])
         .count();
     let (stands, line) = typed_after(&state, &took);
+    let whose = |machine: &str| -> Vec<&str> {
+        let of = took.iter().filter(|one| one.machine == machine);
+        of.map(|one| one.stop.as_str()).collect()
+    };
     assert!(
-        held == 2 && stands.is_none() && asked_with(&here, "machine=mac").is_empty(),
+        held == 2
+            && stands.is_none()
+            && asked_with(&here, "machine=mac").is_empty()
+            && whose("here") == ["stop-all-1", "stop-all-2"]
+            && whose("mac") == ["stop-all-1", "stop-all-2"],
         "a resume typed where two stops' records are gone asks the Mac nothing for \
-         either, and says for each that it holds on: {took:?} {stands:?} {:?}",
+         either, and says for each that it holds on, each machine's taking named \
+         for the stop whose undo it was: {took:?} {stands:?} {:?}",
         here.asked
     );
     assert_eq!(
         line,
         format!(
-            "resuming every session on here; mac (for each of 2 stops) {HOLDS_ON}; other \
+            "resuming every session on here; mac (for stop-all-1, stop-all-2) {HOLDS_ON}; \
+             other \
              agents carry on within a minute\n"
         ),
         "and its line names the Mac once, with the two stops whose records are owed \
-         back, counted from what the undo itself took and not from rows made by hand"
+         back, each by the id the undo itself took it with and not from rows made by hand"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -488,7 +499,8 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
         (
             vec!["mac, mac (in work) not yet resumed".to_owned()],
             format!(
-                "resuming every session on here; mac and mac (in work) {HOLDS_ON}; other \
+                "resuming every session on here; mac (for stop-all-1) and mac (in work, \
+                 for stop-all-1) {HOLDS_ON}; other \
                  agents carry on within a minute\n"
             ),
             serde_json::json!([
@@ -500,7 +512,72 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
          leave the Mac and the Mac in its realm not yet resumed, each once; its undo \
          takes the Mac as one machine, asked if either naming was, and as one more \
          in the realm it was reached in besides: one stop's record is owed back, so \
-         its line counts no stops, and it is kept once for each to be asked: {took:?}"
+         its line names that one stop by each, and it is kept once for each to be \
+         asked: {took:?}"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
+    let row = |machine: &str, failed: String, stop: &str| Took {
+        machine: machine.to_owned(),
+        recorded: failed.is_empty(),
+        failed: Some(failed)
+            .filter(|why| !why.is_empty())
+            .into_iter()
+            .collect(),
+        reached: true,
+        realm: None,
+        stop: stop.to_owned(),
+    };
+    let said = |fill: usize, owed: &[Took]| {
+        let mut took = vec![
+            row("here", String::new(), "one"),
+            row("far", "x".repeat(fill), "one"),
+        ];
+        took.extend_from_slice(owed);
+        pause::said("resuming", &took, None)
+    };
+    let mac = [
+        row("mac", HOLDS_ON.to_owned(), "one"),
+        row("mac", HOLDS_ON.to_owned(), "two"),
+    ];
+    let owed = format!("; mac (for one, two) {HOLDS_ON}");
+    // What the steps before the machines owed a record may hold whole.
+    let room = pause::LINE_MOST - owed.chars().count() - " ... ".len();
+    let fill = room - (said(1, &[]).chars().count() - 1);
+    let (whole, cut) = (said(fill, &mac), said(fill + 1, &mac));
+    assert!(
+        whole.chars().count() == pause::LINE_MOST - " ... ".len()
+            && !whole.contains(" ... ")
+            && whole.ends_with(&owed)
+            && cut.chars().count() == pause::LINE_MOST
+            && cut.contains("x ... ")
+            && cut.ends_with(&owed),
+        "steps that leave room for the machines owed a record are said whole, and \
+         one character more is cut out of the steps, the machine and its two stops \
+         still said whole after them: {} {}",
+        whole.chars().count(),
+        cut.chars().count()
+    );
+    let long = "\u{e9}".repeat(pause::SAID_MOST - 2);
+    let many: Vec<Took> = (10..40)
+        .map(|at| row(&format!("{at}{long}"), HOLDS_ON.to_owned(), "one"))
+        .collect();
+    let line = said(2 * pause::LINE_MOST, &many);
+    let half = pause::LINE_MOST / 2;
+    let kept: String = line.chars().skip(half + " ... ".len()).take(8).collect();
+    assert!(
+        line.chars().count() == pause::LINE_MOST + " ... ".len()
+            && line.starts_with("resuming every session on here; far xxx")
+            && kept == "; 10\u{e9}\u{e9}\u{e9}\u{e9}"
+            && line.contains(&format!("; 10{long} (for one), 11{long} (for one), 12"))
+            && line.ends_with(&HOLDS_ON[HOLDS_ON.len() - 100..]),
+        "where the machines owed a record would fill the line themselves, the steps \
+         before them are cut to half of it, so the first of those machines and the \
+         stop each is owed are still said, and the line keeps its bound and its \
+         end: {} {kept:?}",
+        line.chars().count()
+    );
 }
