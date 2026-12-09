@@ -1416,6 +1416,105 @@ onLinux {
         )
       );
 
+  # Only a machine told a reader hands its home realm's node one, as the
+  # one JSON list the node reads a command from. A machine told nothing
+  # hands none, so its node answers each search of what sessions wrote as
+  # unread, and a further realm's node is handed none either way. A
+  # reader named by no path is refused, as is a list of no words or a
+  # word a unit or a shell would read as more than a word, and a node
+  # built from a source that names no such flag isn't told, with the
+  # switch warning of it. It proves what the node is handed, not that
+  # the reader runs or what it reads.
+  mycelium-recalls-only-where-told =
+    holds "mycelium-recalls-only-where-told"
+      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, or the locked mycelium names no such flag."
+      (
+        let
+          reader = [
+            "/bin/reader"
+            "--a-word=said"
+            "/a/harness/pi-recall.ts"
+          ];
+          told = {
+            recallsWith = reader;
+          };
+          words = builtins.toJSON reader;
+          recalling = linux (both // told);
+          units = recalling.systemd.user.services;
+          hands = lib.hasInfix "--recalls-with";
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.recallsWith " one.message
+            ) home.assertions;
+          warned = home: lib.filter (lib.hasInfix "recallsWith") home.warnings;
+          # The home realm's node told `said`, forced whole so words the
+          # option's type refuses fail here.
+          nodeTold =
+            said:
+            let
+              line =
+                toString
+                  (linux (links // { recallsWith = said; })).systemd.user.services.mycelium.Service.ExecStart;
+            in
+            builtins.deepSeq line line;
+          # A node built from a source that names no such flag.
+          without = withoutAs (links // told);
+          macWords = (mac (both // told)).launchd.agents.mycelium.config.ProgramArguments;
+          at = lib.lists.findFirstIndex (word: word == "--recalls-with") null macWords;
+        in
+        lib.hasInfix " --recalls-with ${lib.escapeShellArg words} " (
+          toString units.mycelium.Service.ExecStart
+        )
+        && !(hands (toString units.mycelium-other.Service.ExecStart))
+        && !refused recalling
+        && warned recalling == [ ]
+        && at != null
+        && lib.elemAt macWords (at + 1) == words
+        && !(hands linuxNode)
+        && !(hands otherNode)
+        && !(lib.elem "--recalls-with" macNode)
+        && !refused (linux links)
+        && refused (
+          linux (
+            links
+            // {
+              recallsWith = [
+                "reader"
+                "/a/file"
+              ];
+            }
+          )
+        )
+        && lib.all (wrong: !(builtins.tryEval (nodeTold wrong)).success) [
+          [ ]
+          [ "/bin/a reader" ]
+          [
+            "/bin/reader"
+            "%h/file"
+          ]
+          [
+            "/bin/reader"
+            "$HOME/file"
+          ]
+          [
+            "/bin/reader"
+            "a\"word"
+          ]
+          [
+            "/bin/reader"
+            "a\\word"
+          ]
+          "/bin/reader"
+        ]
+        && !(hands (toString without.systemd.user.services.mycelium.Service.ExecStart))
+        && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
+        && warned (withoutAs links) == [ ]
+        && lib.any (line: builtins.match "[[:space:]]*recalls_with: Option<Words>,.*" line != null) (
+          lockedLines "main.rs"
+        )
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
@@ -2201,6 +2300,11 @@ onLinux {
           )
           # The node of a machine told to pack, which reads its loop's file.
           (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
+          # The node of a machine told a reader of what its sessions wrote.
+          (toString
+            (linux (links // { recallsWith = [ "/bin/reader" ]; }))
+            .systemd.user.services.mycelium.Service.ExecStart
+          )
         ]
       );
       # Each flag of a line, with whether a value follows it there.
@@ -10964,11 +11068,17 @@ onLinux {
         # `said_as_it_stands` are the same line for line,
         # and src/node/document/mod.rs is unchanged.
         # No file of core but this one says
-        # `--ssh-keeps-copies`, `--rests-links` or
-        # `--recalls-with`, searched as text, so by that
-        # search no node core starts is handed one; a
-        # word built from parts would pass it, and no
-        # check holds it. src/node/link_end.rs changes, read: a
+        # `--ssh-keeps-copies` or `--rests-links`,
+        # searched as text, so by that search no node
+        # core starts is handed one; a word built from
+        # parts would pass it, and no check holds it.
+        # `--recalls-with` is said by recalls.nix too,
+        # which hands it only where a machine sets
+        # `recallsWith`; no file of core sets it, by the
+        # same search, and a machine that sets nothing is
+        # held to hand none by
+        # mycelium-recalls-only-where-told.
+        # src/node/link_end.rs changes, read: a
         # refusal quotes the session it names, and says
         # that no person works here where that is so; it
         # refuses where it refused. Not read: the tests;
