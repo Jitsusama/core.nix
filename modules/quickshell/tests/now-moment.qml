@@ -3557,17 +3557,22 @@ ShellRoot {
         // A second press on its row, held still, once the node took the first, at the same
         // showing: its file waits until its session writes it resolved, so it read as
         // his to answer, was sent again and laid an answer still out over the one taken
-        // (#9261's round). It sends nothing, keeps the taken one and says so.
+        // (#9261's round). It sends nothing, keeps the taken one and says so, loosely as a
+        // refusal is. The node is held from answering, since one that answers at once
+        // takes a second send too, and the answer read taken either way.
         const footSecond = theLauncher.said;
         theLauncher.said = [];
+        Sessions.holds = true;
         now.answerLook(drawnOnce, queue);
-        const pressedTwice = [Sessions.steered.length - steersShown,
-            now.lookAnswers.w?.taken === true, theLauncher.said];
+        const pressedTwice = [Sessions.steered.length - steersShown, waitsShown(),
+            now.lookAnswers.w?.taken === true, theLauncher.said, theLauncher.saidLoose];
+        Sessions.holds = false;
+        Sessions.held = [];
         theLauncher.said = footSecond;
         expect("a second press on a file's look whose answer was taken sends nothing, keeps it"
-            + " taken and says it was answered already",
-            JSON.stringify(pressedTwice) === JSON.stringify([1, true,
-                [["it was answered already, so nothing was sent", ""]]]),
+            + " taken and off his list, and says it was answered already",
+            JSON.stringify(pressedTwice) === JSON.stringify([1, false, true,
+                [["it was answered already, so nothing was sent", ""]], true]),
             JSON.stringify(pressedTwice));
         told(showing(2, "Because."));
         const shownAgain = [waitsShown(), "w" in now.lookAnswers];

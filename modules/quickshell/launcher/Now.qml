@@ -1724,14 +1724,16 @@ Provider {
         // until its session writes it resolved: a second press on its row, held still,
         // sent again and laid an answer still out over the one taken (#9261's round). The
         // answer kept is to the showing the row names, one to another being let go as the
-        // look is told again (looksShownAgain) and a row of another refused above. That
-        // press chose an answer, so his foot says why none went; a look to read opened
-        // again says nothing, the opening being all he asked.
+        // look is told again (looksShownAgain) and a row of another refused above, but
+        // for one not told while the looks told aren't whole, which is refused here. A
+        // file's look is answered only by a choice he pressed, never since at no Return of
+        // his, so his foot says why none went; a want's says nothing, as before, opened
+        // again or its one choice pressed again.
         const spent = before !== undefined && !before.failed
             && (one.want !== undefined || before.taken === true);
         if (spent) {
             console.info(`Now: look ${Presented.quoted(one.id)} was answered already`);
-            if (one.want === undefined && later !== true)
+            if (one.want === undefined)
                 provider.launcher?.say([[waitingSaid("answeredAlready", {}), ""]], true);
             return;
         }
