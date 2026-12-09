@@ -1423,18 +1423,36 @@ onLinux {
   # reader named by no path is refused, as is a list of no words or a
   # word a unit or a shell would read as more than a word, and a node
   # built from a source that names no such flag isn't told, with the
-  # switch warning of it. It proves what the node is handed, not that
-  # the reader runs or what it reads.
+  # switch warning of it. A word that names a path outside the store and
+  # the system a switch built, whole or after an `=`, or one that climbs
+  # out of either, is warned of by name and handed all the same. It
+  # proves what the node is handed, not that the reader runs or what it
+  # reads.
   mycelium-recalls-only-where-told =
     holds "mycelium-recalls-only-where-told"
-      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, or the locked mycelium names no such flag."
+      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, a reader's path outside the store and the system a switch built goes unwarned or one inside either is warned of, or the locked mycelium names no such flag."
       (
         let
           reader = [
-            "/bin/reader"
+            "${builtins.storeDir}/a-node/bin/reader"
             "--a-word=said"
-            "/a/harness/pi-recall.ts"
+            "--a-file=${builtins.storeDir}/a-harness/a-file"
+            "/run/current-system/sw/a-harness/pi-recall.ts"
           ];
+          # A reader with words that name a path a session might write,
+          # between words that name none.
+          strays = [
+            "/home/tern/harness/pi-recall.ts"
+            "/run/current-system/../../home/tern/reader"
+            "${builtins.storeDir}-beside/reader"
+            "--a-file=/home/tern/a-file"
+            "${builtins.storeDir}/a-harness/.."
+          ];
+          straying = linux (links // { recallsWith = reader ++ strays ++ [ "a/word" ]; });
+          strayed =
+            "recallsWith names "
+            + lib.concatStringsSep ", " strays
+            + ", outside ${builtins.storeDir} and /run/current-system.";
           told = {
             recallsWith = reader;
           };
@@ -1510,6 +1528,9 @@ onLinux {
         && !(hands (toString without.systemd.user.services.mycelium.Service.ExecStart))
         && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
         && warned (withoutAs links) == [ ]
+        && map (lib.hasInfix strayed) (warned straying) == [ true ]
+        && hands (toString straying.systemd.user.services.mycelium.Service.ExecStart)
+        && !refused straying
         && lib.any (line: builtins.match "[[:space:]]*recalls_with: Option<Words>,.*" line != null) (
           lockedLines "main.rs"
         )
