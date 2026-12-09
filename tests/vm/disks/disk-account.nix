@@ -21,10 +21,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "disk-account";
 
   nodes.machine = {
-    imports = [
-      self.nixosModules.home-manager
-      self.nixosModules.disk-guard
-    ];
+    imports = [ (import ./guarded-account.nix { inherit self; }) ];
 
     virtualisation = {
       memorySize = 2048;
@@ -70,18 +67,6 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
           for = "what a quest builds and throws away";
         };
       };
-    };
-
-    users.users.joel = {
-      isNormalUser = true;
-      uid = 1000;
-    };
-    # Activation makes the home before the disk mounts over /home, so it's
-    # made again on the disk, ahead of home-manager.
-    systemd.tmpfiles.rules = [ "d /home/joel 0700 joel users -" ];
-    home-manager.users.joel = {
-      imports = [ self.homeModules.disk-guard ];
-      home.stateVersion = "26.05";
     };
   };
 
