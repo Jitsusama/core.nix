@@ -5997,6 +5997,16 @@ fn said_to_join(
         .iter()
         .find(|session| session.machine == machine && session.held.as_deref() == Some(id))
         .ok_or_else(|| unread_as_held(machine, id))?;
+    // A node says no words for a hold that is no id a holder gives,
+    // whatever link reaches its machine, so no link is blamed for
+    // one; and one from before 8 December 2026 says words for any
+    // hold, the hold one word of them, which aren't answered either.
+    if !hold::is_an_id(id) {
+        return Err(format!(
+            "{machine} says a session is held as {id:?}, which is no hold's id, so no words \
+             join it through this machine"
+        ));
+    }
     let words = session
         .attach
         .as_deref()
@@ -9270,6 +9280,14 @@ fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Res
 /// its node read of it, which a file laid in the mesh's folder may
 /// say: so a hold is joined only by an id shaped as a hold's, which
 /// names nothing outside the folder of this login's holds.
+///
+/// A session on another machine held as what is no id a holder gives
+/// ([`hold::is_an_id`]) is joined by nothing, whatever its node says
+/// joins it: a node says no words for one, whatever link reaches
+/// that machine, and one from before 8 December 2026 says words for
+/// any hold, the hold one word of them. So it is said as what that
+/// machine says, quoted, and no link is blamed for it, as one was
+/// until 9 December 2026.
 fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::Result<By> {
     let machine = &session.machine;
     let local = machine == here;
@@ -9285,6 +9303,9 @@ fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::
         (Some(held), _, _, _) if local => return Ok(By::Hold(held)),
         (None, Some(host), Some(conversation), _) if local => {
             return Ok(By::Host { host, conversation });
+        }
+        (Some(held), _, _, _) if !hold::is_an_id(&held) => {
+            format!("{machine} says {name} is held as {held:?}, which is no hold's id")
         }
         (None, None, _, _) => {
             format!("{name} isn't held, so only its own window on {machine} joins it")

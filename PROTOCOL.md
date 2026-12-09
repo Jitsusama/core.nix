@@ -9731,8 +9731,30 @@ link of this node's reaches, and none while no link does. None
 either where the session is held as what is no id a holder gives, 1
 to 64 ASCII letters and digits and never `self`: the hold another
 machine names is one word of the command run here, so one that
-could read as an option of `attach` is given no command. Over SSH,
-those are `mycelium --realm REALM attach --on MACHINE ID -- WORDS`,
+could read as an option of `attach` is given no command. The node's
+log says which session is held so, with the word plain and cut, in
+one whole line: `ADDRESS (session ID) on MACHINE is said to be held
+as "WORD", which is no hold's id, so this node says no words that
+join it`. A hold shaped as what a gate's or a lend's run is held
+as, `gate-` or `lend-` and twelve digits of lower-case hex, is no
+such id either and is given no command, but it is the shape a
+lane's presence names, so no line is said of it, whether or not
+this node asked that run. A line is
+said once in each hour, an hour beginning at the first line said
+once the last has ended; the hour is one run's of the node, kept in
+no file, and of time that run's own clock counted. In that hour 8
+lines
+of one machine's sessions are said and then, once, that no more of
+its are, and 64 lines are said whatever machines they name, the
+last of them that no more are. They are the first the node comes to
+in the hour, so the rest go unsaid, in the next hour too where it
+comes to the same first. It comes to a session on another machine
+each time it judges the sessions, and to one on its own machine
+only as it reads that session anew, as when its presence or its
+hold changes, under the same hour and bounds: so one it first reads
+once the hour's lines are spent goes unsaid while its presence
+stands. Over SSH, the words that join a session are
+`mycelium --realm REALM attach --on MACHINE ID -- WORDS`,
 `WORDS` being SSH's to that machine's own: run here, it runs `WORDS`
 and runs them again each time SSH ends 255, as it does when its link
 drops. SSH's words are given `-o ServerAliveInterval=5 -o
@@ -21547,7 +21569,12 @@ session of one quest does by its title; that the cell is a machine,
 a receptor or a builder, and only a session is joined; that the
 session isn't held, so only its own window joins it; that it is
 held, or in a pi host, on a machine no link of this node's reaches
-now; that its host says no conversation to join it by, or is no
+now; that its machine says it is held as a word no holder gives
+as an id, which is 1 to 64 ASCII letters and digits and never
+`self`, as `tern says ODD001 is held as "--host=x", which is no
+hold's id`, which a node gives no words whatever link reaches that
+machine, and which is joined by none a node says for it; that its
+host says no conversation to join it by, or is no
 host of this realm; that its node didn't say its sessions or its
 machine; that it went as it was read; or that the words that join
 it didn't run, naming them. One picked whose hold has gone says, as
@@ -21718,7 +21745,11 @@ takes a build that serves this ask, as before its node runs
 and kept nowhere, as a hold that isn't there is to a key that
 attaches: its node reads no session held by ID on MACHINE, or
 MACHINE is ROOM itself; or its node says no words for it, as while
-no link of its own reaches MACHINE.
+no link of its own reaches MACHINE. Ahead of that last, a session
+MACHINE says is held as a word no holder gives as an id is said as
+that and no link is blamed: `MACHINE says a session is held as
+"WORD", which is no hold's id, so no words join it through this
+machine`.
 
 ROOM puts the terminal the ask came with in raw mode before it
 becomes those words and leaves it so: the session is joined on
