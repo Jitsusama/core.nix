@@ -766,6 +766,56 @@ fn words_taken_of_a_node_stand_while_it_says_none_or_lists_the_session_no_more()
     assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
 }
 
+// A session joined by its host and its conversation is joined so on
+// the other machine too. The words a node says join it by its hold
+// would join another thing than the window was made for, so that
+// join keeps the words it was given, whatever its node lists.
+#[test]
+fn a_join_by_host_and_conversation_keeps_its_words_whatever_its_node_lists() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 2);
+    let node = dir.path().join("work.sock");
+    let mut listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2222")));
+    listed[0]["host"] = "work-attended".into();
+    listed[0]["conversation"] = "0e50".into();
+    node_listing_in_turn(&node, &[listed]);
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &[
+            "--on",
+            "skiff",
+            "--first-wait",
+            "10",
+            "--host",
+            "work-attended",
+            "--session",
+            "0e50",
+        ],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(joined.status.code(), Some(3), "the third try joins");
+    let asked = asked(dir.path());
+    let tries: Vec<&str> = asked.lines().collect();
+    assert_eq!(tries.len(), 3, "three tries: {asked}");
+    assert!(
+        tries[0].ends_with("--host work-attended --session 0e50"),
+        "it joins by its host and conversation: {asked}"
+    );
+    assert!(
+        tries.iter().all(|words| *words == tries[0]),
+        "and every try runs the words the first did: {asked}"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "saying nothing of the node's words: {said}"
+    );
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.
