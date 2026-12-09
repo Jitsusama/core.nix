@@ -619,6 +619,9 @@
       "states": {
         "silent": {
           "empty": "Not answering."
+        },
+        "partial": {
+          "empty": "No receptor is listed by the nodes answering."
         }
       },
       "parts": [

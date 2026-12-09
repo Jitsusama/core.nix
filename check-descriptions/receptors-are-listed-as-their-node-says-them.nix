@@ -7,6 +7,9 @@
   no row for a reading in the minute its row names, makes again only the row a change moves, holds
   every row as it last stood and says the node isn't answering while it is gone, and says so too
   of a realm whose node was never there: at home's right by the rule home's row is said with, where
-  a place holding none says none, said again as the node is found gone, inside in place of its
-  sentence for holding none, and after another realm's count by its realm's name
+  a place whose node answers with none says none, said again once as the node is found gone,
+  inside in place of its sentence for holding none, and after another realm's count by its
+  realm's name; beside a realm whose node answers, the realm never there is still said: at
+  home's right though the other holds only a record naming no source, inside as the sentence
+  for none listed by the nodes answering, and in the head while the place is entered
 ''
