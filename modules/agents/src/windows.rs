@@ -9,6 +9,14 @@
 //! that can't be told apart says no window rather than the wrong one, and
 //! that it couldn't tell; only Sessions.qml asks kitty which of several a
 //! session is in.
+//!
+//! One the node says is shown in a pane of a window opened for another,
+//! or by hand, as the portal shows a cell, with no window of its own,
+//! says that kitty's one window apart, as `shown`: said nowhere, `tell`
+//! named nobody for the portal's window, and a line said over it went to
+//! the void with no session beside it (Joel, 2026-12-09 21:02Z). It's no
+//! `window` of the session's, so the portal stays a window of Joel's in
+//! Windows and Programs, and no place is kept for the session by it.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
@@ -27,17 +35,40 @@ pub const KIND: &str = "agent-window";
 /// which arrangement.rs reads, so neither side spells it alone.
 pub const UNTOLD: &str = "untold";
 
+/// The key a record says another's window it's shown in by, which tell.rs
+/// reads.
+pub const SHOWN: &str = "shown";
+
+/// The kitty pane the node says a held session's window is, `(socket,
+/// id)`.
+fn shown(one: Session) -> Option<(String, String)> {
+    let window = &one.0["window"];
+    if window["terminal"] != "kitty" {
+        return None;
+    }
+    let within = window["within"]
+        .as_str()
+        .filter(|within| !within.is_empty())?;
+    Some((within.to_owned(), pane_id(&window["id"])?))
+}
+
+/// Whether the node says the pane a session is shown in and no app id of
+/// that window's own: a window opened for another cell, or by hand, that
+/// it was joined in since, as the portal's is. Only by the node's word of
+/// the pane, which goes as the window shows another: the terminal its own
+/// record says may be one long closed.
+fn in_anothers(one: Session) -> bool {
+    let named = one.0["window"]["app_id"]
+        .as_str()
+        .is_some_and(|app| !app.is_empty());
+    !named && shown(one).is_some()
+}
+
 /// The kitty pane a session runs in, `(socket, id)`: as the node says a
 /// held one's window is, else as its record's terminal says.
 fn kitty(one: Session) -> Option<(String, String)> {
-    let window = &one.0["window"];
-    if window["terminal"] == "kitty" {
-        let within = window["within"]
-            .as_str()
-            .filter(|within| !within.is_empty());
-        if let (Some(within), Some(id)) = (within, pane_id(&window["id"])) {
-            return Some((within.to_owned(), id));
-        }
+    if let Some(pane) = shown(one) {
+        return Some(pane);
     }
     let terminal = &one.presence()?["terminal"];
     let scope = terminal["scope"]
@@ -163,17 +194,25 @@ pub fn records<S: BuildHasher>(
                     .or_insert_with(|| kitty_pid(socket))
             });
             let opened = one.opened();
-            let among: Vec<&Window> = windows
-                .iter()
-                .filter(|window| {
-                    if opened.is_empty() {
-                        pid.is_some() && window.pid == pid
-                    } else {
-                        window.opened == opened
-                    }
-                })
-                .collect();
+            let drawn = || {
+                windows
+                    .iter()
+                    .filter(|window| pid.is_some() && window.pid == pid)
+            };
+            let among: Vec<&Window> = if opened.is_empty() {
+                drawn().collect()
+            } else {
+                windows
+                    .iter()
+                    .filter(|window| window.opened == opened)
+                    .collect()
+            };
             let window = one_of(&among, pid);
+            // With no window of its own, the one its kitty draws where the node
+            // says it's shown in another's.
+            let shown = (among.is_empty() && in_anothers(*one))
+                .then(|| one_of(&drawn().collect::<Vec<_>>(), pid))
+                .flatten();
             // One with no kitty and no window has no record, unless it has
             // several it can't tell apart, as a hosted one with two viewers
             // does, which says so below.
@@ -198,6 +237,9 @@ pub fn records<S: BuildHasher>(
             // isn't taken as closed (arrangement.rs's unwindowed).
             if window.is_none() && !among.is_empty() {
                 record[UNTOLD] = json!(true);
+            }
+            if let Some(shown) = shown {
+                record[SHOWN] = json!(shown);
             }
             Some(record)
         })
@@ -327,6 +369,68 @@ mod tests {
             made[1]["kitty"],
             json!(null),
             "a hosted session runs in no kitty"
+        );
+    }
+
+    #[test]
+    fn one_shown_in_a_window_opened_for_another_says_its_kittys_one_window_apart() {
+        // As the portal shows a cell: the node says the pane, and no app id with it.
+        let pane = |pid: u64| json!({"terminal": "kitty", "within": format!("unix:@kitty-{pid}"), "id": 1});
+        let hosted = |id: &str| json!({"hosted": true, "session": id});
+        let spawned = json!({"terminal": "kitty", "within": "unix:@kitty-9", "id": 2,
+            "app_id": "pi-spawned.2"});
+        let said = json!({"hosted": true, "session": "s-buoy", "terminal":
+            {"driverId": "kitty", "scope": "unix:@kitty-5", "value": "1"}});
+        let made = made(
+            &[
+                held("REEF", &hosted("s-reef"), &pane(7)),
+                held("ATOLL", &hosted("s-atoll"), &pane(3)),
+                held("WHARF", &hosted("s-wharf"), &pane(4)),
+                held("SKIFF", &json!({}), &spawned),
+                held("BUOY", &said, &json!(null)),
+            ],
+            &[
+                window(2, 7, "portal"),
+                window(4, 9, "pi-spawned.1"),
+                window(6, 5, ""),
+                window(8, 3, "portal"),
+                window(10, 3, "portal"),
+                window(12, 4, "portal"),
+                window(14, 1, "pi-hosted.s-wharf"),
+            ],
+        );
+        let said_of = |key: &str| {
+            made.iter()
+                .map(|one| one.get(key).cloned().unwrap_or(Value::Null))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            (windows_of(&made), said_of(SHOWN)),
+            (
+                vec![
+                    ("REEF".to_owned(), json!(null)),
+                    ("ATOLL".to_owned(), json!(null)),
+                    ("WHARF".to_owned(), json!("window:14")),
+                    ("SKIFF".to_owned(), json!(null)),
+                    ("BUOY".to_owned(), json!(null)),
+                ],
+                vec![
+                    json!("window:2"),
+                    json!(null),
+                    json!(null),
+                    json!(null),
+                    json!(null)
+                ]
+            ),
+            "one the node says is shown in another's window has no window of its own and \
+             says its kitty's one window apart, neither of two, and none where it has a \
+             viewer of its own; one told with an app id of its own, or whose pane only its \
+             own record says, says none"
+        );
+        assert_eq!(
+            said_of(UNTOLD),
+            vec![json!(null); 5],
+            "and none says it couldn't tell its own window, so each one's close is seen"
         );
     }
 
