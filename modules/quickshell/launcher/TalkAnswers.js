@@ -87,6 +87,20 @@ function whole(want) {
     return first < 0 ? "" : lines.slice(first).join("\n").replace(SPACE_AFTER, "");
 }
 
+// What a session's want asks, as the agents daemon serves it, in words that tell one ask
+// from another said under the same id: the harness keeps one id, its kind and when that kind
+// first stood, for every ask of a kind raised while another stands (its wants.ts), so a
+// second look, a gate over a look, or the one beneath once the topmost is answered is said
+// under the id of the first. Its line, its whole and the values it offers; "" for no want.
+function asksOf(want) {
+    if (want === null || want === undefined) {
+        return "";
+    }
+    const choices = Array.isArray(want.answers?.choices) ? want.answers.choices : [];
+    return JSON.stringify([String(want.said ?? ""), whole(want),
+        choices.map(one => String(one?.value ?? ""))]);
+}
+
 // What the session asks, in TalkLine.js's exchange shape, as the talk's first: who asks,
 // muted, with since when at its right, then what it asks, whole where the want says more than
 // its short line, and what it takes where it offers answers, from `now`'s want while it's
@@ -181,10 +195,16 @@ function onReturn(answers, fromJoel) {
 // finds the ask gone (the harness's answerSteered). One not known to be delivered may have
 // been, so it holds as one sent does; one not delivered leaves it his to answer again.
 // One sent SENT_STANDS_MS before `nowMs` and never heard of since, or not known, is let be.
-function answeredAlready(list, want, nowMs) {
+// An answer holds only the ask it was given to: `says` is what the want asks now (asksOf),
+// and one kept to the same id while it asked something else (its own `says`) holds nothing,
+// since the id is its kind's, not the ask's, and held by it his answer to a session's second
+// ask was refused as his second to the first. Either unsaid, the id alone tells, as before.
+function answeredAlready(list, want, nowMs, says) {
     const standsSent = one => (one.stage === "sent" || one.stage === "unheard")
         && !(nowMs - Date.parse(one.at) >= SENT_STANDS_MS);
-    return (list ?? []).some(one => one.want === String(want ?? "")
+    const sameAsk = one => one.want === String(want ?? "")
+        && (says === undefined || one.says === undefined || one.says === says);
+    return (list ?? []).some(one => sameAsk(one)
         && (standsSent(one) || one.stage === "answered"));
 }
 
@@ -232,15 +252,15 @@ function walkRefused(fromJoel, template, name) {
 // Why an answer to `answer.want` from any row goes nowhere, in `refusals`' words
 // (verb:agent:talk's said) filled with the session's `name`, or null where it goes: a walk
 // from outside (`fromJoel` not true) is refused, as an answer goes as Joel's, and one to an
-// ask he answered already (`answer.list`, the session's answers, at `answer.nowMs`) goes
-// nowhere, as the session takes only his first. Asked before his answer is kept, so neither
-// shows in its Talk as his.
+// ask he answered already (`answer.list`, the session's answers, at `answer.nowMs`, the ask
+// being what `answer.says` says) goes nowhere, as the session takes only his first. Asked
+// before his answer is kept, so neither shows in its Talk as his.
 function answerRefused(fromJoel, answer, refusals, name) {
     const walked = walkRefused(fromJoel, refusals?.answerWalked ?? "", name);
     if (walked !== null) {
         return walked;
     }
-    return answeredAlready(answer?.list, answer?.want, answer?.nowMs)
+    return answeredAlready(answer?.list, answer?.want, answer?.nowMs, answer?.says)
         ? filled(refusals?.answeredAlready ?? "", { name }) : null;
 }
 

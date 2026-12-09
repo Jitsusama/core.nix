@@ -3552,8 +3552,12 @@ Provider {
         // An answer goes as Joel's, so it goes only from his own Return, whichever row gives it
         // (Sprouting.fromJoel), and only his first to an ask, For You's choices too. Refused,
         // nothing is kept, so its Talk shows no words he didn't send; a walk is told why
-        // (Launcher.qml's walkedRun), and `then` hears it refused, its row saying why.
-        const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now() };
+        // (Launcher.qml's walkedRun), and `then` hears it refused, its row saying why. His
+        // first to an ask, not to its id: a session's next ask of a kind is said under the
+        // id of the last while that one stands, so what it asks is kept beside the id.
+        const says = TalkAnswers.asksOf(wantOf(to));
+        const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
+            says: says };
         const refused = TalkAnswers.answerRefused(Sprouting.fromJoel(launcher), asked,
             Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
         if (refused !== null) {
@@ -3561,7 +3565,8 @@ Provider {
             then(false, refused, false, true);
             return;
         }
-        const one = TalkAnswers.said(chose.label, Date.now(), chose.answers.want, chose.typed);
+        const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
+            chose.typed), { says: says });
         const keep = changed => {
             answeredTo = Object.assign({}, answeredTo,
                 { [to]: TalkAnswers.kept(answeredTo[to], changed) });

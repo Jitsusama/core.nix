@@ -1967,6 +1967,41 @@ ShellRoot {
                 && stillHeld.length === 1 && stillHeld[0].includes("ROOMC1")
                 && reads().length === 0,
             JSON.stringify([bothOff, sends(fromBoth), bothHeld, stillHeld, reads().length]));
+
+        // A session's second look, raised over its first, is heard under the first's id.
+        fresh();
+        const second = room("ROOMC1", "Room C");
+        second.presence.wants.said = "Look: Read R6";
+        second.presence.wants.asked = "A room posted another.\nOpen: https://example.com/r6";
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const first = reads()[0];
+        const fromFirst = agents.answered.length;
+        now.answerLook(first, seen);
+        const firstTaken = [sends(fromFirst).length, now.lookAnswers[first.id]?.taken === true];
+        Sessions.wanting = [second];
+        const next = reads()[0] ?? null;
+        const listedNext = [next?.id === first.id, next?.title ?? null,
+            first.id in now.lookAnswers];
+        // The first's row, held still on screen, answers nothing of the second.
+        now.answerLook(first, seen);
+        const staleSent = sends(fromFirst).length;
+        if (next !== null)
+            now.answerLook(next, seen);
+        expect("a second look its session raised under the first's id is his to read, his"
+            + " answer to the first let go, and is answered from its own row alone",
+            JSON.stringify([firstTaken, listedNext, staleSent, sends(fromFirst).length])
+                === '[[1,true],[true,"Read R6",false],1,2]',
+            JSON.stringify([firstTaken, listedNext, staleSent, sends(fromFirst),
+                now.lookAnswers]));
+        const heldFirst = readAway();
+        const fromHeld = agents.answered.length;
+        Sessions.wanting = [second];
+        expect("and one read while its machine was away, another raised under its id since,"
+            + " is sent nothing and is his to read as the look it now is",
+            sends(fromHeld).length === 0 && JSON.stringify(now.looksSeenAway) === "{}"
+                && reads().some(one => one.id === heldFirst.id && one.title === "Read R6"),
+            JSON.stringify([sends(fromHeld), now.looksSeenAway,
+                reads().map(one => one.title)]));
         fresh();
     }
 
@@ -3299,8 +3334,9 @@ ShellRoot {
                 && agents.answered.length === answeredAway && wantsRead().length === 0
                 && now.looks.waiting.every(one => one.want === undefined)
                 && !(awayLook.id in now.lookAnswers)
-                && JSON.stringify(now.looksSeenAway) === JSON.stringify({ [awayLook.id]:
-                    { value: "seen", label: "Just See", tries: 0 } }),
+                && JSON.stringify(Object.entries(now.looksSeenAway).map(([id, one]) =>
+                    [id, one.value, one.label, one.tries, typeof one.says]))
+                    === JSON.stringify([[awayLook.id, "seen", "Just See", 0, "string"]]),
             JSON.stringify([awaySide, walkedAway, openedAway, sentFrom(answeredAway),
                 wantsRead().length, now.lookAnswers, now.looksSeenAway]));
         // Its machine back and its want the same, its session is told it was seen, once.
