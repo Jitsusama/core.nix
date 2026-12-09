@@ -5464,8 +5464,21 @@ fn steps_believed(presence: &serde_json::Value) -> Option<Vec<&'static str>> {
 
 /// The name a carry's program runs under, as the system says it of a
 /// process that holds a done file ([`Shared::left_to_holder`]): this
-/// program's, whether the node carries or a command does.
+/// program's, whether the node carries or a command does. The system
+/// says the program file's name, cut at fifteen bytes, so one
+/// installed under another file's name, as a wrapper leaves it,
+/// holds this within its name.
 const CARRIES_AS: &str = "mycelium";
+
+/// The name this node's own program runs under, as `procs`, Linux's
+/// `/proc` or a stand-in for it, says it of this process
+/// ([`Shared::left_to_holder`]); none where it can't be read.
+fn own_program(procs: &Path) -> Option<String> {
+    let own = procs.join(std::process::id().to_string()).join("comm");
+    fs::read_to_string(own)
+        .ok()
+        .map(|name| name.trim_end().to_owned())
+}
 
 /// What follows of a done file held elsewhere, or started from.
 const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
@@ -18856,8 +18869,11 @@ impl<S: Store> Shared<S> {
     /// log says with the process the system's list of locks names
     /// ([`through::holder`]). Every carry is a program of mycelium's
     /// name, this node or a command a person typed, so it is left to
-    /// this node itself, to a program of that name ([`CARRIES_AS`]) and
-    /// to one whose name can't be read, as it is where the list names
+    /// this node itself, to a program whose name holds mycelium's
+    /// ([`CARRIES_AS`]) or is the one this node's own process runs
+    /// under ([`own_program`]), however it is installed (three
+    /// keepers' row of 9 December 2026), and to one whose name can't
+    /// be read, as it is where the list names
     /// no holder or there is none to read, as on a Mac. Held by any
     /// other program, no carry holds it, and the node goes on without
     /// the hold, as it does where one can't be asked for. Until 9
@@ -18873,9 +18889,9 @@ impl<S: Store> Shared<S> {
     /// which stands that session still, as before.
     fn left_to_holder(&self, handover: &Path, id: &str) -> bool {
         let shown = id.escape_debug();
-        let holder = match self.processes.kernel() {
-            Processes::Folder(procs) => through::holder(procs, handover, id),
-            _ => None,
+        let (holder, own) = match self.processes.kernel() {
+            Processes::Folder(procs) => (through::holder(procs, handover, id), own_program(procs)),
+            _ => (None, None),
         };
         let Some(holder) = holder else {
             said!(
@@ -18889,7 +18905,10 @@ impl<S: Store> Shared<S> {
             Some(", which is this node")
         } else {
             match holder.program.as_deref() {
-                Some(CARRIES_AS) => Some(", a program of mycelium's name"),
+                Some(name) if name.contains(CARRIES_AS) => Some(", a program of mycelium's name"),
+                Some(name) if own.as_deref() == Some(name) => {
+                    Some(", a program of this node's own name")
+                }
                 Some(_) => None,
                 None => Some(""),
             }

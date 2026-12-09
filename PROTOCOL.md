@@ -8086,11 +8086,13 @@ its program runs under. Every carry is a program of mycelium's
 name, the node itself or a command a person typed, so a done file
 held by any other program is held by no carry, and the node goes on
 without the hold, as where it can't be asked for. One held by the
-node itself, by a program of that name or by one whose name can't
-be read is left as a carry's, as is one the list names no holder
-of, or where there is no list, as on a Mac. The name is the
-process's own word, so one that runs under mycelium's name keeps
-that session from coming back for as long as it holds on. Once
+node itself, by a program whose name holds mycelium's or is the one
+the node's own process runs under, however it is installed, or by
+one whose name can't be read is left as a carry's, as is one the
+list names no holder of, or where there is no list, as on a Mac.
+The name is the process's own word, so one that runs under
+mycelium's name keeps that session from coming back for as long as
+it holds on. Once
 its start is answered the node
 writes `<session>.carry-back` beside the done file, the session's
 id and this machine on a line each; where the session runs here
