@@ -680,6 +680,9 @@ Scope {
     // daemon down isn't asked at every restart till systemd gives the unit up.
     property string reasked: ""
     property string lostTwice: ""
+    // How many rows the last ask was made for (`most`), so words asked again at a hello with
+    // nothing lost are asked for as many. Kept in place, as `typedAsks` is.
+    readonly property var searchAsks: ({ most: 0 })
 
     // Whether the daemon said it can't search, so a place that can matches
     // its rows itself, as it did before, said once in the journal. It's
@@ -785,6 +788,7 @@ Scope {
             if (keyed)
                 askedAt = Date.now();
             const ask = { ask: "search", place: ready.place, words: words };
+            searchAsks.most = most;
             const ending = searchesEnded;
             // Whether the answer comes inside the asking itself, the link's wire gone.
             let atOnce = true;
@@ -806,16 +810,22 @@ Scope {
             // What was found was the daemon before's finding: one come back that serves the
             // same rows moves none, so nothing else let its answers go, and words typed
             // back to were listed from them with the new daemon never asked (a council,
-            // 2026-12-09).
+            // 2026-12-09). Let go and no more, the rows drawn of it stood till the next
+            // key, nothing telling the place to list again: so while the rows are drawn the
+            // words found are asked of the one come, as lost ones are, and its answer says
+            // `searched` (the council on that change). Not over an ask already out, which
+            // is the one come's own and whose answer is the newer words'.
+            const stood = ready.drawn && ready.found.words !== null && ready.asking === ""
+                ? { words: ready.found.words, most: ready.searchAsks.most } : null;
             ready.letFoundGo();
             // Before what was lost is asked again: held as refusing still, the daemon
             // would be left unasked of it.
             ready.searchesAgain("said hello");
-            if (ready.typedLost !== null)
-                ready.typedReask();
-            if (ready.lost === null)
+            ready.typedAtHello();
+            // Words lost are the ones asked last, so they're asked before any found.
+            const was = ready.lost ?? stood;
+            if (was === null)
                 return;
-            const was = ready.lost;
             ready.lost = null;
             ready.reasked = was.words;
             ready.search(was.words, was.most);
@@ -1069,6 +1079,33 @@ Scope {
             return;
         typedReasked = `${was.within}\n${was.words}`;
         typedAsk(was.within, was.words, false);
+    }
+
+    // What was typed inside a row, at a daemon's hello. Lost, it's asked once more
+    // (typedReask). Answered, it was the daemon before's finding, as what was found is, and
+    // nothing else asks it again: a refresh lists answered words unasked, so Code's files by
+    // name stood from a daemon gone, one deleted since among them, till the next key (a
+    // council, 2026-12-09). So the one come is asked the same words, the rows standing
+    // till its answer takes their place, so none leaves the list for the moment that
+    // takes. Words lost again once asked again are left for the next key, as they were; an
+    // ask still out is already the new daemon's; and with the rows undrawn nobody reads
+    // them, so they're let go and asked as they're next typed.
+    function typedAtHello() {
+        if (typedLost !== null) {
+            typedReask();
+            return;
+        }
+        if (typing.words === null || typedAsking !== "")
+            return;
+        if (!drawn) {
+            typedAgain();
+            return;
+        }
+        const asked = `${typing.within}\n${typing.words}`;
+        if (typing.refused && typedReasked === asked)
+            return;
+        typedReasked = asked;
+        typedAsk(typing.within, typing.words, false);
     }
 
     // An answer taken, and how long it took, unless typed over since. One that didn't come,
@@ -1893,9 +1930,10 @@ Scope {
         }
         saying = {};
         filling = null;
-        searchOver();
-        typedLost = null;
-        typedReasked = "";
+        // What was typed inside a row goes with what was found (`ended` lets both go): left,
+        // Code's files by name for the last opening's words were listed at the next unasked,
+        // a file deleted since among them (a council, 2026-12-09).
+        ended();
     }
 
     // The rows whose words the clock has moved on since they were made,
