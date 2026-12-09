@@ -8044,6 +8044,31 @@ At its `start`, `close` or `answer` step a start may have been asked
 there, so the node starts nothing here, and says so to whoever
 ordered it and in its log, with the step.
 
+One `start` step asked none. Where this node's own placement
+answered every start the carry asked with `nowhere`, and none went
+to a link, nothing of the carry left this machine: so it is when the
+machine it goes to was stopped after the share. The node keeps that
+failure by a step of its own, `start-unsent`, and does of it what it
+does at a `push` or `share` step, the word saying
+`"step": "start-unsent"`. A cell is told the carry's own `start`
+step. A start refused for any other reason, as one under a name an
+earlier ask went out by, proves nothing, and one such leaves the
+carry failed at `start`. A harness that doesn't know the step
+refuses the session's log as carried away, so the node starts such a
+session only where its carry's line keeps `start-unsent` among
+`carryFailedSteps`: the steps the session's presence said its
+harness believes, which the node keeps on the line as it judges the
+carry, while the session runs, since a hosted session's presence is
+forgotten as it closes.
+Where it doesn't, the word stays for a harness that knows it,
+nothing is started, and whoever ordered the carry, the quest's
+orchestrator and the session's starter are told that nothing
+started where it went, that it doesn't run again here, and why.
+
+A failed step's own words, and why a session doesn't run again, end
+in a full stop as a finding says them: where they end in none, one
+is added, so what the node says after them is a sentence of its own.
+
 A session told to carry whose done file in the handover says a time
 before the carry began, as one a failed carry left, is waited on as
 one that hasn't carried yet, since it writes that file afresh.

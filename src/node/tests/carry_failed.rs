@@ -1752,7 +1752,7 @@ async fn a_failed_carry_a_stopped_node_told_nobody_of_is_told_by_the_node_starte
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR \
          ({QUEST}, which you orchestrate) to tern, ordered by HARBOR, failed at its push \
-         step, and this machine's node carries it no further: it failed{UNBROUGHT}"
+         step, and this machine's node carries it no further: it failed.{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
     assert!(
@@ -1782,7 +1782,7 @@ async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too(
     };
     let words = format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         this machine's node carries it no further: it failed{UNBROUGHT}"
+         this machine's node carries it no further: it failed.{UNBROUGHT}"
     );
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
@@ -1916,7 +1916,7 @@ async fn who_ordered_and_orchestrates_a_carry_left_untold_hears_once_and_of_none
     };
     let words = format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         this machine's node carries it no further: it failed{UNBROUGHT}"
+         this machine's node carries it no further: it failed.{UNBROUGHT}"
     );
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
@@ -1963,7 +1963,7 @@ async fn the_cell_that_started_a_session_a_failed_carry_left_closed_is_told_why(
     let words = format!(
         "You are told this as the cell that started HARBOR, whose carry ({QUEST}) to tern, \
          ordered by HARBOR, failed at its start step, and this machine's node carries it no \
-         further: it failed A start may have been asked on tern by that step, so this \
+         further: it failed. A start may have been asked on tern by that step, so this \
          machine's node starts nothing again here: `mycelium sessions` shows where each runs."
     );
     assert_eq!(told.text, words);
@@ -1988,7 +1988,7 @@ async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_unt
          {said}, and tells of it now that it runs again. You are told this as the \
          cell that started HARBOR, whose carry ({QUEST}) to tern, ordered by HARBOR, failed \
          at its push step, and this machine's node carries it no further: it \
-         failed{UNBROUGHT}"
+         failed.{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
 }
@@ -2196,7 +2196,7 @@ async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_none_back_and_s
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}) to \
          tern that you ordered failed at its push step, and this machine's node carries it \
-         no further: it failed{UNBROUGHT}"
+         no further: it failed.{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
     assert!(
@@ -2228,7 +2228,7 @@ async fn a_carry_left_untold_that_failed_at_its_start_brings_none_back_at_the_lo
         panic!("its orchestrator is told once: {told:?}");
     };
     let words = "failed at its start step, and this machine's node carries it no further: it \
-                 failed A start may have been asked on tern by that step, so this machine's \
+                 failed. A start may have been asked on tern by that step, so this machine's \
                  node starts nothing again here: `mycelium sessions` shows where each runs.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
@@ -2328,7 +2328,7 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}, which \
          you orchestrate) to tern, ordered by skiff's node to ease that machine, failed at \
-         its push step, and this machine's node carries it no further: it failed HARBOR may \
+         its push step, and this machine's node carries it no further: it failed. HARBOR may \
          rest closed here, on skiff: `mycelium sessions` shows where it runs."
     );
     assert_eq!(told.text, words);
@@ -2336,4 +2336,324 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
         !dir.path().join("given").exists(),
         "no holder is given anything to start"
     );
+}
+
+/// What skiff's node answers the start that arrives HARBOR's session
+/// at tern, asked of it as a carry it carries on asks each start.
+async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
+    let one = crate::carry::Done {
+        session: "s-harbour".to_owned(),
+        started_before: None,
+    };
+    let start = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+    match answered(skiff, Ok(Request::Start(start))).await {
+        Answer::Ok(response) => Ok(response),
+        Answer::Err(why) => Err(why),
+        Answer::Refused(refused) => Err(refused.why),
+    }
+}
+
+/// Has skiff's record of HARBOR's carry keep that its session's
+/// harness believes a failed carry's word at each of `steps`, as the
+/// node keeps on a carry's line what the session's presence said of
+/// that while it ran.
+fn harness_believes(skiff: &Shared<Memory>, steps: &[&str]) {
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    let mut lines: Vec<Value> = (kept.lines())
+        .map(|line| serde_json::from_str(line).expect("a line of its record"))
+        .collect();
+    lines[0]["carryFailedSteps"] = json!(steps);
+    let written: Vec<String> = lines.iter().map(Value::to_string).collect();
+    fs::write(&skiff.carries, written.join("\n") + "\n").expect("its record is written");
+}
+
+/// Has skiff's record of HARBOR's carry keep that its session's
+/// harness believes the step of a start that never left the machine,
+/// among the others.
+fn harness_knows_unsent(skiff: &Shared<Memory>) {
+    harness_believes(skiff, &["push", "share", "start-unsent"]);
+}
+
+/// What skiff's placement answers a start at tern, a machine it
+/// knows none of, opens with.
+const NOWHERE: &str = "nowhere: skiff isn't tern";
+
+/// What whoever is told hears of HARBOR's session where its carry's
+/// start never left skiff and its harness never said it opens a log
+/// on the word of that.
+const UNOPENED: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+                        skiff: the harness it last ran under here never said it opens a log \
+                        on the word of a start that never left this machine, so starting it \
+                        would only be refused; the word stays in its handover for a harness \
+                        that knows it.";
+
+// A room stopped after a carry's share and before its start's answer
+// (a reader's read of 9 December 2026): the sending node's own
+// placement answered the start nowhere, nothing went off the machine,
+// and the carry stood failed at its start step, by which a start may
+// have been asked, so its session rested closed here and started
+// nowhere. The node counts what became of each start the carry asked
+// of it, and where each was answered nowhere here it brings the
+// session back as it does after a push or a share that failed.
+#[tokio::test]
+async fn a_carry_whose_every_start_this_node_answered_nowhere_brings_its_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(why.starts_with(NOWHERE), "by its own placement: {why}");
+    let why = format!("HARBOR didn't start on tern: {why}");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &why));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    let word = word_left(&skiff, "s-harbour").expect("the word is left before any start");
+    assert_eq!(
+        (&word["session"], &word["to"], &word["step"]),
+        (&json!("s-harbour"), &json!("tern"), &json!("start-unsent")),
+        "by the one step a harness believes of a start that never left: {word}"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start-unsent")),
+        "its carry stands failed, at that step"
+    );
+    let told = told_orderer(&skiff);
+    for words in [
+        "failed at its start step",
+        NOWHERE,
+        "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+         to go on.",
+    ] {
+        assert!(told.contains(words), "{words}: {told}");
+    }
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("it is asked once: {said:?}");
+    };
+    assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
+    assert!(
+        asked
+            .text
+            .contains("failed at its start step, with nothing started on tern"),
+        "in the carry's own step: {}",
+        asked.text
+    );
+    assert!(
+        !skiff
+            .carried_away()
+            .expect("its carries read")
+            .contains("s-harbour"),
+        "and it is no longer away"
+    );
+}
+
+// A harness that doesn't know the step refuses the session's log as
+// carried away, and the node sees only that its start was held: it
+// would say the session runs again and tell nobody else, with the
+// session closed (a lead's term of 9 December 2026). So it starts
+// one only where its carry's line keeps that the session's harness
+// believes the step, and tells everyone otherwise why none started.
+// Here its harness names the push and the share alone, as one that
+// says what it believes and doesn't know this step.
+#[tokio::test]
+async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_by_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "OSPREY");
+    orchestrated(&mut skiff, dir.path());
+    started_by(&skiff, "KESTRL");
+    harness_believes(&skiff, &["push", "share"]);
+    // Another session's harness knows it, as its own carry's line
+    // keeps, which says nothing of this one's.
+    let other = json!({"at": jiff::Timestamp::now().to_string(), "by": "QUAY01",
+                       "session": "s-quay", "address": "QUAY01",
+                       "quest": "QEST-20261120-KESTRL", "from": "skiff", "to": "osprey",
+                       "why": "skiff is short of memory", "fence": "none",
+                       "carryFailedSteps": ["push", "share", "start-unsent"]});
+    ordered::keep(&skiff.carries, &other).expect("its carry is kept");
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    let why = format!("HARBOR didn't start on tern: {why}");
+    carry_fails(&skiff, (&session, began), "OSPREY", ("start", &why)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given a start its harness would refuse"
+    );
+    for cell in ["OSPREY", "WCJQSG", "KESTRL"] {
+        let said = said_to(&skiff, cell);
+        let [told] = said.as_slice() else {
+            panic!("{cell} is told once: {said:?}");
+        };
+        assert!(
+            told.text.contains("failed at its start step") && told.text.ends_with(UNOPENED),
+            "{cell} hears that nothing started and why none starts here: {}",
+            told.text
+        );
+    }
+    let word = word_left(&skiff, "s-harbour").expect("the word stays for a harness that knows it");
+    assert_eq!(word["step"], json!("start-unsent"), "{word}");
+    let records = skiff.carry_records();
+    let failed: Vec<&Value> = (records.values())
+        .filter(|record| record["state"] == json!("failed"))
+        .collect();
+    let [record] = failed[..] else {
+        panic!("its carry alone stands failed: {records:?}");
+    };
+    assert_eq!(
+        record["failed"],
+        json!("start-unsent"),
+        "at the step nothing left by"
+    );
+}
+
+// A stop between such a failure and the start that brings its session
+// back: the node started again reads the step it kept, and brings back
+// the session of its own carry as it does one whose push failed.
+#[tokio::test]
+async fn a_start_kept_as_unsent_across_a_stop_brings_its_session_back_at_the_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    harness_knows_unsent(&skiff);
+    let failure = json!({"failed": format!("s-harbour:{began}"), "step": "start-unsent",
+                         "said": jiff::Timestamp::now().to_string(),
+                         "why": "HARBOR didn't start on tern: nowhere: tern is stopped"});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    let word = word_left(&skiff, "s-harbour").expect("the word is left");
+    assert_eq!(word["step"], json!("start-unsent"), "{word}");
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("its session is asked once: {said:?}");
+    };
+    assert!(
+        asked
+            .text
+            .contains("failed at its start step, with nothing started on tern"),
+        "in the carry's own step: {}",
+        asked.text
+    );
+}
+
+// Only a carry whose every start was answered nowhere here asked
+// none where it went. One of whose starts was refused for another
+// reason proves nothing of the rest, so it stands failed at its start
+// step and brings none back, as before.
+#[tokio::test]
+async fn a_carry_with_a_start_refused_otherwise_than_nowhere_brings_none_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(why.starts_with(NOWHERE), "one by its own placement: {why}");
+    let bare = Start {
+        command: Vec::new(),
+        ..skiff.back_start("s-harbour")
+    };
+    let refused = match answered(&skiff, Ok(Request::Start(bare))).await {
+        Answer::Err(why) => why,
+        other => panic!("a start that names no program is refused: {other:?}"),
+    };
+    assert!(
+        !refused.starts_with("nowhere"),
+        "and one before any placement: {refused}"
+    );
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &why)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert!(
+        told_orderer(&skiff).contains("A start may have been asked on tern by that step"),
+        "and its orderer hears a start may have been asked"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start")),
+        "its carry stands failed at its start step"
+    );
+}
+
+// A start that went to the machine it names and was refused there was
+// asked there, whatever it answered: none is brought back for it.
+#[tokio::test]
+async fn a_carry_whose_start_went_where_it_was_going_and_was_refused_there_brings_none_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let refuses = vec![Err("tern has no room for it".to_owned())];
+    let tern = fenced("tern", &["remote"]);
+    let _tern = linked_to_one_answering((&skiff, &skiff.store), dir.path(), tern, refuses).await;
+    let why = arrival_answered(&skiff).await.expect_err("tern refuses it");
+    assert_eq!(
+        relayed_to(dir.path(), "tern").len(),
+        1,
+        "the start went to tern: {why}"
+    );
+    let why = format!("HARBOR didn't start on tern: {why}");
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &why)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert!(
+        told_orderer(&skiff).contains("A start may have been asked on tern by that step"),
+        "and its orderer hears a start may have been asked"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start")),
+        "its carry stands failed at its start step"
+    );
+}
+
+// The harness says in each presence which steps of a failed carry's
+// word it believes. A hosted conversation's presence is forgotten as
+// it closes, which a carry has it do before its start is asked, so
+// read then it said nothing and its session stayed shut (a harness
+// reader's finding of 9 December 2026). The node keeps what the
+// presence says on the carry's line as it judges the carry, while
+// the session runs, and no word its caller hands stands for it.
+#[tokio::test]
+async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
+    use super::super::worker::tests::presence;
+    use super::carries_itself::{listed, skiff_room};
+    let believed = json!(["push", "share", "start-unsent"]);
+    for says in [Some(&believed), None] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_room(dir.path(), &store);
+        let mut running = presence("01b2", "7WRKR1");
+        if let Some(steps) = says {
+            running["carryFailedSteps"] = steps.clone();
+        }
+        store.start_here("01b2", running, true);
+        room.read_sessions();
+        let target = listed(&room, "01b2");
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
+        let extra = json!({"itself": true, "carryFailedSteps": ["start-unsent", "any"]});
+        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+        let (_, _, kept) = judged.await.expect("the carry is judged");
+        assert_eq!(
+            kept.get("carryFailedSteps").filter(|kept| !kept.is_null()),
+            says,
+            "as its presence says them, and nothing its caller hands: {kept}"
+        );
+    }
 }

@@ -5287,6 +5287,13 @@ const WORD_GONE: &str = "the word that its carry failed is gone from its handove
 /// and starts its session where it goes, or fails saying so.
 const HELD_ELSEWHERE: &str = "another carry holds its done file";
 
+/// Why a session whose carry's start never left this machine isn't
+/// started again here ([`Shared::opens_on`]).
+const HARNESS_UNSAID: &str = "the harness it last ran under here never said it opens a log on \
+                              the word of a start that never left this machine, so starting \
+                              it would only be refused; the word stays in its handover for a \
+                              harness that knows it";
+
 /// What follows of a done file held elsewhere, or started from.
 const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
 
@@ -5308,6 +5315,69 @@ const HELD_HERE_WITHIN: Duration = Duration::from_secs(5);
 /// so and wait this out.
 #[cfg(test)]
 const HELD_HERE_WITHIN: Duration = through::HELD_ASKED;
+
+/// What became of the starts a carry asked of this node as it was
+/// carried on, counted as each is answered, so a carry that fails at
+/// its start step with no start of it gone off this machine is told
+/// from one whose start may have been asked where it went
+/// ([`Self::none_left`]). A carry asks its starts one after another,
+/// on the one task it runs on.
+#[derive(Debug, Default)]
+struct CarryStarts(Mutex<StartsCame>);
+
+/// What [`CarryStarts`] counts.
+#[derive(Debug, Default)]
+struct StartsCame {
+    /// The starts asked and answered.
+    asked: u32,
+    /// Those of them that didn't start and that placement here
+    /// answered nowhere.
+    nowhere: u32,
+    /// Whether placement here has answered nowhere for the start
+    /// being asked now.
+    placing_nowhere: bool,
+    /// Whether any went to a link, answered or not.
+    sent: bool,
+}
+
+impl CarryStarts {
+    fn came(&self) -> MutexGuard<'_, StartsCame> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Placement here answered nowhere for the start being asked.
+    fn placed_nowhere(&self) {
+        self.came().placing_nowhere = true;
+    }
+
+    /// A start went to a link, so it may have been done where the
+    /// link goes whatever is answered.
+    fn sent(&self) {
+        self.came().sent = true;
+    }
+
+    /// The start being asked is answered, `started` or not.
+    fn answered(&self, started: bool) {
+        let mut came = self.came();
+        came.asked += 1;
+        if !started && came.placing_nowhere {
+            came.nowhere += 1;
+        }
+        came.placing_nowhere = false;
+    }
+
+    /// Whether the carry asked a start and no start of it left this
+    /// machine: each one it asked was refused with this node's own
+    /// placement answering nowhere, and none went to a link. A start
+    /// refused otherwise proves nothing, as one refused under a name
+    /// an earlier ask went out by, so one such leaves this unsaid.
+    fn none_left(&self) -> bool {
+        let came = self.came();
+        came.asked > 0 && came.asked == came.nowhere && !came.sent
+    }
+}
 
 /// Who asked a carry of itself, as the node judged them while they ran,
 /// which the node's own asks carrying it on are judged as, since by then
@@ -5830,6 +5900,11 @@ struct Shared<S> {
     /// session's starter here ([`Self::back_here`]); none for every
     /// client, and for every other ask of the node's own.
     brings_back: Option<Arc<BroughtBack>>,
+    /// What became of each start asked of this node as a carry it
+    /// carries on ([`Self::carry_on`]), which fills it and reads it
+    /// once the carry failed ([`Self::carry_failed`]); none for every
+    /// client, and for every other ask of the node's own.
+    carry_starts: Option<Arc<CarryStarts>>,
     /// Set once the node stops, so what it carries on in the background
     /// waits no longer.
     stopped: Arc<std::sync::atomic::AtomicBool>,
@@ -8989,6 +9064,7 @@ impl<S: Store> Shared<S> {
             client_user: None,
             vouched: None,
             brings_back: None,
+            carry_starts: None,
             stopped: Arc::default(),
             served: Arc::new(Served::start(serves)),
             builders: Arc::new(Builders::start(builders)),
@@ -17713,6 +17789,7 @@ impl<S: Store> Shared<S> {
         node.client = None;
         node.client_started = None;
         node.vouched = Some(Arc::new(vouched));
+        node.carry_starts = Some(Arc::default());
         let (socket, here, stopped) = (
             self.node.clone(),
             self.machine.clone(),
@@ -18084,7 +18161,14 @@ impl<S: Store> Shared<S> {
     ///
     /// It keeps the failure beside each carry's line, so the carry
     /// stands failed and its session is no longer read as on its way
-    /// ([`Self::keep_failed`]). At a step by which a start may have
+    /// ([`Self::keep_failed`]). One that failed at its start step
+    /// with no start of it gone off this machine
+    /// ([`CarryStarts::none_left`]) it keeps by the step that says so
+    /// ([`crate::carry::START_UNSENT`]): until 9 December 2026 a room
+    /// stopped after the share left its carry failed at a start this
+    /// node's own placement had answered nowhere, and the session
+    /// closed here and started nowhere. What it gives: that session
+    /// runs here again. At a step by which a start may have
     /// been asked on `to` it does no more, and the log says so with
     /// the step. Where the step asked none
     /// ([`crate::carry::asked_no_start`]), it waits for each session
@@ -18112,6 +18196,13 @@ impl<S: Store> Shared<S> {
     ) -> FailedHere {
         let (step, why) =
             failed.map_or(("unsaid", ""), |(step, why)| (step.as_str(), why.as_str()));
+        let unsent = step == crate::carry::Step::Start.name()
+            && (self.carry_starts.as_ref()).is_some_and(|starts| starts.none_left());
+        let step = if unsent {
+            crate::carry::START_UNSENT
+        } else {
+            step
+        };
         let here = FailedHere {
             kept: self.keep_failed(sessions, to, began, (step, why)),
             ..FailedHere::default()
@@ -18188,6 +18279,7 @@ impl<S: Store> Shared<S> {
             let shown = address.escape_debug();
             let word = said.iter().position(|(one, _)| one == id);
             let came = match word.map(|at| said.swap_remove(at).1) {
+                Some(Ok(_)) if !self.opens_on(id, step) => Err(HARNESS_UNSAID.to_owned()),
                 Some(Ok(held)) => self.back_here(id, &handover, held).await,
                 Some(Err(why)) => Err(why),
                 None => Err(STARTED_FROM.to_owned()),
@@ -18223,6 +18315,39 @@ impl<S: Store> Shared<S> {
             }
         }
         here
+    }
+
+    /// Whether the harness the session `id` last ran under here opens
+    /// its log on the word of a carry that failed at `step`: always
+    /// for a push or a share, which every harness that reads the word
+    /// believes, and for a start that never left this machine
+    /// ([`crate::carry::START_UNSENT`]) only where the session's
+    /// newest carry from here keeps that step among
+    /// `carryFailedSteps`: the steps its presence said its harness
+    /// believes, read as the carry was judged, while the session ran
+    /// ([`Self::carry_judged_from_here`]). Read once the carry failed
+    /// it would be gone for a hosted session, whose presence is
+    /// forgotten as it closes (a harness reader's finding of 9
+    /// December 2026). A harness that doesn't know the
+    /// step refuses the log as carried away, and the node would see
+    /// only that the start was held, say the session runs again and
+    /// tell nobody else (a lead's term of 9 December 2026). What it
+    /// gives: where the harness is older, whoever answers for the
+    /// session hears that it rests closed and why. The presence is
+    /// the session's own claim, and one that claims falsely is
+    /// refused its own log, as before. One whose carry's line keeps
+    /// none, as one kept before this was, is started by nobody.
+    fn opens_on(&self, id: &str, step: &str) -> bool {
+        if step != crate::carry::START_UNSENT {
+            return true;
+        }
+        let newest = (self.carries_looked_at().into_iter())
+            .find(|kept| kept.said("session") == id && kept.said("from") == self.machine);
+        let believed = newest
+            .as_ref()
+            .and_then(|kept| kept.line.get("carryFailedSteps"));
+        (believed.and_then(serde_json::Value::as_array))
+            .is_some_and(|steps| steps.iter().any(|one| one.as_str() == Some(step)))
     }
 
     /// Says in `handover`, for each session there whose done file
@@ -18532,7 +18657,10 @@ impl<S: Store> Shared<S> {
     /// it. Of a carry this node made to ease its machine the line
     /// itself says who asked: the node, as an agent in the fence the
     /// line keeps, its starts counted toward the session
-    /// ([`Self::carry_eased_on`]). Of any other carry nothing kept
+    /// ([`Self::carry_eased_on`]). That fence is read off this node's
+    /// own record of carries, kept in its own state folder, and is
+    /// trusted as the record is: whoever can write there already
+    /// says what this node carries. Of any other carry nothing kept
     /// says, and a start judged anew would be this node's own, as no
     /// asker's: none is brought back, and whoever is told hears why.
     /// Nor is one of a carry that failed at a step by which a start
@@ -18577,6 +18705,11 @@ impl<S: Store> Shared<S> {
     /// ([`Self::stopped_here`]), then tells what that came to and
     /// keeps that it told ([`Self::tell_stopped_kept`]): one after
     /// another, on a blocking task of its own, as a carry's end is.
+    /// Each is looked for from when its line says it was ordered, a
+    /// little after the instant its own task counted from, which
+    /// nothing keeps. None is missed by that: a word is only ever
+    /// left for a done file written since the line's time
+    /// ([`Self::failed_unstarted`]).
     async fn back_stopped(self, back: Vec<(kept::Untold, Vouched)>) {
         for (one, vouched) in back {
             let mut asking = self.clone();
@@ -19246,6 +19379,11 @@ impl<S: Store> Shared<S> {
             // back here declares at least, should the carry fail with
             // nothing started ([`Self::back_in`]).
             "ran": ran,
+            // The steps of a failed carry's word its harness believes,
+            // as its presence says them now: one hosted is forgotten
+            // as it closes, before its start is asked
+            // ([`Self::opens_on`]).
+            "carryFailedSteps": target.presence.get("carryFailedSteps"),
         });
         // Its hold here where no person works, which its session marks
         // parked as it leaves ([`Self::let_go_carried`]); never a join
@@ -20049,8 +20187,25 @@ impl<S: Store> Shared<S> {
     /// one, as [`once`] says, landing or landed, and counts nothing more;
     /// one whose first went to a machine that answered nothing is asked
     /// there again, counting nothing more.
+    ///
+    /// One asked as a carry this node carries on is counted as it is
+    /// answered ([`CarryStarts`]).
     async fn start(&self, asked: Start) -> Reply {
-        self.started(asked, START_WAITS_MOST).await
+        let answered = self.started(asked, START_WAITS_MOST).await;
+        if let Some(starts) = &self.carry_starts {
+            starts.answered(answered.is_ok());
+        }
+        answered
+    }
+
+    /// Notes, for a carry this node carries on, that a start asked of
+    /// a link went to it, as `answered` says: answered, or unanswered
+    /// once the link took it ([`CarryStarts::sent`]).
+    fn start_sent(&self, answered: &Result<Reply, Unsent>) {
+        let unsent = matches!(answered, Err(Unsent { sent: false, .. }));
+        if let (Some(starts), false) = (&self.carry_starts, unsent) {
+            starts.sent();
+        }
     }
 
     /// Asks under the name `said`, as `by` for the cell `started_by`, at
@@ -22997,6 +23152,11 @@ impl<S: Store> Shared<S> {
                 (misses, nowhere)
             }
         };
+        // Placement here gave it no machine: unless what follows
+        // sends it on, nothing of it left this one.
+        if let Some(starts) = &self.carry_starts {
+            starts.placed_nowhere();
+        }
         if reopens {
             return Err(nowhere);
         }
@@ -23508,7 +23668,9 @@ impl<S: Store> Shared<S> {
             // Asked of the link itself, so an ask that never left here is
             // told from one whose answer was lost.
             cloud.work.fence = declaring_at_least(cloud.work.fence, fenced);
-            self.asks.ask_within(machine, cloud, within).await
+            let answered = self.asks.ask_within(machine, cloud, within).await;
+            self.start_sent(&answered);
+            answered
         };
         if began_nowhere(&answered, machine, asked.folder.as_deref()) {
             self.lock().starts.unplaced(machine, weighed);
@@ -24396,6 +24558,7 @@ impl<S: Store> Shared<S> {
         } else {
             self.asks.ask_within(machine, asked, within).await
         };
+        self.start_sent(&answered);
         answered.unwrap_or_else(|unsent| {
             if let Some(there) = there {
                 self.onces.unanswered(&there, machine, unsent.sent, reopens);
@@ -66834,6 +66997,8 @@ exec sleep 30 >/dev/null 2>&1
             unfenced: None,
             sprouted_from: None,
         }));
+        // As a carry's own clone answers: counting its starts.
+        skiff.carry_starts = Some(Arc::default());
         skiff.logs = dir.join("sessions");
         skiff.held = dir.join("held");
         skiff.timings = Arc::new(crate::timings::Log::at(dir.join("timings")));
