@@ -9504,6 +9504,20 @@ fn keep_receptors(
     (held, keeping)
 }
 
+/// What a start is weighed by wherever its placing looks, read once
+/// ahead of every wait it makes ([`Shared::placed`]), so a look ahead
+/// and the placing it is of read one answer.
+#[derive(Debug, Clone)]
+struct WeighedBy {
+    /// How it counts ([`Shared::counts_arriving`]).
+    counts: Counts,
+    /// Where it is the arrival of a carry this node kept, the
+    /// session that carry is of and the address its line names, which
+    /// the machine the start names stood booked for as it was read
+    /// ([`Shared::carried_as`]).
+    carried: Option<(String, String)>,
+}
+
 /// Which placements count as a start placed, so the next placement weighs
 /// it while its machine's room doesn't yet show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13709,10 +13723,13 @@ impl<S: Store> Shared<S> {
     /// as placed in `fence` through `screen`, so a start isn't refused,
     /// nor sent to another machine, for a drop the next dial mends, and
     /// one refused there for something else isn't kept waiting. It is
-    /// looked at as the start will be weighed (`counts`, by
-    /// [`Counts::ahead`]), so the arrival of a quest's own trees waits
+    /// looked at as the start will be weighed (`by`): by its count
+    /// ([`Counts::ahead`]), so the arrival of a quest's own trees waits
     /// for a machine holding all it may as any start waits for one
-    /// with room. The wait
+    /// with room; and by the bookings a carry's line lends it
+    /// ([`Self::admits_ahead`]), so a carry's arrival waits for the
+    /// room its session's own make booked, which who asks it is
+    /// booked for no start of. The wait
     /// counts from `at`, when the start was asked, in milliseconds of the
     /// wall clock, so one that already waited for room under its limits
     /// waits that much less, and none once it has waited the whole of it.
@@ -13720,7 +13737,7 @@ impl<S: Store> Shared<S> {
     /// start answers later.
     async fn awaits_redial(
         &self,
-        (asked, at, counts): (&Start, i64, Counts),
+        (asked, at, by): (&Start, i64, &WeighedBy),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
     ) {
@@ -13752,10 +13769,10 @@ impl<S: Store> Shared<S> {
             );
             return;
         };
-        let admits = self.admits().await;
+        let admits = self.admits_ahead(asked, by, self.admits().await);
         // Kept in no log, as [`Self::would_place`] keeps none.
         let ground = (fence, screen, &admits);
-        let (looked, _) = self.weigh(work, counts.ahead(), ground, &[]);
+        let (looked, _) = self.weigh(work, by.counts.ahead(), ground, &[]);
         if !matches!(
             awaiting_redial(looked.decision.placement, Some(machine)),
             Placement::Placed { machine: awaited, .. } if awaited == machine
@@ -22395,8 +22412,8 @@ impl<S: Store> Shared<S> {
     /// is booked for it: a room for agents that another's make
     /// booked is opened by no line. An ordered carry's arrival is
     /// held to the cell its words name, whoever asks it, and never
-    /// to the person; the person's only where the person asks
-    /// (`persons`), as no ordered one. The log says each start
+    /// to the person; the person's only where the person asks, as
+    /// no ordered one ([`Self::carried_as`]). The log says each start
     /// that may be placed so, before placement decides, so its line
     /// can stand before a refusal: said only of a start that is such
     /// an arrival, names one machine its asker's bookings don't
@@ -22414,47 +22431,95 @@ impl<S: Store> Shared<S> {
     /// such carry was kept, and narrows nothing its asker would take.
     /// It places the start alone: a machine stopped or to be made is
     /// still started and made for who asks.
-    fn admits_arriving(&self, persons: bool, asked: &Start, admits: Admits) -> Admits {
-        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+    ///
+    /// The carry's line is read once, ahead of every wait the start
+    /// makes (`by`, [`Self::carried_as`]), and each look ahead of the
+    /// start reads the same ([`Self::admits_ahead`]), saying nothing.
+    fn admits_arriving(&self, asked: &Start, by: &WeighedBy, admits: Admits) -> Admits {
+        let Some((to, session, address)) = self.lent(asked, by, &admits) else {
             return admits;
+        };
+        said!(
+            "the arrival of {session:?} on {to} may be placed as {address}, which the carry this \
+             node kept of it names, since {to} is booked for no start of who asks it"
+        );
+        Admits::Asker(address.to_owned())
+    }
+
+    /// [`Self::admits_arriving`] for a look ahead of the start
+    /// `asked`, which places nothing and says nothing: the bookings
+    /// its placing will read, so what waits on the look waits for
+    /// the machine the start will be placed on.
+    fn admits_ahead(&self, asked: &Start, by: &WeighedBy, admits: Admits) -> Admits {
+        match self.lent(asked, by, &admits) {
+            Some((_, _, address)) => Admits::Asker(address.to_owned()),
+            None => admits,
+        }
+    }
+
+    /// The one machine `asked` names, with the session and the
+    /// address a carry's line lends its arrival there (`by`), where
+    /// `admits`, its asker's, doesn't take that machine and it is
+    /// booked for that address. Both are asked as each look and the
+    /// placing are made: the line was read ahead of the waits, and a
+    /// machine let go and made again under its name meanwhile is
+    /// its new maker's, a room for agents too, which no line opens.
+    fn lent<'a>(
+        &self,
+        asked: &'a Start,
+        by: &'a WeighedBy,
+        admits: &Admits,
+    ) -> Option<(&'a str, &'a str, &'a str)> {
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return None;
+        };
+        let (session, address) = by.carried.as_ref()?;
+        let no_rooms = std::collections::BTreeSet::new();
+        let booked_for_it =
+            self.admitted_among(to, &Admits::Asker(address.clone()), &no_rooms, true);
+        let lends =
+            booked_for_it && !self.admitted_among(to, admits, &self.book.agent_rooms(), true);
+        lends.then_some((to.as_str(), session.as_str(), address.as_str()))
+    }
+
+    /// Where `asked` is word for word the arrival of a carry this
+    /// node kept to the one machine it names
+    /// ([`Self::carries_arriving`], within [`ARRIVES_PLACED_WITHIN`]),
+    /// the session it arrives of and the address that carry's line
+    /// names, where that machine stands booked for it as this is
+    /// read; whether it still does is asked as the address is lent
+    /// ([`Self::lent`]). The person's own only where the person asks
+    /// (`persons`).
+    fn carried_as(&self, persons: bool, asked: &Start) -> Option<(String, String)> {
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return None;
         };
         // Read off its words first, which costs no file: most starts
         // are no arrival.
         let (arrives, asked_by) = match crate::carry::ordered_arrival(&asked.command) {
             // Only the person's own asking is the person's carry's.
-            Some(ordered) if ordered.by.eq_ignore_ascii_case(made::PERSON) => return admits,
+            Some(ordered) if ordered.by.eq_ignore_ascii_case(made::PERSON) => return None,
             Some(ordered) => (ordered.arrives, (ordered.by, Some(ordered.why))),
-            None if persons => match crate::carry::unordered_arrival(&asked.command) {
-                Some(arrives) => (arrives, (made::PERSON, None)),
-                None => return admits,
-            },
-            None => return admits,
+            None if persons => (
+                crate::carry::unordered_arrival(&asked.command)?,
+                (made::PERSON, None),
+            ),
+            None => return None,
         };
-        if self.admitted_among(to, &admits, &self.book.agent_rooms(), true) {
-            return admits;
-        }
         // Of the machines booked for that address alone, as the keep
         // judges one the session is carried to as it runs
         // ([`Self::carry_fenced_at_least`]): never a room for agents
         // that another's make booked, which the person's own start is
         // held from whatever agent-rooms names.
         let no_rooms = std::collections::BTreeSet::new();
-        let placed_as = self
+        let address = self
             .carries_arriving(&arrives, asked_by, to, ARRIVES_PLACED_WITHIN)
             .iter()
             .filter_map(|kept| address_told(kept.said("address")))
             .find(|address| {
                 self.admitted_among(to, &Admits::Asker(address.clone()), &no_rooms, true)
-            });
-        let Some(address) = placed_as else {
-            return admits;
-        };
-        said!(
-            "the arrival of {:?} on {to} may be placed as {address}, which the carry this node \
-             kept of it names, since {to} is booked for no start of who asks it",
-            arrives.session
-        );
-        Admits::Asker(address)
+            })?;
+        Some((arrives.session.to_owned(), address))
     }
 
     /// Whether `asked` says from here on that no terminal ever
@@ -24603,14 +24668,19 @@ impl<S: Store> Shared<S> {
         reopens: bool,
     ) -> Reply {
         // Read once, ahead of every wait, so each look ahead weighs
-        // the start as its placing will.
-        let counts = self.counts_arriving(fence.is_none() && !reopens, &asked);
-        self.awaits_redial((&asked, at, counts), fence, screen)
-            .await;
+        // the start as its placing will. A carry's arrival is the
+        // person's only where the person asks it as no reopening,
+        // which no fence marks.
+        let persons = fence.is_none() && !reopens;
+        let by = WeighedBy {
+            counts: self.counts_arriving(persons, &asked),
+            carried: self.carried_as(persons, &asked),
+        };
+        self.awaits_redial((&asked, at, &by), fence, screen).await;
         let (beside, who) = if reopens {
             (WaitedBeside::AsItStands, None)
         } else {
-            self.waits_beside((&asked, counts), fence, screen).await
+            self.waits_beside((&asked, &by), fence, screen).await
         };
         let (taken, waited) = match beside {
             WaitedBeside::AsItStands => (None, None),
@@ -24619,7 +24689,7 @@ impl<S: Store> Shared<S> {
         };
         let answered = self
             .placed_as_it_stands(
-                (asked, at, counts),
+                (asked, at, by),
                 fence,
                 screen,
                 (reopens, taken),
@@ -24642,11 +24712,12 @@ impl<S: Store> Shared<S> {
     /// that asker's, since its asker has most often ended by the time
     /// such a wait is over: read again then, the person's own start
     /// was told as one nobody known asks and refused the room it had
-    /// waited for. It is counted as `counts` says, read before those
-    /// waits ([`Self::counts_arriving`]).
+    /// waited for. It is counted, and lent a carry's bookings, as
+    /// `by` says, read before those waits
+    /// ([`Self::counts_arriving`], [`Self::carried_as`]).
     async fn placed_as_it_stands(
         &self,
-        (asked, at, counts): (Start, i64, Counts),
+        (asked, at, by): (Start, i64, WeighedBy),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
         (reopens, taken): (bool, Option<(placement::Decision, jiff::Timestamp)>),
@@ -24656,14 +24727,12 @@ impl<S: Store> Shared<S> {
             Some(who) => self.admits_as(who),
             None => self.admits().await,
         };
-        // A carry's arrival is the person's only where the person
-        // asks it as no reopening, which no fence marks.
-        let admits = self.admits_arriving(fence.is_none() && !reopens, &asked, admits);
+        let admits = self.admits_arriving(&asked, &by, admits);
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
         let (decision, weighed) = if let Some(taken) = taken {
             taken
         } else {
-            self.decided(&placed_as(&asked), counts, fence, screen, &admits)
+            self.decided(&placed_as(&asked), by.counts, fence, screen, &admits)
         };
         // A start naming its machine is pinned there, past room or not.
         let names = |need: &Need| matches!(need, Need::Machine(_));
@@ -25827,14 +25896,16 @@ impl<S: Store> Shared<S> {
     /// it was though it ends meanwhile. A grant read then holds the
     /// same, for a wait as for a make begun under it. The log is
     /// told as the wait begins and ends. The look that finds the
-    /// room weighs the start as its placing will (`counts`, by
-    /// [`Counts::ahead`]); the one that finds another machine weighs
-    /// and counts it as any start still, which the arrival of a
+    /// room weighs the start as its placing will (`by`: its count,
+    /// by [`Counts::ahead`], and the bookings a carry's line lends
+    /// it, by [`Self::admits_ahead`]); the one that finds another
+    /// machine weighs and counts it as any start still, by its
+    /// asker's bookings alone, which the arrival of a
     /// quest's own trees, naming one machine, is never taken by
     /// while that machine holds all it may.
     async fn waits_beside(
         &self,
-        (asked, counts): (&Start, Counts),
+        (asked, by): (&Start, &WeighedBy),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
     ) -> (WaitedBeside, Option<Asker>) {
@@ -25843,12 +25914,12 @@ impl<S: Store> Shared<S> {
             return (WaitedBeside::AsItStands, None);
         }
         let whoever = self.asker_of_a_make().await;
-        let admits = self.admits_as(&whoever);
+        let admits = self.admits_ahead(asked, by, self.admits_as(&whoever));
         let work = placed_as(asked);
         // Heard from before the room is judged, so no move is missed.
         let mut changed = self.said.machines.subscribe();
         let moved = self.said.machines.subscribe();
-        let (record, _) = self.weigh(&work, counts.ahead(), (fence, screen, &admits), &[]);
+        let (record, _) = self.weigh(&work, by.counts.ahead(), (fence, screen, &admits), &[]);
         let (Placement::Pending { misses } | Placement::Refused { misses }) =
             &record.decision.placement
         else {
