@@ -5330,6 +5330,59 @@ def test_a_cell_stands_by_the_cell_that_asked_for_it_and_says_so(
         opened.close()
 
 
+# Joel, 5 December 2026: the map shows which cell asked for which. A
+# cell whose record says who its node found asking for it (`asked_by`,
+# read off that node's own book) says so in its drawer, apart from who
+# its start said, and is joined to that cell by a line of its own where
+# it doesn't stand by it on a made line. It stands where it stood, since
+# the node's reading is no proof and the map is laid out by none of it.
+def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        body = page.locator("#panel-body")
+        before = seats(page, talk=len(TALKING))
+        found: dict[str, object] = {"key": f"cell:{ON_ITS_OWN}", "asked_by": {"cell": "HERON1"}}
+        made_node.tell("cell", changed=[found])
+        page.wait_for_function(f"{PAINTED}.found === 1", timeout=PACE_MS)
+        assert seats(page, talk=len(TALKING)) == before, "who a node found asking moved a cell"
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        said = body.locator("dl.facts > div", has=page.locator("dt", has_text="Found asking"))
+        expect(said, "a cell didn't say which cell its node found asking").to_contain_text(
+            re.compile(re.escape(HEADED["HERON1"]) + ", by its node's book", re.IGNORECASE)
+        )
+        expect(body, "a node's reading was said as the start's word").not_to_contain_text(
+            "as its start said"
+        )
+        # A person found asking is said, and joins the cell to none.
+        made_node.tell("cell", changed=[{**found, "asked_by": "person"}])
+        expect(said, "a person found asking wasn't said").to_contain_text(
+            "you, by its node's book", timeout=PACE_MS
+        )
+        page.wait_for_function(f"{PAINTED}.found === 0", timeout=PACE_MS)
+        made_node.tell("cell", changed=[{**found, "asked_by": None}])
+        expect(said, "a reading taken back was still said").to_have_count(0, timeout=PACE_MS)
+        # A cell already standing by that cell on a made line says it and
+        # gains no second line.
+        stands: dict[str, object] = {"key": "cell:TERN01", "asked_by": {"cell": "SKIFF1"}}
+        made_node.tell("cell", changed=[stands])
+        page.evaluate("location.hash = '#cell=TERN01'")
+        the_drawer_is(page, HEADED["TERN01"], why="TERN01's drawer never opened")
+        expect(said, "a cell standing by its maker didn't say who was found asking").to_contain_text(
+            "by its node's book", timeout=PACE_MS
+        )
+        painted = page.evaluate(PAINTED)
+        assert painted["found"] == 0, "a cell standing by the cell found asking gained a line"
+        assert painted["made"] == len(MADE_BY), "who a node found asking changed the made lines"
+        made_node.tell("cell", changed=[{**stands, "asked_by": None}])
+    finally:
+        opened.close()
+
+
 # How far a mark brought to the middle again may sit from where it was,
 # in pixels: a place is rounded to one, on each side.
 NEAR_PX = 2

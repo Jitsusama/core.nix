@@ -397,6 +397,58 @@ it("a cell asked for by a person, by itself, by none drawn or in no shape hangs 
   ]);
 });
 
+// Joel, 5 December 2026: the map shows which cell asked for which. Who
+// a start said asked for it (`made_by`) is the asker's own word. From
+// mycelium's 802nd main a cell's record also says who its node found
+// asking, read off that node's own book (`asked_by`), which the map
+// never read: it is said beside the start's word, never in its place,
+// and hangs no cell.
+it("a cell's record names who its node found asking, apart from who its start said", () => {
+  const cells = [
+    record("TERN01", "kestrel", { asked_by: { cell: "OSPREY" }, made_by: { cell: "SKIFF1" } }),
+    record("GULL01", "kestrel", { asked_by: "person" }),
+    record("KITE01", "kestrel", { asked_by: { cell: "FARAWAY" } }),
+    record("HERON1", "kestrel"),
+    record("osprey", "osprey"),
+    record("SKIFF1", "skiff"),
+  ];
+  const now = nowOf(told(undefined, cells), AT);
+  assert.deepEqual(now.found, [
+    { cell: "TERN01", by: "osprey" },
+    { cell: "GULL01", person: true },
+    { cell: "KITE01", by: "FARAWAY" },
+  ]);
+  assert.deepEqual(
+    now.made,
+    [{ cell: "TERN01", by: "SKIFF1", asked: true }],
+    "who a node found asking hangs no cell",
+  );
+});
+
+it("a node found nobody asking where it names the cell itself or says no shape it says", () => {
+  const cells = [
+    record("GULL01", "kestrel", { asked_by: { cell: "gull01" } }),
+    record("HERON1", "kestrel", { asked_by: "SKIFF1" }),
+    record("HERON2", "kestrel", { asked_by: { cell: 7 } }),
+    record("HERON3", "kestrel", { asked_by: null }),
+    record("HERON4", "kestrel", { asked_by: { cell: "" } }),
+    record("SKIFF1", "skiff"),
+  ];
+  assert.deepEqual(nowOf(told(undefined, cells), AT).found, []);
+});
+
+it("of two copies of a cell, who its node found asking is read off the copy started latest", () => {
+  const stale = record("HERON1", "osprey", {
+    key: "cell:HERON1@osprey",
+    since: "2026-11-19T00:00:00Z",
+    asked_by: { cell: "OSPREY" },
+  });
+  const moved = record("HERON1", "kestrel", { since: "2026-11-19T00:30:00Z" });
+  const asker = record("OSPREY", "osprey");
+  assert.deepEqual(nowOf(told(undefined, [stale, moved, asker]), AT).found, []);
+  assert.deepEqual(nowOf(told(undefined, [moved, stale, asker]), AT).found, []);
+});
+
 it("a split from the cell that asked for it is said once, as the asking", () => {
   const forages = [
     forage("TERN01", { split_from: "OSPREY" }),
