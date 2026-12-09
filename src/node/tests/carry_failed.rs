@@ -1417,6 +1417,14 @@ async fn a_session_whose_done_file_cant_be_held_is_brought_back_as_before_any_wa
         word_left(&skiff, "s-harbour").is_some(),
         "on the word left for it"
     );
+    // All above held before any hold was asked for, so it alone
+    // shows nothing of this change: with a file free to stand at the
+    // name again, the done file is held as any.
+    fs::remove_dir(handover.join(".s-harbour.carry-held")).expect("the folder goes");
+    assert!(
+        holds_done(&skiff, "s-harbour").is_some(),
+        "and once its name is free the done file is held as any"
+    );
 }
 
 // The fence a session ran in here is what this machine's own carry of
