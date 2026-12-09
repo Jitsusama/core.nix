@@ -5523,6 +5523,26 @@ fn its_accounts_alone(socket: &Path, asked: &str) -> io::Result<()> {
     }
 }
 
+/// Whether the folder `socket` is in is there and this account's
+/// alone, by one reading of it: what [`its_accounts_alone`] asks, but
+/// for a folder that isn't there, which has no node and which any
+/// account might make later, and for a socket that names none to
+/// judge. Only that folder is read, none above it.
+fn in_a_folder_of_its_own(socket: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let folder = match socket.parent() {
+        None => return false,
+        Some(folder) if folder.as_os_str().is_empty() => Path::new("."),
+        Some(folder) => folder,
+    };
+    let this = rustix::process::geteuid().as_raw();
+    std::fs::metadata(folder).is_ok_and(|found| {
+        let open_to_others = found.mode() & 0o077 != 0;
+        found.uid() == this && !open_to_others
+    })
+}
+
 /// The folders this machine's node keeps, as it says them at `socket`
 /// (`Keeps`), for a link's dialled end: sshd starts that in a plain
 /// login, whose environment needn't be the one the node's unit gave it.
@@ -9414,7 +9434,7 @@ fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Re
         closes,
         // The way through the room may stand where no link of the
         // node's own reaches the machine, so it is never swapped.
-        keeps: true,
+        takes: rejoin::Takes::WhereItMoved,
     };
     let ended = joined_on(realm, socket, joined, waits)?;
     if plainly {
@@ -9752,7 +9772,7 @@ fn attach_on(
         target,
         words,
         closes: Vec::new(),
-        keeps: false,
+        takes: rejoin::Takes::AtEachTry,
     };
     joined_on(realm, socket, joined, waits).map(ExitCode::from)
 }
@@ -9768,9 +9788,10 @@ struct Far<'a> {
     /// The codes a try ends with that close the window though its
     /// session still runs ([`rejoin::Over::closes`]).
     closes: Vec<i32>,
-    /// Whether every try runs those words, whatever the node comes to
-    /// say joins it ([`rejoin::Over::keeps`]).
-    keeps: bool,
+    /// How far it takes the words its node comes to say join it,
+    /// where its socket's folder is this account's alone
+    /// ([`rejoin::Over::takes`]).
+    takes: rejoin::Takes,
 }
 
 /// What [`attach_on`] does, answering the code its last try ended
@@ -9781,15 +9802,21 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         target,
         words,
         closes,
-        keeps,
+        takes,
     } = joined;
-    // What answers at the socket says the words a later try runs, so
-    // they are taken only where its folder is this account's alone,
-    // as a node's is made ([`its_accounts_alone`]): a login that
-    // names no runtime folder looks in the temporary one, where any
-    // account could stand a socket and name a program run as this
-    // one. Whether the session still runs is read there as ever.
-    let keeps = keeps || its_accounts_alone(socket, "").is_err();
+    // What answers at the socket says the words a later try runs,
+    // and those a hold is pointed by once its session moved, so they
+    // are taken only where its folder is there and this account's
+    // alone, as a node's is made ([`in_a_folder_of_its_own`]): a
+    // login that names no runtime folder looks in the temporary one,
+    // where any account could stand a socket and name a program run
+    // as this one. Whether the session still runs is read there as
+    // ever.
+    let takes = if in_a_folder_of_its_own(socket) {
+        takes
+    } else {
+        rejoin::Takes::Never
+    };
     let words = if words.is_empty() {
         let joins = match &target {
             rejoin::Target::Held(id) => hold::start::attach_here(realm, id),
@@ -9828,7 +9855,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
             waits.first * 30
         },
         reached: None,
-        keeps,
+        takes,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {

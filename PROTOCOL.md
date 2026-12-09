@@ -10358,10 +10358,12 @@ whose way to that room may stand where no link of this node's own
 reaches the session's machine: the node says no words once such a
 link goes, and a way swapped for them would be left reaching nothing.
 And a join takes no words said at a socket whose folder is not this
-account's alone, as a node's is made: where others may write there,
+account's alone, as a node's is made, or was not there as the join
+started: where others may write there, or may make the folder later,
 another account could stand a socket of its own and name a program
 run as this one, so the join reads whether its session still runs
-and keeps its words.
+and keeps its words. The folder is read once, as the join starts,
+and only that folder, none above it.
 It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
@@ -10487,7 +10489,11 @@ Where the node says no such words the join says once `TITLE moved to
 THERE, and this machine's node says no words that join it there from
 here.` and watches on; where the hold can't be named them it says
 `This hold couldn't be pointed at THERE, so it still joins MACHINE:
-WHY.` and watches no more. The id outlives the join, which ends each
+WHY.` and watches no more; and where its socket's folder is one it
+takes no words at, as above, it says `TITLE is said to have moved to
+THERE at a socket whose folder isn't this account's alone, so this
+hold still joins MACHINE.` and watches no more where words were
+said. The id outlives the join, which ends each
 time the last window on its hold goes: it is kept beside the hold's
 record as `<id>.seat`, three words and a new line, the session's id,
 the machine and the hold it was seen in, written whole under

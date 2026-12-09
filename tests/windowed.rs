@@ -40,14 +40,20 @@ impl Drop for Running {
 }
 
 /// A temporary home short enough for the sockets kept under it, as a
-/// holder's tests make one.
+/// holder's tests make one, and its account's alone, as a node makes
+/// the folder of its socket: a join takes words said at no other.
 fn short_home() -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt as _;
+
     const ROOMY: usize = 50;
     let within = Some(std::env::temp_dir())
         .filter(|within| within.as_os_str().len() <= ROOMY)
         .unwrap_or_else(|| "/tmp".into());
-    tempfile::tempdir_in(&within)
-        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()))
+    let home = tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()));
+    fs::set_permissions(home.path(), fs::Permissions::from_mode(0o700))
+        .expect("the home is made this account's alone");
+    home
 }
 
 /// Puts `body` in place as the program `name` in `dir`, by a child
