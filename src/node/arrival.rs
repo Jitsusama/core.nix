@@ -490,7 +490,9 @@ impl Arrivals {
     /// to [`bounded`]'s count and strength, once, the first time they
     /// are weighed here: from then on they fade from when each was
     /// heard, as every tie held here does, and say the same strength
-    /// each time.
+    /// each time. Each says its hour's counts as brought, and no
+    /// more than its day's, for an hour from when it was heard, and
+    /// none after ([`counted_at`]).
     pub(super) fn ties(&self, made: &mut BTreeMap<String, daemon::Record>, now: i64) {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         if kept.is_empty() {
@@ -521,7 +523,7 @@ impl Arrivals {
             let later = (made.get(&key))
                 .is_some_and(|held| held.heard() >= heard && (!brings || counts(held)));
             if !later {
-                made.insert(key, daemon::Record::from(record));
+                made.insert(key, daemon::Record::from(counted_at(record, heard, now)));
             }
         }
     }
@@ -535,6 +537,47 @@ impl Arrivals {
 /// one whose count can't be read, counts.
 fn counts(held: &daemon::Record) -> bool {
     held.value()["today"].as_u64() != Some(0)
+}
+
+/// `record`, a tie or a talk a cell brought, heard at `heard`, with
+/// its hour's counts as this node says them at `now`: as brought,
+/// and no more than its day's, until an hour is past when it was
+/// heard, and none from then. The tie kind counts in a record's
+/// hour only messages sent by when it was heard, so an hour on none
+/// of them is within the hour; until then the count may still say
+/// some that have left it, since the file says no time for each.
+/// As brought for the day its talk was kept, a cell busy as it left
+/// was heard as busy a day on, an hour's talk weighing as
+/// twenty-four times a day's ([`super::hub::heard`]), and a cell's
+/// file, its session's to write, could say an hour past its day.
+/// Its day's counts stand as the file says them while it is kept. A
+/// count that reads as none a tie could say counts none, and a
+/// record that says no hour is given none.
+fn counted_at(mut record: Value, heard: i64, now: i64) -> Value {
+    let past = now.saturating_sub(heard) >= tie::HOUR;
+    let one = |hour: &Value, today: &Value| {
+        let most = if past {
+            0
+        } else {
+            today.as_u64().unwrap_or_default()
+        };
+        Value::from(hour.as_u64().unwrap_or_default().min(most))
+    };
+    let today = &record["today"];
+    let drained = match record.get("hour") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(hour)) => {
+            let each = hour.iter().enumerate();
+            Some(Value::Array(
+                each.map(|(end, hour)| one(hour, &today[end])).collect(),
+            ))
+        }
+        Some(hour) => Some(one(hour, today)),
+    };
+    if let Some(drained) = drained {
+        record["hour"] = drained;
+    }
+    record
 }
 
 /// Says of each of `arrived`, a session whose cell was read just
