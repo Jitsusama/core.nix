@@ -101,12 +101,15 @@ in
       example = [ "tern" ];
       description = ''
         The machines lent for agents that the home realm's node may ease a
-        session onto, by name, besides the realm's own machines it may
-        always carry to. One lent for agents that says it takes carries is
-        chosen only where it is named here, since its word is only its own;
-        it still has to have room, and ground as firm as here's, as with
-        any carry. Empty, the node eases onto the realm's own machines
-        alone.
+        session onto, by name, besides the realm's own ground in the
+        cloud, which it may always carry to. One lent for agents that says
+        it takes carries is chosen only where it is named here, since its
+        word is only its own; it still has to have room, and ground as
+        firm as here's, as with any carry. Empty, the node eases onto the
+        realm's own ground in the cloud alone. It eases onto none of the
+        person's own machines outside the cloud, whatever room one has,
+        nor onto a machine that is cordoned or has not said its room
+        lately.
       '';
     };
   };

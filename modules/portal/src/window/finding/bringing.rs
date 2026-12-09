@@ -47,6 +47,10 @@ pub(super) struct Shuts {
     /// The cells being brought back with what the line said of them,
     /// until the line says something else or every one is back.
     coming: Option<(Vec<Cell>, Vec<String>)>,
+    /// How many rows the last close was over, which `.` asks over
+    /// again from any list too: none until Return has closed
+    /// something.
+    pub(super) again: Option<u32>,
 }
 
 impl Shuts {

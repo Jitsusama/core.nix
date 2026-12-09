@@ -6,6 +6,9 @@
   Them All's lists given before niri says its screens count what they find gone as one walk;
   and one handed over saying it opens no window is begun held, with none, told nothing,
   while no such word comes in on a session the daemon serves to reopen, whatever its entry says;
+  and the journal says whose word began one with no window, its hand-over's or the boot's, and
+  what was left: the window asked for one the walk has queued to open none, and the word to
+  open none of one parked here, which is woken as it is;
   and a session's folder is named at once past a long run of slashes inside its path;
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
   on that ask, though the daemon no longer says so, kept with the kind the daemon says it

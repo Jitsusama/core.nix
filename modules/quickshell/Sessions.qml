@@ -2687,8 +2687,13 @@ Singleton {
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;
-            reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
+            const joined = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
                 { begun: root.begunAt, handedBack: root.handedBack });
+            // One the walk queued or began already stays as the walk has it,
+            // and what this list asked of its window is left, which is said.
+            for (const left of SessionStarts.leftByWalk(reopening.queue, queue, joined))
+                console.info(SessionLines.walkLeaves(left.id, left.why, wordsShown));
+            reopening.queue = joined;
             // It begins again where Joel is, so a wait gives back to him, or
             // where he was if the focus is on a window of its own, which its
             // sessions left there: one still running, or a late one it was
@@ -3073,7 +3078,12 @@ Singleton {
         // rather than left asleep (Places.foundHere).
         const found = Places.foundHere(next.one.id, root.running, root.parked,
             owner => Places.hostSays(owner, root.hostList(owner)));
+        // A hand-over's word to open no window is left where its session is
+        // parked here, and below where no realm holds it, and said so.
+        const word = SessionStarts.wordBecomes(next.back, found.as, root.holds);
         if (found.as === "parked") {
+            if (word === "parked")
+                console.info(SessionLines.wordUnkept(next.one.id, word, wordsShown));
             root.wakeReopened(found.session, next);
             reopenNext();
             return;
@@ -3115,6 +3125,8 @@ Singleton {
             // to open none, comes back without one, held, and the next is
             // begun at the pace; with no realm to hold it in, it opens as
             // any other.
+            if (word === "realm")
+                console.info(SessionLines.wordUnkept(next.one.id, word, wordsShown));
             if (next.back?.window === false && root.holds) {
                 const waits = next.told === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);

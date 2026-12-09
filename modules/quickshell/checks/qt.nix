@@ -1,5 +1,6 @@
 # The checks of how the shell's own Qt is built, and of what the shell may
-# not ask of it until a patch mends it, which the folder's checks.nix gathers
+# not ask of it until a patch mends it, and of what one patch's case on niri
+# is judged by, which the folder's checks.nix gathers
 # with every other place's; its opening comment says why each place keeps its
 # own. They change with Qt and the patches it carries; the last reads the
 # shell's files too, being a rule the engine sets them.
@@ -114,6 +115,21 @@ in
         -p no:cacheprovider --import-mode=importlib --quiet qt-qml-waits-test.py
       touch $out
     '';
+
+  # What still-windows-draw-nothing-as-animations-start-on-niri judges Qt's
+  # lines by reads Qt handing its animations to the one window niri left
+  # shown as no wake of a still window, held to the log a loaded builder
+  # wrote, where it was the still one, and to the same log with the
+  # hand-over taken out, which is a wake
+  # (modules/quickshell/tests/still-windows-judged.sh).
+  a-timer-left-to-one-window-is-no-wake =
+    pkgs.runCommandLocal "a-timer-left-to-one-window-is-no-wake" { }
+      ''
+        ${lib.getExe pkgs.bash} ${../tests/still-windows-judged.sh} \
+          ${../tests/still-windows-draw-nothing-as-animations-start-on-niri.sh} \
+          ${../tests/still-windows-left-alone.txt}
+        touch $out
+      '';
 
   # The shell keeps nothing by a weak key: Qt 6.12's engine falls over once
   # a WeakMap's or a WeakSet's key is collected, its table still comparing

@@ -288,6 +288,15 @@ QtObject {
             [{ says: null, told: "ab" }, { says: null, told: "ab" }]);
         Expect.same("but speaks where an ending spoke for other words than those wanted now",
             endOf("a", "abc", 0, "ab", false), { says: "left", told: "a" });
+        // The wanted words' own ending speaks though something spoke for them already:
+        // an ask left says so with its ask out still, and its answer, come late, is
+        // theirs all the same. Held here by no case, only a later one's count in the
+        // shell's own run said so (a council, 2026-12-09).
+        Expect.same("the wanted words' own ending speaks though one spoke for them already",
+            [endOf("a", "a", 0, "a", true), endOf("a", "a", 0, "a", false),
+                endOf("a", "a", 1, "a", true)],
+            [{ says: "found", told: "a" }, { says: "left", told: "a" },
+                { says: "found", told: "a" }]);
 
         // A key is counted from what the field read before it, a held key's
         // text too, though it isn't searched yet: from what was last

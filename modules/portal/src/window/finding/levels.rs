@@ -261,6 +261,9 @@ impl<Out: Write> Window<Out> {
     /// list's from the first.
     pub(in crate::window) fn lists_keys(&mut self) {
         self.finding.lists = Lists::Keys;
+        // Rows selected in the list it takes the place of were that
+        // list's, as rows of a level he left are.
+        self.finding.repicks = None;
         self.choose(Step::First);
     }
 

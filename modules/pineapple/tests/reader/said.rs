@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::live::{records, until_a_line_and_a_round, whole};
+use super::live::{millis, records, until_a_line_and_a_round, whole};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
     journal, reader, resumed, stand_in, stop_in, until, until_decided,
@@ -345,13 +345,7 @@ fn the_switch_holds_replies_back_and_stops_carry_on() {
 fn an_alert_for_joels_phone_finds_his_own_im_and_in_shadow_sends_nothing() {
     let (origin, asked) = stand_in();
     let home = home();
-    let at = u64::try_from(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("after the epoch")
-            .as_millis(),
-    )
-    .expect("a time in range");
+    let at = millis();
     let alert = json!({"at": at, "key": "pineapple:slack:C1:1.0", "saying": "stopped",
         "shadow": false, "title": "Someone stopped your agents on quest SAFEQA",
         "words": "pineapple override", "link": "https://example.slack.com/archives/C1/p1"});
@@ -397,6 +391,43 @@ fn an_alert_for_joels_phone_finds_his_own_im_and_in_shadow_sends_nothing() {
     assert!(
         !methods.iter().any(|line| line.contains("chat.postMessage")),
         "nothing is posted in shadow: {methods:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn a_reader_in_shadow_writes_an_alert_down_once_that_was_written_in_shadow_and_then_live() {
+    let (origin, asked) = stand_in();
+    let home = home();
+    let alert = |shadow: bool| {
+        json!({"at": millis(), "key": "pineapple:slack:C1:1.0", "saying": "stopped",
+            "shadow": shadow, "title": "Someone stopped your agents", "words": "w",
+            "link": "l"})
+    };
+    std::fs::write(
+        home.join("state/pineapple/would-tell.jsonl"),
+        format!("{}\n{}\n", alert(true), alert(false)),
+    )
+    .expect("what the launcher's daemon would tell");
+    let phoned = home.join("state/pineapple/phoned.jsonl");
+    let mut reading = reader(&home, &origin);
+    until_decided(&home, 4);
+    // Another round, to be sure neither line is written down again.
+    until_a_line_and_a_round(&phoned, &asked, "Joel's phone was never written down");
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let kept = std::fs::read_to_string(&phoned).expect("what Joel's phone was told");
+    let kept: Vec<(Value, Value)> = kept
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a line is JSON"))
+        .map(|line| (line["shadow"].clone(), line["sent"].clone()))
+        .collect();
+    assert_eq!(
+        kept,
+        [(json!(true), json!(false))],
+        "a reader in shadow takes the line in shadow and the live one as one alert, \
+         written down once and never again"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

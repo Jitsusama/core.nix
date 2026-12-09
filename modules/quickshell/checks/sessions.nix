@@ -255,7 +255,9 @@ in
   # id it opened with, or for one opened without, through the kitty it runs
   # in (modules/quickshell/tests/sessions.qml), with the node, the agents
   # daemon, niri and kitten stood in over what
-  # modules/quickshell/tests/stand-ins/sessions-state.sh lays out. Then two
+  # modules/quickshell/tests/stand-ins/sessions-state.sh lays out. What the
+  # journal alone tells is read from what that shell said
+  # (modules/quickshell/tests/sessions-heard.sh). Then two
   # shells over the same state: one puts two asks off a moment apart, and
   # the next starts with both (modules/quickshell/tests/sessions-kept.qml).
   # The first may let go of no write, which Quickshell says as a dropped
@@ -333,7 +335,8 @@ in
         $XDG_RUNTIME_DIR/pi-sessions
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log
+      ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
       cp -f ${../tests/sessions-kept.qml} shell.qml
       KEPT=put timeout 30 ${qs} -p shell.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]

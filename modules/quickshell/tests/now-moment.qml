@@ -820,6 +820,8 @@ ShellRoot {
     }
     // How many asks the notices said their daemon left unanswered.
     property int leftSaid: 0
+    // When the notices' first refusing began: the launcher's own stamp, aged 42 s.
+    property double refusingBegan: 0
     function heardLeft() {
         leftSaid += 1;
         // Read once both have come, so one said by the first is counted.
@@ -834,6 +836,20 @@ ShellRoot {
             expect("asks the daemon refused are said as left once, by the one searched last",
                 leftSaid === 1 && JSON.stringify(dropped) === "[true]",
                 JSON.stringify([leftSaid, dropped]));
+            // The refusing's beginning is the notices' own stamp, made at the first of
+            // the two refusals just come. It's aged 42 s here and the launcher writes it
+            // no more till an answer ends it, so the refusals after it go on from it and
+            // the journal's line for its end says how long it stood by it. Every case wrote
+            // the beginning by hand after the refusing's last refusal, so the stamping
+            // could go, or be made at each refusal, and every check stay green (a
+            // council, 2026-12-09).
+            const stampedBy = Date.now() - pastNotices.searchlessFrom;
+            pastNotices.searchlessFrom -= 42000;
+            refusingBegan = pastNotices.searchlessFrom;
+            // Any age short of the 42 s one aged reads tells a stamp just made from one
+            // unmade or left from before, however the builder stalls.
+            expect("the notices' refusing is stamped as it begins",
+                stampedBy >= 0 && stampedBy < 30000, stampedBy);
             // A daemon that said it can't search isn't asked again for a minute, so
             // a key waits on it no more than on one that's gone, and its refusal
             // is said in the journal once (the check reads the line, home.nix).
@@ -845,21 +861,29 @@ ShellRoot {
             // the minute gone: weighed by the stamp alone, the search went unasked for the
             // minute and however far the clock had stepped (a council, 2026-12-09). The
             // minute runs out by the clock, too: a refusal a second short of it still
-            // leaves the daemon unasked, and the rule the notices weigh their stamp by
-            // (ReadyRows' refusedLately) lets one just past it be asked. No case aged a
-            // refusal, so the minute's far end could go unseen (a later council); the
-            // stand-in refuses one ask a stage, so the far end is asked of the rule, and
-            // documents.qml asks a daemon past it.
+            // leaves the daemon unasked, and one just past it has the notices ask it. No
+            // case aged a refusal, so the minute's far end could go unseen (a later
+            // council), and the far end was then asked of the rule the notices weigh by
+            // (ReadyRows' refusedLately), not of the notices, whose own asking could
+            // weigh by anything else (a council after that). The ask made past the
+            // minute is taken off the link and let go, so the stand-in's answer to it
+            // goes nowhere and no stage reads an ending of it.
             const minute = pastNotices.whole.ready.searchlessFor;
+            const link = pastNotices.whole.ready.link;
             pastNotices.searchlessAt = Date.now() - minute + 1000;
             expect("a refusal a second short of its minute leaves the daemon unasked",
                 pastNotices.awaits("parchy") === false
                     && Object.keys(pastNotices.answers.asking).length === 0,
                 JSON.stringify(pastNotices.answers.asking));
-            expect("the minute the notices weigh by ends a moment past it, and not before",
-                pastNotices.whole.ready.refusedLately(Date.now() - minute + 1000) === true
-                    && pastNotices.whole.ready.refusedLately(Date.now() - minute - 1) === false,
-                minute);
+            pastNotices.searchlessAt = Date.now() - minute - 1;
+            const farFrom = link.asked;
+            const farAsked = pastNotices.awaits("parchk");
+            delete link.awaited[`find-${link.asked}`];
+            delete pastNotices.answers.asking.parchk;
+            delete pastNotices.answers.marks.parchk;
+            expect("and one a moment past its minute has the notices ask their daemon",
+                farAsked === true && link.asked === farFrom + 1,
+                JSON.stringify([farAsked, link.asked - farFrom]));
             pastNotices.searchlessAt = Date.now() + 3600000;
             noticesDaemon.refused = ["parchm"];
             expect("a daemon whose refusal is stamped ahead of the clock is asked",
@@ -901,9 +925,19 @@ ShellRoot {
                 JSON.stringify([leftSaid, pastNotices.answers.asking]));
             // An answer come says the daemon can search again. One to words typed
             // over, an ask still out, so it says nothing a stage would read.
-            // The refusing is set to have begun 42 s back, so the journal's line for its
-            // end says how long it stood by when it began: the script reading it wants
-            // 42 or 43 s, where any number passed (the later council).
+            // The refusing stands from its first refusal still, three refusals on, the
+            // notices' own stamp aged 42 s there: the journal's line for its end says
+            // how long it stood by when it began, and the script reading it wants 42 or
+            // 43 s, where any number passed (the later council).
+            expect("a refusing goes on from its first refusal, each one after it refused",
+                pastNotices.searchlessFrom === refusingBegan,
+                pastNotices.searchlessFrom - refusingBegan);
+            // Aged anew here, in the block of the answer that says the line: between the
+            // first ageing and this answer sit the stand-in's replies over its socket,
+            // so a builder stalled a second and a half there had the line read 44 s and
+            // the script fail as a miscount. That the stamp was made, and stood, the two
+            // expects before this hold; the line holds that it's told by the stamp (a
+            // council, four reading it so, 2026-12-09).
             pastNotices.searchlessFrom = Date.now() - 42000;
             const refusedStill = pastNotices.searchless;
             Object.assign(pastNotices.answers.asking, { parqy: 0, parqz: 0 });
@@ -943,9 +977,20 @@ ShellRoot {
             // a switch went unasked for the rest of the old one's minute, the notices
             // having nothing of their own to search with meanwhile. The ask it makes is
             // let go unanswered here, its answer no case's to read. Its line is held to
-            // when the refusing began, as the answer's is above.
+            // when the refusing began, as the answer's is above: the notices' own stamp,
+            // made anew by the refusal this stage began on and aged in the hello's own
+            // block. Written by hand unasked, a stamp made only at the first refusal the
+            // shell ever saw passed every check (the same council).
+            const stampedAgain = Date.now() - pastNotices.searchlessFrom;
+            expect("a refusing begun again is stamped anew",
+                stampedAgain >= 0 && stampedAgain < 30000, stampedAgain);
             pastNotices.searchlessFrom = Date.now() - 42000;
             const began = pastNotices.searchlessFrom;
+            link.told({ id: "hello" });
+            // A second hello with nothing asked between says nothing more and moves
+            // nothing, the daemon held as refusing no longer: one reconnecting over and
+            // over said it was asked again at every one, and no case said hello twice (a
+            // council, 2026-12-09). The script counts the hellos said.
             link.told({ id: "hello" });
             const greeted = !pastNotices.searchless;
             expect("a daemon's hello ends the minute, and the next search asks it",
@@ -1011,9 +1056,10 @@ ShellRoot {
             // Both cases lean on "parcel" being among the answers kept still, one of
             // eight: gone from them, the first fails by its row count and the second
             // passes having asked nothing of what it's for, so it's held here.
-            expect("the words listed back to are kept still",
-                pastNotices.answers.kept.some(one => one.words === "parcel"),
-                JSON.stringify(pastNotices.answers.kept.map(one => one.words)));
+            expect("the words listed back to are kept still, as the notices are placed now",
+                pastNotices.answers.kept.some(one => one.words === "parcel"
+                    && one.at === placed),
+                JSON.stringify(pastNotices.answers.kept.map(one => [one.words, one.at])));
             pastNotices.answers.asking.parx = placed;
             const typedOn = pastNotices.awaits("parx");
             const back = pastNotices.search("parcel").rows.length;
@@ -1107,17 +1153,24 @@ ShellRoot {
             pastNotices.awaits("part");
             const madeAgain = taken();
             const stale = marks.part;
-            stale.at -= bound;
+            const madeAt = stale.at;
+            stale.at = madeAt - bound;
             const leftAlone = pastNotices.awaits("part");
-            stale.at -= pastNotices.whole.ready.searchlessFor - bound;
+            // A second short of the minute it's left still: aged straight to the minute,
+            // an ask left for any time past its bound passed (a council, 2026-12-09).
+            // Each age is set from the ask's making, as the rows' cases set theirs:
+            // summed on the ageing above, it held only while that ageing stayed the bound.
+            stale.at = madeAt - pastNotices.whole.ready.searchlessFor + 1000;
+            const leftShort = pastNotices.awaits("part");
+            stale.at = madeAt - pastNotices.whole.ready.searchlessFor - 1;
             const onceMore = pastNotices.awaits("part");
             const newest = taken();
             const saidBy = [dropped.length, leftSaid];
             expect("an ask left is asked once more a minute from its making, its leaving said",
-                leftAlone === false && onceMore === true && link.asked === leftBefore + 3
-                    && marks.part.again === true
+                leftAlone === false && leftShort === false && onceMore === true
+                    && link.asked === leftBefore + 3 && marks.part.again === true
                     && JSON.stringify(dropped.slice(saidThen[0])) === "[false]",
-                JSON.stringify([leftAlone, onceMore, link.asked - leftBefore, marks.part,
+                JSON.stringify([leftAlone, leftShort, onceMore, link.asked - leftBefore, marks.part,
                     dropped.slice(saidThen[0])]));
             older(null);
             stale.placed -= 1;
@@ -1128,6 +1181,21 @@ ShellRoot {
                     && pastNotices.awaits("part") === true && link.asked === leftBefore + 3,
                 JSON.stringify([saidFound - foundThen, dropped.length, leftSaid, saidBy,
                     pastNotices.answers.asking, link.asked - leftBefore]));
+            // The ask made a minute on is weighed as the one before it: unanswered past
+            // its bound too it's left, and says so itself, once, the saying kept on the
+            // ask's own mark. Kept by its words, the first leaving said was the last,
+            // however many minutes the daemon sat on them, and no case asked: the third
+            // ask was answered as made (a council, 2026-12-09). Its answer, come late,
+            // is its words' own, so it's said as found all the same.
+            const leftsBy = dropped.length;
+            marks.part.at -= bound;
+            const leftOnceMore = [pastNotices.awaits("part"), pastNotices.awaits("part")];
+            expect("the ask made a minute on, unanswered past its bound too, says its own leaving",
+                JSON.stringify(leftOnceMore) === "[false,false]" && link.asked === leftBefore + 3
+                    && JSON.stringify(dropped.slice(leftsBy)) === "[false]"
+                    && leftSaid === saidBy[1],
+                JSON.stringify([leftOnceMore, link.asked - leftBefore, dropped.slice(leftsBy),
+                    leftSaid - saidBy[1]]));
             newest({ keys: [] });
             expect("and the newest ask's answer ends the wait",
                 saidFound === foundThen + 2 && !("part" in pastNotices.answers.asking)
@@ -1160,6 +1228,30 @@ ShellRoot {
                     && leftSaid === saidBy[1] && !("paru" in pastNotices.answers.asking),
                 JSON.stringify([typedOnTo, endedBy, dropped.slice(droppedBy),
                     saidFound - foundThen, leftSaid - saidBy[1], pastNotices.answers.asking]));
+            // The same of an ask made once and never searched again, which stands to be
+            // asked again for as long as it's out: the plain way words are typed over and
+            // their answer never comes, and the one the counting was mended for. Held
+            // only for an ask left, as above, a count that let go of those alone passed
+            // every case (a council, 2026-12-09).
+            const onceFrom = link.asked;
+            pastNotices.awaits("park");
+            const askedOnce = taken();
+            marks.park.at -= bound;
+            const onFromOnce = pastNotices.awaits("parz");
+            const overOnce = taken();
+            pastNotices.search("part");
+            const droppedOnce = dropped.length;
+            overOnce({ keys: [] });
+            const endedOnce = dropped.slice(droppedOnce);
+            askedOnce({ keys: [] });
+            expect("nor does one asked once and past its bound, never searched again",
+                onFromOnce === true && link.asked === onceFrom + 2
+                    && JSON.stringify(endedOnce) === "[true]"
+                    && dropped.length === droppedOnce + 1 && saidFound === foundThen + 2
+                    && leftSaid === saidBy[1] && !("park" in pastNotices.answers.asking),
+                JSON.stringify([onFromOnce, link.asked - onceFrom, endedOnce,
+                    dropped.slice(droppedOnce), saidFound - foundThen, leftSaid - saidBy[1],
+                    pastNotices.answers.asking]));
         }))
             historyPastPage();
     }

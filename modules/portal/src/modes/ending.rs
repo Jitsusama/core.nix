@@ -8,7 +8,9 @@
 //! list has the keys and its line is still what the line says, so
 //! Return never closes a cell under words that ask something else.
 //! `u` has the window bring back the cells last closed from here,
-//! as his editor's `u` takes back one change (finding/bringing.rs).
+//! as his editor's `u` takes back one change (finding/bringing.rs),
+//! and `.` has it ask again as the last close asked, as his editor's
+//! `.` does its last change again.
 
 use std::time::Instant;
 
@@ -205,5 +207,25 @@ mod tests {
         pressed(&mut modes, &[letter('V')]);
         assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo(1)]);
         assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(1)]);
+    }
+
+    #[test]
+    fn a_dot_has_the_window_ask_again_as_the_last_close_asked_and_is_no_key_over_a_selection() {
+        let mut modes = over_the_list();
+        assert_eq!(pressed(&mut modes, &[letter('.')]), [Does::Again(None)]);
+        // A count before it takes the place of the rows the last
+        // close took, as one before his editor's does, and is spent.
+        let counted = [letter('4'), letter('.')];
+        assert_eq!(pressed(&mut modes, &counted), [Does::Again(Some(4))]);
+        assert_eq!(pressed(&mut modes, &[letter('.')]), [Does::Again(None)]);
+        // Over an ask it keeps the cells asked about, and asks its own.
+        modes.asks_to_end(&ASKS);
+        assert_eq!(pressed(&mut modes, &[letter('.')]), [Does::Again(None)]);
+        assert!(!modes.asks_an_end(), "a dot left the ask standing");
+        // Over rows selected it is no key, and they stay selected.
+        pressed(&mut modes, &[letter('V')]);
+        assert_eq!(pressed(&mut modes, &[letter('.')]), []);
+        assert_eq!(noted(&modes), [". not here", "i types", ":q closes"]);
+        assert!(modes.selects_rows(), "a dot ended the selection");
     }
 }

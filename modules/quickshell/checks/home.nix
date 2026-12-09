@@ -147,11 +147,13 @@
     # to what needs him now.
     before = "cp ${../pieces/ForYou.qml} pieces/ForYou.qml";
     # The notices' stand-in refuses three searches, answers one, and refuses
-    # one more before a hello and an answer: the journal says each refusing
-    # once, by the daemon's code and how many letters its words held, each
-    # hello as having the daemon asked again, each ending once, by the
-    # answer that ended it and how long the refusing stood, and each ask
-    # made again past its bound once, as it's made
+    # one more before a hello and an answer, then a hello, a refusal and an
+    # answer: the journal says each refusing once, by the daemon's code and
+    # how many letters its words held, and once more where it refuses after
+    # a hello, each hello as having the daemon asked again, each ending
+    # once, by the answer that ended it and how long the refusing stood,
+    # each ask made again past its bound once, as it's made, and each ask
+    # left once, by how long ago it was made
     # (modules/quickshell/tests/refusing-notices-heard.sh).
     after = "${pkgs.runtimeShell} ${../tests/refusing-notices-heard.sh} said.log";
   };

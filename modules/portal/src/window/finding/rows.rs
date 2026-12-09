@@ -5,7 +5,10 @@
 //! or as many rows as the count before it. What's copied goes to his
 //! clipboard through the window's terminal, each row as it reads with
 //! its end, and stays lit a moment as his editor lights what it
-//! yanked. Nothing of the list or of what it lists is changed.
+//! yanked. `g v` selects again the rows last selected, from the row
+//! that selection began on to the one it ended on, as his editor's
+//! selects its last area again. Nothing of the list or of what it
+//! lists is changed.
 
 use std::io::{self, Write};
 
@@ -21,6 +24,29 @@ impl<Out: Write> Window<Out> {
     /// Begins a selection of rows at the finder's choice.
     pub(in crate::window) fn picks(&mut self) {
         self.finding.picked = Some(self.finding.choice.clone());
+    }
+
+    /// Selects again the rows last selected in this finder: from the
+    /// row that selection began on, the choice going to the row it
+    /// ended on, each found by its row and not by where it stood, as
+    /// the choice is. A row the list holds no more is found as a
+    /// choice whose row has gone is: the end here, the beginning as
+    /// the rows are next kept. With none selected yet the line says
+    /// so and no row is selected.
+    pub(in crate::window) fn picks_again(&mut self) {
+        let Some((from, mut to)) = self.finding.repicks.clone() else {
+            self.modes.selects_no_rows();
+            self.modes.note = Some(vec!["no rows selected here yet".to_owned()]);
+            return;
+        };
+        to.settle(&self.finding.found);
+        let at = self.finding.choice.at();
+        self.finding.picked = Some(from);
+        let on = i64::try_from(to.at()).unwrap_or(i64::MAX);
+        let by = on - i64::try_from(at).unwrap_or(i64::MAX);
+        if by != 0 {
+            self.choose(Step::By(i32::try_from(by).unwrap_or(0)));
+        }
     }
 
     /// The first and the last of the rows a key over the list takes:
@@ -102,14 +128,17 @@ impl<Out: Write> Window<Out> {
     /// Keeps the rows lit the same as what the modes say stands,
     /// asked after anything the window hears: a selection the modes
     /// ended is forgotten, one that stands follows the row it began
-    /// on wherever the node's changes moved it, and what a copy left
-    /// lit is put out once it has had its moment.
+    /// on wherever the node's changes moved it and is kept, with the
+    /// row it has come to, as the last for `g v` to select again,
+    /// and what a copy left lit is put out once it has had its
+    /// moment.
     pub(in crate::window) fn rows_kept(&mut self) {
         if !self.modes.selects_rows() {
             self.finding.picked = None;
         }
         if let Some(from) = &mut self.finding.picked {
             from.settle(&self.finding.found);
+            self.finding.repicks = Some((from.clone(), self.finding.choice.clone()));
         }
         if !self.modes.flashes() {
             self.finding.copied = None;

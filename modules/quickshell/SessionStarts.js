@@ -80,6 +80,56 @@ function backFor(one, otherwise) {
     return one?.windowless === true ? { window: false, home: true, asked: true } : otherwise;
 }
 
+// What becomes of a hand-over's word to open no window (`back.asked`) as
+// the walk takes its session up, `found` being how it's found here
+// (Places.foundHere's `as`) and `holds` whether a realm holds starts here:
+// "kept" where it's begun held with none; "parked" where it's parked here
+// and woken as it is, its window with it; "realm" where no realm holds
+// it, so it opens as any other does; and "" with no word given. It's
+// read for one the walk goes on to wake or to begin, never for one it
+// leaves alone. The middle two were left unsaid, a window opening behind
+// a hand-over that was answered "taken" with nothing in the journal to
+// say why (a council, 2026-12-09).
+function wordBecomes(back, found, holds) {
+    if (back?.asked !== true) {
+        return "";
+    }
+    if (found === "parked") {
+        return "parked";
+    }
+    return holds ? "kept" : "realm";
+}
+
+// What a list joining a walk leaves behind: those of `more`, its entries,
+// that `joined`, the walk's queue with the list joined (Reopening.js's
+// queuedOnce), took none of, the walk having queued or begun each already,
+// and that asked of their window what the walk won't do. Each is given as
+// its id and why: "held", the queue's own entry opens no window and this
+// one asked for one; "windowed", the queue's opens one and this was to
+// open none; "begun", the walk began it already and this was handed over
+// to open none. Unsaid, a hand-over answered "taken" opened a window it
+// asked not to, or none where one was asked, with nothing in the journal
+// (the same council). The table is keyed by ids from outside, so it has
+// no prototype.
+function leftByWalk(queue, more, joined) {
+    const held = Object.create(null);
+    for (const entry of queue) {
+        held[entry.one.id] = entry.back?.window === false;
+    }
+    const left = [];
+    for (const entry of more.filter(one => !joined.includes(one))) {
+        const id = entry.one.id;
+        if (!(id in held)) {
+            if (entry.back?.asked === true) {
+                left.push({ id, why: "begun" });
+            }
+        } else if (held[id] !== (entry.back?.window === false)) {
+            left.push({ id, why: held[id] ? "held" : "windowed" });
+        }
+    }
+    return left;
+}
+
 // What starts the session `id` again with `pi`, the word above: where
 // it left off, or under its own id where it was never saved (`fresh`),
 // on `model` where its record says one.
