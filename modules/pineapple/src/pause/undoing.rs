@@ -383,7 +383,11 @@ fn steps(
         paused["timers"] = json!(timers_left);
         paused["starts"] = json!(starts_left);
         paused["machines"] = json!(machines_left);
-        paused["retry_at"] = json!(at + RETRY_MS);
+        // A minute from when the last machine was sent its resume, which
+        // the resume's own moment may come before: one typed while its
+        // stop still asked machines waits for that to end. Sent again
+        // then, it is a turn past its stop's sending on each.
+        paused["retry_at"] = json!(reach::sent_at(runs, at) + RETRY_MS);
     }
     took
 }

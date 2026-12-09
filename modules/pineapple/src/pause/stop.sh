@@ -131,8 +131,8 @@ sweep() {
 # the second look, its resume leaves the stop refusing no start and
 # keeping none. The record the stop wrote is written over by a
 # resume that writes its own after it, then or when it is sent
-# again; one whose own came first, or that found none, is the second
-# thing left open below.
+# again; where its own came first, or it found none, the stop's is
+# the record put back standing, said below.
 #
 # A mark is told by when its run was sent and by nothing of the shell
 # that left it, since a run fenced into process numbers of its own
