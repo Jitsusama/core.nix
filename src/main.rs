@@ -645,8 +645,8 @@ enum Action {
     /// session elsewhere, keeping the tree where that handover
     /// is gone; one cleared and made again before the end was
     /// noted shows no such carry, so that reading is no proof.
-    /// What removes a
-    /// tree holds each session's `by` to those two itself. One
+    /// What removes a tree said `free` holds each session's
+    /// `by` to those two itself. One
     /// end by the two is still wrong: a session that left more
     /// than an hour after its carry was ordered, whose hold
     /// outlived it, unheard of here since; only `--grace`

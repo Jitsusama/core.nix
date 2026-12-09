@@ -18466,10 +18466,14 @@ account's to write, so a socket only told could say every session ended.
 The socket named is its caller's word all the same, as a claim's `path`
 is its writer's: what removes a tree names the node's own socket itself,
 holds the tree's path from the harness that cut it, follows that path's
-links before it compares it, and reads its claim again as it does. It
-holds each session's `by` in this answer to exactly those two itself
-and never rests on `is` alone, since a `mycelium` older than this rule
-takes `own` alone and says `free` of it. A
+links before it compares it, and reads its claim again as it does. Of
+a tree said `free` it holds each session's `by` in this answer to
+exactly those two itself and never rests on `is` alone, since a
+`mycelium` older than this rule takes `own` alone and says `free` of
+it. Of one said `lesser` no `by` vouches, and a claim may be so by
+another claim's end, which its line doesn't name: what removes it weighs
+the sessions of every claim of that tree, of one it is within and of one
+within it, whatever this says of that claim. A
 folder it can't list and one holding more than 65,536 claims fail and
 print nothing, and so, where any claim that reads whole names a session,
 do a node that isn't there, one that refuses and one that takes any ask
@@ -18477,8 +18481,8 @@ or answers it late; the connecting itself is bounded by nothing here.
 Where none does, no node is asked and every tree is kept. A session that
 ended before its node's record of ends began is `unknown` for good, so
 its tree is never said free here and is the harness's to judge by what
-else it knows. An end by `own` alone is kept for the one end its node
-couldn't tell from a true one: where sessions ran as that node's own
+else it knows. An end by `own` alone frees no tree for the one end its
+node couldn't tell from a true one: where sessions ran as that node's own
 account, a session carried away whose hold there ended more than an hour
 after its carry was ordered, once no other machine said anything of it,
 was noted ended by `own`, and is told as it was noted for as long as it

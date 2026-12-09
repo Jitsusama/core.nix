@@ -1,8 +1,8 @@
 //! Which trees cut for sessions are still claimed: each claim a
 //! harness keeps of a tree, read from a folder, with how each
 //! session it names stands as the node asked says by its id
-//! ([`crate::wire::Stands`]). It says of each that its tree is kept
-//! or may go and why, and counts them. It removes nothing: what
+//! ([`crate::wire::Stands`]). It says of each that its tree is kept,
+//! may go or is neither and why, and counts them. It removes nothing: what
 //! removes a tree is the harness's own sweep, which holds the
 //! tree's record, its locks and its quest, and reads this as one
 //! more witness.
@@ -117,7 +117,8 @@ pub struct Claim {
     pub sessions: Option<Vec<String>>,
 }
 
-/// Why a tree is kept or may go, the first of these that holds.
+/// Why a tree is kept, may go or is neither, the first of these
+/// that holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Why {
@@ -133,11 +134,12 @@ pub enum Why {
     Carried,
     /// The node doesn't know that a session that claims it ended.
     Unknown,
-    /// A session that claims it ended by the rules taken here, less
-    /// than the grace ago.
+    /// A session that claims it ended by the rules taken here, or
+    /// by fewer of them in their order, less than the grace ago.
     Grace,
     /// The end of a session that claims it says no rule, or is by
-    /// the rules taken here and says no time that reads.
+    /// the rules taken here or fewer of them in their order and
+    /// says no time that reads.
     Unjudged,
     /// A session that claims it ended by a seat's rules.
     Seat,
@@ -166,9 +168,10 @@ pub enum Is {
     /// Something still claims it, or nothing can say.
     Kept,
     /// Nothing this node knows claims it, and the end of a session
-    /// that claimed it was noted by lesser rules than are taken
-    /// here ([`Why::Lesser`]): it may go only by what else whoever
-    /// removes it reads, never by this alone.
+    /// that claimed it, a tree it is within or one within it was
+    /// noted by lesser rules than are taken here ([`Why::Lesser`]):
+    /// it may go only by what else whoever removes it reads, never
+    /// by this alone.
     Lesser,
     /// Nothing claims it any more.
     Free,
@@ -181,7 +184,7 @@ pub struct Judged {
     pub claim: String,
     /// The tree it claims, where it reads that far and names one.
     pub tree: Option<String>,
-    /// Whether that tree is kept or may go.
+    /// Whether that tree is kept, may go or is neither.
     pub is: Is,
     /// Why.
     pub why: Why,
@@ -389,9 +392,11 @@ fn judged(
 /// kept where another claim, kept in its own right, names that
 /// tree, one it is within or one within it, as their paths are
 /// written, and where any claim names no tree that reads, since
-/// that one may claim any. So is an end by lesser rules one
-/// claim's for all: a tree said free by its own claim is said so
-/// where another claim, by an end of its own, names it so.
+/// that one may claim any. An end by lesser rules is one claim's
+/// for all too: a tree its own claim says free is said lesser
+/// where another claim, lesser in its own right, names that tree,
+/// one it is within or one within it, whatever a keeper beside
+/// makes of that other claim.
 #[must_use]
 pub fn all(
     claims: &[Claim],
@@ -521,7 +526,7 @@ impl Counts {
     #[must_use]
     pub fn line(&self) -> String {
         format!(
-            "{} claims: {} may go, {} ended by lesser rules, {} kept ({} run, {} parked, \
+            "{} claims: {} may go, {} neither kept nor free, {} kept ({} run, {} parked, \
              {} carried, {} unknown, {} in grace, {} unjudged, {} by a seat's end, {} by \
              rules not taken, {} by another claim, {} unnamed, {} unread)",
             self.claims,

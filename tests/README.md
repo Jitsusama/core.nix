@@ -36,8 +36,9 @@ reader.
 - `claims.rs`: `mycelium claims` reading a folder of the claims a
   harness keeps of the trees it cut and asking the node at the socket
   named how each session they name stands: a tree said free to go only
-  where each ended by rules it takes and past the grace, every other
-  answer and a claim it can't read keeping it, a tree one claim keeps
+  where each ended by rules it takes and past the grace, one ended by
+  fewer of them said neither kept nor free, every other answer and a
+  claim it can't read keeping it, a tree one claim keeps
   kept for every claim of it, one that reads or not, and every tree
   beside a claim that names none, the counts last, more ids than one ask
   takes asked in several, no socket asked that isn't named, a node
