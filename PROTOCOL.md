@@ -19827,14 +19827,17 @@ A `recall` searches what sessions wrote, and only the person's own
 login may ask it: one an agent's process asks is `refused`, as a
 `carry` is, and so is one from a process a session claims or a
 fence marks, as of a cell's tray, since such a process may stand
-in the person's own unit. Where a listing tells a machine's
-processes, as on a Mac, no fence's mark is read, so a process an
-agent left behind, below no pi and claimed by no session, is
-answered there as the person is, as its `carry` is; and a listing
-that told nothing refuses the person's own login too, as of a
-`carry`, the refusal saying so and that asking again mends it
-where the listing that failed is the one read for a session's
-claim. `sessions` names 1 to 64 of them, each once, as
+in the person's own unit. The asking process must be told from any
+that took its number since it connected, so one whose start the
+node couldn't read as it connected is `refused`; where the node
+reads no start, as on a Mac, the number is taken at its word. Where
+a listing tells a machine's processes, as on a Mac, no fence's mark
+is read, so a process an agent left behind, below no pi and claimed
+by no session, is answered there as the person is, as its `carry`
+is; and a listing that told nothing refuses the person's own login
+too, as of a `carry`, the refusal saying so and that asking again
+mends it where the listing that failed is the one read for a
+session's claim. `sessions` names 1 to 64 of them, each once, as
 `{"id", "all", "any"}`: an `id` of letters, digits, `-` and `_`,
 96 at most, and the words a line found holds
 every one of (`all`) or one of (`any`), 1 to 8 a session together,

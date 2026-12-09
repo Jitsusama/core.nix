@@ -96,6 +96,14 @@ mod network;
 mod nowhere;
 mod once;
 mod recall;
+/// A recall's bounds, as PROTOCOL.md says them in numbers laid by
+/// hand, for a test outside the crate to hold the document to.
+pub mod recall_bounds {
+    pub use super::recall::{
+        ID_LONGEST, LINE_LONGEST, LINES_MOST, SESSIONS_MOST, TEXT_MOST, WAITS_LONGEST,
+        WAITS_UNSAID, WORD_LONGEST, WORDS_MOST,
+    };
+}
 mod rested;
 mod rests;
 mod stood;
@@ -14169,12 +14177,15 @@ impl<S: Store> Shared<S> {
     /// the person's own unit below no pi, and would else be
     /// answered what other sessions wrote (our council's finding of
     /// 9 December 2026). Both read the asker by its number as it is
-    /// when it asks, so neither tells it from a process that took
-    /// the number since it connected; and where a listing tells a
-    /// machine's processes, as on a Mac, no fence's mark is read,
-    /// so a process an agent left behind, below no pi and claimed
-    /// by no session, is answered as the person there, as its
-    /// carry is. A listing that told nothing refuses the person's
+    /// when it asks, so once both have judged it the node reads
+    /// again when it began, and refuses one it can't tell from a
+    /// process that took the number since it connected
+    /// ([`worker::still_the_asker`]); where the node reads no start,
+    /// as on a Mac, the number is taken at its word. And where a
+    /// listing tells a machine's processes, as on a Mac, no
+    /// fence's mark is read, so a process an agent left behind,
+    /// below no pi and claimed by no session, is answered as the
+    /// person there, as its carry is. A listing that told nothing refuses the person's
     /// own login too: the first judgement in the words a carry's
     /// refusal has, which name no listing, and the second, where
     /// its listing is the one that failed, saying so and that
@@ -14203,6 +14214,11 @@ impl<S: Store> Shared<S> {
                 since_unlisted(unlisted.as_ref())
             ));
         }
+        let (pid, began, processes) = (self.client, self.client_started, self.processes.clone());
+        let pid = pid.ok_or("who asks couldn't be told: the kernel named no process")?;
+        tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
+            .await
+            .map_err(|error| format!("who asks couldn't be told: {error}"))??;
         let ask = recall::Ask::read(asked)?;
         let elsewhere = recall::elsewhere(self.lock().state.each_session(), &self.machine);
         Ok(recall::answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await)
