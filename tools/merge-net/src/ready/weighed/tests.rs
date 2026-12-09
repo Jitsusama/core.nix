@@ -61,7 +61,7 @@ fn reached(repo: &Path, head: &str, at: &str, from: &str) -> Result<Vec<String>,
     let top = reached_since(repo, head, at, from);
     let below = reached_since(&repo.join("b"), head, at, from);
     assert_eq!(top, below, "asked below the top, main moved otherwise");
-    top
+    top.map(|reached| reached.files)
 }
 
 #[test]
@@ -238,14 +238,26 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
     );
 }
 
-/// What a weighing kept by `a-program` at 200000 is asked of by
-/// `program` at `now`, main having since moved `reached`: why it
-/// doesn't speak, and whether git was asked.
+/// [`asked_as`], what main moved being tied to what the change is
+/// built from.
 fn asked_of(
+    who: (Option<&str>, u64),
+    now: u64,
+    reached: Result<&[&str], &str>,
+) -> (Result<Option<String>, String>, bool) {
+    asked_as(who, now, reached, true)
+}
+
+/// What a weighing kept by `a-program` at 200000 is asked of by
+/// `program` at `now`, main having since moved `reached`, `tied` to
+/// what the change is built from or not: whether it speaks, and
+/// whether git was asked.
+fn asked_as(
     (program, means): (Option<&str>, u64),
     now: u64,
     reached: Result<&[&str], &str>,
-) -> (Option<String>, bool) {
+    tied: bool,
+) -> (Result<Option<String>, String>, bool) {
     let kept = Weighing {
         main: "a1".into(),
         built: files(&["one"]),
@@ -260,7 +272,11 @@ fn asked_of(
             "git was asked of another main than the kept one"
         );
         asked.replace(true);
-        reached.map(files).map_err(str::to_owned)
+        let reached = reached.map(|moved| Reached {
+            files: files(moved),
+            tied,
+        });
+        reached.map_err(str::to_owned)
     };
     let asks = Asks {
         program,
@@ -268,7 +284,105 @@ fn asked_of(
         reached: &reached,
         say: &|_| {},
     };
-    (silent(&kept, &asks), asked.into_inner())
+    (speaks(&kept, &asks), asked.into_inner())
+}
+
+// 9 December: an ask weighed its checks twice, 812 seconds in all, as
+// another writer's merge to files it moved landed while it weighed.
+#[test]
+fn a_weighing_just_kept_stands_through_a_landing_tied_to_no_build() {
+    let ours = (Some("a-program"), MEANS);
+    let came = [
+        asked_as(ours, 200_000, Ok(&["m"]), false),
+        asked_as(
+            ours,
+            200_000 + FRESH_FOR,
+            Ok(&["m", "n\no", "p", "q", "r"]),
+            false,
+        ),
+        // A clock set back since.
+        asked_as(ours, 200_000 - FRESH_FOR, Ok(&["m"]), false),
+        asked_as(ours, 200_001 + FRESH_FOR, Ok(&["m"]), false),
+        asked_as(ours, 199_999 - FRESH_FOR, Ok(&["m"]), false),
+        // In a crate, a lock or the flake's own file.
+        asked_as(ours, 200_000, Ok(&["m"]), true),
+        asked_as(ours, 200_000, Ok(&[]), false),
+        asked_as(ours, 200_000, Err("git's words"), false),
+        asked_as((Some("a-program"), 1), 200_000, Ok(&["m"]), false),
+    ];
+    let through = |moved: &str| Ok(Some(moved.to_owned()));
+    let stale = || Err("main has since moved m".to_owned());
+    assert_eq!(
+        came,
+        [
+            (through("m"), true),
+            (through("m, n o, p and 2 more"), true),
+            (through("m"), true),
+            (stale(), true),
+            (stale(), true),
+            (stale(), true),
+            (Ok(None), true),
+            (
+                Err("git didn't say what main has moved since: git's words".to_owned()),
+                true
+            ),
+            (
+                Err("the merge-net that kept it meant otherwise by one".to_owned()),
+                false
+            ),
+        ],
+        "a weighing kept within ten minutes didn't stand through what main moved that is \
+         tied to no build, naming it; or one stood past the ten minutes, through a move \
+         in a crate, a lock or the flake's file, where git didn't say, or meaning \
+         otherwise than this program does"
+    );
+}
+
+#[test]
+fn what_main_moved_is_tied_to_a_changes_build_in_a_crate_a_lock_or_the_flake() {
+    let (repo, main, head) = reaching("tied");
+    let moves: [(&[&str], bool); 8] = [
+        (&["docs/both.md"], false),
+        // What judges the list file the change added.
+        (&["modules/quarantine-list/src/lib.rs"], false),
+        (&["a/src/lib.rs"], true),
+        (&["b/src/lib.rs"], true),
+        (&["flake.lock"], true),
+        (&["flake.nix"], true),
+        (&["c/Cargo.LOCK"], true),
+        (&["docs/both.md", "b/src/lib.rs"], true),
+    ];
+    let asked = |at: &str| {
+        let reached = reached_since(&repo, &head, at, &main);
+        reached.map(|reached| (reached.files.is_empty(), reached.tied))
+    };
+    let mut came = Vec::new();
+    for (moved, _) in moves {
+        git_in(&repo, &["checkout", "-q", "--detach", &main]);
+        let mut at = main.clone();
+        for file in moved {
+            at = put(&repo, file, "main's since\n");
+        }
+        came.push(asked(&at));
+    }
+    // A file of the change's own, in a crate, names the path main
+    // takes away, which no crate beside its own holds.
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    git_in(&repo, &["rm", "-q", "c/old.rs"]);
+    git_in(&repo, &["commit", "-qm", "c/old.rs goes"]);
+    let gone = asked(&git_in(&repo, &["rev-parse", "HEAD"]));
+    fs::remove_dir_all(&repo).unwrap();
+    let tied: Vec<_> = moves.iter().map(|(_, tied)| Ok((false, *tied))).collect();
+    assert_eq!(
+        came, tied,
+        "what main moved that reaches the change isn't said as tied to its build where \
+         it is in a crate, a lock or the flake's own file, and only there"
+    );
+    assert_eq!(
+        gone,
+        Ok((false, true)),
+        "a crate's file of the change's own, naming a path main took away, isn't tied"
+    );
 }
 
 #[test]
@@ -292,19 +406,19 @@ fn a_kept_weighing_speaks_to_any_program_within_a_day_where_main_reached_nothing
         asked_of(ours, 200_000, Ok(&["m"])),
         asked_of(ours, 200_000, Ok(&["m", "n\no", "p", "q", "r"])),
     ];
-    let why = |why: &str| Some(why.to_owned());
+    let why = |why: &str| Err(why.to_owned());
     let others = "the merge-net that kept it meant otherwise by one";
     let aged = "it was kept more than a day ago, or is dated a day ahead";
     assert_eq!(
         came,
         [
-            (None, true),
-            (None, true),
-            (None, true),
+            (Ok(None), true),
+            (Ok(None), true),
+            (Ok(None), true),
             (why(aged), false),
             (why(aged), false),
-            (None, true),
-            (None, true),
+            (Ok(None), true),
+            (Ok(None), true),
             (why(others), false),
             (why(others), false),
             (
@@ -435,6 +549,17 @@ fn weighed(
     program: Option<&str>,
     asks: &[(bool, &[&str], &[&str])],
 ) -> (Vec<(Vec<String>, String)>, Vec<String>) {
+    weighed_as(root, program, asks, true)
+}
+
+/// [`weighed`], what main moved being `tied` to what the change is
+/// built from or not. Each ask is made as its build is kept.
+fn weighed_as(
+    root: &Path,
+    program: Option<&str>,
+    asks: &[(bool, &[&str], &[&str])],
+    tied: bool,
+) -> (Vec<(Vec<String>, String)>, Vec<String>) {
     let (given, said) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
     for (passes, reached, named) in asks {
         let named = files(named);
@@ -449,7 +574,12 @@ fn weighed(
         let asks = Asks {
             program,
             now: 1000,
-            reached: &|_| Ok(files(reached)),
+            reached: &|_| {
+                Ok(Reached {
+                    files: files(reached),
+                    tied,
+                })
+            },
             say: &|line| said.borrow_mut().push(line.to_owned()),
         };
         let _ = merges_by(root, "0123abcd", (&named, "yes"), &asks, &weigh);
@@ -534,6 +664,43 @@ fn a_program_git_doesnt_name_keeps_no_weighing() {
     assert!(
         !root.exists() && given == [whole.clone(), whole],
         "a program git doesn't name kept a weighing with no keeper to name"
+    );
+}
+
+#[test]
+fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_was() {
+    let root = scratch("fresh");
+    let (both, three) = (&["one", "two"][..], &["one", "two", "three"][..]);
+    let asks: [(bool, &[&str], &[&str]); 2] = [(true, &[], both), (true, &["m", "n"], three)];
+    let (given, said) = weighed_as(&root, Some("a-program"), &asks, false);
+    let after = kept(&root, "0123abcd").map(|kept| (kept.main, kept.built, kept.at));
+    fs::remove_dir_all(&root).unwrap();
+    let left = "yes; they were built where it landed on a1 no more than 10 minutes ago, but \
+                for 1 it didn't build, and what main has moved since, m, n, is left to \
+                main's own run after the merge";
+    assert_eq!(
+        given,
+        [
+            (files(both), "yes".to_owned()),
+            (files(&["three"]), left.to_owned())
+        ],
+        "a weighing just kept wasn't heard through what main moved, but for the check \
+         it didn't build; or the yes doesn't say what is left to main's own run"
+    );
+    assert_eq!(
+        said,
+        [
+            "the checks that pass named were built at what 0123abcd landed on a1 as no more \
+          than 10 minutes ago; origin's main has since moved m, n, none of it in a crate, \
+          a lock or the flake's own file, so they aren't built again, but for 1 it didn't \
+          build, and main's own run after the merge reads what the two make together"
+        ],
+        "a weighing heard through a landing isn't said with what main moved"
+    );
+    assert_eq!(
+        after,
+        Some(("a1".to_owned(), files(both), 1000)),
+        "a weighing heard through a landing was kept anew, as if made at the later main"
     );
 }
 

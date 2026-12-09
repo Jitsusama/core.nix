@@ -68,6 +68,20 @@
 //! Whether a VM test's pass carries to the merge is still asked at
 //! each main (`carried.rs`): what builds a machine is wider than a
 //! crate's reads.
+//!
+//! On 9 December the desktop's writer said what recurs for it: main
+//! moving while a head is weighed. One ask ran 812 seconds, weighing
+//! its checks twice, since another writer's merge to three of the QML
+//! files it moved landed while the first weighing ran. The second
+//! weighing is a wait behind that merge, a queue again. The two
+//! changes merge with no conflict, each passed, the checks that judge
+//! the whole tree are built at what they make together, and main's
+//! own run after the merge reads the rest. So for ten minutes after
+//! it is kept (`FRESH_FOR`) a weighing stands through such a landing
+//! too, where nothing main moved is in a crate, a lock or the flake's
+//! own file. Those are weighed again whatever its age: a crate that
+//! doesn't build with the change doesn't build at all, and one of
+//! them is the program every ask is handed to.
 
 use std::cell::RefCell;
 use std::fs;
@@ -105,6 +119,24 @@ thread_local! {
 /// more, so only the number silences them.
 const MEANS: u64 = 2;
 
+/// How long after it is kept a weighing stands through what main
+/// moves that reaches the change, in seconds: ten minutes, the time
+/// to make a merge once the yes is said. What it gives a writer: its
+/// change isn't weighed a second time behind another writer's merge
+/// that landed while the first weighing ran. What it costs: a break
+/// the two make together is met by main's own run after the merge,
+/// and whoever landed second mends it.
+const FRESH_FOR: u64 = 10 * 60;
+
+/// What main moved that reaches a change: the `files`, and whether
+/// any is `tied` to what the change is built from, being in a crate,
+/// a lock or the flake's own file.
+#[derive(Debug, PartialEq)]
+struct Reached {
+    files: Vec<String>,
+    tied: bool,
+}
+
 /// A weighing that passed: the checks `built` passed at what its head
 /// lands on `main` as, built by `program` at `at` seconds since the
 /// epoch, and `means` what its keeper meant by one.
@@ -123,7 +155,7 @@ struct Weighing {
 struct Asks<'a> {
     program: Option<&'a str>,
     now: u64,
-    reached: &'a dyn Fn(&str) -> Result<Vec<String>, String>,
+    reached: &'a dyn Fn(&str) -> Result<Reached, String>,
     say: &'a dyn Fn(&str),
 }
 
@@ -196,13 +228,14 @@ fn forget_old(folder: &Path, now: u64) {
 /// The files main moved from `from` to `main`, in the repository
 /// `repo` is in, that reach `commit`'s change as a pass made at `from`
 /// is judged by, each once; with them each lock and the flake's own
-/// file. An error where git doesn't
+/// file, and whether any of them is in a crate or is one of those. An
+/// error where git doesn't
 /// say, as of a `from` that `main` doesn't come after, or of crates
 /// it couldn't read.
 ///
 /// Files are named from the repository's top wherever `repo` is in
 /// it: git is handed no path.
-fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Vec<String>, String> {
+fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Reached, String> {
     crate::git_at(repo, &["merge-base", "--is-ancestor", from, main])
         .map_err(|_| format!("{} doesn't come after {}", short(main), short(from)))?;
     let branched = crate::git_at(repo, &["merge-base", main, commit])?;
@@ -247,45 +280,62 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Ve
         let kind = Path::new(file).extension();
         file.as_str() == "flake.nix" || kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"))
     });
-    let more = own.beside_in_either(&mains, &files, &since).into_iter();
-    for file in more.chain(judged).chain(unheld.cloned()) {
+    let unheld: Vec<String> = unheld.cloned().collect();
+    let more = own.beside_in_either(&mains, &files, &since);
+    // A file is beside itself where a crate holds it: one of the
+    // change's own in a crate that names a path main took away
+    // elsewhere is reached, and no move of main's beside it says so.
+    let own_in_a_crate = !own.beside_in_either(&mains, &reached, &reached).is_empty();
+    let tied = own_in_a_crate || !more.is_empty() || !unheld.is_empty();
+    for file in more.into_iter().chain(judged).chain(unheld) {
         if !reached.contains(&file) {
             reached.push(file);
         }
     }
-    Ok(reached)
+    Ok(Reached {
+        files: reached,
+        tied,
+    })
 }
 
-/// Why `kept` doesn't speak for its head as `asks` finds things, or
-/// nothing where it does: it means what this program means by one,
-/// whichever merge-net kept it, it was kept within [`KEPT_FOR`], and
-/// main has since moved nothing that reaches the change.
-fn silent(kept: &Weighing, asks: &Asks) -> Option<String> {
+/// Whether `kept` speaks for its head as `asks` finds things, or why
+/// it doesn't. It speaks where it means what this program means by
+/// one, whichever merge-net kept it, it was kept within [`KEPT_FOR`],
+/// and main has since moved nothing that reaches the change; and it
+/// speaks, naming what main moved, where it was kept within
+/// [`FRESH_FOR`] and none of that is tied to what the change is
+/// built from.
+fn speaks(kept: &Weighing, asks: &Asks) -> Result<Option<String>, String> {
     if kept.means != MEANS {
-        return Some("the merge-net that kept it meant otherwise by one".to_owned());
+        return Err("the merge-net that kept it meant otherwise by one".to_owned());
     }
     // One dated a day ahead was kept by a clock since set right, and
     // would speak for as long again.
     if asks.now.abs_diff(kept.at) > KEPT_FOR {
-        return Some("it was kept more than a day ago, or is dated a day ahead".to_owned());
+        return Err("it was kept more than a day ago, or is dated a day ahead".to_owned());
     }
-    match (asks.reached)(&kept.main) {
-        Err(why) => Some(format!(
+    let reached = (asks.reached)(&kept.main).map_err(|why| {
+        format!(
             "git didn't say what main has moved since: {}",
             super::plainly(&why)
-        )),
-        Ok(reached) if reached.is_empty() => None,
-        Ok(reached) => {
-            let named: Vec<&str> = reached.iter().take(NAMED).map(String::as_str).collect();
-            let more = match reached.len().saturating_sub(NAMED) {
-                0 => String::new(),
-                more => format!(" and {more} more"),
-            };
-            // A path is the tree's own text.
-            let named = super::plainly(&named.join(", "));
-            Some(format!("main has since moved {named}{more}"))
-        }
+        )
+    })?;
+    if reached.files.is_empty() {
+        return Ok(None);
     }
+    let named = reached.files.iter().take(NAMED).map(String::as_str);
+    let named: Vec<&str> = named.collect();
+    let more = match reached.files.len().saturating_sub(NAMED) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    // A path is the tree's own text.
+    let moved = format!("{}{more}", super::plainly(&named.join(", ")));
+    // One dated ahead by a clock since set back stands as long again.
+    if !reached.tied && asks.now.abs_diff(kept.at) <= FRESH_FOR {
+        return Ok(Some(moved));
+    }
+    Err(format!("main has since moved {moved}"))
 }
 
 /// Whether the head `here` says may merge, `stands` saying where it
@@ -330,27 +380,49 @@ fn merges_by(
     let (named, said) = built;
     if let Some(kept) = kept(root, commit) {
         let (head, at) = (short(commit), short(&kept.main));
-        let Some(why) = silent(&kept, asks) else {
-            let unbuilt = |check: &&String| !kept.built.contains(check);
-            let rest: Vec<String> = named.iter().filter(unbuilt).cloned().collect();
-            let but = match rest.len() {
-                0 => String::new(),
-                rest => format!(", but for {rest} it didn't build"),
-            };
-            (asks.say)(&format!(
-                "the checks that pass named were built at what {head} landed on {at} as, and \
-                 origin's main has since moved nothing that reaches the change, so they \
-                 aren't built again{but}"
-            ));
-            let said = format!(
-                "{said}; they were built where it landed on {at}{but}, and main has moved \
-                 nothing that reaches the change since"
-            );
-            return weigh(&rest, &said);
-        };
-        (asks.say)(&format!(
-            "the checks built at what {head} landed on {at} as are built again: {why}"
-        ));
+        match speaks(&kept, asks) {
+            Ok(moved) => {
+                let unbuilt = |check: &&String| !kept.built.contains(check);
+                let rest: Vec<String> = named.iter().filter(unbuilt).cloned().collect();
+                let but = match rest.len() {
+                    0 => String::new(),
+                    rest => format!(", but for {rest} it didn't build"),
+                };
+                let minutes = FRESH_FOR / 60;
+                let (line, said) = match moved {
+                    None => (
+                        format!(
+                            "the checks that pass named were built at what {head} landed on \
+                             {at} as, and origin's main has since moved nothing that reaches \
+                             the change, so they aren't built again{but}"
+                        ),
+                        format!(
+                            "{said}; they were built where it landed on {at}{but}, and main \
+                             has moved nothing that reaches the change since"
+                        ),
+                    ),
+                    Some(moved) => (
+                        format!(
+                            "the checks that pass named were built at what {head} landed on \
+                             {at} as no more than {minutes} minutes ago; origin's main has \
+                             since moved {moved}, none of it in a crate, a lock or the \
+                             flake's own file, so they aren't built again{but}, and main's \
+                             own run after the merge reads what the two make together"
+                        ),
+                        format!(
+                            "{said}; they were built where it landed on {at} no more than \
+                             {minutes} minutes ago{but}, and what main has moved since, \
+                             {moved}, is left to main's own run after the merge"
+                        ),
+                    ),
+                };
+                (asks.say)(&line);
+                return weigh(&rest, &said);
+            }
+            Err(why) => (asks.say)(&format!(
+                "the checks built at what {head} landed on {at} as are built again: {why}"
+            )),
+        }
     }
     // A program git doesn't name keeps nothing: a weighing names its
     // keeper, so one that kept wrongly can be told from the rest.

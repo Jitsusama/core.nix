@@ -107,6 +107,12 @@ only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`).
 
+For ten minutes after it is kept, a weighing stands through a landing
+that does reach the change, where nothing main moved is in a crate, a
+lock or the flake's own file: another writer's merge that landed while
+it ran sends no writer to weigh again behind it, and main's own run
+after the merge reads what the two make together.
+
 A head whose pass went stale takes
 main in and is gated again
 instead. It is told why as it is turned from the merge, but for two
