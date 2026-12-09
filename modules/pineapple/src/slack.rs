@@ -179,6 +179,16 @@ mod tests {
             None,
             "nor are digits too many to count as microseconds"
         );
+        assert_eq!(
+            micros("340282366920938463463374607431768.211455"),
+            Some(u128::MAX),
+            "the last instant that can be counted is"
+        );
+        assert_eq!(
+            micros("340282366920938463463374607431768.211456"),
+            None,
+            "and the one after it, whose seconds can be and whose whole can't, isn't"
+        );
     }
 
     #[test]

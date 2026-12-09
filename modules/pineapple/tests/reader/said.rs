@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::live::{records, until_a_line_and_a_round};
+use super::live::{records, until_a_line_and_a_round, whole};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
     journal, reader, resumed, stand_in, stop_in, until, until_decided,
@@ -84,8 +84,16 @@ fn joels_resume_slack_gives_no_link_for_is_named_by_its_key() {
     a_stop(&home, "named", "everything", true, 120);
     let mut reading = reader(&home, &origin);
     until_decided(&home, 1);
-    until("Joel's resume ended nothing", || {
-        !resumed(&home, "named").is_null()
+    // The line is written once the stop's record is resumed and its
+    // folder synced, so it is waited for whole, and not the record.
+    let told = |journal: &str| {
+        let mut lines = whole(journal).lines();
+        lines
+            .find(|line| line.starts_with("<5>a resume, in shadow, of "))
+            .map(str::to_owned)
+    };
+    until("Joel's resume was never told", || {
+        told(&journal(&home)).is_some()
     });
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
@@ -93,9 +101,10 @@ fn joels_resume_slack_gives_no_link_for_is_named_by_its_key() {
     let said = decisions(&home);
     let key = said[0]["key"].as_str().expect("the decision's key");
     let journal = journal(&home);
-    let named = format!("<5>a resume, in shadow, of named: {key}");
     assert!(
-        key.starts_with("slack:C0ONE00001:") && journal.lines().any(|line| line == named),
+        key.starts_with("slack:C0ONE00001:")
+            && told(&journal) == Some(format!("<5>a resume, in shadow, of named: {key}"))
+            && resumed(&home, "named")["by"] == "joel",
         "a resume of Joel's that Slack says no link for is named by the key its \
          decision is written under, and not by nothing: {said:?} {journal}"
     );

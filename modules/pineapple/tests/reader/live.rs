@@ -41,9 +41,17 @@ fn a_reply_slack_doesnt_take_is_told_with_the_message_it_answered() {
     let (origin, _) = answering(refusing);
     let home = home();
     let mut reading = reader_with(&home, &origin, &["--live"]);
-    let told = "<3>Slack didn't take a reply: ";
+    // Each line whole: the round has a second reply refused just after
+    // the first, and the reader may be killed within that line.
+    let refusals = |journal: &str| -> Vec<String> {
+        let lines = whole(journal).lines();
+        lines
+            .filter_map(|line| line.strip_prefix("<3>Slack didn't take a reply: "))
+            .map(str::to_owned)
+            .collect()
+    };
     until("no reply was refused", || {
-        journal(&home).lines().any(|line| line.starts_with(told))
+        !refusals(&journal(&home)).is_empty()
     });
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
@@ -58,12 +66,8 @@ fn a_reply_slack_doesnt_take_is_told_with_the_message_it_answered() {
         .filter(through)
         .filter_map(|line| line["link"].as_str())
         .collect();
-    let journal = journal(&home);
-    let refused: Vec<&str> = journal
-        .lines()
-        .filter_map(|line| line.strip_prefix(told))
-        .collect();
-    let names_one = |refused: &&str| {
+    let refused = refusals(&journal(&home));
+    let names_one = |refused: &String| {
         let named = |link: &&str| refused.starts_with(&format!("{link}: "));
         links.iter().any(named) && refused.contains("channel_not_found")
     };
@@ -72,10 +76,16 @@ fn a_reply_slack_doesnt_take_is_told_with_the_message_it_answered() {
             && links.iter().all(|link| link.starts_with("https://"))
             && refused.iter().all(names_one),
         "each reply let through that Slack refused is told with the message it \
-         answered, so which thread went unanswered can be told from the journal: \
+         answered, so which reply was refused can be told from the journal: \
          {refused:?} {said:?}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// What of a journal is whole lines: all but what follows its last
+/// line end, which a reader killed as it wrote may have left cut.
+pub(super) fn whole(journal: &str) -> &str {
+    journal.rsplit_once('\n').map_or("", |(whole, _)| whole)
 }
 
 /// Sets a line torn inside a character ahead of what the log at `path`

@@ -535,12 +535,13 @@ fn keep_stop(
     }
 }
 
-/// What the journal names a stop by: where it was said, if a second
-/// ask agreed with its message and Slack says where, else the key it's
-/// kept under. An unagreed stop's link could point anywhere; of what
-/// may be typed its key holds only a conversation's id, letters and
-/// digits, and a stamp, digits and points, a gateway result's stamp
-/// being read no further than them (src/gateway.rs).
+/// What the journal names a message by, a stop, an ask or Joel's own
+/// resume: where it was said, if a second ask agreed with it and Slack
+/// says where, else its key, which a stop is kept under. An unagreed
+/// message's link could point anywhere; of what may be typed its key
+/// holds only a conversation's id, letters and digits, and a stamp,
+/// digits and points, a gateway result's stamp being read no further
+/// than them (src/gateway.rs).
 fn named<'a>(message: &'a Message, key: &'a str, agreed: bool) -> &'a str {
     if agreed && !message.link.is_empty() {
         &message.link
@@ -567,8 +568,8 @@ fn unconfirmed(message: &Message) -> String {
 /// what it reaches, or every stop when it reaches everything. In shadow,
 /// and until Slack resumes are let go live, only the stops written in
 /// shadow. `at` is when it's heard, in milliseconds, and when it was
-/// said, in microseconds.
-fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), link: &str, shadow: bool) {
+/// said, in microseconds; `named` is what the journal names it by.
+fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), named: &str, shadow: bool) {
     let (now, said) = at;
     let shadow = shadow || !SLACK_RESUMES_LIVE;
     for reach in reaches {
@@ -579,8 +580,10 @@ fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), link: &str,
         let ended = resume::as_joel(stops, &scope, now, said, shadow);
         match ended {
             Ok(ids) if ids.is_empty() => {}
-            Ok(ids) if shadow => eprintln!("<5>a resume, in shadow, of {}: {link}", ids.join(", ")),
-            Ok(ids) => eprintln!("<5>Joel resumed {}: {link}", ids.join(", ")),
+            Ok(ids) if shadow => {
+                eprintln!("<5>a resume, in shadow, of {}: {named}", ids.join(", "));
+            }
+            Ok(ids) => eprintln!("<5>Joel resumed {}: {named}", ids.join(", ")),
             Err(error) => eprintln!("<3>couldn't resume what Joel named: {error}"),
         }
     }
