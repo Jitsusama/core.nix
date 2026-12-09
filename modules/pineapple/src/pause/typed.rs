@@ -3,11 +3,13 @@
 //! minute only where nothing holds them still. A stop on everything
 //! that stands after the resume holds every agent, whether Joel said
 //! it here, it was said in Slack or widened, or another machine gave
-//! it. A step the undo couldn't take holds what it names, but for the
-//! one that only couldn't write down what was undone. And a stop that
-//! another machine gave this one leaves refused the starts its script
-//! refused here, which no resume typed here lets go. So the line says
-//! of each no more than is so.
+//! it. One that couldn't be read may stand, and holds every agent
+//! again once it reads so. A stop on less that stands still holds
+//! what it names. A step the undo couldn't take holds what it names,
+//! but for the one that only couldn't write down what was undone. And
+//! a stop that another machine gave this one leaves refused the
+//! starts its script refused here, which no resume typed here lets
+//! go. So the line says of each no more than is so.
 
 use std::fs;
 use std::path::Path;
@@ -25,18 +27,31 @@ pub struct Typed<'a> {
     /// What stops resumed still hold, read where nothing was undone
     /// ([`left`](super::left)).
     pub left: &'a [String],
-    /// Whether the plan to undo by was read. Where it wasn't, no undo
-    /// was taken here, and only the daemon tries what is left, where
-    /// it read a plan of its own.
-    pub planned: bool,
+    /// Why the plan to undo by couldn't be read, where it couldn't.
+    /// No undo was taken here then, and only the daemon tries what is
+    /// left, where it read a plan of its own.
+    pub unplanned: Option<&'a str>,
     /// The stops among those resumed whose script refused agents'
     /// starts here for another machine ([`refused_here`]).
     pub refused: &'a [String],
     /// The stop on everything that stands after it, by id, if one does
     /// ([`stop_on_everything`]).
     pub stands: Option<&'a str>,
+    /// What else stands after it, or may ([`beside`]).
+    pub beside: Beside,
     /// Why the resume itself couldn't be kept, where it couldn't.
     pub unkept: Option<&'a str>,
+}
+
+/// What stands after a resume beside a stop on everything, as
+/// [`beside`] reads it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Beside {
+    /// How many live stops stand that reach less than everything.
+    pub narrower: usize,
+    /// Whether a stop may stand unseen: the stops' folder couldn't be
+    /// listed whole, or a record in it couldn't be read.
+    pub unread: bool,
 }
 
 /// The line, ended. Where a stop on everything stands still, agents
@@ -46,8 +61,14 @@ pub struct Typed<'a> {
 /// undo is tried while it stands, under another's one is, and the
 /// line says neither. An undo taken under one is said to thaw, since
 /// its sessions stay parked. Otherwise what is left is tried again
-/// each minute, by the daemon alone where no plan was read here, and
-/// only the agents nothing was left of are said to carry on. What a
+/// each minute, by the daemon alone where no plan was read here,
+/// which is said with why none was, and only the agents nothing was
+/// left of are said to carry on. That isn't said where a stop may
+/// stand unseen, since one on everything would hold them all: where
+/// the stops couldn't all be read, or an undo's step says its own
+/// stop's record couldn't be read or reads as standing, agents are
+/// said to stay stopped, maybe. Nor is it said of what a stop on
+/// less than everything, standing still, names. What a
 /// stop names came from whoever said it, so each id and each thing
 /// left is made plain, as the machines [`said`] names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
@@ -66,12 +87,15 @@ pub fn line(typed: &Typed) -> String {
     let unkept = typed
         .unkept
         .map_or_else(String::new, |why| format!("; {why}"));
-    let (act, tried) = match (typed.stands, typed.planned) {
-        (Some(_), _) => ("thawing", ""),
-        (None, true) => ("resuming", ", tried again each minute"),
-        (None, false) => (
+    let (act, tried) = match (typed.stands, typed.unplanned) {
+        (Some(_), _) => ("thawing", String::new()),
+        (None, None) => ("resuming", ", tried again each minute".to_owned()),
+        (None, Some(why)) => (
             "resuming",
-            ", left to the daemon, as no plan could be read here",
+            format!(
+                ", left to the daemon where it read a plan, as none could be read here ({})",
+                plain(why, " ")
+            ),
         ),
     };
     let body = if !typed.undone.is_empty() && typed.resumed.is_empty() {
@@ -100,13 +124,25 @@ pub fn line(typed: &Typed) -> String {
     let holds = |one: &Took| one.failed.iter().any(|step| !undoing::only_unwritten(step));
     let some_left =
         !typed.left.is_empty() || !typed.refused.is_empty() || typed.undone.iter().any(holds);
-    let close = match typed.stands {
-        Some(id) => format!(
+    let unseen = |one: &Took| one.failed.iter().any(|step| undoing::may_stand(step));
+    let close = match (typed.stands, typed.beside.narrower) {
+        (Some(id), _) => format!(
             "{} still stands, so agents stay stopped at least until it is resumed too",
             one_line(id, " ")
         ),
-        None if some_left => "other agents carry on within a minute".to_owned(),
-        None => "agents carry on within a minute".to_owned(),
+        (None, _) if typed.beside.unread || typed.undone.iter().any(unseen) => {
+            "a stop that couldn't be read here may stand still, so agents may stay stopped"
+                .to_owned()
+        }
+        (None, 1) => "1 other stop still stands, so what it names stays stopped; other \
+                      agents carry on within a minute"
+            .to_owned(),
+        (None, count) if count > 1 => format!(
+            "{count} other stops still stand, so what they name stays stopped; other \
+             agents carry on within a minute"
+        ),
+        (None, _) if some_left => "other agents carry on within a minute".to_owned(),
+        (None, _) => "agents carry on within a minute".to_owned(),
     };
     format!("{body}{refused}{unkept}; {close}\n")
 }
@@ -116,7 +152,8 @@ pub fn line(typed: &Typed) -> String {
 /// and else any live stop whose record reaches everything, as one
 /// said in Slack, one widened, or one another machine gave this one,
 /// which parks every session as his does. One in shadow holds nothing,
-/// and one whose record can't be read isn't seen.
+/// and one whose record can't be read isn't seen, which [`beside`]
+/// says.
 #[must_use]
 pub fn stop_on_everything(state: &Path) -> Option<String> {
     super::stands(state).or_else(|| {
@@ -128,6 +165,27 @@ pub fn stop_on_everything(state: &Path) -> Option<String> {
             })
             .map(|stop| stop.id)
     })
+}
+
+/// What stands under `state` beside a stop on everything: how many
+/// live stops reach less than that, each holding what it names
+/// whatever was resumed, and whether any of the stops went unread
+/// ([`resume::read`]), among which one on everything may stand that
+/// [`stop_on_everything`] didn't see. One in shadow holds nothing and
+/// isn't counted.
+#[must_use]
+pub fn beside(state: &Path) -> Beside {
+    let (standing, unread) = resume::read(&state.join("stops"));
+    let narrower = standing
+        .iter()
+        .filter(|stop| {
+            stop.record["shadow"] == false && !resume::reaches(&stop.record).contains(&"everything")
+        })
+        .count();
+    Beside {
+        narrower,
+        unread: unread.any(),
+    }
 }
 
 /// The stops among `resumed` whose script refused agents' starts on
@@ -178,7 +236,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{Took, Typed, line, refused_here, stop_on_everything};
+    use super::{Beside, Took, Typed, beside, line, refused_here, stop_on_everything};
 
     fn took(machine: &str, failed: &[&str]) -> Took {
         Took {
@@ -200,9 +258,10 @@ mod tests {
             resumed,
             undone,
             left,
-            planned: true,
+            unplanned: None,
             refused: &[],
             stands: None,
+            beside: Beside::default(),
             unkept: None,
         }
     }
@@ -257,7 +316,7 @@ mod tests {
         let left = ["work-1.scope frozen".to_owned()];
         let unkept = Typed {
             unkept: Some("couldn't keep the resume: no room"),
-            planned: false,
+            unplanned: Some("/etc/pause.json: no\nsuch file"),
             ..typed(&ids, &[], &left)
         };
         assert_eq!(
@@ -267,13 +326,23 @@ mod tests {
                  work-1.scope: refused, tried again each minute; other agents carry on \
                  within a minute\n"
                     .to_owned(),
-                "resumed stop-all-1; still work-1.scope frozen, left to the daemon, as no \
-                 plan could be read here; couldn't keep the resume: no room; other agents \
-                 carry on within a minute\n"
+                "resumed stop-all-1; still work-1.scope frozen, left to the daemon where it \
+                 read a plan, as none could be read here (/etc/pause.json: no such file); \
+                 couldn't keep the resume: no room; other agents carry on within a minute\n"
                     .to_owned(),
             ),
             "what a step left holds isn't said to carry on, whether this resume's undo \
-             left it or no plan was read here to undo it by, which leaves it to the daemon"
+             left it or no plan was read here to undo it by, which leaves it to the \
+             daemon, with why none was read, on the one line"
+        );
+        assert_eq!(
+            line(&Typed {
+                unkept: Some("couldn't keep the resume: no room"),
+                ..typed(&ids, &[], &[])
+            }),
+            "resumed stop-all-1; couldn't keep the resume: no room; agents carry on within \
+             a minute\n",
+            "a resume that only couldn't be kept left nothing held, so agents carry on"
         );
         let both = [took(
             "here",
@@ -315,7 +384,7 @@ mod tests {
         assert_eq!(
             line(&Typed {
                 stands: Some("stop-all-2"),
-                planned: false,
+                unplanned: Some("no plan"),
                 ..typed(&ids, &[], &left)
             }),
             stood(&[], &left),
@@ -343,6 +412,146 @@ mod tests {
             "an undo taken under a stop that stands, as one said elsewhere or said since, \
              is said to thaw and no more, and each step left is said without a minute's \
              try, or that agents run on"
+        );
+    }
+
+    #[test]
+    fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
+        let ids = ["stop-all-1".to_owned()];
+        let unseen = Beside {
+            narrower: 2,
+            unread: true,
+        };
+        let may = "; a stop that couldn't be read here may stand still, so agents may stay \
+                   stopped\n";
+        assert_eq!(
+            line(&Typed {
+                beside: unseen,
+                ..typed(&ids, &[took("here", &[])], &[])
+            }),
+            format!("resumed stop-all-1; resuming every session on here{may}"),
+            "where the stops couldn't all be read, one on everything may stand, so no \
+             agent is said to carry on, whatever else stands"
+        );
+        let unread = [
+            took(
+                "here",
+                &[
+                    "couldn't read its stop's record, which holds again if it reads as \
+                     standing: Input/output error",
+                ],
+            ),
+            Took {
+                recorded: false,
+                ..took("mac", &["its stop's record here can't be read"])
+            },
+        ];
+        let unlisted = [
+            took(
+                "here",
+                &[
+                    "its stop's record wasn't listed and reads as standing, so it holds \
+                     again once listed",
+                ],
+            ),
+            Took {
+                recorded: false,
+                ..took("mac", &["its stop's record here reads as standing"])
+            },
+        ];
+        assert_eq!(
+            (
+                line(&typed(&ids, &unread, &[])),
+                line(&typed(&[], &unlisted, &[]))
+            ),
+            (
+                format!(
+                    "resumed stop-all-1; resuming every session on here; here couldn't read \
+                     its stop's record, which holds again if it reads as standing: \
+                     Input/output error, tried again once that record reads as resumed; mac \
+                     its stop's record here can't be read, tried again once that record \
+                     reads as resumed{may}"
+                ),
+                format!(
+                    "resuming every session on here; here its stop's record wasn't listed \
+                     and reads as standing, so it holds again once listed, tried again \
+                     once that record reads as resumed; mac its stop's record here reads \
+                     as standing, tried again once that record reads as resumed{may}"
+                ),
+            ),
+            "an undo whose own stop's record couldn't be read, or reads as standing \
+             unlisted, is of a stop on everything that may stand: no look undoes until \
+             it reads as resumed, and one that reads it standing holds every agent again"
+        );
+        assert!(
+            line(&Typed {
+                stands: Some("stop-all-2"),
+                beside: unseen,
+                ..typed(&ids, &[], &[])
+            })
+            .ends_with(
+                "; stop-all-2 still stands, so agents stay stopped at least until it \
+                        is resumed too\n"
+            ),
+            "a stop on everything that is seen to stand is said ahead of one that may"
+        );
+        assert_eq!(
+            line(&Typed {
+                stands: Some("stop-all-2"),
+                ..typed(&ids, &unread, &[])
+            }),
+            "resumed stop-all-1; thawing every session on here; here couldn't read its \
+             stop's record, which holds again if it reads as standing: Input/output \
+             error; mac its stop's record here can't be read; stop-all-2 still stands, so \
+             agents stay stopped at least until it is resumed too\n",
+            "and under it such a step is said bare, as each step a thaw left is"
+        );
+    }
+
+    #[test]
+    fn a_resume_beside_a_stop_on_less_says_what_it_names_stays_stopped() {
+        let ids = ["slack:C1:1.0".to_owned()];
+        let beside = |narrower: usize| Beside {
+            narrower,
+            unread: false,
+        };
+        let stuck = [took("here", &["couldn't thaw work-1.scope: refused"])];
+        assert_eq!(
+            (
+                line(&Typed {
+                    beside: beside(1),
+                    ..typed(&ids, &[], &[])
+                }),
+                line(&Typed {
+                    beside: beside(3),
+                    ..typed(&ids, &stuck, &[])
+                }),
+            ),
+            (
+                "resumed slack:C1:1.0; 1 other stop still stands, so what it names stays \
+                 stopped; other agents carry on within a minute\n"
+                    .to_owned(),
+                "resumed slack:C1:1.0; resuming every session on here; here couldn't thaw \
+                 work-1.scope: refused, tried again each minute; 3 other stops still \
+                 stand, so what they name stays stopped; other agents carry on within a \
+                 minute\n"
+                    .to_owned(),
+            ),
+            "a live stop on less than everything that stands after the resume holds \
+             what it names, so only other agents are said to carry on, however many \
+             stand and whatever the undo left"
+        );
+        assert!(
+            line(&Typed {
+                stands: Some("stop-all-2"),
+                beside: beside(1),
+                ..typed(&ids, &[], &[])
+            })
+            .ends_with(
+                "; stop-all-2 still stands, so agents stay stopped at least until it \
+                        is resumed too\n"
+            ),
+            "under a stop on everything that stands, one on less is beside the point"
         );
     }
 
@@ -414,6 +623,43 @@ mod tests {
     }
 
     #[test]
+    fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
+        let state = state("beside");
+        let stops = state.join("stops");
+        for (file, shadow) in [("a.json", false), ("a2.json", true)] {
+            let record = json!({"id": file, "shadow": shadow, "reaches": ["realm:work"],
+                "resumed": null});
+            fs::write(stops.join(file), record.to_string()).expect("a record is written");
+        }
+        fs::create_dir_all(stops.join("folder.json")).expect("a folder in a record's place");
+        assert_eq!(
+            beside(&state),
+            Beside {
+                narrower: 1,
+                unread: true
+            },
+            "one on less in shadow holds nothing and isn't counted, and what is in a \
+             record's place and can't be read is a stop that may stand unseen"
+        );
+        assert_eq!(
+            beside(&state.join("none")),
+            Beside::default(),
+            "where there is no stops' folder, none stands and none went unread"
+        );
+        // A state that is a file: its stops' folder is there to no one.
+        assert_eq!(
+            beside(&stops.join("a.json")),
+            Beside {
+                narrower: 0,
+                unread: true
+            },
+            "where the stops' folder can't be listed, and not for want of one, a stop \
+             may stand unseen"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
     fn a_stop_on_everything_stands_by_its_record_whoever_said_it() {
         let state = state("everything");
         let stops = state.join("stops");
@@ -435,10 +681,16 @@ mod tests {
                 "resumed": {"at": 1, "by": "joel"}}),
         );
         assert_eq!(
-            stop_on_everything(&state),
-            None,
+            (stop_on_everything(&state), beside(&state)),
+            (
+                None,
+                Beside {
+                    narrower: 1,
+                    unread: false
+                }
+            ),
             "a stop on less than everything, one in shadow and one resumed hold no \
-             agent on every reach"
+             agent on every reach, and only the live one on less stands beside"
         );
         keep(
             "c2.json",
@@ -459,6 +711,14 @@ mod tests {
             Some("slack-C1-2.0"),
             "a live stop whose record reaches everything stands, though it has no \
              pause on this machine"
+        );
+        assert_eq!(
+            beside(&state),
+            Beside {
+                narrower: 1,
+                unread: false
+            },
+            "and it isn't counted among those on less that stand beside"
         );
         // Joel's own, with its pause here, is named ahead of it, though
         // its record is listed after.

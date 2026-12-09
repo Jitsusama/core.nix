@@ -102,6 +102,12 @@ pub enum Missed<'a> {
 }
 
 impl Unread {
+    /// Whether anything went unread, so a stop may stand unseen.
+    #[must_use]
+    pub fn any(&self) -> bool {
+        self.folder.is_some() || !self.records.is_empty()
+    }
+
     /// What went unread of the record kept under the file name
     /// `stem`, where it couldn't be read: the record itself, and else
     /// the folder, where its listing failed or was cut short and this

@@ -190,8 +190,9 @@ fn folder() -> PathBuf {
     state().join("stops")
 }
 
-/// The machine's pause plan, which its config writes, or why there's none.
-fn plan() -> Result<pause::Plan, Failure> {
+/// The machine's pause plan, which its config writes, or why there's
+/// none: the file it would be read from, and why it wasn't.
+fn plan() -> Result<pause::Plan, String> {
     let path = std::env::var_os("PINEAPPLE_PAUSE").map_or_else(
         || {
             std::env::var_os("XDG_CONFIG_HOME")
@@ -212,10 +213,12 @@ fn plan() -> Result<pause::Plan, Failure> {
             plan.mycelium = plan.mycelium.filter(|path| path.exists());
             plan
         })
-        .map_err(|why| {
-            Failure::new(Exit::Config, "this machine has no pause plan")
-                .because(format!("{}: {why}", path.to_string_lossy()))
-        })
+        .map_err(|why| format!("{}: {why}", path.to_string_lossy()))
+}
+
+/// That this machine has no pause plan, and `why`, as [`plan`] says it.
+fn unplanned(why: String) -> Failure {
+    Failure::new(Exit::Config, "this machine has no pause plan").because(why)
 }
 
 /// This machine's name, as its kernel says it.
@@ -252,7 +255,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
             ))
             .map_err(|error| couldnt_write(&error));
     }
-    let plan = plan()?;
+    let plan = plan().map_err(unplanned)?;
     let at = now();
     let id = pause::id(at);
     let mut runs = pause::System { limit: STEP };
@@ -475,12 +478,11 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
     // The plan is read first: a stop on everything whose pause couldn't be
     // undone is left standing whole, rather than resumed with its agents'
     // work still frozen.
-    let plan = match plan() {
-        Ok(plan) => Some(plan),
-        Err(failure) if pause::stands(&state()).is_some() => return Err(failure),
-        Err(_) => None,
+    let (plan, unplanned) = match plan() {
+        Ok(plan) => (Some(plan), None),
+        Err(why) if pause::stands(&state()).is_some() => return Err(unplanned(why)),
+        Err(why) => (None, Some(why)),
     };
-    let planned = plan.is_some();
     let at = now();
     let resume::Resumed {
         ended: resumed,
@@ -528,14 +530,16 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
                 Vec::new()
             };
             let stands = pause::typed::stop_on_everything(&state());
+            let beside = pause::typed::beside(&state());
             let refused = pause::typed::refused_here(&folder(), &resumed);
             context.say(&pause::typed::line(&pause::typed::Typed {
                 resumed: &resumed,
                 undone: &undone,
                 left: &left,
-                planned,
+                unplanned: unplanned.as_deref(),
                 refused: &refused,
                 stands: stands.as_deref(),
+                beside,
                 unkept: unkept.as_deref(),
             }))
         }

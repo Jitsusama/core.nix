@@ -138,10 +138,11 @@ fn here(host: &str, failed: Vec<String>) -> Took {
 /// Nothing is told, either, while the record is back standing: no
 /// undo is tried then, or, where a resume Joel types couldn't list
 /// it, the undo is tried and tells that it reads as standing. Nor is
-/// it told while another stop on everything he said here stands with
-/// what it paused kept, under which no undo is tried; nor at a
-/// minute's look while one of his can't be read, though a resume he
-/// types undoes under that one and this is told. Under a stop on
+/// it told while another stop on everything he said here stands, its
+/// pause here not yet undone, under which no undo is tried; nor at a
+/// minute's look while one of his, not yet undone, can't be read,
+/// though a resume he types undoes under that one and this is told.
+/// Under a stop on
 /// everything with no pause kept here, as one said elsewhere has
 /// none, the undo is tried and this is told.
 /// Starts refused there before the stop are none of the stop's to let
@@ -184,6 +185,34 @@ fn mark_unwritten(why: &str) -> String {
 pub(super) fn only_unwritten(step: &str) -> bool {
     step.strip_prefix("couldn't ")
         .is_some_and(|what| what.starts_with(UNWRITTEN))
+}
+
+/// What an undo couldn't do where its stop's own record couldn't be
+/// read here.
+const UNREAD: &str = "read its stop's record, which holds again if it reads as standing";
+
+/// The step an undo couldn't take where its stop's own record, which
+/// whoever asked couldn't list, reads as standing.
+const UNLISTED: &str =
+    "its stop's record wasn't listed and reads as standing, so it holds again once listed";
+
+/// Why a machine the stop reached is asked nothing while the stop's
+/// record here reads as standing.
+const STANDS_HERE: &str = "its stop's record here reads as standing";
+
+/// Why a machine the stop reached is asked nothing while the stop's
+/// record here can't be read.
+const UNREAD_HERE: &str = "its stop's record here can't be read";
+
+/// Whether `step`, one an undo is told it couldn't take, says its
+/// stop's own record couldn't be read or reads as standing: the stop
+/// may stand, so a look that reads it as standing holds again all it
+/// names, and no look tries the undo again until it reads as resumed.
+pub(super) fn may_stand(step: &str) -> bool {
+    let unread = step
+        .strip_prefix("couldn't ")
+        .is_some_and(|what| what.starts_with(UNREAD));
+    unread || [UNLISTED, STANDS_HERE, UNREAD_HERE].contains(&step)
 }
 
 /// Takes each step of the undo of what `paused` records, this machine
@@ -242,20 +271,15 @@ fn steps(
     let said = own(&read, &id);
     let stands = said.as_ref().is_some_and(|said| !resume::ended(said));
     match &read {
-        Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(
-            "read its stop's record, which holds again if it reads as standing",
-            &why.to_string(),
-        )),
-        _ if stands => failed.push(
-            "its stop's record wasn't listed and reads as standing, so it holds again \
-             once listed"
-                .to_owned(),
-        ),
+        Err(why) if !resume::reads_as_none(why) => {
+            failed.push(couldnt(UNREAD, &why.to_string()));
+        }
+        _ if stands => failed.push(UNLISTED.to_owned()),
         _ => {}
     }
     let unasked = match &read {
-        _ if stands => "its stop's record here reads as standing",
-        Err(why) if !resume::reads_as_none(why) => "its stop's record here can't be read",
+        _ if stands => STANDS_HERE,
+        Err(why) if !resume::reads_as_none(why) => UNREAD_HERE,
         _ => NO_RECORD,
     };
     let mut took = vec![here(host, failed)];

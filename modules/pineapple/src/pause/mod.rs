@@ -455,7 +455,9 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// "stopping", or for an undo "resuming", or another word where its
 /// sessions stay stopped: how many sessions, on which machines, and
 /// each step a machine couldn't take, with why, and for "resuming"
-/// that it is tried again each minute. The machines nothing
+/// that it is tried again each minute, or, where a step says the
+/// stop's own record can't be read or reads as standing, once that
+/// reads as resumed, since no look undoes until then. The machines nothing
 /// here is a record to ask with ([`undoing::NO_RECORD`]) are said last
 /// and together, so its words are said once however many they are,
 /// and without the minute's try: the stop's record is read for again
@@ -496,7 +498,10 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let so = if one.recorded || act != "stopping" {
+        let waits = one.failed.iter().any(|step| undoing::may_stand(step));
+        let so = if waits && act == "resuming" {
+            ", tried again once that record reads as resumed"
+        } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {
             ", so its agents run on"
