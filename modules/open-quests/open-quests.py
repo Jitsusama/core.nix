@@ -33,9 +33,11 @@ ask said to a quest no session works on any more. A line handed to a session as 
 is one nobody typed, and is counted and left out. Only a line said to an open quest that is
 listed here with its lines goes out: one said to no quest, to a quest kept home, or to one
 that has ended or isn't listed is counted under why, and nothing of it is written. A folder
-that isn't there yet is no failure: the index and the pass's last line say so. No line of
-the record fails a pass: one that is no line of the harness's is counted, and so is a file
-that can't be read, is dated ahead of the clock, or is one more than a pass reads.
+that isn't there yet is no failure: the index and the pass's last line say so, and one that
+is there and can't be gone through is said as that and counted. No line of the record fails
+a pass: one that is no line of the harness's is counted, and so is a file that can't be
+read, is dated ahead of the clock, or is one more than a pass reads. The newest lines are
+taken first, and past the most a pass sends a line is counted and not weighed.
 
 A quest is its folder: its id is the folder's name, whatever its README claims, and a link is
 never followed, to a file or to a folder, so no quest lists another's lines. What is held back,
@@ -210,8 +212,9 @@ SPACE = re.compile(r"\s")
 # The record the harness keeps of each line the person said to a session, a file a day and
 # machine, and what a line of it must hold to be one: its time as the harness writes it, and
 # the address a session always has.
-SAID_FILE = re.compile(r"\d{4}-\d{2}-\d{2}-from-[A-Za-z0-9.-]{1,120}\.jsonl")
-SAID_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z")
+DAY = "[0-9]{4}-[0-9]{2}-[0-9]{2}"
+SAID_FILE = re.compile(rf"{DAY}-from-[A-Za-z0-9.-]{{1,120}}\.jsonl")
+SAID_AT = re.compile(rf"{DAY}T[0-9]{{2}}:[0-9]{{2}}:[0-9]{{2}}(?:\.[0-9]{{3}})?Z")
 SAID_TO = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 ADDRESS = re.compile(r"[0-9A-Z]{4,12}")
 MACHINE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -234,11 +237,18 @@ MOST_OF_A_DAY = 16 * 1024 * 1024
 MOST_OF_A_SAID_LINE = 2 * 1024 * 1024
 # How much of a line is gone through for what shows, where most of it shows as nothing.
 MOST_GONE_THROUGH = 64 * 1024
+# How many names of the folder what was said is kept in a pass goes through.
+MOST_NAMES = 20_000
+# What a terminal takes as an order and shows as nothing: a colour or a move of its cursor,
+# and a title or a link's address up to the bell or the mark that ends it.
+ORDER = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+MOST_OF_AN_ORDER = 256
 NO_QUEST = "it was said to a session with no quest"
 NOT_LISTED = "its quest has ended or is not listed"
 AT_HOME = "its quest keeps its documents home"
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
+NO_FOLDER = "it is no folder of its own"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
 NAMED_AS_ONE = "its name holds something shaped like a secret"
@@ -445,7 +455,7 @@ def seats(folder: pathlib.Path, own: list[Json]) -> list[Json]:
     return active[:MOST_SEATS]
 
 
-def contents(path: pathlib.Path, most: int) -> str:
+def held(path: pathlib.Path, most: int) -> bytes:
     """Read a plain file of no more than so much, following no link and waiting on no pipe."""
     try:
         opened = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -463,24 +473,32 @@ def contents(path: pathlib.Path, most: int) -> str:
         raise UnreadError(refused)
     with os.fdopen(opened, "rb") as file:
         try:
-            return file.read(most + 1).decode("utf-8", errors="replace")
+            return file.read(most + 1)
         except OSError as why:
             raise UnreadError(why.strerror or str(why)) from why
+
+
+def contents(path: pathlib.Path, most: int) -> str:
+    """Read such a file as text, with the mark for what can't be read where it is none."""
+    return held(path, most).decode("utf-8", errors="replace")
 
 
 def weighed(words: str, most: int) -> tuple[str, bool]:
     """Give what shows of words, as far as their cut and a little past it, and whether to withhold.
 
-    What shows as nothing is taken out first, so a secret split by such a mark is weighed as
-    it would go out: joined, and as far past the cut as any other is. Words that show as
-    nothing for longer than a pass goes through are withheld, since what follows is unweighed.
+    What shows as nothing is taken out first, a terminal's order whole, so a secret split by
+    such a mark or standing against one is weighed as it would go out: joined, and as far
+    past the cut as any other is. Words that show as nothing for longer than a pass goes
+    through are withheld, since what follows is unweighed.
     """
     plain: list[str] = []
-    for at, mark in enumerate(words):
-        if len(plain) >= most + WEIGHED:
-            break
+    at = 0
+    while at < len(words) and len(plain) < most + WEIGHED:
         if at >= MOST_GONE_THROUGH:
             return "", True
+        mark = words[at]
+        order = ORDER.match(words, at, at + MOST_OF_AN_ORDER) if mark == "\x1b" else None
+        at = order.end() if order else at + 1
         if mark == "\t":
             plain.append(" ")
         elif unicodedata.category(mark) not in {"Cc", "Cf"}:
@@ -913,13 +931,15 @@ def its_own(value: object, shape: re.Pattern[str]) -> bool:
     return isinstance(value, str) and bool(shape.fullmatch(value)) and not secret(value)
 
 
-def said_line(written: str, quests: dict[str, Json]) -> Json | str | None:
-    """Give one line the person said as it goes out, why it doesn't, or None for one nobody typed.
+def said_line(written: bytes, quests: dict[str, Json]) -> Json | str | None:
+    """Give one line the person said, why it doesn't go out, or None for one nobody typed.
 
     A line that isn't the harness's record of one raises ValueError: any process of the
     account can write the file, so nothing of a line goes out but what is shaped as its own.
+    One that goes out is given with its words as they were said, still to be weighed.
     """
-    read = json.loads(written) if len(written) <= MOST_OF_A_SAID_LINE else None
+    short = len(written) <= MOST_OF_A_SAID_LINE
+    read = json.loads(written.decode("utf-8", errors="replace")) if short else None
     line: Json = read if isinstance(read, dict) else {}
     how, quest, words = line.get("how"), line.get("quest"), line.get("words")
     if how == SAID_AT_A_START:
@@ -930,10 +950,11 @@ def said_line(written: str, quests: dict[str, Json]) -> Json | str | None:
         not isinstance(how, str)
         or how not in SAID_BY_HAND
         or not isinstance(words, str)
+        or "quest" not in line
         or not (quest is None or its_own(quest, QUEST))
         or not all(its_own(plain[name], shape) for name, shape in shaped.items())
     ):
-        raise ValueError(written[:40])
+        raise ValueError
     if quest is None:
         return NO_QUEST
     listed = quests.get(quest)
@@ -941,10 +962,15 @@ def said_line(written: str, quests: dict[str, Json]) -> Json | str | None:
         return NOT_LISTED
     if listed.get("home"):
         return AT_HOME
-    goes: Json = {**plain, "quest": quest, "how": how}
+    return {**plain, "quest": quest, "how": how, "words": words}
+
+
+def as_said(line: Json) -> Json:
+    """Give a line the person said as it goes out: its words weighed and cut, or withheld."""
+    goes = {name: value for name, value in line.items() if name != "words"}
     # A line's ends are spaces on the way out, so two words a line apart stay two, and half
     # of a pair of marks, which no file can hold, goes out as the mark for what can't be read.
-    whole = words[: MOST_GONE_THROUGH + 1].translate({10: 32, 13: 32})
+    whole = line["words"][: MOST_GONE_THROUGH + 1].translate({10: 32, 13: 32})
     text, withheld = weighed(whole.encode("utf-8", "replace").decode("utf-8"), MOST)
     if withheld:
         goes["withheld"] = WITHHELD
@@ -955,43 +981,64 @@ def said_line(written: str, quests: dict[str, Json]) -> Json | str | None:
     return goes
 
 
-def newest(text: str) -> tuple[list[str], int]:
-    """Give a day's newest lines and how many before them are left out, splitting only those."""
-    lines = text.rstrip("\n").rsplit("\n", MOST_SAID)
+def newest(day: bytes) -> tuple[list[bytes], int]:
+    """Give a day's newest lines and how many before them are left out, splitting only those.
+
+    A day is split as the bytes it is, so what it costs to hold is its size whatever it says.
+    """
+    lines = day.rstrip(b"\n").rsplit(b"\n", MOST_SAID)
     if len(lines) <= MOST_SAID:
         return [line for line in lines if line], 0
-    return [line for line in lines[1:] if line], lines[0].count("\n") + 1
+    return [line for line in lines[1:] if line], lines[0].count(b"\n") + 1
+
+
+def gone_through(folder: pathlib.Path, last: set[str], told: Json) -> tuple[list[str], int]:
+    """Give the names in a folder that are a file of those days, and how many are dated ahead.
+
+    A file under no day's name is counted as another's. A folder that can't be gone
+    through, or not to its end, is said as that and counted as one file unread.
+    """
+    read: list[str] = []
+    ahead = 0
+    try:
+        refused = "" if stat.S_ISDIR(folder.lstat().st_mode) else NO_FOLDER
+        with os.scandir(folder) as entries:
+            for gone, entry in enumerate(() if refused else entries):
+                if gone == MOST_NAMES:
+                    refused = f"it holds more than {MOST_NAMES} names, and the rest are not read"
+                    break
+                if not SAID_FILE.fullmatch(entry.name):
+                    told["other"] += 1
+                elif entry.name[:10] in last:
+                    read.append(entry.name)
+                else:
+                    ahead += entry.name[:10] > max(last)
+    except OSError as why:
+        refused = why.strerror or str(why)
+    if refused:
+        print(f"open-quests: what was said is not all listed: {refused}", file=sys.stderr)
+        told["unread"] += 1
+    return sorted(read), ahead
 
 
 def days_files(folder: pathlib.Path, told: Json) -> list[str]:
     """Give the names of the files of the last days, by the clock, that a pass reads.
 
     A file dated past tomorrow is one the clock hasn't come to, and with one more than a
-    pass reads is counted as unread; a file under no day's name is counted as another's.
+    pass reads is counted as unread. A folder that isn't there is no record yet.
     """
-    if not folder_itself(folder):
-        return []
-    try:
-        with os.scandir(folder) as entries:
-            every = sorted(entry.name for entry in entries)
-    except OSError as why:
-        print(f"open-quests: what was said is not listed: {why.strerror}", file=sys.stderr)
-        told["unread"] += 1
+    if not os.path.lexists(folder):
         return []
     told["there"] = True
     today = dt.datetime.now().astimezone().date()
     last = {(today + dt.timedelta(days=1 - back)).isoformat() for back in range(DAYS_SAID + 1)}
-    names = [name for name in every if SAID_FILE.fullmatch(name)]
-    told["other"] = len(every) - len(names)
-    ahead = [name for name in names if name[:10] > max(last)]
-    told["days"] = sorted({name[:10] for name in names if name[:10] in last})
-    read = [name for name in names if name[:10] in told["days"]]
-    over = ahead + read[:-MOST_DAYS_FILES]
-    if over:
-        told["unread"] += len(over)
+    read, ahead = gone_through(folder, last, told)
+    over = len(read[:-MOST_DAYS_FILES])
+    if ahead or over:
+        told["unread"] += ahead + over
         print(
-            f"open-quests: {len(ahead)} days of what was said are dated ahead of the clock "
-            f"and {len(over) - len(ahead)} are more than a pass reads: not listed",
+            f"open-quests: {ahead} files of what was said are dated ahead of the clock "
+            f"and {over} are more than a pass reads: not listed",
             file=sys.stderr,
         )
     return read[-MOST_DAYS_FILES:]
@@ -1002,23 +1049,26 @@ def said(folder: pathlib.Path | None, found: list[Json]) -> Json | None:
 
     With the lines go the days read, how many lines nobody typed, how many were no line of
     the record, how many go unsaid and why, how many the newest of a day or of a pass left
-    out, how many files couldn't be read, and how many in the folder are no day's.
+    out, how many files couldn't be read, and how many in the folder are no day's. The
+    newest are taken first, and past a pass's most a line is counted and not weighed.
     """
     if folder is None:
         return None
     counted = {"started": 0, "torn": 0, "left_out": 0, "unread": 0, "other": 0}
     told: Json = {"there": False, "days": [], **counted, "kept": {}}
     lines: list[Json] = []
+    days: set[str] = set()
     quests = {line["id"]: line for line in found}
-    for name in days_files(folder, told):
+    for name in reversed(days_files(folder, told)):
         try:
-            written, before = newest(contents(folder / name, MOST_OF_A_DAY))
+            written, before = newest(held(folder / name, MOST_OF_A_DAY))
         except UnreadError as why:
             print(f"open-quests: a day of what was said is not listed: {why}", file=sys.stderr)
             told["unread"] += 1
             continue
+        days.add(name[:10])
         told["left_out"] += before
-        for one in written:
+        for one in reversed(written):
             try:
                 line = said_line(one, quests)
             except ValueError, RecursionError:
@@ -1028,10 +1078,11 @@ def said(folder: pathlib.Path | None, found: list[Json]) -> Json | None:
                 told["started"] += 1
             elif isinstance(line, str):
                 told["kept"][line] = told["kept"].get(line, 0) + 1
+            elif len(lines) < MOST_SAID_A_PASS:
+                lines.append(as_said(line))
             else:
-                lines.append(line)
-    told["left_out"] += max(0, len(lines) - MOST_SAID_A_PASS)
-    return {**told, "lines": lines[-MOST_SAID_A_PASS:]}
+                told["left_out"] += 1
+    return {**told, "days": sorted(days), "lines": lines[::-1]}
 
 
 def laid(path: pathlib.Path, holds: bytes) -> Json:
