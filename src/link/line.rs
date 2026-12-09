@@ -440,6 +440,7 @@ mod tests {
             said: None,
             releases: false,
             worker: false,
+            keeps_copies: None,
             hello_within: None,
             named: None,
             booked: None,

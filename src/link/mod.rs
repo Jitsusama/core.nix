@@ -767,17 +767,39 @@ enum Reached {
     AsItDeclares,
     /// A worker ([`Connection::worker`]), as a maker reaches a room.
     AsAWorker,
+    /// The machine that keeps copies ([`Connection::keeps_copies`]):
+    /// a worker by its way in too, and shared with as the link was
+    /// made whatever either end declares, so nothing a declaration
+    /// says, or a node slow to say one, moves what it is sent.
+    KeepingCopies,
 }
 
 impl Reached {
-    /// By a way in that makes the other end a `worker`, or doesn't.
-    const fn by(worker: bool) -> Self {
-        if worker {
-            Self::AsAWorker
-        } else {
-            Self::AsItDeclares
+    /// By a way in that makes the other end a `worker`, or doesn't,
+    /// and the `keeper` of copies among workers, or doesn't.
+    const fn by(worker: bool, keeper: bool) -> Self {
+        match (worker, keeper) {
+            (_, true) => Self::KeepingCopies,
+            (true, false) => Self::AsAWorker,
+            (false, false) => Self::AsItDeclares,
         }
     }
+}
+
+/// What the log is told as a link is taken with `machine`, reached at
+/// `address`, as the machine that keeps copies of the quests this
+/// machine shares: once a link, so which machine is sent them, by
+/// which dial and on which keys is read from the log and never
+/// worked out from a start line.
+fn keeps_copies_said(machine: &str, address: Option<&str>, held: &dial::Held) -> String {
+    let address = address.unwrap_or("an address unsaid");
+    format!(
+        "{machine} is linked as the machine that keeps copies of the quests this machine \
+         shares, reached at {address} by a dial that reads no SSH configuration file and \
+         takes no key but one named in {}: it is sent what an open view of each quest reads \
+         and no more, nothing it says of a quest is taken, and it is refused all a worker is",
+        held.said()
+    )
 }
 
 /// How many of the other end's sessions an end keeps
@@ -1124,6 +1146,7 @@ impl Homed {
     /// How this end would carry quests with the other now, if it would.
     const fn now(&self) -> Option<Carrying> {
         match (self.here, self.there) {
+            _ if matches!(self.reached, Reached::KeepingCopies) => Some(Carrying::AsMade),
             (Here::Unjudged, _)
             | (Here::Lasting, There::Lasting | There::Nothing)
             | (Here::Unsaid | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
@@ -1463,6 +1486,8 @@ impl Homed {
         };
         let not_lasting = matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker);
         match (self.here, self.there, carrying) {
+            // Said whole as its link is taken ([`keeps_copies_said`]).
+            _ if matches!(self.reached, Reached::KeepingCopies) => None,
             _ if not_lasting && matches!(self.reached, Reached::AsAWorker) => Some(format!(
                 "this machine reached {other} by a way in that makes it a worker, as the \
                  machine that made it does, so this end, {here}, shares with it the quests \
@@ -1565,6 +1590,7 @@ async fn run_paced(
         keep,
         releases,
         worker,
+        keeps_copies,
         named,
         booked,
         way,
@@ -1572,6 +1598,17 @@ async fn run_paced(
         hello_within,
         ..
     } = connection;
+    // The machine that keeps copies is a worker by its way in, so it
+    // is refused all a worker is, and is lent this machine as none:
+    // what a worker a provider lent is given beside, a gate answered,
+    // a lend, a word kept of who lives beside it, a message that
+    // waits for its link, goes by `lent` and never to it.
+    let keeper = keeps_copies.is_some();
+    debug_assert!(
+        worker || !keeper,
+        "a dial held to a file of keys makes a worker"
+    );
+    let (worker, lent) = (worker || keeper, worker && !keeper);
     let mut changes = store.changes()?;
     let mut writing = Counted::new(writing, now());
     // Bound after the writer, so it is let go ahead of it: what
@@ -1596,7 +1633,7 @@ async fn run_paced(
         (&store, membership),
         Greeting {
             releases,
-            lists: keeps_shown(starting.as_ref(), worker),
+            lists: keeps_shown(starting.as_ref(), lent),
         },
         hello_within,
     )
@@ -1667,7 +1704,11 @@ async fn run_paced(
     // the worker mark it sets as soon as the node can ask anything of
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
-    let began = let_in(&store, &other.machine, (worker, name_pinned))?;
+    let began = let_in(&store, &other.machine, (lent, name_pinned))?;
+    if let Some(held) = &keeps_copies {
+        let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
+        said!("{said}");
+    }
     let (handed_on, handed) = watch::channel(None);
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
@@ -1692,7 +1733,7 @@ async fn run_paced(
     // A worker's alone: only its link lets a message wait, and what is
     // taken is labelled by the link that takes it, so a link of the
     // same name that is no worker's leaves what waited to lapse.
-    let taken_up = if worker {
+    let taken_up = if lent {
         waited_before(&store, &other.machine)
     } else {
         waiting::Waiting::default()
@@ -1706,6 +1747,11 @@ async fn run_paced(
             ..membership.hello()
         };
         let exchange = exchange_with(places, &here, &other, worker, membership.proves());
+        let exchange = if keeper {
+            exchange.for_keeper()
+        } else {
+            exchange
+        };
         // Only the node knows which machines its links reach now, so
         // only an end it keeps names those first: the machines it
         // keeps a link to in its own process, and none that another
@@ -1720,7 +1766,7 @@ async fn run_paced(
             }
             _ => exchange,
         };
-        if worker {
+        if lent {
             exchange.gating(gates.clone())
         } else {
             exchange
@@ -1779,7 +1825,7 @@ async fn run_paced(
         tells_shown: starting
             .as_ref()
             .and_then(|starting| starting.shown.as_ref())
-            .filter(|_| keeps_shown(starting.as_ref(), worker))
+            .filter(|_| keeps_shown(starting.as_ref(), lent))
             .map(|shown| shown.teller(&other.machine)),
         shown_gone: shown::Gone::default(),
         shown_refused: HashSet::new(),
@@ -1806,7 +1852,7 @@ async fn run_paced(
             Here::opening(starting.is_some(), other.releases),
             There::opening(membership.hello().facts && other.facts),
             other.releases,
-            Reached::by(worker),
+            Reached::by(worker, keeper),
         ),
         whole: Whole::default(),
         day: DayRead {
@@ -1815,12 +1861,12 @@ async fn run_paced(
         },
         paths: Paths::default(),
         filed: filed::Filed::default(),
-        lender: lends_to(starting.as_ref(), worker || releases, name_booked),
+        lender: lends_to(starting.as_ref(), lent || releases, name_booked),
         hand: hand_of(starting.as_ref()),
         hyphae: hyphae::Answering::new().reading_views(other.views),
         sensing: Sensing::new(
             membership.hello().senses && other.senses,
-            worker || releases,
+            lent || releases,
             name_pinned,
         ),
         ways: ways_of(starting.as_ref(), membership, &other, releases),
@@ -1876,7 +1922,7 @@ async fn run_paced(
         last_words: last_words::LastWords::default(),
         ending: BTreeMap::new(),
         lived: HashSet::new(),
-        keeps: Keeps::of(worker || releases),
+        keeps: Keeps::of(lent || releases),
         earlier: Earlier::Uncounted,
         unnamed: Unnamed::default(),
         said_again: said_again::SaidAgain::default(),
@@ -16357,6 +16403,7 @@ mod tests {
             said: None,
             releases: false,
             worker: false,
+            keeps_copies: None,
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
             booked: None,
@@ -27547,6 +27594,37 @@ mod tests {
             [(Readiness::Unreachable, facts::Attended::ByAPerson)],
             "its record keeps its node's words while the link waits on the node"
         );
+        assert!(
+            !a_link_to_the_keeper_of_copies_marks_it_a_worker().await,
+            "the machine that keeps copies is a worker to its link alone: the mark the \
+             node places work and judges takes by keeps it as none"
+        );
+    }
+
+    /// Whether kestrel's store marks skiff a worker once a link kestrel
+    /// reached skiff by, as the machine that keeps copies, let it in.
+    async fn a_link_to_the_keeper_of_copies_marks_it_a_worker() -> bool {
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        // As an earlier link left it, so the mark is seen to be taken
+        // back and not only never laid.
+        kestrel.mark_worker("skiff", true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _near_end = end(&skiff, "skiff", near);
+        let (reading, writing) = tokio::io::split(far);
+        let kept = kestrel.clone();
+        let held = dial::Held {
+            keys: PathBuf::from("/keys/known"),
+        };
+        let _far_end = tokio::spawn(async move {
+            let connection = Connection {
+                worker: true,
+                keeps_copies: Some(held),
+                ..connection(reading, writing)
+            };
+            run(kept, &realm("kestrel"), connection, None, None).await
+        });
+        until(&kestrel, |store| store.admitted_at("skiff").is_some()).await;
+        kestrel.is_worker("skiff")
     }
 
     // Our council, on #408's fix-forward (2026-11-24): a link another

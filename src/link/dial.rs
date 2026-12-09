@@ -46,6 +46,14 @@ pub struct Connection {
     /// this machine shares, and speaks only for its own sessions, while
     /// the mesh's messages and presence cross as with any machine.
     pub worker: bool,
+    /// What held the dial that made this link to one file of keys,
+    /// where it is the dial of the machine that keeps copies of the
+    /// quests this machine shares ([`Held`]); none for every other
+    /// way in. Only that dial sets it ([`Ssh::dialled`]'s caller),
+    /// and it sets `worker` with it: such a machine is refused all a
+    /// worker is, is given nothing a worker is, and is sent what an
+    /// open view of a quest reads and no more.
+    pub keeps_copies: Option<Held>,
     /// The name the machine reached must say in its hello, where the way
     /// in pins it rather than taking the other end's word: a made
     /// machine's, known before it links, or else the first one said over
@@ -208,6 +216,93 @@ impl Held {
             "ControlPath=none".to_owned(),
             "ControlMaster=no".to_owned(),
         ]
+    }
+
+    /// What the file of keys holds now, said in one line for the log
+    /// as a link over this dial is taken: how many of its lines could
+    /// name a key, the first [`KEYS_SAID`] by their fingerprints as
+    /// `ssh-keygen -l` prints them, and whether this account may
+    /// write the file. SSH read the file itself as it dialled, so a
+    /// file written between the two reads otherwise here than there,
+    /// and which line answered stays SSH's to say.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let file = self.keys.display();
+        let may_write = rustix::fs::access(&self.keys, rustix::fs::Access::WRITE_OK).is_ok();
+        let writes = if may_write { "can" } else { "can't" };
+        let said = match crate::link::discovery::taken_within(&self.keys, KEYS_MOST) {
+            Ok(said) => said,
+            Err(why) => {
+                return format!(
+                    "{file}, which isn't taken as it stands now ({why}) and which this \
+                     node's account {writes} write"
+                );
+            }
+        };
+        let names_a_key = |line: &&str| !line.is_empty() && !line.starts_with('#');
+        let lines: Vec<&str> = said.lines().map(str::trim).filter(names_a_key).collect();
+        let mut named: Vec<String> = (lines.iter().take(KEYS_SAID))
+            .map(|line| fingerprint(line))
+            .collect();
+        if lines.len() > KEYS_SAID {
+            named.push(format!("{} more", lines.len() - KEYS_SAID));
+        }
+        let count = match lines.len() {
+            1 => "1 line".to_owned(),
+            lines => format!("{lines} lines"),
+        };
+        format!(
+            "{file}, which holds {count} that could name a key ({}) and which this node's \
+             account {writes} write",
+            named.join(", ")
+        )
+    }
+}
+
+/// The most bytes of a file of keys a node reads to see that it names
+/// a key, as it starts and as it says what the file holds
+/// ([`Held::said`]).
+pub const KEYS_MOST: u64 = 1 << 20;
+
+/// How many lines of a file of keys the log is told the fingerprints
+/// of ([`Held::said`]): a file kept for one machine holds a key or
+/// two of each kind.
+const KEYS_SAID: usize = 4;
+
+/// How the log names a `line` of a file of keys: the kind of its key
+/// and the key's fingerprint, `SHA256:` and the hash of the key in
+/// base64 without its padding, as `ssh-keygen -l` prints it, behind
+/// the line's marker where it has one. A line no key reads from, or
+/// whose kind is no short word of plain letters, is said as that:
+/// nothing of the file but a fingerprint and such a word is repeated.
+fn fingerprint(line: &str) -> String {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
+    use sha2::Digest as _;
+    let mut words = line.split_whitespace();
+    let marker = match words.clone().next() {
+        Some(marker @ ("@cert-authority" | "@revoked")) => {
+            words.next();
+            Some(marker)
+        }
+        _ => None,
+    };
+    let (_names, kind, key) = (words.next(), words.next(), words.next());
+    let plain = |kind: &&str| {
+        let letter = |letter: char| letter.is_ascii_alphanumeric() || "-.@".contains(letter);
+        kind.len() <= 64 && kind.chars().all(letter)
+    };
+    let print = key
+        .and_then(|key| STANDARD.decode(key).ok())
+        .map(|key| STANDARD_NO_PAD.encode(sha2::Sha256::digest(key)));
+    match (kind.filter(plain), print) {
+        (Some(kind), Some(print)) => {
+            let marker = marker
+                .map(|marker| format!("{marker} "))
+                .unwrap_or_default();
+            format!("{marker}{kind} SHA256:{print}")
+        }
+        _ => "a line no key reads from".to_owned(),
     }
 }
 
@@ -786,6 +881,7 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
         said,
         releases: false,
         worker: false,
+        keeps_copies: None,
         named: None,
         booked: None,
         way: None,
@@ -805,6 +901,11 @@ impl Ssh {
         let mut ssh = tokio::process::Command::new(program);
         ssh.args(self.dialled(realm));
         carried(ssh, self.source()).map(|connection| Connection {
+            // The one place a link is marked the machine's that keeps
+            // copies: by the dial held to its file of keys, never by
+            // a name, a hello or what a machine declares.
+            worker: self.held.is_some(),
+            keeps_copies: self.held.clone(),
             named: self.named.clone(),
             reached: Some(self.address().to_owned()),
             ..connection
@@ -1420,6 +1521,7 @@ mod tests {
             said: None,
             releases: false,
             worker: false,
+            keeps_copies: None,
             hello_within: None,
             named: None,
             booked: None,
@@ -1577,6 +1679,37 @@ mod tests {
         let program = dir.join("provider");
         crate::stand_in::program(&program, &format!("#!/bin/sh\n{body}"));
         program.display().to_string()
+    }
+
+    // The second commit of home's half: the machine that keeps copies
+    // is a worker by the dial that reaches it, held to a file of keys,
+    // so it is refused all a worker is whatever it says of itself.
+    #[tokio::test]
+    async fn a_dial_held_to_a_file_of_keys_reaches_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stand_in = provider(dir.path(), "exit 0\n");
+        let reaches_a_worker = |held: Option<Held>| {
+            let ssh = Ssh {
+                destination: "tern@kestrel".to_owned(),
+                options: Vec::new(),
+                command: "mycelium".to_owned(),
+                named: None,
+                held,
+            };
+            let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
+            connection.worker
+        };
+        let held = Held {
+            keys: dir.path().join("known"),
+        };
+        assert!(
+            reaches_a_worker(Some(held)),
+            "the dial held to a file of keys reaches a worker"
+        );
+        assert!(
+            !reaches_a_worker(None),
+            "and a dial held to none reaches a machine as it declares itself"
+        );
     }
 
     #[tokio::test]

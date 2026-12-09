@@ -3,7 +3,11 @@
 //! one file of keys the word names, reading no configuration file,
 //! in words said before all else, and a node whose word names none of its
 //! destinations, or a file it doesn't take or that names no key,
-//! doesn't start.
+//! doesn't start; and, over the link two nodes make through that
+//! dial, what that machine is sent and what is taken of it.
+//!
+//! Long because its tests of the link each start two whole nodes, and
+//! share with the dial's tests the stand-ins that start one.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -579,4 +583,256 @@ fn a_real_ssh_reads_the_held_dial_as_held_whatever_the_node_was_given() {
             "SSH reads {name} as {reads:?}, where the held dial says none: {said:?}"
         );
     }
+}
+
+/// A quest kestrel shares, one it shares after, and one tern began.
+const QUEST: &str = "QEST-20261115-HARBOR";
+const LATER: &str = "QEST-20261116-HARBOR";
+const THEIRS: &str = "QEST-20261117-HARBOR";
+
+/// A line of a file of keys whose key reads whole, and that key's
+/// fingerprint as `ssh-keygen -l` prints it.
+const A_WHOLE_KEY: &str =
+    "192.0.2.7 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f\n";
+const ITS_PRINT: &str = "ssh-ed25519 SHA256:ZkAslGjFiUHdGf/WUL8rQvkib4PTvQatUV0OUQSncCA";
+
+/// Where a node in `home` keeps the record of `quest`.
+fn record(home: &Path, quest: &str) -> PathBuf {
+    home.join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(quest)
+}
+
+/// Where a node in `home` keeps the scratch of `quest`.
+fn scratch(home: &Path, quest: &str) -> PathBuf {
+    home.join("k/pi/agentic-harness.pi/quest-workspace")
+        .join(quest)
+}
+
+/// Writes `said` as the file `name` of a folder, made where it isn't.
+fn written(folder: &Path, name: &str, said: &str) {
+    let file = folder.join(name);
+    fs::create_dir_all(file.parent().expect("a file lies in a folder")).expect("its folder");
+    fs::write(file, said).expect("the file is written");
+}
+
+/// kestrel's node in `home`, dialling the machine at 192.0.2.7 over
+/// SSH, and tern's node in `far`, which is that machine: the stand-in
+/// for SSH on kestrel's search path leaves the words it is given
+/// unread and runs tern's own end of a link, under tern's folders, so
+/// the two nodes link as over a real SSH. Where `keeps` gives a file
+/// of keys its lines, kestrel is told that machine keeps copies, held
+/// to that file; it is told of none where it gives nothing.
+fn kestrel_beside_tern(home: &Path, far: &Path, keeps: Option<&str>) -> (Running, Running) {
+    let (bin, path) = folders(home);
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(far.join("r"))
+        .expect("tern's runtime folder is made");
+    let at = |name: &str| far.join(name).display().to_string();
+    let says = format!(
+        "#!/bin/sh\n\
+         export HOME='{home}' XDG_RUNTIME_DIR='{r}' XDG_CONFIG_HOME='{c}' \
+         XDG_STATE_HOME='{s}' XDG_DATA_HOME='{d}' XDG_CACHE_HOME='{k}'\n\
+         exec '{mycelium}' --realm work link --machine tern\n",
+        home = far.display(),
+        r = at("r"),
+        c = at("c"),
+        s = at("s"),
+        d = at("d"),
+        k = at("k"),
+        mycelium = env!("CARGO_BIN_EXE_mycelium"),
+    );
+    fs::write(bin.join("ssh"), says).expect("the stand-in is written");
+    let tern = mycelium(far, &["node", "--machine", "tern"])
+        .stderr(fs::File::create(far.join("log")).expect("tern's log is kept"))
+        .spawn()
+        .expect("tern's node starts");
+    let tern = Running(tern);
+    let socket = |home: &Path| home.join("r").join("mycelium").join("work.sock");
+    made(&far.join("r"), &socket(far), PATIENCE);
+    let word = keeps.map(|said| {
+        let known = keys(home, "known", said);
+        format!("mycelium@192.0.2.7={}", known.display())
+    });
+    let mut kestrel = mycelium(home, &["node"]);
+    kestrel.args(["--machine", "kestrel", "--ssh", "mycelium@192.0.2.7"]);
+    if let Some(word) = &word {
+        kestrel.args(["--ssh-keeps-copies", word.as_str()]);
+    }
+    let kestrel = kestrel
+        .env("PATH", path)
+        .current_dir(home)
+        .stderr(fs::File::create(home.join("log")).expect("its log is kept"))
+        .spawn()
+        .expect("the node starts");
+    let kestrel = Running(kestrel);
+    made(&home.join("r"), &socket(home), PATIENCE);
+    (kestrel, tern)
+}
+
+/// Has the node in `home` share `quest` with every machine it links,
+/// the folder `notes` of its scratch with it where `notes` says so.
+fn shares(home: &Path, quest: &str, notes: bool) {
+    let mut words = vec!["share", quest];
+    if notes {
+        words.extend(["--scratch", "notes"]);
+    }
+    let shared = mycelium(home, &words).output().expect("mycelium runs");
+    assert!(
+        shared.status.success(),
+        "{quest} wasn't shared: {}",
+        String::from_utf8_lossy(&shared.stderr)
+    );
+}
+
+/// A quest's record in `home` with one of each kind of file a quest
+/// holds, and a folder of its scratch.
+fn a_quest_of_every_kind(home: &Path) {
+    let ours = record(home, QUEST);
+    written(&ours, "README.md", "# Harbour\n");
+    written(&ours, "JOURNEY.md", "# Journey\n");
+    written(&ours, "plans/PLAN-20261115-HARBOR.md", "# A plan\n");
+    written(&ours, "attachments/chart.md", "a chart\n");
+    written(&ours, "attachments/journey/2026-11-15.md", "a day\n");
+    written(&scratch(home, QUEST), "notes/tide.md", "low at six\n");
+    written(&record(home, LATER), "README.md", "# Later\n");
+}
+
+/// What an open view of a quest reads of the record
+/// [`a_quest_of_every_kind`] writes, and what it doesn't.
+const READ: [&str; 3] = ["README.md", "JOURNEY.md", "plans/PLAN-20261115-HARBOR.md"];
+const UNREAD: [&str; 2] = ["attachments/chart.md", "attachments/journey/2026-11-15.md"];
+
+// The second commit of home's half: over the link the held dial made,
+// the far end is sent what an open view of a quest reads and nothing
+// else of it, with no mark of a gift written for it.
+#[test]
+fn the_machine_that_keeps_copies_is_sent_what_a_view_reads_and_no_more() {
+    let home = tempfile::tempdir().expect("a home");
+    let far = tempfile::tempdir().expect("tern's home");
+    let (home, far) = (home.path(), far.path());
+    a_quest_of_every_kind(home);
+    let (_kestrel, _tern) = kestrel_beside_tern(home, far, Some(A_KEY));
+    shares(home, QUEST, true);
+    let theirs = record(far, QUEST);
+    for read in READ {
+        made(far, &theirs.join(read), PATIENCE);
+    }
+    // A quest shared after, and held there, is past the looks that
+    // would have sent the rest of the first.
+    shares(home, LATER, false);
+    made(far, &record(far, LATER).join("README.md"), PATIENCE);
+    for unread in UNREAD {
+        assert!(
+            !theirs.join(unread).exists(),
+            "{unread} is none of what an open view reads, so it stays home"
+        );
+    }
+    assert!(
+        !scratch(far, QUEST).join("notes").exists(),
+        "nothing of the quest's scratch is sent, nor is its folder named"
+    );
+    assert!(
+        !home.join("s/mycelium/shared/given").exists(),
+        "and it is served by its link alone, no mark of a gift written"
+    );
+}
+
+// Nothing that machine says of a quest is taken: not a quest it
+// began, not what it wrote over its copy, not a document of its own;
+// and the log says so once a link, however many quests it speaks of.
+#[test]
+fn nothing_the_machine_that_keeps_copies_says_of_a_quest_is_taken() {
+    let home = tempfile::tempdir().expect("a home");
+    let far = tempfile::tempdir().expect("tern's home");
+    let (home, far) = (home.path(), far.path());
+    written(&record(home, QUEST), "README.md", "# Harbour\n");
+    written(&record(home, LATER), "README.md", "# Later\n");
+    written(&record(far, THEIRS), "README.md", "# Tern's own\n");
+    let (_kestrel, _tern) = kestrel_beside_tern(home, far, Some(A_KEY));
+    // The first quest tern speaks of on the link is one it began.
+    shares(far, THEIRS, false);
+    says(
+        home,
+        "spoke of QEST-20261117-HARBOR, and nothing it says of a quest is taken",
+    );
+    shares(home, QUEST, false);
+    let theirs = record(far, QUEST);
+    made(far, &theirs.join("README.md"), PATIENCE);
+    written(&theirs, "README.md", "# Harbour, as tern would have it\n");
+    written(&theirs, "plans/PLAN-20261117-TERNS.md", "# Tern's plan\n");
+    // A quest shared after, and held there, is past the looks that
+    // would have taken what tern wrote.
+    shares(home, LATER, false);
+    made(far, &record(far, LATER).join("README.md"), PATIENCE);
+    let ours = record(home, QUEST);
+    assert_eq!(
+        fs::read_to_string(ours.join("README.md")).expect("its README"),
+        "# Harbour\n",
+        "what tern wrote over its copy is not taken"
+    );
+    assert!(
+        !ours.join("plans/PLAN-20261117-TERNS.md").exists(),
+        "nor is a document tern wrote beside it"
+    );
+    assert!(
+        !record(home, THEIRS).exists(),
+        "nor is a quest tern began taken up"
+    );
+    let said = fs::read_to_string(home.join("log")).expect("the log");
+    assert_eq!(
+        said.matches(", spoke of ").count(),
+        said.matches(" is linked as the machine that keeps copies")
+            .count(),
+        "the log says so once a link, of the first quest alone: {said}"
+    );
+}
+
+// The log says once, as the link is taken, which machine is sent the
+// copies, by which dial, and what the file of keys holds by
+// fingerprint, so none of it is worked out from a start line.
+#[test]
+fn a_link_to_the_machine_that_keeps_copies_says_its_dial_and_its_keys() {
+    let home = tempfile::tempdir().expect("a home");
+    let far = tempfile::tempdir().expect("tern's home");
+    let (home, far) = (home.path(), far.path());
+    let (_kestrel, _tern) = kestrel_beside_tern(home, far, Some(A_WHOLE_KEY));
+    let said = says(
+        home,
+        "tern is linked as the machine that keeps copies of the quests this machine shares",
+    );
+    let known = home.join("known");
+    let wanted = format!(
+        "reached at 192.0.2.7 by a dial that reads no SSH configuration file and \
+         takes no key but one named in {}, which holds 1 line that could name a key \
+         ({ITS_PRINT}) and which this node's account can write: it is sent what an open view \
+         of each quest reads and no more, nothing it says of a quest is taken, and it is \
+         refused all a worker is",
+        known.display()
+    );
+    assert!(said.contains(&wanted), "{wanted:?} is said: {said}");
+}
+
+// A link over SSH the node was told nothing of shares a quest whole,
+// as it always did: what the machine that keeps copies is left out of
+// is left out by its word alone.
+#[test]
+fn a_machine_dialled_with_no_word_of_copies_is_shared_a_quest_whole() {
+    let home = tempfile::tempdir().expect("a home");
+    let far = tempfile::tempdir().expect("tern's home");
+    let (home, far) = (home.path(), far.path());
+    a_quest_of_every_kind(home);
+    let (_kestrel, _tern) = kestrel_beside_tern(home, far, None);
+    shares(home, QUEST, true);
+    let theirs = record(far, QUEST);
+    for sent in READ.into_iter().chain(UNREAD) {
+        made(far, &theirs.join(sent), PATIENCE);
+    }
+    made(far, &scratch(far, QUEST).join("notes/tide.md"), PATIENCE);
+    let said = fs::read_to_string(home.join("log")).expect("the log");
+    assert!(
+        !said.contains("keeps copies"),
+        "and the log says of no machine that it keeps copies: {said}"
+    );
 }

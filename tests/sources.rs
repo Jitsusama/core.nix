@@ -260,3 +260,99 @@ fn a_line_that_reads_the_source_is_told_from_one_that_reads_what_is_written() {
     ));
     assert!(!reads_the_source("let source = read(\"clones.rs\");"));
 }
+
+/// Each line of the crate's code, its tests apart, that says who
+/// keeps copies on a link otherwise than by naming nobody or by
+/// declaring the field: the file under src, then the line.
+fn marks_of_copies() -> Vec<String> {
+    let src = src();
+    let mut found = Vec::new();
+    walk(&src, &["tests", "tests.rs"], &mut found);
+    found.sort();
+    // The command's own two are the word a start line says, as it
+    // is parsed and as the node holds it: neither is a link's.
+    let plain = [
+        "keeps_copies: None,",
+        "pub keeps_copies: Option<Held>,",
+        "keeps_copies: bool,",
+        "keeps_copies: Option<(String, PathBuf)>,",
+    ];
+    found
+        .iter()
+        .flat_map(|path| {
+            let text = std::fs::read_to_string(path).expect("a source");
+            let file = path.strip_prefix(&src).expect("a file under src");
+            before_its_tests(&text)
+                .lines()
+                .map(str::trim)
+                .filter(|line| line.starts_with("keeps_copies:") || line.starts_with("pub keeps_"))
+                .filter(|line| !plain.contains(line))
+                .map(|line| format!("{}: {line}", file.display()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+// The second commit of home's half: a link is the machine's that
+// keeps copies by the dial held to its file of keys and by nothing
+// else, so the mark is laid in one place, beside the mark of a
+// worker, and every other way in says nobody keeps copies there.
+#[test]
+fn a_link_is_marked_the_machines_that_keeps_copies_by_the_held_dial_alone() {
+    assert_eq!(
+        marks_of_copies(),
+        ["link/dial.rs: keeps_copies: self.held.clone(),"],
+        "one line of the crate's code lays the mark, the held dial's"
+    );
+    let dial = std::fs::read_to_string(src().join("link/dial.rs")).expect("the dial");
+    let laid = "worker: self.held.is_some(),\n            keeps_copies: self.held.clone(),";
+    assert!(
+        before_its_tests(&dial).contains(laid),
+        "and it lays the mark of a worker with it, by the same dial"
+    );
+}
+
+/// The body of the function `opening` begins in `code`, as far as the
+/// first line after it that closes a function of a type's own.
+fn body_of<'a>(code: &'a str, opening: &str) -> &'a str {
+    let from = code.find(opening).expect("the function is there");
+    let rest = &code[from..];
+    let to = rest.find("\n    }\n").or_else(|| rest.find("\n}\n"));
+    &rest[..to.expect("the function ends")]
+}
+
+// Round council-20261209T055013142-000041 (F1, F7, F12, F17): the
+// test a merge waits for reads the list of words a dial over SSH
+// says, so the dial must run that list and no other word, or the
+// list is proved and the command isn't.
+#[test]
+fn a_dial_over_ssh_runs_the_one_list_of_words_and_no_other() {
+    let dial = std::fs::read_to_string(src().join("link/dial.rs")).expect("the dial");
+    let code = before_its_tests(&dial);
+    let body = body_of(
+        &code,
+        "    fn spawn_through(&self, program: &str, realm: &str)",
+    );
+    assert!(
+        body.contains("ssh.args(self.dialled(realm));"),
+        "SSH is given the list: {body}"
+    );
+    let given = body.matches(".arg(").count() + body.matches(".args(").count();
+    assert_eq!(given, 1, "and no word beside it: {body}");
+}
+
+// The same round (F4, F13, F23): a node asks whether the file of
+// keys it was told of may be kept to before it does anything else,
+// so none starts a dial held to a file others may write.
+#[test]
+fn a_node_asks_of_its_file_of_keys_before_all_else_it_does() {
+    let command = std::fs::read_to_string(src().join("main.rs")).expect("the command");
+    let code = before_its_tests(&command);
+    let body = body_of(&code, "\nfn run_node(");
+    let first = body.lines().nth(2).map(str::trim);
+    assert_eq!(
+        first,
+        Some("node.keeper_held()?;"),
+        "the first thing a node does as it runs: {body}"
+    );
+}

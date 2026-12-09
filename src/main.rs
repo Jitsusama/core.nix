@@ -28,7 +28,7 @@ use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
-use mycelium::link::dial::{Connection, Dial as _, Held, Program, Ssh, Way};
+use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
 use mycelium::link::membership::{
     FromAWay, HeldOff, Holding, KeepsCopies, Membership, Proven, Realm,
@@ -1689,10 +1689,6 @@ fn keeper_said(said: &str) -> Result<(String, PathBuf), String> {
     }
     Ok((keeper.to_owned(), PathBuf::from(known)))
 }
-
-/// The most bytes of a file of keys a node reads to see that it names
-/// one, as it starts.
-const KEYS_MOST: u64 = 1 << 20;
 
 /// Readies this process to run `node`: it may hold as many open files as
 /// its limit lets it, and its links send files at the pace it names.
@@ -5715,6 +5711,7 @@ fn serve_link(
             said: None,
             releases: false,
             worker: false,
+            keeps_copies: None,
             named: None,
             booked: None,
             way: None,
@@ -10811,7 +10808,8 @@ mod tests {
 
     /// The words a dial over SSH into the realm `harbour` is run
     /// with: `first`, then each of `options` behind `-o`, then the
-    /// machine at 192.0.2.`last` and the link's command.
+    /// machine at 192.0.2.`last` and the link's command, which the
+    /// node there was told is `/opt/mycelium` and no default.
     fn dial_says(first: &[&str], options: &[&str], last: u8) -> Vec<String> {
         let machine = format!("mycelium@192.0.2.{last}");
         (first.iter().copied())
@@ -10819,7 +10817,7 @@ mod tests {
             .chain([
                 "--",
                 machine.as_str(),
-                "mycelium",
+                "/opt/mycelium",
                 "link",
                 "--realm",
                 "harbour",
@@ -10857,6 +10855,8 @@ mod tests {
             "ControlPath=/run/master",
             "--ssh-keeps-copies",
             "mycelium@192.0.2.7=/keys/known",
+            "--remote-command",
+            "/opt/mycelium",
         ];
         let Ok(Some(Action::Node(node))) = Command::try_parse_from(line).map(|asked| asked.action)
         else {
@@ -11101,6 +11101,12 @@ mod tests {
                 "shared",
                 key.to_vec(),
                 0o664,
+                "its group or anyone may write it",
+            ),
+            (
+                "open",
+                key.to_vec(),
+                0o646,
                 "its group or anyone may write it",
             ),
         ] {

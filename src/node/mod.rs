@@ -28608,6 +28608,7 @@ mod tests {
             said: None,
             releases: false,
             worker: false,
+            keeps_copies: None,
             named: None,
             booked: None,
             way: None,

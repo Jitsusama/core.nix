@@ -3704,7 +3704,12 @@ Three seams shape a link:
   What a file tightened for every dial goes unread by this one as
   well, a list of revoked keys or a choice of algorithms: a revoked
   key is named by an `@revoked` line of KNOWN_HOSTS, and the rest is
-  said among the node's options. The
+  said among the node's options. An `@revoked` line answers only
+  where its names match the name the dial's lines are matched by, or
+  say `*`, and a list of revoked keys kept as a file of its own is
+  said by `RevokedHostKeys=FILE` among those options. What a unit
+  moves out of the account's SSH configuration for this dial, an
+  identity or a jump, it says among them too. The
   words the node gives for a window's join of a session there say the
   ten too, where that dial is the one that reached the machine, and
   read the terminal's own configuration, which names the person's way
@@ -3735,8 +3740,47 @@ Three seams shape a link:
   never comes up. A build from before the word refuses a start line
   that says it, so a unit's line says it only where every build that
   unit may start knows it. It is the word of whoever writes the node's
-  start line. Nothing else reads it yet: what the node's end gives
-  over that link comes with what reads it.
+  start line. The link that dial makes, and no other, is the link of
+  the machine that keeps copies, whatever name its far end says and
+  whatever either end declares: no mark is read or written for it.
+  Over it the node's end says and serves every quest the node shares
+  in its own right, and of each only what an open view of the quest
+  reads: its README, its journey in `JOURNEY.md`, and each `.md`
+  file standing in its `plans`, `research`, `briefs` or `reports`
+  folder. Nothing else of a quest is sent or named: no attachment,
+  the daily files of a journey among them, no file in a folder under
+  those four, nothing of its scratch, no folder of scratch and no
+  clone, not for a name asked, a gate's result or a gift a person
+  made that machine beside. A quest shared only for those under it
+  is withheld as from any worker. Nothing that end says of a quest
+  is taken or kept, a file, a deletion or a quest it names, and the
+  log says so once a link: `NAME, the machine that keeps copies of
+  the quests this machine shares, spoke of QUEST, and nothing it says
+  of a quest is taken: no file, no deletion and no quest it names, of
+  which no more is said on this link`. A file it asks for that no
+  open view reads is said once a link too: `FILE of QUEST, asked for
+  by NAME, the machine that keeps copies of the quests this machine
+  shares, is not sent it, nor is any other file no open view of a
+  quest reads, of which no more is said on this link`. That end is a
+  worker in all a worker is refused: it starts, steers and updates
+  nothing here. It is given nothing a worker a provider lent is
+  given beside: no gate is answered, no message waits for its link,
+  and the node's store keeps it as no worker. As the link is taken
+  the log says once `NAME is linked as the machine that keeps copies
+  of the quests this machine shares, reached at HOST by a dial that
+  reads no SSH configuration file and takes no key but one named in
+  KNOWN_HOSTS, which holds N lines that could name a key (PRINTS)
+  and which this node's account can write: it is sent what an open
+  view of each quest reads and no more, nothing it says of a quest is
+  taken, and it is refused all a worker is`. HOST is the machine
+  DEST names, its user left out. PRINTS names the first
+  four of those lines, each by the kind of its key and the key's
+  fingerprint as `ssh-keygen -l` prints it, `ssh-ed25519 SHA256:...`,
+  behind `@cert-authority` or `@revoked` where the line opens so, or
+  as `a line no key reads from`, then `K more` where the file holds
+  more; the line says `can't write` where the account can't, and
+  `KNOWN_HOSTS, which isn't taken as it stands now (WHY)` where the
+  file is no longer one the node takes.
   More machines over SSH may be named in `--ssh-file PATH`, a
   destination a line as `--ssh` takes it, each dialled with the node's
   `--ssh-option`s and `--remote-command`, so machines beside each other
