@@ -3895,8 +3895,14 @@ Singleton {
             delete held[old];
         return held;
     }
+    // Whether a join asked as `named` is one of those: by its own name
+    // alone, since any program may say one, and `constructor` names
+    // something of every plain object (#9073's round).
+    function joinIsComing(named) {
+        return Object.prototype.hasOwnProperty.call(joinsComing, String(named));
+    }
     function joinCome(named) {
-        if (joinsComing[named] === undefined)
+        if (!joinIsComing(named))
             return joinsComing;
         const held = Object.assign({}, joinsComing);
         delete held[named];
@@ -3921,11 +3927,18 @@ Singleton {
     // (untaken): the session was offered for its window shutting until
     // that join was asked, which took it away, so it's offered again
     // rather than lost with nothing to say which it was. Whatever the
-    // `cause`: a window that comes after all leaves a row one press of
-    // Reopen takes away, where a row gone leaves nothing.
+    // `cause`, which untaken has held to the ones it knows: a window that
+    // comes after all leaves a row one press of Reopen takes away, where
+    // a row gone leaves nothing. No window came, so no patience is owed
+    // the join asked for: a press on the row offered again joins at once,
+    // where it did nothing and said nothing (attachPatience).
     function joinUntaken(named, cause) {
         const address = joinsComing[named];
         joinsComing = joinCome(named);
+        const asked = Object.assign({}, attaching);
+        for (const joining of Object.keys(asked).filter(one => one.endsWith(`:${address}`)))
+            delete asked[joining];
+        attaching = asked;
         console.info(`sessions: no window opened to join ${Viewers.idSaid(address, wordsShown)} `
             + `again${cause === "" ? "" : ` (${cause})`}: the agents daemon is asked to offer `
             + "it to reopen again");
@@ -3936,15 +3949,22 @@ Singleton {
     // One the daemon wasn't there to hear is held, the latest word of
     // each address, and said again as it next says anything: it starts
     // again at each switch, and a cut it never heard of is a window
-    // gone with nothing to say which it was.
+    // gone with nothing to say which it was. A word it hears lets go any
+    // older one held of that address, which said after it would undo it.
     property var joinsUnheard: ({})
     function joinSay(ask, address) {
         reopenKind.ask({ ask: ask, address: address },
             answer => root.joinHeard(ask, address, answer));
     }
     function joinHeard(ask, address, answer) {
-        if (answer !== null)
+        if (answer !== null) {
+            if (Object.prototype.hasOwnProperty.call(joinsUnheard, address)) {
+                const held = Object.assign({}, joinsUnheard);
+                delete held[address];
+                joinsUnheard = held;
+            }
             return;
+        }
         joinsUnheard = Object.assign({}, joinsUnheard, { [address]: ask });
         console.info(`sessions: the agents daemon wasn't there to hear ${ask} of `
             + `${Viewers.idSaid(address, wordsShown)}: said again once it answers`);
@@ -3969,7 +3989,13 @@ Singleton {
     // another machine runs a session at, which is all that's passed on;
     // what it can add is a row offering a join Go To already makes, which
     // Forget It takes away. Each is said to the journal, asked or not and
-    // why.
+    // why. It answers `unknown` where the join ended as a way lost ends
+    // one and no machine else is known to run a session there, as a shell
+    // just started knows none before the node has said them: the script
+    // tells it once more, where the cut was weighed as nobody's and lost.
+    // One Reopen took from the offered whose join then ends any other way
+    // stays taken, meant so: a join refused would be refused again, and
+    // he saw its window say why.
     function joinEnded(address, code, named) {
         const how = /^[1-9]\d{0,2}$/.test(String(code)) ? Number(code) : 0;
         const said = Viewers.wordsSaid(String(address), wordsShown);
@@ -3980,18 +4006,19 @@ Singleton {
         if (unlike !== "") {
             console.info(`sessions: a join of ${said} ended ${how}, offered to reopen no more `
                 + `than before: ${unlike}`);
-            return;
+            return session === undefined && joinUncut(how, true) === "" ? "unknown" : "heard";
         }
         const other = session.window ?? null;
         if (other !== null && listedNow(other) && String(other.opened ?? "") !== String(named)) {
             console.info(`sessions: a join of ${said} ended ${how}, and window ${other.id} `
                 + "is still on it, so it's offered to reopen no more than before");
-            return;
+            return "heard";
         }
         console.info(`sessions: the window on ${said} shut under it, its join ending ${how}, `
             + `while ${Viewers.idSaid(String(session.machine), wordsShown)} runs it on: `
             + "the agents daemon is asked to offer it to reopen");
         joinSay("join-shut", at);
+        return "heard";
     }
 
     // The words the Portal's entry runs (modules/portal: `portal --hold`), or
@@ -4513,14 +4540,15 @@ Singleton {
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
         const portal = aPortalsName(named);
-        // A join's window that never opened: offered again, where it was.
-        if (joinsComing[named] !== undefined) {
-            joinUntaken(named, given);
+        const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
+        // A join's window that never opened: offered again, where it was,
+        // its cause said only where it's one of those known.
+        if (joinIsComing(named)) {
+            joinUntaken(named, why);
             return;
         }
         if ((!portal && !Viewers.aViewersName(named)) || !/^\d+$/.test(String(asked)))
             return;
-        const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
         if (why !== given)
             console.info(SessionLines.causeUnknown(named, given, wordsShown));
         if (given === "" && causedAsks[named]?.asked === String(asked)) {
@@ -5357,8 +5385,8 @@ Singleton {
         // joinEnded, as join-ends.sh says the words that joined a session
         // another machine holds ended by themselves and badly: its
         // address, how they ended and its window's app id.
-        function joinEnded(address: string, code: string, named: string): void {
-            root.joinEnded(address, code, named);
+        function joinEnded(address: string, code: string, named: string): string {
+            return root.joinEnded(address, code, named);
         }
 
         // kittyStarted, as the sessions kitty's unit says it started.

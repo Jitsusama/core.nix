@@ -5,7 +5,9 @@
 # how they ended and the window's app id; they end well, or the window is
 # hung up under them as Joel closing it does, which tells it nothing; and
 # a shell that doesn't hear is told once more, and said in the window
-# and to the journal where it doesn't hear then either. Each run ends as
+# and to the journal where it doesn't hear then either; one that knows
+# no session there yet is told once more the same way, and one that
+# stalled is not, each said where it's left so. Each run ends as
 # its words did. What the script tells the shell is held to what
 # Sessions.qml's handler takes and passes on, so the two can't drift
 # apart while both pass alone.
@@ -24,7 +26,8 @@ for stood in qs systemd-cat; do
   cat "$hears" >> "$work/bin/$stood"
   chmod +x "$work/bin/$stood"
 done
-export PATH="$work/bin:$PATH" JOIN_ENDS_ASKED="$work/asked"
+# No pause between the two tellings: no case here judges one.
+export PATH="$work/bin:$PATH" JOIN_ENDS_ASKED="$work/asked" JOIN_ENDS_PAUSE=0
 failed=0
 
 # Says a case failed, by name, with what was found.
@@ -91,6 +94,47 @@ $once
 systemd-cat --identifier=join-ends --priority=warning echo $unheard" ] ||
   fail "a shell that doesn't hear is said" "$ended $said $told"
 
+# A shell there but not yet told the node's sessions answers that it
+# knows none at that address, which would weigh the cut as nobody's: it's
+# told once more, and nothing is said where it knows by then.
+touch "$JOIN_ENDS_ASKED.unknown"
+ended=0
+"$sh" "$script" SKIFF1 "$sh" "$words" ends 255 2> "$work/said" || ended=$?
+told=$(asked)
+said=$(cat "$work/said")
+[ "$ended$said" = 255 ] && [ "$told" = "$once
+$once" ] || fail "a shell that knows the session the second time is told twice" "$ended $said $told"
+
+# One that knows none either time is said so, in its own words.
+touch "$JOIN_ENDS_ASKED.unknowing"
+ended=0
+"$sh" "$script" SKIFF1 "$sh" "$words" ends 255 2> "$work/said" || ended=$?
+rm -f "$JOIN_ENDS_ASKED.unknowing"
+told=$(asked)
+said=$(cat "$work/said")
+unknown="sessions: the shell knew no session there as it was told that the join of SKIFF1 ended 255"
+[ "$ended" = 255 ] && [ "$said" = "$unknown" ] && [ "$told" = "$once
+$once
+systemd-cat --identifier=join-ends --priority=warning echo $unknown" ] ||
+  fail "a shell that knows no session there is said" "$ended $said $told"
+
+# One that stalled is told once, never again, since the first telling may
+# yet be heard and a second would say one cut twice; and it's said. An
+# address of no address's shape is told the shell as given, which holds
+# it to a session's, and named in no line the script says.
+touch "$JOIN_ENDS_ASKED.stalled"
+ended=0
+"$sh" "$script" 'SKIFF1 x' "$sh" "$words" ends 69 2> "$work/said" || ended=$?
+rm -f "$JOIN_ENDS_ASKED.stalled"
+told=$(asked)
+said=$(cat "$work/said")
+stalled="sessions: the shell stalled as it was told, and may yet hear, that the join of a session"
+stalled="$stalled whose address has no address's shape ended 69"
+spaced="qs ipc call sessions joinEnded SKIFF1 x 69 "
+[ "$ended" = 69 ] && [ "$said" = "$stalled" ] && [ "$told" = "$spaced
+systemd-cat --identifier=join-ends --priority=warning echo $stalled" ] ||
+  fail "a shell that stalled is told once and said" "$ended $said $told"
+
 # A window hung up under its join, as Joel closing it does: the script
 # and its words are both hung up, the script first, which ends there, so
 # the shell is told nothing, though the words then end as ssh cut would.
@@ -121,10 +165,11 @@ told=$(asked)
 [ "$ended$told" = 129 ] || fail "a window closed on both at once tells nothing" "$ended $told"
 
 # The shell's handler takes the three words in the order the script says
-# them, and passes them on to the shell's own joinEnded in that order.
-taken=$(grep -c -F 'function joinEnded(address: string, code: string, named: string): void {' \
+# them, passes them on to the shell's own joinEnded in that order, and
+# answers what that says, which the script reads `unknown` from.
+taken=$(grep -c -F 'function joinEnded(address: string, code: string, named: string): string {' \
   "$sessions" || true)
-passed=$(grep -c -F 'root.joinEnded(address, code, named);' "$sessions" || true)
+passed=$(grep -c -F 'return root.joinEnded(address, code, named);' "$sessions" || true)
 [ "$taken$passed" = 11 ] || fail "the shell's handler takes what the script says" "$taken $passed"
 
 exit "$failed"

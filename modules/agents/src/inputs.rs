@@ -202,6 +202,9 @@ pub struct Inputs {
     pub boot: String,
     /// What Joel said of the sessions to reopen.
     pub kept: Kept,
+    /// The windows told shut before the node had said its sessions, held
+    /// until it has.
+    pub unplaced: crate::shut::Unplaced,
     /// The account's home folder, which a folder to reopen in is said
     /// from.
     pub home: String,

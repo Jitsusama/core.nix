@@ -23,25 +23,46 @@
 # from this one; the shell decides whether it's offered, by which codes
 # a way lost ends with (Sessions.qml's joinEnded), within 5 s, so a shell
 # stalled leaves no script behind. A shell not there to hear is told
-# once more two seconds on, since it starts again at each switch and a
-# way that drops then is the same loss; unheard twice, the script says
-# so in the window and, since the window closes with it, to the journal.
+# once more two seconds on (JOIN_ENDS_PAUSE, which a test shortens),
+# since it starts again at each switch and a way that drops then is the
+# same loss; so is one that answers `unknown`, there but not yet told
+# the node's sessions, which would weigh the cut as no session's. One
+# that stalled is not told again, as opens-in-sessions.sh has it: the
+# first telling may yet be heard, and a second would say one cut twice.
+# Left unheard, unknown or stalled, the script says so in the window
+# and, since the window closes with it, to the journal, naming the
+# address only where it has an address's shape, the node's word being
+# another machine's.
 address=$1
 shift
 "$@"
 code=$?
 [ "$code" -ne 0 ] || exit 0
-heard=1
-for pause in 0 2; do
+case $address in
+  '' | *[!A-Za-z0-9]*) named="a session whose address has no address's shape" ;;
+  *) named=$address ;;
+esac
+left="the shell didn't hear"
+for pause in 0 "${JOIN_ENDS_PAUSE:-2}"; do
   sleep "$pause"
-  if timeout 5 qs ipc call sessions joinEnded "$address" "$code" "${MYCELIUM_APP_ID:-}" \
-    > /dev/null 2>&1; then
-    heard=0
-    break
-  fi
+  answer=$(timeout 5 qs ipc call sessions joinEnded "$address" "$code" \
+    "${MYCELIUM_APP_ID:-}" 2> /dev/null)
+  told=$?
+  case $told:$answer in
+    124:*)
+      left="the shell stalled as it was told, and may yet hear,"
+      break
+      ;;
+    0:unknown) left="the shell knew no session there as it was told" ;;
+    0:*)
+      left=
+      break
+      ;;
+    *) left="the shell didn't hear" ;;
+  esac
 done
-if [ "$heard" -ne 0 ]; then
-  said="sessions: the shell didn't hear that the join of $address ended $code"
+if [ -n "$left" ]; then
+  said="sessions: $left that the join of $named ended $code"
   echo "$said" >&2
   systemd-cat --identifier=join-ends --priority=warning echo "$said" 2> /dev/null || :
 fi
