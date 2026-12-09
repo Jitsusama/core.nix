@@ -190,6 +190,11 @@ pub struct Ssh {
 pub struct Held {
     /// The one file the far end's key is read from.
     pub keys: PathBuf,
+    /// The name this node was told that machine says in its hello,
+    /// the node's own word and never the far end's: a far end of
+    /// this dial that says another is refused, so whatever goes by
+    /// that machine's name goes by the name the node was told.
+    pub name: String,
 }
 
 impl Held {
@@ -1701,6 +1706,7 @@ mod tests {
         };
         let held = Held {
             keys: dir.path().join("known"),
+            name: "kestrel".to_owned(),
         };
         assert!(
             reaches_a_worker(Some(held)),

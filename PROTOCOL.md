@@ -3689,9 +3689,15 @@ Three seams shape a link:
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
   One of a node's own `--ssh` destinations may be named as the machine
-  that keeps copies of the quests this node shares, with the one file
-  the key it answers SSH with is read from, in `--ssh-keeps-copies
-  DEST=KNOWN_HOSTS`, given once. That one dial reads no configuration
+  that keeps copies of the quests this node shares, with the name that
+  machine says in its hello and the one file the key it answers SSH
+  with is read from, in `--ssh-keeps-copies NAME=DEST=KNOWN_HOSTS`,
+  given once. The dial proves a key in that file and no name, so the
+  name is the node's to say: a far end of that dial that says hello
+  under any other name is refused, having been said this node's hello
+  and no more, and why, with the name it said, is kept as why NAME's
+  link was refused. NAME is not empty and holds no space, or the
+  start line is refused. That one dial reads no configuration
   file, the account's or the system's: it says `-F /dev/null` first of
   all, so nothing applies to it but what its own line says, whatever a
   file could say that an SSH knows and the node never heard of. Then

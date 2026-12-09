@@ -215,7 +215,7 @@ fn the_dial_of_the_machine_that_keeps_copies_is_held_to_the_file_its_word_names(
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let known = keys(home, "known", A_KEY);
-    let word = format!("mycelium@192.0.2.7={}", known.display());
+    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
     let links = home.join("links");
     fs::write(&links, "mycelium@192.0.2.7\nmycelium@192.0.2.9\n").expect("a file of SSH links");
     fs::set_permissions(&links, fs::Permissions::from_mode(0o644)).expect("it is the node's own");
@@ -324,7 +324,7 @@ fn a_node_whose_word_of_copies_it_cannot_keep_does_not_start() {
         .expect("its group may write it");
     fs::create_dir(at("folder")).expect("a folder");
     let dials = ["--ssh", "mycelium@192.0.2.7"];
-    let to = |file: &str| format!("mycelium@192.0.2.7={file}");
+    let to = |file: &str| format!("tern=mycelium@192.0.2.7={file}");
     let unkept = "as the one file mycelium@192.0.2.7's key is read from, and";
 
     for (file, why) in [
@@ -368,12 +368,12 @@ fn a_word_of_copies_that_names_no_dial_or_no_plain_file_is_a_wrong_start_line() 
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let dials = ["--ssh", "mycelium@192.0.2.7"];
-    let elsewhere = "mycelium@192.0.2.9=/keys/known";
+    let elsewhere = "tern=mycelium@192.0.2.9=/keys/known";
     let twice = [
         "--ssh-keeps-copies",
-        "mycelium@192.0.2.7=/keys/known",
+        "tern=mycelium@192.0.2.7=/keys/known",
         "--ssh-keeps-copies",
-        "mycelium@192.0.2.7=/keys/known",
+        "tern=mycelium@192.0.2.7=/keys/known",
     ];
     let wrong = [
         (
@@ -405,27 +405,46 @@ fn a_word_of_copies_that_names_no_dial_or_no_plain_file_is_a_wrong_start_line() 
     }
     for (word, why) in [
         ("mycelium@192.0.2.7", "it says no `=`"),
-        ("mycelium@192.0.2.7=known", "is not whole from the root"),
-        ("=/keys/known", "names no destination, or no file"),
-        ("mycelium@192.0.2.7=", "names no destination, or no file"),
-        ("mycelium@192.0.2.7=/keys/kn own", "more than a file's name"),
+        ("mycelium@192.0.2.7=/keys/known", "it says one `=`"),
         (
-            "mycelium@192.0.2.7=/keys/kn\town",
+            "tern=mycelium@192.0.2.7=known",
+            "is not whole from the root",
+        ),
+        ("tern==/keys/known", "names no destination, or no file"),
+        (
+            "tern=mycelium@192.0.2.7=",
+            "names no destination, or no file",
+        ),
+        (
+            "tern=mycelium@192.0.2.7=/keys/kn own",
             "more than a file's name",
         ),
-        ("mycelium@192.0.2.7=/keys/%h", "more than a file's name"),
         (
-            "mycelium@192.0.2.7=/keys/${HOME}",
+            "tern=mycelium@192.0.2.7=/keys/kn\town",
             "more than a file's name",
         ),
-        ("mycelium@192.0.2.7=/keys/a=b", "more than a file's name"),
         (
-            "mycelium@192.0.2.7=/keys/\"known\"",
+            "tern=mycelium@192.0.2.7=/keys/%h",
             "more than a file's name",
         ),
-        ("mycelium@192.0.2.7=/keys/kn'own", "more than a file's name"),
         (
-            "mycelium@192.0.2.7=/keys/kn\\own",
+            "tern=mycelium@192.0.2.7=/keys/${HOME}",
+            "more than a file's name",
+        ),
+        (
+            "tern=mycelium@192.0.2.7=/keys/a=b",
+            "more than a file's name",
+        ),
+        (
+            "tern=mycelium@192.0.2.7=/keys/\"known\"",
+            "more than a file's name",
+        ),
+        (
+            "tern=mycelium@192.0.2.7=/keys/kn'own",
+            "more than a file's name",
+        ),
+        (
+            "tern=mycelium@192.0.2.7=/keys/kn\\own",
             "more than a file's name",
         ),
     ] {
@@ -482,7 +501,7 @@ fn the_dial_of_the_machine_that_keeps_copies_reads_no_configuration_file() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let known = keys(home, "known", A_KEY);
-    let word = format!("mycelium@192.0.2.7={}", known.display());
+    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
 
     let (_node, bin) = dialling(
         home,
@@ -531,7 +550,7 @@ fn a_real_ssh_reads_the_held_dial_as_held_whatever_the_node_was_given() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let known = keys(home, "known", A_KEY);
-    let word = format!("mycelium@192.0.2.7={}", known.display());
+    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
     let against = [
         "StrictHostKeyChecking=no",
         "VerifyHostKeyDNS=yes",
@@ -654,7 +673,7 @@ fn kestrel_beside_tern(home: &Path, far: &Path, keeps: Option<&str>) -> (Running
     made(&far.join("r"), &socket(far), PATIENCE);
     let word = keeps.map(|said| {
         let known = keys(home, "known", said);
-        format!("mycelium@192.0.2.7={}", known.display())
+        format!("tern=mycelium@192.0.2.7={}", known.display())
     });
     let mut kestrel = mycelium(home, &["node"]);
     kestrel.args(["--machine", "kestrel", "--ssh", "mycelium@192.0.2.7"]);

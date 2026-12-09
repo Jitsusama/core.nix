@@ -350,7 +350,7 @@ fn marks_of_copies() -> Vec<String> {
         "keeps_copies: None,",
         "pub keeps_copies: Option<Held>,",
         "keeps_copies: bool,",
-        "keeps_copies: Option<(String, PathBuf)>,",
+        "keeps_copies: Option<Keeper>,",
     ];
     found
         .iter()
