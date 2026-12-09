@@ -376,22 +376,27 @@ Scope {
     // working in no place listed it's the one he last started work in, which the foot
     // never named (a council, 2026-12-09); with the places still on their way, that it
     // starts; and with none to begin at, that nothing would and whether for want of
-    // the places' list, before he presses (TalkStarts.js's saidAhead).
-    readonly property string startsSaid: {
+    // the places' list, or of any place in it, before he presses (TalkStarts.js's
+    // saidAhead). What it goes by is worked out once (startAhead) and kept at his Return,
+    // so the start asked is the one the foot said.
+    readonly property string startsSaid: startAhead === null ? ""
+        : Starts.saidAhead(startAhead.place, startAhead, said)
+    readonly property var startAhead: starts && agents() !== null ? aheadFor(session) : null
+    // What the foot goes by for a start said over `over` (TalkStarts.js's aheadOf): its
+    // place and how the places stand as Agents holds them now.
+    function aheadFor(over) {
         const door = agents();
-        if (!starts || door === null)
-            return "";
-        const listed = door.startPlaces.length > 0;
-        return Starts.saidAhead(placeFor(session), { listed, over: session !== null,
-            coming: door.startPlacesAsking || (!listed && door.startPlacesUnlisted === "") },
-            said);
+        return Starts.aheadOf(placeFor(over), over !== null, {
+            places: door.startPlaces.length, asking: door.startPlacesAsking,
+            asked: door.startPlacesAsked, unlisted: door.startPlacesUnlisted });
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
-    // sent, seed, over, place, asked, held }`, whom it's told, when he said it, his words
-    // with what went with them as the void is told them and as the cell is seeded with
-    // them, the pi session he said it over, the place the foot named as he pressed, ""
-    // where it named none, whether Agents was asked yet and the hold it started under,
-    // "" until it has; null while none is. One at a time, as Agents starts one at a time.
+    // sent, seed, over, ahead, asked, held, machine }`, whom it's told, when he said it,
+    // his words with what went with them as the void is told them and as the cell is
+    // seeded with them, the pi session he said it over, what the foot went by as he
+    // pressed (startAhead), whether Agents was asked yet, and the hold it started under
+    // and the machine that holds it, "" until it has; null while none is. One at a time,
+    // as Agents starts one at a time.
     property var start: null
 
     // Return on a line that begins a start: his words leave the line and stand under it
@@ -412,8 +417,8 @@ Scope {
         // link's offered words are read. The void is still told every row, as it was
         // sent them (a council, 2026-12-09).
         const seed = Said.said(text, Starts.seedRows(shownRows));
-        start = { to: hears, since, sent, seed, over: session, place: placeFor(session),
-            asked: false, held: "" };
+        start = { to: hears, since, sent, seed, over: session, ahead: startAhead,
+            asked: false, held: "", machine: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
         registers = [];
@@ -424,32 +429,33 @@ Scope {
         askStart();
     }
 
-    // Asks Agents for the start once what the cloud offers and the places have been heard,
-    // or `anyway` once its patience ran out, where Agents says in its own words which
-    // hasn't come: asked at once, a Return in the shell's first moments was refused for
-    // offers still on their way, his words already gone from the line. It starts at the
-    // place the foot named as he pressed, else the one TalkStarts.js's placeOf names now
-    // (placeAsked), and with none it isn't asked, which says why:
-    // Agents' own why where the places weren't listed, which said over a session's
-    // window was told as "say which repository: over a session's window", and said
-    // over a session working in no place listed, that (TalkStarts.js's whyNowhere).
+    // Asks Agents for the start once what the cloud offers has been heard, and the places
+    // too where the foot said they were coming, or `anyway` once its patience ran out,
+    // where Agents says in its own words which hasn't come: asked at once, a Return in
+    // the shell's first moments was refused for offers still on their way, his words
+    // already gone from the line. It starts at the place the foot named as he pressed,
+    // waiting on no list it won't read; where the foot named none while the places were
+    // coming, at the one TalkStarts.js's placeOf names now; and where the foot said
+    // nothing would start, nothing is asked (TalkStarts.js's askedAt). With no place it
+    // says why: Agents' own why where the places weren't listed, which said over a
+    // session's window was told as "say which repository: over a session's window", and
+    // said over a session working in no place listed, that (TalkStarts.js's whyNowhere).
     // Agents answers a start it refuses unasked by counting no sprout, its why on the
     // act's key; one it asks is told as it stands (startStood).
     function askStart(anyway) {
         const door = agents();
         if (start === null || start.asked || door === null)
             return;
-        const heard = (door.cloudOffersAt > 0 || door.cloudUnoffered !== "")
-            && !door.startPlacesAsking;
-        if (!heard && anyway !== true)
+        const at = Starts.askedAt(start.ahead, {
+            offers: door.cloudOffersAt > 0 || door.cloudUnoffered !== "",
+            places: !door.startPlacesAsking, anyway: anyway === true }, aheadFor(start.over));
+        if (at === null)
             return;
         startPatience.stop();
         start = Object.assign({}, start, { asked: true });
-        const place = Starts.placeAsked(start.place, placeFor(start.over));
+        const place = at.place;
         if (place === "") {
-            const unlisted = door.startPlaces.length === 0 ? door.startPlacesUnlisted : "";
-            started({ started: false,
-                why: Starts.whyNowhere({ over: start.over !== null, unlisted }, said) });
+            started({ started: false, why: Starts.whyNowhere(at.by, said) });
             return;
         }
         const before = door.sprouts;
@@ -486,14 +492,15 @@ Scope {
     // before its session has an address (KP0L6A [67191f00]); and once it's up, refused
     // or lost, the void is told (TalkStarts.js's stood). Only the start asked here is
     // heard: every start typed on the line is asked on one key, so an earlier one's
-    // session come up late is told by its hold (TalkStarts.js's mine).
+    // session come up late is told by its hold and its machine (TalkStarts.js's mine).
     function startStood(how) {
-        if (start === null || !Starts.mine(how, start.held))
+        if (start === null || !Starts.mine(how, start))
             return;
         if (how?.started === true && how.up !== true) {
             console.info(`talk line: a start typed here is held ${JSON.stringify(how.held)}`
                 + ` on ${JSON.stringify(how.machine)}`);
-            start = Object.assign({}, start, { held: String(how.held ?? "") });
+            start = Object.assign({}, start, { held: String(how.held ?? ""),
+                machine: String(how.machine ?? "") });
         }
         const stands = Starts.stood(how, said);
         if (stands !== null)
@@ -1054,7 +1061,11 @@ Scope {
                     text: root.refused !== "" ? root.refused : root.hears === null ? ""
                         : root.starts ? root.startsSaid : root.said.hearer ?? ""
                     textFormat: Text.PlainText
-                    elide: Text.ElideRight
+                    // A start's place ends its words and is what he reads them for, so
+                    // cut for room they lose their middle, never the place's end, which
+                    // tells it from its neighbours.
+                    elide: root.refused === "" && root.starts ? Text.ElideMiddle
+                        : Text.ElideRight
                     color: root.refused !== "" ? Theme.alert : Theme.muted
                     font.family: Theme.level.note.family
                     font.pointSize: Theme.level.note.pointSize

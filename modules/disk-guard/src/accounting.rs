@@ -13,11 +13,14 @@
 //! Under them the stored data is divided by class, each class in the
 //! bytes that are its own (what deleting it gives back) and those it
 //! shares. What no class has counted is said as its own line, never left
-//! out, so the classes and it always sum to what's stored. Swap files are
-//! the one class counted so far: the kernel names each, and a swap file
-//! shares nothing. How much of one was in use at its most each day is
-//! `crate::swap`'s to keep.
+//! out, so the classes, what they share between them and it always sum
+//! to what's stored. The classes are the machine's to declare, and the
+//! machine's guard counts them (`crate::counting`) and keeps what it
+//! found for any account to read; until it has, swap files are the one
+//! class, which the kernel names. How much of one was in use at its most
+//! each day is `crate::swap`'s to keep.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::fs;
 use std::io;
@@ -161,23 +164,106 @@ fn unescaped(name: &str) -> std::ffi::OsString {
     std::ffi::OsString::from_vec(read)
 }
 
+/// One thing in a class that counts each folder in its roots apart, as
+/// a work tree or a quest's scratch is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    pub name: String,
+    /// The bytes only it holds, and those something else holds too.
+    pub own: u64,
+    pub shared: u64,
+}
+
 /// One class of what a disk stores.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Class {
-    pub name: &'static str,
+    pub name: String,
     /// The bytes only this class holds: what deleting it gives back.
     pub own: u64,
     /// The bytes it holds that something outside it holds too.
     pub shared: u64,
     /// Where it is.
     pub roots: Vec<PathBuf>,
+    /// Who makes it and what it's for, as the machine declared.
+    #[serde(default)]
+    pub made_by: String,
+    #[serde(default)]
+    pub what_for: String,
+    /// Each folder in its roots, where it counts them apart, the one
+    /// holding most of its own first.
+    #[serde(default)]
+    pub items: Vec<Item>,
 }
 
 /// The class swap files are counted in.
 pub const SWAP: &str = "swap files";
 
+/// What's counted of files under no class's root.
+pub const NO_CLASS: &str = "in no class";
+
+/// A disk as the machine's guard counted it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Counted {
+    /// Which disk, as `crate::pool::pool` numbers it.
+    pub disk: u64,
+    /// When the count ended, in wall seconds.
+    pub at: f64,
+    pub classes: Vec<Class>,
+    /// The runs more than one class names, counted once.
+    pub between: u64,
+    /// How many runs it holds, and how many subvolumes; how many of
+    /// those the count read, the rest unchanged since one before.
+    pub runs: u64,
+    pub subvolumes: usize,
+    pub read: usize,
+    /// How long the count took, what it read from the disk where the
+    /// kernel says, and what the runs it keeps take.
+    pub seconds: f64,
+    pub disk_read: Option<u64>,
+    pub kept_bytes: u64,
+    /// What the count has to say of the declaration: each root it took
+    /// as none for a reason its machine can mend.
+    #[serde(default)]
+    pub notes: Vec<String>,
+}
+
+/// The file the machine's guard keeps its counts in, in its state
+/// folder, for any account to read.
+pub const KEPT: &str = "account.json";
+
+/// The counts kept in the state folder `state`: none where there's no
+/// file or one that won't read, since a count not kept is one not made.
+#[must_use]
+pub fn kept(state: &Path) -> Vec<Counted> {
+    crate::state::load(&state.join(KEPT))
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+/// The file held locked while the counts kept are read, changed and
+/// written again, so two disks counted at once each keep theirs.
+const KEEPING: &str = "account.lock";
+
+/// Keeps `counted` in the state folder `state`, in place of the count
+/// kept of the same disk, and lets go of each count made thirty days or
+/// more before it: of a disk gone since.
+pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut keeping = fs::OpenOptions::new();
+    keeping.create(true).append(true).mode(0o600);
+    let lock = keeping.open(state.join(KEEPING))?;
+    // Held until this returns; the kernel lets it go however that is.
+    rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
+    let kept_for = crate::counting::KEPT_FOR.as_secs_f64();
+    let mut all = kept(state);
+    all.retain(|other| other.disk != counted.disk && counted.at - other.at < kept_for);
+    all.push(counted);
+    crate::state::share(&state.join(KEPT), &all)
+}
+
 /// A disk's account.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Account {
     /// The path it was asked of.
     pub path: PathBuf,
@@ -190,12 +276,20 @@ pub struct Account {
     /// The swap files on it, which its swap class counts.
     pub swap: Vec<Swap>,
     pub classes: Vec<Class>,
+    /// The runs more than one class names, counted once.
+    pub between: u64,
+    /// When the machine's guard counted the classes, where it has, and
+    /// what that count had to say of the declaration.
+    pub counted_at: Option<f64>,
+    pub notes: Vec<String>,
 }
 
 impl Account {
     /// The account of the filesystem `path` is on, its swap files taken
-    /// from `swaps`, the kernel's list (`/proc/swaps`).
-    pub fn read(path: &Path, swaps: &Path) -> io::Result<Account> {
+    /// from `swaps`, the kernel's list (`/proc/swaps`), and its classes
+    /// from what the machine's guard kept in `counts`, where it counted
+    /// this disk.
+    pub fn read(path: &Path, swaps: &Path, counts: &Path) -> io::Result<Account> {
         let space = crate::sys::space(path)?;
         let pool = crate::pool::btrfs_sysfs(path)?
             .map(|sysfs| pool(&sysfs))
@@ -208,16 +302,22 @@ impl Account {
             .into_iter()
             .filter(|swap| crate::pool::pool(&swap.path).is_ok_and(|on| on == here))
             .collect();
-        let classes = if swap.is_empty() {
-            Vec::new()
-        } else {
-            vec![Class {
-                name: SWAP,
+        let counted = kept(counts).into_iter().find(|count| count.disk == here);
+        let (between, counted_at) = counted
+            .as_ref()
+            .map_or((0, None), |count| (count.between, Some(count.at)));
+        let (mut classes, notes) =
+            counted.map_or_else(Default::default, |count| (count.classes, count.notes));
+        // A count places swap files itself; with none, the kernel's list
+        // says what they hold.
+        if !swap.is_empty() && !classes.iter().any(|class| class.name == SWAP) {
+            classes.push(Class {
+                name: SWAP.to_owned(),
                 own: swap.iter().map(|swap| swap.bytes).sum(),
-                shared: 0,
                 roots: swap.iter().map(|swap| swap.path.clone()).collect(),
-            }]
-        };
+                ..Class::default()
+            });
+        }
         Ok(Account {
             path: path.to_owned(),
             size: space.total,
@@ -225,6 +325,9 @@ impl Account {
             pool,
             swap,
             classes,
+            between,
+            counted_at,
+            notes,
         })
     }
 
@@ -260,18 +363,17 @@ impl Account {
             .map_or_else(|| self.used(), |pool| pool.data.stored)
     }
 
-    /// What no class has counted, the remainder the account never hides.
+    /// What no class has counted, the remainder the account never hides:
+    /// what's stored less each class's own and, once, what they share
+    /// between them. Nothing where a count older than the disk's lines
+    /// found more than is stored now.
     #[must_use]
     pub fn uncounted(&self) -> u64 {
-        let counted: u64 = self
-            .classes
-            .iter()
-            .map(|class| class.own + class.shared)
-            .sum();
-        self.divided().saturating_sub(counted)
+        let own: u64 = self.classes.iter().map(|class| class.own).sum();
+        self.divided().saturating_sub(own + self.between)
     }
 
-    /// The account as `disk-guard.account/1`.
+    /// The account as `disk-guard.account/2`.
     #[must_use]
     pub fn json(&self) -> Value {
         let lines: Vec<Value> = self
@@ -288,11 +390,25 @@ impl Account {
                     .iter()
                     .map(|root| root.to_string_lossy().into_owned())
                     .collect();
+                let items: Vec<Value> = class
+                    .items
+                    .iter()
+                    .map(|item| {
+                        json!({
+                            "name": item.name,
+                            "own_bytes": item.own,
+                            "shared_bytes": item.shared,
+                        })
+                    })
+                    .collect();
                 json!({
                     "name": class.name,
                     "own_bytes": class.own,
                     "shared_bytes": class.shared,
                     "roots": roots,
+                    "made_by": class.made_by,
+                    "for": class.what_for,
+                    "items": items,
                 })
             })
             .collect();
@@ -317,7 +433,7 @@ impl Account {
             })
         });
         json!({
-            "schema": "disk-guard.account/1",
+            "schema": "disk-guard.account/2",
             "path": self.path.to_string_lossy(),
             "size_bytes": self.size,
             "free_bytes": self.free,
@@ -326,6 +442,9 @@ impl Account {
             "btrfs": btrfs,
             "divided_bytes": self.divided(),
             "classes": classes,
+            "counted_at": self.counted_at,
+            "count_notes": self.notes,
+            "shared_between_classes_bytes": self.between,
             "uncounted_bytes": self.uncounted(),
             "swap_files": swap,
         })

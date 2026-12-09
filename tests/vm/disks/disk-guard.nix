@@ -16,7 +16,6 @@
 # anything else left dead. The machine's guard says what an account's
 # compressed files take on the disk, and refuses what isn't the account's,
 # and what each disk wrote, with an NVMe disk's wear asked through its unit.
-# An account of /home says the kernel's own lines for it, which sum to the disk.
 # The tests are disk-guard-vm-test.py, which pytest
 # runs inside the driver (tests/lib/vm_pytest.py); one runs alone with
 # `run-subtests vm-disk-guard-keeps-the-disk <words>`.
@@ -76,10 +75,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "disk-guard";
 
   nodes.machine = {
-    imports = [
-      self.nixosModules.home-manager
-      self.nixosModules.disk-guard
-    ];
+    imports = [ (import ./guarded-account.nix { inherit self; }) ];
 
     virtualisation = {
       memorySize = 2048;
@@ -130,18 +126,6 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       pkgs.sqlite
       pkgs.stdenv.cc
     ];
-
-    users.users.joel = {
-      isNormalUser = true;
-      uid = 1000;
-    };
-    # Activation makes the home before the disk mounts over /home, so it's
-    # made again on the disk, ahead of home-manager.
-    systemd.tmpfiles.rules = [ "d /home/joel 0700 joel users -" ];
-    home-manager.users.joel = {
-      imports = [ self.homeModules.disk-guard ];
-      home.stateVersion = "26.05";
-    };
   };
 
   # The driver runs on the host, so what the tests need from Nix, the

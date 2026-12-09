@@ -68,6 +68,53 @@ fn pool_of_held(held: &rustix::fd::OwnedFd, path: &Path, ask_subvolume: bool) ->
     Ok(pool_of(statfs_halves(fsid, read.stx_subvol)))
 }
 
+/// What a path a machine declares as a class's root is on the disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rooted {
+    /// A file or folder on Btrfs: the pool it's on, the subvolume it's
+    /// in and its inode there, which is how the filesystem's trees name
+    /// it.
+    At { pool: u64, tree: u64, inode: u64 },
+    /// A link, or reached through one: whoever owns a folder on the way
+    /// could aim it anywhere, so it is taken as no root at all.
+    Linked,
+    /// On another kind of filesystem.
+    Elsewhere,
+    /// On Btrfs under a kernel before 6.10, which doesn't say a file's
+    /// subvolume.
+    Unsaid,
+}
+
+/// What `path` is on the disk, read through one handle taken without
+/// following a link or opening it to read, so nothing swapped in
+/// between is read. The kernel says the handle's real path, and one
+/// that differs from `path` passed through a link.
+pub fn rooted(path: &Path) -> io::Result<Rooted> {
+    use rustix::fd::AsRawFd;
+    use rustix::fs::{AtFlags, FileType, Mode, OFlags, StatxFlags};
+    let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let held = rustix::fs::open(path, flags, Mode::empty())?;
+    let resolved = std::fs::read_link(format!("/proc/self/fd/{}", held.as_raw_fd()))?;
+    let kind = FileType::from_raw_mode(rustix::fs::fstat(&held)?.st_mode);
+    // Compared part by part, so a closing slash is no difference.
+    if kind == FileType::Symlink || !resolved.components().eq(path.components()) {
+        return Ok(Rooted::Linked);
+    }
+    if !is_btrfs(&rustix::fs::fstatfs(&held)?) {
+        return Ok(Rooted::Elsewhere);
+    }
+    let asked = StatxFlags::from_bits_retain(STATX_SUBVOL) | StatxFlags::INO;
+    let read = rustix::fs::statx(&held, "", AtFlags::EMPTY_PATH, asked)?;
+    if read.stx_mask & STATX_SUBVOL == 0 {
+        return Ok(Rooted::Unsaid);
+    }
+    Ok(Rooted::At {
+        pool: pool_of_held(&held, path, true)?,
+        tree: read.stx_subvol,
+        inode: read.stx_ino,
+    })
+}
+
 /// `STATX_SUBVOL`: asks statx for the Btrfs subvolume a file is in, since
 /// Linux 6.10.
 const STATX_SUBVOL: u32 = 0x8000;

@@ -3,7 +3,8 @@
 // the place one starts at, how it stands as Agents says it, what the void is told of it,
 // and how it shows under the line while it starts. The
 // `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkStarts.js,
-// the TalkLine.js the last cases read it through and tests/lib/Expect.js beside this file and
+// the launcher/Sprouting.js it reads a seed's lines by, the TalkLine.js the last cases read
+// it through, tests/lib/Expect.js and Agents' own words as words.json beside this file and
 // runs `qml -platform offscreen talk-starts.qml` after talk-thread.qml.
 import QtQuick
 import "Expect.js" as Expect
@@ -11,6 +12,19 @@ import "TalkLine.js" as Said
 import "TalkStarts.js" as Starts
 
 QtObject {
+    id: root
+
+    // What the line says, as Agents' own words, which the check copies beside this file
+    // as words.json, hold it.
+    function shippedSaid() {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl("words.json"), false);
+        request.send();
+        const thing = JSON.parse(request.responseText).things
+            .find(one => one.id === "agents:line");
+        return thing?.said ?? {};
+    }
+
     Component.onCompleted: Expect.run(() => {
         // Joel's own line of 9 December, and the ways one is begun: only how it begins is read.
         const begun = ["startup a cell to holistically review this change",
@@ -19,7 +33,11 @@ QtObject {
             "sprout a cell for this", "spawn two cells, one for each", "START-UP a new cell",
             "  start   a\tcell  now", "start a fresh cloud pi session for it",
             "start 3 cells", "start 12 cells", "start me another cell",
-            "start a cell: is the gate red?", "start a cell to ask: why is the gate red?"];
+            "start a cell: is the gate red?", "start a cell to ask: why is the gate red?",
+            // A task that asks is still a task: set off by a colon however short, or going
+            // on three words past the thing it starts, whatever the line's length.
+            "start a cell: gate red?", "start a cell to review this?", "start 10 cells",
+            "please spin up a cloud cell to see why it is red?"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -40,7 +58,11 @@ QtObject {
             // rounded by more, standing alone, or ending a line that is only its beginning.
             "start 0 cells until I say so", "start 00 cells", "start a cell ?",
             "start a cell ? or wait for the gate to end", "start a cell?!", "start a cell?\"",
-            "start a cell now?", "start a cell for this?", "please start a session (now)?"];
+            "start a cell now?", "start a cell for this?", "please start a session (now)?",
+            // Kind words ahead of it make a line longer, never less a question: what tells
+            // is how few words follow the thing, two at most.
+            "please spin up a cloud cell now?", "please spin up a cloud cell for this?",
+            "start a cell or wait?", "start a cell?! and then tell me how it went today"];
         Expect.same("a line whose start verb turns elsewhere before its cell is the void's",
             turned.filter(line => Starts.begins(line)), []);
         Expect.same("a line that doesn't begin by starting one is the void's",
@@ -79,13 +101,59 @@ QtObject {
             [Starts.placeOf({ cwd: "/home/j/src/core.nix", repo: "core.nix" }, made, []),
                 Starts.placeOf({ cwd: "/home/j/src/core.nix" }, made, undefined)], ["", ""]);
 
-        // The place the foot named as he pressed is the one asked for, and only where it
-        // named none is it the one worked out once the places are heard.
+        // What the foot goes by, of how the places stand as Agents holds them: coming
+        // while asked for or never asked, none once an ask is answered with no place.
+        const stand = (places, asking, asked, unlisted) => {
+            const by = Starts.aheadOf("", false, { places, asking, asked, unlisted });
+            return [by.coming, by.listed, by.none, by.unlisted];
+        };
+        Expect.same("the places are coming while asked for or never yet asked",
+            [stand(0, true, true, ""), stand(0, false, false, ""), stand(3, true, true, ""),
+                stand(0, true, true, "the node is gone")],
+            [[true, false, false, ""], [true, false, false, ""], [true, true, false, ""],
+                [true, false, false, "the node is gone"]]);
+        Expect.same("an ask answered with no place is none listed, never coming for good",
+            stand(0, false, true, ""), [false, false, true, ""]);
+        Expect.same("an ask that failed says why only while no list is held",
+            [stand(0, false, true, "the node is gone"), stand(3, false, true, "the node is gone"),
+                stand(3, false, false, undefined)],
+            [[false, false, false, "the node is gone"], [false, true, false, ""],
+                [false, true, false, ""]]);
+        Expect.same("it keeps the place and whether it's said over a session",
+            [Starts.aheadOf("core.nix", true, { places: 2 }),
+                Starts.aheadOf(undefined, null, { places: 2, asked: true })]
+                .map(by => [by.place, by.over]), [["core.nix", true], ["", false]]);
+
+        // The place the foot named as he pressed is the one asked for, once the cloud's
+        // offers are heard and waiting on no list; only where it said the places were
+        // coming is it the one worked out once they're heard; and where it said nothing
+        // would start, nothing does, at once.
+        const named = { place: "core.nix", coming: false };
+        const coming = { place: "", coming: true };
+        const nothing = { place: "", coming: false, none: true };
+        const now = { place: "tidepool", coming: false };
+        const all = { offers: true, places: true, anyway: false };
+        const offered = { offers: true, places: false, anyway: false };
+        const listed = { offers: false, places: true, anyway: false };
+        const late = { offers: false, places: false, anyway: true };
+        const asked = (kept, heard, by) => Starts.askedAt(kept, heard, by);
         Expect.same("a start begins where the foot said it would, whatever is worked out later",
-            [Starts.placeAsked("core.nix", "tidepool"), Starts.placeAsked("core.nix", ""),
-                Starts.placeAsked("", "tidepool"), Starts.placeAsked("", ""),
-                Starts.placeAsked(undefined, undefined)],
-            ["core.nix", "core.nix", "tidepool", "", ""]);
+            [asked(named, all, now), asked(named, offered, now), asked(named, late, now),
+                asked(named, all, { place: "" })].map(at => [at.place, at.by === named]),
+            [["core.nix", true], ["core.nix", true], ["core.nix", true], ["core.nix", true]]);
+        Expect.same("and waits only on what the cloud offers", asked(named, listed, now), null);
+        Expect.same("a start the foot said starts nothing starts nothing, and waits on none",
+            [asked(nothing, all, now), asked(nothing, { offers: false, places: false }, now)]
+                .map(at => [at.place, at.by === nothing]), [["", true], ["", true]]);
+        Expect.same("one said while the places were coming waits on them and the offers",
+            [asked(coming, offered, now), asked(coming, listed, now), asked(null, offered, now),
+                asked(undefined, listed, now)], [null, null, null, null]);
+        Expect.same("and then begins where it's worked out, or nowhere, by what stands then",
+            [asked(coming, all, now), asked(coming, late, now), asked(null, all, now),
+                asked(coming, all, nothing), asked(coming, late, undefined)]
+                .map(at => [at.place, at.by === now, at.by === nothing]),
+            [["tidepool", true, false], ["tidepool", true, false], ["tidepool", true, false],
+                ["", false, true], ["", false, false]]);
 
         // Every start typed on the line is asked on one key, so what Agents says on it is
         // the line's only where it's of the start asked: how the ask ended while the line
@@ -93,19 +161,29 @@ QtObject {
         const up = held => ({ started: true, up: true, address: "TERN02", machine: "osprey",
             held });
         const lost = held => ({ started: false, why: "it wasn't up in time", held });
+        const none = { held: "", machine: "" };
+        const h2 = { held: "h2", machine: "osprey" };
         Expect.same("how the ask ended is the line's while it holds no start yet",
-            [Starts.mine({ started: true, machine: "osprey", held: "h2" }, ""),
-                Starts.mine({ started: false, why: "no provider" }, ""),
-                Starts.mine({ started: false, unanswered: true, why: "nothing" }, ""),
-                Starts.mine(null, ""), Starts.mine({ started: true, machine: "osprey" }, "h2")],
+            [Starts.mine({ started: true, machine: "osprey", held: "h2" }, none),
+                Starts.mine({ started: false, why: "no provider" }, none),
+                Starts.mine({ started: false, unanswered: true, why: "nothing" }, none),
+                Starts.mine(null, none), Starts.mine({ started: true, machine: "osprey" }, h2)],
             [true, true, true, true, false]);
         Expect.same("an earlier start's session, up or lost late, is never the line's",
-            [Starts.mine(up("h1"), ""), Starts.mine(lost("h1"), ""), Starts.mine(up("h1"), "h2"),
-                Starts.mine(lost("h1"), "h2"), Starts.mine(up(undefined), "h2"),
-                Starts.mine(up(""), "")],
+            [Starts.mine(up("h1"), none), Starts.mine(lost("h1"), none), Starts.mine(up("h1"), h2),
+                Starts.mine(lost("h1"), h2), Starts.mine(up(undefined), h2),
+                Starts.mine(up(""), none)],
             [false, false, false, false, false, false]);
         Expect.same("the session of the start the line holds, up or lost, is the line's",
-            [Starts.mine(up("h2"), "h2"), Starts.mine(lost("h2"), "h2")], [true, true]);
+            [Starts.mine(up("h2"), h2), Starts.mine(lost("h2"), h2)], [true, true]);
+        // Two machines may each give a hold the same name, so one up under the line's
+        // hold on another machine is another start's; a word naming no machine, as one
+        // lost is told, goes by the hold alone.
+        Expect.same("a hold of the same name on another machine is never the line's",
+            [Starts.mine(up("h2"), { held: "h2", machine: "heron" }),
+                Starts.mine(up("h2"), { held: "h2", machine: "" }),
+                Starts.mine(lost("h2"), { held: "h2", machine: "heron" })],
+            [false, true, true]);
 
         // The seed is the opening words of a cell that stands as him, so a row a window
         // or a page wrote goes in by its lines, each read plain, and is otherwise as it was.
@@ -128,6 +206,10 @@ QtObject {
                 { kind: "selection", text: "2 lines", sent: `\tif (red)\treturn;\n${parted}` }])
                 .map(row => row.sent),
             ["kitty \u00b7 logs", " if (red) return;\nname state start a cell now x"]);
+        // So do the other controls a reader parts words at, which went with the rest.
+        Expect.same("and across a carriage return, a vertical tab and a form feed",
+            ["gate\rred", "gate\vred", "gate\fred", "gate\u0007red"].map(Starts.seedLine),
+            ["gate red", "gate red", "gate red", "gatered"]);
         Expect.same("a line that's no words is read as none",
             [Starts.seedLine(undefined), Starts.seedLine(null), Starts.seedLine(""),
                 Starts.seedLine("\u0007\u200b")], ["", "", "", ""]);
@@ -135,7 +217,8 @@ QtObject {
         // Ahead of his Return the foot names the place, which he never typed: said over
         // no session it's the one he last started work in, and that went unsaid.
         const feet = { starts: "starts", startsIn: "starts in {place}",
-            startsNowhere: "starts nothing: no session", startsUnlisted: "starts nothing: no list" };
+            startsNowhere: "starts nothing: no session",
+            startsUnlisted: "starts nothing: no list" };
         const ahead = (place, coming, listed) => Starts.saidAhead(place, { coming, listed }, feet);
         Expect.same("the foot names the place a start begins at, whatever the places' state",
             [ahead("core.nix", false, true), ahead("//areas/reef", true, false),
@@ -151,8 +234,16 @@ QtObject {
                 Starts.saidAhead("", { coming: false, listed: false }, {})], ["", ""]);
         // Said over a session that works in no place listed, as a hosted one whose folder
         // is his home, it was told to say it over a session's window, which he had.
-        const unread = Object.assign({ startsUnread: "starts nothing: its session's unlisted" },
-            feet);
+        const unread = Object.assign({ startsUnread: "starts nothing: its session's unlisted",
+            startsNone: "starts nothing: none listed" }, feet);
+        // A node that answers with no place to start in lists none, which isn't the list
+        // failing to come.
+        Expect.same("with none listed by a node that answered it says so, over a session or not",
+            [Starts.saidAhead("", { coming: false, listed: false, none: true }, unread),
+                Starts.saidAhead("", { coming: false, listed: false, none: true, over: true },
+                    unread), Starts.saidAhead("", { coming: true, listed: false, none: true },
+                    unread)],
+            ["starts nothing: none listed", "starts nothing: none listed", "starts"]);
         const over = (coming, listed) => Starts.saidAhead("", { coming, listed, over: true },
             unread);
         Expect.same("over a session working in no place listed it says that, not to find one",
@@ -160,8 +251,37 @@ QtObject {
                 Starts.saidAhead("core.nix", { coming: false, listed: true, over: true }, unread)],
             ["starts nothing: its session's unlisted", "starts nothing: no list", "starts",
                 "starts in core.nix"]);
-        const whys = { startUnplaced: "say it over a session",
-            startUnread: "its session's unlisted", startUnlisted: "not listed: {why}" };
+        const whys = { startUnplaced: "say it over a session", startNone: "none listed",
+            startUnread: "its session's unlisted", startUnlisted: "not listed: {why}",
+            startUnheard: "not heard in time" };
+        Expect.same("the void is told none is listed where the node answered with none",
+            [Starts.whyNowhere({ over: true, unlisted: "", none: true }, whys),
+                Starts.whyNowhere({ over: false, none: true }, whys),
+                Starts.whyNowhere({ over: true, unlisted: "the node is gone", none: true }, whys),
+                Starts.whyNowhere({ over: true, coming: true }, whys),
+                Starts.whyNowhere({ coming: true, unlisted: "the node is gone" }, whys)],
+            ["none listed", "none listed", "not listed: the node is gone", "not heard in time",
+                "not listed: the node is gone"]);
+        // The words shipped say each state apart, the place where it has one, and that
+        // nothing starts wherever nothing would: a made-up table alone held none of them.
+        const shipped = root.shippedSaid();
+        const footOf = by => Starts.saidAhead(by.place ?? "", by, shipped);
+        const feetSaid = [footOf({ place: "//areas/reef" }), footOf({ coming: true }),
+            footOf({ listed: false, none: true }), footOf({ listed: false }),
+            footOf({ listed: true, over: true }), footOf({ listed: true })];
+        Expect.same("the shipped words say each state of the foot, and each apart",
+            [feetSaid.every(one => one !== ""), new Set(feetSaid).size,
+                feetSaid[0].endsWith("in //areas/reef"),
+                feetSaid.slice(2).every(one => one.startsWith("starts nothing: ")),
+                feetSaid.slice(0, 2).some(one => one.startsWith("starts nothing"))],
+            [true, 6, true, true, false]);
+        const whysSaid = [Starts.whyNowhere({ unlisted: "the node is gone" }, shipped),
+            Starts.whyNowhere({ none: true }, shipped),
+            Starts.whyNowhere({ over: true }, shipped), Starts.whyNowhere({}, shipped),
+            Starts.whyNowhere({ over: true, coming: true }, shipped)];
+        Expect.same("and each why the void is told of a start with no place",
+            [whysSaid.every(one => one !== ""), new Set(whysSaid).size,
+                whysSaid[0].endsWith(": the node is gone")], [true, 5, true]);
         Expect.same("the void is told the same of a start with no place to begin at",
             [Starts.whyNowhere({ over: true, unlisted: "" }, whys),
                 Starts.whyNowhere({ over: false, unlisted: "" }, whys),

@@ -5003,8 +5003,8 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
 # What the line's foot says over a line that begins a start where the places to start in
 # aren't listed, and why such a one starts nothing: the agents daemon lists places for
 # the shell its service manager started alone (places.rs), which the sandbox's isn't.
-STARTS_NOWHERE = "starts nothing: the repositories to start in aren't listed"
-UNPLACED = "the repositories to start in weren't listed: only the launcher lists places here"
+STARTS_UNLISTED = "starts nothing: the repositories to start in aren't listed"
+UNLISTED = "the repositories to start in weren't listed: only the launcher lists places here"
 
 
 def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(
@@ -5044,12 +5044,12 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     shell.launcher_until(
         lambda shown: (
             shown["line"]["typed"] == words
-            and shown["line"]["about"] == STARTS_NOWHERE
+            and shown["line"]["about"] == STARTS_UNLISTED
             and shown["line"]["footEnds"] > 0
         )
     )
     shell.send_key("ret")
-    told = f"start failed: {UNPLACED}\n{words}\n\nAttached:\n- window: "
+    told = f"start failed: {UNLISTED}\n{words}\n\nAttached:\n- window: "
     sent = reached(STEER / "VOID", "start failed: ")
     assert [one.startswith(told) and one.endswith(said_over) for one in sent] == [True], sent
     # His words left the line for the list, under the void's own first line, and wait on it.
@@ -5071,7 +5071,7 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     # nothing said of it.
     shell.send_chars(words)
     shell.launcher_until(
-        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_NOWHERE
+        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_UNLISTED
     )
     led = shell.showing()["line"]
     assert led["talks"], led
@@ -6007,7 +6007,10 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     The node says an answer is put as its steer is written, so its Talk read answered though
     its session, reading it after, took nothing of one to an ask it had raised again. The
     steer names a talk of its own, and the session says how it went on that talk's file, as
-    pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did.
+    pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did,
+    and the journal says the turn by the talk, with the session's own why. That it says it
+    once, and which of the node's word and the session's comes first, aren't held here:
+    each is talk-answers.qml's.
     The file is the caller's to take away, however this ends.
     """
     talk = str(steer.get("id", ""))
@@ -6030,6 +6033,16 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     shell.launcher_until(says_so)
     others = [one for one in stands if one[0] != "Left" and one[1].startswith("not delivered")]
     assert not others, f"an answer whose talk said nothing reads not delivered too: {stands}"
+    journal = f"took nothing of the answer {talk}, which the node"
+    deadline = time.monotonic() + 10
+    told: list[str] = []
+    while not told:
+        told = [
+            line for line in launcher_on_niri.logged_since(shell, 0).splitlines() if journal in line
+        ]
+        assert told or time.monotonic() < deadline, f"the journal never said {journal!r}"
+        time.sleep(0.1)
+    assert failed["why"] in told[0], f"the journal's line lacks the session's why: {told}"
 
 
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(

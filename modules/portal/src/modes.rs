@@ -159,7 +159,8 @@ impl Fold {
 
 /// How Normal's cursor moves, each as Vim's key of the same work
 /// moves one: by a square or a line, to a word's start or end, by
-/// Vim's small word or its big one, or to an end of its line.
+/// Vim's small word or its big one, to an end of its line, or by
+/// paragraphs, to the next line that holds nothing or the one before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     Left,
@@ -174,6 +175,8 @@ pub enum Motion {
     BigWordEnd,
     LineStart,
     LineEnd,
+    ParagraphOn,
+    ParagraphBack,
 }
 
 impl Motion {
@@ -192,6 +195,8 @@ impl Motion {
             'B' => Self::BigWordBack,
             'E' => Self::BigWordEnd,
             '0' => Self::LineStart,
+            '}' => Self::ParagraphOn,
+            '{' => Self::ParagraphBack,
             _ => Self::LineEnd,
         }
     }
@@ -216,7 +221,7 @@ pub enum Seek {
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
-const MOVES: &str = "hjklwbeWBE0$";
+const MOVES: &str = "hjklwbeWBE0$}{";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -2926,6 +2931,8 @@ mod tests {
             ('E', Motion::BigWordEnd),
             ('0', Motion::LineStart),
             ('$', Motion::LineEnd),
+            ('}', Motion::ParagraphOn),
+            ('{', Motion::ParagraphBack),
         ];
         for (typed, motion) in goes {
             assert_eq!(
@@ -2955,6 +2962,11 @@ mod tests {
             pressed(&mut modes, &[letter('j')]),
             [Does::Go(Motion::Down, 1)],
             "the count outlived its key"
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('3'), letter('}')]),
+            [Does::Go(Motion::ParagraphOn, 3)],
+            "a count before the key is so many paragraphs"
         );
         // A 0 goes on with a count and begins none: alone it's the key
         // to the line's start.

@@ -140,11 +140,14 @@
         "startsNowhere": "starts nothing: say it over a session's window to name a repository",
         "startsUnread": "starts nothing: this session works in no repository listed to start in",
         "startsUnlisted": "starts nothing: the repositories to start in aren't listed",
+        "startsNone": "starts nothing: no repository is listed to start in",
         "starting": "starting a cell of your own",
         "startBusy": "one start at a time: the last is still starting",
         "startUnplaced": "say which repository: over a session's window, or after a start from Start New Work",
         "startUnread": "the session it was said over works in no repository listed to start in; Start New Work names one",
         "startUnlisted": "the repositories to start in weren't listed: {why}",
+        "startNone": "no repository is listed to start in; Start New Work says where work can begin",
+        "startUnheard": "the repositories to start in weren't heard in time; say it again",
         "startUnnamed": "it started on {machine}, but with nothing to find its session by"
       },
       "states": {

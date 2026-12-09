@@ -129,6 +129,46 @@ PlaceCase {
         settings: ({ name: "receptors", realms: ["beside", "absent"] })
     }
 
+    // A third realm's node, answering with nothing that names its source, so
+    // no receptor at all.
+    SocketServer {
+        active: true
+        path: `${root.runtime}/mycelium/quiet.sock`
+        handler: Socket {
+            id: quietAsked
+
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    const answer = Object.assign({ id: ask.id }, ask.ask === "hello"
+                        ? { version: 1, domain: "mycelium", state: "running" }
+                        : ask.ask === "watch" && ask.kind === "receptor"
+                            ? { records: [{ key: "receptor:", kind: "receptor" }] }
+                            : { ok: true });
+                    quietAsked.write(`${JSON.stringify(answer)}\n`);
+                    quietAsked.flush();
+                }
+            }
+        }
+    }
+
+    // One realm, its node answering and listing none.
+    Launcher.Receptors {
+        id: listless
+
+        launcher: root.launcher
+        settings: ({ name: "receptors", realms: ["quiet"] })
+    }
+
+    // Two realms, one's node answering with none listed and the other's never
+    // there.
+    Launcher.Receptors {
+        id: partly
+
+        launcher: root.launcher
+        settings: ({ name: "receptors", realms: ["quiet", "absent"] })
+    }
+
     // How often the unserved place said it changed, as home's row is said
     // again by.
     property int unservedChanged: 0
@@ -151,7 +191,9 @@ PlaceCase {
         id: waits
 
         saw: () => `${theReceptors.all.length} rows of ${theReceptors.records.length} records,`
-            + ` the watch ${root.watch === null ? "unasked" : "asked"}`
+            + ` the watch ${root.watch === null ? "unasked" : "asked"}; unheard`
+            + ` ${JSON.stringify([unserved, beside, listless, partly].map(one => one.unheard))}`
+            + ` of ${[beside, listless, partly].map(one => one.records.length)} records`
     }
 
     property var before: []
@@ -278,7 +320,9 @@ PlaceCase {
         root.watch.socket.connected = false;
         waits.until("the node gone", () => theReceptors.all.length === 4
             && theReceptors.all.every(row => row.hue === "muted")
-            && beside.records.length === 1 && beside.unheard !== "", () => root.nodeGone());
+            && beside.records.length === 1 && beside.unheard !== "" && unserved.unheard !== ""
+            && listless.records.length === 1 && partly.records.length === 1
+            && partly.unheard !== "", () => root.nodeGone());
     }
 
     // With the node gone its rows are held as they last stood, each saying
@@ -296,24 +340,42 @@ PlaceCase {
             theReceptors.search("not answering").rows.length, 4);
         same("a realm whose node was never there says so, not that it holds none",
             [unserved.all.length, unserved.counted()], [0, "not answering"]);
-        same("home's row says so at its right, where a place holding none says none",
-            [atHome(unserved), PlaceRow.side(null, unserved.counted(), "none")],
-            ["not answering", "none"]);
-        expect("and is said again as the node is found gone", root.unservedChanged > 0,
-            `${root.unservedChanged} changes`);
+        same("home's row says so at its right, where one whose node answers with none says none",
+            [atHome(unserved), atHome(listless), listless.homeSays(), listless.all.length],
+            ["not answering", "none", null, 0]);
+        same("and is said again once, as the node is found gone", root.unservedChanged, 1);
         same("stepped into, it says so in place of that no receptor is listed",
-            [unserved.collection.empty, theReceptors.collection.empty],
-            ["Not answering.", "No receptor is listed."]);
+            [unserved.collection.empty, theReceptors.collection.empty, listless.collection.empty],
+            ["Not answering.", "No receptor is listed.", "No receptor is listed."]);
         same("a node never there beside a realm that lists one is said after its count, by"
             + " its realm", [beside.counted(), atHome(beside), beside.homeSays()],
             ["1 reading, absent not answering", "1 reading, absent not answering", null]);
         same("a node gone with its rows held says it on them, never beside the count too",
             [theReceptors.unheard, theReceptors.homeSays()], ["", null]);
+        root.someUnheard();
         root.watch = null;
         root.serving = true;
         waits.until("the node answering again", () => root.watch !== null
             && theReceptors.counted() === "1 failing, 1 off, 1 reading, 1 quiet",
             () => root.answersAgain());
+    }
+
+    // Beside a realm whose node answers, one never there is still said: at
+    // home's right though the other holds a record that names no source, which
+    // makes no row; inside, as the sentence for none listed by those answering;
+    // and in the head while the place is entered, whatever the other lists.
+    function someUnheard() {
+        same("a node never there beside one answering with none is said at home's right",
+            [partly.all.length, partly.homeSays(), atHome(partly)],
+            [0, "absent not answering", "absent not answering"]);
+        same("stepped into, it says none is listed by the nodes answering",
+            [partly.collection.empty, partly.emptyState, beside.emptyState, unserved.emptyState,
+                listless.emptyState],
+            ["No receptor is listed by the nodes answering.", "partial", "partial", "silent", ""]);
+        same("the head says the realms no row speaks for while the place is entered",
+            [partly.pressing, beside.pressing, unserved.pressing, listless.pressing,
+                theReceptors.pressing],
+            ["absent not answering", "absent not answering", "not answering", "", ""]);
     }
 
     // Answering again, the node's own words are said again, as it serves
