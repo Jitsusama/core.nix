@@ -1446,12 +1446,12 @@ struct Node {
     /// reads and how its agents run, so the journal shows it too.
     #[arg(long)]
     declared: Option<PathBuf>,
-    /// No person works on this machine, as in a cell lent from a basin,
-    /// where the person reaches it only over a link: the node takes
-    /// whoever asks it for an agent, a link's end too, since there it
-    /// runs as fenced as the agents beside it and nothing else would tell
-    /// them from the person. Given on the node's own command line, as a
-    /// file could be rewritten or fail to be read.
+    /// No person works on this machine: the person reaches it only
+    /// over a link. The node takes whoever asks it for an agent, a
+    /// link's end too, since there it runs as fenced as the agents
+    /// beside it and nothing else would tell them from the person.
+    /// Given on the node's own command line, as a file could be
+    /// rewritten or fail to be read.
     #[arg(long)]
     unattended: bool,
     /// The person's table of which receptors' climbs the node says on
