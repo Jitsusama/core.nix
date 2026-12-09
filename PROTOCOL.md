@@ -20000,8 +20000,11 @@ in the person's own unit. The asking process must be told from any
 that took its number since the node took its connection up; a
 number taken again before then is read as the asker's. A connection
 whose asker's start the node didn't read then is `refused` each
-recall, saying so and that connecting again mends it, since the
-process had gone or the node's own read failed. Where the node
+recall once it is judged the person's own, an agent's process there
+being refused as an agent's. The refusal says so and to connect
+again: the process had gone, or the node's own read failed, which
+its log says with the error as the connection is taken up; a node
+still short of files reads the next no better. Where the node
 reads no start, as on a Mac, the number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed

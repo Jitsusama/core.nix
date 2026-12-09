@@ -186,7 +186,9 @@ fn what_is_written_of_a_link_too_old_to_be_handed_a_build_by_name_is_what_the_no
 // the constants an ask is refused by, and its caller is written to
 // the document: either moved alone, every test passing, has a caller
 // refused an ask the document says is taken, or cut one the node
-// takes. Each sentence stands once in the document.
+// takes. Each sentence stands once in the document, which is asked
+// here: a second copy written of another ask's field would let the
+// recall's own move alone.
 #[test]
 fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
     let protocol = protocol();
@@ -196,14 +198,18 @@ fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
     );
     let written = [
         format!("`sessions` names 1 to {SESSIONS_MOST} of them, each once"),
-        format!("`-` and `_`, {ID_LONGEST} at most"),
+        format!("an `id` of letters, digits, `-` and `_`, {ID_LONGEST} at most"),
         words,
         format!("of each session, 1 to {LINES_MOST}, and {LINES_MOST} unsaid"),
         format!("1 to {WAITS_LONGEST} milliseconds, and {WAITS_UNSAID} unsaid"),
         format!("one printable line of {LINE_LONGEST} characters at most"),
     ];
     for written in written {
-        assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
+        assert_eq!(
+            protocol.matches(&written).count(),
+            1,
+            "PROTOCOL.md says once: {written}"
+        );
     }
     assert_eq!(TEXT_MOST, 1 << 20, "written as a mebibyte");
     assert!(

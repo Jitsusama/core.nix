@@ -5,20 +5,20 @@
 use super::*;
 
 /// A node and what stops it, kept for as long as a test asks it.
-type Node = (
+pub(super) type Node = (
     tokio::sync::oneshot::Sender<()>,
     tokio::task::JoinHandle<io::Result<()>>,
 );
 
 /// Where skiff's node in `dir` listens, and beside which a test leaves
 /// it a reader.
-fn socket_in(dir: &Path) -> PathBuf {
+pub(super) fn socket_in(dir: &Path) -> PathBuf {
     dir.join("skiff").join("work.sock")
 }
 
 /// Skiff's node in `dir`, and a client of it that has said hello and
 /// asks as the person's own login, begun at 4242 by the kernel's word.
-async fn skiff(dir: &Path) -> (Speaking, Node) {
+pub(super) async fn skiff(dir: &Path) -> (Speaking, Node) {
     skiff_keeping(dir, &Memory::default()).await
 }
 
@@ -37,7 +37,7 @@ async fn skiff_keeping(dir: &Path, store: &Memory) -> (Speaking, Node) {
 
 /// Has the kernel say, beside `socket`, that the asker, this process,
 /// began at `ticks`.
-fn began(socket: &Path, ticks: u64) {
+pub(super) fn began(socket: &Path, ticks: u64) {
     let pid = std::process::id();
     let stat = format!("{pid} (mycelium) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {ticks} 0 0\n");
     fs::write(procs_of(socket).join(pid.to_string()).join("stat"), stat)
@@ -66,7 +66,7 @@ fn reader_doing(dir: &Path, script: &str) {
 }
 
 /// Leaves skiff's node in `dir` a reader that says `answer`, a line.
-fn reader_saying(dir: &Path, answer: &str) {
+pub(super) fn reader_saying(dir: &Path, answer: &str) {
     let said = dir.join("skiff").join("answer");
     reader(dir, &format!("cat '{}'", said.display()));
     fs::write(said, format!("{answer}\n")).expect("its answer is left");
@@ -79,19 +79,19 @@ fn handed(dir: &Path) -> Value {
 }
 
 /// A search of the session `id` for the word tide.
-fn seeks(id: &str) -> Value {
+pub(super) fn seeks(id: &str) -> Value {
     json!({"id": id, "all": ["tide"], "any": []})
 }
 
 /// The `nth` line a session's person wrote, `text`.
-fn line(nth: u64, text: &str) -> Value {
+pub(super) fn line(nth: u64, text: &str) -> Value {
     json!({"entry": format!("e{nth}"), "nth": nth, "who": "person", "text": text})
 }
 
 /// What the node `client` speaks to answers a recall of `sessions`, at
 /// most 20 lines of each, within thirty seconds: the longest an ask
 /// may wait, which a reader that answers uses none of.
-async fn recalls(client: &mut Speaking, sessions: Value) -> Value {
+pub(super) async fn recalls(client: &mut Speaking, sessions: Value) -> Value {
     let ask = json!({"id": 2, "ask": "recall", "sessions": sessions, "most": 20, "within": 30_000});
     client.ask(ask).await;
     client.next().await
@@ -177,30 +177,7 @@ async fn a_recall_from_a_process_that_took_its_askers_number_is_refused() {
         refused["error"], taken,
         "one that began at another time is not"
     );
-
-    // One the node read no start of as it took its connection up is
-    // told so and what mends it, its start unread still or read since.
-    let stat = procs_of(&socket).join(std::process::id().to_string());
-    fs::remove_file(stat.join("stat")).expect("its stat is taken away");
-    let mut late = Speaking::greeted(&socket).await;
-    let unread = "when the process that asked began wasn't read as its connection was taken \
-                  up, so it can't be told from one that took its number: connecting again \
-                  mends it";
-    for reads_now in [false, true] {
-        if reads_now {
-            began(&socket, 4242);
-        }
-        let refused = recalls(&mut late, json!([seeks("s-a")])).await;
-        assert_eq!(
-            refused["error"],
-            json!({"code": "refused", "message": unread}),
-            "nor is one whose start was never read, read now or not: {reads_now}"
-        );
-    }
-    assert!(
-        !asked.exists(),
-        "and the reader is handed nothing for either"
-    );
+    assert!(!asked.exists(), "and the reader is handed nothing for it");
 }
 
 #[tokio::test]

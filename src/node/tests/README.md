@@ -412,13 +412,18 @@ areas sharing one would hide one from a reader:
 - `recalled.rs`: a recall, the search of what sessions wrote. Only
   the person's own login is answered, a process a fence marks
   refused as an agent's is, and so is one that took its asker's
-  number since the node took its connection up, a start never read
-  then said apart; an ask past its bounds is refused saying
+  number since the node took its connection up; an ask past its
+  bounds is refused saying
   which; this machine's reader is handed the ask as read, and a
   session it answers out of shape, late or not at all is unread, the
   log saying how a reader that answered nothing failed; a session
   the record shows on this machine is the reader's, one on another
   machine not; a mebibyte of text is the most answered.
+- `recall_start.rs`: a recall on a connection whose asker's start
+  the node read none of as it took it up. It is refused in words of
+  its own, told to connect again, and a connection made again is
+  answered; a read of the node's own that failed is said in its log
+  once, with its process and the error.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that

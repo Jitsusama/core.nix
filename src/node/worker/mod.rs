@@ -404,7 +404,7 @@ pub(super) async fn serve<S: Store>(
     };
     // When it started, read before it says anything, so a process that
     // later takes its number isn't read as it ([`reads`]).
-    let client = (pid, super::started_at(Some(pid), &shared.processes));
+    let client = (pid, super::start_taken(pid, &shared.processes, "worker"));
     let mut lines = BufReader::new(reading).lines();
     let Ok(Some(line)) = lines.next_line().await else {
         return;

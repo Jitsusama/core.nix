@@ -449,7 +449,8 @@ impl<S: Store> Present<'_, S> {
     /// it runs in one ([`super::own::wake_of`]), and none where the
     /// process now holding its number can't be told to be the one
     /// that connected: it started at another time, or the node read
-    /// no start as it connected, when the process had gone already. A
+    /// no start as it connected: the process had gone already, or
+    /// the node's own read failed, which its log then says. A
     /// process that took the number since is no end of this
     /// connection, so the hold it runs in is none of the connection's
     /// to stand for, take over or end. Where the machine doesn't tell
