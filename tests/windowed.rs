@@ -215,11 +215,10 @@ fn sees(window: &mut UnixStream, wanted: &str) -> String {
 
 /// Whether the process `pid` still runs.
 fn runs(pid: &str) -> bool {
-    Command::new("kill")
-        .args(["-0", pid])
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|asked| asked.success())
+    let pid = pid.parse::<i32>().ok();
+    let pid = pid.and_then(rustix::process::Pid::from_raw);
+    let pid = pid.expect("a process's id");
+    rustix::process::test_kill_process(pid) != Err(rustix::io::Errno::SRCH)
 }
 
 /// An `ssh` in `home` that says each run in `asked` and ends 3, as a
