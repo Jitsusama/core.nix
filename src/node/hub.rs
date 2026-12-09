@@ -413,8 +413,24 @@ mod tests {
         );
         assert_eq!(
             made["hub:harbour:kelp"]["hub"], "WADE01",
-            "a subject only the second holder at an address says keeps its hub"
+            "a subject only a later holder at an address says is hubbed by the address, \
+             as its first holder spells it"
         );
+    }
+
+    #[test]
+    fn an_address_first_said_in_lower_case_is_one_fit_as_its_first_holder_spells_it() {
+        let made = read_back(&[
+            holder("wade01", &["harbour:tides"], 1.0),
+            holder("OSPREY", &["harbour:tides"], 2.0),
+            holder("WADE01", &["harbour:tides", "harbour:kelp"], 1.0),
+        ]);
+        assert_eq!(
+            made["hub:harbour:tides"]["fits"],
+            json!(["wade01", "OSPREY"]),
+            "an address in any case is one fit, named as its first holder names it"
+        );
+        assert_eq!(made["hub:harbour:kelp"]["fits"], json!(["wade01"]));
     }
 
     #[test]
