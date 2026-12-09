@@ -1039,6 +1039,15 @@ impl Asks {
     /// over from one that is going leaves a moment where an ask is
     /// written into the one going, whose far end never reads it. It is
     /// asked no third time, and never of the link that dropped it.
+    ///
+    /// A start refused as it is asked once more is told as an ask
+    /// that went and has no answer ([`Unsent::sent`]), never as that
+    /// refusal: the link that dropped the first had taken it, and may
+    /// have handed it on, so what the second is answered says nothing
+    /// of the first. What it gives: a node that reads a refusal as
+    /// nothing begun, and so places the start elsewhere or runs a
+    /// carried session again where it left, reads none here, where
+    /// until 9 December 2026 it could have run one session twice.
     async fn send(
         &self,
         machine: &str,
@@ -1071,9 +1080,20 @@ impl Asks {
              another reaches it now, so it is asked once more"
         );
         // What was asked went to a link, whatever becomes of this.
+        let starts = matches!(*asked, Asked::Start(_));
         let (_, answered) = self.put(machine, *asked).map_err(|_| dropped())?;
         let answer = Box::pin(waited(machine, within, answered)).await?;
-        answer.ok_or_else(dropped)
+        match answer.ok_or_else(dropped)? {
+            Err(why) if starts => Err(Unsent {
+                why: format!(
+                    "the link to {machine} dropped a start before it answered, and \
+                     {machine} refused it as it was asked once more of another: {why}; \
+                     the first went to a link, so it may have started there all the same"
+                ),
+                sent: true,
+            }),
+            answer => Ok(answer),
+        }
     }
 
     /// Puts `asked` to the link reaching `machine` now, answering which
