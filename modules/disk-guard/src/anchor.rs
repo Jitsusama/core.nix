@@ -12,7 +12,7 @@
 
 #[cfg(target_os = "linux")]
 use rustix::fs::ResolveFlags;
-use rustix::fs::{AtFlags, Dev, FileType, Mode, OFlags, RawMode, RenameFlags};
+use rustix::fs::{Access, AtFlags, Dev, FileType, Mode, OFlags, RawMode, RenameFlags};
 use rustix::io::Errno;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -578,10 +578,11 @@ impl Dir {
     }
 
     /// Opens a directory entry to change what's in it, making it readable
-    /// and writable by its owner first if it isn't. A writable subvolume
-    /// reached through no mount is one: on 9 December a laptop's guard had
-    /// three trashes in quests' scratch, each holding a subvolume moved
-    /// there, that it had failed to empty on the 3rd and 4th.
+    /// and writable by its owner first if it isn't. A subvolume reached
+    /// through no mount is one, unless it's a read-only snapshot: on
+    /// 9 December a laptop's guard had three trashes in quests' scratch,
+    /// each holding a subvolume moved there, that it had failed to empty
+    /// on the 3rd and 4th.
     fn writable(&self, name: &OsStr) -> io::Result<Dir> {
         let fd = match self.unmounted(name) {
             Err(Errno::ACCESS) => {
@@ -597,17 +598,33 @@ impl Dir {
             other => other?,
         };
         let dir = Dir::from_fd(fd)?;
-        if self.foreign(&dir) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "another filesystem",
-            ));
+        if dir.dev != self.dev {
+            self.crossed(&dir)?;
         }
         let mode = rustix::fs::fstat(&dir.fd)?.st_mode;
         if mode & 0o700 != 0o700 {
             rustix::fs::fchmod(&dir.fd, Mode::from_raw_mode(mode | 0o700))?;
         }
         Ok(dir)
+    }
+
+    /// Whether emptying may go on into `child`, opened beneath this one
+    /// with a device number of its own: into a subvolume reached through
+    /// no mount, unless it's a read-only snapshot, which nobody empties
+    /// and which is said as that. One this account may not write is gone
+    /// into as a folder it may not write is: its mode is widened where
+    /// it's the account's own, and what still refuses is handed to the
+    /// machine's guard, as a folder of root's is. Taken for another
+    /// filesystem, as it was, its trash failed at every pass.
+    fn crossed(&self, child: &Dir) -> io::Result<()> {
+        let refused = |why| Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+        if !crate::pool::on_the_mount(&self.fd, &child.fd) {
+            return refused("another filesystem");
+        }
+        match rustix::fs::accessat(&child.fd, ".", Access::WRITE_OK, AtFlags::empty()) {
+            Err(Errno::ROFS) => refused("a read-only snapshot"),
+            _ => Ok(()),
+        }
     }
 
     /// Gives this directory back the mode it had before detaching, if that

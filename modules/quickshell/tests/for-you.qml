@@ -1653,11 +1653,14 @@ QtObject {
             [true, true, false, { [Gone.reopenItem()]: true }, {}, {}, {}, ["s-new"]]);
         const ferry = at => ({ id: "s-a", carried: { from: "far", at: at } });
         expect("a session to reopen is named by its id and the offer it came in: the boot "
-            + "that left it, or when it was carried here or given back",
+            + "that left it, or when it was carried here, given back, or cut from its window",
             [Gone.reopenNamed({ id: "s-a" }, "b1"), Gone.reopenNamed({ id: "s-a" }, "b2"),
                 Gone.reopenNamed(ferry("1"), "b1"), Gone.reopenNamed(ferry("2"), "b1"),
-                Gone.reopenNamed({ id: "s-a", released: { from: "host", at: "3" } }, "b1")],
-            ["s-a boot b1", "s-a boot b2", "s-a apart 1", "s-a apart 2", "s-a apart 3"]);
+                Gone.reopenNamed({ id: "s-a", released: { from: "host", at: "3" } }, "b1"),
+                Gone.reopenNamed({ id: "s-a", shut: { from: "room", at: "4" } }, "b1"),
+                Gone.reopenNamed({ id: "s-a", shut: { from: "room", at: "5" } }, "b1")],
+            ["s-a boot b1", "s-a boot b2", "s-a apart 1", "s-a apart 2", "s-a apart 3",
+                "s-a apart 4", "s-a apart 5"]);
         // A critical notice is kept by its id, when it came and when it was
         // last raised, so one said again in place is itself, and one raised
         // again, another id, or one a store begun afresh gives its id again,

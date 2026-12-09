@@ -41,6 +41,7 @@ use crate::seen::Seen;
 use crate::served;
 use crate::session::{self, Lives, Session};
 use crate::shape;
+use crate::shut;
 use crate::standing::Stands;
 use crate::starts;
 use crate::starts_stopped::{self, Stood};
@@ -544,7 +545,7 @@ impl Inputs {
     /// is back only once its viewer is open, or at once when the boot
     /// being restored kept no place of its window (`arranged`), since it
     /// had none to bring back.
-    fn reopens(&self) -> Vec<Value> {
+    pub(crate) fn reopens(&self) -> Vec<Value> {
         let arranged = self.arrangement.arranged(self.restoring());
         let viewing: HashSet<&str> = self
             .windows
@@ -573,7 +574,11 @@ impl Inputs {
                 Some(reopen::Here { id, quest })
             })
             .collect();
-        let mut offered = reopen::offered(self.restore.as_ref(), &self.boot, &self.kept, &here);
+        // Those whose window here shut are offered while another machine
+        // still runs them, by the words its record joins them by.
+        let far = shut::far(self.sessions.records().map(|(_, one)| one));
+        let kept = self.kept.running(&far);
+        let mut offered = reopen::offered(self.restore.as_ref(), &self.boot, &kept, &here);
         let there = |folder: &str| std::path::Path::new(folder).is_dir();
         let wording = reopen::Wording {
             words: &self.words,

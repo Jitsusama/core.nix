@@ -154,21 +154,13 @@ Scope {
         printErrors: false
     }
 
+    // Each file is read as Fading.js's readTyped has it, where cases hold
+    // the table it makes and its starting afresh.
     Component.onCompleted: {
-        try {
-            const kept = JSON.parse(file.text() || "{}");
-            picks = Rank.byTyped(kept && typeof kept === "object" ? kept : {});
-        } catch (e) {
-            console.warn(`The launcher's picks couldn't be read, so it starts afresh: ${e}`);
-            picks = Rank.byTyped({});
-        }
+        picks = Fading.readTyped(file.text(), error => console.warn(
+            `The launcher's picks couldn't be read, so it starts afresh: ${error}`));
         // None at first: what's latched is worked out from the picks.
-        try {
-            const kept = JSON.parse(latching.text() || "{}");
-            latches = Rank.byTyped(kept && typeof kept === "object" ? kept : {});
-        } catch (e) {
-            console.warn(`The launcher's latches couldn't be read, so they start afresh: ${e}`);
-            latches = Rank.byTyped({});
-        }
+        latches = Fading.readTyped(latching.text(), error => console.warn(
+            `The launcher's latches couldn't be read, so they start afresh: ${error}`));
     }
 }

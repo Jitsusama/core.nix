@@ -13,6 +13,11 @@
 //! - Those offered apart came another way, whatever the boot: carried here
 //!   by another machine as it went away, or given back by pi's host. They
 //!   are never put off with a boot, and come the newest first.
+//! - One another machine runs whose window here shut under it, by no
+//!   act of his, is offered apart too, for as long as it still runs
+//!   there (shut.rs). The shell says each as its join ends, and the
+//!   daemon keeps them, since restore.json names only what a boot or a
+//!   carry left.
 //! - An entry the file doesn't name whole is left out: an id safe for pi's
 //!   command line, a folder to open in, or for one held on another
 //!   machine, the words that join it again. One that ran hosted is
@@ -21,8 +26,9 @@
 //!   being restored kept a place of its window, as the shell says it
 //!   (inputs.rs).
 //!
-//! What Joel put off and forgot is kept by the daemon, in a file of its
-//! own (`Kept`), since restore.json is the harness's to write.
+//! What Joel put off and forgot, and those whose window shut, are kept
+//! by the daemon, in a file of its own (`Kept`), since restore.json is the
+//! harness's to write.
 
 use std::collections::HashSet;
 use std::fs;
@@ -34,20 +40,24 @@ use serde_json::{Value, json};
 use crate::row::Words;
 use crate::said::Said;
 use crate::served::{PLACE, SPACING};
+use crate::shut::SHUT;
 
 /// The key of Sessions to Reopen's own record, saying how many there are,
 /// where they came from and how many folders are gone.
 pub const TO_REOPEN: &str = "to-reopen:agents";
 
 /// The ways a session comes to be offered apart from a boot.
-const APART: [&str; 2] = ["carried", "released"];
+const APART: [&str; 3] = ["carried", "released", SHUT];
 
 /// What Joel said of the sessions to reopen: the boot he put off, and
-/// the sessions he forgot, by id.
+/// the sessions he forgot, by id; and those another machine runs whose
+/// window here shut under them (shut.rs), each an entry as restore.json
+/// names one, saying `shut`, the oldest first.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Kept {
     pub put_off: String,
     pub forgotten: Vec<String>,
+    pub shut: Vec<Value>,
 }
 
 impl Kept {
@@ -71,6 +81,7 @@ impl Kept {
                         .collect()
                 })
                 .unwrap_or_default(),
+            shut: said["shut"].as_array().cloned().unwrap_or_default(),
         }
     }
 
@@ -81,19 +92,24 @@ impl Kept {
             fs::create_dir_all(folder)?;
         }
         let writing = path.with_extension("json.new");
-        let said = json!({"putOff": self.put_off, "forgotten": self.forgotten});
+        let said = json!({"putOff": self.put_off, "forgotten": self.forgotten,
+            "shut": self.shut});
         fs::write(&writing, said.to_string())?;
         fs::rename(&writing, path)
     }
 
     /// Joel forgets `id`, keeping only those `restore` still names, so
-    /// what's kept never grows past the file.
+    /// what's kept never grows past the file. One whose window shut is
+    /// let go itself and not held forgotten, so a window of it shutting
+    /// again is offered again.
     pub fn forget(&mut self, id: &str, restore: Option<&Value>) {
         let named: HashSet<&str> = entries(restore)
             .filter_map(|one| one["id"].as_str())
             .collect();
         self.forgotten.retain(|one| named.contains(one.as_str()));
-        if !self.forgotten.iter().any(|one| one == id) {
+        let kept = self.shut.len();
+        self.shut.retain(|one| one["id"] != id);
+        if self.shut.len() == kept && !self.forgotten.iter().any(|one| one == id) {
             self.forgotten.push(id.to_owned());
         }
     }
@@ -178,8 +194,12 @@ pub fn restoring(restore: Option<&Value>) -> Value {
 /// Every session there is to reopen, each a record keyed
 /// `reopen:agents:<id>`, in Agents' place, so a watch of its place hears it,
 /// in the order offered, the last boot's first: `restore` as the harness
-/// keeps it, `boot` this one, `kept` what Joel said, and `here` the
-/// sessions running or parked here now.
+/// keeps it, `boot` this one, `kept` what Joel said and those whose window
+/// shut (those still running, as `Kept::running` leaves them), and `here`
+/// the sessions running or parked here now. One the file offers is offered
+/// once, not again for its window closing. What Joel forgot is the file's
+/// entry alone: one whose window shut is offered though he forgot the
+/// file's of it, and no window shutting brings the file's back.
 pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) -> Vec<Value> {
     let from = restore.and_then(|said| said["boot"].as_str()).unwrap_or("");
     let last_boot = !boot.is_empty() && !from.is_empty() && from != boot && from != kept.put_off;
@@ -193,9 +213,13 @@ pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) 
         .collect();
     let mut of_the_boot = Vec::new();
     let mut apart = Vec::new();
-    for one in named {
+    let mut taken = HashSet::new();
+    let filed = named.into_iter().map(|one| (one, true));
+    let shut = kept.shut.iter().filter(|one| whole(one));
+    for (one, filed) in filed.chain(shut.map(|one| (one, false))) {
         let id = one["id"].as_str().unwrap_or("");
-        if kept.forgotten.iter().any(|forgot| forgot == id) {
+        let forgot = filed && kept.forgotten.iter().any(|forgot| forgot == id);
+        if forgot || taken.contains(id) {
             continue;
         }
         match way_of(one) {
@@ -203,10 +227,12 @@ pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) 
                 let quest = one["quest"].as_str().unwrap_or("");
                 // No empty quest is among those replaced.
                 if last_boot && !back.contains(id) && !replaced.contains(quest) {
+                    taken.insert(id);
                     of_the_boot.push((one, json!({"way": "boot", "boot": from})));
                 }
             }
             Some(Way::Apart { kind, from, at }) => {
+                taken.insert(id);
                 apart.push((at, id, one, json!({"way": kind, "from": from, "at": at})));
             }
             None => {}
@@ -306,13 +332,14 @@ struct Ways {
     carried: usize,
     machines: Vec<String>,
     released: usize,
+    shut: usize,
 }
 
 impl Ways {
     /// Where they came from, as Sessions to Reopen's note says it: one
-    /// way alone by itself, but those given back counted, since that way
-    /// names no place; several each counted, and several machines counted
-    /// rather than listed.
+    /// way alone by itself, but those given back and those whose window
+    /// shut counted, since those ways name no place; several each
+    /// counted, and several machines counted rather than listed.
     fn note(&self, place: &Said) -> String {
         let carried = if self.machines.len() == 1 {
             place.fill("carried", &[("machine", &self.machines[0])])
@@ -324,6 +351,7 @@ impl Ways {
             (self.booted, place.word("lastBoot").to_owned(), false),
             (self.carried, carried, false),
             (self.released, place.word("givenBack").to_owned(), true),
+            (self.shut, place.word("windowsClosed").to_owned(), true),
         ]
         .into_iter()
         .filter(|(count, _, _)| *count > 0)
@@ -370,6 +398,10 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
         Some("released") => {
             ways.released += 1;
             (words.to_reopen.word("givenBack").to_owned(), from)
+        }
+        Some(SHUT) => {
+            ways.shut += 1;
+            (words.to_reopen.word("windowClosed").to_owned(), "")
         }
         _ => {
             ways.booted += 1;
@@ -555,6 +587,7 @@ mod tests {
         let kept = Kept {
             put_off: String::new(),
             forgotten: vec!["01-freed".into()],
+            shut: vec![],
         };
         assert_eq!(
             ids(&offered_now(&kept, &[])),
@@ -567,6 +600,7 @@ mod tests {
         let kept = Kept {
             put_off: "the-last".into(),
             forgotten: vec![],
+            shut: vec![],
         };
         assert_eq!(ids(&offered_now(&kept, &[])), ["01-freed", "01-ferried"]);
         assert_eq!(
@@ -631,6 +665,7 @@ mod tests {
         let mut kept = Kept {
             put_off: String::new(),
             forgotten: vec!["01-long-gone".into()],
+            shut: vec![],
         };
         kept.forget("01-kept", Some(&restore()));
         kept.forget("01-kept", Some(&restore()));
@@ -643,11 +678,66 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         let path = folder.join("agents").join("reopen.json");
         assert_eq!(Kept::read(&path), Kept::default(), "nothing kept before");
-        let kept = Kept {
+        let mut kept = Kept {
             put_off: "the-last".into(),
             forgotten: vec!["01-kept".into()],
+            shut: vec![],
         };
+        kept.shut
+            .push(shut("r-skiff", "SKIFF1", "2026-12-09T01:24:07.000Z"));
         kept.write(&path).expect("it's written");
         assert_eq!(Kept::read(&path), kept);
+    }
+
+    /// One the room `harbour` runs whose window here shut at `at`, as
+    /// it's kept (shut.rs).
+    fn shut(id: &str, address: &str, at: &str) -> Value {
+        json!({"id": id, "address": address, "machine": "harbour",
+            "title": format!("On {address}"), "quest": "QEST-REEF", "cwd": "",
+            "attach": ["mycelium", "attach", id],
+            "shut": {"from": "harbour", "at": at}})
+    }
+
+    #[test]
+    fn those_whose_window_shut_are_offered_apart_and_said_so() {
+        let mut kept = Kept {
+            shut: vec![
+                shut("r-skiff", "SKIFF1", "2026-12-09T01:24:07.000Z"),
+                shut("r-dory", "DORY02", "2026-12-09T01:24:09.000Z"),
+            ],
+            ..Kept::default()
+        };
+        let mut all = offered(None, "this-one", &kept, &[]);
+        assert_eq!(ids(&all), ["r-dory", "r-skiff"], "the newest first");
+        assert_eq!(
+            (&all[0]["way"], &all[0]["from"], &all[0]["session"]),
+            (&json!("shut"), &json!("harbour"), &kept.shut[1])
+        );
+        let place = worded_now(&mut all, &|_| true).expect("two are offered");
+        assert_eq!(
+            (rows(&all)[0].clone(), &place["toReopen"]["note"]),
+            (
+                json!({"name": "On DORY02", "side": "on harbour", "note": "its window closed",
+                    "gone": false, "host": ""}),
+                &json!("2 whose window closed")
+            )
+        );
+        // One the file offers too is offered once, as the file names it.
+        let listed = json!({"boot": "the-last", "sessions": [
+            {"id": "r-skiff", "cwd": "", "machine": "harbour", "address": "SKIFF1",
+                "attach": ["mycelium", "attach", "r-skiff"]}]});
+        let both = offered(Some(&listed), "this-one", &kept, &[]);
+        assert_eq!(ids(&both), ["r-skiff", "r-dory"]);
+        assert_eq!(both[0]["way"], "boot");
+        // One he forgot of the file is offered for its window shutting.
+        kept.forgotten.push("r-skiff".into());
+        let forgot = offered(Some(&listed), "this-one", &kept, &[]);
+        assert_eq!(ids(&forgot), ["r-dory", "r-skiff"]);
+        assert_eq!(forgot[1]["way"], "shut");
+        kept.forgotten.clear();
+        // Forgotten, it is let go itself and held forgotten nowhere.
+        kept.forget("r-skiff", None);
+        assert_eq!(ids(&offered(None, "this-one", &kept, &[])), ["r-dory"]);
+        assert_eq!(kept.forgotten, Vec::<String>::new());
     }
 }

@@ -5,7 +5,8 @@ machine: a daemon's sources, niri's screens, the notices and sessions Now holds,
 the daemons On the Selection asks, the timers daemon's held timers, the state
 pi's sessions and the machine's node leave, a session log for spend-watch to
 import, what each screenshot says for the search by words, a source that
-walks the launcher somewhere by itself, and one that holds a row of its own
-becoming until it's asked to let it go.
+walks the launcher somewhere by itself, one that holds a row of its own
+becoming until it's asked to let it go, and the words that join a session
+another machine holds with the shell that hears how they ended.
 Each script opens saying what it stands in for, and the checks that take them
 are in `../../checks/`, in the file of the place each serves.

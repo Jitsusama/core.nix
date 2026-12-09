@@ -34,7 +34,8 @@ onLinux {
   # its kinds and leaves out another daemon's keys; each to-do is in the
   # list For You puts it in, by its verdict, its owner's word and Joel's,
   # put off only while it says what it said; each look is held whole and
-  # counted by its state; and over its socket a watch is told each to-do,
+  # counted by its state, read only from the file named for its id; and
+  # over its socket a watch is told each to-do,
   # look and word of Joel's as it changes, and a to-do gone as it goes;
   # each to-do is worded for For You from the launcher's words, its note's
   # parts, its drawer's facts in order and its acts asking the daemon; and

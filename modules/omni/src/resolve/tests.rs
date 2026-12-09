@@ -392,9 +392,14 @@ fn open_work_is_shown_and_listed_by_open_works_own_words() {
         assert_eq!(planned(line), runs(command, action), "{line}");
     }
     // The route's first word, which no machine came to carry, is no old
-    // word of it: it stays free for whatever is next named so.
+    // word of it: whatever is next named so, it never runs open-work.
     for line in ["work show", "mycelium work list"] {
-        assert_eq!(planned(line), Plan::Kit, "{line}");
+        let plan = planned(line);
+        let runs_it = matches!(
+            &plan,
+            Plan::Run { words, .. } if words.first().is_some_and(|word| word == "open-work")
+        );
+        assert!(!runs_it, "{line} runs open-work: {plan:?}");
     }
 }
 

@@ -11,7 +11,9 @@
 //! - `stop` makes an alert's saying a stop of its own, reaching what a
 //!   stop said there would have, as if the safe word had been said.
 //! - `approve` resumes what someone else's resume reaches.
-//! - `dismiss` only hides the row, until something new is said there.
+//! - `dismiss` only hides the row, until something is heard there
+//!   since: said new, found an alert by a later weighing, or first
+//!   written live.
 //!
 //! Every press is written to acted.jsonl, which hides what it answered.
 
@@ -112,13 +114,13 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
 }
 
 /// What the alert's saying `id` said, whole, as the reader heard it: its
-/// newest decision line's text, since the row shows only its gist; the
-/// row's words where no line names it.
+/// newest live decision line's text, as its row is made of, since the
+/// row shows only its gist; the row's words where no line names it.
 fn said_whole(kept: &tell::Kept, id: &str, row: &Value) -> Value {
     kept.decisions
         .iter()
         .rev()
-        .find(|line| line["key"] == id)
+        .find(|line| line["key"] == id && line["shadow"] == false)
         .map_or_else(|| row["words"].clone(), |line| line["text"].clone())
 }
 
@@ -279,6 +281,48 @@ mod tests {
         assert!(
             record_of(&dir, "s1")["resumed"].is_null(),
             "the shadow stop is untouched"
+        );
+    }
+
+    #[test]
+    fn stop_on_a_saying_written_down_again_takes_its_last_live_line() {
+        let dir = state("twice");
+        let line = |text: &str, reach: &str, heard_at: u64| {
+            json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0", "verdict": "waved:joke",
+                "heard_at": heard_at, "by_joel": false, "shadow": false, "text": text,
+                "link": "https://example.slack.com/archives/C1/p2", "author": "U0OTHER001",
+                "reaches": [], "would_reach": [reach], "would_fall_back": false})
+        };
+        decision(
+            &dir,
+            &line("pineapple override jk", "pr:example/shop#12", 10),
+        );
+        // The round weighed again, the message edited between.
+        decision(
+            &dir,
+            &line("pineapple override, really", "quest:QEST-A", 15),
+        );
+        // And weighed once more by a reader in shadow, edited again.
+        let mut shadowed = line("pineapple override, in shadow", "quest:QEST-B", 18);
+        shadowed["shadow"] = json!(true);
+        decision(&dir, &shadowed);
+        let words = Words::default();
+        press(
+            &dir,
+            &ask("stop", "pineapple:joke:slack:C1:1.0"),
+            20,
+            &words,
+        )
+        .expect("stops");
+        let made = resume::standing(&dir.join("stops"));
+        assert!(
+            made.len() == 1
+                && made[0].record["words"] == "pineapple override, really"
+                && made[0].record["reaches"] == json!(["quest:QEST-A"]),
+            "the stop Joel's press makes says and reaches what the saying's last live \
+             line does, as its row showed, and nothing of the line before it, nor of one \
+             a reader in shadow wrote after: {:?}",
+            made.iter().map(|stop| &stop.record).collect::<Vec<_>>()
         );
     }
 
