@@ -71,8 +71,9 @@ SAID = [
     ("KEYS02", "Cut the keys again", 40, ["failed"], "the turn ended with no answer"),
     ("MIRROR", "Run it in the sandbox", 180, ["taken_up", "answered"], ""),
 ]
-# When every cell last took a turn: the same instant, so the order they are
-# listed in rests on none, and a cell a window showed before it has changed.
+# When every cell last took a turn: the same instant, so those that don't
+# need Joel are listed by name, and a cell a window showed before it has
+# changed.
 TURNED = "2026-12-08T10:00:00Z"
 # What the cell that needs Joel asks him, in a line, as its record says it
 # for as long as it needs him.
