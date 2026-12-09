@@ -159,6 +159,7 @@ impl Record {
 #[cfg(test)]
 mod tests {
     use std::env;
+    use std::mem;
     use std::path::PathBuf;
     use std::process;
     use std::time::Duration;
@@ -248,7 +249,10 @@ mod tests {
             (AHEAD, "AHEAD = 10 * 60"),
             (EARLIEST, "EARLIEST = 1_577_836_800"),
         ] {
-            assert!(PAGE.lines().any(|line| line == written), "{written}");
+            assert!(
+                PAGE.lines().any(|line| line == written),
+                "open-work-page.py holds no line `{written}`, a bound this file reads the record by too"
+            );
             let (_, figures) = written.split_once(" = ").expect("a name and its bound");
             let product: u64 = figures
                 .split(" * ")
@@ -257,7 +261,10 @@ mod tests {
             assert_eq!(bound, product, "{written}");
         }
         let ends = format!("ENDS = b\"{ENDS}\\n\"");
-        assert!(PAGE.lines().any(|line| line == ends), "{ends}");
+        assert!(
+            PAGE.lines().any(|line| line == ends),
+            "open-work-page.py holds no line `{ends}`, which this file ends the record by too"
+        );
     }
 
     /// A time records come at, and a clock a minute past it.
@@ -271,7 +278,10 @@ mod tests {
     impl Folder {
         fn of(test: &str) -> Self {
             let folder = env::temp_dir().join(format!("open-work-{}-{test}", process::id()));
-            fs::create_dir_all(&folder).expect("a folder under the system's can be made");
+            // What a run that was stopped left goes first, and one that
+            // something else made there since is not written into.
+            let _ = fs::remove_dir_all(&folder);
+            fs::create_dir(&folder).expect("a folder of this test's own, which nothing else made");
             Self(folder)
         }
     }
@@ -281,6 +291,17 @@ mod tests {
             // One that can't be removed is the system's to clear.
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn a_tests_folder_opens_empty_whatever_a_stopped_run_left() {
+        let left = Folder::of("left");
+        fs::write(left.0.join("open-work.txt"), "left").expect("a file can be written there");
+        // A run that is stopped drops nothing.
+        mem::forget(left);
+        let folder = Folder::of("left");
+        let holds = fs::read_dir(&folder.0).expect("the folder can be read");
+        assert_eq!(holds.count(), 0, "what the stopped run left is still there");
     }
 
     /// A file holding `words` there, dated `came`.
