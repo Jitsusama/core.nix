@@ -23,8 +23,10 @@ import KeyTimes
 import "Asks.js" as Asks
 import "Columns.js" as Columns
 import "TalkLine.js" as Said
+import "TalkStarts.js" as Starts
 import "TalkThread.js" as Thread
 import "When.js" as When
+import "launcher/Cloud.js" as Cloud
 
 Scope {
     id: root
@@ -319,6 +321,10 @@ Scope {
             return;
         const sent = thread === null ? Said.said(text, rows)
             : Thread.replying(replyTo, Said.said(text, rows));
+        if (starts) {
+            begin(text, sent);
+            return;
+        }
         launcher.drafts.handed(key, hears.to, sent);
         // Said now: the void's run only routes his last line, so a new one goes in after its
         // tool rather than waiting the minutes a run takes (QCXZEB, 2026-11-14 [aeab1d44]: a
@@ -330,6 +336,137 @@ Scope {
         prompt.clear();
         if (thread !== null)
             Qt.callLater(() => threadView.scroll(Infinity));
+    }
+
+    // Whether what's typed begins a start (TalkStarts.js), which Return starts as a cell of
+    // his own rather than saying it to the void; never a reply in a thread, which is its
+    // thread's. The foot says so while it stands, so no start is a silent guess and any
+    // other line goes to the void as it always did (KP0L6A [e180cbb8]). What the cloud
+    // offers and the places a start may name are asked for as one first stands, since its
+    // Return needs both and a provider's program may take half a minute to say.
+    readonly property bool starts: up && thread === null && hears !== null
+        && Starts.begins(prompt.text)
+    onStartsChanged: {
+        if (!starts)
+            return;
+        agents()?.askOffers();
+        agents()?.askPlaces();
+    }
+    // The start Returned on the line, until the void is told how it went: `{ to, since,
+    // sent, over, asked }`, whom it's told, when he said it, his words with what went with
+    // them, the pi session he said it over and whether Agents was asked yet; null while
+    // none is. One at a time, as Agents starts one at a time.
+    property var start: null
+
+    // Return on a line that begins a start: his words leave the line and stand under it
+    // as starting, and Agents is asked what Start New Work in the cloud asks, his words
+    // with what went with them as the seed, by the same guard: only his own Return, here
+    // the line's, starts anything (launcher/Sprouting.js's fromJoel). The void hears
+    // nothing until it's known how the start went (started). A second start while one is
+    // under way stays typed, its why on the foot, since Agents would refuse it as busy.
+    function begin(text, sent) {
+        if (start !== null) {
+            refused = said.startBusy ?? "";
+            return;
+        }
+        const since = Date.now();
+        start = { to: hears, since, sent, over: session, asked: false };
+        saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
+            { said: Starts.STARTING })].concat(saidHere);
+        registers = [];
+        prompt.clear();
+        agents()?.askOffers(true);
+        agents()?.askPlaces();
+        startPatience.restart();
+        askStart();
+    }
+
+    // Asks Agents for the start once what the cloud offers and the places have been heard,
+    // or `anyway` once its patience ran out, where Agents says in its own words which
+    // hasn't come: asked at once, a Return in the shell's first moments was refused for
+    // offers still on their way, his words already gone from the line. It starts at the
+    // place TalkStarts.js's placeOf names, and with none it isn't asked, which says why.
+    // Agents answers a start it refuses unasked by counting no sprout, its why on the
+    // act's key; one it asks is told as it stands (startStood).
+    function askStart(anyway) {
+        const door = agents();
+        if (start === null || start.asked || door === null)
+            return;
+        const heard = (door.cloudOffersAt > 0 || door.cloudUnoffered !== "")
+            && !door.startPlacesAsking;
+        if (!heard && anyway !== true)
+            return;
+        startPatience.stop();
+        start = Object.assign({}, start, { asked: true });
+        const over = start.over === null ? null : door.heldAt(start.over.to)?.presence ?? null;
+        const place = Starts.placeOf(over, door.sproutsMade,
+            Cloud.wheres(door.startWheres(), door.startPlaces));
+        if (place === "") {
+            started({ started: false, why: said.startUnplaced ?? "" });
+            return;
+        }
+        const before = door.sprouts;
+        door.sprout(Starts.KEY, start.sent, place, "cloud");
+        if (door.sprouts === before)
+            started({ started: false, why: door.sproutSaid[Starts.KEY] ?? "" });
+    }
+    // A provider's program may take half a minute to say what the cloud offers
+    // (launcher/Cloud.js), so a start waits that and a little more before it's asked anyway.
+    Timer {
+        id: startPatience
+        interval: 40000
+        onTriggered: root.askStart(true)
+    }
+    Connections {
+        target: root.agents()
+        function onCloudOffersAtChanged() {
+            Qt.callLater(root.askStart);
+        }
+        function onCloudUnofferedChanged() {
+            Qt.callLater(root.askStart);
+        }
+        function onStartPlacesAskingChanged() {
+            Qt.callLater(root.askStart);
+        }
+        function onSproutStood(key, how) {
+            if (key === Starts.KEY)
+                root.startStood(how);
+        }
+    }
+
+    // How Agents says the start stands (its sproutStood): started, it's journalled by
+    // its hold and its machine, never his words, so the node's record of it can be found
+    // before its session has an address (KP0L6A [67191f00]); and once it's up, refused
+    // or lost, the void is told (TalkStarts.js's stood).
+    function startStood(how) {
+        if (start === null)
+            return;
+        if (how?.started === true && how.up !== true)
+            console.info(`talk line: a start typed here is held ${JSON.stringify(how.held)}`
+                + ` on ${JSON.stringify(how.machine)}`);
+        const stands = Starts.stood(how, said);
+        if (stands !== null)
+            started(stands);
+    }
+
+    // Tells the void how the start went, in the form it keeps for one (TalkStarts.js's
+    // told), said now as any line of his is, and the line under the field becomes the
+    // one the void will keep, so its answer lands under it and it shows once.
+    function started(stands) {
+        const began = start;
+        if (began === null)
+            return;
+        start = null;
+        startPatience.stop();
+        const told = Starts.told(stands, began.sent);
+        const now = Date.now();
+        launcher.drafts.sent(began.to.to, told);
+        agents()?.say(began.to, told, true);
+        saidHere = saidHere.map(one => one.since === began.since
+            && one.said === Starts.STARTING
+            ? Said.fromServed(began.to.to, { id: `talk-${now}`, words: told }) : one);
+        console.info(stands.started ? "talk line: a start typed here is up; the void is told"
+            : "talk line: a start typed here didn't start; the void is told why");
     }
 
     // Said again whenever a talk's line comes, its answer among them, up or not, so an
@@ -856,9 +993,10 @@ Scope {
                         + body.beat, body.framed) - baselineOffset
                     width: (offer.visible ? offer.x - Theme.space.rung.groups : parent.width) - x
                     visible: root.refused !== "" || implicitWidth <= width
-                    // Who hears it alone: what goes with it is its own rows above.
-                    text: root.refused !== "" ? root.refused
-                        : root.hears === null ? "" : root.said.hearer ?? ""
+                    // Who hears it alone: what goes with it is its own rows above. Over a
+                    // line that begins a start, that Return starts it instead (starts).
+                    text: root.refused !== "" ? root.refused : root.hears === null ? ""
+                        : root.starts ? root.said.starts ?? "" : root.said.hearer ?? ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: root.refused !== "" ? Theme.alert : Theme.muted
