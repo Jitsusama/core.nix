@@ -9678,4 +9678,117 @@ mod tests {
             "and the person's starts are judged as they were"
         );
     }
+
+    /// Has process `pid` in `procs`, a child of `parent`, name itself
+    /// in bytes that are no text, as the kernel writes into its status
+    /// whatever a process names itself, with `rest` after it.
+    fn names_no_text(procs: &Path, pid: i32, parent: i32, rest: &str) {
+        let mut status = b"Name:\t\xff\xfex\n".to_vec();
+        status.extend_from_slice(
+            format!("Umask:\t0022\nState:\tS (sleeping)\nPPid:\t{parent}\n{rest}").as_bytes(),
+        );
+        fs::write(procs.join(pid.to_string()).join("status"), status)
+            .expect("its status is written");
+    }
+
+    // A process names itself, and its status holds that name whatever
+    // of it is no text. Read as text, such a status failed the read:
+    // the forebears above it went unread, and it and all below it were
+    // told as nothing could be read of them.
+    #[test]
+    fn a_process_named_in_no_text_is_read_as_any_other_is() {
+        let unit = "session.slice/quickshell.service";
+        let procs = procs(&[
+            (40, "pi", 1, unit),
+            (41, "sh", 40, unit),
+            (42, "sh", 41, unit),
+            (50, "sh", 1, unit),
+            (51, "sh", 50, unit),
+        ]);
+        names_no_text(procs.path(), 41, 40, "");
+        names_no_text(procs.path(), 50, 1, "");
+        let processes = folder(procs.path());
+        assert_eq!(
+            processes.lineage(42),
+            vec![42, 41, 40],
+            "its forebears are read past it"
+        );
+        assert_eq!(
+            processes.tell(42),
+            Told::Agent("pi's process 40".to_owned()),
+            "so one below it is told by the pi above it"
+        );
+        assert_eq!(
+            processes.tell(51),
+            Told::Person,
+            "and one below it and no pi is the person's"
+        );
+        assert_eq!(
+            judge(Some(50), &processes, &[]),
+            By::Person,
+            "as it is itself, as one named in text there would be"
+        );
+        let Ok(above) = line_above(procs.path(), 42) else {
+            panic!("the line above one below it is read");
+        };
+        assert_eq!(
+            above.iter().map(|(pid, _)| *pid).collect::<Vec<_>>(),
+            vec![41, 40],
+            "each forebear, it among them"
+        );
+        assert_eq!(
+            marked(procs.path(), 50),
+            Some(false),
+            "and it shows no fence by itself, rather than nothing told"
+        );
+        let Tree::Listed(listed) = Tree::of(procs.path()) else {
+            panic!("no kernel's word on children stands here");
+        };
+        assert!(
+            listed
+                .iter()
+                .any(|(pid, _, parent)| (*pid, *parent) == (41, 40)),
+            "a look through every process lists it under its parent: {listed:?}"
+        );
+    }
+
+    // The asker's status is read twice as it is judged: for whose it
+    // is, then for whether a fence bars it. Read as text, a name that
+    // is no text failed the second read, which then told it unbarred.
+    #[test]
+    fn a_process_named_in_no_text_that_gains_less_is_told_one_a_fence_bars() {
+        let procs = procs(&[(60, "sh", 1, "session.slice/quickshell.service")]);
+        names_no_text(procs.path(), 60, 1, "NoNewPrivs:\t1\n");
+        let processes = folder(procs.path());
+        assert!(
+            gains_less(procs.path(), 60),
+            "it gains less, whatever it is named"
+        );
+        assert_eq!(
+            unclaimed_because(Some(60), &processes),
+            "it is barred from gaining privileges, as a fence bars it"
+        );
+        assert_eq!(judge(Some(60), &processes, &[]), By::Agent(Kind::Strict));
+    }
+
+    // What tells whose a process is reads its status a moment before
+    // the bar is read from it, and a process can change what its own
+    // status holds between the two, so a status the second read can't
+    // read is no word that nothing bars it.
+    #[test]
+    fn a_status_that_cant_be_read_is_taken_as_one_a_fence_bars() {
+        let procs = procs(&[(70, "sh", 1, "session.slice/quickshell.service")]);
+        let status = procs.path().join("70").join("status");
+        fs::remove_file(&status).expect("its status goes");
+        fs::create_dir(&status).expect("a folder stands where it was, which no read reads");
+        assert!(
+            gains_less(procs.path(), 70),
+            "a doubt only ever fences more"
+        );
+        is_barred(procs.path(), "self");
+        assert!(
+            !gains_less(procs.path(), 70),
+            "but where the node is barred itself, none gains less than it"
+        );
+    }
 }
