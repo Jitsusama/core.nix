@@ -445,6 +445,40 @@ fn a_trash_left_behind_is_found_and_never_moved_into_another() {
 }
 
 #[test]
+fn a_size_short_of_what_this_account_may_not_read_missed_nothing() {
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let root = sandbox();
+    let shut = root.path().join("t/deep/shut");
+    fs::create_dir_all(&shut).unwrap();
+    noise(&shut.join("hidden"), MIB);
+    noise(&root.path().join("t/seen"), MIB);
+    let size = || {
+        let mut counted = Counted::default();
+        let size = Dir::open(&root.path().join("t"))
+            .unwrap()
+            .size_counted(&mut counted)
+            .unwrap();
+        (size, counted.missed())
+    };
+    let (whole, missed) = size();
+    assert!(whole >= 2 * MIB, "{whole}");
+    assert!(!missed, "everything beneath it was read");
+    // One that won't open, and one that opens and won't be searched. Each
+    // is left out by every walk until its mode changes, which stamps its
+    // subvolume, so a size without it is one to keep by the stamp.
+    for mode in [0o000, 0o444] {
+        fs::set_permissions(&shut, fs::Permissions::from_mode(mode)).unwrap();
+        let (short, missed) = size();
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(short < whole - MIB / 2, "{short} of {whole} at {mode:o}");
+        assert!(!missed, "a refusal at mode {mode:o} was taken for a fault");
+    }
+}
+
+#[test]
 fn size_follows_no_symlink_and_counts_a_link_once() {
     let root = sandbox();
     let elsewhere = sandbox();

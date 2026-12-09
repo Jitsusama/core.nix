@@ -99,7 +99,7 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
 }
 
 /// The one answer a look asking nothing back offers, saying it was seen
-/// (the harness's look-want.ts `SEEN`, the shell's LookWants.js).
+/// (the harness's look-want.ts `SEEN`, the shell's Shows.js).
 const SEEN: &str = "seen";
 
 /// Whether a want only shows Joel something: a look, which a session on a
@@ -112,7 +112,9 @@ const SEEN: &str = "seen";
 /// the top level is for what's important: a review he asked for, posted,
 /// read "needs your yes" and counted in "2 need you"). Its want record is
 /// still served, since opening the look answers it as seen by that record.
-/// A look with choices of its own, or one taking his words, asks him.
+/// A look with choices of its own, or one taking his words, asks him. The
+/// shell says the same once (its launcher/Shows.js), and both are held to
+/// the one table of cases in tests/only-shows.json.
 pub fn only_shows(wants: &Value) -> bool {
     let ask = &wants["ask"];
     let seen_alone = ask["choices"]
@@ -190,28 +192,23 @@ mod tests {
 
     #[test]
     fn a_look_asking_nothing_back_only_shows_joel_something() {
-        let look = |ask: Value| json!({"kind": "approval", "said": "Look: A review", "ask": ask});
-        let seen = json!({"value": "seen", "label": "Just See"});
-        let shown: Vec<bool> = [
-            look(json!({"choices": [seen]})),
-            look(json!({"choices": [seen], "allowOther": true})),
-            look(json!({"choices": [{"value": "Post It"}]})),
-            look(json!({"choices": [seen, {"value": "Hold It"}]})),
-            look(json!({"choices": []})),
-            json!({"kind": "approval", "said": "May I push?"}),
-            json!({"kind": "question", "ask": {"choices": [seen]}}),
-            Value::Null,
-        ]
-        .iter()
-        .map(only_shows)
-        .collect();
-        assert_eq!(
-            shown,
-            [true, false, false, false, false, false, false, false],
-            "only a yes whose one choice is that it was seen, taking no words: not one taking \
-             his words, one with a choice of its own, one with another beside, one with none, \
-             a plain yes, a question, nor no want"
+        // The shell's cases too (its tests/session-row.qml), so neither
+        // reading parts from the other unseen.
+        let cases: Vec<Value> = serde_json::from_str(include_str!("../tests/only-shows.json"))
+            .expect("the table of cases reads as JSON");
+        assert!(
+            cases.len() >= 8 && cases.iter().any(|case| case["shows"] == true),
+            "the table holds its cases: {}",
+            cases.len()
         );
+        for case in &cases {
+            assert_eq!(
+                Value::Bool(only_shows(&case["wants"])),
+                case["shows"],
+                "{}",
+                case["why"]
+            );
+        }
     }
 
     #[test]

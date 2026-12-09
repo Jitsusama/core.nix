@@ -163,6 +163,23 @@ QtObject {
             Awaited.answerTakes(heldGr, null, slow), { late: null, lateLeft: null,
                 waiting: null });
 
+        // What an answer not taken does about them: dropped as it came,
+        // it's late to the marked key and leaves a held one be; never come,
+        // it's late for nothing, the marked key's ask is left, and a held
+        // key waits on that source no longer.
+        Expect.same("an answer dropped as it came is late to the marked key, a held one left be",
+            Awaited.droppedTakes(heldGr, lateG, emoji, true), { late: { text: "g", began: 100 },
+                left: null, lateLeft: null, waiting: null });
+        Expect.same("one that never came is late for nothing: its ask is left, the held key let go",
+            Awaited.droppedTakes(heldGr, lateG, emoji, false), { late: null,
+                left: { text: "g", began: 100 }, lateLeft: null, waiting: [] });
+        Expect.same("one that never came with no key marked or held does nothing",
+            Awaited.droppedTakes(null, null, emoji, false), { late: null, left: null,
+                lateLeft: null, waiting: null });
+        Expect.same("another source's going leaves the mark standing and the held key waiting",
+            [Awaited.droppedTakes(heldGr, lateG, slow, false).lateLeft === lateG,
+                Awaited.droppedTakes(heldGr, lateG, slow, false).waiting], [true, null]);
+
         // A key is counted from what the field read before it, a held key's
         // text too, though it isn't searched yet: from what was last
         // searched, the held key's letters were counted again, eight

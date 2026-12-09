@@ -1,4 +1,5 @@
 .pragma library
+.import "Shows.js" as Shows
 // A pi session as the launcher shows it, said once, and named apart from Session.qml, which
 // is the desktop session: how it stands and the acts it offers in their order, wherever the
 // launcher shows it (Agents, an orchestrator's row, a quest's Go To Its Session). Its drawer,
@@ -66,14 +67,10 @@ function behindActs(standing, windowed, asking) {
 
 // Whether a session's presence holds an ask open, a question or a yes, the one reading behind
 // a landing's acts and What Needs Me's Talk; never a yes that only shows him a look to read
-// (Waiting.js's onlyShows, said again here since checks lay this file with nothing beside
-// it), whose session his words reach as a talk, not as its answer.
+// (Shows.js), whose session his words reach as a talk, not as its answer.
 function asks(presence) {
     const wants = presence?.wants;
-    const picks = wants?.ask?.choices;
-    const shows = wants?.kind === "approval" && Array.isArray(picks) && picks.length === 1
-        && picks[0]?.value === "seen" && wants.ask.allowOther !== true;
-    return (wants?.kind === "question" || wants?.kind === "approval") && !shows;
+    return (wants?.kind === "question" || wants?.kind === "approval") && !Shows.only(wants);
 }
 
 // The acts a session's row offers, by their ids, and `marked`, the one its

@@ -359,6 +359,14 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         # measured as written, whether its name holds the escape or bold marks stand about it.
         "deploy --pass\\_word \\-" + "hunter7p" * 2,
         "**--password** \\-" + "hunter7q" * 2,
+        # Past a dash or two that a space sets off, which is no flag, and past a run of
+        # seven marks, the longest stepped over.
+        "deploy --token -- " + "hunter7s" * 2,
+        "login --password - " + "hunter7t" * 2,
+        "deploy --token *!*!*!* " + "hunter7u" * 2,
+        # Meant, as a cost: a next flag in bold after a flag found as written, which reads
+        # no mark as nothing.
+        "deploy --password **--dry-run-everywhere**",
         # Nor is a dash in marks after a flag found as written, which reads no mark as nothing.
         "deploy --token *-" + "hunter7r" + "*",
         # Meant, as the cost of asking for no sign: a flag spoken of with a long word after
@@ -507,10 +515,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     plain += ["deploy --password --verbose-logging", "deploy --password opensez"]
     plain += ["rotate the token --force", "reset password " + "opensez" * 2]
     plain += ["set the password for --user " + "opensez" * 2]
-    # The next flag in code marks, which a page shows opening with its dash; a dash alone,
-    # which no value is sought past; and a dash inside a word, which opens no flag.
-    plain += ["deploy `--password` `--verbose-logging`", "deploy --token - something-long"]
-    plain += ["a single-token deployment finishes", "two-pass rendering everywhere"]
+    # The next flag in code marks, which a page shows opening with its dash, and one past a
+    # dash alone; and a dash inside a word, after a letter or a digit, which opens no flag.
+    plain += ["deploy `--password` `--verbose-logging`", "deploy --token - --verbose-logging"]
+    plain += ["a single-token deployment finishes", "oauth2-pass rendering everywhere"]
     # The next flag in bold, in underscores, and on the line a command was carried over to.
     plain += ["**--password** _--verbose-logging_"]
     plain += ["**--password** **--verbose-logging**", "deploy --password \\ --verbose-logging"]

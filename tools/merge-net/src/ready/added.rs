@@ -116,6 +116,11 @@ fn added_by(nix: Nix, at: (&Path, &str), of: (&str, &str, &str)) -> Result<Vec<S
     if lands == passed {
         return Ok(Vec::new());
     }
+    // Nix fetches nothing a clone lacks. The head and main are whole
+    // by now (`stands.rs`); a pass at another commit, which a clone
+    // cut without files fetched and never checked out, is not, and
+    // nix failing there sent the head to take main in and be gated.
+    super::partial::fetched(repo, passed);
     let (at_pass, at_merge) = (names(nix, top, passed)?, names(nix, top, &lands)?);
     newly(&at_pass, at_merge).map_err(Uncarried::owed)
 }
@@ -284,6 +289,39 @@ mod tests {
             "nix was asked what main added since a pass at the very commit that lands"
         );
         std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    // Nix fetches nothing a clone lacks: a pass at a commit a clone cut
+    // without files never checked out is given its files before nix
+    // is asked of it.
+    #[test]
+    fn a_pass_a_cut_clone_never_checked_out_is_whole_before_nix_reads_it() {
+        let (from, clone) = crate::ready::partial::tests::cut("added-cut", "--filter=blob:none");
+        let top = clone.display().to_string();
+        let [older, head] = ["HEAD~1", "HEAD"].map(|rev| git_in(&clone, &["rev-parse", rev]));
+        let lacks = || {
+            let listed = ["rev-list", "--objects", "--no-walk", "--missing=print"];
+            let said = git_in(&clone, &[&listed[..], &[&older]].concat());
+            said.lines().filter(|line| line.starts_with('?')).count()
+        };
+        let lacked = lacks();
+        let names = || stand_in("echo '[\"one\"]'");
+        let added = added_by(&names, (&clone, &top), (&older, &head, &head));
+        let left = lacks();
+        for repo in [&from, &clone] {
+            std::fs::remove_dir_all(repo).unwrap();
+        }
+        assert_eq!(
+            (lacked, left),
+            (1, 0),
+            "the clone didn't lack the one file of the older commit to begin with, or \
+             still lacked it once nix had been asked of the pass there"
+        );
+        assert_eq!(
+            added,
+            Ok(Vec::new()),
+            "a pass in a clone cut without files wasn't asked of as any other is"
+        );
     }
 
     #[test]

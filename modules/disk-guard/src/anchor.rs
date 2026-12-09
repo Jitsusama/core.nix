@@ -52,14 +52,33 @@ const DEEPEST: usize = 256;
 const SHARED_FROM: u64 = 1 << 20;
 
 /// What a size has counted already: files with several links, by device
-/// and inode, and shared extents, by where they lie on the disk.
+/// and inode, and shared extents, by where they lie on the disk; and
+/// whether a fault had it leave anything out.
 #[derive(Default)]
 pub struct Counted {
     inodes: HashSet<(Dev, u64)>,
     extents: HashSet<u64>,
+    missed: bool,
 }
 
 impl Counted {
+    /// Whether a size counted here left out what a fault kept it from
+    /// reading, so it is short by what lies there and says nothing of
+    /// what the next would find. A name gone since its folder was listed
+    /// is none, and neither is what this account may not read: that is
+    /// left out by every walk until its mode or owner changes, and the
+    /// change stamps its subvolume as a write does.
+    #[must_use]
+    pub fn missed(&self) -> bool {
+        self.missed
+    }
+
+    /// Notes what a size left out for `error`, where it's a fault.
+    pub(crate) fn miss(&mut self, error: &io::Error) {
+        let kind = error.kind();
+        self.missed |= kind != io::ErrorKind::NotFound && kind != io::ErrorKind::PermissionDenied;
+    }
+
     /// How many of a file's bytes lie in shared extents counted already,
     /// counting those that aren't yet.
     fn again(&mut self, file: &OwnedFd) -> u64 {
@@ -407,7 +426,8 @@ impl Dir {
     /// filesystem, with each file counted once however many links it has,
     /// and each extent shared among its files once.
     /// What vanishes or can't be read during the walk, as a running build
-    /// replaces its files, is left out rather than failing the count.
+    /// replaces its files, is left out rather than failing the count, and
+    /// `Counted::missed` says whether a fault left anything out.
     pub fn size(&self) -> io::Result<u64> {
         self.size_counted(&mut Counted::default())
     }
@@ -622,8 +642,12 @@ impl Dir {
         let mut total = 0;
         for name in self.names()? {
             let name = OsStr::from_bytes(&name);
-            let Ok(stat) = rustix::fs::statat(&self.fd, name, AtFlags::SYMLINK_NOFOLLOW) else {
-                continue;
+            let stat = match rustix::fs::statat(&self.fd, name, AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(stat) => stat,
+                Err(error) => {
+                    counted.miss(&error.into());
+                    continue;
+                }
             };
             if stat.st_dev != self.dev {
                 continue;
@@ -642,15 +666,40 @@ impl Dir {
                 0
             };
             total += blocks.saturating_sub(shared);
-            if kind == FileType::Directory
-                && let Ok(Some(child)) = self.entry(name)
-            {
-                total += match child.size_into(counted, stop) {
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
-                    sized => sized.unwrap_or(0),
-                };
+            if kind != FileType::Directory {
+                continue;
+            }
+            // A folder on another filesystem is no part of this one's size.
+            let within = self
+                .entry(name)
+                .and_then(|child| child.map_or(Ok(0), |child| child.size_into(counted, stop)));
+            match within {
+                Ok(bytes) => total += bytes,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+                Err(error) => counted.miss(&error),
             }
         }
         Ok(total)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Counted;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn a_name_gone_or_refused_is_no_miss_and_a_fault_is() {
+        let mut counted = Counted::default();
+        // A build replaces its files under a walk, and what went takes no
+        // room now.
+        counted.miss(&Error::from(ErrorKind::NotFound));
+        assert!(!counted.missed(), "a name gone since its folder was listed");
+        counted.miss(&Error::from(ErrorKind::PermissionDenied));
+        assert!(!counted.missed(), "a folder this account may not read");
+        counted.miss(&Error::from_raw_os_error(libc::EIO));
+        assert!(counted.missed(), "a read the disk failed");
+        counted.miss(&Error::from(ErrorKind::NotFound));
+        assert!(counted.missed(), "a miss stays one whatever follows");
     }
 }

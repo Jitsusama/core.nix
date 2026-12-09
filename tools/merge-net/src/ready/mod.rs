@@ -229,24 +229,22 @@ pub fn when_same<T>(
 }
 
 /// The paths renamed or deleted from `base` to `head` in the repo at
-/// `repo`, by their old names.
+/// `repo`, by their old names, each as the tree had it (`-z`). In
+/// git's quoting, as they were read until 9 December, a path with a
+/// quote or an accent in it was a name no file's words hold, so a file
+/// the other side moved that names it left a pass standing.
 pub fn gone_in(repo: &Path, base: &str, head: &str) -> Result<Vec<String>, String> {
-    let said = crate::git_at(
-        repo,
-        &[
-            "diff",
-            "--name-status",
-            "-M",
-            "--diff-filter=DR",
-            base,
-            head,
-        ],
-    )?;
-    Ok(said
-        .lines()
-        .filter_map(|line| line.split('\t').nth(1))
-        .map(str::to_owned)
-        .collect())
+    let asked = ["diff", "--name-status", "-z", "-M", "--diff-filter=DR"];
+    let said = crate::said_at(repo, &[&asked[..], &[base, head]].concat())?;
+    // Each is how it went, its old name and, where renamed, its new.
+    let (mut parts, mut gone) = (said.split('\0'), Vec::new());
+    while let Some(how) = parts.next().filter(|how| !how.is_empty()) {
+        gone.extend(parts.next().map(str::to_owned));
+        if how.starts_with('R') {
+            parts.next();
+        }
+    }
+    Ok(gone)
 }
 
 /// What `file` holds at `rev` in the repo at `repo`: nothing where
@@ -264,14 +262,27 @@ pub fn text_at(repo: &Path, rev: &str, file: &str) -> Result<String, String> {
     // which reads no file: where git lists them and names none such,
     // the commit has none. A folder git can't read on the way is no
     // path the commit lacks, and nor is a commit git doesn't know.
+    // No `--` parts the commit from the path: after the end of the
+    // options git takes one for a path to list too.
     let listed = crate::gits::git()
         .arg("-C")
         .arg(repo)
         .args(["--literal-pathspecs", "ls-tree", "--full-tree", "-z"])
-        .args(["--end-of-options", rev, "--", file])
+        .args(["--end-of-options", rev, file])
         .output()
         .map_err(|error| format!("running git: {error}"))?;
     if listed.status.success() && listed.stdout.is_empty() {
+        // A name git gave in bytes that are no text is read with this
+        // mark where each was, and so is asked for by a name no commit
+        // has: that is no file the commit lacks. A path truly named
+        // with the mark, which the commit lacks, is told the same,
+        // which costs a build.
+        if file.contains(char::REPLACEMENT_CHARACTER) {
+            return Err(format!(
+                "{file} is named in bytes that are no text, or with the mark such bytes \
+                 are read as, so git can't be asked what {rev} holds there"
+            ));
+        }
         return Ok(String::new());
     }
     shown
