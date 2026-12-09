@@ -262,7 +262,7 @@ fn steps(
     let mut machines_left = Vec::new();
     for machine in &machines {
         let one = match &said {
-            Some(said) if !stands => reach::elsewhere(plan, runs, machine, said, "resume"),
+            Some(said) if !stands => reach::elsewhere(plan, runs, machine, said, "resume", at),
             _ => Took {
                 machine: machine.machine.clone(),
                 failed: vec![unasked.to_owned()],

@@ -12,12 +12,15 @@
 #   own     how the script ends a failure of its own
 #   realm   the realm whose starts are asked of, nothing for mycelium's own
 #   record  the stop as it was said
+#   sent    when the stop was said, for a stop, and when this resume
+#           was sent, for one, in the sender's clock's seconds
 #   told    how many bytes of an answer are told
+#   within  how many seconds from its stop's sending a resume takes
+#           that stop to be running still
 #
 # It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks; a
 # sync it uses where there is one, found on its path as they are and
-# trusted no more, and a kill, which each sh it is run under has of its
-# own. It asks id for the login's name, to look in that
+# trusted no more. It asks id for the login's name, to look in that
 # login's profile, and goes on without where id fails or isn't there,
 # saying so only where it then finds no mycelium.
 set -e
@@ -33,33 +36,60 @@ resuming="$d/$file.resuming$mark"
 # A line's end, which parts how mycelium ended from what it said.
 nl='
 '
-# This boot's name where the kernel says one that a file's name can
-# hold, and nothing elsewhere.
-boot=
-if [ -r /proc/sys/kernel/random/boot_id ]; then
-	read -r boot </proc/sys/kernel/random/boot_id || boot=
-fi
-case $boot in
-*[!0-9a-f-]*) boot= ;;
-*) ;;
-esac
 
-# Sets `runs` to yes where a run that left a mark opening with $1 still
-# runs: its shell answers to its number, and it began in this boot.
-running() {
-	runs=no
+# Sets `began` to when the run that left $2 was sent, where $2 is a
+# turn's mark opening with $1, and to nothing where it is none: what
+# follows is a time and a shell's number, each of digits alone, so
+# the mark of a realm whose name goes on past this one's is none of
+# this realm's; nor is one whose time sh would read as other than it
+# says, for a nought before it, or couldn't count with, for its
+# length.
+mark_of() {
+	began=
+	t=${2#"$1".}
+	case $t in
+	*.*.* | *[!0-9.]* | *. | 0[0-9]*) return 0 ;;
+	*.*) ;;
+	*) return 0 ;;
+	esac
+	t=${t%.*}
+	case $t in
+	????????????????*) ;;
+	*) began=$t ;;
+	esac
+}
+
+# Sets `near` to the fewest seconds between this run's sending and
+# that of a run that left a mark opening with $1, and to nothing where
+# none did.
+nearest() {
+	near=
 	for f in "$1".*; do
-		f=${f#"$1".}
-		p=${f%.*}
-		case $p in
-		'' | 0* | *[!0-9]*) ;;
-		*)
-			if [ "${f##*.}" = "$boot" ] && kill -0 "$p" 2>/dev/null; then
-				runs=yes
-				return 0
+		mark_of "$1" "$f"
+		if [ -n "$began" ]; then
+			if [ "$began" -gt "${sent:?}" ]; then
+				gap=$((began - sent))
+			else
+				gap=$((sent - began))
 			fi
-			;;
+			if [ -z "$near" ] || [ "$gap" -lt "$near" ]; then
+				near=$gap
+			fi
+		fi
+	done
+}
+
+# Takes away each turn's mark this realm's stop and its resume left,
+# and nothing else a name there opens with.
+sweep() {
+	for f in "$asking".* "$resuming".*; do
+		case $f in
+		"$asking".*) mark_of "$asking" "$f" ;;
+		*) mark_of "$resuming" "$f" ;;
 		esac
+		if [ -n "$began" ]; then
+			rm -f "$f" 2>/dev/null || :
+		fi
 	done
 }
 
@@ -78,25 +108,34 @@ running() {
 # it.
 #
 # A stop and its resume take turns here, each realm's apart. A run
-# leaves a mark of its own while it runs, named for its shell's number
-# and this boot, and looks for the other's only once its own is there,
-# so of two that run at once one at least sees the other. A resume that
-# finds its stop still running ends as a failure of its own before it
-# writes a record or asks anything, and is sent again in a minute:
+# leaves a mark of its own while it runs, named for `sent`, and looks
+# for the other's only once its own is there, so of two that run at
+# once one at least sees the other. A resume that finds a mark of its
+# stop's, sent less than `within` seconds from it, takes that stop to
+# be running still: it ends as a failure of its own before it writes
+# a record or asks anything, and is sent again in a minute, since
 # starts let go under a stop still asking would be refused once that
 # stop was answered, with nothing sent after to let them go, and a
-# record resumed under one not yet written would be put back standing. A
-# stop that finds its resume running came late, as one that finds that
-# resume's mark, and does nothing. A mark whose shell is gone, or that
-# was left in a boot since ended, holds no turn, so a run that was
-# killed keeps no resume waiting; a resume that ends well takes away
+# record resumed under one not yet written would be put back
+# standing. A stop that finds any mark of its resume's came late, as
+# one that finds that resume's `resumed` mark, and does nothing: its
+# resume was sent, whether or not it has ended.
+#
+# A mark is told by when its run was sent and by nothing of the shell
+# that left it, since a run fenced into process numbers of its own
+# could ask nothing of another's; the shell's number in its name only
+# keeps two runs sent in one second from sharing a mark. So a stop's
+# mark that its killed shell left, or one whose stop still asks
+# `within` seconds on, holds no turn: a resume waits until that long
+# after its stop was said and no longer, which for a stop said before
+# it is until it is sent again at most, and then goes ahead as each
+# did before there were turns. A resume that ends well takes away
 # what marks of either are left, as a stop come after it does nothing
 # and a resume after it lets nothing go. A mark that can't be written
-# fails no run, which then takes its turn unseen, as each did before
-# there were turns. Where a run was killed and its number is given in
-# the same boot to a program that lives on, its resume waits while that
-# program lives; a machine that names no boot tells a mark by its number
-# alone.
+# fails no run, which then takes its turn unseen. The times are the
+# sender's own, a stop and its resume being sent by the one machine;
+# where its clock was set back between them, the stop's reads as the
+# later, and is waited out as far the other way.
 #
 # One thing is left open. The resume's mark is only where a resume ran:
 # one mycelium says it never ran, after a stop it said it never ran
@@ -116,19 +155,24 @@ resume)
 	other=$resuming
 	;;
 esac
-turn="$turn.$$.$boot"
+turn="$turn.${sent:?}.$$"
 trap 'rm -f "$turn" 2>/dev/null || :' EXIT
+# Its own mark first and its look for the other's after: the other way
+# round, two that began together could each look before either marked.
 true 2>/dev/null >"$turn" || :
-running "$other"
+nearest "$other"
 case $act in
 resume)
-	if [ "$runs" = yes ]; then
-		echo "the stop still runs here, so its resume waits its turn" >&2
+	# Before the record is looked for: a stop that has marked its turn
+	# may not have written it yet.
+	if [ -n "$near" ] && [ "$near" -lt "${within:?}" ]; then
+		echo "the stop was sent ${near}s from this resume and may still run here," \
+			"so its resume waits its turn" >&2
 		exit "${own:?}"
 	fi
 	if [ ! -e "$d/$file.json" ]; then
 		true 2>/dev/null >"$resumed" || :
-		rm -f "$asking".* "$resuming".* 2>/dev/null || :
+		sweep
 		exit 0
 	fi
 	;;
@@ -137,8 +181,8 @@ resume)
 		echo "the stop's resume ran here before it, so it stops nothing here" >&2
 		exit "${own:?}"
 	fi
-	if [ "$runs" = yes ]; then
-		echo "the stop's resume runs here, so it stops nothing here" >&2
+	if [ -n "$near" ]; then
+		echo "the stop's resume began here before it, so it stops nothing here" >&2
 		exit "${own:?}"
 	fi
 	: >"$noted"
@@ -318,7 +362,7 @@ resume)
 	if [ -e "$resumed" ] || [ -e "$kept" ] ||
 		{ [ -e "$noted" ] && [ ! -e "$stopped" ]; }; then
 		: >"$resumed"
-		rm -f "$asking".* "$resuming".* 2>/dev/null || :
+		sweep
 		exit 0
 	fi
 	found
@@ -328,7 +372,7 @@ resume)
 		untold "agents' starts weren't let go" "$a"
 	fi
 	: >"$resumed"
-	rm -f "$asking".* "$resuming".* 2>/dev/null || :
+	sweep
 	;;
 *)
 	# Starts refused before the stop are kept so through its resume. A
