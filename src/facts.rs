@@ -1231,7 +1231,9 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// runs it has in hand, which nothing places or eases by (a run's
 /// need of cores reads them; no start does), and what a session
 /// started there would lack, which keeps starts, carries and eased
-/// sessions off that machine alone ([`Room::lacks`]), and nothing
+/// sessions off that machine alone ([`Room::lacks`]), the one run it
+/// lent the room whole to, which keeps eased sessions alone off it
+/// ([`Room::lent`]), and nothing
 /// where nobody keeps it or it can't be read
 /// ([`Sources::told_fault`]),
 /// while the memory free, the pressure and the limits it is past stay

@@ -7816,6 +7816,40 @@ fn made_for_another(to: &str, address: &str) -> String {
     )
 }
 
+/// What this node's own carry of `address` to `to` is refused with
+/// where `to` holds the `most` sessions it holds at most
+/// ([`full_among`]), in placement's words for it: by the carry as it
+/// is judged, and to the look of a node easing itself, which then
+/// leaves `to` out.
+fn full_for_a_carry(to: &str, most: u32, address: &str) -> String {
+    let full = placement::Because::Full(most);
+    format!("{to} {full}, so {address} isn't carried there")
+}
+
+/// The most sessions each of `machines` holds, for each that holds
+/// that many now, as placement counts a start there
+/// ([`placement::full`]): by the live ones among `sessions` or what
+/// its node says it holds, the starts `loads` says were placed there
+/// since, and the most it declares or, failing that, its make
+/// `promised`.
+fn full_among(
+    machines: &[facts::Machine],
+    sessions: &[Session],
+    loads: &placement::Loads,
+    promised: &BTreeMap<String, u32>,
+) -> BTreeMap<String, u32> {
+    placement::full(machines, &holding(sessions), loads, promised)
+        .into_iter()
+        .filter_map(|miss| {
+            let most = miss.because.iter().find_map(|because| match because {
+                placement::Because::Full(most) => Some(*most),
+                _ => None,
+            })?;
+            Some((miss.machine, most))
+        })
+        .collect()
+}
+
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -16630,25 +16664,58 @@ impl<S: Store> Shared<S> {
     /// Where this node's own carry takes each session of `bound` to no
     /// more among its machines, each with why, for what its look can't
     /// read in the realm: a quest a person took back from the machine
-    /// ([`Self::taken_back_from`]), which is a file read, and a room
+    /// ([`Self::taken_back_from`]), which is a file read, a room
     /// made for another asker that agent-rooms doesn't name
-    /// ([`Self::carry_floor`]). The carry
+    /// ([`Self::carry_floor`]), and a machine of `full`, which holds
+    /// the sessions it holds at most ([`full_among`]), counted by what
+    /// this node placed and its makes promised. The carry
     /// refuses each before it is kept, in these words, so the look is
     /// told and tries the next machine.
-    fn eased_to_no_more(&self, (here, machines): &Bound) -> ease::KeptFrom {
+    fn eased_to_no_more(
+        &self,
+        (here, machines): &Bound,
+        full: &BTreeMap<String, u32>,
+    ) -> ease::KeptFrom {
         let mut kept = ease::KeptFrom::new();
         for (id, address, quest) in here {
             for to in machines {
                 let taken = quest
                     .as_deref()
                     .and_then(|quest| self.taken_back_from(quest, to));
-                let why = taken.or_else(|| self.carry_floor(to, address).err());
+                let why = taken
+                    .or_else(|| self.carry_floor(to, address).err())
+                    .or_else(|| Some(full_for_a_carry(to, *full.get(to)?, address)));
                 if let Some(why) = why {
                     kept.entry(id.clone()).or_default().insert(to.clone(), why);
                 }
             }
         }
         kept
+    }
+
+    /// The sessions this node knows, each of `machines`' load as of
+    /// `now`, and the most sessions each of them holds that holds
+    /// that many now ([`full_among`]): counted under the one lock
+    /// the starts they count are kept under.
+    fn held_and_full(
+        &self,
+        machines: &[facts::Machine],
+        now: jiff::Timestamp,
+    ) -> (Vec<Session>, placement::Loads, BTreeMap<String, u32>) {
+        let mut inner = self.lock();
+        let inner = &mut *inner;
+        let sessions = inner.state.sessions();
+        let loads = inner.starts.loads(machines, running(&sessions), now);
+        let full = full_among(machines, &sessions, &loads, &inner.promised);
+        (sessions, loads, full)
+    }
+
+    /// The most sessions `there` holds, where it holds that many now
+    /// ([`full_among`]).
+    fn full_now(&self, there: &facts::Machine) -> Option<u32> {
+        let machines = std::slice::from_ref(there);
+        let (_, _, mut full) = self.held_and_full(machines, jiff::Timestamp::now());
+        full.remove(&there.name)
     }
 
     /// The places this machine shares quests from, which a carry it
@@ -16711,13 +16778,7 @@ impl<S: Store> Shared<S> {
             Processes::Listed(_) | Processes::Unattended(_) => None,
         };
         let mut machines = easing::felt_here(self.as_carried(self.machines()), &self.machine, felt);
-        let (sessions, loads) = {
-            let mut inner = self.lock();
-            let inner = &mut *inner;
-            let sessions = inner.state.sessions();
-            let loads = inner.starts.loads(&machines, running(&sessions), now);
-            (sessions, loads)
-        };
+        let (sessions, loads, full) = self.held_and_full(&machines, now);
         let here: Vec<&Session> = sessions
             .iter()
             .filter(|session| session.machine == self.machine)
@@ -16779,7 +16840,7 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let kept_from = node.eased_to_no_more(&bound);
+            let kept_from = node.eased_to_no_more(&bound, &full);
             let looked = (holdings, queued, sizes, orchestrators, unparked);
             (looked, holds, (kept_eases, kept_from), on_way, sampler)
         })
@@ -19063,6 +19124,17 @@ impl<S: Store> Shared<S> {
             .find(|machine| machine.name == to);
         if there.as_ref().is_some_and(ground::starts_no_carried) {
             return Err(carried_starts_nowhere(to));
+        }
+        // Nobody asks a machine whether it takes the session of a carry
+        // the node makes to ease itself, as an asked carry's command
+        // does before its session is told: only the start is placed,
+        // once the session has left. So one bound where that start
+        // would be refused as full is refused here, before it is kept.
+        if matches!(for_whom, ForWhom::Itself)
+            && let Some(there) = &there
+            && let Some(most) = self.full_now(there)
+        {
+            return Err(full_for_a_carry(to, most, &address));
         }
         // An unfenced one bound where its node says no person works
         // arrives declaring the agent fence, so it is judged, and its
@@ -38412,9 +38484,9 @@ esac
     // session ended here and started nowhere. The arrival of the
     // newest carry this node kept of a session is placed as the
     // address that line names, its session's as this node read it at
-    // the keep, and its quest's own trees' arrival with it, which our placement
-    // reader asked for: the session would else land and its trees be
-    // refused.
+    // the keep, and its quest's own trees' arrival with it, which our
+    // placement reader asked for: the session would else land and its
+    // trees be refused.
     #[tokio::test]
     async fn a_carry_carried_on_starts_its_session_in_the_room_its_own_make_booked() {
         let agent = By::Agent(crate::declared::Kind::Fence);
@@ -38815,7 +38887,7 @@ esac
         over_its_processor(&socket);
         let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
         let mut made = made_by("/usr/bin/lend", "tern", stays);
-        made.asker = Some("P9R1KI".to_owned());
+        made.asker = Some("KESTRL1".to_owned());
         shared.book_for(&made);
         let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
         let why = "tern was made for another asker and isn't named in agent-rooms, so HARBOR \
@@ -38826,6 +38898,96 @@ esac
             "refused before anything is kept: {acted}"
         );
         assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+    }
+
+    // Our council on a room lent whole (9 December 2026): the look's
+    // screen was held only where a look is chosen from facts a test
+    // builds, never through a node's own look. A room whose facts, as
+    // this node holds them, say its queue lent it whole is left out
+    // by the node's look, and chosen once they say so no longer.
+    #[tokio::test]
+    async fn a_nodes_look_leaves_out_a_room_whose_queue_lent_it_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _) = easing_skiff_over(&socket).await;
+        let until = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(30);
+        let lent = |tern: &mut facts::Machine| {
+            tern.room.as_mut().expect("a room").lent = Some(room::Lent {
+                to: "bench-run".to_owned(),
+                until: until.to_string(),
+            });
+        };
+        let none = last_look_beside(&shared, &[], lent).await;
+        let why = format!(
+            "tern is lent whole to bench-run until {until}, so it takes no session carried \
+             there until then"
+        );
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"].as_str().is_some_and(|said| said.contains(&why)),
+            "{none}"
+        );
+        let chose = last_look_beside(&shared, &[], |_| ()).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "lent no longer, it is chosen: {chose}"
+        );
+    }
+
+    // Our council on the lift (9 December 2026), the row the node
+    // owner weighs hardest: nothing between the look and the start
+    // asked whether a room holds as many sessions as it may, which
+    // only placement reads, as the start is asked. A session's own
+    // room, full by the count its make promised, was chosen and its
+    // carry kept and told; the start was then refused, with the
+    // session ended here and brought back by nobody. The look leaves
+    // such a room out, and the node's own carry refuses it before it
+    // is kept, both in placement's words; with room for one more it
+    // is chosen.
+    #[tokio::test]
+    async fn a_node_easing_itself_carries_none_to_a_room_holding_all_the_sessions_it_may() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        over_its_processor(&socket);
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("HARBOR".to_owned());
+        made.sessions_at_most = Some(1);
+        shared.book_for(&made);
+        let holding = |held: u32| {
+            move |tern: &mut facts::Machine| {
+                let said = tern.declared.as_mut().expect("declared");
+                said.costs_money = true;
+                said.takes_carries = true;
+                said.starts_carried = crate::declared::StartsCarried::Yes;
+                tern.holds = Some(held);
+            }
+        };
+        let why = "tern holds the 1 sessions it holds at most, so HARBOR isn't carried there";
+        let none = last_look_beside(&shared, &[], holding(1)).await;
+        let left_out = format!("harbor: \"{why}\"");
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"]
+                    .as_str()
+                    .is_some_and(|said| said.starts_with(&left_out)),
+            "{none}"
+        );
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (&json!(why), &json!(false)),
+            "refused before anything is kept: {acted}"
+        );
+        assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+        let chose = last_look_beside(&shared, &[], holding(0)).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "with room for one more, it is chosen: {chose}"
+        );
     }
 
     // The node asks the start of a carry it made itself, and shows no

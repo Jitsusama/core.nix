@@ -1487,7 +1487,10 @@ fn bringing_any_back(here: Option<&Declared>, peers: &[Machine]) -> (Vec<Machine
 /// end held to no clock, so the look holds it to its own: one whose
 /// end isn't ahead of `now` holds the room no longer, and one whose
 /// end can't be read as a time is held as standing, since nothing
-/// shows the room free.
+/// shows the room free. No node makes or passes on a lending whose
+/// end is no time, so the look meets that one only in a list written
+/// by hand, and a room whose queue wrote such an end reads here as
+/// lent to nobody.
 fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestamp) -> Vec<Machine> {
     peers
         .into_iter()
@@ -2423,14 +2426,25 @@ pub(super) mod tests {
         assert_eq!(
             why_not(&none).matches(why.as_str()).count(),
             1,
-            "said once, whatever sessions were weighed: {}",
+            "said once, for the look and not for each session: {}",
             why_not(&none)
         );
-        let beside = [machine("skiff", 86.0), held, a_room("osprey", 4.6)];
+        // Our council on this screen: beside a room as idle, the next
+        // was chosen by its name alone, screen or none. Tern, the
+        // idler, is chosen where nobody borrowed it, so only the
+        // lending sends the session past it.
+        let busier = a_room("osprey", 20.0);
+        let unlent = [machine("skiff", 86.0), a_room("tern", 4.6), busier.clone()];
+        assert_eq!(
+            carries(&chose(&unlent, &[cell("s1")], &hot_for(&unlent, 11))),
+            Some(("s1", "tern")),
+            "the idler room takes the session where nobody borrowed it"
+        );
+        let beside = [machine("skiff", 86.0), held, busier];
         assert_eq!(
             carries(&chose(&beside, &[cell("s1")], &hot_for(&beside, 11))),
             Some(("s1", "osprey")),
-            "and is passed over for the next with room"
+            "and lent whole it is passed over for the next with room"
         );
     }
 

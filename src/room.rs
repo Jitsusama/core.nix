@@ -18,13 +18,17 @@
 //! A record another account keeps, which a node is told of, as a room's
 //! worker keeps the queue there, is a session's word and not the node's
 //! own: from it only what the queue would start now, the heavy runs
-//! it has in hand and what a session started there would lack are
+//! it has in hand, the one run it lent the room whole to and what a
+//! session started there would lack are
 //! passed on, beside the room its kernel feels. Its
 //! memory free, its pressure and the limits it says it is past are never
 //! read, and nothing that places a session or eases a machine reads the
 //! runs in hand (a run's need of cores reads them; no start does), so a
-//! file a session can write draws no work to a machine and changes
-//! nothing a node eases its machine by.
+//! file a session can write draws no work to a machine. Of what a
+//! node eases its machine by it changes one thing: a room it says is
+//! lent whole ([`Room::lent`]) takes no eased session until the
+//! lending ends, a day on at most, as the look of the node easing
+//! itself reads it; no start and no asked carry reads that.
 //!
 //! What a room lacks ([`Room::lacks`]) is the one part of such a record
 //! a start is placed by, and it only keeps sessions off the machine the
