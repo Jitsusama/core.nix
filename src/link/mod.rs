@@ -65790,4 +65790,38 @@ mod tests {
             "and asked at its socket, a node refuses a take of a kind it knows not as no request"
         );
     }
+
+    /// A hello from tern, saying it takes builds and, as `pi` says, pi too.
+    fn hello_taking_pi(pi: bool) -> Hello {
+        serde_json::from_value(json!({
+            "machine": "tern", "realm": "work", "version": VERSION,
+            "takes": true, "takes_pi": pi,
+        }))
+        .expect("a hello is read from its words")
+    }
+
+    /// A take of `kind`, as a node reads one from its words.
+    fn take_of(kind: &str) -> crate::take::Take {
+        serde_json::from_value(json!({
+            "kind": kind, "path": "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-pi",
+        }))
+        .expect("a take is read from its words")
+    }
+
+    #[test]
+    fn a_take_of_pi_is_asked_only_of_an_end_that_says_it_takes_one() {
+        for asked in [Asked::Take(take_of("pi")), Asked::Passed(take_of("pi"))] {
+            assert_eq!(cannot_carry(&asked, &hello_taking_pi(true)), None);
+            assert_eq!(
+                cannot_carry(&asked, &hello_taking_pi(false)),
+                Some("be asked to take pi"),
+                "an end that doesn't say it takes pi is asked none, so its link isn't ended"
+            );
+        }
+        assert_eq!(
+            cannot_carry(&Asked::Take(take_of("harness")), &hello_taking_pi(false)),
+            None,
+            "it is still asked a take of the harness"
+        );
+    }
 }
