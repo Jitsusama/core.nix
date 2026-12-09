@@ -67,14 +67,20 @@ ends "a late reader" fails "Shell.qml:1: a connection to a node names no reader"
 } | shell "one reader twice"
 ends "one reader twice" fails "Shell.qml:5: a connection to a node says the reader sessions, as"
 
+# Each of the next two holds a connection that says its reader as well,
+# so it's the socket named outside one that fails it, not a count of none.
 {
   echo '    readonly property string link: Sessions.nodePath'
   connection 'root.link' 'readBy: "sessions"'
+  connection 'Sessions.nodePath' 'readBy: "runs"'
 } | shell "a socket handed on"
 ends "a socket handed on" fails "Shell.qml:1: a node socket is named outside any connection"
 
-printf '    %s\n' 'Daemon {' 'onHeard: line => {' '}' 'socket: root.nodePath' \
-  'readBy: "sessions"' '}' | shell "a socket after a handler"
+{
+  printf '    %s\n' 'Daemon {' 'onHeard: line => {' '}' 'socket: root.nodePath' \
+    'readBy: "sessions"' '}'
+  connection 'Sessions.nodePath' 'readBy: "runs"'
+} | shell "a socket after a handler"
 ends "a socket after a handler" fails "Shell.qml:4: a node socket is named outside any connection"
 
 connection '`${run}/daemons/machine.sock`' 'readBy: "the machine"' | shell "no node"
