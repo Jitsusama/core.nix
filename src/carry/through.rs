@@ -1178,10 +1178,8 @@ impl Hands for Through {
         if ran.status.success() {
             Ok(())
         } else {
-            Err(format!(
-                "{PI_CARRY} failed: {}",
-                failed_why(&ran.stdout, &ran.stderr, ran.status)
-            ))
+            let (said, errors) = (&ran.stdout, &ran.stderr);
+            Err(rest_failed(&self.handover, said, errors, ran.status))
         }
     }
 
@@ -2951,17 +2949,56 @@ fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
     if !errors.is_empty() {
         return escaped_and_cut_between(errors, ERRORS_SAID);
     }
-    let how = match (ended.code(), ended.signal()) {
-        (Some(code), _) => format!("it exited {code}"),
-        (None, Some(signal)) => format!("it was ended by signal {signal}"),
-        (None, None) => "it ended".to_owned(),
-    };
+    let how = how_ended(ended);
     match output.lines().map(str::trim).rfind(|line| !line.is_empty()) {
         Some(last) => format!(
             "{how}, saying nothing of why; its last line was {}",
             escaped_and_cut(last, LAST_SAID)
         ),
         None => format!("{how}, saying nothing"),
+    }
+}
+
+/// How `pi-carry` `ended`, where it failed: the code it exited with,
+/// or the signal that ended it.
+fn how_ended(ended: ExitStatus) -> String {
+    match (ended.code(), ended.signal()) {
+        (Some(code), _) => format!("it exited {code}"),
+        (None, Some(signal)) => format!("it was ended by signal {signal}"),
+        (None, None) => "it ended".to_owned(),
+    }
+}
+
+/// The file in a carry's handover that keeps all `pi-carry` said the
+/// last time it failed there ([`rest_failed`]). No session's file is
+/// named so, and it ends as no done file, cell or mark does.
+const REST_SAID: &str = "pi-carry.failed.txt";
+
+/// What a carry says once `pi-carry` failed: why, as [`failed_why`]
+/// cuts it, then the file in `handover` that keeps all it printed and
+/// all its errors, whole. The cut sentence is all that reaches the
+/// node's log, a finding or the carry's kept line: of seven refusals
+/// one carry's `pi-carry` gave, one and a half could be read after
+/// (8 December 2026). What it gives: whoever reads why a carry
+/// failed can read all of it. The file is laid whole
+/// ([`laid_whole`]) and replaced by the next failure in that
+/// handover, so it never grows. Where it can't be kept the sentence
+/// says so and why, and the carry fails as it would have. What it
+/// keeps is as `pi-carry` wrote it, a session's words among it,
+/// unescaped: it is a file in the handover, which is the sessions'
+/// to write too, and no line of a log.
+fn rest_failed(handover: &Path, output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
+    let why = failed_why(output, errors, ended);
+    let mut said = format!("{PI_CARRY}: {}.\nAll it printed:\n", how_ended(ended)).into_bytes();
+    said.extend_from_slice(output);
+    said.extend_from_slice(b"\nAll its errors:\n");
+    said.extend_from_slice(errors);
+    match laid_whole(handover, REST_SAID, &said) {
+        Ok(()) => format!(
+            "{PI_CARRY} failed: {why}; all it said is kept in {}",
+            handover.join(REST_SAID).display()
+        ),
+        Err(error) => format!("{PI_CARRY} failed: {why}; all it said couldn't be kept: {error}"),
     }
 }
 
@@ -3088,7 +3125,7 @@ mod tests {
     use super::{
         ERRORS_SAID, LAST_SAID, UNREADABLE_REFUSAL, Unreadable, WHY_SAID, escaped_and_cut,
         escaped_and_cut_between, failed_why, forget_stale, handover, left, mark_started,
-        put_brought, refusals, refused, short_host, unstarted, untaken,
+        put_brought, refusals, refused, rest_failed, short_host, unstarted, untaken,
     };
     use crate::carry::cell::Brought;
     use crate::carry::{Refused, Untaken, ground};
@@ -6523,6 +6560,38 @@ mod tests {
             failed_why(b"not a line\n", b"node: not found\n", failed),
             "node: not found",
             "its errors where it said nothing of its own"
+        );
+        // The why is cut to fit a line, so all it said is kept whole
+        // beside the carry and the sentence ends by naming where (a
+        // lead's row of 8 December 2026).
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("pi-carry.failed.txt");
+        assert_eq!(
+            rest_failed(dir.path(), output.as_bytes(), b"node: warning", failed),
+            format!(
+                "pi-carry failed: ~/src/harbour has changes no commit holds; all it said is \
+                 kept in {}",
+                kept.display()
+            ),
+            "why, then where the whole of it is"
+        );
+        assert_eq!(
+            fs::read_to_string(&kept).expect("it is kept"),
+            format!(
+                "pi-carry: it exited 1.\nAll it printed:\n{output}\nAll its errors:\nnode: warning"
+            ),
+            "all it printed and all its errors, as it wrote them"
+        );
+        rest_failed(dir.path(), b"not a line\n", b"node: not found\n", failed);
+        let whole = fs::read_to_string(&kept).expect("it is kept");
+        assert!(
+            whole.contains("node: not found") && !whole.contains("harbour"),
+            "the next failure there replaces it, so it never grows: {whole}"
+        );
+        let said = rest_failed(&dir.path().join("gone"), b"", b"node: not found\n", failed);
+        assert!(
+            said.starts_with("pi-carry failed: node: not found; all it said couldn't be kept: "),
+            "where it can't be kept the sentence says so: {said}"
         );
     }
 

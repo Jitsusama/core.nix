@@ -7733,7 +7733,12 @@ the last line `{"step": "handed", "state": "done", "machine",
 "sessions": []}`, since it can't end while the command runs below it.
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
-done, since each step before `answer` can be taken again. A carry that
+done, since each step before `answer` can be taken again. Where
+`pi-carry` fails, its why is cut to fit a line, so the carry keeps all
+it printed and all its errors, whole and as written, in
+`pi-carry.failed.txt` in the handover, replaced by the next such
+failure there, and the why ends by naming that file, or by saying
+that it couldn't be kept and why. A carry that
 fails at `answer` has nothing left to carry: its sessions here have
 ended and each start there is marked started. A session it names may
 still come up there; the words the step named join its start to see
