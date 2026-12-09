@@ -9842,7 +9842,11 @@ to it now, a window of the person's on any machine that joined it
 among them whether it said which window it is or not, as one joined
 from another machine doesn't. While that is 0 it says
 `unjoined_since` too, an RFC 3339 time: its holder's start, or when
-the last terminal left. Its own machine's node reads both from the
+the last terminal left; a holder started as one whose session never
+had a terminal joined (`holder --never-joined`) says none until one
+has joined and left, as its own start, later than the session's,
+would read as when a last one left. Its own machine's node reads both
+from the
 holder's record, and a link carries them with its presence (A Link,
 above), so another machine's node says them of a session that
 machine's own link told it with its hold, a minute or two behind
@@ -22003,10 +22007,17 @@ exits 1 at each, having run nothing.
 
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
-"at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?, "pid"?}`,
+"at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?, "pid"?,
+"counted"?}`,
 `code` its exit code, `signal` what killed it, neither for one that
 never started, `pid` the process its program last ran as, none for
 one that never started, `asked` true where it was ended as asked,
+`counted` what its record last said of the terminals joined to it,
+`{"joined", "unjoined_since"?}` as the record says both, read as the
+hold ended and before its windows were let go, so one still joined
+then is counted, left out by a holder from before the count and read
+as none where it isn't such an object or says none joined beside a
+time that is no time,
 `command` at most its first
 32 words, each cut to 200 characters, and `tail` at most the last 12
 lines of the last 8 KiB its program showed, never the holder's own
@@ -22269,7 +22280,8 @@ reachable only by its account, beside
 `holder`'s and the program's `pid`, `since`, `parked` while it is,
 `joined`, how many terminals are joined to it now, `unjoined_since`
 while that is 0, the time its holder started or the last of them
-left, and
+left, or none where its holder was started with `--never-joined` and
+none has joined since, and
 the `windows` joined to it that said which they are, the latest last. A
 terminal is counted once it says its size, the first thing each one
 joining says, so what only asks whether the holder answers is never

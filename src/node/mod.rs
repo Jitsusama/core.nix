@@ -63181,6 +63181,7 @@ exec sleep 30 >/dev/null 2>&1
             asked: false,
             typed: false,
             pid: None,
+            counted: None,
         };
         hold::outcome::write(&link.held, &outcome).expect("how it ended is kept");
         // One a session of which shows came up, running or parked.
@@ -66381,6 +66382,7 @@ exec sleep 30 >/dev/null 2>&1
             asked: false,
             typed: false,
             pid: None,
+            counted: None,
         };
         let folder = dir.path().join("held");
         fs::create_dir_all(&folder).expect("the held folder");
