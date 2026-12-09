@@ -275,6 +275,7 @@ mod tests {
     use std::path::PathBuf;
 
     mod holding;
+    mod weighed;
 
     thread_local! {
         /// Each line a press on this thread said in the journal.
