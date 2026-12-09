@@ -3236,12 +3236,28 @@ def test_a_basins_machines_are_drawn_as_one(browser: Browser, basins_served: Ser
         page.keyboard.press("Escape")
         # Its links to the Launcher name that machine too, never the basin.
         expect(
-            body.locator('a[href^="mycelium:cell/"]:not([data-go-to])'),
+            body.locator('a[href^="mycelium:cell/"]:not([data-go-to]):not([data-carry])'),
             "the cell's link lost its machine",
         ).to_have_attribute("href", f"mycelium:cell/{BASIN_CELLS[0]}@{BASIN_MACHINES[0]}")
         expect(body.locator("a[data-go-to]"), "its Go to It lost its machine").to_have_attribute(
             "href", f"mycelium:cell/{BASIN_CELLS[0]}@{BASIN_MACHINES[0]}/go"
         )
+        # A basin's machine is never home, so its cell's drawer offers to
+        # carry its quest home: a link for the launcher, which carries only
+        # on his own Return there. The map itself carries nothing.
+        carry = body.locator("a[data-carry]")
+        expect(carry, "a cell on a basin's machine offered no carry").to_have_text("Carry It Home")
+        expect(carry, "its Carry It Home lost its machine or its step").to_have_attribute(
+            "href", f"mycelium:cell/{BASIN_CELLS[0]}@{BASIN_MACHINES[0]}/carry"
+        )
+        # A cell on a machine of no basin may be at home, so it is offered none.
+        page.evaluate("location.hash = '#cell=TERN02'")
+        expect(body, "the cell on a machine of no basin never opened").to_contain_text(
+            "on kestrel", timeout=PACE_MS
+        )
+        expect(
+            body.locator("a[data-carry]"), "a cell on no basin's machine offered a carry"
+        ).to_have_count(0)
         # Now counts every machine, a basin's each its own, not each mark.
         page.locator("#now-control").click()
         expect(title, "Now never opened").to_have_text("Now")

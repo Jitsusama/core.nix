@@ -367,5 +367,67 @@ QtObject {
         Expect.same("a carried row is keyed by the daemon that served it, as ReadyRows keyed it",
             served.told.slice(0, 1),
             [["becomes", "program:firefox", side, "Firefox", "carry"]]);
+        walks();
+    }
+
+    // The rows a link's walk takes to a session's Carry Home, as `qs ipc
+    // call launcher carryTo` asks them (Launcher.qml's carryTo), over
+    // the rows the agents daemon serves Agents' top level: an
+    // orchestration, a fold in it, and sessions here and on a room.
+    function walks() {
+        const carry = { key: "verb:agent:carry",
+            ask: { ask: "carry", quest: "QEST-20261115-HARBOR", to: "skiff", address: "AWAY01" } };
+        const talk = { key: "verb:agent:talk", ask: { ask: "talk", address: "HERE01" } };
+        const more = { key: "verb:more", step: "rows" };
+        const rows = {
+            // An orchestration's own row with sessions under it steps into rows, where the
+            // daemon serves each of its acts as a row (top.rs's acts_inside), as it does
+            // one with talks; a session inside one that has sessions under it is served
+            // none (top.rs's members).
+            "row:agents-top:HEAD02": { acts: [talk, more, carry] },
+            "row:agents-top:HEAD02:carry": { parent: "row:agents-top:HEAD02", acts: [carry] },
+            // Rows the daemon serves none like: an act's row inside another's, and one
+            // keyed as Carry Home's that serves another act.
+            "row:agents-top:STRAY1": { acts: [more, carry] },
+            "row:agents-top:STRAY1:carry": { parent: "row:agents-top:HEAD02", acts: [carry] },
+            "row:agents-top:BARE01": { acts: [more, carry] },
+            "row:agents-top:BARE01:carry": { parent: "row:agents-top:BARE01", acts: [talk] },
+            "row:agents-top:DEEP01": { parent: "row:agents-top:HEAD02", acts: [more, carry] },
+            "row:agents-top:LEAF01": { parent: "row:agents-top:DEEP01", acts: [talk] },
+            "row:agents-top:HEAD01": { acts: [talk] },
+            "row:agents-top:fold:HEAD01": { parent: "row:agents-top:HEAD01", acts: [] },
+            "row:agents-top:AWAY01": { parent: "row:agents-top:fold:HEAD01", acts: [talk, carry] },
+            "row:agents-top:HERE01": { parent: "row:agents-top:HEAD01", acts: [talk] },
+            "row:agents-top:LONE01": { acts: [carry] },
+            "row:agents-top:LOOP01": { parent: "row:agents-top:LOOP02", acts: [carry] },
+            "row:agents-top:LOOP02": { parent: "row:agents-top:LOOP01", acts: [] },
+            "row:agents-top:LOST01": { parent: "row:agents-top:GONE", acts: [carry] }
+        };
+        const served = key => rows[key] ?? null;
+        const to = address => CarryBack.walkedTo(address, "agents-top", served);
+        Expect.same("a session its row serves Carry Home is walked to from the top, itself last",
+            to("AWAY01"), ["row:agents-top:HEAD01", "row:agents-top:fold:HEAD01",
+                "row:agents-top:AWAY01"]);
+        Expect.same("one at the top is its own row alone", to("LONE01"),
+            ["row:agents-top:LONE01"]);
+        Expect.same("a session here, served no Carry Home, is walked to by no row",
+            to("HERE01"), []);
+        Expect.same("nor is one the top level serves no row of", to("GONE42"), []);
+        Expect.same("nor one served under a row that is none, which no step would reach",
+            to("LOST01"), []);
+        Expect.same("rows that name each other as parent end the walk where it began",
+            to("LOOP01"), []);
+        Expect.same("one that steps into rows is walked to where its act is a row inside it",
+            to("HEAD02"), ["row:agents-top:HEAD02"]);
+        Expect.same("and by no row where it isn't: a step into it would list no Carry Home",
+            to("DEEP01"), []);
+        Expect.same("nor where the row keyed as its act's is inside another, or serves none",
+            [to("STRAY1"), to("BARE01")], [[], []]);
+        const offered = address => CarryBack.offered(address, "agents-top", served);
+        Expect.same("one served a Carry Home no walk reaches is told from one served none",
+            [offered("DEEP01"), offered("AWAY01"), offered("HERE01"), offered("GONE42"),
+                offered("")], [true, true, false, false, false]);
+        Expect.same("only its own address names it: no part of another's, nor an act's row",
+            [to("AWAY"), to("AWAY01:carry"), to("HEAD02:carry"), to("")], [[], [], [], []]);
     }
 }

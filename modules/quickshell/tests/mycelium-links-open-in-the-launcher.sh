@@ -12,6 +12,7 @@
 # the first.
 # usage: mycelium-links-open-in-the-launcher.sh <desktop entry> <niri's defaults>
 #   <mycelium-link asking a stand-in qs> <Launcher.qml> <mycelium-link's main.rs>
+#   <the launcher's Agents.qml>
 set -euo pipefail
 
 entry=$1
@@ -19,6 +20,7 @@ defaults=$2
 asking_stand_in=$3
 launcher=$4
 link_source=$5
+agents=$6
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -89,6 +91,10 @@ opening 'MYCELIUM://cell/DAHTNJ/talk?say=hi#now' '[ipc][call][launcher][talkTo][
 # the notice is about, reaches the same session by its address alone.
 opening 'mycelium:cell/DAHTNJ@kestrel#notice:12' '[ipc][call][launcher][talkTo][DAHTNJ]'
 opening 'mycelium:cell/DAHTNJ@kestrel/go#notice:12' '[ipc][call][launcher][goTo][DAHTNJ]'
+# The map's Carry It Home, on a room's cell: its carry step asks for that
+# session's row with its Carry Home under his hand, and for no carry.
+opening 'mycelium:cell/DAHTNJ@kestrel/carry' '[ipc][call][launcher][carryTo][DAHTNJ]'
+opening 'mycelium:cell/DAHTNJ/carry/now?to=skiff' '[ipc][call][launcher][carryTo][DAHTNJ]'
 opening 'mycelium:network/repo.core-nix' '[ipc][call][launcher][network][repo.core-nix]'
 # The system page's Open in the Launcher, on a machine's row.
 opening 'mycelium:machine/osprey?from=system' '[ipc][call][launcher][machine][osprey]'
@@ -136,7 +142,8 @@ fi
 # be one the launcher's IpcHandler has, taking as many arguments as the
 # program passes it, as the asks above show; qs refuses any other, and the
 # link opens nothing.
-passes='code 1
+passes='carryTo 1
+code 1
 goTo 1
 look 1
 machine 1
@@ -154,6 +161,59 @@ calls=$(sed -n '/^    fn call(&self)/,/^    }$/p' "$link_source" | grep -oE '"[A
 passed=$(cut -d ' ' -f 1 <<< "$passes")
 if [ "$calls" != "$passed" ]; then
   echo "mycelium-link calls $calls; say here how many arguments each is passed"
+  failed=1
+fi
+# A carry step's call only shows the act's row: what the launcher does for
+# it walks there and says so, and never does the row's act, asks anything
+# for it or carries, which is his own Return's on the row. No check walks a
+# link to a row that offers the act, none laying a session on a second
+# machine, so its source is held to the calls it makes now, by name: the
+# launcher's carryTo and the two of Agents it asks, which read the rows
+# served, make them, walk there and say why, each held to its own list,
+# since Agents' find is the node's own ask. One more is a change to read
+# here, against its list, before it lands. A call written so no name
+# stands before its bracket, the node, and the names of what carries are
+# refused in all three, called or handed on.
+shown_by='carryTo carryWalk carryless concat find freshen goTo info intoAgentsToTell inUse
+join landed linked map name of reached steadyId String toldGone toldThat typedShown'
+walked_by='carryWalk heldAt includes keyServed map named offered rowAt served toUpperCase
+walkedTo'
+told_by='carryless of'
+carries='\?\.\(|\]\(|\)\(|(^|[^A-Za-z])node\.|carryHome|carryBack|CarryBack\.carry([^A-Za-z]|$)'
+# Whether what stands at "$1" in the launcher's file "$2", named "$3", is
+# there and calls only the names "$4".
+only_calls() {
+  local body more
+  body=$(sed -n "/^    function $1 {\$/,/^    }\$/p" "$2")
+  if [ -z "$body" ]; then
+    echo "the launcher has no $3 for a carry step to ask"
+    failed=1
+    return
+  fi
+  more=$(grep -oE '[A-Za-z_][A-Za-z0-9_]*\(' <<< "$body" | tr -d '(' | sort -u \
+    | grep -vxFf <(tr ' ' '\n' <<< "$4") || true)
+  if [ -n "$more" ] || grep -qE "$carries" <<< "$body"; then
+    echo "the launcher's $3 does more than show the row: ${more//$'\n'/ }: $body"
+    failed=1
+  fi
+}
+only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
+only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
+only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
+shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
+# On the row that offers the act, only his first keys being held stands
+# between a page's click and a Return meant for another window, and no VM
+# check walks that path: none lays a session on a second machine. So the
+# walk there must be followed by the hold before anything is returned, in
+# the walk's finally, so that a walk that throws is held too.
+held=$(awk '
+  /goTo\(/ { walked = 1; next }
+  walked && /finally/ { after = 1; next }
+  walked && /prompt\.linked\(\)/ { print (after ? "held" : "unheld where it throws"); exit }
+  walked && /return / { print "returned"; exit }
+' <<< "$shows")
+if [ -n "$shows" ] && [ "$held" != held ]; then
+  echo "the launcher's carryTo walks to the act's row and doesn't hold his first keys: $shows"
   failed=1
 fi
 while read -r function count; do

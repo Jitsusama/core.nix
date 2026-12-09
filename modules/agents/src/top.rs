@@ -825,6 +825,12 @@ mod tests {
         let carry = found(&rows, "row:agents-top:HARBOR:carry");
         assert_eq!(carry["name"], "Carry Home", "named by the words: {carry}");
         assert_eq!(
+            (&carry["thing"], &carry["parent"]),
+            (&json!("verb:agent:carry"), &json!("row:agents-top:HARBOR")),
+            "a link's walk lands on it by its thing, inside its session's row \
+             (the launcher's CarryBack.walkedTo and Agents' carryWalk): {carry}"
+        );
+        assert_eq!(
             carry["note"], "QEST-20261115-HARBOR to skiff",
             "it says the quest and the machine that go: {carry}"
         );

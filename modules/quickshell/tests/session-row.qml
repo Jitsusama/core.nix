@@ -234,7 +234,8 @@ QtObject {
         // nothing would pass in silence.
         const carryWords = ["carrying", "unanswered", "unread", "unasked", "outside", "already",
             "dropped"];
-        const homeWords = carryWords.concat(["carried", "sends", "elsewhere", "unnamed"]);
+        const homeWords = carryWords.concat(["carried", "sends", "elsewhere", "unnamed",
+            "unoffered", "unofferedWhy"]);
         const unsaid = (id, words) => {
             const said = things.find(thing => thing.id === id)?.said ?? {};
             return words.filter(word => String(said[word] ?? "") === "")
@@ -283,7 +284,11 @@ QtObject {
             "says: tells => provider.launcher?.tellOnOpen(tells)",
             "settled: () => provider.launcher?.heldAgreed?.([provider])",
             "note: CarryBack.sends(served, Words.of(\"verb:agent:carry\").said ?? {}),",
-            "run: () => provider.carryHome(current(), served)", "ask: served,"]
+            "run: () => provider.carryHome(current(), served)", "ask: served,",
+            // A link's walk to it (Launcher.qml's carryTo) reads the
+            // rows the top level serves and makes them, no more.
+            "CarryBack.walkedTo(session.address, top.place, key => top.served(key))",
+            "spot: KeysServed.keyServed(\"verb:agent:carry\", top.servedBy)"]
             .filter(said => !view.includes(said)).join(" | ");
         if (carried !== "")
             failures.push(`the view sends a carry home only home, once, saying it: ${carried}`);
