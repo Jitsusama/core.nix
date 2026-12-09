@@ -43,6 +43,59 @@ async fn a_carry_asked_that_laid_no_mark_keeps_both_its_rooms_till_it_is_answere
     }
 }
 
+// A room asked for the person's carry of its seat to the room beside
+// it answers at once that its own node carries it on (a lead's ruling
+// of 9 December 2026), and that node asks the room beside for the
+// seat's arrival seconds or minutes later. That room lets the arrival
+// only by what this machine tells of the carry then, and the ask's
+// line went as the answer came: so the carry would never arrive, and
+// both rooms read as ones whose link would rest while it was in
+// flight.
+#[tokio::test]
+async fn a_carry_a_room_answers_as_handed_to_its_node_is_told_on_and_keeps_its_rooms() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _claims) = linking(dir.path(), &ROOMS);
+    let carry = ("QEST-20261209-HARBOR", "tern", "wren");
+    let asking = shared.tell_asking(carry);
+    let handed = json!({
+        "step": "handed", "state": "done", "machine": "wren", "sessions": [],
+        "handed": ["HARBOR"], "ms": 12, "steps": [],
+    });
+
+    shared.keep_asked_carry(&[], &handed, carry).await;
+    shared.asking_over(asking);
+
+    let told = shared.store.told_carries();
+    let told: Vec<Value> = told.get(&shared.machine).cloned().unwrap_or_default();
+    let [line] = told.as_slice() else {
+        panic!("the carry is told on, once: {told:?}");
+    };
+    assert_eq!(
+        (
+            &line["by"],
+            &line["quest"],
+            &line["from"],
+            &line["to"],
+            &line["left"]
+        ),
+        (
+            &json!("person"),
+            &json!("QEST-20261209-HARBOR"),
+            &json!("tern"),
+            &json!("wren"),
+            &json!(false)
+        ),
+        "as the person's and not left, as its ask was told: {line}"
+    );
+    for room in ["tern", "wren"] {
+        assert_eq!(
+            row(&shared, room)["keeps"],
+            json!(["carries"]),
+            "{room} is named by a carry its node carries on yet"
+        );
+    }
+}
+
 // Council 000016 (F3): a run was counted against its room only once
 // the room answered that it runs, up to thirty seconds after the node
 // placed it and sent it over the very link judged. It is counted from

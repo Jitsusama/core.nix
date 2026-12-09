@@ -7896,6 +7896,29 @@ ordered carry passed over, or the others a session carrying itself left.
 A session carrying itself ends instead at `push` once it is told, with
 the last line `{"step": "handed", "state": "done", "machine",
 "sessions": []}`, since it can't end while the command runs below it.
+
+The person's own carry ends so too, each session named in `handed`,
+where the node it tells says it carries that session's carry on
+itself. A node says so only on a room, a machine that keeps a record
+of the one that made it, and only of a carry bound for a room beside
+it: one that machine named so (`sibling_named(to)`, the maker's word
+that the machine was given a quest or reaches one), neither the room
+itself nor its maker. The session is its quest's only one standing
+on the room, in the quest the quests' record holds it in or, where
+the room's node serves no such record, the one it says it runs, with
+its own work alone. The node keeps the carry as the person's,
+carries it on as it does a session's own, and starts the session on
+the room beside naming nobody, as the person's carry does. Where
+nothing starts there it runs the session again on the room it left,
+so a room that refuses leaves it running where it was; no cell is
+told how it ended, since none ordered it. The machine that asked the
+room goes on telling of that carry, as the person's and not left,
+for an hour from the room's answer, in its memory alone: the room
+beside lets the arrival only by what its maker tells of the carry
+then. A carry home, one bound for a machine the maker never named,
+one of a quest with another session standing on the room, and any
+asked on a room started as one no person works on, go as before.
+
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
 done, since each step before `answer` can be taken again. Where
@@ -8932,7 +8955,10 @@ the strictest it was seen in, which the start bringing it back
 declares at least. It holds no `why`,
 `asker`, `chain` or `source`, since the person gives no reason and is
 asked by nobody. Its quest is the one whose record the node serves
-holds the session running here, never the quest its presence claims.
+holds the session running here, never the quest its presence claims,
+but for a session a room's node carries on to a room beside it
+(Carrying a Quest): held in no record, its carry is kept in the quest
+it says it runs, so a failure has a line to stand beside.
 Where the quest's sessions run on another machine, the one-act carry
 is asked of that machine's node through the link, which keeps it so.
 Before it asks, a node that shares quests gives the machine the carry

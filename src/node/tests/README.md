@@ -216,6 +216,13 @@ areas sharing one would hide one from a reader:
   seat is presented through that socket, so its node writes its
   presence, and a session the node never took from the asker's hold
   is carried as no seat.
+- `carried_beside.rs`: the person's carry of a room's seat to a room
+  beside it, said by the room's own end of its maker's link. The
+  node carries it on itself and keeps it as the person's, in the
+  quest its seat says it runs. A carry home, one bound for a machine
+  the maker never named, and one of a seat beside another session of
+  its quest are told and carried as they were; a room started as one
+  no person works on refuses it before its seat is told.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
@@ -297,7 +304,8 @@ areas sharing one would hide one from a reader:
   A carry the node carries on by itself, run for real and never
   whole, lets its own holds go before its session is brought back,
   asks as who asked it, and goes no further with a done file
-  another holds.
+  another holds. One it carried on for the person brings its
+  session back as any is and tells no cell how it ended.
   One that runs here again, by
   that start or its own holder, has its done file marked, so no
   carry starts from it as its log opens, but for one written afresh
@@ -377,7 +385,8 @@ areas sharing one would hide one from a reader:
   program its node holds is kept linked.
 - `rests_asked.rs`: what a node weighs of the asks it holds itself
   before it says a link would rest: a carry it asked that laid no
-  mark, and a run it placed that its room has yet to answer.
+  mark, a carry a room answered as handed to its own node, which is
+  told on, and a run it placed that its room has yet to answer.
 - `rests_more.rs`: what more a node weighs before it says a link
   would rest: a start on its way to the room, a run it handed on, a
   carry it asked that has the room in hand or whose marks it can't

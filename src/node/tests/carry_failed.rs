@@ -3657,3 +3657,71 @@ async fn a_carry_the_node_carries_on_goes_no_further_with_a_done_file_another_ho
         "its carry stands failed, at the step"
     );
 }
+
+// The person's carry of a room's seat to the room beside it is
+// carried on by the room's node (a lead's ruling of 9 December
+// 2026), kept as every person's carry is, by the word `person`,
+// which is no cell's address. Where nothing starts there its
+// session runs here again, as any the node carries on does, and no
+// finding goes to a cell spelled as that word.
+#[tokio::test]
+async fn a_persons_carry_the_node_carries_on_brings_its_session_back_and_tells_no_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "person");
+    tern_out_of_reach(&skiff);
+    skiff.vouched = Some(Arc::new(Vouched {
+        by: By::Agent(crate::declared::Kind::Fence),
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    let places = Places {
+        quests: dir.path().join("quests"),
+        scratch: skiff.scratch.clone().expect("it shares a scratch"),
+        home: dir.path().join("home"),
+        state: dir.path().join("state"),
+    };
+    let ordered = crate::carry::Ordered {
+        by: "person".to_owned(),
+        why: String::new(),
+    };
+    let vouched = Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    };
+
+    let (going, ended) = carried_to_its_end();
+    skiff.carry_on(
+        (vec![session], false, began),
+        (QUEST.to_owned(), "tern".to_owned(), Arc::new(places)),
+        (ordered, None),
+        vouched,
+        going,
+    );
+    let (given, _let_go) = carried_on_ends(&skiff, dir.path(), ended).await;
+
+    let given = given.expect("its holder is given a start");
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "the session is started again from its log: {given:?}"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("share")),
+        "its carry stands failed, at the step"
+    );
+    let asked = said_to(&skiff, "HARBOR");
+    assert_eq!(
+        asked.iter().map(|one| one.intent).collect::<Vec<_>>(),
+        [Some(Intent::Question)],
+        "and the session itself is asked to go on, once: {asked:?}"
+    );
+    let addressed = said_to(&skiff, "person");
+    assert!(
+        addressed.is_empty(),
+        "nobody ordered it, so no cell is told how it ended: {addressed:?}"
+    );
+}

@@ -1,0 +1,279 @@
+//! What a room's node does of a carry the person asks of its seat,
+//! bound for a room beside it: asked at the machine that made the
+//! room and said here by this room's own end of that machine's link.
+//! The node carries it on itself, as it carries on a seat's own
+//! carry, so a start the room beside refuses is the node's to answer
+//! and its seat runs again here; a carry bound anywhere else, or
+//! asked on a room where no person works, goes as it did.
+
+use super::carries_itself::{skiff_seated, told_its_seat};
+use super::seated::QUEST;
+use super::*;
+
+/// The person's carry of a session to the machine `to`, as a carry's
+/// steps tell it.
+fn persons_carry(to: &str) -> Value {
+    json!({"act": "carry", "to": to, "from": "person"})
+}
+
+/// `room` as it answers this process once `dir`'s stand-in for
+/// `/proc` says it is the end of a link another machine dialled:
+/// `mycelium ssh`, under the ssh daemon's session for the account,
+/// in its login session. A node on a machine where a person may work
+/// tells such an end as the person's own login, and every room's
+/// node is started so.
+fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memory> {
+    let procs = dir.join("proc");
+    let own = procs.join(std::process::id().to_string());
+    let sshd = procs.join(P7100.to_string());
+    for (folder, status) in [
+        (&own, format!("Name:\tmycelium\nPPid:\t{P7100}\n")),
+        (&sshd, "Name:\tsshd-session\nPPid:\t1\n".to_owned()),
+    ] {
+        fs::create_dir_all(folder).expect("its folder is made");
+        fs::write(folder.join("status"), status).expect("its status is written");
+        fs::write(
+            folder.join("cgroup"),
+            "0::/user.slice/user-1000.slice/session-12.scope\n",
+        )
+        .expect("its group is written");
+    }
+    let mut asked = room.clone();
+    asked.client = Some(std::process::id().cast_signed());
+    asked
+}
+
+/// What `asked` answers the person's carry of skiff's seat to `to`,
+/// marked as a link's end marks one its key proved.
+async fn tells_its_seat(asked: &Shared<Memory>, to: &str) -> Answer {
+    let steer = Request::Steer {
+        address: "7wrkr1".to_owned(),
+        steer: persons_carry(to),
+        proven: true,
+    };
+    answered(asked, Ok(steer)).await
+}
+
+/// Whether `told` says skiff's seat was told, and that its node
+/// carries the carry on where `carries_on`.
+fn told_carrying(told: &Answer, carries_on: bool) -> bool {
+    matches!(
+        told,
+        Answer::Ok(Response::Steered { machine, by: None, carries_on: on, carries_with: false })
+            if machine == "skiff" && *on == carries_on
+    )
+}
+
+// The person's hand at home moved no seat from one room to another:
+// the carry's steps ran in the leaving room's end of the link, which
+// started the seat on the room beside itself, and a start that room
+// refused left the seat ended, its work in the handover (the lead's
+// reads of 9 December 2026: every room's node is started as one a
+// person may work on, so the seat is told). The steward's bar of
+// that day: a room that refuses leaves the seat running where it
+// was. So the leaving room's node carries it on, which runs its seat
+// again where nothing started.
+#[tokio::test]
+async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let told = tells_its_seat(&asked, "tern").await;
+    // Whatever follows, the carry it may have begun ends with the test.
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&told, true),
+        "its seat is told, and its node carries the carry on: {told:?}"
+    );
+    let seat = told_its_seat(dir.path());
+    let [steer] = seat.as_slice() else {
+        panic!("its seat is told once: {seat:?}");
+    };
+    assert_eq!(
+        (&steer["act"], &steer["to"], &steer["from"]),
+        (&json!("carry"), &json!("tern"), &json!("person")),
+        "told as the person's, as the carry said it: {steer}"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
+    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    assert_eq!(
+        (
+            &line["by"],
+            &line["session"],
+            &line["address"],
+            &line["quest"],
+            &line["from"],
+            &line["to"]
+        ),
+        (
+            &json!("person"),
+            &json!("01b2"),
+            &json!("7WRKR1"),
+            &json!(QUEST),
+            &json!("skiff"),
+            &json!("tern")
+        ),
+        "kept as the person's, for the quest its seat says, so a failure has a line \
+         to stand beside and its seat a fence to come back in: {line}"
+    );
+}
+
+// A seat whose carry failed runs here again, and the person may ask
+// its carry again the minute after. A node that counted that tell on
+// the carry it carried on before would tell the seat, which then
+// carries its work and ends, and carry nothing on: the seat down in
+// the handover, which is what carrying it on is for. So each tell is
+// carried on and kept, as an orchestrator's order told twice is.
+#[tokio::test]
+async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let first = tells_its_seat(&asked, "tern").await;
+    let again = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&first, true) && told_carrying(&again, true),
+        "each tell is carried on: {first:?}, then {again:?}"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("each is kept");
+    assert_eq!(
+        (kept.lines().count(), told_its_seat(dir.path()).len()),
+        (2, 2),
+        "a line for each carry the node carries on, and its seat told each: {kept}"
+    );
+}
+
+// A node that answered that it carries the carry on and carried
+// nothing on would leave its seat as the hazard does: told, its work
+// carried, ended, and started nowhere. So the carry it says it
+// carries on is seen to run here to its end: its seat refuses, as
+// the harness writes it, and the node keeps that the carry failed at
+// its push, beside the line it kept as the person's.
+#[tokio::test]
+async fn the_carry_a_room_says_it_carries_on_runs_here_to_its_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let told = tells_its_seat(&asked, "tern").await;
+    if !told_carrying(&told, true) {
+        room.stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        panic!("its node says it carries the carry on: {told:?}");
+    }
+    // Its session refuses: whole, beside its name, renamed into place.
+    let host = rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned();
+    let scratch = dir.path().join("places").join("scratch");
+    let handover = through::handover(&scratch, QUEST, &host);
+    fs::create_dir_all(&handover).expect("its handover");
+    let refusal = json!({"session": "01b2", "why": "it holds a lease",
+                         "at": jiff::Timestamp::now().to_string()});
+    let written = handover.join("01b2.refused.json.new");
+    fs::write(&written, refusal.to_string()).expect("its refusal");
+    fs::rename(&written, handover.join("01b2.refused.json")).expect("put in place");
+    let carries = dir.path().join("carries.jsonl");
+    let failed = || {
+        let kept = fs::read_to_string(&carries).unwrap_or_default();
+        kept.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|line| line.get("failed").is_some())
+    };
+    let ended = tokio::time::timeout(PATIENCE, async {
+        loop {
+            if let Some(line) = failed() {
+                break line;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let line = ended.expect("the carry it carries on ends in time");
+    assert_eq!(line["step"], json!("push"), "at its push: {line}");
+    assert!(
+        line["why"]
+            .as_str()
+            .is_some_and(|why| why.contains("7WRKR1 refused its carry: it holds a lease")),
+        "as its seat refused it: {line}"
+    );
+}
+
+// What the node carries on is held to a room beside this one by its
+// maker's word, and to a seat that is its quest's only session here:
+// a carry home is told and carried as it was, by the machine the
+// person sits at; one bound for a machine the maker never named is
+// no room beside; and of several sessions of a quest only the carry
+// that tells them knows which it told.
+#[tokio::test]
+async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as_it_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    for (to, why) in [
+        ("kestrel", "the machine that made this room"),
+        ("wren", "a machine its maker never named"),
+    ] {
+        let told = tells_its_seat(&asked, to).await;
+        assert!(
+            told_carrying(&told, false),
+            "a carry to {to}, {why}, is told and not carried on here: {told:?}"
+        );
+    }
+    let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
+                       "busy": false, "state": "listening", "quest": QUEST,
+                       "at": jiff::Timestamp::now().to_string()});
+    store.start_here("01b3", other, true);
+    room.read_sessions();
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&told, false),
+        "with another session of its quest standing here, its steps run where the \
+         carry was asked: {told:?}"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()).len(),
+        3,
+        "each was told all the same"
+    );
+    assert!(
+        !dir.path().join("carries.jsonl").exists(),
+        "and none kept a line, as none does on a room that serves no quests' record"
+    );
+}
+
+// A room started as one no person works on tells every asker an
+// agent's, its own end of a link too, and takes that end's word for
+// the person only of a carry bound for the machine that made it. So
+// there the person's carry to a room beside is refused before its
+// seat is told, as it was: nothing is carried on, and nothing ends.
+#[tokio::test]
+async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let mut asked = as_its_links_end(dir.path(), &room);
+    asked.processes = Arc::new((*asked.processes).clone().unattended());
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Err(why) if why.contains("an agent can't speak as the person")),
+        "refused as an agent's: {told:?}"
+    );
+    assert!(
+        told_its_seat(dir.path()).is_empty() && !dir.path().join("carries.jsonl").exists(),
+        "so its seat is told nothing and no carry is kept"
+    );
+}
