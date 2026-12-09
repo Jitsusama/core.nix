@@ -27,6 +27,32 @@ const times = [
 const notTimes = ["bedtime", "uptime", "timer", "bed time", "kitty",
     "time out"];
 
+// A word naming a member every object has is no zone, whoever reads it: typed as
+// a place it's one to look up, as any place no zone is named for; named as the
+// zone by a lookup's reply it's none, where a table with a prototype gave Object
+// itself and telling its time threw; and as the machine's own the time is told
+// as it is with no zone known here. A zone tzdata does name is still found.
+function memberNames(failures, zones) {
+    const at = Common.at;
+    const noon = at("2026-01-15T12:00");
+    const rows = answer => Common.quoted(answer?.rows?.map(row => [row.part, row.text]));
+    const typed = Zones.answer("time in constructor", zones, noon, "America/Toronto", 0);
+    if (typed?.unknown !== "constructor") {
+        failures.push(`"time in constructor" gave ${Common.quoted(typed)}, not a place `
+            + "to look up");
+    }
+    const replied = ["constructor", "toString", "__proto__"].filter(word =>
+        Zones.zoneOf(zones, word) !== null);
+    if (replied.length > 0 || Zones.zoneOf(zones, "Asia/Tokyo")?.id !== "Asia/Tokyo") {
+        failures.push(`the zones ${Common.quoted(replied)} were found, or Tokyo's wasn't`);
+    }
+    const here = Zones.answer("time", zones, noon, "constructor", 0);
+    if (!here || rows(here) !== rows(Zones.answer("time", zones, noon, "", 0))) {
+        failures.push(`"time" with the machine in constructor gave ${rows(here)}`);
+    }
+    return 3;
+}
+
 function run(failures, fromRoot) {
     let asked = 0;
     const quoted = Common.quoted;
@@ -35,6 +61,7 @@ function run(failures, fromRoot) {
     read.open("GET", fromRoot.url("zones.jsonl"), false);
     read.send();
     const zones = Zones.prepare(read.responseText);
+    asked += memberNames(failures, zones);
     for (const [typed, when, time] of times) {
         asked++;
         const got = Zones.answer(typed, zones, at(when), "America/Toronto", 0);
@@ -59,14 +86,6 @@ function run(failures, fromRoot) {
         if (got !== day) {
             failures.push(`${year}-${month + 1}-${date} was day ${got}, not ${day}`);
         }
-    }
-    // A place named by a member every object has is no zone, said as none: the
-    // table of names gave Object itself for it while it had a prototype, and
-    // what was found was neither a zone nor none.
-    asked++;
-    const found = Zones.find(zones, "constructor");
-    if (found !== null) {
-        failures.push(`the zone named constructor was found as ${typeof found}, not none`);
     }
     const told = Zones.answer("time in auckland", zones, at("2026-01-15T12:00"),
         "America/Toronto", 0);
