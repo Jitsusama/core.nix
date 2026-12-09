@@ -1,6 +1,9 @@
 //! What marks a machine out of reach as its link is let rest, where
 //! more than one way reaches it, or its claim can't be asked for or
 //! its record written.
+//!
+//! Long because the ways it drives by hand and the tests of what a
+//! rest marks, says and dials go through that one kit.
 
 use super::*;
 
@@ -783,6 +786,52 @@ async fn two_ways_named_no_longer_at_once_as_their_machine_rests_say_no_dial() {
                 .iter()
                 .any(|one| one.contains("another brings its link")),
             "no dial is said that nothing makes: {said:?}"
+        );
+        let dialled = two.dialled_within(minute).await;
+        assert!(dialled.is_empty(), "and none is made: {dialled:?}");
+    }
+}
+
+// Council 000035 (F1): a way named no longer while its machine
+// rests forgot the rest and went round to keep its link up once
+// more, where that nothing names it and the dial were heard by a
+// toss. Half the time it dialled first, a provider's program
+// started for a line taken out, and only then ended. Two dozen
+// times here, since the fault is a toss.
+#[tokio::test(start_paused = true)]
+async fn a_way_named_no_longer_as_its_machine_rests_dials_nothing() {
+    let minute = Duration::from_secs(60);
+    for _ in 0..24 {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut one, refusals) = Ways::over(dir.path(), &["the way"]);
+        let (naming, named) = link::discovery::naming(1);
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::clone(&one.over[0]),
+            one.near.clone(),
+            membership,
+            (None, starting_in(dir.path()), refusals.clone()),
+            Whose::Given(named),
+            || false,
+        ));
+        assert_eq!(one.dialled_within(minute).await, ["the way"]);
+        assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+        one.dialled_within(minute).await;
+        assert!(one.at_rest.rests("wren"), "it rests");
+
+        naming.unname();
+        let ended = tokio::time::timeout(minute, keeping)
+            .await
+            .expect("named no more, its link ends")
+            .expect("the link's task ends well");
+        assert!(matches!(ended, Linked::Unnamed), "as one nothing names");
+        let dialled = one.dialled_within(minute).await;
+        assert!(
+            dialled.is_empty(),
+            "nothing dials for a line taken out: {dialled:?}"
         );
     }
 }
