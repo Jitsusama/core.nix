@@ -173,9 +173,10 @@ fi
 # since Agents' find is the node's own ask. One more is a change to read
 # here, against its list, before it lands. A call written so no name
 # stands before its bracket, the node, and the names of what carries are
-# refused in all three, called or handed on.
-shown_by='carryTo carryWalk carryless concat find freshen goTo info intoAgentsToTell inUse
-join landed linked map name of reached steadyId String toldGone toldThat typedShown'
+# refused in all three, called or handed on. goneSaid only words why a
+# session isn't held, from whether any was heard: it asks and does nothing.
+shown_by='carryTo carryWalk carryless concat find freshen goneSaid goTo info intoAgentsToTell
+inUse join landed linked map name of reached steadyId String toldGone toldThat typedShown'
 walked_by='carryWalk heldAt includes keyServed map named offered rowAt served toUpperCase
 walkedTo'
 told_by='carryless of'

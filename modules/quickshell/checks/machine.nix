@@ -74,6 +74,58 @@
       touch $out
     '';
 
+  # Receptors says every receptor of the realms' nodes, those failing and
+  # off first, each with what it took in and how it stands in the node's
+  # own word, its drawer leaving out what no node said, as
+  # modules/quickshell/tests/receptors.qml holds launcher/ReceptorRows.js
+  # to it in Qt's own engine.
+  the-launcher-says-how-each-receptor-stands =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-launcher-says-how-each-receptor-stands" { } ''
+      cp ${../tests/receptors.qml} receptors.qml
+      cp ${../launcher/ReceptorRows.js} ReceptorRows.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml receptors.qml
+      touch $out
+    '';
+
+  # Receptors lists the realm's receptors over a stand-in for its node,
+  # the one failing first, and makes again only the row a change moves,
+  # none for a reading in the same minute
+  # (modules/quickshell/tests/receptors-rows.qml), with the launcher stood
+  # in.
+  receptors-are-listed-as-their-node-says-them =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "receptors-are-listed-as-their-node-says-them" { } ''
+      mkdir -p launcher runtime/mycelium && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/PlaceCase.qml} PlaceCase.qml
+      cp ${../../../tests/lib/Until.qml} Until.qml
+      cp ${../../../tests/lib/Watch.js} Watch.js
+      ${copied [
+        "Daemon.qml"
+        "Words.qml"
+        "launcher/Receptors.qml"
+        "launcher/Provider.qml"
+        "launcher/words.json"
+      ]}
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" "function spawn(command) {}"} Niri.qml
+      cp ${singleton "Report.qml" "function say(text) {}"} Report.qml
+      cp ${../tests/receptors-rows.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
+
   # The disk piece hears the guards' status files as
   # modules/quickshell/tests/disk.qml writes them, through Quickshell itself and
   # the machine daemon over a machine of the check's own, with niri stood in
