@@ -282,6 +282,21 @@ ShellRoot {
                 root.dropped.length === 1 && root.dropped[0] === true && root.fresh.length === 0
                     && served.typing.words === "gr",
                 JSON.stringify([root.dropped, root.fresh, served.typing.words]));
+            // One let go that the history went from, never answering, is said as not come,
+            // which the launcher takes as an ask left unanswered (Awaited.js's droppedTakes).
+            // Said as come, the history's going was journalled as an answer come late.
+            root.dropped = [];
+            root.ended = [];
+            row.awaits("grb");
+            row.awaits("gr");
+            const wentFrom = `find-${asked + 3}`;
+            const unanswered = link.awaited[wentFrom];
+            delete link.awaited[wentFrom];
+            unanswered(null);
+            Expect.expect("an ask let go that the history went from is said dropped, as not come",
+                JSON.stringify(root.dropped) === "[false]" && root.ended.length === 0
+                    && link.asked === asked + 3,
+                JSON.stringify([root.dropped, root.ended, link.asked - asked]));
             // The history going from asks that are out is passed on as left unanswered,
             // nothing else telling the launcher those asks ended: a key held for one ran
             // out its bound, and the mark that left stood till the history next answered.
@@ -293,12 +308,12 @@ ShellRoot {
             theEmoji.search("grabs");
             link.gone();
             Expect.expect("the history going from asks out is passed on as left, a group's rows after",
-                leftIn === true && link.asked === asked + 4
+                leftIn === true && link.asked === asked + 5
                     && JSON.stringify(root.ended) === '["left","found","left"]',
                 JSON.stringify([leftIn, link.asked - asked, root.ended]));
             link.wire = null;
             Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
-                row.awaits("gri") === false && link.asked === asked + 4, root.said());
+                row.awaits("gri") === false && link.asked === asked + 5, root.said());
         });
     }
 }
