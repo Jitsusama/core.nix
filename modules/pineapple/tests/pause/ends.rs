@@ -13,6 +13,7 @@ use super::reach::joining;
 use super::standing::{Blocked, tended};
 use super::{FORKS, Machine, asked_with, json, machine, plan, running, scratch};
 
+mod unpaused;
 mod unread;
 
 const FROZEN_AGAIN: &str = "none of agents' work systemd lists as running is left unfrozen";

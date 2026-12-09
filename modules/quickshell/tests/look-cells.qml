@@ -481,6 +481,20 @@ QtObject {
                 otherNow([room], { [seen.id]: { sent: 1, says: seenSaid } }, keptSeen),
                 otherNow([another], { [seen.id]: { sent: 1, taken: true } }, heldTwo)],
             [[seen.id], [seen.id], [], []]);
+        // A file's look keeps its id when it's shown again, and names which showing it is.
+        const filed = count => Object.assign({ id: "f" }, count === null ? {} : { raised: count });
+        const again = (count, answer) => LookWants.shownAgain([filed(count)],
+            answer === null ? {} : { f: answer });
+        expect("an answer to a file's look is named to let go once the look names another"
+            + " showing than it was given to: never while it names the same, or none as"
+            + " before, nor a look a session raised as its want",
+            [again(2, { sent: 1, taken: true, raised: 1 }), again(2, { sent: 1, taken: true }),
+                again(null, { sent: 1, raised: 1 }), again(1, { sent: 1, raised: 1 }),
+                again(null, { sent: 1 }), again(2, null),
+                LookWants.shownAgain([Object.assign({ want: {} }, filed(2))],
+                    { f: { sent: 1, raised: 1 } }),
+                [3, "3", 0, 1.5, null, undefined].map(said => LookWants.shownAt({ raised: said }))],
+            [["f"], ["f"], ["f"], [], [], [], [], [3, null, null, null, null, null]]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

@@ -14,7 +14,8 @@ use std::io;
 use std::path::Path;
 
 use super::standing::{
-    TIMERS, each_look, held_again, outlasts_its_stop, starts_of, told_beside, unlooked,
+    TIMERS, each_look, ends_with_the_stops_read, held_again, outlasts_its_stop, starts_of,
+    told_beside, unlooked,
 };
 use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
 
@@ -212,11 +213,14 @@ impl Tending {
     /// running, once none of the last look's stops still
     /// stands, so the same failure after any of those, a new stop's
     /// among them, is told at once, but for a stop's own record
-    /// unread, which [`outlasts_its_stop`]: its end is said at the
+    /// unread and what a stop paused unread, each of which
+    /// [`outlasts_its_stop`]. The first has its end said at the
     /// first look whose read of the stops leaves none unread, whether
     /// that finds the stop standing or resumed, and never at one that
     /// only didn't come to it, its pause unread in turn or taken
-    /// away; and its lines of the last hour still count after;
+    /// away; the second at the first look that lists the pauses whole
+    /// and reads each, whatever of the stops went unread; and the
+    /// lines of the last hour of each still count after;
     /// while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
     /// its end is still said. A stop found standing, as after a look
@@ -292,7 +296,7 @@ impl Tending {
         let (mut over, mut beside) = (Vec::new(), Vec::new());
         self.unheld.retain(|what, told| {
             let looked_at = (tended.asked_starts || each_look(what)) && !unlooked(what, fails);
-            let unread_still = tended.left_unread && outlasts_its_stop(what);
+            let unread_still = tended.left_unread && ends_with_the_stops_read(what);
             if !looked_at || fails(what) || unread_still {
                 return true;
             }

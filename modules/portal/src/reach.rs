@@ -11,21 +11,32 @@
 //! the desktop's shell is handed, on one more, to bring back cells
 //! he closed (shell.rs). What the cells wrote is read on a thread
 //! too, from the logs pi keeps of their sessions on this machine
-//! (wrote.rs): a long session's log is hundreds of megabytes.
+//! (wrote.rs): a long session's log is hundreds of megabytes. A
+//! cell with no log here is asked of the node on one more (far.rs),
+//! once what's typed has stood a moment: the node has a reader on
+//! the cell's machine search for it, which takes as long as that
+//! reader does.
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
+use std::time::Duration;
 
 use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Asks, Cell, Waits, Wants};
+use crate::far::{self, Ask, Told};
 use crate::node::{self, Node, Watched};
 use crate::shell::{self, Back};
 use crate::wrote::{Logs, Written};
+
+/// How long what's typed stands before the node is asked what cells
+/// with no log here wrote that holds it: a word typed a letter at a
+/// time is then one ask, and not one a letter.
+const SETTLED: Duration = Duration::from_millis(200);
 
 /// The node a window's cells are read from, and how a join asks it.
 #[derive(Clone, Debug)]
@@ -195,6 +206,13 @@ pub enum Answered {
     /// What each session asked of wrote, as its log on this machine
     /// holds it now; a session with no log here is none of them.
     Wrote(Written),
+    /// The sessions asked of that have no log on this machine, said
+    /// each time the logs have been read through: what those wrote
+    /// is the node's to say.
+    Unlogged(Vec<String>),
+    /// What the node answered of the sessions with no log here, and
+    /// what it was asked.
+    Far(Ask, Told),
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -281,6 +299,24 @@ pub fn recalling(
         let mut logs = Logs::of(folder);
         while let Some(sessions) = newest(&asks) {
             logs.read(&sessions, |written| answer(Answered::Wrote(written)));
+            answer(Answered::Unlogged(logs.without(&sessions)));
+        }
+    });
+    asked
+}
+
+/// Starts the thread that asks the node what sessions with no log
+/// on this machine wrote, and gives where to send what to ask. What
+/// is asked gives way to what's asked after it, and is asked only
+/// once nothing more has been for a moment, so a node is asked for
+/// the words he stopped at. The thread ends when the window drops
+/// what this gives.
+pub fn recalling_afar(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Ask> {
+    let (asked, asks) = mpsc::channel::<Ask>();
+    thread::spawn(move || {
+        while let Some(ask) = settled(&asks, SETTLED) {
+            let told = far::asked(&reach.node, &ask);
+            answer(Answered::Far(ask, told));
         }
     });
     asked
@@ -338,6 +374,19 @@ fn newest<Asked>(asks: &Receiver<Asked>) -> Option<Asked> {
         asked = next;
     }
     Some(asked)
+}
+
+/// The next thing to answer once nothing more has been asked for
+/// `still`: the last of what was; none once nobody is left to ask.
+fn settled<Asked>(asks: &Receiver<Asked>, still: Duration) -> Option<Asked> {
+    let mut asked = asks.recv().ok()?;
+    loop {
+        match asks.recv_timeout(still) {
+            Ok(next) => asked = next,
+            Err(RecvTimeoutError::Timeout) => return Some(asked),
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
+    }
 }
 
 fn answered(reach: &Reach, asked: Asked) -> Answered {
@@ -529,6 +578,8 @@ mod tests {
                 Answered::Closed { .. } => "closed".to_owned(),
                 Answered::Reopened(..) => "reopened".to_owned(),
                 Answered::Wrote(_) => "wrote".to_owned(),
+                Answered::Unlogged(_) => "unlogged".to_owned(),
+                Answered::Far(..) => "far".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });
@@ -576,8 +627,32 @@ mod tests {
             other => vec![format!("{other:?}")],
         };
         let said: Vec<Vec<String>> = answers.iter().map(wrote).collect();
-        // As the one log is read, and once all asked of are.
+        // As the one log is read, and once all asked of are; then
+        // which of them has no log here, whose words the node is
+        // asked for.
         let read = vec!["s1: Hello there".to_owned()];
-        assert_eq!(said, [read.clone(), read], "what the logs hold");
+        let unlogged = vec!["Unlogged([\"s2\"])".to_owned()];
+        assert_eq!(said, [read.clone(), read, unlogged], "what the logs hold");
+    }
+
+    #[test]
+    fn what_s_typed_is_asked_of_the_node_once_it_has_stood_a_moment() {
+        let still = Duration::from_millis(20);
+        let (asked, asks) = mpsc::channel();
+        for typed in ["k", "ke", "key"] {
+            asked.send(typed).expect("it's asked");
+        }
+        assert_eq!(settled(&asks, still), Some("key"), "the last typed");
+        // One thing asked is answered once nothing follows it, and
+        // with nobody left to ask there is nothing to answer.
+        asked.send("keys").expect("it's asked");
+        assert_eq!(settled(&asks, still), Some("keys"), "what stood");
+        drop(asked);
+        assert_eq!(settled(&asks, still), None, "nobody is left to ask");
+        // What a window asked as it closed is asked of no node.
+        let (asked, asks) = mpsc::channel();
+        asked.send("k").expect("it's asked");
+        drop(asked);
+        assert_eq!(settled(&asks, still), None, "its window has gone");
     }
 }

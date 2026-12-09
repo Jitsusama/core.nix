@@ -208,12 +208,15 @@ function sameAsk(one, want, says) {
 // Talk: his answer to a session's first ask read answered under its next (#9138's round). One
 // not delivered, or not known to be, in that time shows under any ask, a null `want` (one he
 // can't answer here) among them, since the node refuses an answer to an ask since replaced,
-// and the refusal is shown under the ask that replaced it.
+// and the refusal is shown under the ask that replaced it. One refused before it went
+// (refusedKept's) shows in that time alone, the ask it names standing again or not: it says
+// what its session asked as he pressed, which stops being news (#9178's round).
 function standing(list, want, nowMs, says) {
     const recent = one => nowMs - Date.parse(one.at) < SHOWN_AFTER_MS;
     const unput = one => one.stage === "failed" || one.stage === "unheard";
+    const toIt = one => sameAsk(one, want, says) && one.refused !== true;
     return (list ?? []).filter(one => (want === "" ? recent(one)
-        : sameAsk(one, want, says) || (unput(one) && recent(one))));
+        : toIt(one) || (unput(one) && recent(one))));
 }
 
 // The `want` standing takes for a Talk drawing `answers` (asked's) of what a session asks
@@ -311,40 +314,53 @@ function walkRefused(fromJoel, template, name) {
     return fromJoel === true ? null : filled(template, { name });
 }
 
-// Why an answer to `answer.want` from any row goes nowhere, in `refusals`' words
-// (verb:agent:talk's said) filled with the session's `name`, or null where it goes: a walk
-// from outside (`fromJoel` not true) is refused, as an answer goes as Joel's, and one to an
-// ask he answered already (`answer.list`, the session's answers, at `answer.nowMs`, the ask
-// being what `answer.says` says) goes nowhere, as the session takes only his first; and one
-// to an ask he was shown (`answer.drawn`) that its session asks no longer
-// (`answer.asksNow`) goes nowhere either, as it would answer one he never saw. Asked before
-// his answer is kept, so none shows in its Talk as his.
-function answerRefused(fromJoel, answer, refusals, name) {
-    const walked = walkRefused(fromJoel, refusals?.answerWalked ?? "", name);
-    if (walked !== null) {
-        return walked;
+// Which refusal an answer to `answer.want` from any row meets before it goes, or null where
+// it goes, the first that holds: "walked", from outside (`fromJoel` not true), as an answer
+// goes as Joel's; "moved", to an ask he was shown (`answer.drawn`) that its session asks no
+// longer (`answer.asksNow`), as it would answer one he never saw; "already", to an ask he
+// answered already (`answer.list`, the session's answers, at `answer.nowMs`, the ask being
+// what `answer.says` says), as the session takes only his first. The one reading both the
+// words said (answerRefused) and what's kept (refusedKept) go by, so neither works out the
+// other's again (#9178's round).
+function refusal(fromJoel, answer) {
+    if (fromJoel !== true) {
+        return "walked";
     }
     if (askMoved(answer?.drawn, answer?.asksNow)) {
-        return filled(refusals?.answerMoved ?? "", { name });
+        return "moved";
     }
     return answeredAlready(answer?.list, answer?.want, answer?.nowMs, answer?.says)
-        ? filled(refusals?.answeredAlready ?? "", { name }) : null;
+        ? "already" : null;
+}
+
+// Why an answer goes nowhere (refusal's), in `refusals`' words (verb:agent:talk's said)
+// filled with the session's `name`, or null where it goes. Asked before his answer is kept,
+// so none shows in its Talk as sent; one refused as moved is kept there not delivered
+// (refusedKept).
+function answerRefused(fromJoel, answer, refusals, name) {
+    const words = { walked: refusals?.answerWalked, moved: refusals?.answerMoved,
+        already: refusals?.answeredAlready };
+    const which = refusal(fromJoel, answer);
+    return which === null ? null : filled(words[which] ?? "", { name });
 }
 
 // A session's answers (`answer.list`) once his answer `one` (said's, with what its ask said)
 // was refused before it went, `why`: kept as not delivered where it was refused for its ask
-// having moved (answerRefused's, of the same `fromJoel` and `answer`), so its Talk shows
-// what he pressed and that it never went, where his words left the field with only the
-// foot's line to say so (#9150's round). Let go already, so they're never given back
-// to answer the ask that replaced theirs. Null for any other refusal, which keeps nothing:
-// a walk's words aren't his, and a second answer's first shows there already.
+// having moved (refusal's, of the same `fromJoel` and `answer`), so its Talk shows what he
+// pressed and that it never went, where his words left the field with only the foot's line
+// to say so (#9150's round). Let go already, so they're never given back to answer the ask
+// that replaced theirs. One such is kept a session, the newest, in the place of the last:
+// each press of a stale row is refused again, and kept one by one they pushed out the
+// answers that hold a second Return (#9178's round). Null for any other refusal, which
+// keeps nothing: a walk's words aren't his, and a second answer's first shows there already.
 function refusedKept(one, fromJoel, answer, why) {
-    if (fromJoel !== true || !askMoved(answer?.drawn, answer?.asksNow)) {
+    if (refusal(fromJoel, answer) !== "moved") {
         return null;
     }
     const unsent = Object.assign({}, one, { stage: "failed", why: String(why ?? ""),
-        letGo: true });
-    return kept(kept(answer.list, one), unsent);
+        letGo: true, refused: true });
+    const went = (answer.list ?? []).filter(other => other.refused !== true);
+    return [unsent].concat(went).slice(0, KEPT);
 }
 
 // What Talk to It on a top row does: "line" on the void, whose Talk opens the talk line;

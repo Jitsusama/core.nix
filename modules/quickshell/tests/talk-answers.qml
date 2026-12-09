@@ -313,17 +313,53 @@ QtObject {
             const pressed = Object.assign(Answers.said("Partly", at + 500, answers.want),
                 { says: asksNow });
             const heldTo = Object.assign({}, movedTo, { list: [putTo] });
-            const unsent = Answers.refusedKept(pressed, true, heldTo, "Skiff moved");
+            Expect.same("which refusal an answer meets is read once, a walk's first, then an"
+                + " ask that moved, then one answered already, and none where it goes",
+                [Answers.refusal(false, heldTo), Answers.refusal(true, heldTo),
+                    Answers.refusal(true, Object.assign({}, heldTo, { asksNow: asksNow })),
+                    Answers.refusal(true, Object.assign({}, movedTo, { asksNow: asksNow }))],
+                ["walked", "moved", "already", null]);
+            const unsent = Answers.refusedKept(pressed, true, heldTo, "it asked else");
             Expect.same("his answer refused for its ask having moved is kept not delivered,"
-                + " with why, first among his answers and shown under what it asks now, its"
-                + " words never given back",
+                + " with why, first among his answers and the one shown under what it asks"
+                + " now, its words never given back, and it holds no second answer to the ask"
+                + " it was pressed for",
                 [unsent.map(each => each.stage), unsent[0].why, unsent[0].words,
-                    Answers.standing(unsent, answers.want, at + 1000, gateNow).length,
+                    Answers.standing(unsent, answers.want, at + 1000, gateNow)
+                        .map(each => each.stage),
                     Answers.shown(unsent[0], false, words, dayOf).stands,
                     Answers.stale(unsent, answers.want, gateNow),
-                    Answers.answeredAlready(unsent, answers.want, at + 1000, gateNow)],
-                [["failed", "answered"], "Skiff moved", "Partly", 1,
-                    "not delivered \u00b7 Skiff moved", [], false]);
+                    Answers.answeredAlready([unsent[0]], answers.want, at + 1000, asksNow)],
+                [["failed", "answered"], "it asked else", "Partly", ["failed"],
+                    "not delivered \u00b7 it asked else", [], false]);
+            // Each press of a stale row is refused again: one is kept a session, the newest,
+            // so a run of them never pushes out the answers that hold a second Return.
+            const earlier = stamp => Object.assign({}, putTo,
+                { at: new Date(at - stamp).toISOString() });
+            const full = [earlier(1000), earlier(2000), earlier(3000)];
+            const again = Object.assign({}, pressed, { at: new Date(at + 900).toISOString() });
+            const twice = Answers.refusedKept(again, true,
+                Object.assign({}, movedTo, { list: unsent }), "it asked else");
+            const crowded = Answers.refusedKept(again, true, Object.assign({}, movedTo,
+                { list: Answers.refusedKept(pressed, true,
+                    Object.assign({}, movedTo, { list: full }), "it asked else") }),
+                "it asked else");
+            Expect.same("a second refused the same way takes the first's place, and over a"
+                + " full list the two cost one answer between them, not two",
+                [twice.map(each => [each.stage, each.at]),
+                    crowded.map(each => [each.stage, each.at])],
+                [[["failed", again.at], ["answered", putTo.at]],
+                    [["failed", again.at], ["answered", full[0].at],
+                        ["answered", full[1].at]]]);
+            const late = at + 500 + Answers.SHOWN_AFTER_MS;
+            Expect.same("a kept refusal shows a quarter hour and no longer, the ask it was"
+                + " pressed for standing again or not",
+                [Answers.standing(unsent, answers.want, late - 1, asksNow)
+                    .map(each => each.stage),
+                    Answers.standing(unsent, answers.want, late, asksNow)
+                        .map(each => each.stage),
+                    Answers.standing(unsent, answers.want, late, gateNow)],
+                [["failed", "answered"], ["answered"], []]);
             Expect.same("and nothing is kept of one refused any other way: a walk's, one to"
                 + " the ask it still asks, or one where nothing says what was drawn",
                 [Answers.refusedKept(pressed, false, heldTo, "walked"),

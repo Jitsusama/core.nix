@@ -21,6 +21,8 @@
 //! - `last`: the cell he was in last, kept for the next bare portal.
 //! - `line`: the one line under the cell.
 //! - `lines`: what every cell says of itself, found across them all.
+//! - `far`: what a cell with no log on this machine wrote, asked of
+//!   the node.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `help`: every key the portal takes, as the finder lists them.
 //! - `quests`: the quests those cells work on, as the finder lists them.
@@ -39,6 +41,7 @@
 pub mod cell;
 pub mod cells;
 pub mod chords;
+pub mod far;
 pub mod finder;
 pub mod folds;
 pub mod frame;
