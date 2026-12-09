@@ -85,14 +85,14 @@ in
   # The script that asks open-work reads help/1, the terminal kit's own
   # record of a command, where mycelium's reads clap's usage line, so it
   # has a test of its own, against a stand-in on every system: it passes
-  # a table the program takes; fails, saying which route and where to
-  # change it, a command refused, read as another, hung on whether or
-  # not it heeds being stopped, answered without help/1, or that is a
-  # group; asks the routes after a command that reads what it is given;
-  # passes over a line with no word and reads a last line with no line
-  # break; ends at a program that couldn't be started, blaming no route;
-  # and fails a table that asks nothing
-  # (runs-what-open-work-takes-test.sh).
+  # a table the program takes; fails, saying which route, once, and
+  # where to change it, a command refused, read as another, hung on
+  # whether or not it heeds being stopped, answered without help/1, or
+  # that is a group or kept only to refuse; asks the routes after a
+  # command that reads what it is given; passes over a line with no word
+  # and reads a last line with no line break; ends at a program that
+  # couldn't be started, or at no jq to read with, blaming no route; and
+  # fails a table that asks nothing (runs-what-open-work-takes-test.sh).
   omni-asks-say-why-open-work-refused =
     pkgs.runCommandLocal "omni-asks-say-why-open-work-refused" { nativeBuildInputs = [ pkgs.jq ]; }
       ''
@@ -162,8 +162,9 @@ in
   # of each command the table runs. It refuses a word it doesn't hold,
   # and its help names the command it read, so a route fails here
   # until it moves with the command, each said with whose it is and
-  # where to change it; a route to a group, which runs nothing, fails,
-  # and so does a table that runs none of open-work's, as this check
+  # where to change it; a route to a group, which runs nothing, or to a
+  # command kept only to refuse, fails, and so does a table that runs
+  # none of open-work's, as this check
   # would then hold nothing. A flag in a route is not held: the kit
   # answers help before it refuses one it lacks.
   omni-runs-only-what-open-work-takes =
