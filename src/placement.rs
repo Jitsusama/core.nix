@@ -830,7 +830,8 @@ fn spare(machine: &Machine, heard: bool) -> (f64, f64) {
 /// either way: a room dated further ahead than that is no more heard than
 /// one as far behind, or a clock set wrong would keep it heard, and so
 /// saturated, for good.
-fn heard(machine: &Machine, now: jiff::Timestamp) -> bool {
+#[must_use]
+pub fn heard(machine: &Machine, now: jiff::Timestamp) -> bool {
     said_at(machine).is_some_and(|said| now.duration_since(said).abs() <= ROOM_HEARD_WITHIN)
 }
 

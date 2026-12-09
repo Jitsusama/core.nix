@@ -999,9 +999,11 @@ fn carried(
     // are left out first, and the rest screened again for each cell.
     let (peers, mut left_out) = bringing_any_back(here.declared, peers);
     // A room a run holds whole takes none of them either, nor does a
-    // machine of the person's own outside the cloud.
+    // machine of the person's own outside the cloud, nor one that
+    // hasn't said its room lately or is being emptied.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now);
+    let peers = heard_and_staying(peers, &mut left_out, now);
     let mut smallest_first: Vec<&Cell> = cells.iter().collect();
     // One not refused within the day goes before any whose carry was,
     // and of those the one refused longest ago, so a session that
@@ -1104,9 +1106,10 @@ fn carried(
 /// machines light, so none of those is among `peers`
 /// ([`off_the_persons_own`]): where no cloud ground and no worker
 /// takes the session, nothing is carried, however much room one of
-/// theirs has. Cloud ground that takes it goes before any worker,
-/// however it stands, and is said to take it as it stands
-/// ([`stands`]).
+/// theirs has. Nor is one unheard or cordoned
+/// ([`heard_and_staying`]). Cloud ground that takes it goes before any
+/// worker, saturated or over a limit though it be, and is said to take
+/// it as it stands ([`unclear`]).
 /// Placement keeps work that names
 /// no worker off every machine it counts a worker, the person's cloud
 /// machines among them, so each machine is placed by
@@ -1140,8 +1143,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
 struct Taker {
     machine: String,
     /// How it stands, where it isn't simply one with room
-    /// ([`stands`]): one placement judged clear is said so too where
-    /// it is cordoned, so this alone never says a machine isn't clear.
+    /// ([`unclear`]).
     standing: Option<&'static str>,
     refused: Vec<String>,
 }
@@ -1157,66 +1159,51 @@ impl Taker {
     }
 
     /// `best`, as placement judged it, taking a session, said to stand
-    /// as [`stands`] has it.
+    /// as [`unclear`] has it.
     fn judged(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
-            standing: stands(best),
+            standing: unclear(best),
             ..Self::refused_by(best.machine.clone(), refused)
         }
     }
 }
 
 /// Where placement ranks `one`, best first, as placement's own tiers
-/// do: heard and within its limits, then heard but over a limit, then
-/// heard but saturated, then unheard, whose room can't show it has any.
+/// do among machines heard lately, as each weighed here is
+/// ([`heard_and_staying`]): within its limits, then over a limit, then
+/// saturated.
 const fn tier(one: &placement::Judgement) -> u8 {
-    match (one.unheard, one.saturated, one.over) {
-        (false, false, false) => 0,
-        (false, false, true) => 1,
-        (false, true, _) => 2,
-        (true, _, _) => 3,
+    match (one.saturated, one.over) {
+        (false, false) => 0,
+        (false, true) => 1,
+        (true, _) => 2,
     }
 }
 
 /// Where placement ranks `one` among machines that may take a session,
 /// best first, as its own order has it: by [`tier`], and in each tier
-/// but the unheard, one kept lively after one that isn't, so a machine
+/// one kept lively after one that isn't, so a machine
 /// kept lively for the person takes a session only after each standing
 /// as well that isn't, among those weighed together: the order of
 /// easing's steps stands over it, so cloud ground kept lively, the
 /// best of its step, still goes before any worker. One kept lively
-/// past its ceiling, which
-/// placement ranks after all but the unheard, has no room by the
+/// past its ceiling has no room by the
 /// reading, so it is no peer and easing never weighs it.
 const fn rank(one: &placement::Judgement) -> u8 {
     let tier = tier(one);
-    if one.kept_lively && tier < 3 {
+    if one.kept_lively {
         tier * 2 + 1
     } else {
         tier * 2
     }
 }
 
-/// How a cordoned machine that takes a session is said to stand, after
-/// "though it": the session moves again before the machine goes.
-const EMPTYING: &str = "is cordoned, so being emptied";
-
-/// How `one`, taking a session, is said to stand where it isn't simply
-/// one with room: as [`unclear`] has it, which the reader needs first,
-/// and one placement judged clear but cordoned as being emptied,
-/// whichever step of easing places it.
-fn stands(one: &placement::Judgement) -> Option<&'static str> {
-    unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
-}
-
-/// How `one` stands where placement didn't judge it heard lately, its
-/// processors not saturated and within its limits: over by a
-/// limit its queue says or a taint it declares alike, as placement
-/// counts both.
+/// How `one`, taking a session, is said to stand where placement
+/// didn't judge its processors not saturated and it within its
+/// limits: over by a limit its queue says or a taint it declares
+/// alike, as placement counts both.
 const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
-    if one.unheard {
-        Some("hasn't said its room lately")
-    } else if one.saturated {
+    if one.saturated {
         Some("has its processors saturated")
     } else if one.over {
         Some("is past one of its limits")
@@ -1226,12 +1213,11 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
-/// ranked as placement ranks machines: by [`rank`], then those not
-/// cordoned ([`placement::CORDONED`]), then by headroom, then by name,
-/// with how placement judged it. One cordoned is being emptied, so it
-/// takes a session only where no machine ranked as well isn't, and
-/// still before any ranked worse, one kept lively among them. Why each
-/// that doesn't take it doesn't is added to `refused`.
+/// ranked as placement ranks machines: by [`rank`], then by headroom,
+/// then by name, with how placement judged it. None of them is unheard
+/// or cordoned, which placement would order too
+/// ([`heard_and_staying`]). Why each that doesn't take it doesn't is
+/// added to `refused`.
 fn best_alone(
     work: &Work,
     machines: &[Machine],
@@ -1256,7 +1242,6 @@ fn best_alone(
     taking.into_iter().min_by(|one, other| {
         rank(one)
             .cmp(&rank(other))
-            .then_with(|| one.cordoned.cmp(&other.cordoned))
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.machine.cmp(&other.machine))
     })
@@ -1406,6 +1391,42 @@ fn off_the_persons_own(
                 ));
             }
             !theirs
+        })
+        .collect()
+}
+
+/// Those of `peers` that said their room lately, as placement hears a
+/// room ([`placement::heard`]), and aren't cordoned
+/// ([`placement::CORDONED`]), with why each other is left out added to
+/// `left_out`. A machine that hasn't said its room lately can't show a
+/// start would land there, and one cordoned is being emptied, so a
+/// session carried onto it moves twice: neither takes a session a look
+/// chose, cloud ground or a worker, however idle it last said it was.
+/// One saturated or over a limit still does, said as it stands
+/// ([`unclear`]), since easing is there to load the cloud.
+fn heard_and_staying(
+    peers: Vec<Machine>,
+    left_out: &mut Vec<String>,
+    now: Timestamp,
+) -> Vec<Machine> {
+    let cordoned = |machine: &Machine| {
+        placement::taints(machine)
+            .iter()
+            .any(|taint| taint.key == placement::CORDONED)
+    };
+    peers
+        .into_iter()
+        .filter(|machine| {
+            let why = if !placement::heard(machine, now) {
+                "hasn't said its room lately, so nothing shows a session carried there would \
+                 start"
+            } else if cordoned(machine) {
+                "is cordoned, so being emptied, and a session carried there would move again"
+            } else {
+                return true;
+            };
+            left_out.push(format!("{} {why}", machine.name));
+            false
         })
         .collect()
 }
