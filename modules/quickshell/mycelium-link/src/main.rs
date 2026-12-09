@@ -19,7 +19,12 @@
 //! choices are where Joel's press steers it (1HE06W, 2026-11-25).
 //! `mycelium:cell/<ADDRESS>/go` goes to that session instead, its window
 //! raised or one opened on it, as `qs ipc call launcher goTo` does, which a
-//! notice from a session offers as its Go To. A cell may say where it runs
+//! notice from a session offers as its Go To.
+//! `mycelium:cell/<ADDRESS>/carry` opens Agents on that session's row with
+//! its Carry Home selected, as `qs ipc call launcher carryTo` does, which
+//! the realm's map offers as Carry It Home on a cell a room holds: the
+//! page can't carry anything, so the row's own act, under his Return, is
+//! where the quest comes home. A cell may say where it runs
 //! and what in it is meant, `mycelium:cell/<ADDRESS>@<machine>#<anchor>`, as
 //! a notice's whole cell link does: the machine is checked and the anchor let
 //! go, since the address alone names the session across the realm.
@@ -32,8 +37,8 @@
 //! refused where it isn't one. Nothing starts until Joel's own Return there.
 //!
 //! Any page can write such a link, so it's trusted with a name and one word
-//! more. Only the step after a cell's address is read, and only `go` means
-//! anything: any other step, a query or a fragment is let go, and a name of
+//! more. Only the step after a cell's address is read, and only `go` and
+//! `carry` mean anything: any other step, a query or a fragment is let go, and a name of
 //! any letter an address or a network's name never holds is refused, so
 //! nothing else reaches the launcher. The launcher in turn reads only the
 //! name's first word and never types or sends anything for Joel. Going to a
@@ -86,8 +91,8 @@ const QS: &str = match option_env!("MYCELIUM_LINK_QS") {
     None => "qs",
 };
 
-/// What a link names: a cell to talk to or to go to, by its session's
-/// address, or a network or a machine, by its name, each as the mesh says
+/// What a link names: a cell to talk to, to go to or to carry home, by its
+/// session's address, or a network or a machine, by its name, each as the mesh says
 /// it.
 /// Or new work to start: the words a page offers, the cell it came from
 /// where it names one by its address, and the machine it's to start on
@@ -97,6 +102,7 @@ const QS: &str = match option_env!("MYCELIUM_LINK_QS") {
 enum Link {
     Cell(String),
     GoTo(String),
+    Carry(String),
     Network(String),
     Machine(String),
     Sprout {
@@ -119,6 +125,7 @@ impl Link {
         match self {
             Self::Cell(address) => call("talkTo", address),
             Self::GoTo(address) => call("goTo", address),
+            Self::Carry(address) => call("carryTo", address),
             Self::Network(name) => call("network", name),
             Self::Machine(name) => call("machine", name),
             Self::Sprout { words, from, on } => {
@@ -252,10 +259,10 @@ fn read(link: &str) -> Result<Link, Failure> {
             let address = address_of(name).ok_or_else(|| {
                 wrong("its cell isn't an address in capitals, and a machine after @ if any")
             })?;
-            Ok(if steps.next() == Some("go") {
-                Link::GoTo(address.to_owned())
-            } else {
-                Link::Cell(address.to_owned())
+            Ok(match steps.next() {
+                Some("go") => Link::GoTo(address.to_owned()),
+                Some("carry") => Link::Carry(address.to_owned()),
+                _ => Link::Cell(address.to_owned()),
             })
         }
         "network" if named(name) => Ok(Link::Network(name.to_owned())),
@@ -415,6 +422,10 @@ fn help() -> Help {
         "goes to DAHTNJ's window, opening one where it has none",
     )
     .example(
+        "mycelium-link mycelium:cell/DAHTNJ/carry",
+        "opens Agents on DAHTNJ's row, its Carry Home selected for his Return",
+    )
+    .example(
         "mycelium-link mycelium:network/repo.core-nix",
         "opens Agents' Networks on core.nix's network",
     )
@@ -440,7 +451,7 @@ fn help() -> Help {
     )
     .argument(
         "<link>",
-        "mycelium:cell/<ADDRESS>[@machine][/go][#anchor], mycelium:network/<name>, \
+        "mycelium:cell/<ADDRESS>[@machine][/go|/carry][#anchor], mycelium:network/<name>, \
          mycelium:machine/<name>, mycelium:repository/<key>, mycelium:look/<id> or \
          mycelium:sprout?words=<words>[&from=<ADDRESS>][&on=<machine>|cloud]",
     )
@@ -593,7 +604,11 @@ mod tests {
             );
         }
         for link in ["mycelium:cell/DAHTNJ/CARRY", "mycelium:cell/DAHTNJ/carried"] {
-            assert_eq!(named_by(link), Ok(cell("DAHTNJ")), "{link} asked for a carry");
+            assert_eq!(
+                named_by(link),
+                Ok(cell("DAHTNJ")),
+                "{link} asked for a carry"
+            );
         }
         assert_eq!(
             named_by("mycelium:machine/osprey/carry"),
