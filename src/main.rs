@@ -12529,6 +12529,32 @@ mod tests {
         );
     }
 
+    // A council on #2155: the flag's help gave a cell lent from a basin
+    // as a machine no person works on, which read as if such a cell's
+    // node is started so. PROTOCOL.md says none is yet, a room's among
+    // them, so the help names no machine as one.
+    #[test]
+    fn a_node_s_help_names_no_machine_as_one_started_unattended() {
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node
+            .get_arguments()
+            .find(|flag| flag.get_id() == "unattended");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            help.contains("No person works on this machine"),
+            "the flag's help says what it tells the node: {help:?}"
+        );
+        for unsaid in ["basin", "a cell lent", "a room"] {
+            assert!(
+                !help.contains(unsaid),
+                "the flag's help gives no {unsaid} as a machine run so: {help:?}"
+            );
+        }
+    }
+
     // A stop whose own error was a broken pipe, as a node hanging up
     // part-way through an ask gives, was taken for the reader of the
     // lines having left where it had: the run ended well and silent.
