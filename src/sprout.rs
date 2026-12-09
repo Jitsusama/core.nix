@@ -1973,6 +1973,27 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn words_holding_one_link_asked_from_a_repository_begin_in_it() {
+        let disk = Held::of(
+            &[
+                "/home/kestrel/src/example.org/owner/skiff",
+                "/home/kestrel/src/tern",
+            ],
+            &["/home/kestrel/src/tern"],
+        );
+        let one = words("review https://example.org/owner/skiff/pull/7");
+        assert_eq!(
+            folder(
+                asked(None, Path::new("/home/kestrel/src/tern")),
+                &one,
+                &disk
+            ),
+            Ok(PathBuf::from("/home/kestrel/src/tern")),
+            "a seat in a repository keeps working where it sits"
+        );
+    }
+
+    #[test]
     fn words_holding_one_link_stay_words_in_the_seed_and_its_hash() {
         let said = "startup a cell to holistically review https://example.org/owner/skiff/pull/7";
         let asked: Vec<String> = said.split(' ').map(str::to_owned).collect();
