@@ -9859,7 +9859,30 @@ this machine, where its presence says the words that view it
 (`hosted.view`), its `attach` is those words in their place, the
 session's own text and no word of the node's, which a launcher
 opens a window with and `mycelium attach` never runs (A Held
-Session). The node's words
+Session). One on another machine is given no `attach` where its
+host is none of this node's realm's, `REALM-attended` and
+`REALM-background`, or its conversation is no plain word, 1 to 128
+ASCII letters, digits, `-`, `_` and `.` led by a letter or a
+digit: both are that machine's words and two of the command run
+here, ahead of its `--`, so one that could read as an option of
+`attach` is given no command, as a hold that is no id is given
+none. The node's log says which session, in one whole line, the
+word plain and cut: `ADDRESS (session ID) on MACHINE is said to be
+in a pi host that isn't joined, "HOST" is no host of realm REALM,
+which are REALM-attended and REALM-background, so this node says
+no words that join it`, or `ADDRESS (session ID) on MACHINE is
+said to be in its pi host HOST as "WORD", which is no
+conversation's id, so this node says no words that join it`. Such
+lines are said once in each hour and under the bounds of the lines
+of holds, 8 of one machine's sessions and 64 whatever machines
+they name, in an hour and a count of their own. `mycelium attach`
+judges the same of a session on another machine before it reads
+its node's `attach`, so the words a node from before 9 December
+2026 says for any host and conversation aren't run, and it says
+what that machine said, quoted, and blames no link. A session on
+this machine is given its `attach` as it was: `mycelium attach`
+joins it by its host and conversation, the host held to the
+realm's, and never by those words. The node's words
 join it through its host's socket in the login's runtime folder,
 `pi-host/HOST.sock`, or the folder it moved from while only that has
 one (The Socket); closing that terminal only leaves, and a frame of
@@ -21591,7 +21614,8 @@ as `it didn't answer within 4s`; the cells are read as `mycelium
 cells` reads them. The words after `attach` are one name, joined by
 a space, so a title needs no quotes. A session on another machine is
 joined by becoming its `attach` words, which its node builds, so it
-is joined on whichever machine holds it. One on the node's own
+is joined on whichever machine holds it, once its hold, or its pi
+host and conversation, are judged here as below. One on the node's own
 machine is joined by this command itself and its `attach` is never
 read: a session in a pi host there is given the words its presence
 says view it, which are that session's own text. So one held there
@@ -21633,6 +21657,13 @@ as an id, which is 1 to 64 ASCII letters and digits and never
 `self`, as `tern says ODD001 is held as "--host=x", which is no
 hold's id`, which a node gives no words whatever link reaches that
 machine, and which is joined by none a node says for it; that its
+machine says it is in a pi host that is none of this realm's, as
+`tern says ODD004 is in a pi host that isn't joined:
+"--through-here" is no host of realm work, which are work-attended
+and work-background`, or as a conversation that is no plain word,
+as `tern says ODD005 is in its pi host work-attended as "--help",
+which is no conversation's id`, which a node gives no words either
+and which is joined by none a node says for it; that its
 host says no conversation to join it by, or is no
 host of this realm; that its node didn't say its sessions or its
 machine; that it went as it was read; or that the words that join

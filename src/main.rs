@@ -8780,7 +8780,9 @@ fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Res
     join(
         realm,
         held,
-        cell_found(socket, realm, (asked, &unheld), joined)?,
+        cell_found(socket, realm, (asked, &unheld), |cell, id, stands| {
+            joined(realm, cell, id, stands)
+        })?,
     )
 }
 
@@ -8827,7 +8829,7 @@ fn attach_next(socket: &Path, realm: &str, held: &Path) -> io::Result<ExitCode> 
         (since.is_none(), since, cell.name.clone())
     });
     for cell in waiting {
-        match session_of(cell).and_then(|id| joined(cell, id, &stands)) {
+        match session_of(cell).and_then(|id| joined(realm, cell, id, &stands)) {
             Ok(joined) => return join(realm, held, joined),
             Err(why) => tell!(
                 "mycelium: {} needs you and isn't joined from here: {why}",
@@ -9240,10 +9242,15 @@ fn ended_plainly(room: &str, ended: u8) {
     }
 }
 
-/// The session `cell` is, by its `id`, as its node `stands`, and what
-/// joins it ([`joined_by`]); or that it went as it was read, or why
-/// nothing joins it.
-fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Result<Joined> {
+/// The session `cell` is, by its `id`, as its node of `realm`
+/// `stands`, and what joins it ([`joined_by`]); or that it went as
+/// it was read, or why nothing joins it.
+fn joined(
+    realm: &str,
+    cell: &mycelium::networks::Cell,
+    id: &str,
+    stands: &Stands,
+) -> io::Result<Joined> {
     let name = &cell.name;
     let Some(session) = stands.sessions.iter().find(|each| each.id == id).cloned() else {
         return Err(not_found(format!(
@@ -9264,12 +9271,12 @@ fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Res
     Ok(Joined {
         name: name.clone(),
         said,
-        by: joined_by(&stands.here, name, session)?,
+        by: joined_by((realm, &stands.here), name, session)?,
     })
 }
 
 /// What joins `session`, the cell `name`, from a terminal on `here`,
-/// its node's own machine; or why nothing does. The words its node
+/// its node's own machine, of `realm`; or why nothing does. The words its node
 /// says in `attach` are read only for a session on another machine,
 /// where the node builds every one of them. For one on `here` they are
 /// never read, whatever they say: a session in a pi host there is given
@@ -9288,7 +9295,22 @@ fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Res
 /// any hold, the hold one word of them. So it is said as what that
 /// machine says, quoted, and no link is blamed for it, as one was
 /// until 9 December 2026.
-fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::Result<By> {
+///
+/// The same holds of one on another machine said to be in a pi host
+/// that is none of `realm`'s ([`hosted_attach::host_of`]) or as a
+/// conversation that is no plain word
+/// ([`hosted_attach::shaped_as_a_conversation`]): both are words of
+/// the command its node's words run here, a node says none for one
+/// since 9 December 2026, and one from before says them for any. So
+/// it is judged here ahead of those words and said as what that
+/// machine says, quoted, where until then the words ran. What it
+/// gives: a word another machine chose is never run here as an
+/// option of `attach`, whichever build its node is.
+fn joined_by(
+    (realm, here): (&str, &str),
+    name: &str,
+    session: mycelium::record::Session,
+) -> io::Result<By> {
     let machine = &session.machine;
     let local = machine == here;
     let why = match (
@@ -9313,10 +9335,23 @@ fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::
         (None, Some(_), None, _) => {
             format!("{name} is in a pi host on {machine} that says no conversation to join it by")
         }
-        (_, _, _, Some(words)) => return Ok(By::Words(words)),
-        (None, Some(_), Some(_), None) => {
-            format!("{name} is in a pi host on {machine}, which no link of this node's reaches now")
+        (None, Some(host), Some(conversation), words) => {
+            match (hosted_attach::host_of(realm, &host), words) {
+                (Err(why), _) => {
+                    format!("{machine} says {name} is in a pi host that isn't joined: {why}")
+                }
+                (Ok(()), _) if !hosted_attach::shaped_as_a_conversation(&conversation) => format!(
+                    "{machine} says {name} is in its pi host {host} as {conversation:?}, which \
+                     is no conversation's id"
+                ),
+                (Ok(()), Some(words)) => return Ok(By::Words(words)),
+                (Ok(()), None) => format!(
+                    "{name} is in a pi host on {machine}, which no link of this node's reaches \
+                     now"
+                ),
+            }
         }
+        (Some(_), _, _, Some(words)) => return Ok(By::Words(words)),
         (Some(_), _, _, None) => {
             format!("{name} is held on {machine}, which no link of this node's reaches now")
         }
