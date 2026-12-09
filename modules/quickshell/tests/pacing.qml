@@ -601,6 +601,41 @@ QtObject {
                 + "filling 9, 7 unnamed | opening usable 120 ms from the ask, its longest"
                 + " stall 176 ms, 264 ms in: the drawer 160; usable only after a stall of 64"
                 + " ms begun 56 ms in");
+        // What ran in that stall is worked out only where the line says it
+        // apart, and from what the launcher noted in it, the daemon lines
+        // it heard among them: the fill isn't in the waking's stall.
+        const apart = felt => JSON.stringify(Felt.heldApart(felt, 60));
+        check(failures, "the stall to say apart is none where the head names it, none where"
+            + " no tick came late and none for an opening not told usable",
+            [usable, calmAll, tick(Felt.begun(100), [116, 216, 232, 272]), heldLast,
+                stalledLater].map(apart).join(" "),
+            `null null null ${JSON.stringify({ stall: 40, stallAt: 232 })} `
+                + JSON.stringify({ stall: 64, stallAt: 116 }));
+        const waited = Felt.heldApart(heldLast, 60);
+        check(failures, "what ran in it is read from that stall alone, a node's line too",
+            Pacing.stallSpent([{ name: "filling", from: 116, to: 206 },
+                { name: "hearing a line from mycelium/work for sessions", from: 236, to: 262 }],
+            waited.stallAt, waited.stallAt + waited.stall),
+            "hearing a line from mycelium/work for sessions 26, 14 unnamed");
+        // A fill holds the thread from 116 to 316; his key is heard at
+        // 335 and its search holds it from the tick at 332 to 400, then
+        // it's calm. The stall it waited out is his key's from 335 on,
+        // which the line says; a key heard once that stall has ended
+        // leaves it the opening's own.
+        const filled = tick(Felt.begun(100), [116, 316, 332]);
+        const calmed = [416, 432, 448, 464, 480, 496, 512];
+        const typedInto = calmed.reduce((felt, at) => his(felt, at), his(filled, 400, 335));
+        const typedAfter = calmed.slice(1).reduce((felt, at) => his(felt, at),
+            his(tick(filled, [400]), 416, 405));
+        check(failures, "a stall it waited out that his key came before the end of says when"
+            + " he acted, and one already over doesn't",
+            [said(typedInto, { ranInto: "filling 190", heldBy: "searching 60" }),
+                said(typedAfter, { ranInto: "filling 190", heldBy: "on waking 20" })].join(" | "),
+            "opening usable 340 ms from the ask, its longest stall 200 ms, 56 ms in: "
+                + "filling 190; usable only after a stall of 68 ms begun 272 ms in, he having"
+                + " acted 275 ms in: searching 60 | opening usable 340 ms from the ask, its"
+                + " longest stall 200 ms, 56 ms in: filling 190; usable only after a stall of"
+                + " 68 ms begun 272 ms in: on waking 20");
         check(failures, "one shut first says what was its own and when he picked",
             said(his(picked, 300), { now: 300, up: false, ranInto: "the drawer 160",
                 tail: "; its thread ran 150 ms of the stall" }),
@@ -743,7 +778,8 @@ QtObject {
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
                 + " feltWatch = Felt.begun(KeyTimes.now(),",
             "function feltSaid(again, now) { feltTicking.stop();",
-            "const held = feltWatch.held; const heldBy = held === null ? \"\""
+            "const spans = feltSpans.concat(Hearing.listen(false));",
+            "const held = Felt.heldApart(feltWatch, feltFrom); const heldBy = held === null ? \"\""
                 + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"

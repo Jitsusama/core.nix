@@ -690,6 +690,8 @@ impl<Out: Write> Window<Out> {
                 joined.seeks_as(&self.joined);
                 self.joined = joined;
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
+                // Another cell is where his eyes are about to type.
+                self.names_the_cell(Instant::now());
                 self.sees();
                 self.went = None;
                 self.last = None;

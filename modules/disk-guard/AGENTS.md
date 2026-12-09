@@ -427,7 +427,19 @@ or launchd, and [`home.nix`][2] the account's.
 - **Removal.** Everything is reached through directories opened beneath the
   source's root, never through a symlink, another filesystem or `..`. A
   target is renamed into a trash beside it, judged again, then emptied; a
-  disk too full to rename deletes in place. Each step is in the journal,
+  disk too full to rename deletes in place. Emptying goes through no
+  mount either, by `openat2`'s word on Linux: a folder of this filesystem
+  bound into what's emptied has its device, and was emptied through, as a
+  home bound into a root that a command run as root left in scratch would
+  have been. A trash holding what the account may not remove, root's
+  files in a folder of root's, as such a command leaves in a build or a
+  quest's scratch, is handed to the system daemon, which empties as root
+  every trash left in a folder its asker owns, reached by a path with no
+  link on it, one folder at a time: what lies in a folder is its owner's
+  to move or rename already, so root removes nothing its asker couldn't
+  have put out of reach. On 9 December two finished quests' scratch had
+  been kept so for 304 passes. With no system daemon answering, or on a
+  Mac, it's kept and says why. Each step is in the journal,
   stamped when it was done rather than when its pass began, since a pass
   can run for hours, and a guard starting after a crash empties what was
   begun. A path that isn't UTF-8, as a folder unpacked from an old
@@ -492,8 +504,8 @@ or launchd, and [`home.nix`][2] the account's.
   a path (`raw`), a daemon from before refuses the word and is asked
   again without it and never with such a root, the pass's line saying
   the daemon is older, and an asker that didn't say it is refused an
-  answer holding one. The heartbeat, a footprint and a collect send
-  one as it is: misread, it names a disk the daemon collects nothing
+  answer holding one. The heartbeat, a footprint, a collect and a
+  trash handed over send one as it is: misread, it names a disk the daemon collects nothing
   on and a folder holding nothing. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies

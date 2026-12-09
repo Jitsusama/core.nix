@@ -2,10 +2,12 @@
 //! the system daemon answering over its socket for the processes a user
 //! daemon can't read, and hearing user daemons that drive its passes.
 
+#[cfg(target_os = "linux")]
+use crate::anchor::{Detached, Dir};
 use crate::daemon::{Guard, Hearing, Senses};
 use crate::moments::Power;
 use crate::notices::Change;
-use crate::socket::{self, Reply, Request, Server};
+use crate::socket::{self, Reply, Request, Responder, Server};
 use crate::vouch;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
@@ -97,32 +99,21 @@ pub fn answering(
                             Reply::Collects(held)
                         }
                         Request::Footprint { paths } => {
-                            // A walk can take seconds, so it doesn't hold up
-                            // what others ask meanwhile, and one walks at a
-                            // time, so asking often can't pile them up.
-                            if WALKING.swap(true, Ordering::AcqRel) {
-                                Reply::Error(socket::WALKING.to_owned())
-                            } else {
-                                let walking = std::thread::Builder::new()
-                                    .name("footprint".to_owned())
-                                    .spawn(move || {
-                                        // At idle priority, as the account's
-                                        // sizing is, so a walk never slows
-                                        // what the person or a build does. A
-                                        // Mac's only way lowers the whole
-                                        // daemon, so there it runs as it is.
-                                        #[cfg(target_os = "linux")]
-                                        crate::commands::idle();
-                                        let found = footprints(&paths, uid);
-                                        WALKING.store(false, Ordering::Release);
-                                        responder.send(&Reply::Footprints(found));
-                                    });
-                                if let Err(error) = walking {
-                                    WALKING.store(false, Ordering::Release);
-                                    say!("disk-guard: footprint: {error}");
-                                }
-                                return;
-                            }
+                            let walk = move || Reply::Footprints(footprints(&paths, uid));
+                            return apart(&WALKING, socket::WALKING, "footprint", responder, walk);
+                        }
+                        Request::Leftovers { path } => {
+                            let empty = move || match leftovers(&path, uid) {
+                                Ok(()) => Reply::Emptied,
+                                Err(error) => Reply::Error(error.to_string()),
+                            };
+                            return apart(
+                                &EMPTYING,
+                                socket::EMPTYING,
+                                "leftovers",
+                                responder,
+                                empty,
+                            );
                         }
                         Request::Collect { path, band } => {
                             if store.is_none() || device(&path) != store {
@@ -156,6 +147,65 @@ pub fn answering(
 
 /// Whether a footprint is being walked.
 static WALKING: AtomicBool = AtomicBool::new(false);
+
+/// Whether an account's leftovers are being emptied.
+static EMPTYING: AtomicBool = AtomicBool::new(false);
+
+/// Answers an ask from a thread of its own, since a walk can take seconds
+/// and mustn't hold up what others ask meanwhile, and one of its kind at a
+/// time, so asking often can't pile them up: one asked while `busy` hears
+/// `refusal`. It works at idle priority, as the account's sizing does, so
+/// it never slows what the person or a build does. A Mac's only way lowers
+/// the whole daemon, so there it runs as it is.
+fn apart(
+    busy: &'static AtomicBool,
+    refusal: &str,
+    name: &str,
+    responder: Responder,
+    work: impl FnOnce() -> Reply + Send + 'static,
+) {
+    if busy.swap(true, Ordering::AcqRel) {
+        return responder.send(&Reply::Error(refusal.to_owned()));
+    }
+    let working = std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(move || {
+            #[cfg(target_os = "linux")]
+            crate::commands::idle();
+            let reply = work();
+            busy.store(false, Ordering::Release);
+            responder.send(&reply);
+        });
+    if let Err(error) = working {
+        busy.store(false, Ordering::Release);
+        say!("disk-guard: {name}: {error}");
+    }
+}
+
+/// Empties, as root, every trash a pass of the account `uid` left in
+/// `folder` for what it holds that only root may remove. The folder has
+/// to be the account's own, by a path with no link on it: what lies in a
+/// folder is its owner's to move or rename already, so root removes
+/// nothing its asker couldn't have put out of reach. Emptying follows no
+/// link and leaves the filesystem neither by a mount nor into a subvolume.
+#[cfg(target_os = "linux")]
+pub fn leftovers(folder: &Path, uid: u32) -> io::Result<()> {
+    let dir = Dir::open_unlinked(folder)?;
+    if dir.owner()? != uid {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "not the asker's own folder",
+        ));
+    }
+    dir.leftovers()?.into_iter().try_for_each(Detached::empty)
+}
+
+/// A Mac's open can't refuse a link on the way to a folder, so there
+/// nothing is emptied on an account's word.
+#[cfg(not(target_os = "linux"))]
+pub fn leftovers(_folder: &Path, _uid: u32) -> io::Result<()> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
 
 /// What the files under each of `paths` take on the disk, for the account
 /// `uid`: each path is resolved first, so a link the account made can't
