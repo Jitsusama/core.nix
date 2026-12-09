@@ -10,9 +10,17 @@
 //! round.
 //!
 //! The file holds what the shell is told of each, its words among them,
-//! so it's made for Joel alone to read (0600, in a folder 0700). With no
-//! file named, or one that can't be read or written, nothing is kept and
-//! the daemon holds what it did before: what's done since it started.
+//! so the service names one in the runtime folder, beside the socket
+//! that said them already: a fenced session is given a runtime folder
+//! of its own and so reads neither, where the state home is open to it;
+//! it's never on a disk, and goes when he logs out, so a reboot still
+//! empties the day's. It's made for its owner alone (0600, in a folder
+//! 0700). What's read back is held to what the daemon would have said:
+//! its words cut as they were, its day counted from no later than now,
+//! and no link, which Return on its row opens, so that is made again
+//! from where Slack says its workspace is. With no file named, or
+//! one that can't be read or written, nothing is kept and the daemon
+//! holds what it did before: what's done since it started.
 
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -21,7 +29,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::messages::{Done, GONE_FROM_SLACK, KEPT, READ_IN_SLACK, Raised, iso};
-use crate::search;
+use crate::{FIRST_WORDS, LONGEST, cut, search};
 
 /// One done message as the file keeps it: what the shell is told of it,
 /// with how it was done and when, in milliseconds since the epoch.
@@ -34,7 +42,6 @@ struct Kept {
     first: String,
     text: String,
     at: u64,
-    link: String,
     team: String,
     how: String,
     done: u64,
@@ -51,7 +58,6 @@ impl Kept {
             first: one.first.clone(),
             text: one.text.clone(),
             at: one.at,
-            link: one.link.clone(),
             team: one.team.clone(),
             how: done.how.to_owned(),
             done: done.millis,
@@ -61,11 +67,16 @@ impl Kept {
     /// The message as it was held, or none where the file says a way of
     /// being done that nothing here says. Who said it is taken as named,
     /// and what its markup linked to is left out: both are asked only of
-    /// one still waiting.
-    fn raised(self) -> Option<Raised> {
+    /// one still waiting. Its link is left empty, to be made again once
+    /// Slack says where its workspace is (`Messages::finish`), its row
+    /// opening its conversation until then; and one said done after
+    /// `now`, as by a clock since set back, is done as of `now`, so it
+    /// still goes a day on.
+    fn raised(self, now: u64) -> Option<Raised> {
         let how = [READ_IN_SLACK, GONE_FROM_SLACK]
             .into_iter()
             .find(|how| *how == self.how)?;
+        let done = self.done.min(now);
         Some(Raised {
             key: search::key(&self.channel, &self.ts),
             channel: self.channel,
@@ -75,16 +86,16 @@ impl Kept {
             user: String::new(),
             named: true,
             mine: false,
-            first: self.first,
-            text: self.text,
+            first: cut(&self.first, FIRST_WORDS),
+            text: cut(&self.text, LONGEST),
             at: self.at,
-            link: self.link,
+            link: String::new(),
             links: Vec::new(),
             team: self.team,
             done: Some(Done {
                 how,
-                at: iso(self.done),
-                millis: self.done,
+                at: iso(done),
+                millis: done,
             }),
         })
     }
@@ -109,7 +120,8 @@ impl DoneFile {
     /// Each message the file says was done no more than a day before
     /// `now`; none from no file, or one that doesn't read as it's written,
     /// which is said, as a file not yet there isn't: that's a first run.
-    pub fn read(&mut self, now: u64) -> Vec<Raised> {
+    #[must_use]
+    pub fn read(&self, now: u64) -> Vec<Raised> {
         let Some(path) = self.path.as_deref() else {
             return Vec::new();
         };
@@ -131,7 +143,7 @@ impl DoneFile {
         };
         kept.into_iter()
             .filter(|one| now.saturating_sub(one.done) <= KEPT)
-            .filter_map(Kept::raised)
+            .filter_map(|one| one.raised(now))
             .collect()
     }
 
@@ -194,7 +206,7 @@ mod tests {
             first: "hi".to_owned(),
             text: "hi\nthere".to_owned(),
             at: crate::millis(ts).unwrap(),
-            link: "https://ada.slack.com/archives/D1/p1".to_owned(),
+            link: String::new(),
             links: vec!["https://example.com".to_owned()],
             team: "T1".to_owned(),
             done: Some(Done {
@@ -242,6 +254,34 @@ mod tests {
     }
 
     #[test]
+    fn what_is_read_back_is_held_to_what_the_daemon_would_say() {
+        let folder = folder("held-to");
+        let path = folder.join("done.json");
+        let now = 1_730_400_000_000;
+        let mut one = done("1730300001.000100", READ_IN_SLACK, now + 5_000);
+        one.link = "https://elsewhere.example/archives/D1/p1730300001000100".to_owned();
+        one.text = "word ".repeat(200);
+        one.first = "word ".repeat(200);
+        DoneFile::at(Some(path.clone())).keep(std::slice::from_ref(&one));
+        let read = DoneFile::at(Some(path)).read(now);
+        // No link is read back, its words are no longer than the daemon
+        // cuts them, and a stamp ahead of the clock counts from now.
+        let lengths = |one: &Raised| (one.first.chars().count(), one.text.chars().count());
+        assert_eq!(
+            read.iter()
+                .map(|one| (one.link.as_str(), one.done.as_ref().map(|done| done.millis)))
+                .collect::<Vec<_>>(),
+            [("", Some(now))]
+        );
+        assert!(
+            lengths(&read[0]).0 <= FIRST_WORDS && lengths(&read[0]).1 <= LONGEST,
+            "{:?}",
+            lengths(&read[0])
+        );
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
     fn a_file_is_written_only_as_what_is_done_changes() {
         let folder = folder("changes");
         let path = folder.join("done.json");
@@ -273,7 +313,15 @@ mod tests {
         file.keep(std::slice::from_ref(&one));
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::write(&path, text.replace(READ_IN_SLACK, "readSomewhere")).unwrap();
-        assert_eq!(DoneFile::at(Some(path)).read(1_730_400_000_000), none);
+        assert_eq!(
+            DoneFile::at(Some(path.clone())).read(1_730_400_000_000),
+            none
+        );
+        // A file that can't be written, its folder being a file, keeps
+        // nothing and stops nothing.
+        let mut under = DoneFile::at(Some(path.join("done.json")));
+        under.keep(std::slice::from_ref(&one));
+        assert_eq!(under.read(1_730_400_000_000), none);
         let _ = std::fs::remove_dir_all(folder);
     }
 }

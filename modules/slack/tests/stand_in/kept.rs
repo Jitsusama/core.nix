@@ -37,8 +37,6 @@ fn read_once(line: &str) -> String {
         r#"{"ok": true, "channel": {"id": "D1", "is_im": true, "user": "U7"}}"#
     } else if line.contains("users.info?user=U7") {
         r#"{"ok": true, "user": {"id": "U7", "profile": {"real_name": "Ada Lovelace"}}}"#
-    } else if line.contains("auth.test") {
-        r#"{"ok": true, "url": "https://ada.slack.com/"}"#
     } else {
         r#"{"ok": false, "error": "unknown_method"}"#
     };
@@ -51,7 +49,9 @@ fn a_message_read_in_slack_is_still_said_done_by_the_daemon_started_after_it() {
     let path = credentials("unreads-kept");
     let run = path.with_extension("kept");
     let folder = path.with_extension("done");
-    let done = folder.join("state").join("done.json");
+    // Afresh, so a file an earlier run left stands in for none of this.
+    let _ = std::fs::remove_dir_all(&folder);
+    let done = folder.join("kept").join("done.json");
     let started = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_slack-unreads"));
         command.env("SLACK_DONE", &done);

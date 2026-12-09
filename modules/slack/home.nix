@@ -44,8 +44,11 @@ let
   # (WaitingOnYou.qml), named so no quest's address is it.
   waiting = "${config.xdg.stateHome}/mission/waiting/slack.json";
   # Where slack-unreads keeps the messages done with, so a restart, as a
-  # switch brings, loses none of the day's from History (src/done.rs).
-  done = "${config.xdg.stateHome}/slack-unreads/done.json";
+  # switch brings, loses none of the day's from History (src/done.rs):
+  # the runtime folder, as its socket is, which a fenced session is given
+  # one of its own in place of and which is never on a disk. No
+  # RuntimeDirectory of the unit's, which systemd would take as it stops.
+  done = "%t/slack-unreads/done.json";
   # The launcher's vocabulary, which the rows slack-unreads serves are
   # said in (src/rows.rs), and slack-people's facts of someone
   # (src/person.rs).

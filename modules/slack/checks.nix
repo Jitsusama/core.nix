@@ -74,16 +74,16 @@ onLinux {
   # Its socket is systemd's, so it stays when the daemon stops, and both
   # start at login without the file pi kept its sign-in in before the
   # keyring, which the daemon reads through a reader of pi's own item.
-  # It is told where to keep the messages done with, in the state home,
-  # so a switch restarting it loses none of them, and that file stays
-  # when it stops.
+  # It is told where to keep the messages done with, in the runtime
+  # folder beside its socket, so a switch restarting it loses none of
+  # them: nothing takes that file as it stops, nor systemd its folder.
   slack-unreads-go-with-the-service =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.slack ]; } ]);
       unit = home.systemd.user.services.slack-unreads;
       socket = home.systemd.user.sockets.slack-unreads;
       waiting = "${home.xdg.stateHome}/mission/waiting/slack.json";
-      done = "${home.xdg.stateHome}/slack-unreads/done.json";
+      done = "%t/slack-unreads/done.json";
     in
     holds "slack-unreads-go-with-the-service"
       "slack-unreads lacks its start, keyring, restart, watchdog, cleanup, socket, words or file."
@@ -104,7 +104,8 @@ onLinux {
         && lib.any (lib.hasPrefix "LAUNCHER_WORDS=/nix/store/") (lib.toList unit.Service.Environment)
         && lib.any (lib.hasSuffix "-slack-sign-in") (lib.toList unit.Service.Environment)
         && lib.elem "SLACK_DONE=${done}" (lib.toList unit.Service.Environment)
-        && !(lib.hasInfix done unit.Service.ExecStopPost)
+        && !(lib.hasInfix "slack-unreads/done" unit.Service.ExecStopPost)
+        && !(unit.Service ? RuntimeDirectory)
       );
   # The daemon reads Slack for cells only where the machine says both a
   # realm and the workspace's word: it is then told its mycelium, the
