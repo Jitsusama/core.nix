@@ -5709,6 +5709,9 @@ struct Shared<S> {
     /// Which session each hold here is for, where sessions run as
     /// another account than this node ([`ended::seats`]).
     seats: Arc<ended::seats::Seats>,
+    /// When this node last saw each session running in a hold here,
+    /// where sessions have no seats ([`ended::Ran`]).
+    ran: Arc<ended::Ran>,
     /// The harness's job notes the log was told are unread, so it says
     /// each as it is first found so ([`Shared::waiting_here`]).
     notes_unread: Arc<idle::Unreads>,
@@ -8557,6 +8560,7 @@ impl<S: Store> Shared<S> {
             lost: Arc::new(lost_told),
             ends,
             seats,
+            ran: Arc::default(),
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -9451,7 +9455,7 @@ impl<S: Store> Shared<S> {
                 let one = ended::every::Gone {
                     session: session.clone(),
                     at: at.clone(),
-                    spoke: self.seats.spoke_of(session),
+                    spoke: self.spoke_of(session),
                     why: ended::every::ENDED,
                 };
                 leaving(&one).went(&one)
@@ -9508,7 +9512,10 @@ impl<S: Store> Shared<S> {
     /// nor is among them. A room's node lets a seat's presence go as
     /// its hold ends, so what its holder kept of the end names the
     /// session there, and no word of that session later than it
-    /// last spoke in its seat: a hold may outlive its seat.
+    /// last spoke in its seat: a hold may outlive its seat. Where
+    /// sessions have no seats, none later than this node last saw it
+    /// running in a hold ([`ended::Ran`]): one carried away is gone
+    /// from its hold before that hold ends.
     fn ran_gone(
         &self,
         ran: BTreeMap<String, String>,
@@ -9518,7 +9525,7 @@ impl<S: Store> Shared<S> {
         for (session, at) in ran {
             if !stand.contains(&session) && !gone.iter().any(|one| one.session == session) {
                 gone.push(ended::every::Gone {
-                    spoke: self.seats.spoke_of(&session),
+                    spoke: self.spoke_of(&session),
                     session,
                     at,
                     why: ended::every::ENDED,
@@ -9561,6 +9568,49 @@ impl<S: Store> Shared<S> {
         Self::seat_of(one).is_some_and(|hold| self.seats.sits(&one.id, hold))
     }
 
+    /// The latest a session a hold's end names could have spoken
+    /// there: its seat's last word, or, where sessions have no
+    /// seats, when this node last saw it running in a hold
+    /// ([`ended::Ran`]).
+    fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
+        (self.seats.spoke_of(session)).or_else(|| self.ran.spoke(session))
+    }
+
+    /// The sessions of `sessions` running in a hold here, as the
+    /// telling of lost sessions counts them, where sessions have no
+    /// seats: those whose time of being seen so is kept
+    /// ([`ended::Ran`]). None where they have seats.
+    fn runs_held<'a>(&'a self, sessions: &'a [Session]) -> impl Iterator<Item = &'a str> + Clone {
+        let unseated = self.launches_as.is_none();
+        (sessions.iter())
+            .filter(move |one| unseated && one.machine == self.machine && one.held.is_some())
+            .filter(|one| matches!(one.state, SessionState::Busy | SessionState::Idle))
+            .map(|one| one.id.as_str())
+    }
+
+    /// Which session each hold here last ran, as the telling of lost
+    /// sessions takes it in ([`ended::lost::Telling::seen_in`]), and,
+    /// where sessions have no seats, the time of this look for each
+    /// it sees running in a hold ([`ended::Ran`]). The telling's is
+    /// taken in here and nowhere else, and the time with it, so the
+    /// two move together; a look that can't get this far, as one
+    /// that can't read the carries, takes in the time alone
+    /// ([`Self::tell_lost`]), so no look that sees a session running
+    /// leaves its time behind.
+    fn seen_in(
+        &self,
+        sessions: &[Session],
+        over: &[hold::outcome::Outcome],
+        now: jiff::Timestamp,
+    ) -> HashMap<String, (String, String)> {
+        let seen = self.lost.seen_in(sessions, &self.machine, over);
+        if self.launches_as.is_none() {
+            let last = seen.values().map(|(session, _)| session.as_str()).collect();
+            self.ran.look(self.runs_held(sessions), &last, now);
+        }
+        seen
+    }
+
     /// The sessions the holds `over` ran, each with when the latest
     /// of them ended: where sessions have seats, each session whose
     /// seat the hold is, and else the one last seen running in it.
@@ -9569,6 +9619,7 @@ impl<S: Store> Shared<S> {
         sessions: &[Session],
         over: &[hold::outcome::Outcome],
         seated: bool,
+        now: jiff::Timestamp,
     ) -> BTreeMap<String, String> {
         let mut ran: BTreeMap<String, String> = BTreeMap::new();
         let mut note = |session: String, at: &String| {
@@ -9584,7 +9635,7 @@ impl<S: Store> Shared<S> {
                 }
             }
         } else {
-            let seen = self.lost.seen_in(sessions, &self.machine, over);
+            let seen = self.seen_in(sessions, over, now);
             for outcome in over {
                 if let Some((session, _)) = seen.get(&outcome.id) {
                     note(session.clone(), &outcome.at);
@@ -9674,7 +9725,7 @@ impl<S: Store> Shared<S> {
         let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
             self.seats.with_left(&one.session, seen(one, refused))
         };
-        let ran = self.ran_in(sessions, &over, has_seats);
+        let ran = self.ran_in(sessions, &over, has_seats, now);
         let leaving = |one: &every::Gone| left(one, self.ends.refused_of(&one.session));
         // One another machine says anything of went on.
         let away = every::away(sessions, &self.machine, now);
@@ -9843,6 +9894,10 @@ impl<S: Store> Shared<S> {
             .collect();
         let Ok(away) = self.carried_away() else {
             self.lost.known_gone(&gone);
+            // Which session a hold ran isn't taken in while the
+            // carries can't be read; who runs in one is seen all the
+            // same, and when is kept.
+            self.ran.saw(self.runs_held(sessions), now);
             return;
         };
         let coming_back = {
@@ -9864,7 +9919,7 @@ impl<S: Store> Shared<S> {
             }
         };
         let ended = hold::outcome::kept(&self.held);
-        let seen = self.lost.seen_in(sessions, &self.machine, &ended);
+        let seen = self.seen_in(sessions, &ended, now);
         let known = lost::Known {
             machine: &self.machine,
             booked: &booked,
