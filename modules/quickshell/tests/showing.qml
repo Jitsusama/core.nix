@@ -143,6 +143,19 @@ QtObject {
             Showing.adds({ title: "drafts", body: "Kept for later." }, folder),
             Showing.adds({ now: true }, folder)
         ], [true, true, true, true]);
+        // A row with no drawer of its own has one made of its name and whole words, which a
+        // row standing for it shows too, as a to-do's act for its quest: shown while the
+        // quest's words say more than the act's name and side, and not where it has none.
+        const questSaid = { key: "quest:QEST-E", name: "Quest E", reads: "What it is about." };
+        const questAct = { name: "Open Its Quest", side: "Quest E" };
+        expect("a drawer made of a row is its name, whole words and picture",
+            Showing.composed(questSaid),
+            { title: "Quest E", body: "What it is about.", picture: "", across: 0, down: 0 });
+        expect("a row standing for another shows the drawer made of that one while it says"
+            + " more than its own name and side",
+            [Showing.adds(Showing.composed(questSaid), questAct),
+                Showing.adds(Showing.composed({ name: "Quest E" }), questAct)],
+            [true, false]);
         // Its fold says what the row doesn't too, so a session whose glance has nothing yet
         // still opens on its quest and machine under z a; a fold of no value doesn't.
         expect("a fold the row doesn't say opens it", [

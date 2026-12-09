@@ -130,6 +130,9 @@ pub struct Ears {
     /// Why the mycelium named no sessions, when it couldn't be started to
     /// ask: its error, said at once rather than read as a node silent.
     pub unnamed: Option<String>,
+    /// The machine this runs on, as the node names it, which says which
+    /// windows are the person's own (`route::spare`); empty where unread.
+    pub here: String,
 }
 
 /// How far into a run its asks of git may go, half a minute after its
@@ -286,6 +289,12 @@ pub fn listen(
         hubless,
         mesh: state.join("pi/agentic-harness.pi"),
         unnamed,
+        // Unread, as on a machine with no /proc, it is empty and no window
+        // is taken as his own, so each pain goes as it did before.
+        here: fs::read_to_string("/proc/sys/kernel/hostname")
+            .unwrap_or_default()
+            .trim()
+            .to_owned(),
     };
     let hour = hear_putting(&ears, &cells, &mut |to, text| node.send(to, text))?;
     drop(lock);
@@ -560,7 +569,8 @@ pub fn hear_putting(
         .unwrap_or_default();
     let heard_at = ears.state.join("heard.jsonl");
     let mut kept = still_kept(&heard_at, ears, &routes);
-    let (cells, idless) = (route::cells(cells_printed), route::unnamed(cells_printed));
+    let (mut cells, idless) = (route::cells(cells_printed), route::unnamed(cells_printed));
+    route::spare(&mut cells, &ears.here);
     let let_out = mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
     let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
@@ -1091,10 +1101,12 @@ fn owners_for(
     // from what's kept (j176, F6).
     // Nor does a cell kept apart hold another's pain, which would then be
     // hidden from the keeper as its own (#6842's round, F83).
-    let mut holders: BTreeSet<String> = live
-        .iter()
-        .filter(|a| !routes.keeps_apart(a))
-        .cloned()
+    // Nor does the person's own window, where another's pain would start
+    // a turn at his prompt as surely as its own.
+    let mut holders: BTreeSet<String> = cells
+        .values()
+        .filter(|cell| cell.live && !cell.his_own && !routes.keeps_apart(&cell.address))
+        .map(|cell| cell.address.clone())
         .collect();
     let void_sessions = kept
         .iter()

@@ -13,7 +13,8 @@
 # finding to the cell that was working on it through the machine's
 # mycelium socket alone (src/hear.rs says how), though a send's words sit
 # in mycelium's command line while it runs. A pain no live cell of its own
-# takes, said to the void or in a session that has ended, goes with his
+# takes, said to the void, in a session that has ended or in a window he
+# opened himself on this machine, which is sent no question, goes with his
 # words to a live holder of its subject that the subject's hub names, and
 # only with no hub to take it to the fallback routes.json names. A pain
 # said in a cell routes.json's `apart` names goes to that cell alone, and

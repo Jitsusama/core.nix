@@ -939,9 +939,10 @@ Provider {
         // Its quest, said as the act it is (VKCF3Z, 2026-11-08: acts are
         // imperatives), its title at its side; Return opens the quest's row
         // as Quests has it, which never closes the launcher. It stands for
-        // the quest, a thing, so the quest's drawer is its own: held with no
-        // word that it's a thing, the drawer was never shown (Launcher.qml's
-        // detailed).
+        // the quest, a thing, so the quest's drawer is its own: the one its
+        // row holds or, as a quest's holds none, the one the launcher makes
+        // of that row's name and whole words (Showing.js's composed). Given
+        // the row's own alone, it showed none for any quest Quests lists.
         const quest = one => {
             const found = (source("quests")?.everything() ?? [])
                 .find(row => row.key === `quest:${one.quest}`) ?? null;
@@ -949,7 +950,8 @@ Provider {
                 side: found.name,
                 stays: true,
                 thing: true,
-                drawer: found.drawer,
+                drawer: () => (typeof found.drawer === "function" ? found.drawer()
+                    : found.drawer) ?? Showing.composed(found),
                 run: () => provider.launcher?.enter(found)
             });
         };
