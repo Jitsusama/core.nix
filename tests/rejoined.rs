@@ -323,6 +323,13 @@ impl Window {
         }
     }
 
+    /// Whether its terminal hands Ctrl+C on as a key, as one a join
+    /// left raw does, and not as a signal.
+    fn hands_ctrl_c_on_as_a_key(&self) -> bool {
+        let modes = rustix::termios::tcgetattr(&*self.terminal).expect("the terminal's modes");
+        !(modes.local_modes).contains(rustix::termios::LocalModes::ISIG)
+    }
+
     /// Types `keys` at the window.
     fn press(&self, keys: &str) {
         (&*self.terminal)
@@ -446,6 +453,12 @@ fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
         "the window stays, saying how its join ended: {:?}",
         window.said
     );
+    // Ctrl+C as a signal ends it 130 too (council 000066, F1), so
+    // this holds only where the key is read as a key.
+    assert!(
+        window.hands_ctrl_c_on_as_a_key(),
+        "the join left the terminal handing Ctrl+C on as a key"
+    );
     window.press("\u{3}");
 
     assert_eq!(
@@ -511,4 +524,99 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
         "as that join ended, the node saying nothing of its session: {:?}",
         window.said
     );
+}
+
+/// `command` run with the hang-up signal set aside, as a shell runs
+/// one under `nohup`, so a terminal that goes ends it by no signal.
+fn unhung(command: &Command) -> Command {
+    let mut unhung = Command::new("sh");
+    unhung
+        .args(["-c", "trap '' HUP; exec \"$@\"", "sh"])
+        .arg(command.get_program())
+        .args(command.get_args());
+    for (name, value) in command.get_envs() {
+        if let Some(value) = value {
+            unhung.env(name, value);
+        }
+    }
+    unhung
+}
+
+/// How `command` ends, run on a terminal of its own that goes once it
+/// has said it stays, or none where it says no such thing or doesn't
+/// end before [`PATIENCE`] does.
+fn ends_as_its_terminal_goes(command: Command) -> Option<std::process::ExitStatus> {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    let (terminal, its) = pty_process::blocking::open().expect("a terminal");
+    let mut runs = pty_process::blocking::Command::from(command)
+        .spawn(its)
+        .expect("mycelium runs");
+    let until = Instant::now() + PATIENCE;
+    let mut said = String::new();
+    let mut some = [0u8; 1024];
+    while !said.contains("Ctrl+C closes this window.") {
+        let left = until.saturating_duration_since(Instant::now());
+        let left = Timespec {
+            tv_sec: i64::try_from(left.as_secs()).unwrap_or(0),
+            tv_nsec: 0,
+        };
+        let mut heard = [PollFd::new(&terminal, PollFlags::IN)];
+        let more = match poll(&mut heard, Some(&left)) {
+            Ok(1..) => (&terminal).read(&mut some).unwrap_or(0),
+            _ => 0,
+        };
+        if more == 0 {
+            let _ = runs.kill();
+            let _ = runs.wait();
+            return None;
+        }
+        said.push_str(&String::from_utf8_lossy(&some[..more]));
+    }
+    drop(terminal);
+    let id = runs.id();
+    let (tell, ended) = mpsc::channel();
+    std::thread::spawn(move || tell.send(runs.wait()));
+    if let Ok(Ok(ended)) = ended.recv_timeout(PATIENCE) {
+        return Some(ended);
+    }
+    let _ = Command::new("kill")
+        .args(["-KILL", &id.to_string()])
+        .status();
+    None
+}
+
+// Council 000066 (F7, F12, F16): no test let a terminal go under a
+// window that stays, so one that read a terminal gone as Ctrl+C
+// would end 130 with every test passing. The hang-up signal a
+// terminal sends as it goes is set aside here, since it ends a
+// window that hears it before the window can end itself: what is
+// held is the reading of a terminal that answers no more, which
+// ends the window as its join ended.
+#[test]
+fn a_window_whose_terminal_goes_as_it_stays_ends_as_its_join_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    );
+    let words = attaching(dir.path(), &node, &["--on", "skiff", "5e55"]);
+
+    let ended = ends_as_its_terminal_goes(unhung(&words));
+
+    let Some(ended) = ended else {
+        panic!("the window stays and then ends");
+    };
+    assert_eq!(ended.code(), Some(7), "as the join there ended: {ended:?}");
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
