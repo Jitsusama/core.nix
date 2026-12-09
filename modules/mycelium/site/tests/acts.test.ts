@@ -72,9 +72,12 @@ it("offers a receptor only what it is for, since there is no window to go to", (
 // no basin's machine is, so its drawer offers to carry its quest home:
 // a link the launcher opens on the cell's own row, its Carry Home
 // selected, where only his Return carries it. The map knows no other
-// machine as away, so it offers a cell on any other no carry.
+// machine as away, so it offers a cell on any other no carry, and the
+// launcher's row carries a quest alone, so a cell on none is offered none.
+const onQuest = { ...session, lent: true, quest: "QEST-20261115-TIDES1" };
+
 it("offers to carry home a cell on a basin's machine, after talking to it", () => {
-  const acts = cellActs({ ...session, lent: true });
+  const acts = cellActs(onQuest);
   assert.deepEqual(
     acts.map((each) => each.act),
     ["go", "talk", "carry", "sprout", "forage"],
@@ -92,18 +95,36 @@ it("offers to carry home a cell on a basin's machine, after talking to it", () =
   );
 });
 
+const offers = (cell: Parameters<typeof cellActs>[0]) =>
+  cellActs(cell).some((each) => each.act === "carry");
+
 it("offers no carry to a cell on a machine of no basin, a receptor or one no link reaches", () => {
-  const offers = (cell: Parameters<typeof cellActs>[0]) =>
-    cellActs(cell).some((each) => each.act === "carry");
   assert.deepEqual(
     [
-      offers(session),
-      offers({ ...session, lent: false }),
-      offers({ ...session, lent: true, receptor: true }),
-      offers({ ...session, lent: true, address: "not-an-address" }),
+      offers({ ...onQuest, lent: undefined }),
+      offers({ ...onQuest, lent: false }),
+      offers({ ...onQuest, receptor: true }),
+      offers({ ...onQuest, address: "not-an-address" }),
     ],
     [false, false, false, false],
     "only a session on a basin's machine whose address a link may carry should be offered it",
+  );
+});
+
+// The launcher's row offers Carry Home only of a quest, by its whole id or
+// its six characters (modules/agents/src/row.rs), so the map offers a link
+// there to no other cell: its click would open on a row with none.
+it("offers a carry only to a cell on a quest, as the launcher's row does", () => {
+  const withQuest = (quest: string | null | undefined) => offers({ ...onQuest, quest });
+  assert.deepEqual(
+    [withQuest("TIDES1"), withQuest(undefined), withQuest(null), withQuest("")],
+    [true, false, false, false],
+    "a quest's six characters are one; a cell that says no quest has none to carry",
+  );
+  assert.deepEqual(
+    [withQuest("Mend the Sails"), withQuest("QEST-2026-TIDES1"), withQuest("tides1")],
+    [false, false, false],
+    "what isn't shaped as a quest's id is none the launcher would carry",
   );
 });
 

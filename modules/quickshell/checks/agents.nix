@@ -457,6 +457,7 @@
             (lib.getExe askingStandIn)
             "${../Launcher.qml}"
             "${../mycelium-link/src/main.rs}"
+            "${../launcher/Agents.qml}"
           ]
         }
         touch $out

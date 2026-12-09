@@ -378,7 +378,15 @@ QtObject {
         const carry = { key: "verb:agent:carry",
             ask: { ask: "carry", quest: "QEST-20261115-HARBOR", to: "skiff", address: "AWAY01" } };
         const talk = { key: "verb:agent:talk", ask: { ask: "talk", address: "HERE01" } };
+        const more = { key: "verb:more", step: "rows" };
         const rows = {
+            // One with sessions under it steps into rows, where the daemon serves each of
+            // its acts as a row (top.rs's acts_inside), and so one with talks; any other
+            // that steps into sessions is served none (top.rs's members).
+            "row:agents-top:HEAD02": { acts: [talk, more, carry] },
+            "row:agents-top:HEAD02:carry": { parent: "row:agents-top:HEAD02", acts: [carry] },
+            "row:agents-top:DEEP01": { parent: "row:agents-top:HEAD02", acts: [more, carry] },
+            "row:agents-top:LEAF01": { parent: "row:agents-top:DEEP01", acts: [talk] },
             "row:agents-top:HEAD01": { acts: [talk] },
             "row:agents-top:fold:HEAD01": { parent: "row:agents-top:HEAD01", acts: [] },
             "row:agents-top:AWAY01": { parent: "row:agents-top:fold:HEAD01", acts: [talk, carry] },
@@ -402,7 +410,11 @@ QtObject {
             to("LOST01"), []);
         Expect.same("rows that name each other as parent end the walk where it began",
             to("LOOP01"), []);
-        Expect.same("only its own address names it, no part of another's",
-            [to("AWAY"), to("AWAY01:carry"), to("")], [[], [], []]);
+        Expect.same("one that steps into rows is walked to where its act is a row inside it",
+            to("HEAD02"), ["row:agents-top:HEAD02"]);
+        Expect.same("and by no row where it isn't: a step into it would list no Carry Home",
+            to("DEEP01"), []);
+        Expect.same("only its own address names it: no part of another's, nor an act's row",
+            [to("AWAY"), to("AWAY01:carry"), to("HEAD02:carry"), to("")], [[], [], [], []]);
     }
 }

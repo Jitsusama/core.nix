@@ -18,6 +18,7 @@ entry=$1
 defaults=$2
 asking_stand_in=$3
 launcher=$4
+agents=$6
 link_source=$5
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -163,14 +164,30 @@ if [ "$calls" != "$passed" ]; then
 fi
 # A carry step's call only shows the act's row: what the launcher does for
 # it walks there and says so, and never does the row's act, asks anything
-# for it or carries, which is his own Return's on the row.
+# for it or carries, which is his own Return's on the row. No check walks a
+# link to a row that offers the act, none laying a session on a second
+# machine, so its source is held to the calls it makes now, by name: the
+# launcher's carryTo and the two of Agents it asks, which read the rows
+# served, make them, walk there and say why. One more is a change to read
+# here, against this list, before it lands.
+calls_only='carryTo carryWalk carryless concat find freshen goTo heldAt includes info
+intoAgentsToTell inUse join keyServed landed linked map name named of reached rowAt
+served steadyId String toldGone toldThat toUpperCase typedShown walkedTo'
 shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
-if [ -z "$shows" ]; then
-  echo "the launcher has no carryTo for a carry step to ask"
+walks=$(sed -n '/^    function carryWalk(said) {$/,/^    }$/p;
+  /^    function carryless() {$/,/^    }$/p' "$agents")
+if [ -z "$shows" ] || [ -z "$walks" ]; then
+  echo "the launcher has no carryTo, or Agents no carryWalk, for a carry step to ask"
   failed=1
-elif grep -qE '(^|[^A-Za-z])(run|ask|returned)\(|carryHome|carryBack' <<< "$shows"; then
-  echo "the launcher's carryTo does more than show the row: $shows"
-  failed=1
+else
+  more=$(grep -oE '[A-Za-z_][A-Za-z0-9_]*\(' <<< "$shows
+$walks" | tr -d '(' | sort -u \
+    | grep -vxFf <(tr ' ' '\n' <<< "$calls_only") || true)
+  if [ -n "$more" ]; then
+    echo "the launcher's carryTo, or what it asks of Agents, calls more than shows the row:" \
+      "${more//$'\n'/ }"
+    failed=1
+  fi
 fi
 # On the row that offers the act, only his first keys being held stands
 # between a page's click and a Return meant for another window, and no VM
