@@ -44537,9 +44537,17 @@ mod tests {
             "the link wren's word let in ran and ended"
         );
         // A drop stamped at the millisecond the next link is let in
-        // reads as one since it, so the clock moves past the drop.
-        let dropped = now();
-        while now() == dropped {
+        // reads as one since it, so the clock moves past the drop:
+        // past the mark the store keeps of it, and not past a reading
+        // of the clock made here. A leaving is stamped by a clock
+        // that says no millisecond twice in one process
+        // ([`left_now`]), which runs ahead of the machine's while
+        // the links of other tests leave several to a millisecond,
+        // so the mark can be later than any reading made after it:
+        // this test waited one millisecond past its own, and failed
+        // twice on 9 December 2026 under a whole run, the keyed link
+        // let in before its drop's mark and read as dropped since.
+        while skiff.endings("wren", now()) > 0 {
             tokio::task::yield_now().await;
         }
         let keyed = Far {
