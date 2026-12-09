@@ -332,12 +332,13 @@ if [[ ${passed} != /* ]]; then
 fi
 # The folder as the gate says it: on one line, a space, a line's end or
 # a control byte in its name marked, so none of those passes for the
-# gate's words. A letter that only looks like a space is said as it is.
+# gate's words. Whatever else a name holds is said as `%q` leaves it.
 printf -v kept_in '%q' "${passed}"
 # A folder named is said to be named, whatever the gate goes on to say:
 # one left named from an earlier carry is read as any other, and a
 # refusal it brings is mended by no build. Where stderr takes no line
-# the gate judges all the same, since this line judges nothing.
+# this one goes unsaid and ends nothing, since it judges nothing; a
+# line said to stderr further on may still end the gate unsaid.
 if [[ -n ${told} ]]; then
   echo "merge-gate: MERGE_GATE_PASSED names ${kept_in}, so every pass is read" \
     "there and nowhere else. Unset it where no pass was carried." >&2 || :

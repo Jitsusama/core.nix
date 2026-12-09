@@ -83,13 +83,21 @@ if [[ ${heard%%$'\n'*} != "${named}" || ${shown} == *"MERGE_GATE_PASSED names"* 
   echo "FAIL a folder named is said first, on a line of stderr's: ${heard} / ${shown}" >&2
   failed=1
 fi
-bash "${gate}" "${head}" > /dev/null 2>&- || {
-  echo "FAIL the gate's yes ends 0 with its stderr shut, and it ended $?" >&2
+shut=$(bash "${gate}" "${head}" 2>&-) || shut="ended $?"
+if [[ ${shut} != *"holds main and every check a merge waits for passed there"* ]]; then
+  echo "FAIL the gate says its yes with its stderr shut, and it said: ${shut}" >&2
   failed=1
-}
+fi
 mkdir "${work}/no pass"
 MERGE_GATE_PASSED="${work}/no pass" ends 1 "MERGE_GATE_PASSED names ${work}/no\\ pass, so" \
   "and beside a refusal, its name said so a space in it shows" "${head}"
+# And it is said first: a refusal's own words come on a later line.
+refused=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&1 > /dev/null) || true
+ordered="merge-gate: MERGE_GATE_PASSED names ${work}/no\\ pass, so"
+if [[ ${refused} != "${ordered}"*$'\n'"merge-gate: nothing kept in "* ]]; then
+  echo "FAIL a folder named is said ahead of a refusal's words: ${refused}" >&2
+  failed=1
+fi
 # A folder's name is said on one line, however it is spelled, in a
 # yes and in a refusal, so none of it passes for the gate's words.
 MERGE_GATE_PASSED="${work}/no pass" ends 1 "nothing kept in ${work}/no\\ pass says these" \
