@@ -10982,6 +10982,56 @@ mod tests {
         assert!(is_asked_wrongly(&wrong), "{wrong}");
     }
 
+    // Round council-20261209T052250294-000040 (F8): the bound is held
+    // by its number, as the protocol says it, and who may write the
+    // file is asked where a merge waits too, so neither a bound that
+    // moved nor a plain read in place of the taking passes unseen.
+    #[test]
+    fn a_word_of_copies_says_its_bound_and_keeps_to_no_file_others_may_write() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let home = tempfile::tempdir().expect("a folder");
+        let unkept = |name: &str, said: &[u8], mode: u32| {
+            let file = home.path().join(name);
+            std::fs::write(&file, said).expect("a file of keys");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode))
+                .expect("who may write it");
+            let word = format!("mycelium@192.0.2.7={}", file.display());
+            let line = [
+                "mycelium",
+                "node",
+                "--ssh",
+                "mycelium@192.0.2.7",
+                "--ssh-keeps-copies",
+                word.as_str(),
+            ];
+            let Ok(Some(Action::Node(node))) =
+                Command::try_parse_from(line).map(|asked| asked.action)
+            else {
+                panic!("{word} is a word of copies");
+            };
+            node.keeper_held()
+                .expect_err("a node can't keep the word by it")
+        };
+        let key = b"192.0.2.7 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA\n";
+        let mut past = key.to_vec();
+        past.resize(1_048_577, b'\n');
+        for (name, said, mode, why) in [
+            ("past", past, 0o644, "it holds more than 1048576 bytes"),
+            (
+                "shared",
+                key.to_vec(),
+                0o664,
+                "its group or anyone may write it",
+            ),
+        ] {
+            let unkept = unkept(name, &said, mode);
+            assert!(
+                !is_asked_wrongly(&unkept) && unkept.to_string().contains(why),
+                "{name}: it is the run's failure, saying why: {unkept}"
+            );
+        }
+    }
+
     #[test]
     fn a_via_marks_naming_no_via_is_asked_wrongly() {
         let marks = mycelium::made::Via::of("nowhere={}").expect("marks");
