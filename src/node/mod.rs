@@ -27787,6 +27787,8 @@ mod tests {
     mod rest_kept;
     // And a way in whose machine says this one's login ran out.
     mod ran_out;
+    // And what dials such a way sooner, and how often.
+    mod ran_out_sooner;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.
