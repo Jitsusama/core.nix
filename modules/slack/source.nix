@@ -20,9 +20,18 @@
 # session that reads one thread twice asks the node to tell it when the
 # thread moves, by a unit it spells with that word, and the node matches a
 # unit byte for byte. Said here from the one option, the word the daemon
-# reads by and the word sessions sense by can't differ, and nobody types
-# it twice. Where nothing is read no word is given, so a session asks the
-# node for nothing it would never be told.
+# reads by and the word sessions sense by differ only where a machine
+# forces another, and nobody types it twice. Where nothing is read none
+# is declared.
+#
+# The word reaches further than the reading in two ways, and in both a
+# session asks, is told nothing and lets its watch go in silence, as the
+# harness's interceptor is written to where a node takes a sense it never
+# reads. The harness's settings are one file an account, so a session in
+# a further realm the machine joins has the word too, and asks its own
+# realm's node, which the daemon never asks. And a setting taken out of a
+# machine's words stays in that file until it is taken out there
+# (harness-settings.nix), so a machine that stops reading keeps the word.
 {
   config,
   lib,

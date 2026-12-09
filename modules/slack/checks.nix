@@ -122,9 +122,11 @@ onLinux {
   # no word. Where it reads, the harness's sessions are given the same
   # word to sense a thread by, in the harness's own settings beside any
   # other the machine declares, so the unit a session asks for is one the
-  # daemon reads; where it doesn't, they are given none, and a session
-  # asks the node for nothing. Each thing held is named by what is wrong
-  # where it doesn't, and the check says every one that failed.
+  # daemon reads; where it doesn't, none is declared. That is held of
+  # what a machine declares, not of the file its sessions read, which
+  # keeps a word once given (source.nix). Each thing held is named by
+  # what is wrong where it doesn't, and the check says every one that
+  # failed.
   slack-senses-only-a-workspace-the-machine-says =
     let
       home =
@@ -151,9 +153,13 @@ onLinux {
         ) at.warnings;
       source = at: at.jitsusama.mycelium.senses.sources.slack or null;
       # The word the harness's sessions sense a thread they read twice by.
-      sessions = at: at.jitsusama.pi.harness.settings.sections.slack-read-interceptor.workspace or null;
+      sections = at: at.jitsusama.pi.harness.settings.sections or { };
+      sessions = at: (sections at).slack-read-interceptor.workspace or null;
       # A setting of the harness's own that a machine declares beside it.
-      budget = at: at.jitsusama.pi.harness.settings.sections.quest-workflow.budgetWhenCapped or null;
+      budget = at: (sections at).quest-workflow.budgetWhenCapped or null;
+      # Whether a machine declares the harness nothing of Slack's at all,
+      # which a word declared as null is not.
+      undeclared = at: !(sections at ? slack-read-interceptor);
       receptor = {
         receptorHosts = [ "code.example" ];
         receptorOwners.harbour = [ "acme" ];
@@ -173,11 +179,14 @@ onLinux {
           senseTeam = "T0ACME";
         };
       };
+      # It declares a setting of the harness's own too, for the word to
+      # be merged beside.
       both = home {
         mycelium = opening [ "slack/acme/channels" ];
         slack = receptor // {
           senseWorkspace = "acme";
         };
+        pi.harness.settings.sections.quest-workflow.budgetWhenCapped = "a-budget";
       };
       saying = home {
         mycelium.realm = "harbour";
@@ -200,12 +209,6 @@ onLinux {
         slack.senseTeam = "T0ACME";
       };
       realmless = home { slack.senseWorkspace = "acme"; };
-      # A machine that senses and declares a setting of the harness's own.
-      settled = home {
-        mycelium = opening [ "slack/acme/channels" ];
-        slack.senseWorkspace = "acme";
-        pi.harness.settings.sections.quest-workflow.budgetWhenCapped = "a-budget";
-      };
       names = prefix: lib.any (lib.hasPrefix prefix);
       once = prefix: environment: lib.count (lib.hasPrefix prefix) environment == 1;
       node = environment: once "MYCELIUM=/nix/store/" environment && once "MYCELIUM_REALM=" environment;
@@ -265,9 +268,9 @@ onLinux {
         "a machine that senses doesn't give the harness's sessions its word to sense by" =
           sessions sensing == "acme" && sessions teamed == "acme" && sessions both == "acme";
         "one that doesn't sense gives the harness's sessions a word" =
-          sessions saying == null && sessions wordless == null && sessions realmless == null;
+          undeclared saying && undeclared wordless && undeclared realmless;
         "one that senses and declares a harness setting of its own loses it, or the word" =
-          sessions settled == "acme" && budget settled == "a-budget";
+          sessions both == "acme" && budget both == "a-budget";
       };
       wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
     in
