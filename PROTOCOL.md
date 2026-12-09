@@ -8045,8 +8045,11 @@ step. A start refused for any other reason, as one under a name an
 earlier ask went out by, proves nothing, and one such leaves the
 carry failed at `start`. A harness that doesn't know the step
 refuses the session's log as carried away, so the node starts such a
-session only where the session's last presence names `start-unsent`
-among `carryFailedSteps`, the steps its harness says it believes.
+session only where its carry's line keeps `start-unsent` among
+`carryFailedSteps`: the steps the session's presence said its
+harness believes, which the node keeps on the line as it judges the
+carry, while the session runs, since a hosted session's presence is
+forgotten as it closes.
 Where it doesn't, the word stays for a harness that knows it,
 nothing is started, and whoever ordered the carry, the quest's
 orchestrator and the session's starter are told that nothing

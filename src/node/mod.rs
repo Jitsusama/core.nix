@@ -18321,26 +18321,33 @@ impl<S: Store> Shared<S> {
     /// its log on the word of a carry that failed at `step`: always
     /// for a push or a share, which every harness that reads the word
     /// believes, and for a start that never left this machine
-    /// ([`crate::carry::START_UNSENT`]) only where the session's last
-    /// presence names that step among `carryFailedSteps`, the steps
-    /// its harness says it believes. A harness that doesn't know the
+    /// ([`crate::carry::START_UNSENT`]) only where the session's
+    /// newest carry from here keeps that step among
+    /// `carryFailedSteps`: the steps its presence said its harness
+    /// believes, read as the carry was judged, while the session ran
+    /// ([`Self::carry_judged_from_here`]). Read once the carry failed
+    /// it would be gone for a hosted session, whose presence is
+    /// forgotten as it closes (a harness reader's finding of 9
+    /// December 2026). A harness that doesn't know the
     /// step refuses the log as carried away, and the node would see
     /// only that the start was held, say the session runs again and
     /// tell nobody else (a lead's term of 9 December 2026). What it
     /// gives: where the harness is older, whoever answers for the
     /// session hears that it rests closed and why. The presence is
     /// the session's own claim, and one that claims falsely is
-    /// refused its own log, as before. One the store keeps no
-    /// presence of is started by nobody.
+    /// refused its own log, as before. One whose carry's line keeps
+    /// none, as one kept before this was, is started by nobody.
     fn opens_on(&self, id: &str, step: &str) -> bool {
         if step != crate::carry::START_UNSENT {
             return true;
         }
-        let reading = self.store.reading();
-        (reading.presences.iter())
-            .filter(|presence| presence.session == id)
-            .filter_map(|presence| presence.body.get("carryFailedSteps")?.as_array())
-            .any(|steps| steps.iter().any(|one| one.as_str() == Some(step)))
+        let newest = (self.carries_looked_at().into_iter())
+            .find(|kept| kept.said("session") == id && kept.said("from") == self.machine);
+        let believed = newest
+            .as_ref()
+            .and_then(|kept| kept.line.get("carryFailedSteps"));
+        (believed.and_then(serde_json::Value::as_array))
+            .is_some_and(|steps| steps.iter().any(|one| one.as_str() == Some(step)))
     }
 
     /// Says in `handover`, for each session there whose done file
@@ -19372,6 +19379,11 @@ impl<S: Store> Shared<S> {
             // back here declares at least, should the carry fail with
             // nothing started ([`Self::back_in`]).
             "ran": ran,
+            // The steps of a failed carry's word its harness believes,
+            // as its presence says them now: one hosted is forgotten
+            // as it closes, before its start is asked
+            // ([`Self::opens_on`]).
+            "carryFailedSteps": target.presence.get("carryFailedSteps"),
         });
         // Its hold here where no person works, which its session marks
         // parked as it leaves ([`Self::let_go_carried`]); never a join
