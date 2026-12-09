@@ -7584,9 +7584,14 @@ in order and says each step:
    rather than prove it: the leaving node's own ties would. It is
    weighed as a hub by its cell's talk. The talk it brought, where
    it counts a message of the day, stands for a day from when it was
-   heard, as a tie it brought does, saying its `hour`, `today` and
-   `ties` as brought, until the arriving node's own record of the
-   cell, heard no earlier, counts a message the cell sent. A message
+   heard, as a tie it brought does, saying its `today` and `ties`
+   as its file said them, until the arriving node's own record of
+   the cell, heard no earlier, counts a message the cell sent. Its
+   `hour`, and that of a tie it brought, is said as brought, and
+   as no more than its `today`, for an hour from when it was
+   heard, and as none after: no message it counted is under an
+   hour old by then, and a cell busy as it left would else be
+   heard as busy for the day. A message
    sent to the cell moves that record's time and counts nothing in
    it, so of itself it leaves the brought talk standing. A talk
    brought that counts none yields to that record once it is heard

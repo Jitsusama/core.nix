@@ -57,7 +57,7 @@ pub const LIVE: [&str; 6] = ["hour", "today", "intents", "groups", "strength", "
 pub const HALF_LIFE: i64 = 2 * HOUR;
 
 /// An hour, in milliseconds.
-const HOUR: i64 = 60 * 60 * 1000;
+pub(super) const HOUR: i64 = 60 * 60 * 1000;
 
 /// A day, in milliseconds: how long a tie lives past its last message.
 const DAY: i64 = 24 * HOUR;
