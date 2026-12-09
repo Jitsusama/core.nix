@@ -8,9 +8,9 @@
 //! with, but for one that failed, with somebody at it, whose session
 //! the node still lists running: that window stays, says which session
 //! it was and how its join ended, joins again at Return and closes at
-//! Ctrl+C, with the code Ctrl+C ends anything with, or by itself once
-//! the node says the session ended, with the code its join ended
-//! with. Two
+//! Ctrl+C or Ctrl+D, with the code Ctrl+C ends anything with, or by
+//! itself once the node says the session ended, with the code its
+//! join ended with. Two
 //! windows on sessions in rooms closed themselves on 2026-12-09, the
 //! sessions still running, and nothing was left to say which they had
 //! been.
@@ -1951,18 +1951,42 @@ mod tests {
         );
     }
 
-    // Our council on the pins before these (000089, F9 and F15): a
-    // number is read whole wherever it stands, and each pin of that
-    // varied the key's code. These are 27 and the code of Ctrl+C in
-    // their last eight bits or their last thirty-two, and no more.
+    // Our council on the pins before these (000089, F9 and F15): the
+    // first number and the key's code are each read whole, and each
+    // pin of that varied the code alone. These are 27 and the code
+    // of Ctrl+C in their last eight bits or their last thirty-two,
+    // and no more. Our council on this pin (000091, F3, F8, F16 and
+    // F22): it was named for every number, and the modifiers are
+    // not read whole, which the pin below holds as it is.
     #[test]
-    fn a_number_that_only_ends_as_one_read_does_spells_no_close() {
+    fn a_first_number_or_code_that_only_ends_as_one_read_does_spells_no_close() {
         for spelling in [
             &b"283;5;99~"[..],
             b"4294967323;5;99~",
             b"27;5;4294967395~",
             b"4294967395;5u",
-            b"99;4294967301u",
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+    }
+
+    // The same council: of the modifiers only the six keys held are
+    // read, so a number past the two locks is read by its last six
+    // bits, as one with a lock is, and one past what a number holds
+    // is read as none said. No terminal sends either; they are
+    // pinned as they are, so a change to one is seen.
+    #[test]
+    fn modifiers_are_read_by_the_six_keys_held_and_past_a_number_as_none_said() {
+        assert_eq!(
+            (spelt(b"99;261u"), spelt(b"100;517u"), spelt(b"27;261;99~")),
+            (Some(Key::CtrlC), Some(Key::Ended), Some(Key::CtrlC)),
+            "Control with a bit past the locks is Control alone"
+        );
+        for spelling in [
+            &b"99;4294967301u"[..],
+            b"100;4294967296u",
+            b"27;4294967301;99~",
         ] {
             let said = String::from_utf8_lossy(spelling);
             assert_eq!(spelt(spelling), None, "{said} closes nothing");
@@ -1973,13 +1997,18 @@ mod tests {
     // after the fields read is passed over, and a number led by
     // noughts is read as that number. Each was held only by a test
     // of how long a spelling is kept, which rested on one and then
-    // the other without naming either.
+    // the other without naming either. Our council on this pin
+    // (000091, F2 and F9): its one spelling with a third number
+    // gave the code again and an event that is not a key let go,
+    // so reading it would have changed nothing. Each third number
+    // here is another key's code or a key let go.
     #[test]
     fn fields_after_those_read_are_passed_over_and_noughts_lead_a_number_unread() {
         for (spelling, key) in [
             (&b"99;5;0u"[..], Key::CtrlC),
             (b"100;5;1;2u", Key::Ended),
-            (b"99:67:99;5:1:9u", Key::CtrlC),
+            (b"99:67:100;5:1:3u", Key::CtrlC),
+            (b"100:68:99;5:2:3u", Key::Ended),
             (b"27;5;99;0~", Key::CtrlC),
             (b"27;5;100;;~", Key::Ended),
             (b"099;5u", Key::CtrlC),
@@ -1995,17 +2024,25 @@ mod tests {
     // terminal answer into the window's input, and what such a
     // reply opens with after its escape is not the bracket. The pin
     // below tries a letter; these are the bytes replies use, each
-    // followed by what would spell Ctrl+C after a bracket.
+    // followed by what would spell Ctrl+C after a bracket. Our
+    // council on this pin (000091, F1, F7, F15 and F21): a bracket
+    // typed after the opener ends a spelling the opener had opened,
+    // so it passed with the rule gone. Each opener is followed by
+    // the same without its bracket too, which a spelling opened
+    // there would read as Ctrl+C.
     #[test]
     fn what_a_terminals_reply_opens_with_after_an_escape_opens_no_spelling() {
         for opens in *b"]P_^OX" {
-            let mut reply = vec![ESCAPE, opens];
-            reply.extend_from_slice(b"[99;5u");
-            assert!(
-                heard_of(&reply).iter().all(Option::is_none),
-                "an escape and {:?} open none",
-                char::from(opens)
-            );
+            for after in [&b"[99;5u"[..], b"99;5u"] {
+                let mut reply = vec![ESCAPE, opens];
+                reply.extend_from_slice(after);
+                assert!(
+                    heard_of(&reply).iter().all(Option::is_none),
+                    "an escape, {:?} and {} open none",
+                    char::from(opens),
+                    String::from_utf8_lossy(after)
+                );
+            }
         }
     }
 
