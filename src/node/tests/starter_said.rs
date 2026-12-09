@@ -902,3 +902,50 @@ async fn an_arrival_worded_past_its_carrys_line_names_no_starter() {
         );
     }
 }
+
+// Our round on that change (000014) and the crossing cell's row on
+// it: the log said such a start as each was asked, before the join
+// under its name, so one asked again under its name, answered the
+// first's start and kept on no line, was said again, and read the
+// record of carries twice to say it. It is said of the start whose
+// line is kept.
+#[tokio::test]
+async fn a_missed_arrival_asked_again_under_its_name_is_said_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let _relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    let now = jiff::SignedDuration::ZERO;
+    let gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), now);
+    fs::write(&skiff.carries, format!("{gulls}\n")).expect("its carry is kept");
+    // The arrival as a carry gives it, its name with it, for a reason
+    // the kept carry doesn't give.
+    let ordered = crate::carry::Ordered {
+        by: "WCJQSG".to_owned(),
+        why: "another reason".to_owned(),
+    };
+    let gull = crate::carry::Done {
+        session: "s-gull".to_owned(),
+        started_before: None,
+    };
+    let start = crate::carry::arriving(QUEST, "skiff", "tern", &gull, Some(&ordered));
+    let mut held = Vec::new();
+    for _ in 0..2 {
+        let by = By::Agent(crate::declared::Kind::None);
+        let by = (by, Some("s-asker".to_owned()));
+        let asked = skiff
+            .counted(by, start.clone(), 0, Whither::Placed, None)
+            .await;
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers it as started: {asked:?}");
+        };
+        held.push(began.held.clone());
+    }
+    assert_eq!(held[0], held[1], "asked again, it is the first's start");
+    let missed = crate::lines::said()
+        .iter()
+        .filter(|line| line.contains("is the arrival of no carry it kept"))
+        .count();
+    assert_eq!(missed, 1, "said of the start whose line is kept");
+}
