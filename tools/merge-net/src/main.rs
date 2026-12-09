@@ -560,6 +560,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 checked: &checked,
                 main,
                 shared: &shared,
+                files: &files,
                 heard: &heard,
                 behind,
                 on_main,
