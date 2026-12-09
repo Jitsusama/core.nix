@@ -38,14 +38,6 @@ QtObject {
         return { due: due, held: held, typing: typing, asking: asking };
     }
 
-    // The launcher's own source without its comments, each run of spaces
-    // and line ends as one space, so a wiring read from it holds however
-    // it's wrapped.
-    function viewed() {
-        return Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
-            .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
-    }
-
     // What's shown is listed again under the words listed last, which a
     // held key's aren't yet. The window is the key's few milliseconds, so
     // what the launcher does in it is read from its own source, which the
@@ -55,7 +47,7 @@ QtObject {
         Expect.same("with no key held what's shown is listed again; with one held, never",
             [Awaited.listsAgain(null), Awaited.listsAgain({ text: "fo", sources: [] }),
                 Awaited.listsAgain({ text: "fo", sources: notices })], [true, false, false]);
-        const view = viewed();
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
         const asks = "if (!Awaited.listsAgain(answersAwaited)) return;";
         Expect.same("the launcher's source lists nothing again under a held key: reshow asks"
             + " before it reads a row, a late answer's taking in before it lists either way",
