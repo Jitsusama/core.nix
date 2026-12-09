@@ -376,7 +376,8 @@ pub fn resume_only(
 /// before `said` (in microseconds), since a search can index late and a
 /// round can judge a resume beside a stop said after it (KP0L6A); a stop
 /// whose record says neither when it was said nor heard is left for his
-/// press. With `only_shadow`, as a reader in shadow or one whose resumes
+/// press. A stop he pressed is weighed by his press, not by the saying
+/// it is of ([`said_by`]). With `only_shadow`, as a reader in shadow or one whose resumes
 /// aren't let go live, it ends only stops written in shadow, never one
 /// that stands for real.
 ///
@@ -405,13 +406,23 @@ pub fn as_joel(
 }
 
 /// When a stop was said, in microseconds: as its record writes Slack's
-/// timestamp, else when it was heard, in milliseconds.
+/// timestamp, else when it was heard, in milliseconds. A stop Joel
+/// pressed (src/acts.rs) is his from the press, which its record
+/// keeps as when it was heard, beside when the saying it is of was
+/// said: so it is said at his press, and a resume of his said after
+/// that saying and before the press, weighed again once the stop
+/// stands, doesn't end what he stopped after it.
 fn said_by(record: &Value) -> Option<u128> {
-    record["said_at"].as_str().and_then(micros).or_else(|| {
+    let heard = || {
         record["heard_at"]
             .as_u64()
             .map(|at| u128::from(at) * MICROS_A_MILLI)
-    })
+    };
+    if record["stopped_by"].is_null() {
+        record["said_at"].as_str().and_then(micros).or_else(heard)
+    } else {
+        heard()
+    }
 }
 
 /// The reply ledger without the what-stopped replies of stops since
