@@ -22,7 +22,7 @@ mod hold;
 
 pub(crate) use hold::alone;
 #[cfg(test)]
-pub(crate) use hold::tests::{held, waiting};
+pub(crate) use hold::tests::{held, spent, waiting};
 
 /// What becomes of a record until its own sync is done, and where
 /// that fails.

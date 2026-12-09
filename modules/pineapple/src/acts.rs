@@ -174,7 +174,7 @@ fn stopped(row: &Value, words: &Value, now: u64) -> Value {
 /// read, which is then left as it is.
 fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
     std::fs::create_dir_all(stops)?;
-    let _alone = placed::alone(stops)?;
+    let _alone = placed::alone(stops);
     let kept = record::kept(stops, id, stop, Unsynced::Stands, |there| {
         let holds = there["shadow"] == false && !resume::ended(there);
         if !holds {
@@ -254,7 +254,7 @@ fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
         .into_iter()
         .find(|stop| stop.id == id)
         .ok_or_else(gone)?;
-    let _alone = placed::alone(stops)?;
+    let _alone = placed::alone(stops);
     let mut record = placed::there(&stop.file)?
         .filter(|there| !resume::ended(there))
         .ok_or_else(gone)?;
@@ -273,6 +273,8 @@ mod tests {
     use std::cell::RefCell;
     use std::fs;
     use std::path::PathBuf;
+
+    mod holding;
 
     thread_local! {
         /// Each line a press on this thread said in the journal.
@@ -669,101 +671,6 @@ mod tests {
         assert!(
             resumed == ["a"] && made["resumed"] == json!({"at": 8, "by": "another"}),
             "one resumed since the listing keeps the resume it was given: {resumed:?} {made}"
-        );
-    }
-
-    #[test]
-    fn a_press_a_widening_and_a_resume_each_wait_while_another_holds_the_folder() {
-        let dir = state("alone");
-        joked(&dir);
-        stop(&dir, "s1", &["pr:example/shop#12"], false);
-        stop(&dir, "s2", &["pr:example/shop#12"], false);
-        let asks = [
-            ask("stop", JOKE),
-            ask("widen", "pineapple:s1"),
-            ask("resume", "pineapple:s2"),
-        ];
-        let held = placed::alone(&dir.join("stops")).expect("the folder is held");
-        let waited = std::rc::Rc::new(std::cell::Cell::new(false));
-        let found_held = std::rc::Rc::clone(&waited);
-        placed::waiting(move || found_held.set(true));
-        let fresh = record::keep(&dir.join("stops"), "fresh", &json!({"id": "fresh"}));
-        assert!(
-            fresh.as_ref().is_ok_and(|kept| *kept) && !waited.get(),
-            "a stop said is kept while another holds the folder, which it never asks \
-             for: {fresh:?}"
-        );
-        drop(held);
-        for said in asks {
-            let held = placed::alone(&dir.join("stops")).expect("the folder is held");
-            let (done, waited) = std::sync::mpsc::channel();
-            let (state, asked) = (dir.clone(), said.clone());
-            let acting = std::thread::spawn(move || {
-                let pressed = press(&state, &asked, 20, &Words::default());
-                let _ = done.send(());
-                pressed
-            });
-            let early = waited.recv_timeout(std::time::Duration::from_millis(200));
-            drop(held);
-            let pressed = acting.join().expect("the press ends");
-            assert!(
-                early.is_err() && pressed.is_ok(),
-                "{said} waits while another writer holds the folder, and is done once \
-                 that lets go: {early:?} {pressed:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_press_a_widening_and_a_resume_each_hold_the_folder_from_their_read_to_their_place() {
-        let dir = state("held");
-        let stops = dir.join("stops");
-        let words = Words::default();
-        // What another, holding the folder, does to a stop and lets go.
-        let once_held = |id: &'static str, done: &'static str| {
-            let (other, state) = (placed::alone(&stops), dir.clone());
-            placed::waiting(move || {
-                let mut record = record_of(&state, id);
-                record[done] = json!({"at": 9, "by": "another"});
-                let file = state.join("stops").join(format!("{id}.json"));
-                fs::write(file, record.to_string()).expect("a record is written");
-                drop(other.expect("the folder is held"));
-            });
-        };
-        joked(&dir);
-        for id in ["s1", "s2", "s3", "s4"] {
-            stop(&dir, id, &["pr:example/shop#12"], false);
-        }
-        let acts = [
-            ask("stop", JOKE),
-            ask("widen", "pineapple:s1"),
-            ask("resume", "pineapple:s2"),
-        ];
-        for said in acts {
-            let (pressed, held) = placed::held(|| press(&dir, &said, 20, &words));
-            assert!(
-                pressed.is_ok() && held == [true, true],
-                "{said} holds the folder at its record's sync and at its folder's, so \
-                 until its record is in place: {pressed:?} {held:?}"
-            );
-        }
-        once_held("s3", "resumed");
-        let widened = press(&dir, &ask("widen", "pineapple:s3"), 21, &words);
-        assert!(
-            widened == Err(Refused::new("failed", "that stop no longer stands"))
-                && record_of(&dir, "s3")["widened"].is_null(),
-            "a widening that waited reads its stop once it holds the folder, so one \
-             resumed while it waited is left resumed: {widened:?}"
-        );
-        once_held("s4", "widened");
-        let resumed = press(&dir, &ask("resume", "pineapple:s4"), 22, &words);
-        let made = record_of(&dir, "s4");
-        assert!(
-            resumed == Ok(json!({"resumed": ["s4"]}))
-                && made["widened"] == json!({"at": 9, "by": "another"})
-                && made["resumed"] == json!({"at": 22, "by": BY}),
-            "a resume that waited reads its stop once it holds the folder, so one \
-             widened while it waited is resumed as widened: {resumed:?} {made}"
         );
     }
 

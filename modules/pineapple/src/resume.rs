@@ -331,7 +331,7 @@ pub fn ended(stop: &Value) -> bool {
 ///
 /// # Errors
 ///
-/// Why the folder couldn't be held, or a record read or rewritten; those before it stay resumed.
+/// Why a record couldn't be read or rewritten; those before it stay resumed.
 pub fn resume_only(
     folder: &Path,
     scope: &str,
@@ -346,7 +346,7 @@ pub fn resume_only(
     {
         // Read again with the folder held (src/placed/hold.rs), and left
         // where it isn't the stop listed and judged, as one pressed since.
-        let _alone = crate::placed::alone(folder)?;
+        let _alone = crate::placed::alone(folder);
         let Some(mut record) = crate::placed::there(&stop.file)?
             .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"])
         else {
