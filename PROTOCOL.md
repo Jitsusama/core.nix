@@ -9949,7 +9949,11 @@ own link is kept names it in `stands`, it has rested an hour, or fewer
 than three rooms stand linked as ground, the one that rested longest
 first. For a minute after it is dialled so, each start, run, carry or
 ask that names it waits for its link as the first did, and the log's
-one line is not said again. So a session a machine at rest gains by a
+one line is not said again. No rest is asked of it in that minute
+either, and its row counts toward one only from the minute's end:
+its link comes up before its next word is read, and until then its
+row says what it said before the rest, which a look between the two
+took for a row that rests. So a session a machine at rest gains by a
 road that is not the
 node's, as a carry between two rooms brings one, is heard within a
 minute of a room beside telling of it, and a run there, which no room
