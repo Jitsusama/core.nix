@@ -8,7 +8,9 @@
 //! with, but for one that failed, with somebody at it, whose session
 //! the node still lists running: that window stays, says which session
 //! it was and how its join ended, joins again at Return and closes at
-//! Ctrl+C, or by itself once the node says the session ended. Two
+//! Ctrl+C, with the code Ctrl+C ends anything with, or by itself once
+//! the node says the session ended, with the code its join ended
+//! with. Two
 //! windows on sessions in rooms closed themselves on 2026-12-09, the
 //! sessions still running, and nothing was left to say which they had
 //! been.
@@ -416,7 +418,12 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// [stays](Joining::stays); and otherwise if the node says the session
 /// ended, or doesn't say, within `waits.settles`. A session still
 /// listed running then keeps the window, which puts the terminal back,
-/// says so and the code, and joins again at Return. While it stays it
+/// says so and the code, and joins again at Return. Ctrl+C there ends
+/// it with [`INTERRUPTED`] whatever the try ended with, handed over
+/// as a signal or as a key: closing the window is the person's own
+/// choice, and what started the window must not read it as the
+/// join's failure. A terminal that has gone ends it with the code.
+/// While it stays it
 /// asks the node again every `waits.settles`, and ends with the code,
 /// saying so, once the node says the session ended: a home node holds
 /// a room's word of an end before carrying it out, so a session that
@@ -453,7 +460,8 @@ async fn ends_with(
         tokio::select! {
             key = &mut pressed => match key.unwrap_or(Key::Gone) {
                 Key::Return => return None,
-                Key::CtrlC | Key::Gone => return Some(ended),
+                Key::CtrlC => return Some(INTERRUPTED),
+                Key::Gone => return Some(ended),
             },
             () = &mut *interrupted => return Some(INTERRUPTED),
             () = tokio::time::sleep(waits.settles) => {}

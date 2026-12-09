@@ -9823,7 +9823,10 @@ the session, and not as `ended` and not parked, it stays: it puts
 the terminal modes back, says `"TITLE" is still listed on MACHINE,
 and its join ended with CODE. Return joins it again, Ctrl+C closes
 this window.`, each quote and backslash of the title behind a
-backslash, runs `WORDS` again at Return, and exits with that code
+backslash, runs `WORDS` again at Return, exits 130 at Ctrl+C, whether
+the terminal hands it over as a signal or as a key and whatever the
+join ended with, since closing the window is the person's own
+choice and no failure of the join, and exits with that code
 once its terminal has gone; a terminal the join left answering a
 read at once is waited on for its key. While it stays it asks
 `Sessions` again every 2 seconds, and once they list the session
