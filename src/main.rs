@@ -4747,15 +4747,17 @@ struct EasesAsked {
     eases_carry: bool,
     /// A worker `--eases` may carry to, by its name, once for each: a
     /// worker's word that it takes carries is only its own, so one not
-    /// named here takes none from this node. The person's own machines
-    /// need no naming; unnamed, no worker takes a carry from it.
+    /// named here takes none from this node. The person's ground in
+    /// the cloud needs no naming, and their machines outside it take
+    /// none, named or not; unnamed, no worker takes a carry from it.
     #[arg(long, value_name = "MACHINE", requires = "eases")]
     eases_onto: Vec<String>,
     /// A file of the only machines `--eases` may carry to, a name a
     /// line, read at each look, so a machine lent to work sheds onto
     /// the others lent as it is as they come and go, and never onto
     /// the person's own: one it names is carried to as a worker named
-    /// by `--eases-onto` is, and no other machine is. It is refused as
+    /// by `--eases-onto` is, and no other machine is, nor is one of
+    /// the person's own outside the cloud, though named. It is refused as
     /// `--vias-file` is where it isn't a plain file, another user owns
     /// it, or its group or anyone may write it; then, as while it
     /// can't be read or names no machine, nothing is carried. The
