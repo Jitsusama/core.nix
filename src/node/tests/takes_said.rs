@@ -77,3 +77,35 @@ async fn a_machine_declaring_no_line_reads_unsaid_whatever_the_asker_says() {
         "a line is only ever the machine's own, so tern's reads unsaid"
     );
 }
+
+#[tokio::test]
+async fn an_askers_word_of_another_shape_is_passed_over_and_its_carry_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
+    steward_claims(&socket).await;
+    asks_below(&socket, P7001);
+    // The word is the node's to lay, so whatever shape the
+    // orchestrator's command gave it, it refuses no carry.
+    let ordered = Request::Steer {
+        address: "harbor".to_owned(),
+        steer: json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+                      "takes": 7}),
+        proven: false,
+    };
+
+    assert!(
+        matches!(
+            ask(socket.clone(), ordered).await,
+            Ok(Response::Steered { .. })
+        ),
+        "the carry is ordered all the same"
+    );
+
+    let told = held_in(&inboxes(&socket).join("HARBOR"));
+    assert_eq!(
+        told.iter().map(|steer| &steer["takes"]).collect::<Vec<_>>(),
+        [&json!("unsaid")],
+        "and tern, declaring no line, reads unsaid"
+    );
+}

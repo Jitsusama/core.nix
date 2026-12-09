@@ -137,10 +137,17 @@ impl Steer {
         let Some(said) = said.as_object() else {
             return Err("a steer is an object of text, act, at, from and id".to_owned());
         };
-        let body: Map<String, Value> = FIELDS
+        let mut body: Map<String, Value> = FIELDS
             .iter()
             .filter_map(|field| Some(((*field).to_owned(), said.get(*field)?.clone())))
             .collect();
+        // The node lays it on an ordered carry over whatever its asker
+        // said, so there a word of another shape is passed over, as one
+        // of no field is, and refuses nothing.
+        let an_order = body.get("act").and_then(Value::as_str) == Some(ordered::ACT);
+        if an_order && body.get(TAKES).is_some_and(|takes| !takes.is_string()) {
+            body.remove(TAKES);
+        }
         let text = body.get("text").and_then(Value::as_str).unwrap_or("");
         let act = body.get("act").and_then(Value::as_str);
         if act.is_some_and(|act| act != WAKE && !ACTS.contains(&act)) {
@@ -187,9 +194,7 @@ impl Steer {
         } else if ORDERING.iter().any(|field| body.contains_key(*field)) {
             return Err("only an ordered carry says who ordered it and why".to_owned());
         }
-        if let Some(takes) = body.get(TAKES)
-            && (act != Some(ordered::ACT) || !takes.is_string())
-        {
+        if body.contains_key(TAKES) && act != Some(ordered::ACT) {
             return Err(
                 "only an ordered carry says what its machine takes, as one line of `takes`"
                     .to_owned(),
@@ -1113,11 +1118,19 @@ mod tests {
             json!({"act": "carry", "to": "tern", "takes": line}),
             json!({"act": "pause", "takes": line}),
             json!({"text": "a word", "takes": line}),
-            json!({"act": "ordered-carry", "to": "tern", "why": "its camera", "takes": 1}),
-            json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
-                   "takes": {"takes": 1}}),
+            json!({"act": "carry", "to": "tern", "takes": 1}),
         ] {
             assert!(Steer::new("AB12", &said).is_err(), "{said} is refused");
+        }
+        for odd in [json!(1), json!(null), json!({"takes": 1})] {
+            let said = json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
+                              "takes": odd});
+            let ordering = Steer::new("AB12", &said).expect("an ordered carry all the same");
+            assert_eq!(
+                ordering.body.get("takes"),
+                None,
+                "{odd} is no line, so it is passed over and the node's word stands alone"
+            );
         }
     }
 
