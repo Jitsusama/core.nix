@@ -176,16 +176,36 @@ pub(super) fn faded(since: i64) -> f64 {
 /// a presence lists what it likes, and one listing another cell's
 /// name would have that cell's talk told as its own.
 pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<String, String> {
+    let mut aliases = HashMap::new();
+    aliases_beneath(&mut aliases, sessions);
+    aliases
+}
+
+/// `aliases` with the names of `sessions` laid beneath what it holds,
+/// as [`aliases`] reads them: a name it holds stays whose it is. So
+/// the sessions a node reads first keep every name of theirs, an own
+/// address and a listed one alike, from those it reads after, and one
+/// of those whose own address is such a name has no name folded to
+/// it.
+pub fn aliases_beneath<'a>(
+    aliases: &mut HashMap<String, String>,
+    sessions: impl IntoIterator<Item = &'a Session>,
+) {
     let named: Vec<(String, &Session)> = sessions
         .into_iter()
         .filter(|session| forage::is_address(&session.address))
         .map(|session| (session.address.to_ascii_uppercase(), session))
         .collect();
-    let mut aliases: HashMap<String, String> = named
-        .iter()
-        .map(|(address, _)| (address.clone(), address.clone()))
-        .collect();
+    for (address, _) in &named {
+        aliases
+            .entry(address.clone())
+            .or_insert_with(|| address.clone());
+    }
     for (address, session) in named {
+        // Its own address is another's name: it names no cell here.
+        if aliases.get(&address) != Some(&address) {
+            continue;
+        }
         let others = session.presence["addresses"]
             .as_array()
             .into_iter()
@@ -198,7 +218,6 @@ pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<S
                 .or_insert_with(|| address.clone());
         }
     }
-    aliases
 }
 
 /// What `messages` say of the day before `now`, in milliseconds since
