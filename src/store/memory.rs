@@ -571,7 +571,9 @@ impl Memory {
 
     /// Has every read of the name the node is told the machine that
     /// keeps copies says fail, or work again, as `failing` says, and
-    /// nothing else: a machine's record is written all the while.
+    /// nothing else: a machine's record is written all the while. It
+    /// fails where no name is kept too, as a file spoiled in the
+    /// name's place does, where the folders answer none for no file.
     pub fn fail_copies_named(&self, failing: bool) {
         self.held().copies_named_fails = failing.then_some(io::ErrorKind::InvalidData);
     }

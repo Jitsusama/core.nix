@@ -2385,8 +2385,12 @@ impl Store for Folders {
 
     fn keep_copies_named(&self, name: Option<&str>) -> io::Result<()> {
         let Some(name) = name else {
-            return match fs::remove_file(self.claims.join(COPIES_NAMED)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            let path = self.claims.join(COPIES_NAMED);
+            return match fs::remove_file(&path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    let said = format!("{} can't be taken away: {error}", path.display());
+                    Err(io::Error::new(error.kind(), said))
+                }
                 _ => Ok(()),
             };
         };
@@ -2399,10 +2403,14 @@ impl Store for Folders {
             let said = format!("{} holds no name that reads: {why}", path.display());
             io::Error::new(io::ErrorKind::InvalidData, said)
         };
-        let held = match read_plain(&path) {
+        // Asked of the entry itself, no link followed: a link to
+        // nothing lies in the name's place, and is no name that reads.
+        match fs::symlink_metadata(&path) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            held => held.map_err(|error| unread(&error))?,
-        };
+            Err(error) => return Err(unread(&error)),
+            Ok(_) => {}
+        }
+        let held = read_plain(&path).map_err(|error| unread(&error))?;
         let name: String = serde_json::from_slice(&held).map_err(|error| unread(&error))?;
         copies_name(&name).map_err(|error| unread(&error))?;
         Ok(Some(name))
@@ -3944,7 +3952,7 @@ pub fn copies_name(name: &str) -> io::Result<&str> {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!(
-                "a name of {} letters is longer than the {COPIES_NAME_MOST} a machine's may be",
+                "a name of {} letters is longer than the {COPIES_NAME_MOST} this name may be",
                 name.len()
             ),
         ));
