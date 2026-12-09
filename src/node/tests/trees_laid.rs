@@ -132,6 +132,145 @@ async fn a_room_holding_all_it_may_starts_no_trees_relayed_any_other_way() {
     }
 }
 
+/// The arrival of `quest`'s own trees that tern left by no order,
+/// placed as `fenced` is.
+fn trees_of(fenced: &Start, quest: &str) -> Start {
+    let one = crate::carry::Done {
+        session: quest.to_owned(),
+        started_before: None,
+    };
+    let asked = crate::carry::arriving(quest, MAKER, "skiff", &one, None);
+    Start {
+        command: asked.command,
+        ..fenced.clone()
+    }
+}
+
+/// A room filled as [`a_room_filled`] fills one, the end of its link
+/// with its maker standing, that keeps its holds in `dir`.
+fn a_room_filled_holding(dir: &Path) -> (Shared<Memory>, Start) {
+    let (mut link, fenced, _placed) = a_room_filled(dir);
+    ends_link_with(&mut link, dir, MAKER);
+    link.held = dir.join("held");
+    (link, fenced)
+}
+
+/// Has the room `link` is hold the arrival of `quest`'s own trees
+/// that tern left, as hold `held`: its record beside its socket, held
+/// by this process, so it reads as running.
+fn runs_the_trees_of(link: &Shared<Memory>, held: &str, quest: &str) {
+    let one = crate::carry::Done {
+        session: quest.to_owned(),
+        started_before: None,
+    };
+    let trees = crate::carry::arriving(quest, MAKER, "skiff", &one, None);
+    fs::create_dir_all(&link.held).expect("the holders' folder is made");
+    let record = json!({"id": held, "command": trees.command, "folder": "/",
+                        "holder": std::process::id(), "pid": 0, "parked": false,
+                        "since": "2026-12-09T06:00:00Z", "windows": []});
+    fs::write(link.held.join(format!("{held}.json")), record.to_string()).expect("its record");
+    fs::write(hold::socket(&link.held, held), b"").expect("its socket stands");
+}
+
+/// What `link` answers the trees of `quest` its maker's end relays
+/// over a link a key proved.
+async fn trees_relayed(
+    link: &Shared<Memory>,
+    dir: &Path,
+    fenced: &Start,
+    quest: &str,
+) -> Result<&'static str, String> {
+    relayed_as(link, dir, (MAKER, true, true), trees_of(fenced, quest)).await
+}
+
+/// Other quests whose trees a room of these tests holds.
+const OTHERS: [&str; 4] = [
+    "QEST-20261107-WHARF1",
+    "QEST-20261107-WHARF2",
+    "QEST-20261107-WHARF3",
+    "QEST-20261107-WHARF4",
+];
+
+// The same order, its other side: with three running, a fourth
+// quest's trees still begin in a room holding all it may.
+#[tokio::test]
+async fn a_room_where_three_trees_arrivals_run_starts_a_fourth_holding_all_it_may() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    for (at, quest) in OTHERS[..3].iter().enumerate() {
+        runs_the_trees_of(&link, &format!("hwharf{at}"), quest);
+    }
+    let began = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
+    assert!(
+        began.is_ok(),
+        "a fourth quest's trees begin in a room holding all it may: {began:?}"
+    );
+}
+
+/// Has `link` hold what it starts with a holder that answers the
+/// first start given it only once a file `go` stands in `dir`, or
+/// after ten seconds, and every later one at once; and begins the
+/// arrival of `quest`'s trees its maker's end relays, answering
+/// once that holder was asked, with whether it began in the end.
+async fn begins_slowly(
+    link: &mut Shared<Memory>,
+    dir: &Path,
+    fenced: &Start,
+    quest: &str,
+) -> tokio::task::JoinHandle<bool> {
+    let (holder, at) = (dir.join("slow"), dir.display());
+    crate::stand_in::program(
+        &holder,
+        &format!(
+            "#!/bin/sh\nif [ ! -e {at}/reached ]; then\n  : > {at}/reached\n  tries=0\n  \
+             while [ ! -e {at}/go ] && [ $tries -lt 500 ]; do\n    sleep 0.02\n    \
+             tries=$((tries + 1))\n  done\nfi\nprintf '%s\\n' \"$@\" > {at}/given\necho held\n"
+        ),
+    );
+    link.starter = Some(Arc::new(Starter {
+        program: holder,
+        scope: start::Scope::None,
+        kit: None,
+        worker_socket: None,
+    }));
+    let first = tokio::spawn({
+        let (link, start) = (link.clone(), trees_of(fenced, quest));
+        async move {
+            let relayed = Request::Relayed {
+                from: MAKER.to_owned(),
+                start,
+                proven: true,
+                made: true,
+            };
+            matches!(answered(&link, Ok(relayed)).await, Answer::Ok(_))
+        }
+    });
+    let reached = dir.join("reached");
+    eventually("the slow holder is asked", || reached.exists()).await;
+    first
+}
+
+// The same order, what stood before it: a second arrival of one
+// quest's trees asked while the first is beginning never reaches
+// the count. Its session's word is held across the first's start,
+// as any session being reopened is, so the second is refused
+// outright.
+#[tokio::test]
+async fn a_second_arrival_of_a_quests_trees_is_refused_as_the_first_begins() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room_filled_holding(dir.path());
+    let first = begins_slowly(&mut link, dir.path(), &fenced, QUEST).await;
+    let refused = trees_relayed(&link, dir.path(), &fenced, QUEST)
+        .await
+        .expect_err("a second asked as the first begins is refused");
+    assert!(
+        refused.contains(&format!("{QUEST} is being reopened on skiff already")),
+        "as a session being reopened is: {refused}"
+    );
+    fs::write(dir.path().join("go"), b"").expect("the holder is told to answer");
+    assert!(first.await.expect("it ends"), "the first began");
+}
+
 /// Skiff carrying HARBOR's session to tern, a room booked for HARBOR
 /// by a make that promised one session at most, on which skiff
 /// placed a start a moment ago, as the session's own start is placed
@@ -228,7 +367,7 @@ async fn a_carry_whose_start_a_link_took_and_none_began_sends_no_trees_on() {
 // traced: a carry this node carries on whose session's start its
 // own placement answered nowhere has sent nothing on, and the node
 // brings that session back here once every start it asked was
-// answered so. Until a start of the carry left, its trees are
+// answered so. Until a start of the carry began, its trees are
 // weighed as any start, and refused the same machine: sent on
 // alone they would leave the session closed here and started
 // nowhere. So are trees asked before any session, as those of a
