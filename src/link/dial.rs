@@ -1579,6 +1579,37 @@ mod tests {
         program.display().to_string()
     }
 
+    // The second commit of home's half: the machine that keeps copies
+    // is a worker by the dial that reaches it, held to a file of keys,
+    // so it is refused all a worker is whatever it says of itself.
+    #[tokio::test]
+    async fn a_dial_held_to_a_file_of_keys_reaches_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stand_in = provider(dir.path(), "exit 0\n");
+        let reaches_a_worker = |held: Option<Held>| {
+            let ssh = Ssh {
+                destination: "tern@kestrel".to_owned(),
+                options: Vec::new(),
+                command: "mycelium".to_owned(),
+                named: None,
+                held,
+            };
+            let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
+            connection.worker
+        };
+        let held = Held {
+            keys: dir.path().join("known"),
+        };
+        assert!(
+            reaches_a_worker(Some(held)),
+            "the dial held to a file of keys reaches a worker"
+        );
+        assert!(
+            !reaches_a_worker(None),
+            "and a dial held to none reaches a machine as it declares itself"
+        );
+    }
+
     #[tokio::test]
     async fn a_program_releases_the_machine_it_reaches_and_ssh_never_does() {
         let dir = tempfile::tempdir().expect("a temporary folder");

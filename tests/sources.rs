@@ -260,3 +260,54 @@ fn a_line_that_reads_the_source_is_told_from_one_that_reads_what_is_written() {
     ));
     assert!(!reads_the_source("let source = read(\"clones.rs\");"));
 }
+
+/// Each line of the crate's code, its tests apart, that says who
+/// keeps copies on a link otherwise than by naming nobody or by
+/// declaring the field: the file under src, then the line.
+fn marks_of_copies() -> Vec<String> {
+    let src = src();
+    let mut found = Vec::new();
+    walk(&src, &["tests", "tests.rs"], &mut found);
+    found.sort();
+    // The command's own two are the word a start line says, as it
+    // is parsed and as the node holds it: neither is a link's.
+    let plain = [
+        "keeps_copies: None,",
+        "pub keeps_copies: Option<Held>,",
+        "keeps_copies: bool,",
+        "keeps_copies: Option<(String, PathBuf)>,",
+    ];
+    found
+        .iter()
+        .flat_map(|path| {
+            let text = std::fs::read_to_string(path).expect("a source");
+            let file = path.strip_prefix(&src).expect("a file under src");
+            before_its_tests(&text)
+                .lines()
+                .map(str::trim)
+                .filter(|line| line.starts_with("keeps_copies:") || line.starts_with("pub keeps_"))
+                .filter(|line| !plain.contains(line))
+                .map(|line| format!("{}: {line}", file.display()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+// The second commit of home's half: a link is the machine's that
+// keeps copies by the dial held to its file of keys and by nothing
+// else, so the mark is laid in one place, beside the mark of a
+// worker, and every other way in says nobody keeps copies there.
+#[test]
+fn a_link_is_marked_the_machines_that_keeps_copies_by_the_held_dial_alone() {
+    assert_eq!(
+        marks_of_copies(),
+        ["link/dial.rs: keeps_copies: self.held.clone(),"],
+        "one line of the crate's code lays the mark, the held dial's"
+    );
+    let dial = std::fs::read_to_string(src().join("link/dial.rs")).expect("the dial");
+    let laid = "worker: self.held.is_some(),\n            keeps_copies: self.held.clone(),";
+    assert!(
+        before_its_tests(&dial).contains(laid),
+        "and it lays the mark of a worker with it, by the same dial"
+    );
+}
