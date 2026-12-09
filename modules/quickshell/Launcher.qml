@@ -10578,8 +10578,7 @@ Scope {
             : row.drawer ?? heldDrawer(row);
         if (told && typeof row.drawerUnread === "function" && row.drawerUnread())
             told.unread = true;
-        const drawer = own ? own : { title: row.name, body: row.reads ?? "",
-            picture: row.picture ?? "", across: row.across ?? 0, down: row.down ?? 0 };
+        const drawer = own ? own : Showing.composed(row);
         // One that would only repeat its row is never shown (Showing.adds);
         // one shown lists its row's acts and their keys (Showing.acted),
         // but not `bare`, as drawerWanted asks it (drawerActed).
