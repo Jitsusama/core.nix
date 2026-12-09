@@ -1097,12 +1097,16 @@ impl Hands for Through {
 
     fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
         let mut elsewhere = Vec::new();
+        // Asked again for across them all, never for each: a hold
+        // that lingers is one program starting, not one a done file.
+        let until = Instant::now() + HELD_ASKED;
         for session in sessions {
             if self.holding.contains_key(*session) {
                 continue;
             }
             let shown = escaped_and_cut(session, STRAY_NAMED);
-            match held(&self.handover, session, HELD_ASKED) {
+            let asked_for = until.saturating_duration_since(Instant::now());
+            match held(&self.handover, session, asked_for) {
                 Ok(Some(hold)) => {
                     self.holding.insert((*session).to_owned(), hold);
                 }
@@ -1129,7 +1133,14 @@ impl Hands for Through {
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
         let from = self.read.get(&one.session).map(String::as_str);
-        mark_started(&self.handover, &one.session, to, from)
+        mark_started(&self.handover, &one.session, to, from)?;
+        // Its mark keeps every carry from it now, so its hold goes:
+        // kept through this carry's waits to close and be answered,
+        // it failed a carry taken meanwhile of a session carried
+        // again, or of the whole quest (council 000007 of 9 December
+        // 2026). One whose mark couldn't be written is held on.
+        self.holding.remove(&one.session);
+        Ok(())
     }
 
     fn ties(&mut self) -> Result<Vec<Value>, String> {
@@ -2504,11 +2515,12 @@ pub fn forget_failed(handover: &Path, of: &BTreeSet<&str>) -> Result<Vec<String>
 /// and the session's id ([`held`]).
 pub const CARRY_HELD: &str = ".carry-held";
 
-/// How long a carry asks again for a hold another has ([`held`]). A
-/// hold just let go lingers a moment where its holder was starting a
-/// program as it held: the child has what its parent had open until
-/// it runs that program. A carry holds for minutes, so a hold not let
-/// go in this long is one.
+/// How long a carry asks again for the holds others have ([`held`]),
+/// across every done file it gathered and not for each. A hold just
+/// let go lingers a moment where its holder was starting a program as
+/// it held: the child has what its parent had open until it runs that
+/// program. A carry holds until it has started from a done file, so a
+/// hold not let go in this long is one.
 pub const HELD_ASKED: Duration = Duration::from_millis(500);
 
 /// How often a hold another has is asked for again ([`held`]).
@@ -2521,37 +2533,40 @@ const HELD_EVERY: Duration = Duration::from_millis(25);
 /// so what stands at the name may be a link to a file elsewhere or a
 /// pipe nobody reads: followed or waited on, a carry or the node
 /// would make and lock a file outside the handover, or wait for good
-/// (council 000006 of 9 December 2026). One it makes is readable by
-/// every account whatever its maker's umask, since another account's
-/// carry, or the node, holds it as read where it can't write it.
+/// (council 000006 of 9 December 2026). Nor is one with a second
+/// name: a hard link to a file elsewhere is that file, which others
+/// may lock for themselves (council 000007 of that day). It is opened
+/// to read alone, which is all a lock asks, so another account's
+/// file and one in a handover that can't be written are held as any;
+/// one it makes is readable by every account whatever its maker's
+/// umask, where the disk lets its mode be set.
 fn hold_file(path: &Path) -> io::Result<fs::File> {
     use rustix::fs::{Mode, OFlags};
-    use rustix::io::Errno;
-    let plain = OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    use std::os::unix::fs::MetadataExt as _;
+    let plain = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let readable = Mode::from_raw_mode(0o644);
-    let making = plain | OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL;
-    let hold = match rustix::fs::open(path, making, readable) {
+    let hold = match rustix::fs::open(path, plain | OFlags::CREATE | OFlags::EXCL, readable) {
         Ok(made) => {
-            rustix::fs::fchmod(&made, readable)?;
+            // Asked for as it was made, and set past the umask only
+            // where it can be: the hold is one either way.
+            let _ = rustix::fs::fchmod(&made, readable);
             made
         }
-        Err(Errno::EXIST) => match rustix::fs::open(path, plain | OFlags::WRONLY, Mode::empty()) {
-            // Another account's, made before: it is held as read.
-            Err(Errno::ACCESS) => rustix::fs::open(path, plain | OFlags::RDONLY, Mode::empty())?,
-            stands => stands?,
-        },
+        Err(rustix::io::Errno::EXIST) => rustix::fs::open(path, plain, Mode::empty())?,
         Err(error) => return Err(error.into()),
     };
     let hold = fs::File::from(hold);
-    if !hold.metadata()?.is_file() {
-        let why = "what stands at its name is no plain file";
+    let found = hold.metadata()?;
+    if !found.is_file() || found.nlink() != 1 {
+        let why = "what stands at its name is no plain file of that name alone";
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     Ok(hold)
 }
 
 /// Holds `session`'s done file in `handover` for the caller alone: a
-/// carry from its gather to its end, and this machine's node while it
+/// carry from its gather until it marks the file started, or to its
+/// end where it starts nothing of it, and this machine's node while it
 /// looks at the file and starts its session here again. It answers
 /// the hold, let go as it is dropped or its process ends, or none
 /// where another has it. The hold is the system's lock on a file
@@ -2636,18 +2651,29 @@ pub fn mark_back(handover: &Path, session: &str, here: &str) -> Result<(), Strin
 /// may open nothing, refused by the harness or its program gone at
 /// once, and nothing here sees which: a session that does open has
 /// its done file set aside by the harness as its log opens, so one
-/// that stands past this never opened from it, and a carry taken
-/// again starts it as any. Long beside a program's start on a busy
-/// machine, and short beside how soon a person takes a carry again.
+/// that stands past this is taken as never opened from, and a carry
+/// taken again starts it as any. That rests on the harness, which
+/// nothing here reads: where it sets the done file aside later than
+/// this, or never, as for a session left open and unasked, a carry
+/// of all that rests starts the session where it goes though it
+/// runs here, as every such carry did before the mark. Long beside a
+/// program's start on a busy machine, and short beside how soon a
+/// person takes a carry again.
 pub const BACK_OPENS_WITHIN: Duration = Duration::from_secs(300);
 
 /// Whether `mark` says the session of the done file at `done` was
 /// brought back here from it and may be opening yet: a mark no older
-/// than the file ([`marked`]), written within [`BACK_OPENS_WITHIN`].
-/// One from a time yet to come counts, as one just written.
+/// than the file ([`marked`]), written within [`BACK_OPENS_WITHIN`]
+/// of now, either way. One dated a little ahead counts, as a clock
+/// set back since its writing leaves it; one dated further ahead
+/// than that is no writing of this node's, and counted, it kept the
+/// done file from every carry until its date (a reader's row of 9
+/// December 2026).
 fn back_marked(done: &Path, mark: &Path) -> bool {
-    let young =
-        |at: std::time::SystemTime| at.elapsed().map_or(true, |since| since < BACK_OPENS_WITHIN);
+    let young = |at: std::time::SystemTime| {
+        let from_now = at.elapsed().unwrap_or_else(|ahead| ahead.duration());
+        from_now < BACK_OPENS_WITHIN
+    };
     marked(done, mark)
         && fs::metadata(mark)
             .and_then(|file| file.modified())
@@ -2673,6 +2699,22 @@ fn laid_whole(handover: &Path, named: &str, said: &[u8]) -> Result<(), String> {
             let _ = fs::remove_file(&aside);
             format!("{}: {error}", handover.display())
         })
+}
+
+/// Whether the word a failed carry left in `handover` for `session`
+/// ([`mark_failed`]) answers the done file that stands beside it:
+/// names that file's `at`, as the harness holds it to. One left for
+/// a done file since written afresh answers nothing.
+#[must_use]
+pub fn failed_answers(handover: &Path, session: &str) -> bool {
+    if !names_a_mark(session) {
+        return false;
+    }
+    let word = done_read(&handover.join(format!("{session}{CARRY_FAILED}")))
+        .ok()
+        .and_then(|read| serde_json::from_str::<Value>(&read).ok());
+    let names = word.as_ref().and_then(|word| word["done"].as_str());
+    names.is_some_and(|names| done_said_at(handover, session).is_ok_and(|at| at == names))
 }
 
 /// Whether a failed carry's word stands in `handover` for `session`
@@ -8471,9 +8513,7 @@ mod tests {
         session: &str,
         within: Duration,
     ) -> std::io::Result<Option<fs::File>> {
-        // Tells nothing yet: a hold is asked for half a second alone.
-        let _ = (handover, session, within);
-        Ok(None)
+        super::held(handover, session, within)
     }
 
     // A hold just let go lingers a moment, which is what a hold is

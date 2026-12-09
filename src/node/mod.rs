@@ -4999,6 +4999,10 @@ const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is s
 /// ([`through::HELD_ASKED`]), since a hold just let go lingers in a
 /// child its holder was starting, longest on the busy machine a
 /// carry is ordered off, and nothing else brings the session back.
+/// It is spent for each session, twice: once before its word and
+/// once before its start, each on the blocking task its carry ran
+/// on, so a failed carry of several sessions another carry holds
+/// waits this long for each before the last is answered.
 #[cfg(not(test))]
 const HELD_HERE_WITHIN: Duration = Duration::from_secs(5);
 
@@ -16853,7 +16857,11 @@ impl<S: Store> Shared<S> {
     /// done file. With them comes the hold on that done file, for the
     /// word to be written under, or none where it couldn't be asked
     /// for: a handover that takes no hold stops no carry, and ends no
-    /// bring-back either, which goes on as before any was held.
+    /// bring-back either, which goes on as before any was held. Once
+    /// it holds, it looks again that nothing has started from the
+    /// done file, since the caller's look came before the hold. It
+    /// waits for that hold where it runs ([`HELD_HERE_WITHIN`]), so
+    /// it is for the blocking task a carry ran on and no other.
     fn failed_unstarted<'a>(
         &self,
         handover: &Path,
@@ -16890,14 +16898,22 @@ impl<S: Store> Shared<S> {
         }
         // A carry that holds the done file starts it where it goes,
         // and a word left meanwhile would keep it from that.
-        match through::held(handover, id, HELD_HERE_WITHIN) {
-            Ok(held) if held.is_none() => Err(format!("{HELD_ELSEWHERE}, {UNSTARTED_HERE}")),
-            Ok(held) => Ok((newest, step, held)),
+        let held = match through::held(handover, id, HELD_HERE_WITHIN) {
+            Ok(None) => return Err(format!("{HELD_ELSEWHERE}, {UNSTARTED_HERE}")),
+            Ok(held) => held,
             Err(error) => {
                 Self::unheld_said(handover, id, &error);
-                Ok((newest, step, None))
+                None
             }
+        };
+        // A look made before the hold says nothing of a start made
+        // since: a carry that started the done file and let go as
+        // this was asked for left one the word must not answer
+        // (council 000007 of 9 December 2026).
+        if !through::unstarted_in(handover).iter().any(|one| one == id) {
+            return Err(STARTED_FROM.to_owned());
         }
+        Ok((newest, step, held))
     }
 
     /// Says in the log that the done file of the session `id` in
@@ -17055,12 +17071,29 @@ impl<S: Store> Shared<S> {
     /// A session that runs here again, by this start or its own
     /// holder's, has its done file marked ([`Self::marked_back`]),
     /// which keeps a carry of all that rests from it while its log
-    /// opens: the harness sets the done file aside as it does, which
-    /// nothing here reads.
+    /// opens ([`through::BACK_OPENS_WITHIN`]): the harness sets the
+    /// done file aside as it does, which nothing here reads, and
+    /// where it doesn't in that time the done file is a carry's
+    /// again. One its own holder took back is marked under the hold
+    /// and only where the word still answers the done file that
+    /// stands ([`through::failed_answers`]). Like
+    /// [`Self::failed_unstarted`] it waits for its hold where it
+    /// runs, on the blocking task its carry ran on.
     async fn back_here(&self, id: &str, handover: &Path) -> Result<Option<Started>, String> {
         match self.waits_here(id, |runs, held| runs || !held).await? {
             (true, _) => {
-                self.marked_back(handover, id);
+                // Marked under the hold, and only where the word still
+                // answers the done file that stands: one the session
+                // wrote afresh for a carry it was told since is that
+                // carry's, and one a carry holds went with its word
+                // (council 000007 of 9 December 2026).
+                let held = through::held(handover, id, through::HELD_ASKED);
+                if let Err(error) = &held {
+                    Self::unheld_said(handover, id, error);
+                }
+                if !matches!(held, Ok(None)) && through::failed_answers(handover, id) {
+                    self.marked_back(handover, id);
+                }
                 return Ok(None);
             }
             (false, Some(hold)) => {
