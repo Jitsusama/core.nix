@@ -22430,23 +22430,22 @@ impl<S: Store> Shared<S> {
     /// live session goes by its name.
     ///
     /// None is made of a session that stands here as the start is
-    /// asked, running or parked to wake ([`stands`]): the handover
-    /// names the sessions a carry brings, and a seat on that room
-    /// writes there, so the room's word of one that is here already
-    /// would name a session it never carried by a file of that seat's.
-    /// It keeps what it stands as, and the log says so.
+    /// asked, as a carry asked back is held
+    /// ([`Self::stands_here_as`]): running or parked to wake, by the
+    /// node's record or by its presence here, or just woken by a pi
+    /// host here. The handover names the sessions a carry brings, and
+    /// a seat on that room writes there, so the room's word of one
+    /// that is here already would name a session it never carried by
+    /// a file of that seat's. It keeps what it stands as, and the log
+    /// says so, with how it stands.
     fn stands_as_its_cell(&self, from: &str, asked: &Start) -> Option<(String, arrival::Carried)> {
         let (session, carried) = (self.starts_apart && asked.carries)
             .then(|| carry_noted(from, &asked.command))
             .flatten()?;
-        let sessions = self.lock().state.sessions();
-        let stands_here = sessions
-            .iter()
-            .any(|one| one.id == session && one.machine == self.machine && stands(one));
-        if stands_here {
+        if let Some(how) = self.stands_here_as(&session) {
             said!(
                 "{session:?} carried from {from:?} isn't noted: it stands here already, \
-                 running or parked, so it keeps what it stands as"
+                 {how}, so it keeps what it stands as"
             );
             return None;
         }

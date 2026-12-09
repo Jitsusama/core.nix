@@ -404,3 +404,76 @@ async fn a_seat_carried_from_a_room_beside_renames_nothing_that_stands_here() {
         );
     }
 }
+
+/// Asks `link` the arrival of `s-native`, which stands there already
+/// in a way its node's record doesn't hold, as the room beside
+/// relays the person's carry of it with a cell file left for it, and
+/// holds that it runs after as NATIVE, named by no file left beside,
+/// the log saying once that it stands `how`.
+async fn native_keeps_its_name(link: &Shared<Memory>, dir: &Path, how: &str) {
+    let before = crate::lines::said().len();
+    let native = carried_from(BESIDE, "s-native");
+    let began = relayed_as(link, dir, (BESIDE, true, false), native).await;
+    assert_eq!(began, Ok("FENCED=fence"), "an agent's start, begun");
+    runs(link, ("s-native", "NATIVE"), true);
+    link.each_minute();
+    let cells = link.cell_records();
+    assert!(
+        cells.contains_key("cell:NATIVE") && !cells.contains_key("cell:FORGED"),
+        "one that stands here {how} is named by no file left beside: {:?}",
+        cells.keys()
+    );
+    let said = crate::lines::said();
+    let unnoted = format!(
+        "\"s-native\" carried from \"wren\" isn't noted: it stands here already, {how}, so \
+         it keeps what it stands as"
+    );
+    assert_eq!(
+        said[before..]
+            .iter()
+            .filter(|line| line.contains(&unnoted))
+            .count(),
+        1,
+        "and the log says once how it stands: {said:?}"
+    );
+}
+
+// The security register's row of 8 December 2026 on a carry asked
+// back, and our round on its mend (000126): a session parked here
+// that its pi host has just woken is neither parked nor running in
+// the node's record until its own pi names itself, half a minute or
+// so. A carry asked back names none such; a room beside's word, held
+// to the record alone, still named it by the file left there.
+#[tokio::test]
+async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
+    let woken = json!({"session": "s-native", "addresses": ["NATIVE"], "groups": [],
+                       "busy": false, "state": "listening", "quest": CARRIED,
+                       "hosted": {"host": "work-background", "conversation": "c-native"},
+                       "boot": store::folders::boot_id(),
+                       "at": jiff::Timestamp::now().to_string()});
+    link.store.start_here("s-native", woken, false);
+    link.read_sessions();
+    native_keeps_its_name(&link, dir.path(), "just woken by its host").await;
+}
+
+// Our round on the hold above (000022): the record makes no session
+// of a presence that lists no address, so one parked here that
+// lists none stands by its presence alone, however lately the
+// record was read. The room beside's word named it too.
+#[tokio::test]
+async fn a_seat_carried_from_a_room_beside_renames_none_its_presence_alone_says_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
+    let parked = json!({"session": "s-native", "addresses": [], "groups": [],
+                        "busy": false, "state": "parked", "quest": CARRIED,
+                        "at": jiff::Timestamp::now().to_string()});
+    link.store.start_here("s-native", parked, false);
+    link.read_sessions();
+    let how = "running or parked as its presence here says now, which this node's record \
+               doesn't hold";
+    native_keeps_its_name(&link, dir.path(), how).await;
+}
