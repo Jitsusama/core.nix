@@ -379,7 +379,10 @@ impl Arrivals {
 
     /// `made`, the tie records this node makes, with each tie and talk
     /// the cells that arrived brought heard within a day of `now`,
-    /// where this node holds none of it heard later. A cell's file is
+    /// where this node holds none of it heard later, and each talk
+    /// brought that counts a message where what this node holds of
+    /// it, though heard later, counts none ([`counts`]). A cell's
+    /// file is
     /// its session's to write, so the ties each cell brought are held
     /// to [`bounded`]'s count and strength, once, the first time they
     /// are weighed here: from then on they fade from when each was
@@ -409,12 +412,26 @@ impl Arrivals {
                 continue;
             }
             let key = key.to_owned();
-            let later = made.get(&key).is_some_and(|held| held.heard() >= heard);
+            // Only a talk brought that counts a message asks what this
+            // node's own record counts, so no tie's record is parsed.
+            let brings = record["today"].as_u64().is_some_and(|today| today != 0);
+            let later = (made.get(&key))
+                .is_some_and(|held| held.heard() >= heard && (!brings || counts(held)));
             if !later {
                 made.insert(key, daemon::Record::from(record));
             }
         }
     }
+}
+
+/// Whether `held`, a record this node made of the day's messages,
+/// counts any of them. A cell's own talk counts those the cell
+/// sent, so one only talked to has a record that counts none, heard
+/// at the last message to it: no talk of its own to set against
+/// what it brought, where that counts some. A tie's record, or
+/// one whose count can't be read, counts.
+fn counts(held: &daemon::Record) -> bool {
+    held.value()["today"].as_u64() != Some(0)
 }
 
 /// Says of each of `arrived`, a session whose cell was read just
@@ -1178,6 +1195,65 @@ mod tests {
             (brought_now(&made) - 1.0).abs() < 1e-9,
             "the one brought, heard later, stands: {}",
             brought_now(&made)
+        );
+    }
+
+    /// How much the cell HARBOR was heard lately, as a hub reads its
+    /// talk, and the `ties` that talk says, once it arrived with a
+    /// talk of `(hour, today)` and seven ties and `messages` were
+    /// sent here after it.
+    fn harbour_after(talk: (u64, u64), messages: &[Value]) -> Option<(f64, u64)> {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let mut brought = harbour();
+        brought["talk"] = json!({"key": "tie:HARBOR", "kind": "tie", "heard": NOW - 60_000,
+                                 "hour": talk.0, "today": talk.1, "ties": 7});
+        left(scratch.path(), "tern", "s-harbour", &brought);
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let sessions = [session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        let at = jiff::Timestamp::from_millisecond(NOW - 30_000).expect("a time");
+        let messages: Vec<crate::record::Message> = (messages.iter())
+            .map(|said| {
+                let mut said = said.clone();
+                said["at"] = json!(at.to_string());
+                said["text"] = json!("said");
+                serde_json::from_value(said).expect("a message")
+            })
+            .collect();
+        // As the node makes its own records of the day's messages.
+        let mut made = super::tie::records(super::tie::talk(&messages, &HashMap::new(), NOW));
+        arrivals.ties(&mut made, NOW);
+        let record = made.get("tie:HARBOR")?.value();
+        let (_, heard) = crate::node::hub::heard(&record)?;
+        Some((heard, record["ties"].as_u64()?))
+    }
+
+    // A council on the need route (000053, F12): a message sent TO a
+    // carried cell moves this node's own record of that cell's talk
+    // forward and counts nothing in it, so that empty record was the
+    // later one, the talk the cell brought was dropped, and a busy
+    // carried cell ranked among a subject's hubs as one never heard.
+    #[test]
+    fn the_talk_a_cell_brought_outlasts_a_message_sent_to_it_here() {
+        let to_it = [json!({"id": "m1", "from": "KELP01", "groups": ["peer.harbor"]})];
+        let by_it = [json!({"id": "m2", "from": "HARBOR", "groups": ["peer.kelp01"]})];
+        assert_eq!(
+            (
+                harbour_after((5, 50), &to_it),
+                harbour_after((5, 50), &by_it)
+            ),
+            (Some((5.0 + 50.0 / 24.0, 7)), Some((1.0 + 1.0 / 24.0, 1))),
+            "what it brought stands past a message to it; its own talk here, one message \
+             of it, is the later word and stands in its place"
+        );
+        // A talk brought that counts nothing has nothing to set
+        // against the record made here, which is the later one.
+        assert_eq!(
+            harbour_after((0, 0), &to_it),
+            Some((0.0, 1)),
+            "a cell that brought no talk of its own is read by the record this node made \
+             at the message to it"
         );
     }
 

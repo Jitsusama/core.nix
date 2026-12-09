@@ -7379,8 +7379,15 @@ in order and says each step:
    node weighs it: from then on it fades as a tie held there does.
    The file is the session's to write, so these bound a forged cell
    rather than prove it: the leaving node's own ties would. It is
-   weighed as a hub by its cell's talk. Carried on again, it brings
-   that cell.
+   weighed as a hub by its cell's talk. The talk it brought, where
+   it counts a message of the day, stands for a day from when it was
+   heard, as a tie it brought does, saying its `hour`, `today` and
+   `ties` as brought, until the arriving node's own record of the
+   cell, heard no earlier, counts a message the cell sent. A message
+   sent to the cell moves that record's time and counts nothing in
+   it, so of itself it leaves the brought talk standing. A talk
+   brought that counts none yields to that record once it is heard
+   no earlier. Carried on again, it brings that cell.
 3. `share`: the quest is shared with `handover`, as `mycelium share
    --scratch handover` does; to a worker, as `--to` with `--write`
    does, giving it the quest alone, none above it, to write as well
@@ -16284,9 +16291,10 @@ So a need a session routes there walks ties whole for its first hop
 and short past it, and finds a hub for a subject. A node picks a
 subject's hubs, and orders each one's fits, by how much each cell
 talked. Of a cell living on the room that is what the room heard
-itself or, of one carried there and neither heard nor talked to
-there since, what that cell brought
-([Carrying a Quest](#carrying-a-quest)). Of a cell living on another
+itself or, of one carried there, what that cell brought until the
+room's own record of it, heard no earlier, counts a message the
+cell sent ([Carrying a Quest](#carrying-a-quest)). Of a cell living
+on another
 machine it is what that machine says with its facts, its `talked`
 (see `"Machine"`), where it says the cell's count: the count that
 machine's own node orders the cell by. Where it says none, as a
