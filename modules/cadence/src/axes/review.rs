@@ -184,10 +184,10 @@ fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
     };
     Sources {
         notices: text(state_home.join("notices/notices.json")),
-        looks: files(&pi.join("looks"), "json")
-            .into_iter()
-            .map(text)
-            .collect(),
+        // A folder that can't be listed reads as no looks, as it did:
+        // the week's noise is a tally, and the hour's measure of the
+        // same folder says where the list couldn't be read.
+        looks: crate::looks::texts(&pi.join("looks")).unwrap_or_default(),
         landings: text(pi.join("mesh-workflow/landings.json")),
         messages: messages::read(&pi, since, None),
         asked: crate::findings::asked_in(&text(folder.join(crate::findings::KEPT))),
