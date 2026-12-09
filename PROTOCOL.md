@@ -18491,6 +18491,7 @@ in milliseconds.
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
 | `carry` with `quest` and `to` | `carried`, where its sessions went, as `mycelium carry` says it |
+| `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, and `unread`, each session not read |
 
 A record carries `key` (`session:<id>`, `machine:<name>`,
 `message:<id>`, `team:<address>`, `network:<name>`, `cell:<name>`,
@@ -19596,6 +19597,54 @@ machine's node over its link with `checked` set. It is answered once
 the carry has ended, the connection's other asks answered meanwhile.
 A quest nothing runs, or one split across machines, is `refused`, as
 is a carry whose step failed, saying which step and why.
+A `recall` searches what sessions wrote, and only the person's own
+login may ask it: one an agent's process asks is `refused`, as a
+`carry` is, and so is one from a process a session claims or a
+fence marks, as of a cell's tray, since such a process may stand
+in the person's own unit. Where a listing tells a machine's
+processes, as on a Mac, no fence's mark is read, so a process an
+agent left behind, below no pi and claimed by no session, is
+answered there as the person is, as its `carry` is; and a listing
+that told nothing refuses the person's own login too, as of a
+`carry`, the refusal saying so and that asking again mends it
+where the listing that failed is the one read for a session's
+claim. `sessions` names 1 to 64 of them, each once, as
+`{"id", "all", "any"}`: an `id` of letters, digits, `-` and `_`,
+96 at most, and the words a line found holds
+every one of (`all`) or one of (`any`), 1 to 8 a session together,
+each a printable line of 1 to 64 characters. `most` is how
+many lines it asks of each session, 1 to 20, and 20 unsaid;
+`within` is how long it waits for one machine's reader, 1 to 30000
+milliseconds, and 10000 unsaid. An ask past one of these is
+`refused`, saying which, before anything is run. The node reads no
+log itself. It hands the ask, as it read it, on the input of the
+reader a node given `--recalls-with JSON` runs, the words of a
+command, and takes the first line that reader prints, where it
+then ends well, what it prints past that line
+dropped unread, as `{"recalled": [{"id", "lines",
+"older"}]}`: `lines` at most `most`, each `{"entry", "nth", "who",
+"text"}` with `entry` an id as a session's is, `nth` a count, `who`
+`person` or `model`, and `text` one printable line of 400
+characters at most; `older` how many older lines hold the words,
+or `more`. A printable line holds no control character, a tab
+among them, and no separator of lines or paragraphs; a session
+with a line that is none is out of that shape whole. Of a line
+those four fields are kept. The answer
+carries `recalled`, those sessions in the order asked, and `unread`,
+the id of each other session asked: one the record shows on
+another machine, which no link carries a recall to yet; one its
+reader left out or answered out of that shape; and each session
+where the node was given no reader, or its reader can't be
+started, ends badly, prints no answer, or has not both printed one
+and ended within `within`, when it is ended. A machine's answer holds a
+mebibyte of text at most: the session whose lines would pass it
+keeps those that fit and says `more`, and each session after it is
+`unread`. The node keeps nothing of a recall or of its answer, and
+its log says that a reader answered nothing and how it failed,
+with no word asked for, session named or line found. A daemon that
+is no machine's node refuses a `recall` as `refused`, and a node
+from before the word answers `unknown-ask`, so a caller tells
+either from a search that found nothing.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names

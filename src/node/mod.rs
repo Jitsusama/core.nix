@@ -95,6 +95,7 @@ mod link_end;
 mod network;
 mod nowhere;
 mod once;
+mod recall;
 mod rested;
 mod rests;
 mod stood;
@@ -2635,6 +2636,10 @@ pub struct Given {
     /// The command it runs, its words whole, for each secret a session on
     /// another machine asks for (`secret_asks`); empty, it runs none.
     pub secret_asks: Vec<String>,
+    /// The command it runs, its words whole, for a search of what
+    /// sessions on this machine wrote (`recall`); empty, it runs none
+    /// and answers each session asked of this machine as unread.
+    pub recalls: Vec<String>,
 }
 
 /// How long a machine made has to link: a provider's machine is ready in
@@ -6156,6 +6161,9 @@ struct Shared<S> {
     /// What it runs for each secret a session on another machine asks
     /// for, and the asks it ran, if it runs any (`secret_asks`).
     secret_asks: Option<Arc<secret_asks::Asking>>,
+    /// The words this machine's reader is run by for a search of what
+    /// its sessions wrote, none where it is given none (`recall`).
+    recalls: Arc<[String]>,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -6772,6 +6780,13 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
                 "its machine answered {other:?}, not where its sessions went"
             )),
         }
+    }
+
+    async fn recall(
+        &self,
+        asked: &serde_json::Value,
+    ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+        Shared::recall(self, asked).await
     }
 }
 
@@ -9000,6 +9015,7 @@ impl<S: Store> Shared<S> {
             gates,
             builds,
             secret_asks,
+            recalls,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let relays = if worker.is_none() {
@@ -9161,6 +9177,7 @@ impl<S: Store> Shared<S> {
             revision: crate::take::revision_run_by(&builds),
             builds,
             secret_asks: secret_asks::Asking::new(secret_asks).map(Arc::new),
+            recalls: recalls.into(),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
@@ -13878,6 +13895,56 @@ impl<S: Store> Shared<S> {
             }
         }
         offers
+    }
+
+    /// Answers a recall, `asked` as its line said it: a search of
+    /// what sessions wrote, for the person's own login alone, since
+    /// what a session wrote is the person's to read and no other
+    /// session's. Its asker is judged twice: as no agent's process
+    /// ([`asker::persons_own`], whose refusal names the unit), and
+    /// as a run's asker is judged, fence marks and claims and all
+    /// ([`Self::judged_noting`]), as a cell's tray is read: a
+    /// fenced session's command that left its pi's line stands in
+    /// the person's own unit below no pi, and would else be
+    /// answered what other sessions wrote (our council's finding of
+    /// 9 December 2026). Both read the asker by its number as it is
+    /// when it asks, so neither tells it from a process that took
+    /// the number since it connected; and where a listing tells a
+    /// machine's processes, as on a Mac, no fence's mark is read,
+    /// so a process an agent left behind, below no pi and claimed
+    /// by no session, is answered as the person there, as its
+    /// carry is. A listing that told nothing refuses the person's
+    /// own login too: the first judgement in the words a carry's
+    /// refusal has, which name no listing, and the second, where
+    /// its listing is the one that failed, saying so and that
+    /// asking again mends it. The ask is bounded before anything
+    /// is run ([`recall::Ask::read`]). This machine's reader is asked of
+    /// each session the ask names but those the record shows on
+    /// another machine, so of one that ended or was never heard of
+    /// too, whose log may lie here. A session on another machine is
+    /// unread: no link carries a recall yet. Nothing of the ask or
+    /// its answer is kept.
+    async fn recall(
+        &self,
+        asked: &serde_json::Value,
+    ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+        let (client, processes) = (self.client, self.processes.clone());
+        tokio::task::spawn_blocking(move || {
+            asker::persons_own(client, &processes, "recall what sessions wrote")
+        })
+        .await
+        .map_err(|error| format!("who asks couldn't be told: {error}"))??;
+        let ((by, ..), unlisted) = self.judged_noting().await?;
+        if by != By::Person {
+            return Err(format!(
+                "this asker, judged {by}, can't recall what sessions wrote: only the \
+                 person's own login does{}",
+                since_unlisted(unlisted.as_ref())
+            ));
+        }
+        let ask = recall::Ask::read(asked)?;
+        let elsewhere = recall::elsewhere(self.lock().state.each_session(), &self.machine);
+        Ok(recall::answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await)
     }
 
     /// Updates `machine` to its configuration's main: this one through its
@@ -28576,6 +28643,7 @@ mod tests {
             gates: None,
             builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
             secret_asks: Vec::new(),
+            recalls: Vec::new(),
         }
     }
 
@@ -29009,7 +29077,20 @@ mod tests {
             gates: None,
             builds: builds_of(socket),
             secret_asks: asks_secrets_with(socket),
+            recalls: recalls_with(socket),
         }
+    }
+
+    /// The command a node on `socket` runs as its machine's reader
+    /// for a recall: the script a test of those leaves beside the
+    /// socket before its node starts, as `recalls-with`, and none
+    /// where it left none.
+    fn recalls_with(socket: &Path) -> Vec<String> {
+        let script = fs::read_to_string(socket.with_file_name("recalls-with"));
+        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
+        script
+            .map(|script| run(script).to_vec())
+            .unwrap_or_default()
     }
 
     /// The command a node on `socket` runs for each secret ask: the

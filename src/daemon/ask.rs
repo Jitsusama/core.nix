@@ -66,6 +66,11 @@ pub enum What {
         /// The machine it goes to.
         to: String,
     },
+    /// A search of what sessions wrote, as the ask's line says it: the
+    /// sessions it names with the words each is searched for, how many
+    /// lines it asks of each and how long it waits. The daemon that
+    /// answers it reads and bounds it; this interface only hands it on.
+    Recall(Value),
 }
 
 /// Why an ask can't be answered, by the interface's codes.
@@ -195,6 +200,7 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
             quest: named("quest", "a carry names no `quest`")?,
             to: named("to", "a carry names no machine it goes `to`")?,
         },
+        "recall" => What::Recall(value.clone()),
         other => return Err(refused(Refusal::UnknownAsk(other.to_owned()))),
     };
     Ok(Ask { id, what })

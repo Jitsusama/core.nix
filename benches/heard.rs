@@ -215,6 +215,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                     std::sync::Arc::new(|| ()),
                 ),
                 secret_asks: Vec::new(),
+                recalls: Vec::new(),
             },
             bound,
             until_stopped,
