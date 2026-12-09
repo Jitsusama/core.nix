@@ -87,6 +87,7 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), None);
     let record = dir.path().join("held").join("5e551011.json");
+    let before = crate::lines::said().len();
     let client = client_with(&room, &Holdings::default());
     // The node has read who connected once its task waits on a line:
     // it reads it in that task's first run, with no wait before the
@@ -111,6 +112,13 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     let (_, refused) = asked(unread, json!({"EndOwn": {}})).await;
     assert!(refuses(&refused, TAKEN), "no start read: {refused}");
     assert!(record.exists(), "and the hold stands");
+    // A start that was read, and one gone before it could be, are no
+    // failed read of the node's own: the log says nothing of either.
+    let said = crate::lines::said().split_off(before);
+    assert!(
+        !said.iter().any(|line| line.contains("began wasn't read")),
+        "no worker taken up here had a read fail: {said:?}"
+    );
     // Where the node reads no start of any process, as on a Mac, the
     // number is all there is, and the process that has it ends its
     // hold. This listing is the machine's own, which no stand-in
@@ -145,22 +153,21 @@ async fn a_workers_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
     let client = client_with(&room, &Holdings::default());
     let (_, refused) = asked(client, json!({"EndOwn": {}})).await;
     let said = crate::lines::said().split_off(before);
-    let opens = format!(
-        "when process {pid}, a worker just taken up, began wasn't read, so what it asks that \
-         is held to its process is refused until it connects again: "
+    let error = fs::read(&stat).expect_err("no read reads it");
+    let line = format!(
+        "when process {pid}, a worker just taken up, began wasn't read, so on this \
+         connection what is held to its process is refused or weighed as no link's end: \
+         {error}; said once an hour for each such error, 0 more unsaid since the last"
     );
     let unread: Vec<&String> = said
         .iter()
-        .filter(|line| line.starts_with(&opens))
+        .filter(|line| line.contains("began wasn't read"))
         .collect();
     assert_eq!(
-        unread.len(),
-        1,
-        "said once as the worker is taken up, naming its process: {said:?}"
-    );
-    assert!(
-        unread[0].len() > opens.len(),
-        "with the error its read ended in: {unread:?}"
+        unread,
+        [&line],
+        "said once as the worker is taken up, naming its process and the error its read \
+         ended in: {said:?}"
     );
     assert!(
         refuses(&refused, TAKEN),

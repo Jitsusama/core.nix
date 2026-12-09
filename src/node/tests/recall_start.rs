@@ -16,10 +16,28 @@ const UNREAD: &str = "when the process that asked began wasn't read as its conne
 /// at, as a client of the node's socket is taken up.
 fn unread_opens() -> String {
     let pid = std::process::id();
+    format!("when process {pid}, a client just taken up, began wasn't read, so ")
+}
+
+/// That line whole, with the error a read of `stat` ends in and
+/// `unsaid` more left unsaid since the last.
+fn unread_line(stat: &Path, unsaid: u64) -> String {
+    let error = fs::read(stat).expect_err("no read reads it");
     format!(
-        "when process {pid}, a client just taken up, began wasn't read, so what it asks that \
-         is held to its process is refused until it connects again: "
+        "{}on this connection what is held to its process is refused or weighed as no \
+         link's end: {error}; said once an hour for each such error, {unsaid} more unsaid \
+         since the last",
+        unread_opens()
     )
+}
+
+/// The lines of `said` that open as a start the node's own read
+/// failed at does.
+fn unread_in(said: &[String]) -> Vec<&String> {
+    let opens = unread_opens();
+    (said.iter())
+        .filter(|line| line.starts_with(&opens))
+        .collect()
 }
 
 /// Skiff's node in `dir`, its reader answering one line of `s-a`, and
@@ -91,19 +109,11 @@ async fn a_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
     let before = crate::lines::said().len();
     let mut late = Speaking::greeted(&socket).await;
     let said = crate::lines::said().split_off(before);
-    let opens = unread_opens();
-    let unread: Vec<&String> = said
-        .iter()
-        .filter(|line| line.starts_with(&opens))
-        .collect();
     assert_eq!(
-        unread.len(),
-        1,
-        "said once as the connection is taken up, naming its process: {said:?}"
-    );
-    assert!(
-        unread[0].len() > opens.len(),
-        "with the error its read ended in: {unread:?}"
+        unread_in(&said),
+        [&unread_line(&stat, 0)],
+        "said once as the connection is taken up, naming its process and the error its \
+         read ended in: {said:?}"
     );
 
     let refused = recalls(&mut late, json!([seeks("s-a")])).await;
@@ -114,9 +124,69 @@ async fn a_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
     );
     let since = crate::lines::said().split_off(before);
     assert_eq!(
-        since.iter().filter(|line| line.starts_with(&opens)).count(),
+        unread_in(&since).len(),
         1,
         "the ask says it no second time: {since:?}"
+    );
+}
+
+// Whoever connects chooses how often, and a node short of files
+// fails each read the same way: the line was said for every
+// connection, so a loop of them wrote the node's log at the pace it
+// connected (a council on that line, 9 December 2026). It is said
+// once an hour for each socket and error, and the next says how many
+// went unsaid.
+#[tokio::test]
+async fn a_start_unread_again_is_left_unsaid_for_an_hour_and_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff_read(dir.path()).await;
+    let stat = stat_of(&socket);
+    fs::remove_file(&stat).expect("its stat is taken away");
+    fs::create_dir(&stat).expect("and is a folder, which no read reads");
+
+    let before = crate::lines::said().len();
+    let _first = Speaking::greeted(&socket).await;
+    let _second = Speaking::greeted(&socket).await;
+    let _third = Speaking::greeted(&socket).await;
+    let said = crate::lines::said().split_off(before);
+    let first = unread_line(&stat, 0);
+    assert_eq!(
+        unread_in(&said),
+        [&first],
+        "three connections inside the hour are one line: {said:?}"
+    );
+
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(60 * 60)).await;
+    tokio::time::resume();
+    let _fourth = Speaking::greeted(&socket).await;
+    let said = crate::lines::said().split_off(before);
+    assert_eq!(
+        unread_in(&said),
+        [&first, &unread_line(&stat, 2)],
+        "an hour on it is said again, with the two left unsaid: {said:?}"
+    );
+}
+
+// A process names itself, and the kernel writes the name into its
+// stat as it is. A name that is no text failed the read, so such a
+// process's start was unread, and since the node says a failed read
+// it was said as the node's own fault, as often as the process
+// connected (the same council).
+#[test]
+fn a_start_is_read_whatever_bytes_its_process_is_named_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let process = dir.path().join("7");
+    fs::create_dir(&process).expect("its folder is made");
+    let mut stat = b"7 (".to_vec();
+    stat.extend([0xff, b')', b' ', 0xfe]);
+    stat.extend(b") S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 4242 0 0\n");
+    fs::write(process.join("stat"), stat).expect("its stat is written");
+
+    assert_eq!(
+        asker::started(dir.path(), 7),
+        Some(4242),
+        "the start follows the name's last bracket, whatever the name holds"
     );
 }
 
@@ -159,9 +229,8 @@ async fn a_start_gone_as_its_connection_was_taken_up_is_not_said_in_the_log() {
         "its recall is refused: {refused}"
     );
     let said = crate::lines::said().split_off(before);
-    let opens = unread_opens();
     assert!(
-        !said.iter().any(|line| line.starts_with(&opens)),
+        unread_in(&said).is_empty(),
         "a start there was none of to read is no failed read: {said:?}"
     );
 }
