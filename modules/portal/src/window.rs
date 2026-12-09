@@ -286,9 +286,10 @@ pub struct Window<Out: Write> {
     /// them, so a cell that can't be opened hides none after it and
     /// isn't asked for over and over.
     passed: Vec<String>,
-    /// The cells he opened in this window, each under its number, as
-    /// his editor's buffers: what `:ls` lists and `:b`, `:bn` and
-    /// `:bp` go between, the cell the window opened on the first.
+    /// The cells he opened, each under its number, as his editor's
+    /// buffers: what `:ls` lists and `:b`, `:bn` and `:bp` go
+    /// between. Those the realm's last window kept come first, then
+    /// the cell this one opened on where it wasn't among them.
     buffers: Buffers,
     /// The addresses of the cells that couldn't be opened when last
     /// asked for, each until it opens: the line names the key to the
@@ -449,7 +450,7 @@ impl<Out: Write> Window<Out> {
             where_he_was: opens.last,
             seen: opens.seen,
         };
-        window.buffers.opened(&window.cell.address);
+        window.takes_up_buffers();
         window.sees();
         window.read_waits();
         if opens.came != Came::Named {
@@ -5076,6 +5077,137 @@ mod tests {
         opened.returns(later + Duration::from_secs(2));
         assert_eq!(row_of(&opened, "Gate on a Room"), "", "listed still");
         assert!(lists(&opened, "Buffers", "1 of 1"), "{:?}", opened.rows());
+    }
+
+    /// Holds the line to a note of these parts.
+    fn notes(opened: &Opened, parts: &[&str]) {
+        let note = opened.window.modes.note.as_deref().unwrap_or_default();
+        assert_eq!(note, parts, "the line says something else");
+    }
+
+    #[test]
+    fn d_d_over_the_list_of_buffers_takes_its_row_off_the_list_and_closes_no_cell() {
+        let mut opened = among_turns();
+        // The gate, the rooms, the mirror and the lanes: one to four.
+        buffered(&mut opened, &["ROOMS1", "MIRROR", "NEARBY"]);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "4 of 4"), "{:?}", opened.rows());
+        // The choice is on the gate, the one shown; a row down are
+        // the rooms, which go with nothing asked.
+        opened.type_in("jdd");
+        assert!(lists(&opened, "Buffers", "3 of 3"), "{:?}", opened.rows());
+        assert_eq!(row_of(&opened, "Rooms Link to Rooms"), "", "listed still");
+        notes(&opened, &["buffer 2 deleted", "its cell runs on"]);
+        assert!(!opened.window.modes.asks_an_end(), "the line asks");
+        assert_eq!(opened.window.modes.mode, Mode::Listed(String::new()));
+        // A count is that many rows from the chosen one, now the
+        // mirror's, and past the list's end what rows there are: it
+        // and the lanes.
+        opened.type_in("5dd");
+        assert!(lists(&opened, "Buffers", "1 of 1"), "{:?}", opened.rows());
+        notes(&opened, &["2 buffers deleted", "their cells run on"]);
+        let gate = row_of(&opened, "Gate on a Room");
+        assert!(gate.contains("1 %a"), "{gate:?} isn't the one left");
+        // No cell was closed by any of it, and none asked to be:
+        // the node heard of the rows looked at and the cells opened.
+        assert!(opened.closed.try_iter().next().is_none(), "a cell closed");
+        let closes = |ask: &String| ask.starts_with("close");
+        assert!(!opened.asked().iter().any(closes), "the node was asked");
+    }
+
+    #[test]
+    fn d_over_rows_selected_in_the_list_of_buffers_unlists_each_the_one_shown_last() {
+        let mut opened = among_turns();
+        // The gate, shown, was come to from the mirror, the third.
+        buffered(&mut opened, &["ROOMS1", "MIRROR"]);
+        runs(&mut opened, "ls");
+        let _looked = opened.asked();
+        // The gate and the rooms are selected and go: the window
+        // turns to the mirror, shown before the gate, still a buffer,
+        // and as whatever opens a cell does, takes the list away.
+        opened.type_in("Vjd");
+        let asked = opened.asked();
+        assert!(asked.contains(&"join MIRROR".to_owned()), "{asked:?}");
+        notes(&opened, &["2 buffers deleted", "their cells run on"]);
+        assert!(!opened.window.modes.selects_rows(), "rows are selected");
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        shows_in_normal(&opened, "MIRROR");
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "1 of 1"), "{:?}", opened.rows());
+        let mirror = row_of(&opened, "3 %a");
+        assert!(mirror.contains("The Mirror Builds"), "{mirror:?} isn't it");
+        assert!(opened.closed.try_iter().next().is_none(), "a cell closed");
+    }
+
+    #[test]
+    fn bd_with_no_name_is_the_chosen_row_s_over_the_list_of_buffers_and_else_the_one_shown() {
+        let mut opened = among_turns();
+        buffered(&mut opened, &["ROOMS1", "MIRROR"]);
+        runs(&mut opened, "ls");
+        // Two rows down from the gate, shown, is the mirror.
+        opened.type_in("jj");
+        runs(&mut opened, "bd");
+        notes(&opened, &["buffer 3 deleted", "its cell runs on"]);
+        assert!(lists(&opened, "Buffers", "2 of 2"), "{:?}", opened.rows());
+        shows_the_cell(&opened, "GATE01");
+        // Over the list of every cell a row is no buffer: with the
+        // choice a row up from the gate's, `:bd` is still the gate's,
+        // and the rooms take its place, the mirror a buffer no more.
+        runs(&mut opened, "Ex");
+        opened.type_in("k");
+        let _looked = opened.asked();
+        runs(&mut opened, "bd");
+        let asked = opened.asked();
+        assert!(asked.contains(&"join ROOMS1".to_owned()), "{asked:?}");
+    }
+
+    #[test]
+    fn the_realm_s_next_window_opens_with_the_buffers_the_last_kept_that_the_node_holds() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers", script, Came::Named);
+        let kept = state.last("home").beside("buffers").expect("a file");
+        let read = || std::fs::read_to_string(&kept).unwrap_or_default();
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        assert_eq!(read(), "GATE01\n", "the cell opened on isn't kept");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "e MIRROR");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        assert_eq!(read(), "GATE01\nMIRROR\n", "a cell opened isn't kept");
+        drop(opened);
+        // The next window, on the gate, has both, the gate shown.
+        let next = |state: &State| Opens {
+            last: state.last("home"),
+            ..opens_on(script, Came::Named)
+        };
+        let mut opened = window_on(next(&state), (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "2 of 2"), "{:?}", opened.rows());
+        let gate = row_of(&opened, "Gate on a Room");
+        assert!(gate.contains("1 %a"), "{gate:?} isn't the one shown");
+        let mirror = row_of(&opened, "The Mirror Builds");
+        assert!(mirror.contains("2  h"), "{mirror:?} isn't a buffer kept");
+        // One taken off is kept off.
+        runs(&mut opened, "bd 1");
+        assert_eq!(read(), "MIRROR\n", "a buffer taken off is kept");
+        drop(opened);
+        // A cell the node holds no more is no buffer of the next
+        // window's, which numbers those kept from one and lists the
+        // cell it opens on after them.
+        std::fs::write(&kept, "CLOSED\nMIRROR\n").expect("it's written");
+        let mut opened = window_on(next(&state), (60, 14));
+        opened.until("ready");
+        assert_eq!(read(), "MIRROR\nGATE01\n", "the list isn't kept anew");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "2 of 2"), "{:?}", opened.rows());
+        let gate = row_of(&opened, "Gate on a Room");
+        assert!(gate.contains("2 %a"), "{gate:?} isn't after those kept");
+        let mirror = row_of(&opened, "The Mirror Builds");
+        assert!(mirror.contains("1  h"), "{mirror:?} isn't numbered anew");
     }
 
     #[test]
