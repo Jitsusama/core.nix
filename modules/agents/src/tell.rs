@@ -63,36 +63,28 @@ pub struct Heard {
 }
 
 /// The session each window is, by the windows daemon's key, from the
-/// agent-window records `served`: the one whose own it is, else the one
-/// the node says is shown in it from another's, as the portal shows a
-/// cell (windows.rs's `SHOWN`), so a line said over the portal names the
+/// agent-window records `served`: the one whose own it is, and the one
+/// the node says is shown in it, as a portal opened by hand shows a cell
+/// (windows.rs's `SHOWN`), so a line said over the portal names the
 /// session it shows: it named none, and the void heard the line with no
-/// session beside it (Joel, 2026-12-09 21:02Z). A window two say they're
-/// shown in names neither, since which pane he's in isn't known here.
+/// session beside it (Joel, 2026-12-09 21:02Z). Each is read as served:
+/// windows.rs says a session is shown only in a window that's no
+/// session's own and that no other is shown in, so no window here is two
+/// sessions'. A window that's a session's own names that session
+/// whichever of its panes he's in, which isn't known here.
 fn in_windows<'a>(served: impl Iterator<Item = &'a Value>) -> HashMap<String, String> {
-    let mut own: HashMap<String, String> = HashMap::new();
-    let mut shown: HashMap<String, Option<String>> = HashMap::new();
+    let mut windows = HashMap::new();
     for record in served.filter(|record| record["kind"] == windows::KIND) {
         let Some(address) = record["address"].as_str() else {
             continue;
         };
-        let said = |key: &str| record[key].as_str().filter(|window| !window.is_empty());
-        if let Some(window) = said("window") {
-            own.insert(window.to_owned(), address.to_owned());
-        }
-        if let Some(window) = said(windows::SHOWN) {
-            shown
-                .entry(window.to_owned())
-                .and_modify(|one| *one = None)
-                .or_insert_with(|| Some(address.to_owned()));
+        for key in ["window", windows::SHOWN] {
+            if let Some(window) = record[key].as_str().filter(|window| !window.is_empty()) {
+                windows.insert(window.to_owned(), address.to_owned());
+            }
         }
     }
-    for (window, address) in shown {
-        if let Some(address) = address {
-            own.entry(window).or_insert(address);
-        }
-    }
-    own
+    windows
 }
 
 impl Routes {
@@ -309,16 +301,7 @@ mod tests {
                 session(&["BUOY"], "QEST-1-BUOY", "parked"),
             ],
             &[],
-            &[
-                json!({"kind": "agent-window", "address": "SKIFF", "window": "window:17"}),
-                // As the portal shows a cell: no window of its own, one it's shown in.
-                json!({"kind": "agent-window", "address": "BUOY", "window": null,
-                    "shown": "window:19"}),
-                json!({"kind": "agent-window", "address": "BUOY", "window": null,
-                    "shown": "window:17"}),
-                json!({"kind": "agent-window", "address": "BUOY", "shown": "window:21"}),
-                json!({"kind": "agent-window", "address": "SKIFF", "shown": "window:21"}),
-            ],
+            &[json!({"kind": "agent-window", "address": "SKIFF", "window": "window:17"})],
         );
         let void = Some(Heard {
             to: "VOID".to_owned(),
@@ -341,15 +324,6 @@ mod tests {
             json!({"to": "VOID", "name": "The Void", "why": "top"}),
             "a window that's no session's names none"
         );
-        let within = |window: u64| {
-            answer(&json!({"ask": "tell", "window": window}), &routes, None, 7)["in"]["to"].clone()
-        };
-        assert_eq!(
-            [within(19), within(17), within(21)],
-            [json!("BUOY"), json!("SKIFF"), json!(null)],
-            "a window a session is shown in from another's, as the portal's, names it; one \
-             that's a session's own names that one; and one two are shown in names neither"
-        );
         assert_eq!(routes.heard(""), void, "nothing named, the void");
         assert_eq!(
             routes.heard("buoy"),
@@ -360,6 +334,42 @@ mod tests {
             unvoided.heard(""),
             None,
             "with no void to hear it, nobody, never a panic on one with no address"
+        );
+    }
+
+    #[test]
+    fn a_line_said_over_a_window_a_session_is_shown_in_names_that_session() {
+        // As a portal opened by hand shows a cell: BUOY has no window of its own
+        // and one it's shown in; SKIFF has its own and is shown in another.
+        let routes = routes(
+            &[
+                session(&["SKIFF"], "QEST-1-SKIFF", "running"),
+                the_void(),
+                session(&["BUOY"], "QEST-1-BUOY", "running"),
+            ],
+            &[],
+            &[
+                json!({"kind": "agent-window", "address": "SKIFF", "window": "window:17",
+                    "shown": "window:21"}),
+                json!({"kind": "agent-window", "address": "BUOY", "window": null,
+                    "shown": "window:19"}),
+            ],
+        );
+        let within = |window: u64| {
+            let told = answer(&json!({"ask": "tell", "window": window}), &routes, None, 7);
+            (told["to"].clone(), told["in"]["to"].clone())
+        };
+        assert_eq!(
+            [within(19), within(17), within(21), within(23)],
+            [
+                (json!("VOID"), json!("BUOY")),
+                (json!("VOID"), json!("SKIFF")),
+                (json!("VOID"), json!("SKIFF")),
+                (json!("VOID"), json!(null)),
+            ],
+            "the void hears each line, and beside it is named the session shown in the window \
+             with none of its own, the one whose own the window is, that one again in the \
+             window it's shown in too, and nobody for a window no record says"
         );
     }
 
