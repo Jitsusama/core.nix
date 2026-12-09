@@ -379,6 +379,19 @@ fn a_stop_whose_record_couldnt_be_kept_is_tried_each_round_and_answered_once_it_
          is written or said of them: {said:?} {kept:?} {}",
         journal(&home)
     );
+    // The stop said a minute ago and the one said after it in its
+    // thread, as the daemon's rows count them from these lines.
+    let rows = pineapple::tell::rows(
+        &pineapple::tell::kept(&home.join("state/pineapple")),
+        millis(),
+        &pineapple::vocabulary::Words::default(),
+    );
+    let row = rows.iter().find(|row| row["stop"] == first[1]["key"]);
+    assert!(
+        row.is_some_and(|row| row["count"] == 2),
+        "and its row counts the stop said after it in its thread, first written \
+         down before its own record says it was heard: {rows:?}"
+    );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 

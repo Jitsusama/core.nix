@@ -45,7 +45,7 @@ use crate::vocabulary::Words;
 
 mod said;
 
-use said::{Sayings, live_and_shadow, sayings};
+use said::{Sayings, live_and_shadow, repeats};
 
 /// The kind of every record the server keeps.
 pub const KIND: &str = "pineapple";
@@ -233,23 +233,8 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     }
     let heard_at = record["heard_at"].as_u64().unwrap_or(0);
     // Said again in its thread since, so Joel's row counts the repeats
-    // nobody was answered for: each once, by when a stop line of it was
-    // first heard, in shadow or live, so a stop said before this one
-    // and written again after is no repeat. Its stop lines alone are
-    // counted: what a later weighing made of it takes no stop line back.
-    let thread = decisions
-        .iter()
-        .find(|line| line["key"] == stop.id.as_str())
-        .map(|line| text(line, "thread"));
-    let stops = decisions.iter().filter(|line| {
-        thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
-            && line["verdict"] == "stop"
-            && line["key"] != stop.id.as_str()
-    });
-    let repeats = sayings(stops)
-        .into_iter()
-        .filter(|(_, first)| *first >= heard_at)
-        .count();
+    // nobody was answered for.
+    let repeats = repeats(decisions, &stop.id, heard_at);
     let mut acts = vec![act("resume", &key)];
     if !everything {
         acts.push(act("widen", &key));

@@ -298,7 +298,8 @@ enum Kept {
     /// Its record is in place, as this weighing or one before left
     /// it, or it says no stop.
     Yes,
-    /// Its record couldn't be kept, for the first time in this run.
+    /// Its record couldn't be kept, for the first time in this run or
+    /// since it was last kept.
     Not,
     /// Nor could it in a round before.
     StillNot,
