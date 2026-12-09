@@ -318,9 +318,12 @@ mod tests {
                 "it is no plain file",
             ),
             (
-                Unread::Failed(io::ErrorKind::PermissionDenied.into()),
+                Unread::Failed(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "what the system said",
+                )),
                 Exit::Failed,
-                "permission denied",
+                "what the system said",
             ),
         ] {
             let failure = unsaid(unread, path);
