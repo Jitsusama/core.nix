@@ -389,9 +389,12 @@ QtObject {
                 LookWants.heardAs(LookWants.looks([]), farLook) === farLook], [true, true]);
         const due = (found, answers) => LookWants.dueBack(LookWants.looks(found), heldTwo,
             answers).map(one => one.id);
+        // The same want, by its id, come to take his words too.
+        const asksNow = raised("2026-11-08T13:00:00.000Z");
+        asksNow.presence.wants.ask.allowOther = true;
         expect("one held is due once in reach, only showing, and with no answer on its way or"
             + " taken; one that failed is due again",
-            [due([room], {}), due([far], {}), due([wording], {}),
+            [due([room], {}), due([far], {}), due([asksNow], {}),
                 due([room], { [seen.id]: { sent: 1 } }),
                 due([room], { [seen.id]: { sent: 1, taken: true } }),
                 due([room], { [seen.id]: { sent: 1, failed: "untaken" } })],
