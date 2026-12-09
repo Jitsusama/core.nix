@@ -377,6 +377,10 @@ reader.
   JSON lines with `-o json` or `--json`
 - `unread.rs`: a command's failure said to a pipe nobody reads any more
   ending as a failure, not a panic
+- `windowed.rs`: `mycelium attach --on` run as a holder's own
+  program, joining its session elsewhere only while a terminal is
+  joined to its hold, waiting again as the last goes, and ending its
+  hold once the node says the session left
 - `woven.rs`: ten thousand cells' ties, about eight a cell, woven into
   networks within 5 s at their fastest and within forty times a
   thousand cells' time, each network two cells or more and holding at

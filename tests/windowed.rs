@@ -8,17 +8,21 @@
 //! for SSH and, where one is asked, for the node.
 
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::DirBuilderExt;
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use mycelium::hold::socket;
+use mycelium::hold::{Said, Size, socket};
 
 /// How long anything here has to happen before the test gives up.
 const PATIENCE: Duration = Duration::from_secs(20);
+
+/// What a join that waits for a window says first.
+const WAITS: &str = "No window is open here, so this isn't joined on skiff until one is.";
 
 /// A process that is stopped when the test is done with it.
 struct Running(Child);
@@ -175,6 +179,45 @@ fn says(path: &Path, wanted: impl Fn(&serde_json::Value) -> bool) -> serde_json:
     )
 }
 
+/// A window joined to the hold `id` kept in `held`, as a terminal's is:
+/// it says its size.
+fn window(held: &Path, id: &str) -> UnixStream {
+    let mut window = UnixStream::connect(socket(held, id)).expect("a window joins");
+    let size = Said::Size(Size { rows: 24, cols: 80 });
+    window
+        .write_all(&size.encode())
+        .expect("the window says its size");
+    window
+}
+
+/// Reads `window` until it has shown `wanted`, failing past the test's
+/// patience with what it did show, and answers all it showed.
+fn sees(window: &mut UnixStream, wanted: &str) -> String {
+    window
+        .set_read_timeout(Some(PATIENCE))
+        .expect("the window's patience is set");
+    let mut seen = String::new();
+    let mut buffer = [0u8; 4096];
+    while !seen.contains(wanted) {
+        let read = window.read(&mut buffer).unwrap_or(0);
+        assert!(
+            read > 0,
+            "the window never showed {wanted:?}; it showed {seen:?}"
+        );
+        seen.push_str(&String::from_utf8_lossy(&buffer[..read]));
+    }
+    seen
+}
+
+/// Whether the process `pid` still runs.
+fn runs(pid: &str) -> bool {
+    Command::new("kill")
+        .args(["-0", pid])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|asked| asked.success())
+}
+
 /// An `ssh` in `home` that says each run in `asked` and ends 3, as a
 /// join there that ended so.
 fn ssh_that_ends(home: &Path) {
@@ -299,4 +342,279 @@ fn a_join_a_held_program_starts_joins_though_no_window_is_on_that_hold() {
     let record = home.path().join("r/mycelium/harbour.held/below1.json");
     let none = says(&record, |said| said["joined"] == 0);
     assert_eq!(none["joined"], 0, "though no window is on the hold: {none}");
+}
+
+// The case found on 9 December 2026: a session carried to another
+// machine with no window on it here kept a join running in its hold
+// here, which the holder there counted as a terminal. So the session
+// read as joined, and as a window lost once its hold here ended,
+// though no window of the person's was ever on it.
+#[test]
+fn a_join_that_is_its_holds_program_joins_nothing_while_no_window_is_on_its_hold() {
+    let home = short_home();
+    ssh_that_stays(home.path());
+    let _holder = holder_told(
+        home.path(),
+        "never1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let record = home.path().join("r/mycelium/harbour.held/never1.json");
+
+    until("the join says it waits for a window", || {
+        (lines_of(&home.path().join("said"), WAITS) == 1).then_some(())
+    });
+
+    assert!(
+        !home.path().join("asked").exists(),
+        "no SSH was run, so the holder there counts no terminal"
+    );
+    let none = says(&record, |said| said["joined"] == 0);
+    assert!(
+        none.get("unjoined_since").is_none(),
+        "and none ever left the hold here: {none}"
+    );
+}
+
+// The other half of that case: a window that went while its hold here
+// lived left the join running, so the holder there still counted a
+// terminal and the session was never listed as one that lost a window.
+// The join is held here with no shell between, as a carry's is: a
+// holder's program leads a group and no terminal, and a shell before
+// it may take the terminal, whose hang-up would then end what this
+// test says the join ends (our council on this change, 000107).
+#[test]
+fn a_join_that_is_its_holds_program_joins_as_a_window_opens_and_ends_as_the_last_goes() {
+    let home = short_home();
+    ssh_that_stays(home.path());
+    let node = home.path().join("node.sock");
+    let (_says, watching) = node_watched(&node);
+    let node = node.to_string_lossy();
+    let join = [
+        env!("CARGO_BIN_EXE_mycelium"),
+        "--realm",
+        "harbour",
+        "--socket",
+        &*node,
+        "attach",
+        "--on",
+        "skiff",
+        "5e55",
+        "--first-wait",
+        "5",
+        "--",
+        "ssh",
+        "-t",
+        "--",
+        "skiff",
+        "mycelium",
+        "attach",
+        "5e55",
+    ];
+    let _holder = holder_of(home.path(), "window1", &[], &join);
+    let held = home.path().join("r/mycelium/harbour.held");
+    // A join that waits for a window watches the node meanwhile.
+    let waits = |what: &str| {
+        let waited = watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join waits for a window");
+
+    let mut first = window(&held, "window1");
+    let shown = sees(&mut first, "far joined");
+    assert!(
+        shown.contains("Joining it on skiff."),
+        "it says so to the window that opened: {shown:?}"
+    );
+    assert_eq!(
+        lines_of(&home.path().join("asked"), "run"),
+        1,
+        "it joined once the window opened"
+    );
+    let below = until("what SSH started says its process", || {
+        fs::read_to_string(home.path().join("below"))
+            .ok()
+            .filter(|pid| pid.ends_with('\n'))
+    });
+    assert!(
+        runs(below.trim()),
+        "what SSH started runs while it is joined"
+    );
+
+    drop(first);
+    waits("the join waits for a window again");
+    assert!(
+        !runs(below.trim()),
+        "what SSH started has ended before the join waits again"
+    );
+    assert_eq!(
+        lines_of(&home.path().join("asked"), "run"),
+        1,
+        "and nothing is joined while no window is open"
+    );
+
+    let mut second = window(&held, "window1");
+    sees(&mut second, "far joined");
+    assert_eq!(
+        lines_of(&home.path().join("asked"), "run"),
+        2,
+        "a window opened later is joined as the first was"
+    );
+}
+
+/// The session `0e50`, held as `5e55` on skiff and titled Harbour
+/// work, as a node says it changed.
+fn listed() -> String {
+    let session = serde_json::json!({
+        "id": "0e50",
+        "address": "HARBOR",
+        "machine": "skiff",
+        "title": "Harbour work",
+        "groups": [],
+        "state": "idle",
+        "held": "5e55",
+        "at": "2026-11-16T10:00:00Z",
+    });
+    serde_json::json!({"SessionChanged": {"session": session}}).to_string()
+}
+
+/// That session as a node says it forgotten.
+fn forgotten() -> String {
+    serde_json::json!({"SessionForgotten": {"id": "0e50"}}).to_string()
+}
+
+/// A node at `socket` that answers each watch asked of it with the
+/// session [`listed`], says so through the second of what this
+/// answers, and from then says to the watch asked last each run of
+/// lines sent through the first, whole in one write. Each watch stays
+/// open until the test ends, so only what is said ends a join.
+fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let (says, said) = mpsc::channel::<String>();
+    let (watched, watching) = mpsc::channel::<()>();
+    let clients = Arc::new(Mutex::new(Vec::<UnixStream>::new()));
+    let asked = Arc::clone(&clients);
+    std::thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            let mut ask = String::new();
+            let _ = BufReader::new(&client).read_line(&mut ask);
+            assert!(ask.contains("Watch"), "the node is asked to watch: {ask}");
+            let answer = serde_json::json!({"Ok": "Watching"});
+            let _ = (&client).write_all(format!("{answer}\n{}\n", listed()).as_bytes());
+            asked.lock().expect("no thread panicked").push(client);
+            let _ = watched.send(());
+        }
+    });
+    std::thread::spawn(move || {
+        for lines in said {
+            let clients = clients.lock().expect("no thread panicked");
+            if let Some(mut last) = clients.last() {
+                let _ = last.write_all(format!("{lines}\n").as_bytes());
+            }
+        }
+    });
+    (says, watching)
+}
+
+// A join that isn't there hears of no end from the session's machine,
+// so one that waits for a window would wait in its hold for good once
+// its session ended. It hears it of this machine's node instead, by a
+// watch, which costs no ask while nothing changes.
+#[test]
+fn a_join_waiting_for_a_window_ends_its_hold_once_the_node_says_its_session_left() {
+    let home = short_home();
+    ssh_that_stays(home.path());
+    let (says, watching) = node_watched(&home.path().join("node.sock"));
+    let mut holder = holder_told(
+        home.path(),
+        "ended1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let said = home.path().join("said");
+    let watched = watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+
+    says.send(forgotten())
+        .expect("the node says the session forgotten");
+
+    until("the hold ends as its program does", || {
+        holder.0.try_wait().ok().flatten()
+    });
+    let gone = "Harbour work is listed on skiff no more, so it is taken to have ended.";
+    assert_eq!(lines_of(&said, gone), 1, "saying which session left");
+    assert!(
+        !home.path().join("asked").exists(),
+        "and it was never joined"
+    );
+}
+
+// A node also lists no more a session that still runs, while its
+// machine's node is replaced and until the session says its presence
+// to the new one: on a forget alone the hold here would end with its
+// session running (our council on this change, 000107). One listed
+// again within the wait has not left, and is joined once a window
+// opens.
+#[test]
+fn a_join_waiting_for_a_window_stays_where_its_session_is_forgotten_and_listed_again() {
+    let home = short_home();
+    ssh_that_stays(home.path());
+    let (says, watching) = node_watched(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "back1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+
+    // Forgotten and listed again, then forgotten for good: only the
+    // second is an end, so the line it brings is said once.
+    says.send(format!("{}\n{}", forgotten(), listed()))
+        .expect("the node says it forgotten and listed again");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut opened = window(&held, "back1");
+    sees(&mut opened, "far joined");
+
+    let said = home.path().join("said");
+    assert_eq!(
+        lines_of(&said, "no more"),
+        0,
+        "nothing is said to have left"
+    );
+    assert_eq!(
+        lines_of(&home.path().join("asked"), "run"),
+        1,
+        "and the window that opened is joined"
+    );
+}
+
+// How a waiting join learns that a window opened: by its hold's
+// record alone, heard of as the record is written and never read on
+// a clock.
+#[test]
+fn a_join_waiting_for_a_window_joins_once_its_holds_record_says_one_is_joined() {
+    let home = short_home();
+    ssh_that_ends(home.path());
+    let (held, _serving) = held_with(home.path(), "counted1");
+    record(&held, "counted1", Some(0));
+    let mut join = join_of(home.path(), &held, "counted1");
+    until("the join says it waits for a window", || {
+        (lines_of(&home.path().join("said"), WAITS) == 1).then_some(())
+    });
+    assert!(
+        !home.path().join("asked").exists(),
+        "and has joined nothing"
+    );
+
+    record(&held, "counted1", Some(1));
+
+    let ended = until("the join ends", || join.0.try_wait().ok().flatten());
+    assert_eq!(ended.code(), Some(3), "ending as its join did");
+    assert_eq!(
+        lines_of(&home.path().join("asked"), "run"),
+        1,
+        "it joined once the record said a window was there"
+    );
 }
