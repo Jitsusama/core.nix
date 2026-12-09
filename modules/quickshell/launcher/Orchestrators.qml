@@ -59,11 +59,17 @@ Provider {
     // Each talk with a session, by its address, newest first, its lines
     // folded: { id, at, words, stage, after, reply, why, came }; from the
     // talks every agent source tells of (AgentSources), pi's as the
-    // realm's node serves them, held while the node isn't answering.
+    // realm's node serves them, held while the node isn't answering. The
+    // record of how a session took an answer of his is none (answers): told
+    // by its words alone, one whose delivered line held text was a talk row
+    // here while the agents daemon's rows of the same session showed none
+    // (#9278's round).
     readonly property var talks: {
         const byAddress = {};
         for (const record of AgentSources.talks) {
             const address = String(record?.address ?? "").toUpperCase();
+            if (answers(String(record?.id ?? "")))
+                continue;
             const talk = { id: String(record?.id ?? ""), at: "", words: "", stage: "", after: "",
                 reply: "", why: "", came: "" };
             for (const event of Array.isArray(record?.lines) ? record.lines : []) {
@@ -76,6 +82,20 @@ Provider {
             byAddress[address] = Order.sorted(byAddress[address],
                 Order.stream(talk => String(talk.at ?? "")));
         return byAddress;
+    }
+
+    // Whether `id` names the record of how a session took an answer of his,
+    // never a talk: `answer-<ms>-<n>` as the launcher mints it (TalkAnswers.js's
+    // receiptId), each a whole number written as itself with no zero before
+    // it and within what the agents daemon counts in, which is that daemon's
+    // rule to the letter (modules/agents/src/receipts.rs's is_answers), so
+    // what's passed over here is what it passes over in the talks it serves.
+    function answers(id) {
+        const parts = /^answer-(0|[1-9]\d*)-(0|[1-9]\d*)$/.exec(id);
+        const most = "18446744073709551615";
+        const whole = digits => digits.length < most.length
+            || (digits.length === most.length && digits <= most);
+        return parts !== null && whole(parts[1]) && whole(parts[2]);
     }
 
     // One event of a talk folded into it, as the harness's talk.ts writes
