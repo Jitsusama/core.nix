@@ -206,9 +206,10 @@ fn a_pain_goes_to_its_sessions_cell_else_the_fallback_and_never_the_void() {
 
 /// Sessions as the node prints them on the machine `home`: a window he
 /// opened himself, one an orchestrator leads, one a cell sprouted, one
-/// another cell started with no split, one that names itself as what
-/// started it, a conversation in a pi host, a seat on a room, and one
-/// naming no machine.
+/// another cell started with no split, three he began (naming itself as
+/// what started it, naming nothing, and naming an address it went by
+/// before), a conversation in a pi host, a seat on a room, and one naming
+/// no machine.
 const WINDOWS: &str = r#"{"Ok":{"Sessions":[
     {"id":"s-his","address":"HIS001","state":"idle","machine":"home","host":null,
      "working_on":"the work in /home/him","presence":{"hosted":null}},
@@ -220,6 +221,9 @@ const WINDOWS: &str = r#"{"Ok":{"Sessions":[
      "started_by":"ORCH01"},
     {"id":"s-self","address":"SLF001","state":"idle","machine":"home",
      "started_by":"slf001"},
+    {"id":"s-blank","address":"BLK001","state":"idle","machine":"home","started_by":""},
+    {"id":"s-moved","address":"MVD002","state":"idle","machine":"home",
+     "started_by":"MVD001","presence":{"addresses":["MVD002","MVD001"]}},
     {"id":"s-hosted","address":"HST001","state":"idle","machine":"home",
      "host":"work-background"},
     {"id":"s-talk","address":"TLK001","state":"idle","machine":"home",
@@ -262,11 +266,15 @@ fn a_pain_typed_in_his_own_window_is_never_sent_back_into_it() {
          conversation in a pi host, a seat on a room or a session naming no machine lost \
          its own pain"
     );
+    let began: Vec<Option<String>> = ["s-self", "s-blank", "s-moved"]
+        .iter()
+        .map(|session| own(session, false, &cells, &routes))
+        .collect();
     assert_eq!(
-        own("s-self", false, &cells, &routes),
-        None,
-        "a window naming itself as what started it, as the node writes one he began, was \
-         sent its own pain"
+        began,
+        [None, None, None],
+        "a window naming itself as what started it, as the node writes one he began, by \
+         the address it has now or one it went by, or naming nothing, was sent its own pain"
     );
     let apart = Routes {
         apart: vec!["his001".into()],

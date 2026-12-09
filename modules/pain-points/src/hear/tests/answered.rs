@@ -78,6 +78,22 @@ fn his_own_windows_answer_takes_no_pain_up() {
         "his own window's answer took up a pain that goes to another: {heard:?}"
     );
     assert_eq!((hour.open, hour.taken), (1, 0), "{hour:?}");
+
+    // Kept apart, his own window's pain goes to no one, so its answer is
+    // all that ever takes it up.
+    let apart = Place::new("answered-his-own-apart");
+    routed(&apart, r#""apart":["ABC123"]"#);
+    apart.log("src", "s-live", Path::new("/home/j/src"), &live);
+    let hour = hear(&apart.ears(), his, &mut |_, _| true).expect("a run");
+    let heard = apart.heard();
+    assert!(
+        heard.len() == 1
+            && heard
+                .iter()
+                .all(|h| h.taken_by.as_deref() == Some("ABC123")),
+        "his own window kept apart didn't take up the pain it alone has: {heard:?}"
+    );
+    assert_eq!((hour.open, hour.taken), (0, 1), "{hour:?}");
 }
 
 #[test]
