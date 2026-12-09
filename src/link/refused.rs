@@ -26,6 +26,8 @@ use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 
+use super::budget::{Budget, Flight, IN_FLIGHT};
+
 /// The most of a line kept, so a pipe that never ends a line can't grow
 /// the node: a longer one is said once, cut there and marked, and the
 /// rest of it is read past unkept.
@@ -233,13 +235,6 @@ impl Drop for Carrying {
     }
 }
 
-/// The most of a provider's programs a node brings up at once. On 7
-/// December 2026 a node that started dialled the 69 ways its links
-/// file named in the same two milliseconds, and the machine a person
-/// works at stood at a load of 102 for a minute while each program
-/// started: four is a sixth of the 24 seen running at once then.
-pub const PROGRAMS_AT_ONCE: usize = 4;
-
 /// How long a way holds its turn at the most: what an end that
 /// answers at once has to say hello ([`super::dial::HELLO_WITHIN`]).
 /// Under those 69 starts a way took 24 to 30 seconds to its link's
@@ -251,27 +246,31 @@ pub const BROUGHT_UP_WITHIN: Duration = super::dial::HELLO_WITHIN;
 /// no link reaches are dialled again every minute, and each may wait.
 pub const WAIT_SAID_EVERY: Duration = Duration::from_secs(600);
 
-/// The turns a node's ways in take to be dialled, where each dial
-/// starts a provider's program ([`super::dial::Dial::takes_a_turn`]):
-/// no more than [`PROGRAMS_AT_ONCE`] hold one, and the rest are dialled
-/// as one is given back, in the order they asked. A way gives its turn
-/// back once its program is up or over: its link said hello or ended,
-/// or [`BROUGHT_UP_WITHIN`] passed, whichever is first, so a turn is
-/// held for a program's start and never for a link's life. One for
-/// the node, as [`Carried`] is: every way in is handed a copy of the
-/// [`Refusals`] it rides in. Kept while the node runs and no longer.
+/// The turns a node's ways in take to be dialled, whatever each dial
+/// starts, a provider's program or SSH: they are the node's one
+/// budget of dials ([`Budget`]), which holds how many are in flight
+/// and how far apart they start. A way gives its turn back once its
+/// dial is up or over: its link said hello or ended, or
+/// [`BROUGHT_UP_WITHIN`] passed, whichever is first, so a turn is
+/// held for a dial's start and never for a link's life. Until the
+/// change after 9 December 2026 only a provider's programs took one,
+/// four at a time and as close together as they came, and a way over
+/// SSH took none: a room that started dialled every room beside it
+/// at once. One for the node, as [`Carried`] is: every way in is
+/// handed a copy of the [`Refusals`] it rides in. Kept while the node
+/// runs and no longer.
 #[derive(Debug, Clone)]
 pub struct Bringing(Arc<Turns>);
 
 #[derive(Debug)]
 struct Turns {
-    /// The turns not held.
-    free: Arc<tokio::sync::Semaphore>,
+    /// What the turns are taken from.
+    budget: Budget,
     /// How many ways wait for one.
     waiting: AtomicUsize,
     /// When the log last said a way waits.
     said: Mutex<Option<tokio::time::Instant>>,
-    /// Each machine a way that takes turns reaches, by the name the
+    /// Each machine a way reaches, by the name the
     /// way keeps or the store keeps for it, and when its first turn
     /// since the node started was over: none while it waits for that
     /// turn or holds it. Those of the node's own ways, which bound
@@ -281,12 +280,7 @@ struct Turns {
 
 impl Default for Bringing {
     fn default() -> Self {
-        Self(Arc::new(Turns {
-            free: Arc::new(tokio::sync::Semaphore::new(PROGRAMS_AT_ONCE)),
-            waiting: AtomicUsize::new(0),
-            said: Mutex::new(None),
-            first: Mutex::default(),
-        }))
+        Self::of(Budget::default())
     }
 }
 
@@ -322,40 +316,56 @@ impl Drop for Waiting<'_> {
 }
 
 impl Bringing {
-    /// As [`Self::default`], until what draws a wait by `part` is
-    /// written: a stand-in the tests of it are compiled against.
-    #[cfg(test)]
-    pub(crate) fn drawing(part: impl Fn() -> f64 + Send + Sync + 'static) -> Self {
-        let _ = part;
-        Self::default()
+    /// Turns taken from `budget`.
+    fn of(budget: Budget) -> Self {
+        Self(Arc::new(Turns {
+            budget,
+            waiting: AtomicUsize::new(0),
+            said: Mutex::new(None),
+            first: Mutex::default(),
+        }))
     }
 
-    /// Waits for a turn for the way `described`, held until what is
-    /// returned is dropped. The log says that the first way to wait
-    /// does, once while any waits and no more than once every
+    /// As [`Self::default`], drawing each wait by `part`, for a test
+    /// to say it ([`Budget::drawing`]).
+    #[cfg(test)]
+    pub(crate) fn drawing(part: impl Fn() -> f64 + Send + Sync + 'static) -> Self {
+        Self::of(Budget::drawing(part))
+    }
+
+    /// The node's budget of dials, which the turns are taken from.
+    #[must_use]
+    pub fn budget(&self) -> &Budget {
+        &self.0.budget
+    }
+
+    /// Waits for a turn for the way `described` to dial `machine`,
+    /// held until what is returned is dropped ([`Budget::turn`]). The
+    /// log says that the first way to find as many in flight as may
+    /// be waits, once while any does and no more than once every
     /// [`WAIT_SAID_EVERY`], so ways that are dialled again and again
-    /// say it no oftener. A wait let go, as its link is, takes no
-    /// turn.
-    pub async fn turn(&self, described: &str) -> Option<tokio::sync::OwnedSemaphorePermit> {
-        let free = Arc::clone(&self.0.free);
-        if let Ok(turn) = Arc::clone(&free).try_acquire_owned() {
-            return Some(turn);
-        }
-        let first = self.0.waiting.fetch_add(1, Ordering::Relaxed) == 0;
-        let _waiting = Waiting(&self.0.waiting);
-        if first && self.says_now() {
-            said!(
-                "{described} waits its turn to be dialled: {PROGRAMS_AT_ONCE} of a \
-                 provider's programs are brought up at a time, each giving its turn on as \
-                 its link says hello or ends, or {} seconds on; said once while any way \
-                 waits, and no more than once every {} seconds",
-                BROUGHT_UP_WITHIN.as_secs(),
-                WAIT_SAID_EVERY.as_secs()
-            );
-        }
-        // The turns are never closed, so one is always given; were
-        // they, a way would be dialled holding none.
-        free.acquire_owned().await.ok()
+    /// say it no oftener; a way that waits only for the pace between
+    /// two starts says nothing. A wait let go, as its link is, takes
+    /// no turn.
+    pub async fn turn(&self, machine: &str, described: &str) -> Flight {
+        let mut waiting = None;
+        let held = || {
+            let first = self.0.waiting.fetch_add(1, Ordering::Relaxed) == 0;
+            if first && self.says_now() {
+                said!(
+                    "{described} waits its turn to be dialled: {IN_FLIGHT} dials are in \
+                     flight at a time, each giving its turn on as its link says hello or \
+                     ends, or {} seconds on; said once while any way waits, and no more \
+                     than once every {} seconds",
+                    BROUGHT_UP_WITHIN.as_secs(),
+                    WAIT_SAID_EVERY.as_secs()
+                );
+            }
+            waiting = Some(Waiting(&self.0.waiting));
+        };
+        let flight = self.0.budget.turn(machine, held).await;
+        drop(waiting);
+        flight
     }
 
     /// Notes that a way to `machines` asks for a turn, for each of
@@ -377,11 +387,19 @@ impl Bringing {
         })
     }
 
+    /// Whether a way of the node's reaches `machine`, as far as any
+    /// has asked a turn to dial it since the node started.
+    #[must_use]
+    pub fn reaches(&self, machine: &str) -> bool {
+        let first = self.0.first.lock().unwrap_or_else(PoisonError::into_inner);
+        first.contains_key(machine)
+    }
+
     /// Whether a way to `machine` still waits for its first turn
     /// since the node started or holds it, or gave it back less than
     /// `within` ago: until then the node can't say the machine is out
     /// of reach, since it has yet to be dialled or to answer. Never
-    /// for a machine no way that takes turns reaches, nor once a way
+    /// for a machine no way of the node's reaches, nor once a way
     /// to it is dialled again.
     #[must_use]
     pub fn in_its_first_turn(&self, machine: &str, within: Duration) -> bool {
@@ -513,7 +531,7 @@ impl Rests {
 /// How long a node that starts leaves undialled, at the least, a way
 /// whose machine was said stopped or gone before it stopped
 /// ([`Refusals::rested`]): past the minutes its other ways take to
-/// come up, four programs at a time.
+/// come up, four dials in flight at a time.
 pub const RESTED_LOOKED_AFTER: Duration = Duration::from_secs(5 * 60);
 
 /// How long a node that starts leaves the way dialled by `words`

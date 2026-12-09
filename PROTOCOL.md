@@ -3933,16 +3933,28 @@ Three seams shape a link:
   machine and put the far end there, and it ends when it can't. Once
   the machine is named, as one linked before is, its end has 5
   minutes to say hello, and is dialled afresh if it doesn't. A node
-  starts no more than four of a provider's programs at a time, since
-  each costs its machine much to start and a node that starts again
-  dials every way it is given at once: a program's way takes a turn
-  before each dial, its first and each after a drop, and gives it back
+  keeps one budget of dials (RETRIES.md): no more than four are in
+  flight at a time, no two start within half a second of each other,
+  and no two of one machine within a second, since each costs its
+  machine and the far one a login, and a node that starts again, or
+  whose waits run out together, would dial every way it is given at
+  once. Every way takes a turn before each dial, a provider's program
+  and SSH alike, its first and each after a drop, and gives it back
   as its link says hello, as it ends, or 30 seconds on, whichever is
-  first, so a program that hangs holds one turn that long and no
-  longer. The ways past four are dialled in the order they asked, and
-  the node's log says once, while any waits, that the first of them
-  does, and no oftener than every ten minutes. A way over SSH takes no
-  turn. A program's error
+  first, so a dial that hangs holds one turn that long and no longer.
+  No more than seven dials of one machine start in any fifteen
+  seconds, of those not known to have reached their login: a dial
+  counts from its start until its link says hello, and for fifteen
+  seconds where it ended before that, since a room's sshd sums the
+  connections from one address that ended before their login and
+  refuses the address for minutes once fifteen are summed.
+  The ways that wait are dialled in the order they asked, those to a
+  machine a window watches first (`"DialTurn"`, The Socket), and the
+  node's log says once, while any waits for one of the four, that the
+  first of them does, and no oftener than every ten minutes. Until
+  the change after 9 December 2026 a way over SSH took no turn, and a
+  room that started dialled every room beside it at once. A program's
+  error
   output is passed on, escaped, and a
   line saying the other end "turned this machine away" is taken as a
   refused SSH key is, only where no link came up: SSH refuses a key,
@@ -9743,6 +9755,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
+| `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
@@ -11872,27 +11885,46 @@ minutes while its machine has never come up since the node started,
 by closing or saying nothing before its hello, however long its dial
 took to say so. One that came up once keeps to a minute, so a laptop
 asleep or cut off links again within a minute of its waking, and one
-that comes up and stands over a minute starts the waits over. A wait
+that comes up and stands over a minute starts the waits over. Each
+wait is drawn (RETRIES.md), so ways that failed together are not
+dialled together again: evenly from two seconds, which what the last
+dial started is always given to end, up to the wait, or from half
+the wait where that is past a minute, so a machine never reached is
+dialled no oftener for it; the wait after is doubled from the whole
+and never from the part drawn. A node that keeps more ways than one
+draws up to no less than two seconds and a fifth of a second for
+each way it keeps and one more, since each machine it dials is
+dialled by as many others: one keeping 55 ways draws its wait after
+a drop across 11.2 seconds. A machine a window watches
+(`"DialTurn"`) is drawn no such stretch. A wait
 also ends, and the waits start over, where the node sees its own
 machine move to an address it can send from, since a dial that failed
 over the network it left says nothing of the one it is on now: the
-way is dialled two seconds after its last dial failed, or the moment
-the move is seen where that is later, and a move seen while that dial
-still hung counts. A move to no address ends no wait. A move
+way is dialled once the addresses have stood four seconds since the
+move was counted, a network coming back in pieces, or two seconds
+after its last dial failed where that is later, and a move seen
+while that dial still hung counts. A move counted before the last
+has stood four seconds is the one they run from, and one taken as
+the network's return while the ways the last return woke are still
+being dialled wakes none and starts no wait over. Until the change
+after 9 December 2026 a way was dialled the moment a move was seen.
+A move to no address ends no wait. A move
 hurries one way three times in ten minutes and no more, so under an
-address that flaps on, its moves three seconds apart, a way that
-came up before is dialled eighteen times in the ten minutes from its
-first hurry where its waits alone make ten, twenty-two where the
+address that flaps on, a way that came up before is dialled
+twenty-two times in the ten minutes from its first hurry where the
 moves come seventeen seconds apart, and twenty-four where they come
-some two hundred seconds apart and each hurry has its waits in full.
+some two hundred seconds apart and each hurry has its waits in full;
+where they come three seconds apart the addresses never stand, and
+the way is dialled as its waits alone dial it.
 Ten minutes that open on a dial of its waits a few seconds before
 that first hurry hold one more of each. The node's
 error output says when a way has spent its three, once in ten
 minutes, as `the link over W was dialled early 3 times in 600s as
 this machine's own addresses moved, and is dialled early at no move
-more until one of those is that long past`. A move seen in a wait of
-two seconds, as the one after a link that stood over a minute is,
-shortens nothing and spends none. A way whose every dial since the
+more until one of those is that long past`. A move taken as the
+network's return in a wait of two seconds, as the one after a link
+that stood over a minute is, shortens nothing and spends none. A way
+whose every dial since the
 node started closed or said nothing before its hello is dialled once
 at a move that hurries it, and then waits what it had, or a minute
 where that is longer, doubling again from there, where any other
@@ -11908,6 +11940,38 @@ node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
 once, as before, and `"Place"`, which starts nothing, never waits.
+
+`{"DialTurn": {"machine", "within"}}`, a connection's first and only
+ask, is what dials `machine` otherwise than as the node's own link
+asking its turn: a window's join, after its connection dropped and
+before it dials again (RETRIES.md). The node answers from its one
+budget of dials. `{"Ok": {"DialTurn": {"In": {"millis"}}}}` says how
+long from the answer the dial starts: at the first moment no dial
+started within half a second of it and none of `machine` within a
+second, ahead of the node's own ways that wait, and counted as one of
+them, though no further than 30 seconds ahead, past which the wait is
+still answered and counts for nothing. `{"Ok": {"DialTurn":
+"NotYet"}}` says the node keeps a way to `machine` and no link of its
+own there stands, so a dial now would reach nothing the node could
+carry, or that seven dials of `machine` not known to have reached
+their login started in the last fifteen seconds, the turns given
+here among them: the node can't see a window's dial end, so each
+turn it gives counts as one that ended before its login. With
+`within` over nothing the ask is held while either is so, that many
+seconds and a minute at the most, and answered `In` as the link
+stands and the fifteen seconds of the oldest of seven are past, its
+turn a second after the link's own dial or more, so the asker waits
+on the node's word and not on a tick; an asker that hangs up leaves
+the wait. A machine the node keeps no way to is answered by the
+paces and that count alone. Asking marks the machine as one a
+window watches, for ten minutes: its way goes ahead of the others
+that wait for a turn, draws no window after a drop, and, where it
+waits out more than two seconds as the ask comes, is dialled two
+seconds after its wait began, which spends one of its three hurries
+in ten minutes as a move does. Any process that reaches the node's
+socket may ask, and changes nothing else by it. A node older than
+this answers that it is no request, and the asker keeps to its own
+drawn waits.
 
 Each placement, by `"Place"`, `"PlaceToStart"` or `"Start"`, is kept
 as a JSON line in `placements/<date>.jsonl` in mycelium's folder, a file

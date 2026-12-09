@@ -52,6 +52,7 @@ mod ahead;
 pub mod at_rest;
 mod beside;
 mod brake;
+pub mod budget;
 mod build_said;
 #[cfg(test)]
 mod built;
