@@ -54,7 +54,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Frame, stubs};
+use super::{Frame, copies, stubs};
 use crate::share::exchange::Say;
 
 /// How many quests a tally keeps by name. A link shares hundreds, and
@@ -257,6 +257,10 @@ pub struct Counted<W> {
     /// tally names the [`QUESTS_NAMED`] most was shared of. A link
     /// names only the quests its end shares, so this holds as many.
     shared: BTreeMap<String, Shared>,
+    /// Whether the far end is the machine that keeps copies of the
+    /// quests this machine shares, which is said no frame but of
+    /// the kinds that cross its link ([`copies::crosses`]).
+    copies: bool,
 }
 
 impl<W> Counted<W> {
@@ -270,7 +274,27 @@ impl<W> Counted<W> {
             worker: None,
             between: BTreeSet::new(),
             shared: BTreeMap::new(),
+            copies: false,
         }
+    }
+
+    /// Tells the writer its far end is the machine that keeps copies
+    /// of the quests this machine shares: from here on every frame
+    /// that doesn't cross its link is held back
+    /// ([`Self::holds_back`]).
+    pub const fn reaches_copies(&mut self) {
+        self.copies = true;
+    }
+
+    /// Whether `frame` is held back from the far end, never written
+    /// and so never counted: one of a kind that doesn't cross a link
+    /// with the machine that keeps copies ([`copies::crosses`]),
+    /// where the far end is that machine. Held here, at the one
+    /// place a link's frames are written, so nothing that comes to
+    /// say a frame need know which machine it says it to.
+    #[must_use]
+    pub const fn holds_back(&self, frame: &Frame) -> bool {
+        self.copies && !copies::crosses(frame)
     }
 
     /// Tells the tally its far end is `machine`, a worker of this
