@@ -388,7 +388,9 @@ reader.
   joined to its hold, waiting again as the last goes, ending its
   hold once the node says the session left, and following the
   session, while no terminal is joined, to the machine the node comes
-  to list it on, by the node's own words that join it there
+  to list it on, by the node's own words that join it there, one a
+  carry took while a terminal was joined among them, by its id kept
+  beside the hold
 - `woven.rs`: ten thousand cells' ties, about eight a cell, woven into
   networks within 5 s at their fastest and within forty times a
   thousand cells' time, each network two cells or more and holding at

@@ -78,6 +78,10 @@ pub const RESET: &str = "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?7h\
 /// How long this machine's node has to say whether a session still runs.
 const ASKED_WITHIN: Duration = Duration::from_secs(5);
 
+/// The most bytes a join keeps beside its hold of the session it saw
+/// there: as many as are read of it ([`hold::read_small`]).
+const KEPT_MOST: usize = 256;
+
 /// The words that join, from a terminal here, the session that `joins`
 /// joins on the machine `on`, given `there`, the words that run `joins`
 /// there: a `mycelium attach --on` here, in the realm and naming the
@@ -650,6 +654,9 @@ pub struct Windows {
     /// The session this join last saw listed in the hold it joins,
     /// kept across the watches it makes of the node.
     seat: Option<Seat>,
+    /// Whether the node is being asked which session the hold lists
+    /// ([`Self::learns`]).
+    asking: Arc<AtomicBool>,
     /// Told each time anything of the hold's own changes in `dir`.
     changed: mpsc::UnboundedReceiver<()>,
     /// The watch, which lasts as long as this is kept.
@@ -725,9 +732,58 @@ impl Windows {
             parent: u32::try_from(parent).ok()?,
             judged: false,
             seat: None,
+            asking: Arc::new(AtomicBool::new(false)),
             changed,
             _watching: watching,
         })
+    }
+
+    /// The session kept beside this hold as the one last seen in the
+    /// hold `target` names on `on` ([`hold::named::seat`]), going by
+    /// that hold's id until the node lists it with a title. None
+    /// where none is kept; where what is kept is not three words and
+    /// a new line; or where it was seen on another machine or in
+    /// another hold, as one kept before this hold was pointed where
+    /// it joins now, which says nothing of the hold joined since.
+    fn kept(&self, on: &str, target: &Target) -> Option<Seat> {
+        let said = hold::read_small(&hold::named::seat(&self.dir, &self.id))?;
+        let mut words = said.strip_suffix('\n')?.split(' ');
+        let (id, machine, held) = (words.next()?, words.next()?, words.next()?);
+        let whole = words.next().is_none() && one_word(id);
+        let here = machine == on && held == target.id();
+        (whole && here).then(|| Seat::of(id, target.id().to_owned()))
+    }
+
+    /// Has the node at `node` asked, on a thread nothing waits for,
+    /// which session it lists in the hold `target` on `on`, where
+    /// none is known or kept and no such ask is still out: a join
+    /// that starts with a terminal already joined never waited, so
+    /// it watched nothing and saw no session there. The session the
+    /// node answers is kept beside this hold ([`keeps`]), the last of
+    /// them as a watch keeps the last.
+    fn learns(&mut self, node: &Path, on: &str, target: &Target) {
+        if self.seat.is_some() || self.kept(on, target).is_some() {
+            return;
+        }
+        if self.asking.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (node, on, target) = (node.to_owned(), on.to_owned(), target.clone());
+        let (dir, id, asking) = (self.dir.clone(), self.id.clone(), Arc::clone(&self.asking));
+        std::thread::spawn(move || {
+            let asked = Client::connect_within(&node, ASKED_WITHIN)
+                .and_then(|mut client| client.ask(&Request::Sessions));
+            if let Ok(Ok(Response::Sessions(sessions))) = asked {
+                let listed = |session: &Session| {
+                    let one = std::slice::from_ref(session);
+                    matches!(still(one, &on, &target), Still::Runs(_))
+                };
+                if let Some(session) = sessions.iter().rev().find(|session| listed(session)) {
+                    keeps(&dir, &id, &session.id, &on, target.id());
+                }
+            }
+            asking.store(false, Ordering::SeqCst);
+        });
     }
 
     /// Whether the hold is this process's own and counts the
@@ -769,6 +825,32 @@ impl Windows {
                 std::future::pending::<()>().await;
             }
         }
+    }
+}
+
+/// Whether `word` is one word: something, with no space in it.
+fn one_word(word: &str) -> bool {
+    !word.is_empty() && !word.contains(|part: char| part.is_whitespace())
+}
+
+/// Keeps `seat`, a session's id, beside the hold `id` in `dir` as the
+/// session last seen in the hold `held` on `on`, which its program
+/// joins ([`hold::named::seat`]): three words and a new line, written
+/// whole under another name first, so a join never reads half of
+/// it. Where one of them is no one word, where they are more than
+/// is read of the file, or where it can't be written, nothing is
+/// kept: the join started next then knows no session until it sees
+/// one.
+fn keeps(dir: &Path, id: &str, seat: &str, on: &str, held: &str) {
+    let said = format!("{seat} {on} {held}\n");
+    if ![seat, on, held].into_iter().all(one_word) || said.len() > KEPT_MOST {
+        return;
+    }
+    let writing = dir.join(format!(".{id}.seat"));
+    let written = std::fs::write(&writing, said)
+        .and_then(|()| std::fs::rename(&writing, hold::named::seat(dir, id)));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&writing);
     }
 }
 
@@ -1319,7 +1401,12 @@ impl Over {
             let on = self.on.clone();
             self.reset();
             self.say(&waits_line(&on));
-            let mut seat = windows.seat.take();
+            // The join this one was started in place of may have seen
+            // it: one a carry took while a terminal was joined is
+            // followed by the id that join kept.
+            let kept = windows.kept(&on, &self.target);
+            let before = kept.as_ref().map(|seat| seat.id.clone());
+            let mut seat = windows.seat.take().or(kept);
             // Whether the node is still watched: no longer once this
             // hold couldn't be pointed where its session went.
             let mut watches = true;
@@ -1355,6 +1442,14 @@ impl Over {
                     }
                 }
             };
+            // Kept for the join started once the window that opened
+            // has gone; a hold that ends here keeps nothing.
+            let seen = seat.as_ref().map(|seat| &seat.id);
+            if let Some(seen) =
+                seen.filter(|seen| ended.is_none() && before.as_ref() != Some(*seen))
+            {
+                keeps(&windows.dir, &windows.id, seen, &on, self.target.id());
+            }
             windows.seat = seat;
             ended
         };
@@ -1448,6 +1543,9 @@ impl Joining for Over {
         let (program, arguments) = (program.clone(), arguments.to_vec());
         if let Some(ended) = self.waits_for_a_window().await {
             return Ok(ended);
+        }
+        if let Some(windows) = self.windows.as_mut() {
+            windows.learns(&self.node, &self.on, &self.target);
         }
         // Ctrl+C drops this join midway; SSH goes with it, so none is
         // left behind.

@@ -10450,8 +10450,33 @@ Where the node says no such words the join says once `TITLE moved to
 THERE, and this machine's node says no words that join it there from
 here.` and watches on; where the hold can't be named them it says
 `This hold couldn't be pointed at THERE, so it still joins MACHINE:
-WHY.` and watches no more. The id is kept in memory alone: a join
-started after its session left the hold follows nothing. A session
+WHY.` and watches no more. The id outlives the join, which ends each
+time the last window on its hold goes: it is kept beside the hold's
+record as `<id>.seat`, three words and a new line, the session's id,
+the machine and the hold it was seen in, written whole under
+`.<id>.seat` first, and the join started in its place reads it as it
+begins to wait, so a session a carry took while a window was on the
+hold is followed once that window has closed (9 December 2026): the
+session the join knew as that window opened, since one the hold came
+to list after is not learnt while the window stays. A join keeps it
+as a wait ends in a window opening, where the session it saw is not
+the one kept already. A join that starts with a window on its hold,
+as one a carry leaves in a hold the person's window is on, never
+waited and so watched nothing: where it knows no session and none is
+kept, it asks the node `Sessions` as each try begins, on no clock and
+never twice at once, and keeps the last session listed in its hold,
+not as `ended` unless parked. What is kept is read from a plain file
+alone, its first 256 bytes, and only where it names the machine and
+the hold the join joins now, so one kept before the hold was pointed
+elsewhere is not read; words longer than that are not written. A
+session so read goes by the hold's id until the node lists it with a
+title, and nothing is kept of which machine was said to have no words
+that join it, so that line is said again by each join started. The
+holder takes the file away as it starts and as it ends, and an end
+asked of a hold whose holder was killed takes both names away. A join
+that kept nothing, as one whose first try began before the node
+listed its session and whose window then stayed, leaves the join
+after it to follow nothing that left the hold before it began. A session
 that ended while no watch stood is never said to have left, and its
 join waits until a window opens. A watch that ends is asked again
 after 30 seconds, and a node that answers the ask otherwise is asked

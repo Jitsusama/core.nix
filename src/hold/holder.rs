@@ -27,6 +27,7 @@ use tokio::task::JoinSet;
 use super::environment::{Environment, keeping_path};
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
+use super::named::seat;
 use super::outcome::{self, Counted, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
@@ -426,6 +427,9 @@ struct Files {
     ending: PathBuf,
     /// Where its node says, once it holds, which fence it started it in.
     fenced: PathBuf,
+    /// Where a join that is its program keeps the session it last saw
+    /// in the hold it joins.
+    seat: PathBuf,
 }
 
 impl Files {
@@ -443,6 +447,7 @@ impl Files {
             reached: reached(dir, id),
             ending: ending(dir, id),
             fenced: fenced(dir, id),
+            seat: seat(dir, id),
         };
         files.take_away();
         files
@@ -486,6 +491,7 @@ impl Files {
             &self.reached,
             &self.ending,
             &self.fenced,
+            &self.seat,
         ] {
             let _ = fs::remove_file(left);
         }

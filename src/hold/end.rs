@@ -24,6 +24,7 @@ use rustix::fs::{Mode, OFlags};
 use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
+use super::named::seat;
 use super::{
     Held, RECORD_MOST, again, ending, fenced, gone, held, next, reached, resume, socket, steers,
     wake,
@@ -409,6 +410,8 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         reached(dir, id),
         ending(dir, id),
         fenced(dir, id),
+        seat(dir, id),
+        dir.join(format!(".{id}.seat")),
     ]
     .iter()
     .filter_map(|left| match fs::remove_file(left) {
@@ -738,6 +741,8 @@ mod tests {
             dir.path().join(".killed1.next"),
             resume(dir.path(), "killed1"),
             dir.path().join(".killed1.resume"),
+            seat(dir.path(), "killed1"),
+            dir.path().join(".killed1.seat"),
             steers(dir.path(), "killed1"),
             gone(dir.path(), "killed1"),
             reached(dir.path(), "killed1"),
