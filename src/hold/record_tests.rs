@@ -611,3 +611,34 @@ fn a_time_left_half_written_goes_as_a_watch_begins_and_a_mark_being_made_stays()
     assert!(making.exists(), "a mark being made is no half-written time");
     assert_eq!(counts(dir, "ab12"), (None, None), "and neither is a mark");
 }
+
+// A finding of 9 December 2026: the most that wait at a time turned
+// a flood into a starve. One process keeping that many marks locked
+// for good took every place, and the end of each honest join that
+// came after was then said by nothing, since a place frees only as a
+// held mark ends. A mark left without a place is asked at each change
+// of the folder, without waiting, whether its join has gone.
+#[test]
+fn a_mark_left_without_a_wait_is_said_at_the_folders_next_change() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let (tell, _told) = super::joins::telling(dir);
+    let _kept = joins_filling_every_wait(dir, "ab12");
+    tell.waits();
+    let (last, last_at) = joins(dir, "ab12", "z1");
+    tell.heard(true);
+    assert_eq!(
+        (counts(dir, "ab12").0, time_in(&last_at)),
+        (Some(257), None),
+        "while its join lives nothing is said in it"
+    );
+    let left = jiff::Timestamp::now();
+    drop(last);
+    // A lock is given once no copy of its open file is left, which
+    // a child another test starts holds for an instant, so the
+    // change is told until the time is there.
+    let said = said_in(&last_at, || tell.heard(true));
+    assert!(said >= left, "said once it was let go: {said} after {left}");
+    assert_eq!(counts(dir, "ab12").0, Some(256), "the rest still joined");
+}
