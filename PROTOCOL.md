@@ -3747,12 +3747,20 @@ Three seams shape a link:
   in its own right, and of each only what an open view of the quest
   reads: its README, its journey in `JOURNEY.md`, and each `.md`
   file standing in its `plans`, `research`, `briefs` or `reports`
-  folder. Nothing else of a quest is sent or named: no attachment,
+  folder, each held to what a view says. Of a quest whose README
+  keeps its documents home nothing is sent, its README among them.
+  A file past 256 KiB, one that is no text or holds something
+  shaped like a token, and a document whose name is no plain id or
+  says a secret stay home, judged anew at each look and each ask;
+  one deleted is said so by its name alone.
+  Nothing else of a quest is sent or named: no attachment,
   the daily files of a journey among them, no file in a folder under
   those four, nothing of its scratch, no folder of scratch and no
   clone, not for a name asked, a gate's result or a gift a person
   made that machine beside. A quest shared only for those under it
-  is withheld as from any worker. Nothing that end says of a quest
+  is withheld as from any worker, and it is named no machine a
+  quest was given or that reaches one.
+  Nothing that end says of a quest
   is taken or kept, a file, a deletion or a quest it names, and the
   log says so once a link: `NAME, the machine that keeps copies of
   the quests this machine shares, spoke of QUEST, and nothing it says
@@ -3761,11 +3769,18 @@ Three seams shape a link:
   open view reads is said once a link too: `FILE of QUEST, asked for
   by NAME, the machine that keeps copies of the quests this machine
   shares, is not sent it, nor is any other file no open view of a
-  quest reads, of which no more is said on this link`. That end is a
+  quest reads, of which no more is said on this link`, a gate's
+  file among those, and both lines say QUEST and FILE by their
+  first 64 letters.
+  That end is a
   worker in all a worker is refused: it starts, steers and updates
   nothing here. It is given nothing a worker a provider lent is
-  given beside: no gate is answered, no message waits for its link,
-  and the node's store keeps it as no worker. As the link is taken
+  given beside: no gate is answered, no message kept from an
+  earlier link is taken up for it, no gift a person made a machine
+  of the name it says opens a session to it,
+  and the node's store keeps it as no worker, whatever it says of
+  its machine.
+  As the link is taken
   the log says once `NAME is linked as the machine that keeps copies
   of the quests this machine shares, reached at HOST by a dial that
   reads no SSH configuration file and takes no key but one named in

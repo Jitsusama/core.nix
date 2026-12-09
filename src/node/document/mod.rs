@@ -611,6 +611,27 @@ pub(crate) fn kept_home(store: &Path, quest: &str) -> bool {
     !forage::is_quest_id(quest) || marked().unwrap_or(true)
 }
 
+/// Whether `file`, standing in one of a quest's folders of documents,
+/// is named as a document a hypha names and an ask by name is
+/// answered: a plain name shaped like no token before its `.md`, as
+/// the walk lists one, that says no secret ([`text_of`]). For the
+/// share, which sends the machine that keeps copies no file an open
+/// view would not read.
+pub(crate) fn names_a_document(file: &str) -> bool {
+    let plain = |stem: &str| forage::is_quest_id(stem) && shape_of(stem).is_none();
+    !crate::carry::secrets::names_a_secret(file) && file.strip_suffix(".md").is_some_and(plain)
+}
+
+/// Whether `text`, all a document holds, is what one asked for by name
+/// is answered whole ([`text_of`]): no longer than [`MOST_SENT`], text
+/// with no byte of nothing in it, and nothing in it shaped like a
+/// token. For the share, as [`names_a_document`] is.
+pub(crate) fn says_whole(text: &[u8]) -> bool {
+    u64::try_from(text.len()).is_ok_and(|long| long <= MOST_SENT)
+        && !text.contains(&0)
+        && std::str::from_utf8(text).is_ok_and(|text| shape_of(text).is_none())
+}
+
 /// What an ask for a document found missing.
 #[derive(Debug)]
 enum Missing {

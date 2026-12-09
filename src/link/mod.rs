@@ -1350,6 +1350,12 @@ impl Homed {
             )
     }
 
+    /// Whether the other end is the machine that keeps copies, by the
+    /// way this end reached it ([`Reached::KeepingCopies`]).
+    const fn keeps_copies(&self) -> bool {
+        matches!(self.reached, Reached::KeepingCopies)
+    }
+
     /// Whether the two ends are sibling rooms, as far as each has said:
     /// this machine declares itself a worker, the other end said its
     /// machine declares itself one too, and it didn't make this one.
@@ -8954,6 +8960,14 @@ impl<S: Store> End<S> {
         self.worker || self.homed.hears_a_worker()
     }
 
+    /// Whether the other end is a worker a provider lent: any worker
+    /// by its way in but the machine that keeps copies
+    /// ([`Homed::keeps_copies`]), which the store keeps as no worker
+    /// and no gift is read for.
+    const fn lent(&self) -> bool {
+        self.worker && !self.homed.keeps_copies()
+    }
+
     /// Whether the other end's name is more than its hello's word:
     /// the key its link came in by proved it ([`Self::proven`]), or it
     /// is the machine this node's own dial of a line of its SSH file
@@ -11872,8 +11886,10 @@ impl<S: Store> End<S> {
         // machine, and a link up says it isn't.
         said.stopped = None;
         // Whether it is a worker is this end's to say: a worker saying it
-        // isn't one, or a peer saying it is, changes nothing.
-        said.worker = self.worker;
+        // isn't one, or a peer saying it is, changes nothing. The
+        // machine that keeps copies is kept as none, as its admission
+        // marked it, whatever it says and however often.
+        said.worker = self.lent();
         // So is whom it is held for, by the node placing work.
         said.held_for = facts::HeldFor::AsBooked;
         // A node restarting, or too slow to answer its end, has it say its
@@ -14261,6 +14277,8 @@ impl<S: Store> End<S> {
     /// come to keep home. A machine that shares no quests keeps none
     /// home.
     fn reads(&self, body: &Value, wanted: bool) -> interest::Reads {
+        // No gift is read for the machine that keeps copies, whose
+        // name is its own word: its link pins none.
         let kept = (self.places.as_ref())
             .zip(interest::quest_of(body))
             .map(|(places, quest)| (places, quest, mark_here(&places.quests, quest)))
@@ -14271,7 +14289,7 @@ impl<S: Store> End<S> {
                 // worker's way in holds an end to: no gift opens a
                 // session to a room beside this one.
                 let given = wanted
-                    && self.worker
+                    && self.lent()
                     && places.given_by_a_person(&self.other, quest)
                     && (mark == Mark::Home || !places.began(&self.other, quest));
                 interest::Reads::of(given, true)

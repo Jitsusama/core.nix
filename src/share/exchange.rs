@@ -40,7 +40,9 @@ use super::watch::Watch;
 use super::{asked_back, journey, log, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
-use crate::node::document::{OnDisk, readme_says_home, text_says_home};
+use crate::node::document::{
+    OnDisk, names_a_document, readme_says_home, says_whole, text_says_home,
+};
 use crate::record::Intent;
 use crate::wire::Draft;
 
@@ -4984,7 +4986,8 @@ impl Exchange {
 
     /// Names in `shares`, what this look tells, the other machines
     /// given each quest, where this end made the other's machine and
-    /// serves it as a worker, which is given its quests one by one:
+    /// serves it as a worker a provider lent ([`Self::lent`]), which
+    /// is given its quests one by one:
     /// no more than [`MOST_SIBLINGS`] a quest, those a link here
     /// reaches now or did lately and then the first by name
     /// ([`linked_first`]), a
@@ -5005,7 +5008,7 @@ impl Exchange {
         &mut self,
         shares: &mut BTreeMap<String, Told>,
     ) -> BTreeMap<String, BTreeSet<String>> {
-        if self.made != Made::ByThisEnd || !self.worker {
+        if self.made != Made::ByThisEnd || !self.lent() {
             return BTreeMap::new();
         }
         // A quest this look first says is said with its set, so the
@@ -8426,9 +8429,13 @@ impl Exchange {
     ) -> bool {
         // The machine that keeps copies is sent what an open view
         // reads and no more: no gift of attachments, name asked,
-        // result of a gate or word that it holds a file brings another.
+        // result of a gate or word that it holds a file brings another,
+        // and nothing of a quest that keeps its documents home, its
+        // README among them, nor a file whose text a view would keep.
         if self.untaken.keeper.is_some() {
-            return !least_sent(key);
+            return !least_sent(key)
+                || crate::node::document::kept_home(&self.places.quests, id)
+                || !a_view_says(quest, ledger, key);
         }
         if attached && is_attachment(key) {
             return false;
@@ -8490,10 +8497,7 @@ impl Exchange {
     /// asks go unanswered can see.
     fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
         let stands = |entry: &Entry| entry.hash.is_some();
-        if let Some(keeper) = self.untaken.keeper.as_mut() {
-            if !std::mem::replace(&mut keeper.asked, true) {
-                said!("{}", unsent_to_a_keeper(&self.other, id, key));
-            }
+        if self.unsent_said(id, key) {
             return;
         }
         if self.worker
@@ -8519,6 +8523,31 @@ impl Exchange {
                     self.other,
                 );
             }
+        }
+    }
+
+    /// Whether the other end is the machine that keeps copies, which
+    /// is sent nothing for asking file `key` of quest `id` that no
+    /// open view reads: the log says the first such ask on this link
+    /// and none after, whatever it asks for.
+    fn unsent_said(&mut self, id: &str, key: &str) -> bool {
+        let Some(keeper) = self.untaken.keeper.as_mut() else {
+            return false;
+        };
+        if !std::mem::replace(&mut keeper.asked, true) {
+            said!("{}", unsent_to_a_keeper(&self.other, id, key));
+        }
+        true
+    }
+
+    /// Says in the log that the other end, a worker, asked for the
+    /// gate's file `key` of quest `id`, which none is served: each
+    /// ask of a worker a provider lent, and of the machine that
+    /// keeps copies only as any other ask of its is
+    /// ([`Self::unsent_said`]), once a link.
+    fn withheld_asked(&mut self, id: &str, key: &str) {
+        if !self.unsent_said(id, key) {
+            said!("{}", withheld_want(&self.other, key, id));
         }
     }
 
@@ -9759,7 +9788,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, file, .. } if self.worker && gate::withheld(&file) => {
-                said!("{}", withheld_want(&self.other, &file, &quest));
+                self.withheld_asked(&quest, &file);
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
@@ -12919,12 +12948,14 @@ pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> b
 }
 
 /// Whether file `key` of a quest is one an open view of the quest
-/// reads, which is all the machine that keeps copies is sent
-/// ([`Exchange::for_keeper`]): its README, its journey, and a `.md`
-/// file standing in one of its folders of documents
-/// ([`crate::forage::DOCUMENTS`]), never one in a folder under
-/// those. Nothing of its scratch is, nor any attachment, the daily
-/// files of a journey among them.
+/// reads by its name, which is the most the machine that keeps
+/// copies is sent ([`Exchange::for_keeper`]): its README, its
+/// journey, and a file standing in one of its folders of documents
+/// ([`crate::forage::DOCUMENTS`]) that is named as a document is
+/// ([`names_a_document`]), never one in a folder under those.
+/// Nothing of its scratch is, nor any attachment, the daily files
+/// of a journey among them. What such a file holds is judged
+/// beside ([`a_view_says`]), and so is its quest's own word.
 pub(super) fn least_sent(key: &str) -> bool {
     if key == README || key == JOURNEY {
         return true;
@@ -12936,8 +12967,27 @@ pub(super) fn least_sent(key: &str) -> bool {
     let (Some(kind), Some(file), None) = (parts.next(), parts.next(), parts.next()) else {
         return false;
     };
-    crate::forage::DOCUMENTS.contains(&kind)
-        && Path::new(file).extension().is_some_and(|kind| kind == "md")
+    crate::forage::DOCUMENTS.contains(&kind) && names_a_document(file)
+}
+
+/// Whether file `key` of `quest`, one an open view reads by its name
+/// ([`least_sent`]), holds what a view says of it whole
+/// ([`says_whole`]), read now as it would cross: none past the
+/// longest a view says, none that is no text and none holding
+/// something shaped like a token. One `ledger` holds as deleted says
+/// nothing a view keeps, so its deletion is said; one that can't be
+/// read stays home.
+fn a_view_says(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+    let stands = |entry: &Entry| entry.hash.is_some();
+    if !ledger.files.get(key).is_some_and(stands) {
+        return true;
+    }
+    let Some(shared) = shared_of(key) else {
+        return false;
+    };
+    let short = |seen: super::ledger::Seen| seen.len <= READER_LARGEST;
+    quest.seen_of(&shared).ok().flatten().is_some_and(short)
+        && (quest.read(&shared).ok().flatten()).is_some_and(|text| says_whole(&text))
 }
 
 /// What the log was told, on one link, of the machine that keeps
@@ -12952,27 +13002,36 @@ struct Keeper {
     asked: bool,
 }
 
+/// The first [`UNSHAPED_SAID`] letters of `said`, a quest's id or a
+/// file's key as the machine that keeps copies wrote it, cut and
+/// then escaped: it makes either as long as it likes.
+fn opening_of(said: &str) -> String {
+    let opens: String = said.chars().take(UNSHAPED_SAID).collect();
+    crate::declared::controls_escaped(&opens)
+}
+
 /// What the log is told the first time on a link that `other`, the
-/// machine that keeps copies, speaks of a quest, here `id`.
+/// machine that keeps copies, speaks of a quest, here `id`, by its
+/// opening ([`opening_of`]).
 fn untaken_of_a_keeper(other: &str, id: &str) -> String {
     format!(
         "{other}, the machine that keeps copies of the quests this machine shares, spoke of \
          {}, and nothing it says of a quest is taken: no file, no deletion and no quest it \
          names, of which no more is said on this link",
-        crate::declared::controls_escaped(id)
+        opening_of(id)
     )
 }
 
 /// What the log is told the first time on a link that `other`, the
 /// machine that keeps copies, asks for a file no open view reads,
-/// here `key` of quest `id`.
+/// here `key` of quest `id`, each by its opening ([`opening_of`]).
 fn unsent_to_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
         "{} of {}, asked for by {other}, the machine that keeps copies of the quests this \
          machine shares, is not sent it, nor is any other file no open view of a quest \
          reads, of which no more is said on this link",
-        crate::declared::controls_escaped(key),
-        crate::declared::controls_escaped(id)
+        opening_of(key),
+        opening_of(id)
     )
 }
 
