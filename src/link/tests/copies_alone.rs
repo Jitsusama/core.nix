@@ -104,27 +104,62 @@ async fn nothing_the_machine_that_keeps_copies_says_is_taken_but_of_its_machine_
     );
 }
 
+/// What skiff says over `lines` up to the next time it says its
+/// machine, a keep's, with what that said of it. The link's minutes
+/// begin once it has said what it opens with, which this end can't
+/// see: so a minute is let by, and another, until it does.
+async fn machine_again(lines: &mut FarLines) -> (Vec<Frame>, Option<Value>) {
+    let mut heard = Vec::new();
+    for _ in 0..300 {
+        tokio::time::advance(KEEP_EVERY).await;
+        let brief = Duration::from_millis(100);
+        let Ok(line) = tokio::time::timeout(brief, lines.next_line()).await else {
+            continue;
+        };
+        let line = line.expect("the pipe reads").expect("the link stands");
+        let frame: Frame = serde_json::from_str(&line).expect("a frame");
+        if let Frame::Machine(machine) = &frame {
+            let said = serde_json::to_value(machine).expect("its facts write");
+            heard.push(frame);
+            return (heard, Some(said));
+        }
+        heard.push(frame);
+    }
+    (heard, None)
+}
+
 // Our council on the change that cut this link to three kinds
 // (000050, F1, F10, F17, F22): the writer answered that a frame it
 // held back was written, so a line this end would send that machine
 // was noted in the store as sent it, which silenced the node's word
-// that the line reached nobody; and no test brought a line to the
-// writer at all (F6, F9, F18, F25).
+// that the line reached nobody. The test laid here first for that
+// proved less than its name (000052, F7, F11, F17, F18): its line
+// was in the link's reach only where the link opened in the
+// millisecond the line was stamped, and it waited on a keep by a
+// clock the link had yet to start. Here the store holds the link
+// as one that stood an hour ago, so the line is in reach, and the
+// keep is waited for as the link's minutes come. Its first assert
+// held before the mend too, the writer holding the frame back; the
+// second and third are the mend: taken out, a line is noted as sent
+// that machine or kept as held back under its name.
 #[tokio::test(start_paused = true)]
-async fn a_line_is_not_noted_as_sent_to_the_machine_that_keeps_copies() {
+async fn a_line_a_keep_offers_is_booked_nowhere_for_the_machine_that_keeps_copies() {
     let skiff = Memory::default();
+    skiff
+        .mark_linked("kestrel", now() - 60 * 60_000)
+        .expect("a memory store marks");
     let id = recent(0, "WALGIT", 1);
     let line = json!({"id": id, "from": "WALGIT", "to": ["#harbour"], "text": "said"});
     skiff.send_here(&id, line);
     let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
     says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
     let mut lines = BufReader::new(far_reading).lines();
-    let said_machine = |frame: &Frame| matches!(frame, Frame::Machine(_));
-    let mut heard = heard_until(&mut lines, said_machine).await;
+    let mut heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
     // A keep offers the other end what it lacks and then says this
     // machine again, so by the second such frame the offer has run.
-    tokio::time::advance(KEEP_EVERY).await;
-    heard.extend(heard_until(&mut lines, said_machine).await);
+    let (more, again) = machine_again(&mut lines).await;
+    assert!(again.is_some(), "a keep says this machine again: {more:?}");
+    heard.extend(more);
     far_writing.shutdown().await.expect("the far end closes");
     heard.extend(heard_until(&mut lines, |_| false).await);
     let _ = skiff_end.await;
@@ -137,8 +172,52 @@ async fn a_line_is_not_noted_as_sent_to_the_machine_that_keeps_copies() {
     );
     assert!(
         sent_on(&skiff, &id).is_empty(),
-        "and the line is noted as sent to no machine: {:?}",
+        "the line is noted as sent to no machine: {:?}",
         skiff.far_has(&id)
+    );
+    assert!(
+        skiff.held_back("kestrel", 0).is_empty(),
+        "and none is kept as held back under that machine's name"
+    );
+}
+
+// Our council on the change that stopped this end booking what the
+// writer holds back (000052, F1, F6), and the keeper of the tests:
+// nothing held that no presence is read for that machine, so none
+// is kept as told it and what this end says of its machine, which
+// goes by what was told, names no cell's talk.
+#[tokio::test(start_paused = true)]
+async fn what_this_end_says_of_its_machine_names_no_cell_to_the_machine_that_keeps_copies() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    skiff.start_here("open", row_on("open", KEPT_OPEN, "An Open Title"), true);
+    let measure: starts::Measure = Arc::new(|| {
+        let measured = facts::measure("skiff", &facts::Sources::nowhere());
+        let mut said = serde_json::to_value(measured).expect("its facts write");
+        said["talked"] = json!({"OPEN": 1.5});
+        serde_json::from_value(said).expect("a machine")
+    });
+    let starting = Starting {
+        measure: Some(measure),
+        ..starting_in(&dir.path().join("node"))
+    };
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let store = skiff.clone();
+    tokio::spawn(async move {
+        let made = held(connection(reading, writing));
+        run(store, &realm("skiff"), made, None, Some(starting)).await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    let (heard, again) = machine_again(&mut lines).await;
+    let said = again.expect("skiff says its machine again each minute");
+    assert!(
+        said.get("talked").is_none_or(Value::is_null),
+        "no session is kept as told that machine, so no cell's talk is said it: {said} \
+         after {heard:?}"
     );
 }
 
@@ -166,8 +245,13 @@ async fn a_patch_the_machine_that_keeps_copies_says_is_let_go_as_a_patch_and_end
     let _ = skiff_end.await;
     drop(far_reading);
     let lines = crate::lines::said();
+    // By their own openings, so another line that says a kind
+    // breaks nothing here.
     let let_go: Vec<&String> = (lines[before..].iter())
-        .filter(|line| line.contains("of the kind"))
+        .filter(|line| {
+            line.starts_with("kestrel, the machine that keeps copies")
+                || line.starts_with("kestrel's link, that of the machine that keeps copies")
+        })
         .collect();
     assert_eq!(
         let_go.len(),
