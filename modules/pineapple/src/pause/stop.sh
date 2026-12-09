@@ -12,8 +12,9 @@
 #   own     how the script ends a failure of its own
 #   realm   the realm whose starts are asked of, nothing for mycelium's own
 #   record  the stop as it was said
-#   sent    when the stop was said, for a stop, and when this resume
-#           was sent, for one, in the sender's clock's seconds
+#   sent    when the stop was said, for a stop, and when the undo
+#           that sends this resume began, for one, in the sender's
+#           clock's seconds
 #   told    how many bytes of an answer are told
 #   within  how many seconds from its stop's sending a resume takes
 #           that stop to be running still
@@ -124,7 +125,8 @@ sweep() {
 # A mark is told by when its run was sent and by nothing of the shell
 # that left it, since a run fenced into process numbers of its own
 # could ask nothing of another's; the shell's number in its name only
-# keeps two runs sent in one second from sharing a mark. So a stop's
+# keeps two runs sent in one second from sharing a mark, and that
+# only where their shells' numbers differ. So a stop's
 # mark holds its turn until `within` seconds after its stop was said
 # and no longer, whether its stop still asks or its killed shell left
 # it: a resume waits that long, which for a stop said before it is
@@ -139,7 +141,8 @@ sweep() {
 #
 # Two things are left open. A stop that still asks `within` seconds
 # after it was said, as one held up on the way and begun that late
-# does from its start, isn't waited for: a resume that crosses it then
+# does from its start, or one whose sender's clock was moved that far
+# between the two, isn't waited for: a resume that crosses it then
 # may let go starts it refuses after, or resume a record it puts back
 # standing, with nothing sent after, as before there were turns. And
 # the resume's mark is only where a resume ran: one mycelium says it

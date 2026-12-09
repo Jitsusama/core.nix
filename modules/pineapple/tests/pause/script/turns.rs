@@ -27,13 +27,30 @@ fn waits(gap: u64) -> String {
 /// What a stop says where its resume began.
 const BEGAN: &str = "the stop's resume began here before it, so it stops nothing here";
 
+/// What a stand-in does the first time it runs in a home that keeps
+/// a script named `meanwhile`: it runs that script, under the cases'
+/// shell, having written down the names in the stops' folder as that
+/// run begins, and then what the run said on its error output and how
+/// it ended.
+macro_rules! hook {
+    () => {
+        r#"if [ -e "$HOME/meanwhile" ] && [ ! -e "$HOME/meanwhile.marks" ]; then
+	for f in "$HOME"/.local/state/pineapple/stops/*; do
+		echo "${f##*/}"
+	done >"$HOME/meanwhile.marks"
+	e=0
+	sh "$HOME/meanwhile" >/dev/null 2>"$HOME/meanwhile.said" || e=$?
+	echo "$e" >"$HOME/meanwhile.ended"
+fi
+"#
+    };
+}
+
 /// A mycelium made of what sh itself does, which answers each act on
-/// starts as done. The first time it is asked to refuse starts or let
-/// them go in a home that keeps a script named `meanwhile`, it runs
-/// that script first, under the cases' shell: it writes down the names
-/// in the stops' folder as that run begins, then what the run said on
-/// its error output and how it ended.
-const MEANWHILE: &str = r#"#!/bin/sh
+/// starts as done, and runs the script kept meanwhile ([`hook`]) the
+/// first time it is asked to refuse starts or let them go.
+const MEANWHILE: &str = concat!(
+    r#"#!/bin/sh
 echo "$@" >>"$HOME/asked"
 case $2 in
 list)
@@ -42,19 +59,14 @@ list)
 	;;
 *) ;;
 esac
-if [ -e "$HOME/meanwhile" ] && [ ! -e "$HOME/meanwhile.marks" ]; then
-	for f in "$HOME"/.local/state/pineapple/stops/*; do
-		echo "${f##*/}"
-	done >"$HOME/meanwhile.marks"
-	e=0
-	sh "$HOME/meanwhile" >/dev/null 2>"$HOME/meanwhile.said" || e=$?
-	echo "$e" >"$HOME/meanwhile.ended"
-fi
-case $2 in
+"#,
+    hook!(),
+    r#"case $2 in
 stop) echo '{"Ok":{"Starts":{"stopped":true,"newest":[]}}}' ;;
 *) echo '{"Ok":{"Starts":{"stopped":false,"newest":[]}}}' ;;
 esac
-"#;
+"#
+);
 
 /// Runs the script for `act` of `said` in `realm`, sent at [`SENT`],
 /// with `inner` run under it as its mycelium is asked to refuse starts
@@ -400,14 +412,8 @@ fn a_resume_that_comes_before_its_stops_record_lands_finds_the_stops_mark_and_wa
     fs::write(home.join("meanwhile"), inner).expect("the script run meanwhile");
     // An mv that runs that script first, the one time: the stop's
     // record is put in place by mv, and by nothing before it.
-    let mv = format!(
-        "#!/bin/sh\nif [ ! -e \"$HOME/meanwhile.marks\" ]; then\n\
-         for f in \"$HOME\"/.local/state/pineapple/stops/*; do\necho \"${{f##*/}}\"\n\
-         done >\"$HOME/meanwhile.marks\"\ne=0\n\
-         sh \"$HOME/meanwhile\" >/dev/null 2>\"$HOME/meanwhile.said\" || e=$?\n\
-         echo \"$e\" >\"$HOME/meanwhile.ended\"\nfi\nexec {} \"$@\"\n",
-        on_path("mv").display()
-    );
+    let real = format!("exec '{}' \"$@\"\n", on_path("mv").display());
+    let mv = ["#!/bin/sh\n", hook!(), real.as_str()].concat();
     let made = [("mycelium", MEANWHILE), ("mv", mv.as_str())];
     let stop = script_bare_with(&home, &said, "stop", None, &made);
     let (began, ended, told) = meanwhile(&home);
@@ -452,6 +458,9 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
     let folder = stops(&home);
     fs::create_dir_all(&folder).expect("the stops' folder");
     let shut = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode));
+    // A stop's mark, sent a second before the resume.
+    let stop = format!("stop-all-1.asking.{}.7", SENT - 1);
+    marked(&home, &stop);
     shut(0o555).expect("the folder shut");
     // Root writes through a shut folder, so there the case has nothing
     // to show, and says so (held.rs).
@@ -461,6 +470,17 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
         let _ = fs::remove_dir_all(&home);
         return;
     }
+    let waiting = alone(&home, &resumed, "resume", None);
+    shut(0o755).expect("the folder opened");
+    assert_eq!(
+        (waiting.ended, waiting.told(), names(&home)),
+        (Some(70), Some(waits(1).as_str()), vec![stop.clone()]),
+        "a resume that can't leave its own turn's mark looks for its stop's all the \
+         same, and waits its turn: {:?}",
+        waiting.said
+    );
+    unmarked(&home, &stop);
+    shut(0o555).expect("the folder shut again");
     let resume = alone(&home, &resumed, "resume", None);
     shut(0o755).expect("the folder opened");
     assert_eq!(
@@ -471,8 +491,8 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
             names(&home)
         ),
         ("", Some(0), None, Vec::new()),
-        "a resume of a stop that never came, in a folder that takes no new name, \
-         can leave neither its turn's mark nor the mark that it ran, and fails on \
+        "and with no stop's mark there, a resume of a stop that never came can \
+         leave neither its turn's mark nor the mark that it ran, and fails on \
          neither: it asks nothing and ends well, so it isn't sent each minute for \
          good: {:?}",
         resume.said

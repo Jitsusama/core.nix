@@ -64,8 +64,8 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
                 ]
             ),
             "and what it says is kept in no file while it is asked, so a run killed as \
-             it asks leaves behind only the mark of its turn, which keeps a resume \
-             waiting no longer than a minute after its stop was said; nor is mycelium \
+             it asks leaves behind only the mark of its turn, which holds that turn \
+             no longer than a minute after its stop was said; nor is mycelium \
              left a copy of either pipe the script hears it through beyond its own \
              output and error output, which whatever it left running could keep the \
              script waiting on"
