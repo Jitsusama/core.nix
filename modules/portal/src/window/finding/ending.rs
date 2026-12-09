@@ -13,7 +13,8 @@
 //! names none: so an ask about several is let go, closing nothing,
 //! once the list lays other cells on the rows it was asked over.
 //! What each close took is kept, for `u` to bring back
-//! (bringing.rs).
+//! (bringing.rs), and how many rows the last one was over, for `.`
+//! to ask over as many again from the chosen row.
 
 use std::io::Write;
 
@@ -37,6 +38,9 @@ pub(super) struct Ends {
     asked: Vec<Cell>,
     /// The first and the last of the rows those cells were on.
     rows: (usize, usize),
+    /// How many rows his key took for that ask: the count before
+    /// `dd`, or the rows selected.
+    took: u32,
     /// The cells being closed with what the line said of them, until
     /// the line says something else or every one of them has ended.
     going: Option<(Vec<Cell>, Vec<String>)>,
@@ -126,6 +130,7 @@ impl<Out: Write> Window<Out> {
     /// list have nothing to close, and rows that hold no cell at all
     /// are said to.
     pub(in crate::window) fn ends(&mut self, count: u32) {
+        let selected = self.finding.picked.is_some();
         let taken = self.rows_taken(count);
         let cells = taken.map_or_else(Vec::new, |rows| self.cells_on(rows));
         if cells.is_empty() {
@@ -148,7 +153,26 @@ impl<Out: Write> Window<Out> {
         let asks: Vec<&str> = asks.iter().map(String::as_str).collect();
         self.modes.asks_to_end(&asks);
         self.finding.ends.asked = cells;
-        self.finding.ends.rows = taken.unwrap_or_default();
+        let (first, last) = taken.unwrap_or_default();
+        self.finding.ends.rows = (first, last);
+        // Rows selected are as many as they are; a count is kept
+        // whole, though the list ends sooner, as his editor keeps it.
+        let spanned = u32::try_from(last - first + 1).unwrap_or(u32::MAX);
+        self.finding.ends.took = if selected { spanned } else { count };
+    }
+
+    /// Asks again as the last close from here asked, from the chosen
+    /// row, as his editor's `.` does its last change again: over as
+    /// many rows as that close took, or as `count` says. Nothing is
+    /// closed by it either. With no close yet from this window there
+    /// is nothing to do again, whatever the count, and the line says
+    /// so; the last close is kept as the cells `u` brings back are,
+    /// through every list and every finder floated here.
+    pub(in crate::window) fn ends_again(&mut self, count: Option<u32>) {
+        match self.finding.ends.shut.again {
+            Some(rows) => self.ends(count.unwrap_or(rows)),
+            None => self.modes.note = Some(vec!["no close here yet to do again".to_owned()]),
+        }
     }
 
     /// The cells on the rows of the finder's list from the first of
@@ -181,6 +205,7 @@ impl<Out: Write> Window<Out> {
         };
         self.modes.note = Some(match self.closing.send(cells.clone()) {
             Ok(()) => {
+                self.finding.ends.shut.again = Some(self.finding.ends.took);
                 self.finding.ends.going = Some((cells, said.to_vec()));
                 said.to_vec()
             }

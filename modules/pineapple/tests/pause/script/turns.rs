@@ -137,7 +137,8 @@ fn a_resume_that_comes_while_its_stop_still_asks_waits_and_lets_go_once_it_ended
             Some(waits(5))
         ),
         "a resume run as its stop asks lets nothing go, which the stop's answer \
-         would refuse again with nothing sent after, and says it waits: {:?}",
+         would refuse again with nothing sent after that lets it go, and says \
+         it waits: {:?}",
         stop.said
     );
     assert!(

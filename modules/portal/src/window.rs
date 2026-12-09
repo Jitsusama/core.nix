@@ -589,6 +589,7 @@ impl<Out: Write> Window<Out> {
                         Does::End(count) => self.ends(count),
                         Does::Close => self.closes(),
                         Does::Undo(closes) => self.undoes(closes),
+                        Does::Again(rows) => self.ends_again(rows),
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -7458,6 +7459,69 @@ mod tests {
         assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
         opened.type_in("2u");
         assert_eq!(line_says(&opened), "no cell closed here to bring back");
+    }
+
+    #[test]
+    fn a_dot_asks_again_over_as_many_rows_as_the_last_close_took_and_closes_nothing() {
+        let (mut opened, _) = over_three_cells_in(160);
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        let links = turned("LINKS3", "Links Carry It", "quiet", 8);
+        let ports = turned("PORTS4", "Ports Open Late", "quiet", 7);
+        let doors = turned("DOORS5", "Doors Stay Shut", "quiet", 6);
+        node_says(&mut opened, &[keys, links, ports, doors]);
+        // With no close yet there is nothing to do again, whatever
+        // the count, and an ask Escape kept was no close.
+        opened.type_in("2.");
+        assert_eq!(line_says(&opened), "no close here yet to do again");
+        opened.type_in("2dd");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(".");
+        assert_eq!(line_says(&opened), "no close here yet to do again");
+        // A count of three over the last two rows closes those two,
+        // and the count is what a dot asks over again, whole.
+        closes_with(&mut opened, "jjjjj3dd", works_here);
+        node_lets_go(&mut opened, "PORTS4");
+        node_lets_go(&mut opened, "DOORS5");
+        // The last close is the window's, as what `u` brings back
+        // is: a finder put away and floated again asks as it asked.
+        opened.type_in("ZZ");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg.");
+        let asks = |opened: &Opened| {
+            let says = line_says(opened);
+            says.split(" \u{b7} ").next().unwrap_or_default().to_owned()
+        };
+        assert_eq!(asks(&opened), "close 3 cells?");
+        assert_eq!(opened.closes(), [""; 0], "asking again closed them");
+        // A count before it takes that count's place, and Escape
+        // keeps the cells: an ask kept is no close to do again.
+        opened.type_in("2.");
+        assert_eq!(asks(&opened), "close 2 cells?");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg.");
+        assert_eq!(asks(&opened), "close 3 cells?");
+        // It asks from the chosen row, over what rows the list has.
+        opened.type_in("jjj.");
+        assert_eq!(asks(&opened), "close 2 cells?");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Return on a dot's ask closes what it named, and the count
+        // that took its place is what the next dot asks over.
+        opened.type_in("gg1.");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR"]);
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in(".");
+        assert_eq!(asks(&opened), "close Gate on a Room?");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Rows selected are as many as they are.
+        closes_with(&mut opened, "ggVjd", works_here);
+        node_lets_go(&mut opened, "GATE01");
+        node_lets_go(&mut opened, "ROOMS1");
+        opened.type_in("gg.");
+        assert_eq!(asks(&opened), "close 2 cells?");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["KEYS02 LINKS3"]);
     }
 
     #[test]

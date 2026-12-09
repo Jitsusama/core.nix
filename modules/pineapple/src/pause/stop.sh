@@ -97,11 +97,13 @@ sweep() {
 # A resume of a stop that never reached this machine has nothing to undo
 # here, and letting its starts go would undo Joel's own refusal. It
 # leaves its mark all the same where it can, as each resume that ends
-# well does: a stop is run once on a machine, so one that begins after
-# its resume ran here came late, its run held up on the way, and
-# nothing would be sent after it to let go what it refused or to end
-# the record it put back. Such a stop does nothing: the record stays as
-# its resume left it, or unwritten, and no start is refused. It ends as
+# well does: each run of a stop is sent before its resume, so one that
+# begins after its resume ran here came late, held up on the way, and
+# nothing sent after it would let go what it refused: a resume sent
+# here again finds this mark and asks nothing, and a record put back
+# is ended again only where one is so sent. Such a stop does nothing:
+# the record stays as its resume left it, or unwritten, and no start
+# is refused. It ends as
 # a failure of its own and says why, so whoever still listens, as where
 # the mark isn't its resume's, is told nothing stopped here. The mark of
 # a resume with nothing to undo is left as it can be: one that can't be
@@ -116,7 +118,7 @@ sweep() {
 # be running still: it ends as a failure of its own before it writes
 # a record or asks anything, and is sent again in a minute, since
 # starts let go under a stop still asking would be refused once that
-# stop was answered, with nothing sent after to let them go, and a
+# stop was answered, with nothing sent after that lets them go, and a
 # record resumed under one not yet written would be put back
 # standing. A stop that finds any mark of its resume's came late, as
 # one that finds that resume's `resumed` mark, and does nothing: its
@@ -144,7 +146,9 @@ sweep() {
 # does from its start, or one whose sender's clock reads the two that
 # far apart, isn't waited for: a resume that crosses it then
 # may let go starts it refuses after, or resume a record it puts back
-# standing, with nothing sent after, as before there were turns. And
+# standing, with nothing sent after that lets those starts go, and the
+# record ended again only where a resume is sent here once more, as
+# before there were turns. And
 # the resume's mark is only where a resume ran: one mycelium says it
 # never ran, after a stop it said it never ran either, isn't sent
 # again, so that stop come late lands as before. One that only went
@@ -366,9 +370,17 @@ resume)
 	# starts the stop never refused, though it reached another: only a
 	# stop made before each noted its realms says nothing of which it
 	# refused, and is let go whole. A refused resume writes no mark and
-	# is asked again.
-	if [ -e "$resumed" ] || [ -e "$kept" ] ||
-		{ [ -e "$noted" ] && [ ! -e "$stopped" ]; }; then
+	# is asked again. Both marks together, the stop's own and the one
+	# that keeps starts as refused before it, are what a script before
+	# this one left where a stop ran here twice, as one whose plan
+	# named this machine twice was: its second run found the starts its
+	# first had refused, and kept them. They are let go. The same two
+	# were left where its first run kept a refusal of Joel's and its
+	# second's list said the starts stood open, let go since, or didn't
+	# say. Only the last kept his refusal, and nothing here tells it
+	# from the others.
+	if [ -e "$resumed" ] ||
+		{ [ ! -e "$stopped" ] && { [ -e "$kept" ] || [ -e "$noted" ]; }; }; then
 		: >"$resumed"
 		sweep
 		exit 0
@@ -387,14 +399,43 @@ resume)
 	# list's own complaint is dropped, since its failing is read as a
 	# list that doesn't say, and starts that aren't said refused are
 	# asked refused, which is harmless twice.
+	#
+	# A stop run here a second time, one run after the other, writes
+	# neither mark beside the other. Where its own mark is there it
+	# asked before, and starts it finds refused are taken as the ones it
+	# asked refused then, as a single run's are whose list didn't say:
+	# nothing is kept, and it ends well as it is. The mark is looked for
+	# once the list has answered, so a run that began under another's
+	# sees the mark of a hold its list shows. Where it kept starts as
+	# refused before it and their list now says they stand open, they
+	# were let go since, and what it refuses now is its own. Where that
+	# list doesn't say, they stay kept: the hold is asked and no mark of
+	# its own is written, so its resume leaves them refused. That is as
+	# the stop found them unless they were let go since, which a list
+	# that doesn't say can't show: the hold then lands as this stop's
+	# own and outlasts its resume, untold. Writing its mark there would
+	# instead let a refusal of Joel's go wherever a second list failed.
 	found
 	l=$("$m" starts list "$@" 2>/dev/null) || l=
+	earlier=no
+	if [ -e "$stopped" ]; then
+		earlier=yes
+	fi
 	says true "$l"
 	if [ "$said" = yes ]; then
+		if [ "$earlier" = yes ]; then
+			exit 0
+		fi
 		: >"$kept"
 		exit 0
 	fi
-	: >"$stopped"
+	says false "$l"
+	if [ "$said" = yes ]; then
+		rm -f "$kept"
+	fi
+	if [ ! -e "$kept" ]; then
+		: >"$stopped"
+	fi
 	ask stop "$@"
 	says true "$a"
 	if [ "$said" = yes ]; then
@@ -406,7 +447,9 @@ resume)
 	# unless the list said the starts stood open and, asked once more,
 	# doesn't say they still do. Where it says they stand refused after
 	# all the stop took, and the script ends well; where it no longer
-	# says, the hold is kept and the stop told failed.
+	# says, the hold is kept and the stop told failed. A mark an earlier
+	# run of this stop left stays where the list never said: that run's
+	# hold may stand, and only its resume lets it go.
 	refused "$a"
 	if [ "$said" = yes ]; then
 		says false "$l"
@@ -422,6 +465,9 @@ resume)
 			fi
 			rm -f "$stopped"
 		else
+			if [ "$earlier" = yes ]; then
+				untold "agents' starts weren't refused again, nor listed, so a resume asks" "$a"
+			fi
 			rm -f "$stopped"
 			untold "agents' starts weren't refused, nor listed before, so a resume leaves them" "$a"
 		fi
