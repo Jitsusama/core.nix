@@ -951,6 +951,42 @@ QtObject {
                 failures.push(`told, ${what}: ${got}, not ${want}`);
         }
 
+        // A row to reopen whose window shut says what it worked on, then when it was
+        // lost, then its machine, kept least; one from the last boot its folder alone.
+        const lostRows = [
+            ["its quest, when it was lost and its machine, the machine kept least",
+                { side: "on harbour", quest: "Reef Survey", lost: "2026-12-09T01:24:09.000Z" },
+                "12 min ago", "Reef Survey:3 \u00b7 12 min ago:2 \u00b7 on harbour:1"],
+            ["no quest kept, when and its machine",
+                { side: "on harbour", lost: "2026-12-09T01:24:09.000Z" }, "just now",
+                "just now:2 \u00b7 on harbour:1"],
+            ["one from the last boot, its folder alone", { side: "~/harbour" }, "",
+                "~/harbour:1"],
+            ["no row", undefined, "", ""]
+        ];
+        for (const [which, row, when, wanted] of lostRows) {
+            const items = ReopenTally.sided(row, when);
+            const drawn = items.map(item => `${item.said}:${item.keep}`).join(" \u00b7 ");
+            if (drawn !== wanted)
+                failures.push(`sided, ${which}: "${drawn}", not "${wanted}"`);
+            const line = ReopenTally.sideSaid(items);
+            const joined = items.map(item => item.said).join(" \u00b7 ");
+            if (line !== joined)
+                failures.push(`sideSaid, ${which}: "${line}", not "${joined}"`);
+        }
+        const lostAts = [
+            ["a moment as the daemon keeps it", { lost: "2026-12-09T01:24:09.000Z" },
+                Date.UTC(2026, 11, 9, 1, 24, 9)],
+            ["none said", { side: "~" }, null],
+            ["words no clock reads", { lost: "lately" }, null],
+            ["no row", undefined, null]
+        ];
+        for (const [which, row, wanted] of lostAts) {
+            const at = ReopenTally.lostAt(row);
+            if (at !== wanted)
+                failures.push(`lostAt, ${which}: ${at}, not ${wanted}`);
+        }
+
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);
