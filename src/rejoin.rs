@@ -5,11 +5,13 @@
 //! 2026-11-16, each on a session still running on the other machine.
 //!
 //! A join that ends otherwise ends its window with the code it ended
-//! with, but for one somebody is at whose session the node still lists
-//! running: that window stays, says which session it was and how its
-//! join ended, joins again at Return and closes at Ctrl+C. Two windows
-//! on sessions in rooms closed themselves on 2026-12-09, the sessions
-//! still running, and nothing was left to say which they had been.
+//! with, but for one that failed, with somebody at it, whose session
+//! the node still lists running: that window stays, says which session
+//! it was and how its join ended, joins again at Return and closes at
+//! Ctrl+C, or by itself once the node says the session ended. Two
+//! windows on sessions in rooms closed themselves on 2026-12-09, the
+//! sessions still running, and nothing was left to say which they had
+//! been.
 
 use std::io;
 use std::os::unix::process::ExitStatusExt;
@@ -17,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
+use tokio::sync::oneshot;
 
 use crate::client::Client;
 use crate::link::dial::{KEPT_ALIVE, named};
@@ -111,6 +114,9 @@ pub struct Waits {
     /// How long the node has to say a session ended whose join ended
     /// otherwise than as a dropped way does, before its window stays: a
     /// session's end reaches the node here after its join has ended.
+    /// And how long a window that stays waits before each time it asks
+    /// the node again, since a home node holds a room's word of an end
+    /// for longer than this before carrying it out.
     pub settles: Duration,
 }
 
@@ -217,10 +223,12 @@ pub trait Joining {
     /// ended with `code`, which no dropped way ends with.
     fn stays(&self, code: i32) -> bool;
 
-    /// Says `line` to the person and waits for a key of theirs,
-    /// answering whether it was Return, which joins again; not so
-    /// where the terminal has gone, or hands over Ctrl+C as a key.
-    fn asks(&mut self, line: &str) -> impl Future<Output = bool>;
+    /// Says `line` to the person and answers what hears their next
+    /// key that says anything: whether it was Return, which joins
+    /// again; not so where the terminal hands over Ctrl+C as a key or
+    /// has gone, as an answer that never comes is read too. It borrows
+    /// nothing, so the node is asked on while it waits.
+    fn asks(&mut self, line: &str) -> oneshot::Receiver<bool>;
 }
 
 /// Ctrl+C as a terminal hands it over where a join left it passing
@@ -311,7 +319,7 @@ impl Joining for Over {
         !self.closes.contains(&code) && io::stdin().is_terminal() && io::stderr().is_terminal()
     }
 
-    async fn asks(&mut self, line: &str) -> bool {
+    fn asks(&mut self, line: &str) -> oneshot::Receiver<bool> {
         // What was typed at a join that has ended answers nothing asked
         // since. Where it can't be dropped it is read, and a Return
         // among it joins again unasked.
@@ -320,13 +328,13 @@ impl Joining for Over {
             rustix::termios::QueueSelector::IFlush,
         );
         self.say(line);
-        let (answer, answered) = tokio::sync::oneshot::channel();
+        let (answer, answered) = oneshot::channel();
         // Read on a thread of its own that nothing waits for, so Ctrl+C
-        // ends the command while it still reads.
+        // or the session's end closes the window while it still reads.
         std::thread::spawn(move || {
             let _ = answer.send(returned());
         });
-        answered.await.unwrap_or(false)
+        answered
     }
 }
 
@@ -346,14 +354,66 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
     }
 }
 
+/// What a try over `joining` that ended with `code`, no dropped way's,
+/// ends the command with, or none where it is to be joined again. It
+/// ends it at once where the try ended well, as a join does when its
+/// session's program ends, where Ctrl+C ended it, and where nobody
+/// [stays](Joining::stays); and otherwise if the node says the session
+/// ended, or doesn't say, within `waits.settles`. A session still
+/// listed running then keeps the window, which puts the terminal back,
+/// says so and the code, and joins again at Return. While it stays it
+/// asks the node again every `waits.settles`, and ends with the code,
+/// saying so, once the node says the session ended: a home node holds
+/// a room's word of an end before carrying it out, so a session that
+/// truly ended is still listed as the window comes to stay. A node
+/// that no longer says closes nothing: one started again lists no
+/// session of another machine until its link carries it.
+async fn ends_with(
+    on: &str,
+    joining: &mut impl Joining,
+    waits: Waits,
+    code: i32,
+    interrupted: &mut (impl Future<Output = ()> + Unpin),
+) -> Option<u8> {
+    let ended = u8::try_from(code).unwrap_or(1);
+    if code == 0 || code == i32::from(INTERRUPTED) || !joining.stays(code) {
+        return Some(ended);
+    }
+    let runs = tokio::select! {
+        name = outlives(&mut *joining, waits.settles) => name,
+        () = &mut *interrupted => return Some(INTERRUPTED),
+    };
+    let Some(name) = runs else {
+        return Some(ended);
+    };
+    joining.reset();
+    // The title is the session's own word, so it is said between
+    // quotes, as no word of this window's (HBZALA dd4ad858).
+    let mut pressed = joining.asks(&format!(
+        "\"{name}\" is still listed running on {on}, and its join ended with {code}. Return \
+         joins it again, Ctrl+C closes this window."
+    ));
+    loop {
+        tokio::select! {
+            again = &mut pressed => return (!again.unwrap_or(false)).then_some(ended),
+            () = &mut *interrupted => return Some(INTERRUPTED),
+            () = tokio::time::sleep(waits.settles) => {}
+        }
+        let still = tokio::select! {
+            still = joining.still() => still,
+            () = &mut *interrupted => return Some(INTERRUPTED),
+        };
+        if let Still::Ended(name) = still {
+            joining.say(&format!("{name} has ended."));
+            return Some(ended);
+        }
+    }
+}
+
 /// Joins over `joining` until a try ends otherwise than as a dropped way
-/// does, answering the code it ended with. Such a try ends it at once
-/// where Ctrl+C ended the try or nobody [stays](Joining::stays), and
-/// otherwise only if the node says the session ended, or doesn't say,
-/// within `waits.settles`: a session still listed running then keeps
-/// the window, which puts the terminal back, says so and the code, and
-/// joins again at Return, answering the code once the terminal has
-/// gone. After each drop it asks whether the session still runs and
+/// does, answering the code it ended with, unless its window stays to
+/// be joined again ([`ends_with`]). After each drop it asks whether the
+/// session still runs and
 /// puts the terminal back, answering 0 once it has ended, and
 /// otherwise says it reconnects to `on` and tries again after a wait:
 /// `waits.first`, doubling with each drop in a row up to `waits.most`,
@@ -374,27 +434,8 @@ pub async fn rejoin(
             () = &mut interrupted => return Ok(INTERRUPTED),
         };
         if code != DROPPED {
-            let ended = u8::try_from(code).unwrap_or(1);
-            if code == i32::from(INTERRUPTED) || !joining.stays(code) {
-                return Ok(ended);
-            }
-            let runs = tokio::select! {
-                name = outlives(&mut *joining, waits.settles) => name,
-                () = &mut interrupted => return Ok(INTERRUPTED),
-            };
-            let Some(name) = runs else {
-                return Ok(ended);
-            };
-            joining.reset();
-            let stays = format!(
-                "{name} still runs on {on}, and its join ended with {code}. Return joins it \
-                 again, Ctrl+C closes this window."
-            );
-            let again = tokio::select! {
-                again = joining.asks(&stays) => again,
-                () = &mut interrupted => return Ok(INTERRUPTED),
-            };
-            if !again {
+            let ends = ends_with(on, &mut *joining, waits, code, &mut interrupted).await;
+            if let Some(ended) = ends {
                 return Ok(ended);
             }
             wait = waits.first;
@@ -445,6 +486,8 @@ mod tests {
         /// The ask from which the node no longer lists the session.
         unlisted_from: Option<usize>,
         keys: Option<VecDeque<bool>>,
+        /// What would say the key a window that stays still waits for.
+        unpressed: Option<oneshot::Sender<bool>>,
     }
 
     impl Scripted {
@@ -501,15 +544,14 @@ mod tests {
             self.keys.is_some()
         }
 
-        fn asks(&mut self, line: &str) -> impl Future<Output = bool> {
+        fn asks(&mut self, line: &str) -> oneshot::Receiver<bool> {
             self.say(line);
-            let key = self.keys.as_mut().and_then(VecDeque::pop_front);
-            async move {
-                match key {
-                    Some(key) => key,
-                    None => std::future::pending().await,
-                }
+            let (answer, answered) = oneshot::channel();
+            match self.keys.as_mut().and_then(VecDeque::pop_front) {
+                Some(key) => answer.send(key).expect("its answer is waited for"),
+                None => self.unpressed = Some(answer),
             }
+            answered
         }
     }
 

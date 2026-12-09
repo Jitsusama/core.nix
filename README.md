@@ -61,10 +61,11 @@ The harness mesh's messages and presence, carried between machines:
   on Ctrl+C, so a window outlives a dropped link rather than closing.
   A machine reached through a provider's program is joined the same,
   the program's own words run again each time they end as SSH does
-  when its link drops. A join that ends otherwise, on a session the
+  when its link drops. A join that fails otherwise, on a session the
   node still lists running, keeps its window where somebody is at it:
   it says which session it was and the code its join ended with,
-  joins again at Return and closes at Ctrl+C.
+  joins again at Return, and closes at Ctrl+C or once the node says
+  the session ended.
 - Links run over SSH, so a machine needs nothing but the `mycelium`
   command and an SSH login.
 - Each node serves a local socket in niri's shape, which pi, Quickshell

@@ -9563,12 +9563,23 @@ list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is
 tried again. It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
-and the code isn't 130, it first asks this node's `Sessions` five
-times over 2 seconds, and where each time they list the session, and
-not as `ended` and not parked, it stays: it puts the terminal modes back, says `TITLE still runs on
+and the code is neither 0 nor 130, it first asks this node's
+`Sessions` five times over 2 seconds, and where each time they list
+the session, and not as `ended` and not parked, it stays: it puts
+the terminal modes back, says `"TITLE" is still listed running on
 MACHINE, and its join ended with CODE. Return joins it again, Ctrl+C
 closes this window.`, runs `WORDS` again at Return, and exits with
-that code once its terminal has gone. Two windows on sessions in
+that code once its terminal has gone. While it stays it asks
+`Sessions` again every 2 seconds, and once they list the session
+`ended` and not parked it says `TITLE has ended.` and exits with
+that code: a home node holds a room's word that a session ended for
+20 seconds before carrying it out ([A Link](#a-link)), so a session
+that truly ended is still listed as its window comes to stay. For
+that a join that ends with 0, as one does when its session's
+program ends, stays nowhere. `Sessions` that no longer list it, or a
+node that doesn't answer, close no window that stays, since a node
+started again lists no session of another machine until its link
+carries it. Two windows on sessions in
 rooms closed themselves on 9 December 2026, the sessions still
 running, and nothing was left to say which they had been. A
 provider's program's words are served the same since then, `WORDS`
@@ -21024,7 +21035,8 @@ ROOM at all. It is joined again each time the way to ROOM drops, as
 `attach --on` is, while this node reads the session as standing;
 anything ROOM refuses ends it, or, where its person is at it and
 this node still lists the session running, keeps its window to be
-joined again at Return, as `attach --on` keeps one. ROOM's own way to MACHINE ends, when
+joined again at Return, as `attach --on` keeps one. ROOM's own way
+to MACHINE ends, when
 it drops, as a dropped way does, so that is joined again too, but
 only while ROOM's node still says words for the hold: once ROOM's
 link to MACHINE is down its node says none, ROOM says so, and the
