@@ -482,6 +482,11 @@ areas sharing one would hide one from a reader:
   trees, and the session's own arrival, wait the same for the room
   the session's make booked; and a room another booked while the
   start waited takes none by the carry's line.
+- `trees_weighed.rs`: what a room's log says of a quest's own trees
+  its bound weighed as any start. It says so once an hour for each
+  quest and cause, the next line with how many went unsaid, and
+  keeps a time for 512 of them at most; the hold in a quest's way is
+  said quoted.
 - `one_budget.rs`: the one budget a node's dials are taken from. Two
   start a second and four are in flight whatever dials them; the
   network's return, in one piece or several, and a clock that jumps

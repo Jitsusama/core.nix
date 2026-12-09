@@ -185,7 +185,8 @@ async fn the_trees_of_a_carry_wait_for_a_dropped_link_to_the_room_its_sessions_m
 // arrival is the start a carry asks first, and the look lends it
 // the carry's bookings as it does the trees. Bound for the room
 // its make booked, which has a place, it waits for a dropped link
-// too.
+// too, and is asked of that room once its link is back, by the
+// carry's line, said once.
 #[tokio::test(start_paused = true)]
 async fn a_carried_sessions_arrival_waits_for_a_dropped_link_to_the_room_its_make_booked() {
     let agent = By::Agent(crate::declared::Kind::Fence);
@@ -194,11 +195,23 @@ async fn a_carried_sessions_arrival_waits_for_a_dropped_link_to_the_room_its_mak
     let _stops = Stops(shared.stopped.clone());
     keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
     terns_link_dropped(&shared);
-    let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+    let arrival = harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour");
+    let (answer, ()) = tokio::join!(arrival, terns_link_back_soon(&shared));
+    let said = crate::lines::said();
     assert!(
         waited_for_terns_link(),
-        "the session's start waits for tern's link: {answer}, {:?}",
-        crate::lines::said()
+        "the session's start waits for tern's link: {answer}, {said:?}"
+    );
+    assert!(
+        answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+        "and is asked of tern once its link is back: {answer}"
+    );
+    assert_eq!(
+        (said.iter())
+            .filter(|line| line.contains("may be placed as HARBOR"))
+            .count(),
+        1,
+        "by the carry's line, said once at its placing"
     );
 }
 
@@ -223,21 +236,19 @@ async fn a_room_another_booked_as_a_start_waited_takes_none_by_the_carrys_line()
         made.asker = Some("QUAY".to_owned());
         shared.book_for(&made);
         let socket = dir.path().join("skiff").join("work.sock");
-        fs::write(
-            socket.with_file_name(made::AGENT_ROOMS),
-            "tern
-",
-        )
-        .expect("named");
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
         terns_link_back(&shared);
         tokio::time::resume();
     };
     let arrival = harbours_arrival_answered(&shared, By::Person, None, "s-harbour");
     let (answer, ()) = tokio::join!(arrival, booked_anew);
     let said = crate::lines::said();
+    // Its link came back, so being out of reach is not what
+    // refuses it below.
     assert!(
-        waited_for_terns_link(),
-        "the person's start waited for tern's link: {answer}, {said:?}"
+        said.iter()
+            .any(|line| line.contains("waited for tern's link") && line.contains("came back")),
+        "the person's start waited until tern's link came back: {answer}, {said:?}"
     );
     assert!(
         answer.starts_with("refused: nowhere: ") && relayed_to(dir.path(), "tern").is_empty(),

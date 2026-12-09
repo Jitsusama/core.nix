@@ -6,7 +6,8 @@
 //! trees' arrival runs or begins here already, and no more than
 //! [`AT_ONCE`] of any quests at once; one past either is weighed as
 //! any start is, never refused for this alone, and the log says so
-//! and why ([`Kept`]). Those running are read off the
+//! and why ([`Kept`]), once an hour for each quest and cause
+//! ([`says`]). Those running are read off the
 //! holds' own records, every hold whose words read as a trees'
 //! arrival, whoever asked it and however it was weighed: a record
 //! keeps no more of a start than its words. Those beginning are
@@ -16,11 +17,65 @@
 //! carry gives that start it is answered as the first is, and under
 //! none it is refused as a session being reopened is.
 
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
-/// How many trees' arrivals run or begin on one machine while it
-/// starts another outside its count.
+/// The most trees' arrivals that run on one machine or begin there
+/// outside its count: it starts another so only while fewer do, so
+/// the last begun is the one that makes this many.
 pub(super) const AT_ONCE: usize = 4;
+
+/// How often a node's log says, of one quest and for one cause,
+/// that the quest's trees were kept inside the count.
+const KEPT_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// Of how many quests and causes one node keeps when it last said
+/// so: past these nothing more is said until
+/// [`KEPT_SAID_EVERY`] ran off one of them.
+const KEPT_SAID_MOST: usize = 512;
+
+/// When a node last said each quest's trees were kept inside the
+/// count for each cause, with how many more it left unsaid since.
+type KeptSaid = BTreeMap<(String, Kept), (tokio::time::Instant, u64)>;
+
+/// [`KeptSaid`] of each node in this process, by the folder it reads
+/// its holds from. The machine relaying chooses how often it asks
+/// and of which quests, so the log says one line in
+/// [`KEPT_SAID_EVERY`] for each quest and cause, the next saying how
+/// many went unsaid, and of no more than [`KEPT_SAID_MOST`] at once.
+static KEPT_SAID: Mutex<BTreeMap<PathBuf, KeptSaid>> = Mutex::new(BTreeMap::new());
+
+/// Whether the node that reads its holds from `holds` says in its
+/// log now that `quest`'s trees were kept inside the count for
+/// `kept`: how many it left unsaid since it last said so, where
+/// that is [`KEPT_SAID_EVERY`] ago or never; else none, and this
+/// one is counted unsaid, or uncounted where the node keeps
+/// [`KEPT_SAID_MOST`] already.
+pub(super) fn says(holds: &Path, quest: &str, kept: Kept) -> Option<u64> {
+    let now = tokio::time::Instant::now();
+    let lately = |at: &tokio::time::Instant| now.saturating_duration_since(*at) < KEPT_SAID_EVERY;
+    let key = (quest.to_owned(), kept);
+    let mut said = KEPT_SAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let said = said.entry(holds.to_owned()).or_default();
+    let unsaid = match said.get_mut(&key) {
+        Some((at, unsaid)) if lately(at) => {
+            *unsaid = unsaid.saturating_add(1);
+            return None;
+        }
+        Some((_, unsaid)) => *unsaid,
+        None => 0,
+    };
+    if said.len() >= KEPT_SAID_MOST {
+        said.retain(|_, (at, _)| lately(at));
+        if said.len() >= KEPT_SAID_MOST {
+            return None;
+        }
+    }
+    said.insert(key, (now, 0));
+    Some(unsaid)
+}
 
 /// The quests whose trees' arrival this node is beginning outside its
 /// count, each from when it was weighed until its start answered;
@@ -29,13 +84,14 @@ pub(super) const AT_ONCE: usize = 4;
 pub(super) struct Laying(Mutex<Vec<String>>);
 
 /// What keeps the arrival of a quest's own trees inside the count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Kept {
     /// A trees' arrival of that quest runs here already.
     Running,
     /// One is beginning here.
     Beginning,
-    /// [`AT_ONCE`] trees' arrivals of any quests run or begin here.
+    /// [`AT_ONCE`] trees' arrivals of any quests, or more, run here
+    /// or begin here outside the count.
     Most,
 }
 
@@ -154,5 +210,26 @@ mod tests {
         assert!(!taken(laying.begins("a", &[])), "no second as it begins");
         drop(first);
         assert!(taken(laying.begins("a", &[])), "once it was given back");
+    }
+
+    // What our council (000226) found no test held: which of the
+    // three keeps an arrival inside the count, since the log's
+    // reason is read off it. A quest whose trees run is kept for
+    // that before anything else is asked; one beginning, for that;
+    // and another quest's, for the most.
+    #[test]
+    fn what_keeps_trees_inside_the_count_is_told_apart() {
+        let laying = Arc::new(Laying::default());
+        let running = quests(&["a", "b", "c"]);
+        assert_eq!(laying.begins("a", &running).err(), Some(Kept::Running));
+        let _fourth = laying.begins("d", &running).expect("a fourth");
+        assert_eq!(laying.begins("d", &running).err(), Some(Kept::Beginning));
+        assert_eq!(laying.begins("e", &running).err(), Some(Kept::Most));
+        let all = quests(&["a", "b", "c", "d"]);
+        assert_eq!(
+            laying.begins("d", &all).err(),
+            Some(Kept::Running),
+            "one that runs and begins is said to run"
+        );
     }
 }

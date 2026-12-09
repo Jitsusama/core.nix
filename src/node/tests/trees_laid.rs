@@ -9,7 +9,7 @@ use super::starter_said::{arriving, ends_link_with};
 use super::*;
 
 /// The quest whose trees are relayed to the room these tests fill.
-const QUEST: &str = "QEST-20261107-HARBOR";
+pub(super) const QUEST: &str = "QEST-20261107-HARBOR";
 
 /// What a machine holding all it may says of a start it refuses.
 const FULL: &str = "holds the 1 sessions it holds at most";
@@ -148,7 +148,7 @@ fn trees_of(fenced: &Start, quest: &str) -> Start {
 
 /// A room filled as [`a_room_filled`] fills one, the end of its link
 /// with its maker standing, that keeps its holds in `dir`.
-fn a_room_filled_holding(dir: &Path) -> (Shared<Memory>, Start) {
+pub(super) fn a_room_filled_holding(dir: &Path) -> (Shared<Memory>, Start) {
     let (mut link, fenced, _placed) = a_room_filled(dir);
     ends_link_with(&mut link, dir, MAKER);
     link.held = dir.join("held");
@@ -158,7 +158,7 @@ fn a_room_filled_holding(dir: &Path) -> (Shared<Memory>, Start) {
 /// Has the room `link` is hold the arrival of `quest`'s own trees
 /// that tern left, as hold `held`: its record beside its socket, held
 /// by this process, so it reads as running.
-fn runs_the_trees_of(link: &Shared<Memory>, held: &str, quest: &str) {
+pub(super) fn runs_the_trees_of(link: &Shared<Memory>, held: &str, quest: &str) {
     let one = crate::carry::Done {
         session: quest.to_owned(),
         started_before: None,
@@ -174,7 +174,7 @@ fn runs_the_trees_of(link: &Shared<Memory>, held: &str, quest: &str) {
 
 /// What `link` answers the trees of `quest` its maker's end relays
 /// over a link a key proved.
-async fn trees_relayed(
+pub(super) async fn trees_relayed(
     link: &Shared<Memory>,
     dir: &Path,
     fenced: &Start,
@@ -210,7 +210,7 @@ async fn a_room_where_a_quests_trees_arrival_runs_weighs_a_second_as_any_start()
 }
 
 /// Other quests whose trees a room of these tests holds.
-const OTHERS: [&str; 4] = [
+pub(super) const OTHERS: [&str; 4] = [
     "QEST-20261107-WHARF1",
     "QEST-20261107-WHARF2",
     "QEST-20261107-WHARF3",
@@ -688,7 +688,7 @@ async fn a_carrys_second_ask_of_its_trees_is_answered_as_its_first_was() {
 
 /// Whether the log says the trees of `quest` tern relayed were
 /// weighed as any start for `why`.
-fn said_weighed(quest: &str, why: &str) -> bool {
+pub(super) fn said_weighed(quest: &str, why: &str) -> bool {
     let line = format!("the trees of {quest} that tern relayed are weighed as any start: {why}");
     crate::lines::said().iter().any(|said| said.contains(&line))
 }
@@ -707,7 +707,10 @@ async fn a_room_says_what_kept_a_quests_trees_inside_its_count() {
     let refused = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
     assert!(
         refused.is_err()
-            && said_weighed(QUEST, "hold hharbor runs an arrival of its trees already"),
+            && said_weighed(
+                QUEST,
+                "hold \"hharbor\" runs an arrival of its trees already"
+            ),
         "the log names the hold in its way: {refused:?}, {:?}",
         crate::lines::said()
     );
