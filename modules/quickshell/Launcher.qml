@@ -631,6 +631,15 @@ Scope {
             updateDrawn(place, relive(source), refreshedAt);
             return;
         }
+        // Not under a held key, whose own listing asks every answer afresh
+        // within its bound, this one's with the rest: the rows drawn are for
+        // the words before the key's, and made again here they were listed
+        // over a moment on, at the cost of a listing inside the key's few
+        // milliseconds (Awaited.listsAgain; a council, 2026-12-09).
+        if (!Awaited.listsAgain(answersAwaited)) {
+            updateDrawn(place, false, refreshedAt);
+            return;
+        }
         const at = current;
         // Said again in place, as a refresh is: composed afresh, the rows
         // took their ranked order and a row d had just closed went, since

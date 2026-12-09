@@ -4804,6 +4804,37 @@ onLinux {
         && !((mac sensing).launchd.agents ? sense-reader-changes)
       );
 
+  # The owners a machine names for it are read through gh's own sign-in,
+  # by the gh its account holds, and gh is named to the reader nowhere a
+  # machine names none, so it is never asked there. The owners are joined
+  # by commas into one word, since home-manager writes each item unquoted
+  # and systemd splits an unquoted one at whitespace.
+  mycelium-changes-reader-asks-gh-for-the-owners-named-alone =
+    holds "mycelium-changes-reader-asks-gh-for-the-owners-named-alone"
+      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either."
+      (
+        let
+          sensing = both // {
+            senses.open = [ "changes/github.com/jsama" ];
+          };
+          named = linux (
+            sensing
+            // {
+              readers.changes.githubThroughGh = [
+                "Someone"
+                "other-one"
+              ];
+            }
+          );
+          environment = home: home.systemd.user.services.sense-reader-changes.Service.Environment or [ ];
+        in
+        environment named == [
+          "CHANGES_GITHUB_THROUGH_GH=Someone,other-one"
+          "CHANGES_GITHUB_GH=${lib.getExe named.programs.gh.package}"
+        ]
+        && environment (linux sensing) == [ ]
+      );
+
   # What a machine lends reaches its home realm's node from the store, as the
   # declaration does: an agent runs as the account, so a file in its config
   # folder could raise a machine's cap or send its requests elsewhere. Its

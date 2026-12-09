@@ -18,6 +18,7 @@ import "answers/characters.js" as CharactersCases
 import "answers/clock.js" as ClockCases
 import "answers/colours.js" as ColoursCases
 import "answers/command-examples.js" as CommandExamplesCases
+import "answers/common.js" as Common
 import "answers/core.js" as CoreCases
 import "answers/heat.js" as HeatCases
 import "answers/keep-awake.js" as KeepAwakeCases
@@ -30,6 +31,7 @@ import "answers/shortcuts.js" as ShortcutsCases
 import "answers/sound.js" as SoundCases
 import "answers/subnets.js" as SubnetsCases
 import "answers/sums.js" as SumsCases
+import "answers/throws.js" as ThrowsCases
 import "answers/times.js" as TimesCases
 import "answers/waits.js" as WaitsCases
 import "answers/warp.js" as WarpCases
@@ -46,7 +48,6 @@ QtObject {
             calculate: (expression, waits) => Maths.calculate(expression, waits ?? 0)
         };
         const fromRoot = { maths: patient, url: file => Qt.resolvedUrl(file) };
-        let asked = 0;
         const places = {
             accessories: AccessoriesCases, addresses: AddressesCases, cameras: CamerasCases,
             characters: CharactersCases, clock: ClockCases, colours: ColoursCases,
@@ -54,18 +55,13 @@ QtObject {
             "keep-awake": KeepAwakeCases, machine: MachineCases, measures: MeasuresCases,
             networks: NetworksCases, "now-drawers": NowDrawersCases, power: PowerCases,
             shortcuts: ShortcutsCases, sound: SoundCases, subnets: SubnetsCases,
-            sums: SumsCases, times: TimesCases, waits: WaitsCases, warp: WarpCases
+            sums: SumsCases, throws: ThrowsCases, times: TimesCases, waits: WaitsCases,
+            warp: WarpCases
         };
         // A place whose cases throw is said by its file and the rest still run: thrown
         // past here, the error never reached Qt.exit, so the check sat out its limit
         // and said nothing of the places after it (a council, 2026-12-09).
-        for (const [name, place] of Object.entries(places)) {
-            try {
-                asked += place.run(failures, fromRoot);
-            } catch (error) {
-                failures.push(`answers/${name}.js threw: ${error}`);
-            }
-        }
+        const asked = Common.inTurn(places, failures, fromRoot);
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

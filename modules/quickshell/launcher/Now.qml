@@ -1621,6 +1621,9 @@ Provider {
                     + "his list again");
                 continue;
             }
+            // Left for the next time this runs, with no try counted.
+            if (LookWants.tooSoon(lookAnswers[one.id], Date.now(), TalkAnswers.SENT_STANDS_MS))
+                continue;
             looksSeenAway = LookWants.tried(looksSeenAway, one.id);
             console.info(`Now: look ${Presented.quoted(one.id)}, read while its session's `
                 + "machine was out of reach, is said so to it now it's back");
@@ -1630,11 +1633,12 @@ Provider {
     // One whose send back didn't go is said again a while on too, whether or not its
     // sessions are heard anew: on a quiet realm nothing changed what's heard, so it stayed
     // off his list and unsaid with no bound in time (#9099's round). It runs only while
-    // one is due, so three tries end it within a minute.
+    // one is due, and longer apart than a send that went unheard is held (tooSoon), so
+    // each turn of it is a try that can go and three end it in about two minutes.
     Timer {
         id: seenBackAgain
 
-        interval: 20000
+        interval: TalkAnswers.SENT_STANDS_MS + 5000
         repeat: true
         running: LookWants.dueBack(provider.wantLooksHeard, provider.looksSeenAway,
             provider.lookAnswers).length > 0
