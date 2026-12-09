@@ -7,10 +7,10 @@
 //! room names it any more, as ground runs short, and after an hour.
 
 use super::rests::{itself, machines, others};
-use super::rests_more::{ROOMS, linking};
+use super::rests_more::{ROOMS, linking, row};
 use super::shown_alone::{Home, home_given, tells};
 use super::*;
-use crate::link::at_rest::{AtRest, Pace, SAID};
+use crate::link::at_rest::{AtRest, DIALLED_FOR, Pace, SAID};
 
 /// Why the node lets a link rest, as the row's rest is asked.
 const WHY: &str = "nothing is on it, and a room beside names it";
@@ -138,6 +138,59 @@ async fn a_room_let_rest_is_dialled_again_as_a_room_beside_tells_of_a_session_on
         Value::Null,
         "dialled again, wren reads as its own word says"
     );
+}
+
+// A link dialled out of its rest comes up before its machine's word
+// does, and until that word is read the node has of it what it said
+// before the rest: that nothing is on it. A look between the two let
+// the link rest again under whatever had it dialled, where the pace
+// lets a row rest that soon. Two gates were red by it on 9 December
+// 2026, in the test above: its look, every 20 milliseconds, fell
+// between the two once the budget of dials had the dial wait its
+// turn, where before it the dial followed the look that asked it
+// and the word was read long before the next. Time stands still but
+// for what the test moves.
+#[tokio::test(start_paused = true)]
+async fn a_link_dialled_out_of_its_rest_is_let_rest_no_sooner_than_it_is_awaited() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut claims) = linking_rooms(dir.path());
+    let pace = Pace {
+        apart: 0,
+        ..Pace::USUAL
+    };
+    let began = jiff::Timestamp::now();
+    rested(&skiff, &mut claims, "wren", began.as_second());
+    assert!(
+        skiff
+            .at_rest
+            .dial("wren", "a room beside tells of a session there"),
+        "wren, at rest, is dialled again"
+    );
+    // Its link comes up: the claim is taken and its record reads in
+    // reach again, by what wren said before its rest.
+    let claim = skiff.store.claim("wren").expect("the claim is asked for");
+    let _claim = claim.expect("no link holds it");
+    let _ = store::reached(&skiff.store, "wren");
+    assert_eq!(
+        row(&skiff, "wren")["rests"],
+        true,
+        "its row would rest, on its word from before the rest"
+    );
+
+    let mut due = rested::Due::new();
+    skiff.rest_look(&mut due, pace, began);
+    assert_eq!(
+        skiff.at_rest.taken("wren", 0),
+        None,
+        "no rest is asked of a link dialled out of its rest while what named it awaits it"
+    );
+
+    tokio::time::advance(DIALLED_FOR).await;
+    skiff.rest_look(&mut due, pace, began);
+    skiff
+        .at_rest
+        .taken("wren", 0)
+        .expect("awaited no longer, it rests as its row says");
 }
 
 // A link rests only once its row said so at every look for as long
