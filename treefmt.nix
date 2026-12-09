@@ -73,6 +73,9 @@ in
     # it renders the view, so it's JSON only once they're there.
     "*.json.in"
     "*.jsonl.in"
+    # The same for one that is plain text, written as the view renders so
+    # that it reads as just come.
+    "*.txt.in"
     # C and C++ built by the kernel's, QMK's and CMake's own builds, which
     # stop on an error but don't lint.
     "*.c"

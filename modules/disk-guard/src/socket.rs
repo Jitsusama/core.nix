@@ -42,6 +42,10 @@ pub const TOO_SOON: &str = "too soon: ask at most twice a second";
 /// asker meets by asking again once that one has had time to end.
 pub const WALKING: &str = "another footprint is being walked: ask again soon";
 
+/// The refusal of leftovers handed over while others are emptied, which
+/// an asker meets by leaving its own for its next pass.
+pub const EMPTYING: &str = "other leftovers are being emptied: ask again soon";
+
 /// How the refusal of a request that won't parse opens, as a daemon from
 /// before answers a word it doesn't know.
 pub const WONT_READ: &str = "the request won't read";
@@ -91,6 +95,13 @@ pub enum Request {
         #[serde(with = "crate::state::paths::each")]
         paths: Vec<PathBuf>,
     },
+    /// The trashes a pass of the asker's left in this folder of theirs,
+    /// holding what only root may remove, as the files of a command run
+    /// as root there. Answered once they're emptied.
+    Leftovers {
+        #[serde(with = "crate::state::paths::one")]
+        path: PathBuf,
+    },
 }
 
 impl Request {
@@ -100,6 +111,7 @@ impl Request {
             Request::Watching { .. } => "watching",
             Request::Collect { .. } => "collect",
             Request::Footprint { .. } => "footprint",
+            Request::Leftovers { .. } => "leftovers",
         }
     }
 }
@@ -115,6 +127,8 @@ pub enum Reply {
     /// The bytes on the disk under each path asked about, in order: None
     /// where the asker doesn't own it, or it isn't on Btrfs or is gone.
     Footprints(Vec<Option<u64>>),
+    /// The trashes left in the asker's folder are emptied.
+    Emptied,
     Error(String),
 }
 

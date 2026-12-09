@@ -439,6 +439,11 @@ fn nix_builds_mains_package_for_this_machine_and_its_program_is_found() {
             args[4]
         );
     }
+    assert_eq!(
+        build_args("/repo", "0123456789abcdef", "x86_64-linux")[4],
+        expression("/repo", "0123456789abcdef", "x86_64-linux"),
+        "nix isn't given the expression that leaves main's tests out where merges are gated"
+    );
     assert!(
         [
             "x86_64-linux",

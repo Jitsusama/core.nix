@@ -235,7 +235,7 @@ too.
 for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
-holds otherwise, so a lane landing its own change can't be answered by
+holds otherwise, so a writer landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
 hands it the ask, ending on its yes or no; where nix can't build it, it
@@ -245,6 +245,13 @@ was weighed, hands it on the same way, four times in one ask at the most,
 and the last one handed it refuses and says last to ask again. One built
 at the very main it finds itself older than refuses at once, since
 building it again would give the same program.
+
+On the system every merge's checks are built for, main's merge-net is
+built for that without its tests, which ran where the merge that put it
+on main was gated. They were 52 of the 73 seconds the build took on
+9 December, and each writer's first ask after each merge of merge-net
+waited them out. On any other system, a Mac among them, the tests run as
+it builds, no gate having run them there.
 
 ## The Checks That Judge the Whole Tree
 
