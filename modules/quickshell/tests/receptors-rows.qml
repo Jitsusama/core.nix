@@ -198,6 +198,15 @@ PlaceCase {
             slack !== root.before[2] && keptBut("Slack") && made() === 1, `${made()} rows`);
         same("the row made again draws the receptor as it changed",
             slack.drawer().facts.find(fact => fact.label === "Today")?.value, "48");
+        // The words a search looks through are made ready while the launcher's shut,
+        // so a row made again for a figure that moved is found by the same ones, kept:
+        // found by its counts and its minute, they were made ready on his first key.
+        expect("a row made again as its figures move is found by the words it was",
+            slack.also === root.before[2].also && slack.also !== undefined,
+            JSON.stringify([slack.note, slack.side]));
+        same("a row isn't found by what it took in, nor by when it read",
+            ["48", "today", "hour"].map(typed => theReceptors.search(typed).rows.length),
+            [0, 0, 0]);
         marked();
         tell("mail", { state: "failing" });
         waits.until("Mail failing", () => named("Mail")?.hue === "alert",
