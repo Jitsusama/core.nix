@@ -1520,6 +1520,110 @@ mod tests {
         );
     }
 
+    /// An hour, as a tie counts its last.
+    const HOUR: i64 = 60 * 60 * 1000;
+
+    /// The cells kept once HARBOR arrived, read at [`NOW`], its talk
+    /// and its tie each heard a minute before and saying `talk` and
+    /// `tie` as their `hour` and `today`; a null says none.
+    fn harbour_counting(talk: (Value, Value), tie: (Value, Value)) -> Arrivals {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let mut brought = harbour();
+        brought["talk"] = json!({"key": "tie:HARBOR", "kind": "tie", "heard": NOW - 60_000,
+                                 "ties": 7});
+        brought["talk"]["hour"] = talk.0;
+        brought["talk"]["today"] = talk.1;
+        brought["ties"][0]["hour"] = tie.0;
+        brought["ties"][0]["today"] = tie.1;
+        left(scratch.path(), "tern", "s-harbour", &brought);
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let sessions = [session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        arrivals
+    }
+
+    /// The ties made at `at` of what `arrivals` keeps and nothing
+    /// else.
+    fn made_at(arrivals: &Arrivals, at: i64) -> BTreeMap<String, daemon::Record> {
+        let mut made = BTreeMap::new();
+        arrivals.ties(&mut made, at);
+        made
+    }
+
+    /// The `hour` HARBOR's talk and its tie say in the ties made at
+    /// `at`.
+    fn hours_at(arrivals: &Arrivals, at: i64) -> (Value, Value) {
+        let made = made_at(arrivals, at);
+        let hour = |key: &str| made[key].value()["hour"].clone();
+        (hour("tie:HARBOR"), hour("tie:HARBOR~KELP01"))
+    }
+
+    // Our council on the talk a cell brings (000002) and on this
+    // change (000016): what a cell brought said its hour's counts as
+    // its file had them for the day it was kept. So a cell busy as
+    // it left was heard as busy a day on, late among a subject's
+    // fits, though no message that hour counted was under an hour
+    // old by then. One kept cell is asked as time passes, so a
+    // count drained once, as it is read, would not pass.
+    #[test]
+    fn the_hour_a_cell_brought_is_none_an_hour_past_when_it_was_heard() {
+        let arrivals = harbour_counting((json!(5), json!(50)), (json!([5, 1]), json!([50, 4])));
+        let heard = NOW - 60_000;
+        let brought = (json!(5), json!([5, 1]));
+        assert_eq!(
+            hours_at(&arrivals, heard + HOUR - 1),
+            brought,
+            "within the hour of when it was heard, its hour stands as brought"
+        );
+        assert_eq!(
+            hours_at(&arrivals, heard + HOUR),
+            (json!(0), json!([0, 0])),
+            "an hour on, no message its hour counted is within the hour"
+        );
+        assert_eq!(
+            hours_at(&arrivals, heard + HOUR - 1),
+            brought,
+            "what is kept is as brought: each making says it for its own time"
+        );
+        let made = made_at(&arrivals, heard + HOUR);
+        assert_eq!(
+            crate::node::hub::heard(&made["tie:HARBOR"].value()),
+            Some(("HARBOR".to_owned(), 50.0 / 24.0)),
+            "so a hub hears it by its day alone, the hour still a number"
+        );
+    }
+
+    // The security register's row on that talk: a cell's file, its
+    // session's to write, could say more in its hour than in its
+    // day, and was heard by its hour. Each count is held to its own
+    // day's, one whose day can't be read to none, and a record that
+    // says no hour is given none.
+    #[test]
+    fn the_hour_a_cell_brought_is_never_past_its_day() {
+        let forged = harbour_counting((json!(5), json!(3)), (json!([5, 6]), json!([3, 4])));
+        assert_eq!(
+            hours_at(&forged, NOW),
+            (json!(3), json!([3, 4])),
+            "an hour is of its day, so each counts no more than its own day does"
+        );
+        let unsaid = harbour_counting((json!(5), Value::Null), (json!([5, 1]), json!([-1, 4])));
+        assert_eq!(
+            hours_at(&unsaid, NOW),
+            (json!(0), json!([0, 0])),
+            "a day that says nothing a count could be counts none"
+        );
+        let silent = harbour_counting((Value::Null, json!(3)), (Value::Null, Value::Null));
+        let made = made_at(&silent, NOW);
+        for key in ["tie:HARBOR", "tie:HARBOR~KELP01"] {
+            assert_eq!(
+                made[key].value().get("hour"),
+                None,
+                "{key} said no hour and is given none"
+            );
+        }
+    }
+
     #[test]
     fn no_tie_a_cell_brought_is_stronger_than_the_middle_held_here() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
