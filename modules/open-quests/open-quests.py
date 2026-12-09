@@ -181,11 +181,12 @@ FLAG = re.compile(r"(?<![A-Za-z0-9_-])--?([A-Za-z][A-Za-z0-9_-]{0,63})(\s)")
 # before a value under a sign: a quote, an escape a line was carried over at, and a run of
 # up to seven marks that opens with a dash, which a space sets off and so is no flag
 # (--token -- ..., --password - ..., --token -> ...). What follows such a run is measured
-# even where it is prose about the flag. What opens with a dash and no space after it is
-# the next flag and not this one's value. That is asked of the reading the flag was found
-# in, since a flag in code marks or in bold opens with its dash on the page, and of the
-# line as written, where only the marks a page shows as nothing may stand before the dash:
-# one someone escaped is no flag's, and what follows it is measured.
+# even where it is prose about the flag. What opens with a dash and is no such run, a
+# word or a longer run of marks, is the next flag and not this one's value. That is asked
+# of the reading the flag was found in, since a flag in code marks or in bold opens with
+# its dash on the page, and of the line as written, where only the marks a page shows as
+# nothing may stand before the dash: one someone escaped is no flag's, and what follows it
+# is measured.
 STEPPED = r"\s*(?:[^A-Za-z0-9\s]{1,7}\s+)*+"
 FLAG_VALUE = re.compile(rf"{STEPPED}\S{{8}}")
 NEXT_FLAG = re.compile(rf"{STEPPED}-")
