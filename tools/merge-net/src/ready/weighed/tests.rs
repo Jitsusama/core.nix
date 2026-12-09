@@ -26,7 +26,8 @@ fn put(repo: &Path, file: &str, words: &str) -> String {
 /// A repository whose main holds the crates `a`, which reads `b`, `c`,
 /// the list's reader and the one whose folder holds the list, and a
 /// head cut there that changed a file of `a` to name a file of `c`,
-/// took a file of `a` away, and added a note and a list file: the
+/// took a file of `a` away, and added a note, a Rust file no crate
+/// holds and a list file: the
 /// repository, main's commit and the head's. Its git shows a diff from the folder asked in, as an
 /// asker's may be set to.
 fn reaching(name: &str) -> (PathBuf, String, String) {
@@ -43,11 +44,17 @@ fn reaching(name: &str) -> (PathBuf, String, String) {
     let lists = "[package]\nname = \"merge-net\"\n";
     put(&repo, "tools/merge-net/Cargo.toml", lists);
     put(&repo, "c/old.rs", "c's\n");
+    put(&repo, "notes/old.txt", "no crate's\n");
     put(&repo, "a/gone.rs", "a's\n");
     let main = put(&repo, "a/src/lib.rs", "a's\n");
     git_in(&repo, &["checkout", "-q", "-b", "head"]);
     put(&repo, "a/src/lib.rs", "the head's, reading c/old.rs\n");
-    put(&repo, "docs/both.md", "the head's\n");
+    put(&repo, "docs/both.md", "the head's, by notes/old.txt\n");
+    put(
+        &repo,
+        "scripts/lone.rs",
+        "the head's, built with no crate\n",
+    );
     git_in(&repo, &["rm", "-q", "a/gone.rs"]);
     git_in(&repo, &["commit", "-qm", "a/gone.rs goes"]);
     let head = put(&repo, "tools/merge-net/quarantine/vm-x.json", "[]\n");
@@ -283,6 +290,7 @@ fn asked_as(
         now,
         reached: &reached,
         say: &|_| {},
+        through: &|_, _| {},
     };
     (speaks(&kept, &asks), asked.into_inner())
 }
@@ -300,27 +308,31 @@ fn a_weighing_just_kept_stands_through_a_landing_tied_to_no_build() {
             Ok(&["m", "n\no", "p", "q", "r"]),
             false,
         ),
-        // A clock set back since.
-        asked_as(ours, 200_000 - FRESH_FOR, Ok(&["m"]), false),
         asked_as(ours, 200_001 + FRESH_FOR, Ok(&["m"]), false),
-        asked_as(ours, 199_999 - FRESH_FOR, Ok(&["m"]), false),
-        // In a crate, a lock or the flake's own file.
+        // A clock set back since: dated ahead, it would turn fresh
+        // long after it was weighed.
+        asked_as(ours, 199_999, Ok(&["m"]), false),
+        asked_as(ours, 200_000 - FRESH_FOR, Ok(&["m"]), false),
+        // Tied to a build, or to a break git shows.
         asked_as(ours, 200_000, Ok(&["m"]), true),
         asked_as(ours, 200_000, Ok(&[]), false),
         asked_as(ours, 200_000, Err("git's words"), false),
         asked_as((Some("a-program"), 1), 200_000, Ok(&["m"]), false),
     ];
     let through = |moved: &str| Ok(Some(moved.to_owned()));
-    let stale = || Err("main has since moved m".to_owned());
+    let late = || {
+        let late = "main has since moved m, and it wasn't weighed within the last 10 minutes";
+        Err(late.to_owned())
+    };
     assert_eq!(
         came,
         [
             (through("m"), true),
             (through("m, n o, p and 2 more"), true),
-            (through("m"), true),
-            (stale(), true),
-            (stale(), true),
-            (stale(), true),
+            (late(), true),
+            (late(), true),
+            (late(), true),
+            (Err("main has since moved m".to_owned()), true),
             (Ok(None), true),
             (
                 Err("git didn't say what main has moved since: git's words".to_owned()),
@@ -332,19 +344,21 @@ fn a_weighing_just_kept_stands_through_a_landing_tied_to_no_build() {
             ),
         ],
         "a weighing kept within ten minutes didn't stand through what main moved that is \
-         tied to no build, naming it; or one stood past the ten minutes, through a move \
-         in a crate, a lock or the flake's file, where git didn't say, or meaning \
-         otherwise than this program does"
+         tied to no build, naming it; or one stood past the ten minutes, dated ahead, \
+         through a move tied to a build, where git didn't say, or meaning otherwise \
+         than this program does; or why isn't said"
     );
 }
 
 #[test]
-fn what_main_moved_is_tied_to_a_changes_build_in_a_crate_a_lock_or_the_flake() {
+fn what_main_moved_is_tied_where_a_build_or_a_break_git_shows_hangs_on_it() {
     let (repo, main, head) = reaching("tied");
-    let moves: [(&[&str], bool); 8] = [
+    let moves: [(&[&str], bool); 9] = [
         (&["docs/both.md"], false),
         // What judges the list file the change added.
-        (&["modules/quarantine-list/src/lib.rs"], false),
+        (&["modules/quarantine-list/src/lib.rs"], true),
+        // Rust that a build compiles with no crate around it.
+        (&["scripts/lone.rs"], true),
         (&["a/src/lib.rs"], true),
         (&["b/src/lib.rs"], true),
         (&["flake.lock"], true),
@@ -365,23 +379,24 @@ fn what_main_moved_is_tied_to_a_changes_build_in_a_crate_a_lock_or_the_flake() {
         }
         came.push(asked(&at));
     }
-    // A file of the change's own, in a crate, names the path main
-    // takes away, which no crate beside its own holds.
+    // A note of the change's own names the path main takes away: no
+    // build reads either, and git shows the break.
     git_in(&repo, &["checkout", "-q", "--detach", &main]);
-    git_in(&repo, &["rm", "-q", "c/old.rs"]);
-    git_in(&repo, &["commit", "-qm", "c/old.rs goes"]);
+    git_in(&repo, &["rm", "-q", "notes/old.txt"]);
+    git_in(&repo, &["commit", "-qm", "notes/old.txt goes"]);
     let gone = asked(&git_in(&repo, &["rev-parse", "HEAD"]));
     fs::remove_dir_all(&repo).unwrap();
     let tied: Vec<_> = moves.iter().map(|(_, tied)| Ok((false, *tied))).collect();
     assert_eq!(
         came, tied,
-        "what main moved that reaches the change isn't said as tied to its build where \
-         it is in a crate, a lock or the flake's own file, and only there"
+        "what main moved that reaches the change isn't said as tied where it is in a \
+         crate, of compiled source, a lock, the flake's own file or what judges a list \
+         file, and only there"
     );
     assert_eq!(
         gone,
         Ok((false, true)),
-        "a crate's file of the change's own, naming a path main took away, isn't tied"
+        "a note of the change's own, naming a path main took away, isn't tied"
     );
 }
 
@@ -561,6 +576,8 @@ fn weighed_as(
     tied: bool,
 ) -> (Vec<(Vec<String>, String)>, Vec<String>) {
     let (given, said) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
+    // Each ask a minute after the last, the first as its build is kept.
+    let mut now = 1000;
     for (passes, reached, named) in asks {
         let named = files(named);
         let weigh = |named: &[String], said: &str| {
@@ -571,9 +588,13 @@ fn weighed_as(
             }
             ExitCode::FAILURE
         };
+        let through = |weighed_at: &str, moved: &str| {
+            let kept = format!("kept as heard at {weighed_at} through {moved}");
+            said.borrow_mut().push(kept);
+        };
         let asks = Asks {
             program,
-            now: 1000,
+            now,
             reached: &|_| {
                 Ok(Reached {
                     files: files(reached),
@@ -581,8 +602,10 @@ fn weighed_as(
                 })
             },
             say: &|line| said.borrow_mut().push(line.to_owned()),
+            through: &through,
         };
         let _ = merges_by(root, "0123abcd", (&named, "yes"), &asks, &weigh);
+        now += 60;
     }
     (given.into_inner(), said.into_inner())
 }
@@ -675,9 +698,9 @@ fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_wa
     let (given, said) = weighed_as(&root, Some("a-program"), &asks, false);
     let after = kept(&root, "0123abcd").map(|kept| (kept.main, kept.built, kept.at));
     fs::remove_dir_all(&root).unwrap();
-    let left = "yes; they were built where it landed on a1 no more than 10 minutes ago, but \
-                for 1 it didn't build, and what main has moved since, m, n, is left to \
-                main's own run after the merge";
+    let left = "yes; they were built where it landed on a1 no more than 10 minutes ago and \
+                not again at this main, but for 1 it didn't build, and what main has moved \
+                since, m, n, is left to main's own run after the merge";
     assert_eq!(
         given,
         [
@@ -690,17 +713,41 @@ fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_wa
     assert_eq!(
         said,
         [
+            "kept as heard at a1 through m, n",
             "the checks that pass named were built at what 0123abcd landed on a1 as no more \
-          than 10 minutes ago; origin's main has since moved m, n, none of it in a crate, \
-          a lock or the flake's own file, so they aren't built again, but for 1 it didn't \
-          build, and main's own run after the merge reads what the two make together"
+             than 10 minutes ago; origin's main has since moved m, n, which the change moved \
+             too and no build compiles, so they aren't built again, but for 1 it didn't \
+             build, and main's own run after the merge reads what the two make together"
         ],
-        "a weighing heard through a landing isn't said with what main moved"
+        "a weighing heard through a landing isn't kept as that, or isn't said with what \
+         main moved"
     );
     assert_eq!(
         after,
         Some(("a1".to_owned(), files(both), 1000)),
-        "a weighing heard through a landing was kept anew, as if made at the later main"
+        "a weighing heard through a landing was kept anew, as if made at the later main \
+         or at the time it was heard"
+    );
+}
+
+#[test]
+fn each_weighing_heard_through_a_landing_is_a_line_that_can_be_counted() {
+    let root = scratch("through");
+    heard_through(&root, ("0123", "b2"), "a1", "m, n", 1000);
+    heard_through(&root, ("4567", "c3"), "b2", "p", 1060);
+    let kept = fs::read_to_string(root.join("through.jsonl")).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+    let lines: Vec<Value> = kept
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            json!({"at": 1000, "head": "0123", "main": "b2", "weighed_at": "a1", "moved": "m, n"}),
+            json!({"at": 1060, "head": "4567", "main": "c3", "weighed_at": "b2", "moved": "p"}),
+        ],
+        "each weighing heard through a landing isn't kept as a line of its own, whole"
     );
 }
 

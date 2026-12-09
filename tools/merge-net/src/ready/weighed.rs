@@ -76,15 +76,22 @@
 //! weighing is a wait behind that merge, a queue again. The two
 //! changes merge with no conflict, each passed, the checks that judge
 //! the whole tree are built at what they make together, and main's
-//! own run after the merge reads the rest. So for ten minutes after
-//! it is kept (`FRESH_FOR`) a weighing stands through such a landing
-//! too, where nothing main moved is in a crate, a lock or the flake's
-//! own file. Those are weighed again whatever its age: a crate that
-//! doesn't build with the change doesn't build at all, and one of
-//! them is the program every ask is handed to.
+//! own run after the merge reads the rest. So a weighing stands
+//! through what main moved since it began, until ten minutes after
+//! it is kept (`FRESH_FOR`), where all of that which reaches the
+//! change is files both moved that no build compiles. What is tied
+//! to a build is weighed again whatever its age: a file in a crate
+//! or of Rust or C source, a lock, the flake's own file and what
+//! judges a list file; and so is a file naming a path the other side
+//! took away, a break git shows already. Code that doesn't build
+//! with the change doesn't build at all, and one such crate is the
+//! program every ask is handed to. Each weighing heard this way is
+//! kept as a line of `through.jsonl` beside the weighings, so they
+//! can be counted and a red main traced to one.
 
 use std::cell::RefCell;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -120,17 +127,25 @@ thread_local! {
 const MEANS: u64 = 2;
 
 /// How long after it is kept a weighing stands through what main
-/// moves that reaches the change, in seconds: ten minutes, the time
-/// to make a merge once the yes is said. What it gives a writer: its
-/// change isn't weighed a second time behind another writer's merge
-/// that landed while the first weighing ran. What it costs: a break
-/// the two make together is met by main's own run after the merge,
-/// and whoever landed second mends it.
+/// has moved since it began that reaches the change, in seconds: ten
+/// minutes, the time to make a merge once the yes is said. So what it
+/// stands through is a weighing's own length of main's moves and ten
+/// minutes more. What it gives a writer: its change isn't weighed a
+/// second time behind another writer's merge that landed while the
+/// first weighing ran. What it costs: a break the two make together
+/// is met by main's own run after the merge, and whoever landed
+/// second mends it.
 const FRESH_FOR: u64 = 10 * 60;
 
+/// The endings of source a build compiles wherever it lies: Rust and
+/// C. The tree builds single files of each with no crate around
+/// them, and two edits to one that merge clean can fail to compile.
+const COMPILED: [&str; 6] = ["rs", "c", "h", "cc", "cpp", "hpp"];
+
 /// What main moved that reaches a change: the `files`, and whether
-/// any is `tied` to what the change is built from, being in a crate,
-/// a lock or the flake's own file.
+/// any is `tied` to a build, or to a break git shows already: one in
+/// a crate or of compiled source, a lock, the flake's own file, what
+/// judges a list file, or one naming a path the other side took away.
 #[derive(Debug, PartialEq)]
 struct Reached {
     files: Vec<String>,
@@ -151,12 +166,15 @@ struct Weighing {
 
 /// What a kept weighing is asked before it speaks: the program asking,
 /// where git names it; the time; what main has moved since the main
-/// it is given that reaches the change; and where each line is said.
+/// it is given that reaches the change; where each line is said; and
+/// where a weighing heard through what main moved is kept, given the
+/// main it was made at and what main moved.
 struct Asks<'a> {
     program: Option<&'a str>,
     now: u64,
     reached: &'a dyn Fn(&str) -> Result<Reached, String>,
     say: &'a dyn Fn(&str),
+    through: &'a dyn Fn(&str, &str),
 }
 
 /// Whether `name` is a commit's whole name as git writes one.
@@ -266,6 +284,8 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
     // Both sides' edits to one file are never read as standing apart
     // here: the weighing was made with main's side of them as it was.
     let mut reached = super::shared(&branch, &mains);
+    // A break git shows already, whatever kind of file names the path.
+    let names_gone = !super::names_gone(&branch, &mains).is_empty();
     if let Some(why) = unshown.take() {
         return Err(why);
     }
@@ -282,11 +302,13 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
     });
     let unheld: Vec<String> = unheld.cloned().collect();
     let more = own.beside_in_either(&mains, &files, &since);
-    // A file is beside itself where a crate holds it: one of the
-    // change's own in a crate that names a path main took away
-    // elsewhere is reached, and no move of main's beside it says so.
-    let own_in_a_crate = !own.beside_in_either(&mains, &reached, &reached).is_empty();
-    let tied = own_in_a_crate || !more.is_empty() || !unheld.is_empty();
+    // A file both moved that a crate holds is among `more`.
+    let compiled = reached.iter().any(|file| {
+        let kind = Path::new(file).extension().and_then(|kind| kind.to_str());
+        kind.is_some_and(|kind| COMPILED.contains(&kind))
+    });
+    let built_with = compiled || !more.is_empty() || !unheld.is_empty();
+    let tied = built_with || names_gone || judged.is_some();
     for file in more.into_iter().chain(judged).chain(unheld) {
         if !reached.contains(&file) {
             reached.push(file);
@@ -302,9 +324,8 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
 /// it doesn't. It speaks where it means what this program means by
 /// one, whichever merge-net kept it, it was kept within [`KEPT_FOR`],
 /// and main has since moved nothing that reaches the change; and it
-/// speaks, naming what main moved, where it was kept within
-/// [`FRESH_FOR`] and none of that is tied to what the change is
-/// built from.
+/// speaks, naming what main moved, where it was kept no more than
+/// [`FRESH_FOR`] ago and none of that is tied to a build.
 fn speaks(kept: &Weighing, asks: &Asks) -> Result<Option<String>, String> {
     if kept.means != MEANS {
         return Err("the merge-net that kept it meant otherwise by one".to_owned());
@@ -331,11 +352,46 @@ fn speaks(kept: &Weighing, asks: &Asks) -> Result<Option<String>, String> {
     };
     // A path is the tree's own text.
     let moved = format!("{}{more}", super::plainly(&named.join(", ")));
-    // One dated ahead by a clock since set back stands as long again.
-    if !reached.tied && asks.now.abs_diff(kept.at) <= FRESH_FOR {
+    if reached.tied {
+        return Err(format!("main has since moved {moved}"));
+    }
+    // One dated ahead, as by a clock since set back, was weighed at
+    // no time this clock counts from: it would turn fresh later.
+    let age = asks.now.checked_sub(kept.at);
+    if age.is_some_and(|age| age <= FRESH_FOR) {
         return Ok(Some(moved));
     }
-    Err(format!("main has since moved {moved}"))
+    Err(format!(
+        "main has since moved {moved}, and it wasn't weighed within the last {} minutes",
+        FRESH_FOR / 60
+    ))
+}
+
+/// Keep that the head `commit` was heard at `main` on a weighing made
+/// at `weighed_at`, main having since moved `moved`, as a line of
+/// `through.jsonl` under `root` dated `at`: so each can be counted,
+/// and a red main traced to one. One that can't be kept is said, and
+/// the answer stands either way.
+fn heard_through(
+    root: &Path,
+    (commit, main): (&str, &str),
+    weighed_at: &str,
+    moved: &str,
+    at: u64,
+) {
+    let line = json!({
+        "at": at, "head": commit, "main": main, "weighed_at": weighed_at, "moved": moved,
+    });
+    let file = root.join("through.jsonl");
+    let added = fs::create_dir_all(root)
+        .and_then(|()| fs::OpenOptions::new().create(true).append(true).open(&file))
+        .and_then(|mut file| writeln!(file, "{line}"));
+    if let Err(why) = added {
+        eprintln!(
+            "merge-net: a weighing heard through what main moved wasn't kept in {}: {why}",
+            file.display()
+        );
+    }
 }
 
 /// Whether the head `here` says may merge, `stands` saying where it
@@ -353,16 +409,20 @@ pub fn merges(
     let said = super::overlap::said(stands, here.checked, here.shared, (named.len(), added));
     let program = super::built::program();
     let reached = |from: &str| reached_since(Path::new("."), here.commit, here.main, from);
+    let root = State::from_env().root;
+    let through = |weighed_at: &str, moved: &str| {
+        heard_through(&root, (here.commit, here.main), weighed_at, moved, now());
+    };
     let asks = Asks {
         program: program.as_deref(),
         now: now(),
         reached: &reached,
         say: &|line| eprintln!("merge-net: {line}"),
+        through: &through,
     };
     let weigh = |named: &[String], said: &str| {
         crate::may_merge_with(here.commit, here.main, &passes, files, named, said)
     };
-    let root = State::from_env().root;
     merges_by(&root, here.commit, (&named, &said), &asks, &weigh)
 }
 
@@ -401,20 +461,24 @@ fn merges_by(
                              has moved nothing that reaches the change since"
                         ),
                     ),
-                    Some(moved) => (
-                        format!(
-                            "the checks that pass named were built at what {head} landed on \
+                    Some(moved) => {
+                        (asks.through)(&kept.main, &moved);
+                        (
+                            format!(
+                                "the checks that pass named were built at what {head} landed on \
                              {at} as no more than {minutes} minutes ago; origin's main has \
-                             since moved {moved}, none of it in a crate, a lock or the \
-                             flake's own file, so they aren't built again{but}, and main's \
-                             own run after the merge reads what the two make together"
-                        ),
-                        format!(
-                            "{said}; they were built where it landed on {at} no more than \
-                             {minutes} minutes ago{but}, and what main has moved since, \
-                             {moved}, is left to main's own run after the merge"
-                        ),
-                    ),
+                             since moved {moved}, which the change moved too and no build \
+                             compiles, so they aren't built again{but}, and main's own run \
+                             after the merge reads what the two make together"
+                            ),
+                            format!(
+                                "{said}; they were built where it landed on {at} no more than \
+                             {minutes} minutes ago and not again at this main{but}, and \
+                             what main has moved since, {moved}, is left to main's own \
+                             run after the merge"
+                            ),
+                        )
+                    }
                 };
                 (asks.say)(&line);
                 return weigh(&rest, &said);
@@ -486,6 +550,7 @@ pub(super) fn asked_at(
             now: now(),
             reached: &|from| reached_since(repo, head, main, from),
             say: &|_| {},
+            through: &|_, _| {},
         };
         merges_by(root, head, (named, "yes"), &asks, &|named, _| {
             weigh(main, named)
