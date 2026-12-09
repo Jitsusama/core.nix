@@ -551,7 +551,7 @@ impl<S: Store> Present<'_, S> {
             return;
         }
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
-        let (cells, by) = self.led_by((own, &**reading), &answered, last.as_ref(), held);
+        let (cells, by) = self.led_by(reading, &answered, last.as_ref(), held);
         let seat = Seat {
             session: &session,
             machine: &shared.machine,
@@ -565,7 +565,7 @@ impl<S: Store> Present<'_, S> {
             let whom = if book {
                 "the orchestrator named and the book's cells are both"
             } else {
-                "the orchestrator named, the book naming nobody else, is alone"
+                "the orchestrator named, the book naming no other cell to tell, is alone"
             };
             said!("this node could not read every presence, so {whom} to be told that {of}");
         }
@@ -608,49 +608,35 @@ impl<S: Store> Present<'_, S> {
     /// hold's starter and owner by the book of starts, and never the
     /// seat itself. Its own are its session's id and the first
     /// address its connection `seat` took, which stand where the
-    /// store reads no presence of it, and each other name its
-    /// connection answers to, where no other session answers to that
-    /// name. What the presence the store `read` of it lists beside is
-    /// heeded for the orchestrator alone, and there as its
-    /// connection's names are: a presence is its writer's word, so
-    /// one that lists its lead is not that lead, and one that lists
-    /// its hold's starter is still told of to that starter. A
-    /// reading that came up short says nothing of who answers to a
-    /// name: no name past the first two is the seat's own by it, and
-    /// the orchestrator and the book's are both told.
+    /// store reads no presence of it, and no other: each further
+    /// name its connection answers to or its presence lists is the
+    /// session's own word, said through the node or past it, so one
+    /// that says its lead is not that lead, and one that says its
+    /// hold's starter is still told of to that starter, at worst the
+    /// seat of itself by a late address. A reading that came up
+    /// short says nothing of who answers to a name, and the
+    /// orchestrator and the book's are both told.
     fn led_by(
         &self,
-        (presence, reading): (Option<&Presence>, &Reading),
+        reading: &Reading,
         seat: &Holding,
         last: Option<&Session>,
         held: &str,
     ) -> (BTreeSet<String>, By) {
         let shared = self.shared;
-        let mut own: BTreeSet<String> = (seat.names.first().into_iter())
+        let own: BTreeSet<String> = (seat.names.first().into_iter())
             .chain([&seat.session])
             .filter_map(|name| address(name))
             .collect();
-        let answers: BTreeSet<String> = (seat.names.iter())
-            .filter_map(|name| address(name))
-            .collect();
-        let (others, sessions) = self.others(reading, &seat.session);
+        let others = self.others(reading, &seat.session);
         let whole = read_all(reading);
-        // Each name its connection answers to, not its first address
-        // alone: a finding to `peer.<name>` reaches it by any, as
-        // this node itself saw.
-        let its = |name: &String| whole && !others.contains(name);
-        own.extend(answers.into_iter().filter(its));
-        // What its presence lists beside is its writer's word, and
-        // keeps a lead from being told, never a cell of the book.
-        // What one that reads as no session's lists is not heeded.
-        let lists = last.and(presence).map(listed).into_iter().flatten();
-        let worded: BTreeSet<String> = lists.filter(its).collect();
         let said = last
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address);
+        // A further name of the seat's that it names as its lead is
+        // one no other session answers to, and is passed over so.
         let lead = (said.as_ref())
-            .filter(|lead| !own.contains(*lead) && !worded.contains(*lead))
-            .filter(|lead| !whole || sessions.contains(*lead));
+            .filter(|lead| !own.contains(*lead) && (!whole || others.contains(*lead)));
         if let Some(lead) = lead.filter(|_| whole) {
             return (BTreeSet::from([lead.clone()]), By::Lead);
         }
@@ -675,14 +661,13 @@ impl<S: Store> Present<'_, S> {
         (cells, by)
     }
 
-    /// The names a session other than `session` answers to here: the
-    /// id of each other the store read a presence of and each address
-    /// that presence lists, on any machine and living or not, and
-    /// what each other connection to this node answers to: none of
-    /// them is the seat's own. Beside them, those a session answers
-    /// to, by a connection or by a presence that reads as a
-    /// session's: these alone answer an orchestrator a seat names.
-    fn others(&self, reading: &Reading, session: &str) -> (BTreeSet<String>, BTreeSet<String>) {
+    /// The names a session other than `session` answers to here, by
+    /// which alone an orchestrator a seat names is answered: what
+    /// each other connection to this node answers to, and the id of
+    /// each other the store read a presence of that reads as a
+    /// session's and each address that presence lists, on any
+    /// machine and living or not.
+    fn others(&self, reading: &Reading, session: &str) -> BTreeSet<String> {
         let held = self.holdings.lock();
         let mut sessions: BTreeSet<String> = (held.connections.values())
             .filter_map(|connection| connection.holding.as_ref())
@@ -690,15 +675,13 @@ impl<S: Store> Present<'_, S> {
             .flat_map(|other| other.names.iter())
             .filter_map(|name| address(name))
             .collect();
-        let mut any = sessions.clone();
+        let machine = &self.shared.machine;
         for other in (reading.presences.iter()).filter(|other| other.session != session) {
-            let names = || listed(other).chain(address(&other.session));
-            if crate::mesh::session(other, &self.shared.machine).is_some() {
-                sessions.extend(names());
+            if crate::mesh::session(other, machine).is_some() {
+                sessions.extend(listed(other).chain(address(&other.session)));
             }
-            any.extend(names());
         }
-        (any, sessions)
+        sessions
     }
 }
 
