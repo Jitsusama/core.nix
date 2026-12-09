@@ -711,5 +711,15 @@ ShellRoot {
         expect("a day's number copies ungrouped",
             days.length === numbers.length && days.every(row => /^\d+$/.test(row.copy)),
             days.map(row => row.copy).join(", "));
+        // The launcher reads these two by whatever is typed, a word naming a member every
+        // object has among them, which must name nothing and have been called nothing.
+        expect("a word that asks an answer names its thing, and a name had is kept as written",
+            Words.answerNames["load"] === "Processor" && Words.oldWords["ram"] === "RAM",
+            `${Words.answerNames["load"]}, ${Words.oldWords["ram"]}`);
+        const inherited = ["constructor", "__proto__", "toString", "hasOwnProperty"]
+            .filter(word => Words.answerNames[word] !== undefined
+                || Words.oldWords[word] !== undefined);
+        expect("a word naming a member every object has names nothing and was called nothing",
+            inherited.length === 0, inherited.join(", "));
     }
 }
