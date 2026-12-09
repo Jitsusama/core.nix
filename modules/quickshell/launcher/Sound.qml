@@ -406,10 +406,13 @@ Provider {
     // so the next ask starts it again, as its drawer says, beside what it
     // serves and its service, the name its log is read by; and Return
     // has the machine daemon start it, for when its socket has gone too,
-    // as Spend's down row starts its watch.
+    // as Spend's down row starts its watch. It says it is a thing, since
+    // the drawer goes by kind (Launcher.qml's detailed): without that word
+    // the drawer it holds was never shown.
     function downRow() {
         const fact = (id, value) => ({ label: Words.name(id), value: value });
         return thing({
+            thing: true,
             key: "sound:down",
             name: Words.name("sound:down"),
             note: said("down"),
@@ -1169,7 +1172,10 @@ Provider {
         // The same act as the offer's ending, which d alone reads of its row
         // in For You (Launcher's actionsOf), so the row goes on d there.
         const ending = thing(Object.assign({}, declining, Words.ending(`${words}:no-thanks`)));
+        // A thing, as Passwords' to-do says of itself, so the drawer it
+        // holds is shown where it's listed (Launcher.qml's detailed).
         return thing({
+            thing: true,
             key: words,
             what: "on",
             // What it is and where it's from, which For You filters by.

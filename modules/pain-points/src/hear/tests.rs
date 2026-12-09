@@ -57,6 +57,7 @@ impl Place {
             hubless: None,
             mesh: self.root.join("mesh"),
             unnamed: None,
+            here: "home".into(),
         }
     }
 

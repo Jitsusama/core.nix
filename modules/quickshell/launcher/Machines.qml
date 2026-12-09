@@ -232,11 +232,16 @@ Provider {
     // Another machine: its drawer, and Return stepping into its figures,
     // then Copy the Name. Out of reach, it dims and offers no act. Its
     // drawer is worked out as it's asked for, or as he steps in, of the
-    // machine as it's listed then.
+    // machine as it's listed then. It says it is a thing, as this
+    // machine's row does, since the drawer goes by kind and never by what
+    // a row holds (Launcher.qml's detailed): without that word another
+    // machine's drawer was held and never shown, which no walk met, the
+    // sandbox listing this machine alone (a council on #9232, 9 Dec).
     function made(record, place, said) {
         const name = record.name;
         const later = Listed.drawerLater(() => provider.standsOf(name, record, place));
         const row = thingRow({
+            thing: true,
             key: Listed.rowKey(name),
             name: name,
             note: said.note,

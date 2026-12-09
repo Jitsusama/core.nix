@@ -121,7 +121,11 @@ fn it_lists_a_stop_holding_the_terminals_escapes_without_them() {
 fn it_refuses_a_resume_where_pi_says_it_runs() {
     let state = scratch("refused");
     let said = pineapple(&state, &["resume", "all"], true);
-    assert!(!said.status.success(), "refused: {said:?}");
+    assert_eq!(
+        said.status.code(),
+        Some(77),
+        "refused, by the exit the cases cut short under pi ask for: {said:?}"
+    );
     assert!(
         String::from_utf8_lossy(&said.stderr).contains("only Joel resumes a stop"),
         "says why: {said:?}"
@@ -193,16 +197,59 @@ fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
     command
 }
 
-/// Whether this process runs where the command refuses, by the rule the
-/// command reads, which its own cases in tests/pause/main.rs pin; said when it
-/// does, so a case it cuts short isn't read as proof of the rest.
-fn in_agents_cgroup(case: &str) -> bool {
-    let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    let why = pineapple::pause::agents_cgroup(&cgroup);
+/// Whether a case is cut short where this process runs, since the
+/// command refuses there whatever a case clears from what it hands the
+/// command: pi's mark is set here, which is taken to mean pi is among
+/// the command's parents, as it is in a shell pi started, or the place
+/// is agents' by the rule the command reads, which its own cases in
+/// tests/pause/main.rs pin. Said whichever it is, so a case cut short
+/// isn't read as proof of the rest: it proves the refusal at most.
+fn agents_run_this(case: &str) -> bool {
+    let why = if std::env::var_os("PI_SESSION_ID").is_some() {
+        Some("PI_SESSION_ID is set here, as pi sets it in its shells".to_owned())
+    } else {
+        let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+        pineapple::pause::agents_cgroup(&cgroup)
+    };
     if let Some(why) = &why {
-        eprintln!("{case} checks only the refusal here: {why}");
+        // Written to the stream itself: what a test prints is kept back
+        // while it passes, and a pass is where this must be read. In one
+        // write, so no line of the harness's own lands inside it. A
+        // line that can't be written fails no case.
+        let line = format!(
+            "{case} is cut short here, where the command refuses, so it proves the \
+             refusal at most: {why}\n"
+        );
+        let _ = std::io::stderr().lock().write_all(line.as_bytes());
     }
     why.is_some()
+}
+
+#[test]
+fn a_case_cut_short_says_so_where_the_case_passes() {
+    // The case that never starts the command, run again by this binary
+    // with pi's mark set: cut short wherever this runs, and passing.
+    // Its harness keeps a passing case's prints back whatever this run
+    // was told of its own.
+    const CASE: &str = "a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end";
+    let ran = Command::new(std::env::current_exe().expect("this binary's own path"))
+        .args(["--exact", CASE])
+        .env("PI_SESSION_ID", "a-session")
+        .env_remove("RUST_TEST_NOCAPTURE")
+        .output()
+        .expect("the case runs again");
+    let passed = String::from_utf8_lossy(&ran.stdout).contains("test result: ok. 1 passed");
+    assert!(
+        ran.status.success() && passed,
+        "the one case ran, and passed: {ran:?}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        "a stop's note untaken is cut short here, where the command refuses, so it proves \
+         the refusal at most: PI_SESSION_ID is set here, as pi sets it in its shells\n",
+        "a case cut short says so on the stream itself, whole and alone, where the \
+         harness shows nothing a passing case printed"
+    );
 }
 
 fn everything_stops(state: &Path) -> Vec<Value> {
@@ -232,7 +279,7 @@ fn it_refuses_to_stop_all_where_pi_says_it_runs() {
 fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
     let state = scratch("stop-all");
     let said = stop_all(&state, &["stop", "all"], false);
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("stop all and resume") {
+    if agents_run_this("stop all and resume") {
         // An agent running this case is under pi, or in a part of the
         // user's manager only agents and services run in, whatever it
         // clears; run it in a scope of its own beyond pi to see the rest.
@@ -315,7 +362,7 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
             .stderr(noted)
             .output()
             .expect("pineapple runs");
-        if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's note") {
+        if agents_run_this("a stop's note") {
             // As above: an agent running this case sees only the refusal.
             assert_eq!(
                 ended.status.code(),
@@ -408,7 +455,7 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("pineapple runs");
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop with no mycelium") {
+    if agents_run_this("a stop with no mycelium") {
         let said = stopped.wait_with_output().expect("pineapple ends");
         assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
         return;
@@ -433,7 +480,7 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
 
 #[test]
 fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's note untaken") {
+    if agents_run_this("a stop's note untaken") {
         // The refusal an agent running this would see is itself said to
         // the output that takes nothing, and would wait on it.
         return;
@@ -518,7 +565,7 @@ fn a_stop_that_left_something_undone_doesnt_end_saying_nothing_starts() {
     let state = scratch("stop-left");
     fs::write(state.join("refuses"), "").expect("a mark that starts are refused");
     let said = stop_all(&state, &["stop", "all"], false);
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop left undone") {
+    if agents_run_this("a stop left undone") {
         // As above: an agent running this case sees only the refusal.
         assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
         return;
@@ -540,7 +587,7 @@ fn a_log_a_stop_cant_read_is_said_bare_where_its_error_output_is_no_journal() {
     // A folder where the log goes can't be read as one.
     fs::create_dir(state.join("pineapple/parked.jsonl")).expect("a folder for a log");
     let said = stop_all(&state, &["stop", "all"], false);
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's unread log") {
+    if agents_run_this("a stop's unread log") {
         assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
         return;
     }
@@ -565,7 +612,7 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
     let unlocked = scratch("stop-unlocked");
     fs::write(unlocked.join("pineapple/paused"), "").expect("a file where a folder goes");
     let said = stop_all(&unlocked, &["stop", "all"], false);
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop that fails") {
+    if agents_run_this("a stop that fails") {
         // As above: an agent running this case sees only the refusal.
         assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
         return;
@@ -622,7 +669,7 @@ fn a_log_a_stop_cant_read_ends_no_stop_whose_error_output_is_shut() {
         .stderr(writes)
         .output()
         .expect("pineapple runs");
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's shut output") {
+    if agents_run_this("a stop's shut output") {
         assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
         return;
     }

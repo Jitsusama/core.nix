@@ -1145,6 +1145,16 @@ or launchd, and [`home.nix`][2] the account's.
   as a line of its own, never left out. Swap files are the one class so
   far, read from `/proc/swaps` with what each holds now. Anyone may ask;
   nothing is walked.
+- **Swap's most.** A swap file is real disk whether it's used or not, and
+  what it needs to be is answered only by how much was in use at its
+  most. The account's guard reads `/proc/meminfo` at each heartbeat and
+  keeps each day's most in its state folder's `swap.json`, thirty days of
+  them by the day in UTC: swap in use (`SwapTotal` less `SwapFree`) and
+  the part written to the disk (that less `Zswapped`, which zswap still
+  holds compressed in memory). A day keeps its first reading and then
+  only one 64 MiB past its most, so a slow climb writes a few times.
+  `disk-guard account` says the most of each over the days kept, and its
+  JSON holds every day as `swap_peaks`. `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
   desktop and `disk-guard status` read. A thread of its own writes it
@@ -1432,6 +1442,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
+| `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
@@ -1457,6 +1468,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
+| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most    |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

@@ -157,6 +157,46 @@ fn a_cell_kept_apart_holds_no_others_pain_though_a_hub_names_it() {
     );
 }
 
+/// A question starts a turn where it lands, so none goes into a window
+/// the person opened himself on this machine: not his own pain, typed
+/// there, nor another's a hub names that window for.
+#[test]
+fn no_pain_is_sent_into_a_window_he_opened_himself() {
+    let place = Place::new("hub-his-own");
+    place.routes();
+    a_day(&place);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"idle","machine":"home","host":null,
+         "working_on":"the work in /home/j/src"},
+        {"id":"s-void","address":"VOID01","state":"idle","machine":"home",
+         "orchestrated_by":"ORCH01"},
+        {"id":"s-other","address":"OWN002","state":"idle","machine":"home"},
+        {"id":"s-fit","address":"FIT002","state":"idle","machine":"home",
+         "host":"work-background"},
+        {"id":"s-hub","address":"HUB001","state":"idle","machine":"room-1"}]}}"#;
+    let ears = ears_with(
+        &place,
+        vec![Hub::new("launcher", "HUB001", &["OWN002", "FIT002"])],
+    );
+    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    assert_eq!(
+        owners_of(&asked, "broken again"),
+        ["ORCH01"],
+        "a pain typed in his own window, its words naming no hub, didn't go to the fallback: \
+         {asked:?}"
+    );
+    assert_eq!(
+        owners_of(&asked, VOIDS),
+        ["FIT002"],
+        "the void's pain went to a holder that is his own window, OWN002, though it holds \
+         fewer: {asked:?}"
+    );
+    assert!(
+        !asked.iter().any(|(to, _)| to == "ABC123" || to == "OWN002"),
+        "a window he opened himself was sent a question: {asked:?}"
+    );
+}
+
 #[test]
 fn a_session_known_to_be_the_void_holds_no_others_pain_though_the_routes_forgot_it() {
     let place = Place::new("hub-void-holder");

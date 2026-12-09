@@ -15,7 +15,8 @@
 //! shares. What no class has counted is said as its own line, never left
 //! out, so the classes and it always sum to what's stored. Swap files are
 //! the one class counted so far: the kernel names each, and a swap file
-//! shares nothing.
+//! shares nothing. How much of one was in use at its most each day is
+//! `crate::swap`'s to keep.
 
 use serde_json::{Value, json};
 use std::fs;
