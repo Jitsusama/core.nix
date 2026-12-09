@@ -630,6 +630,33 @@ fn a_window_whose_terminal_goes_as_it_stays_ends_as_its_join_did() {
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
 
+// Council 000066 (F7): the test above sets the hang-up signal aside,
+// so nothing held what a window does that hears it, as every window
+// a person closes does: the signal ends it, before it reads its
+// terminal as gone, and what started it reads no code of a join's
+// but the signal.
+#[test]
+fn a_window_whose_terminal_goes_as_it_stays_is_ended_by_the_hang_up_signal_it_hears() {
+    use std::os::unix::process::ExitStatusExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+    let words = attaching(dir.path(), &node, &["--on", "skiff", "5e55"]);
+
+    let ended = ends_as_its_terminal_goes(words);
+
+    let Some(ended) = ended else {
+        panic!("the window stays and then ends");
+    };
+    assert_eq!(
+        ended.signal(),
+        Some(rustix::process::Signal::HUP.as_raw()),
+        "by the hang-up signal: {ended:?}"
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
 // Council 000066 (F14): a join's program may leave the terminal it
 // shares answering a read with nothing where nothing is typed, as
 // one read by the character with no least count does. That read as
