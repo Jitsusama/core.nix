@@ -442,7 +442,9 @@ impl Shown {
 
 /// What was told, each with the notice it put on screen, if one it can
 /// close. A list, as told.json was kept before notices were closed, is
-/// read as told with no notice to close.
+/// read as told with no notice to close. A name kept from before a
+/// shadow row was named apart reads as a live row's: a row told in
+/// shadow then and live since isn't told anew, till it stops standing.
 fn read_told(state: &Path) -> BTreeMap<String, Option<Shown>> {
     let kept = fs::read_to_string(state.join("told.json"))
         .ok()
