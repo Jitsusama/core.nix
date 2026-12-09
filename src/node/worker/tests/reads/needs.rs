@@ -12,10 +12,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde_json::{Value, json};
 
 use super::super::presence;
-use super::{client_of, room};
+use super::{answered, client_of, room};
 use crate::daemon::Holds as _;
+use crate::facts;
 use crate::node::Shared;
+use crate::store::Store as _;
 use crate::store::memory::Memory;
+use crate::wire::Request;
 
 /// Stands a cell on `room`'s machine that declares a subject, and has
 /// a peer elsewhere put a question to the lane beside the reading one.
@@ -237,4 +240,72 @@ async fn a_tie_of_talk_named_as_a_receptor_in_capitals_is_handed_to_no_hold() {
     })
     .await
     .expect("the reader's run");
+}
+
+/// Has kestrel, `room`'s neighbour, say with its machine that its
+/// cells talked as `talked` says, which the room's link would keep.
+fn kestrel_says(room: &Shared<Memory>, talked: &Value) {
+    let mut said = serde_json::to_value(facts::measure("kestrel", &facts::Sources::nowhere()))
+        .expect("its facts write");
+    said["talked"] = talked.clone();
+    let kestrel: facts::Machine = serde_json::from_value(said).expect("a machine");
+    room.store
+        .put_machine(&kestrel)
+        .expect("what kestrel says it is is kept");
+}
+
+// A need asked on a room found another hub than home's (8 December
+// 2026): a room's node counts how much a cell talked by the messages
+// its own store holds, and of a cell elsewhere it holds a part, the
+// talk with its own lanes. So a room orders a cell living on another
+// machine by what that machine says of it, where it says, and by its
+// own count where it doesn't.
+#[tokio::test]
+async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_talked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    for (session, address) in [("0e11", "KELP01"), ("0e12", "TERN01"), ("0e13", "GULL01")] {
+        let mut far = presence(session, address);
+        far["subjects"] = json!(["mycelium:hubs"]);
+        room.store.start_elsewhere(session, "kestrel", far);
+    }
+    room.read_sessions();
+    // All the room hears: KELP01 and GULL01 each put a question to a
+    // lane of its own, and TERN01 said nothing here.
+    asks(&room, "KELP01", "@OTHER1");
+    asks(&room, "GULL01", "@OTHER1");
+    // TERN01 talked most by kestrel's count, and of GULL01 it says
+    // nothing, so that one stands by what the room heard itself.
+    kestrel_says(&room, &json!({"KELP01": 0.5, "TERN01": 7.0}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "GULL01", "TERN01"]),
+            "the least heard first, each cell elsewhere as its own machine counts it: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// What a machine says its cells talked orders this node's hubs and is
+// served to nobody: a hold that reads the machines here reads no count.
+#[tokio::test]
+async fn a_room_serves_no_machines_count_of_its_cells_talk() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    kestrel_says(&room, &json!({"KELP01": 0.5}));
+    let known = answered(&room, Request::Machines);
+    let kestrel = (known["Ok"]["Machines"].as_array().into_iter().flatten())
+        .find(|one| one["name"] == "kestrel")
+        .expect("the node knows of kestrel");
+    assert_eq!(
+        kestrel.get("talked"),
+        None,
+        "its count orders the hubs and is said on to nobody: {kestrel}"
+    );
 }

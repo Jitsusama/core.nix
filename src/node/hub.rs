@@ -23,7 +23,7 @@ use std::hash::BuildHasher;
 use serde_json::json;
 
 use crate::record::{Session, State};
-use crate::{daemon, forage, networks};
+use crate::{daemon, facts, forage, networks};
 
 /// The kind of a subject's hubs' record.
 pub const KIND: &str = "hub";
@@ -100,6 +100,32 @@ pub fn holders<S: BuildHasher>(
         })
         .filter(|holder| !holder.subjects.is_empty())
         .collect()
+}
+
+/// How much each of `own` talked, as its machine says it with its
+/// facts ([`facts::Machine::talked`]): each a session of the machine
+/// given as the address it is reached at and as it stands as a cell,
+/// under whose name its talk is heard, and counted as a holder is
+/// ([`holders`]), so one holding no subject is left out. It is said by
+/// the address in capitals, no more than [`facts::MOST_TALKED`] of
+/// them, the first by address; none where no cell holds a subject.
+#[must_use]
+pub fn talked<S: BuildHasher>(
+    own: Vec<(String, Session)>,
+    heard: &HashMap<String, f64, S>,
+) -> Option<BTreeMap<String, f64>> {
+    let mut talked: BTreeMap<String, f64> = own
+        .into_iter()
+        .filter(|(reached, _)| forage::is_address(reached))
+        .filter_map(|(reached, cell)| {
+            let holder = holders(vec![cell], heard).pop()?;
+            Some((reached.to_ascii_uppercase(), holder.heard))
+        })
+        .collect();
+    while talked.len() > facts::MOST_TALKED {
+        talked.pop_last();
+    }
+    Some(talked).filter(|talked| !talked.is_empty())
 }
 
 /// Each declared subject's hubs, by key, a subject read by

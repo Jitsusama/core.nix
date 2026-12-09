@@ -223,6 +223,38 @@ fn maker_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Strin
     })
 }
 
+/// The most cells a machine's facts say the talk of
+/// ([`Machine::talked`]): past them a record would grow with whatever
+/// another machine's node said.
+pub const MOST_TALKED: usize = 256;
+
+/// How much a machine's cells talked, as its node said it
+/// ([`Machine::talked`]): each count that is a number of none or more,
+/// under a name a cell's address could be in capitals, the first
+/// [`MOST_TALKED`] by name. Anything else costs its record only this,
+/// never the whole machine.
+fn talk_heard<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<BTreeMap<String, f64>>, D::Error> {
+    let serde_json::Value::Object(said) = serde_json::Value::deserialize(said)? else {
+        return Ok(None);
+    };
+    let named = |name: &str| {
+        crate::forage::is_address(name) && !name.bytes().any(|byte| byte.is_ascii_lowercase())
+    };
+    let mut talked: BTreeMap<String, f64> = said
+        .into_iter()
+        .filter(|(name, _)| named(name))
+        .filter_map(|(name, count)| Some((name, count.as_f64()?)))
+        .filter(|(_, count)| count.is_finite() && *count >= 0.0)
+        .collect();
+    // By name, whatever order the word came in.
+    while talked.len() > MOST_TALKED {
+        talked.pop_last();
+    }
+    Ok(Some(talked).filter(|talked| !talked.is_empty()))
+}
+
 impl From<Attended> for Option<bool> {
     fn from(attended: Attended) -> Self {
         match attended {
@@ -476,6 +508,27 @@ pub struct Machine {
         deserialize_with = "maker_heard"
     )]
     pub made_by: Option<String>,
+    /// How much each of its own cells that holds a subject talked
+    /// lately, by the address a session is reached at, in capitals:
+    /// the count its node orders a subject's fits by
+    /// (`crate::node::hub`), so a node that is carried only a part
+    /// of that talk, as a room is, orders the cell as its own machine
+    /// does. None from measuring, which counts no talk, from a node
+    /// too old to say, and where no cell of its holds a subject. Only
+    /// a node says it, and a link tells it on of a cell only where it
+    /// sent the other end that cell's subjects. It is the machine's
+    /// own word, as all it says of itself is: it orders which cell a
+    /// need is offered first and opens nothing. No more than
+    /// [`MOST_TALKED`] cells are kept, the first by address; a count
+    /// that is no number, or under none, and a name that is no cell's
+    /// address in capitals are dropped, and a word that is no map of
+    /// them reads as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "talk_heard"
+    )]
+    pub talked: Option<BTreeMap<String, f64>>,
 }
 
 /// The runs a machine takes for the rooms beside it: what a room's
@@ -1347,6 +1400,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         beside: None,
         // Only a node says it, of the record it reads for itself.
         made_by: None,
+        talked: None,
     }
 }
 
@@ -2683,6 +2737,55 @@ mod tests {
         assert!(
             said(&kept).get("made_by").is_some(),
             "the longest name kept"
+        );
+    }
+
+    // A room counts a cell elsewhere by the part of its talk the room's
+    // own store holds, so a need asked on a room found another hub than
+    // home's (8 December 2026). A machine says how much its own cells
+    // talked, and a record keeps it as it keeps the rest.
+    #[test]
+    fn a_machine_keeps_how_much_its_cells_talked_and_drops_what_is_no_cells_count() {
+        let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
+        let mut heard = said(&measure("kestrel", &Sources::nowhere()));
+        assert_eq!(
+            heard.get("talked"),
+            None,
+            "measuring says none: only a node counts its cells' talk"
+        );
+        heard["talked"] = serde_json::json!({
+            "KELP01": 2.5, "TERN01": 0, "kelp02": 1, "NO CELL": 1, "": 1,
+            "GULL01": -1, "REED01": "much", "A".repeat(33): 1,
+        });
+        let kept: Machine = serde_json::from_value(heard.clone()).expect("a machine");
+        assert_eq!(
+            said(&kept)["talked"],
+            serde_json::json!({"KELP01": 2.5, "TERN01": 0.0}),
+            "a count of a cell named in capitals is kept and said on, and nothing else"
+        );
+        for no_count in [
+            serde_json::json!("much"),
+            serde_json::json!([1]),
+            serde_json::json!(7),
+        ] {
+            heard["talked"] = no_count.clone();
+            let kept: Machine =
+                serde_json::from_value(heard.clone()).expect("it costs the record only the word");
+            assert_eq!(
+                said(&kept).get("talked"),
+                None,
+                "{no_count}: a word that counts no cell says none"
+            );
+        }
+        let many: serde_json::Map<String, serde_json::Value> = (0..300)
+            .map(|nth| (format!("CELL{nth:03}"), serde_json::json!(1)))
+            .collect();
+        heard["talked"] = many.into();
+        let kept: Machine = serde_json::from_value(heard).expect("a machine");
+        assert_eq!(
+            said(&kept)["talked"].as_object().map(serde_json::Map::len),
+            Some(256),
+            "no more cells than a machine may say of"
         );
     }
 

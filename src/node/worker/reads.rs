@@ -81,9 +81,11 @@ const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 /// whole. A tie of what was found is left out ([`found`]). Each is
 /// what this node holds: the cells are the realm's and the hubs those
 /// of the subjects a room is told, which is each session's but one on
-/// a quest kept home, and the ties are those the messages in this
-/// machine's store make, so its own cells' ties are whole and a tie
-/// between two cells elsewhere is seldom here.
+/// a quest kept home, each ordered by how much its cells talked, one
+/// living elsewhere as its machine says (`Shared::talk_said`), and
+/// the ties are those the messages in this machine's store make, so
+/// its own cells' ties are whole and a tie between two cells
+/// elsewhere is seldom here.
 const NEEDS: [&str; 3] = [cell::KIND, tie::KIND, hub::KIND];
 
 /// Whether a read through this socket lists `kind`.
@@ -92,10 +94,10 @@ fn listed(kind: &str) -> bool {
 }
 
 /// Whether `key` is a tie's with a receptor at an end: one of what
-/// was found, which says which source's finds reach which cell, when
-/// and how often. This socket lists no kind of what was fed or wanted,
-/// and a lane reads its own cell's tray alone, so no such tie is
-/// handed on here, and a need walks ties between cells without them.
+/// was found, the node's count of the finds that moved a cell's
+/// record, when and how often. A cell's presence says what it wants
+/// and a lane reads its own cell's tray; that count is handed on to
+/// no hold here, and a need walks ties between cells without it.
 fn found(key: &str) -> bool {
     let receptor = |end: &str| {
         end.get(..RECEPTOR.len())

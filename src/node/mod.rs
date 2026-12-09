@@ -10908,7 +10908,65 @@ impl<S: Store> Shared<S> {
         // A session that arrived stands as its cell, whose name its talk
         // is heard under.
         self.arrivals.named(&mut sessions);
-        hub::records(&hub::holders(sessions, &fold.heard))
+        let Some(said) = self.talk_said(&sessions) else {
+            return hub::records(&hub::holders(sessions, &fold.heard));
+        };
+        let mut heard = fold.heard.clone();
+        heard.extend(said);
+        hub::records(&hub::holders(sessions, &heard))
+    }
+
+    /// How much each of `sessions` living on another machine talked, by
+    /// its address in capitals, as that machine said with its facts
+    /// ([`facts::Machine::talked`]): read by a node that is another's
+    /// worker alone. A room is carried only the talk that goes to its
+    /// own cells, so by its own fold a cell living elsewhere reads as
+    /// never heard and is offered a need first; by its machine's word
+    /// it is ordered as its own node orders it. A node that is nobody's
+    /// worker holds its realm's talk and counts by that alone. None
+    /// where no other machine says any, and no count of a cell its
+    /// machine says none of, which the fold then counts.
+    fn talk_said(&self, sessions: &[Session]) -> Option<Vec<(String, f64)>> {
+        if self.relays == Relays::Stubs {
+            return None;
+        }
+        let said: HashMap<String, BTreeMap<String, f64>> = (self.store.machines().into_iter())
+            .filter(|one| one.name != self.machine)
+            .filter_map(|one| Some((one.name, one.talked?)))
+            .collect();
+        if said.is_empty() {
+            return None;
+        }
+        let counted = sessions
+            .iter()
+            .filter(|session| session.machine != self.machine)
+            .filter_map(|session| {
+                let address = session.address.to_ascii_uppercase();
+                let count = *said.get(&session.machine)?.get(&address)?;
+                Some((address, count))
+            })
+            .collect();
+        Some(counted)
+    }
+
+    /// This machine as [`Self::measure`] says it, with how much each of
+    /// its own cells that holds a subject talked ([`hub::talked`]), by
+    /// the fold its hubs are ordered by. It is said where the machine is
+    /// said to another, over a link this node keeps or to whoever asks
+    /// this node of its machine, and not at each reading of the
+    /// machines, which the fold is no part of.
+    fn measure_said(&self) -> facts::Machine {
+        let mut here = self.measure();
+        let now = jiff::Timestamp::now().as_millisecond();
+        let fold = self.ties_named(&self.who(), now);
+        let mut own = self.lock().state.sessions();
+        own.retain(|session| session.machine == self.machine);
+        let reached: Vec<String> = own.iter().map(|session| session.address.clone()).collect();
+        // A session that arrived stands as its cell, whose name its talk
+        // is heard under; another machine knows it by its own address.
+        self.arrivals.named(&mut own);
+        here.talked = hub::talked(reached.into_iter().zip(own).collect(), &fold.heard);
+        here
     }
 
     /// The realm's networks of ties, as its ties weave them now, each as
@@ -11862,6 +11920,9 @@ impl<S: Store> Shared<S> {
                 } else {
                     facts::HeldFor::AsBooked
                 };
+                // How much its cells talked orders this node's hubs
+                // ([`Self::talk_said`]) and is served to nobody.
+                one.talked = None;
                 self.unless_stop_stands(&mut one);
                 self.demand.mark(&mut one, &doubt);
                 // After its marks, so a `world` taint the file gives never
@@ -12523,7 +12584,7 @@ impl<S: Store> Shared<S> {
         match request {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
             Request::Shown => Ok(Response::Shown(self.shown_beside())),
-            Request::Machine => Ok(Response::Machine(Box::new(self.measure()))),
+            Request::Machine => Ok(Response::Machine(Box::new(self.measure_said()))),
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
             Request::Machines => Ok(Response::Machines(
@@ -12765,7 +12826,7 @@ impl<S: Store> Shared<S> {
             sources: None,
             measure: Some({
                 let node = self.clone();
-                Arc::new(move || node.measure())
+                Arc::new(move || node.measure_said())
             }),
             // What it was handed to lend itself, where it lends by no
             // file: the link lends that to none but a room beside it.
@@ -72676,6 +72737,83 @@ esac
             (shown("s-kelp"), shown("s-tern"), shown("s-wren")),
             (json!("fence"), Value::Null, Value::Null),
             "one here seen fenced shows it; one seen in none and one elsewhere show nothing"
+        );
+    }
+
+    // KP0L6A's hub row, 8 December 2026: a room counts a cell elsewhere
+    // by the messages its own store holds, a part of that cell's talk,
+    // so a need asked on a room found another hub than home's. A node
+    // says, with its machine, how much each cell of its own that
+    // declares a subject talked lately, for a room to order it by.
+    #[tokio::test]
+    async fn a_node_says_with_its_machine_how_much_its_own_cells_holding_a_subject_talked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let hubs = json!({"subjects": ["mycelium:hubs"]});
+        let present = [
+            ("s-kelp", "KELP01", hubs.clone(), true),
+            ("s-tern", "TERN01", json!({}), true),
+            ("s-gull", "GULL01", hubs.clone(), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let reed = json!({"session": "s-reed", "addresses": ["REED01"], "groups": [],
+               "busy": true, "state": "working", "subjects": ["mycelium:hubs"],
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_elsewhere("s-reed", "tern", reed);
+        shared.read_sessions();
+        let Ok(Response::Machine(machine)) = shared.answer(Request::Machine) else {
+            panic!("the node says its machine");
+        };
+        let said = serde_json::to_value(&machine).expect("its facts write");
+        let once = 1.0 + 1.0 / 24.0;
+        assert!(
+            said["talked"]["KELP01"]
+                .as_f64()
+                .is_some_and(|talked| (talked - once).abs() < 1e-9),
+            "KELP01 asked once this hour, and is counted as the hubs count it: {said}"
+        );
+        assert_eq!(
+            said["talked"]["GULL01"],
+            json!(0.0),
+            "one that said nothing is said so, as a room would else count what it heard"
+        );
+        assert_eq!(
+            said["talked"].as_object().map(serde_json::Map::len),
+            Some(2),
+            "and none that declares no subject, nor one of another machine: {said}"
+        );
+    }
+
+    // A node that is nobody's worker holds its realm's talk, so it
+    // counts every cell by that and reads no machine's word of it.
+    #[tokio::test]
+    async fn a_node_that_is_nobodys_worker_orders_its_hubs_by_its_own_count_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let hubs = json!({"subjects": ["mycelium:hubs"]});
+        let present = [
+            ("s-kelp", "KELP01", hubs.clone(), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let reed = json!({"session": "s-reed", "addresses": ["REED01"], "groups": [],
+               "busy": true, "state": "working", "subjects": ["mycelium:hubs"],
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_elsewhere("s-reed", "tern", reed);
+        shared.read_sessions();
+        let ordered = || serde_json::to_string(&shared.hub_records()).expect("the hubs");
+        let by_itself = ordered();
+        assert!(
+            by_itself.contains(r#""fits":["REED01","KELP01"]"#),
+            "REED01, of whom skiff heard nothing, comes first: {by_itself}"
+        );
+        let mut tern = serde_json::to_value(facts::measure("tern", &facts::Sources::nowhere()))
+            .expect("its facts write");
+        tern["talked"] = json!({"REED01": 9.0});
+        let tern: facts::Machine = serde_json::from_value(tern).expect("a machine");
+        store.put_machine(&tern).expect("what tern says is kept");
+        assert_eq!(
+            ordered(),
+            by_itself,
+            "tern says REED01 talked most, and skiff orders it as before"
         );
     }
 

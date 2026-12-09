@@ -4499,6 +4499,7 @@ mod tests {
                 ..Declared::default()
             }),
             made_by: made_by.map(str::to_owned),
+            talked: None,
             ..facts::measure(name, &facts::Sources::nowhere())
         };
         let mut maker = Through::new(
@@ -4557,6 +4558,7 @@ mod tests {
                 ..Declared::default()
             }),
             made_by: made_by.map(str::to_owned),
+            talked: None,
             ..facts::measure(name, &facts::Sources::nowhere())
         };
         // The carry's hands on a machine whose node answers
@@ -7490,6 +7492,7 @@ mod tests {
                 ..Declared::default()
             }),
             made_by: made_by.map(str::to_owned),
+            talked: None,
             ..facts::measure(name, &facts::Sources::nowhere())
         };
         // Lent by a provider's link for agents, as a room is.

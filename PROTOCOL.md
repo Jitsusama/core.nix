@@ -9692,6 +9692,40 @@ alone: a worker that says the maker a node reads as its own is a
 room beside that node (see `"Sprout"`). It is no reason to believe
 anything else of the machine, and nothing of a person's goes by it.
 
+Its `talked` says how much each cell of its own that declares a
+subject talked lately, by the address the cell is reached at, in
+capitals: the cell's messages in the last hour and a 24th of the
+day's, as its node counts them to order a subject's hubs (the `hub`
+kind), nought for one that said nothing. Only a node says it, of the
+sessions living on its own machine, at most 256 of them, the first
+by address: in its answer to `"Machine"`, and so to each of its
+links' ends that takes facts, each time the end says the machine. An
+end is said a cell's count only once this end has sent it a subject
+that cell declares, so a worker hears none of a session on a quest
+kept home, and none before the session's presence has crossed. A node
+that is another's worker, as a room's is, orders a cell living on
+another machine by that machine's count where it says one, since of
+such a cell a room holds only the talk carried to it; a node that is
+nobody's worker reads no machine's `talked`. A node keeps another
+machine's for that ordering alone and serves it to nobody: no list
+of machines it answers holds one, at its own socket or a worker's.
+It is the machine's own
+word of its own cells, as all it says of itself is, and moves nothing
+but where a need is sent first: a machine that says a false count
+puts its own cells first or last among a subject's fits on a room,
+which it could as well do by what those cells declare or by keeping
+them silent. A count that is no number at or above nought, a name
+that is no address in capitals, and each past 256 are left out, and
+a word that is no such list reads as none, so a newer node's word
+costs a record only this. It is absent from a machine only measured,
+from one whose cells declare no subject, and from a node too old to
+say, and a link's end older than the word says and keeps a machine
+without it: between two machines it stands only where the node that
+counts, the end that says it, the end that keeps it and the node
+that reads it each run a build that has it, and where one doesn't the
+reading node counts what it heard itself, as before. It is as old as
+the machine's last word, a minute while its link stands.
+
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a
 Mac's node does, since pi lifts its own fence on a Mac. It is absent
@@ -16191,9 +16225,10 @@ a tie between two cells elsewhere is seldom there. A tie of what was
 found, one with a receptor at an end under `receptor:`, is left out,
 listed, got or watched: it is the node's count of the finds that
 moved a cell's record, when and how often, and a need walks ties
-between cells without it. What is kept back is that count alone, and
-the cut hides nothing more. A cell's presence says the units it
-wants, each naming its source, in its `wanting` list, where what it
+between cells without it. What is kept back is that count and, as
+the end of this paragraph says, a tie of talk a sender named as a
+receptor's; the cut hides nothing more. A cell's presence says the
+units it wants, each naming its source, in its `wanting` list, where what it
 has asked its person to release stands too; a session's record is
 handed here with what the node holds of its presence, and a room's
 node holds that list for each session it runs and for each a link
@@ -16207,15 +16242,26 @@ them, so a tie of talk with an end that opens `receptor:`, in any
 case, is left out with those of what was found.
 
 So a need a session routes there walks ties whole for its first hop
-and short past it, and finds a hub for a subject, though not always
-the one home names: a node picks a subject's hubs, and orders each
-one's fits, by the talk it holds of a cell, which is what it heard
-itself or, of a cell carried there and not heard there since, what
-that cell brought ([Carrying a Quest](#carrying-a-quest)). A cell
-whose talk a room isn't carried counts there as never heard, which
-puts it first. Each
-room may so name another hub for a subject, and names first the
-cells it hears least of rather than those that talk least. A node
+and short past it, and finds a hub for a subject. A node picks a
+subject's hubs, and orders each one's fits, by how much each cell
+talked. Of a cell living on the room that is what the room heard
+itself or, of one carried there and neither heard nor talked to
+there since, what that cell brought
+([Carrying a Quest](#carrying-a-quest)). Of a cell living on another
+machine it is what that machine says with its facts, its `talked`
+(see `"Machine"`), where it says the cell's count: the count that
+machine's own node orders the cell by. Where it says none, as a
+machine on a build from before the word does and as any does of a
+cell whose subjects it didn't send the room, the room counts what it
+heard itself, and a cell whose talk a room isn't carried counts so
+as never heard, which puts it first. So a room names the hub home
+would where each machine whose cells declare the subject says its
+count, but for four things: a count is as old as that machine's
+last word, a minute while the link stands; a machine says its facts
+only over a link of its own, so a cell on a machine the room has no
+link with is counted by what the room heard; home counts a room's
+own cells by the messages home holds; and a session on a quest kept
+home holds its subject at home and is no holder on a room. A node
 from before this refuses the three kinds as unknown there. The log
 says which hold read which of the five kinds beyond those `mycelium
 cells` lists, `the worker's session in HOLD reads its node's KIND
@@ -17759,8 +17805,10 @@ subjects are its own word, checked by nobody, so a cell heard least,
 new or silent, is among the first made a hub or named a fit of each
 subject it says: a router following hubs should trust a hub with no
 more of a need than it would trust any cell. Each node names hubs from
-the messages and sessions it holds, so two nodes may name different
-hubs for a while, and nodes of two versions may keep different
+the messages and sessions it holds, and a node that is another's
+worker from what each other machine says its own cells talked
+(`talked`, see `"Machine"`) where it says, so two nodes may name
+different hubs for a while, and nodes of two versions may keep different
 subjects for one cell and name different hubs for one subject. The
 kind is told as the sessions change, so a busy hour of talk moves the
 hubs with the next change, not a message at a time. Ten thousand cells
@@ -19371,9 +19419,10 @@ unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
 `heard` being when the unit first stood in the cover. A record names
 no cell, and goes once no taken sense is of its unit. The kind is
 the node's own socket's alone: the worker socket doesn't list it, so no
-agent in a fence reads what the machine's cells want, and a room's lane
-reads only the units, where its node was started to say them (The
-Worker Socket).
+agent in a fence reads the cover there, and a room's lane reads only
+the units, where its node was started to say them (The Worker
+Socket). A session's record handed to a fenced hold on a room says
+the units its cell wants all the same, in its `wanting` list.
 Each sense taken, lowered or refused is said once in the node's log
 with its cell's address and its id. The address is the cell's own
 word, so it is said escaped and cut to 16 bytes.
