@@ -29,6 +29,15 @@ impl Reached {
         json!({ "machine": self.machine, "realm": self.realm, "asked": self.asked })
     }
 
+    /// Its machine's name, with its realm in brackets where it has
+    /// one, so the same machine in two realms reads as two.
+    pub fn named(&self) -> String {
+        match &self.realm {
+            Some(realm) => format!("{} (in {realm})", self.machine),
+            None => self.machine.clone(),
+        }
+    }
+
     /// From what a stop paused kept, as [`Reached::kept`] writes it; one
     /// kept before it was asked reads as not asked.
     pub fn from_kept(kept: &Value) -> Option<Reached> {
@@ -37,6 +46,22 @@ impl Reached {
             realm: kept["realm"].as_str().map(str::to_owned),
             asked: kept["asked"].as_bool().unwrap_or(false),
         })
+    }
+
+    /// Each of `reached` once for each realm it was reached in, asked
+    /// where any naming of it was: a machine a plan or a kept stop
+    /// names twice is one machine, which one stop is asked of once and
+    /// whose resume is owed once.
+    pub fn once(reached: impl IntoIterator<Item = Reached>) -> Vec<Reached> {
+        let mut each: Vec<Reached> = Vec::new();
+        for one in reached {
+            let same = |kept: &&mut Reached| kept.machine == one.machine && kept.realm == one.realm;
+            match each.iter_mut().find(same) {
+                Some(kept) => kept.asked |= one.asked,
+                None => each.push(one),
+            }
+        }
+        each
     }
 }
 
@@ -488,15 +513,11 @@ pub fn others(
     runs: &mut dyn Runs,
     failed: &mut Vec<String>,
 ) -> Vec<Reached> {
-    let mut machines: Vec<Reached> = plan
-        .machines
-        .iter()
-        .map(|machine| Reached {
-            machine: machine.clone(),
-            realm: realms(plan).into_iter().next().flatten(),
-            asked: false,
-        })
-        .collect();
+    let mut machines = Reached::once(plan.machines.iter().map(|machine| Reached {
+        machine: machine.clone(),
+        realm: realms(plan).into_iter().next().flatten(),
+        asked: false,
+    }));
     let (sessions, unlisted) = listed(plan, runs);
     for why in unlisted {
         failed.push(format!(

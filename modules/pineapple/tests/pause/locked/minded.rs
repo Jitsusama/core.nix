@@ -364,3 +364,59 @@ fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
     drop(shut);
     let _ = fs::remove_dir_all(&state);
 }
+
+#[test]
+fn an_undo_whose_mark_a_folder_in_its_way_leaves_unwritten_says_that_one_step_whoever_runs_it() {
+    let state = scratch("locked-mark-in-the-way");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 5);
+    // A folder where the record's new copy is put refuses the write
+    // whoever asks, root too, whom no shut folder refuses (ahead.rs).
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    here.asked.clear();
+    let took = pause::settle(&plan(), &state, "here", 7, &mut here).expect("settles");
+    let line = pause::typed::line(&pause::typed::Typed {
+        resumed: &[],
+        undone: &took,
+        left: &[],
+        unplanned: None,
+        refused: &[],
+        stands: None,
+        beside: &pause::typed::Beside::default(),
+        unkept: None,
+    });
+    let paused = state.join("paused/stop-all-1.json");
+    assert!(
+        super::unwritten(&took) == 1
+            && took[0].machine == "here"
+            && took[0].failed.len() == 1
+            && took[1..].iter().all(|one| one.failed.is_empty())
+            && asked_with(&here, "--user thaw").len() == 1
+            && asked_with(&here, "machine=mac").len() == 1
+            && line.ends_with("; agents carry on within a minute\n")
+            && json(&paused)["undone"].is_null(),
+        "a resume typed thaws what the stop froze and asks the Mac, the mark it \
+         couldn't write the one step not taken, this machine's, which holds nothing, \
+         so its line says agents carry on: {took:?} {line:?} {:?}",
+        here.asked
+    );
+    fs::remove_dir(&way).expect("the way cleared");
+    here.asked.clear();
+    let looked = super::looked(&state, 7 + 60_000, &mut here).expect("tends");
+    assert!(
+        looked.took.len() == 1
+            && looked.took[0].1.iter().all(|one| one.failed.is_empty())
+            && asked_with(&here, "--user thaw").len() == 1
+            && asked_with(&here, "machine=mac").len() == 1
+            && json(&paused)["undone"] == 7 + 60_000,
+        "and a look, which here keeps nothing from one look to the next, takes the \
+         whole undo again once the record can be written, as the record still says \
+         all of it is owed: it thaws and asks the Mac anew, each of which changes \
+         nothing done already, and marks the pause undone: {looked:?} {} {:?}",
+        json(&paused),
+        here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
