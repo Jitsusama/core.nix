@@ -360,6 +360,58 @@ pub(crate) mod tests {
         );
     }
 
+    fn origin_listed(origin: &str) -> serde_json::Value {
+        let disk = Held::default().fetching("/home/kestrel/src/skiff", origin);
+        let places = on(Path::new(HOME), &disk);
+        serde_json::to_value(&places[0]).expect("it writes")["origin"].clone()
+    }
+
+    // A place said no repository its checkout fetches from, so a surface
+    // given a repository could find its checkout only by guessing from
+    // a folder's last step.
+    #[test]
+    fn a_checkout_says_the_host_owner_and_name_it_fetches_from() {
+        for (origin, said) in [
+            ("https://example.org/owner/skiff.git", "example.org/owner/skiff"),
+            ("git@Example.org:Owner/Skiff.git", "example.org/owner/skiff"),
+            (
+                "ssh://git@example.org:22/group/owner/skiff/",
+                "example.org/group/owner/skiff",
+            ),
+        ] {
+            assert_eq!(origin_listed(origin), serde_json::json!(said), "{origin}");
+        }
+        let long = format!("https://example.org/owner/{}", "s".repeat(600));
+        for origin in [
+            "https://example.org/owner/skiff?token=hunter2",
+            "https://example.org:22x/owner/skiff",
+            "/srv/repos/skiff",
+            "https://example.org/owner/sk iff",
+            long.as_str(),
+        ] {
+            assert_eq!(origin_listed(origin), serde_json::Value::Null, "{origin}");
+        }
+    }
+
+    // A remote's URL may hold a name and a token before its host, and a
+    // listing is read by surfaces and written to logs, so a place never
+    // says an origin's own words.
+    #[test]
+    fn a_checkout_says_neither_the_name_nor_the_secret_its_origin_holds() {
+        let said = origin_listed("https://kestrel:hunter2@example.org/owner/skiff.git");
+        assert_eq!(said, serde_json::json!("example.org/owner/skiff"));
+        let written = serde_json::to_string(&on(
+            Path::new(HOME),
+            &Held::default().fetching(
+                "/home/kestrel/src/skiff",
+                "https://kestrel:hunter2@example.org/owner/skiff.git",
+            ),
+        ))
+        .expect("it writes");
+        assert!(!written.contains("hunter2"), "{written}");
+        assert!(!written.contains("kestrel:"), "{written}");
+    }
+
     #[test]
     fn a_name_finds_a_zone_by_its_path_or_its_last_step() {
         let places = on(Path::new(HOME), &home());

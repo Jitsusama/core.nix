@@ -1832,6 +1832,117 @@ pub(crate) mod tests {
         }
     }
 
+    // A link's repository was looked for among the places by the
+    // first checkout fetching from it, so with two such checkouts the
+    // node picked one by its folder's name, unsaid.
+    #[test]
+    fn a_link_fetched_by_several_checkouts_is_refused_naming_each() {
+        let pull = link("https://example.org/owner/skiff/pull/7");
+        let disk = Held::default()
+            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching("/home/kestrel/src/two", "git@example.org:owner/skiff")
+            .fetching("/home/kestrel/src/tern", "https://example.org/owner/tern");
+        let refused = folder(asked(None, Path::new("/home/kestrel")), &pull, &disk)
+            .expect_err("two checkouts fetch from it");
+        assert_eq!(refused.code, Code::SeveralPlaces);
+        for each in ["~/src/one", "~/src/two"] {
+            assert!(refused.why.contains(each), "{each}: {}", refused.why);
+        }
+        assert!(!refused.why.contains("tern"), "{}", refused.why);
+        let one = Held::default()
+            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching("/home/kestrel/src/tern", "https://example.org/owner/tern");
+        assert_eq!(
+            folder(asked(None, Path::new("/home/kestrel")), &pull, &one),
+            Ok(PathBuf::from("/home/kestrel/src/one")),
+            "one alone begins there"
+        );
+    }
+
+    fn in_repository(said: &str, disk: &Held) -> Result<PathBuf, Refusal> {
+        folder(
+            asked(Some(Path::new(said)), Path::new("/home/kestrel")),
+            &words("x"),
+            disk,
+        )
+    }
+
+    // A start could name its repository only by a link, so one given
+    // a tree's own spelling of it, `<host>:<owner>/<repo>`, as a
+    // hosted seat's record says it, was refused as no folder here.
+    #[test]
+    fn a_repository_in_a_trees_spelling_begins_in_the_checkout_fetching_it() {
+        let disk = Held::default()
+            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching("/home/kestrel/src/tern", "https://example.org/owner/tern");
+        assert_eq!(
+            in_repository("example.org:owner/skiff", &disk),
+            Ok(PathBuf::from("/home/kestrel/src/one"))
+        );
+        assert_eq!(
+            in_repository("Example.org:Owner/Skiff", &disk),
+            Ok(PathBuf::from("/home/kestrel/src/one")),
+            "letter case aside"
+        );
+        let forge = Held::default()
+            .fetching("/home/kestrel/src/one", "git@github.com:owner/skiff.git");
+        assert_eq!(
+            in_repository("github:owner/skiff", &forge),
+            Ok(PathBuf::from("/home/kestrel/src/one")),
+            "the word github is its host, as the harness spells its keys"
+        );
+        let full = Held::of(&["/home/kestrel/src/example.org/owner/skiff"], &[])
+            .fetching("/home/kestrel/src/two", "https://example.org/owner/skiff");
+        assert_eq!(
+            in_repository("example.org:owner/skiff", &full),
+            Ok(PathBuf::from("/home/kestrel/src/example.org/owner/skiff")),
+            "the one under its host and owner is found by its path first"
+        );
+    }
+
+    #[test]
+    fn a_repository_in_a_trees_spelling_matches_its_owner_and_name_exactly() {
+        let nested = Held::default().fetching(
+            "/home/kestrel/src/one",
+            "https://example.org/group/owner/skiff.git",
+        );
+        let refused = in_repository("example.org:owner/skiff", &nested)
+            .expect_err("a group's repository isn't the owner's");
+        assert_eq!(refused.code, Code::NoSuchPlace);
+        assert!(
+            refused.why.contains("example.org/owner/skiff"),
+            "{}",
+            refused.why
+        );
+        let several = Held::default()
+            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching("/home/kestrel/src/two", "git@example.org:owner/skiff");
+        let refused = in_repository("example.org:owner/skiff", &several)
+            .expect_err("two checkouts fetch from it");
+        assert_eq!(refused.code, Code::SeveralPlaces);
+        for each in ["~/src/one", "~/src/two"] {
+            assert!(refused.why.contains(each), "{each}: {}", refused.why);
+        }
+    }
+
+    #[test]
+    fn a_trees_spelling_with_a_forge_word_it_doesnt_know_is_refused_naming_it() {
+        let disk = Held::default()
+            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git");
+        for said in ["forge:owner/skiff", "local:owner/skiff"] {
+            let refused = in_repository(said, &disk).expect_err(said);
+            assert_eq!(refused.code, Code::NoSuchPlace, "{said}");
+            let word = said.split(':').next().unwrap_or_default();
+            assert!(refused.why.contains(word), "{said}: {}", refused.why);
+        }
+        let folder_by_that_name = Held::of(&["/home/kestrel/forge:owner/skiff"], &[]);
+        assert_eq!(
+            in_repository("forge:owner/skiff", &folder_by_that_name),
+            Ok(PathBuf::from("/home/kestrel/forge:owner/skiff")),
+            "a folder by that name here is the folder"
+        );
+    }
+
     #[test]
     fn a_link_whose_parts_walk_out_of_src_has_no_checkout() {
         let disk = Held::of(&["/home/kestrel/src/example.org/owner/.."], &[]);
