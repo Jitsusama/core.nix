@@ -151,9 +151,10 @@ fn stopped(row: &Value, words: &Value, now: u64) -> Value {
 /// it is left as it stands and marked as pressed, when and by whom,
 /// so a resume of his said before the press doesn't end what he
 /// pressed after it (`all_before` in src/resume.rs). The mark is
-/// synced before it takes the record's place, as a widening is, and
-/// one that can't be written is said in the journal and fails no
-/// press: the stop stands as it did. The mark is this machine's
+/// synced before it takes the record's place, as a widening is, so
+/// such a press waits on the disk with the folder held, where before
+/// the mark it wrote nothing. One that can't be written is said in
+/// the journal and fails no press: the stop stands as it did. The mark is this machine's
 /// alone: the carrier leaves it off what it gives and compares
 /// (src/pause/carry.rs), so a press gives no machine its stop again.
 /// A record that holds nothing isn't left: a stop resumed since,

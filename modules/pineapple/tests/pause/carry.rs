@@ -69,6 +69,23 @@ pub(super) fn runs_on_mac(here: &Machine) -> usize {
     asked_with(here, "mycelium run --need machine=mac -- sh -c").len()
 }
 
+/// Has the saying kept under `state` weighed again and waved through
+/// as a joke, whose alert offers a Stop, and answers Joel's press of
+/// it at `now`.
+fn pressed_as_a_joke(state: &Path, now: u64) -> Result<Value, pineapple::acts::Refused> {
+    let waved = json!({"key": "slack:C1:1.000000", "thread": "slack:C1:0.500000",
+        "verdict": "waved:joke", "heard_at": 12, "by_joel": false, "shadow": false,
+        "text": "pineapple override jk", "author": "U0SOMEONE1", "link": "",
+        "reaches": [], "would_reach": ["pr:owner/name#12"], "would_fall_back": false});
+    pineapple::record::append(&state.join("decisions.jsonl"), &waved).expect("its alert");
+    pineapple::acts::press(
+        state,
+        &json!({"ask": "stop", "key": "pineapple:joke:slack:C1:0.500000"}),
+        now,
+        &pineapple::vocabulary::Words::default(),
+    )
+}
+
 fn on_mac(script: &str) -> String {
     format!("mycelium run --need machine=mac -- sh -c {script}")
 }
@@ -343,19 +360,7 @@ fn a_stop_joel_presses_over_one_resumed_goes_as_a_stop_to_the_machine_given_its_
     carry(&mut carrier, &state, 0, &mut here);
     pineapple::resume::resume(&state.join("stops"), "all", 5, "joel").expect("resumed");
     let resumed = carry(&mut carrier, &state, 10, &mut here);
-    // The saying weighed again since, and waved through as a joke:
-    // its alert offers a Stop, which Joel presses.
-    let waved = json!({"key": "slack:C1:1.000000", "thread": "slack:C1:0.500000",
-        "verdict": "waved:joke", "heard_at": 12, "by_joel": false, "shadow": false,
-        "text": "pineapple override jk", "author": "U0SOMEONE1", "link": "",
-        "reaches": [], "would_reach": ["pr:owner/name#12"], "would_fall_back": false});
-    pineapple::record::append(&state.join("decisions.jsonl"), &waved).expect("its alert");
-    let pressed = pineapple::acts::press(
-        &state,
-        &json!({"ask": "stop", "key": "pineapple:joke:slack:C1:0.500000"}),
-        20,
-        &pineapple::vocabulary::Words::default(),
-    );
+    let pressed = pressed_as_a_joke(&state, 20);
 
     let gives = carry(&mut carrier, &state, 30, &mut here);
 
@@ -410,21 +415,26 @@ fn a_changed_stop_goes_to_each_machine_holding_it_though_none_is_listed() {
 #[test]
 fn a_stop_joel_presses_where_it_stands_is_given_again_to_no_machine_for_its_mark() {
     let state = scratch("carry-marked");
-    let mut record = heard("slack:C1:1.000000");
-    keep(&state, "slack-C1-1.000000", &record);
+    let unmarked = heard("slack:C1:1.000000");
+    keep(&state, "slack-C1-1.000000", &unmarked);
     let mut here = machine();
     let mut carrier = Carrier::default();
     carry(&mut carrier, &state, 0, &mut here);
-    let unmarked = record.clone();
-    record["pressed"] = json!({"at": 3000, "by": "joel"});
-    keep(&state, "slack-C1-1.000000", &record);
+    let answer = pressed_as_a_joke(&state, 3000);
+    let mut record = json(&state.join("stops/slack-C1-1.000000.json"));
+    let mut marked = unmarked.clone();
+    marked["pressed"] = json!({"at": 3000, "by": "joel"});
 
     let pressed = carry(&mut carrier, &state, 1, &mut here);
 
     assert!(
-        pressed.is_empty() && runs_on_mac(&here) == 1,
-        "a stop marked as pressed where it stood is as the Mac holds it, the mark \
-         being this machine's alone, so nothing is given again: {pressed:?} {:?}",
+        answer == Ok(json!({"stopped": "slack:C1:1.000000"}))
+            && record == marked
+            && pressed.is_empty()
+            && runs_on_mac(&here) == 1,
+        "a stop Joel presses where it stands is marked so and no more, and is as \
+         the Mac holds it, the mark being this machine's alone, so nothing is \
+         given again: {answer:?} {record} {pressed:?} {:?}",
         here.asked
     );
     record["reaches"] = json!(["everything"]);

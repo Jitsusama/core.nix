@@ -307,7 +307,7 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// Why the record couldn't be written, or why what is already there
 /// couldn't be read, which is then left: it may be the stop, whole.
 pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
-    kept(folder, name, record, Unsynced::Stands, |_| true)
+    kept(folder, name, record, Unsynced::Stands)
 }
 
 /// As [`keep`], with nothing synced, so it answers as soon as the
@@ -319,7 +319,7 @@ pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> 
 ///
 /// As [`keep`] fails.
 pub(crate) fn keep_unsynced(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
-    kept(folder, name, record, Unsynced::Waits, |_| true)
+    kept(folder, name, record, Unsynced::Waits)
 }
 
 /// Syncs the record [`keep_unsynced`] kept under `name`, and then its
@@ -331,17 +331,11 @@ pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
 }
 
 /// Keeps `record` under `name` as [`keep`] does, synced or not as
-/// `unsynced` has it, and over a record there unless that `stays`.
-pub(crate) fn kept(
-    folder: &Path,
-    name: &str,
-    record: &Value,
-    unsynced: Unsynced,
-    stays: impl FnOnce(&Value) -> bool,
-) -> std::io::Result<bool> {
+/// `unsynced` has it.
+fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    crate::placed::unless(&path, record, unsynced, stays)
+    crate::placed::unless(&path, record, unsynced)
 }
 
 /// The record kept under `name` as it stands in place; none where

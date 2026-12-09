@@ -200,20 +200,14 @@ fn folder_of(path: &Path) -> &Path {
 }
 
 /// Puts `record` in place at `path` as [`place`] does, unless a
-/// record reads there and `stays`. What is there is read once, so
-/// what was judged is what is left or written over. Answers whether
-/// the record was placed.
+/// record reads there, which is left. Answers whether the record was
+/// placed.
 ///
 /// # Errors
 ///
 /// As [`there`] and [`place`] fail.
-pub(crate) fn unless(
-    path: &Path,
-    record: &Value,
-    unsynced: Unsynced,
-    stays: impl FnOnce(&Value) -> bool,
-) -> io::Result<bool> {
-    if there(path)?.is_some_and(|there| stays(&there)) {
+pub(crate) fn unless(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<bool> {
+    if there(path)?.is_some() {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)

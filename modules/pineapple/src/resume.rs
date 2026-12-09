@@ -434,11 +434,17 @@ pub fn as_joel(
 /// Whether a resume of Joel's said at `said`, in microseconds on its
 /// platform's clock, came after `record`'s stop was said, and after
 /// each time Joel pressed or widened it, so that it may end it. A stop
-/// said is said when its record writes its platform's timestamp, else
-/// when it was heard. That timestamp is weighed as it is written: it is
+/// said is said at the time its record keeps of its saying, its
+/// platform's timestamp, else when it was heard. That time is weighed
+/// as it is written: it is
 /// on the resume's clock where both were said on one platform, and on
 /// another's, with nothing allowed between the two, where a resume said
-/// on one is weighed against a stop said on the other. When such a stop
+/// on one is weighed against a stop said on the other. Nor is it always
+/// a platform's: for a Slack message no second ask agreed with, whose
+/// stamp isn't earlier than this machine's now, the reader writes this
+/// machine's clock there, to the second (`weigh` in
+/// src/bin/pineapple-slack/round.rs), and that is weighed as written
+/// too. When such a stop
 /// was heard isn't weighed beside it: one said before the resume and
 /// heard after it is ended. A stop Joel
 /// pressed (src/acts.rs) is his from the press, which its record
