@@ -503,9 +503,10 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
                  in `MYCELIUM_WORKER_SOCKET`, as a room's session is, since a fence \
                  passes it no hold, reads it as the id of the record `mycelium holds` \
                  prints first; where that command says `the hold this runs in wasn't \
-                 read of its node`, the record it prints first is another hold's, and \
-                 that reader can't tell its own. One left neither runs in no hold it \
-                 was told of and is any other reader."
+                 read of its node`, which it says on its error output and still ends \
+                 well, any record it prints is another hold's, and that reader can't \
+                 tell its own. One left neither was told of no hold and can't tell \
+                 its own either."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -784,8 +785,8 @@ async fn a_notice_names_the_orchestrator_the_book_names_and_what_the_book_rests_
         );
         assert!(
             text.contains(
-                "as its starter or owner, by the address the session that asked for its \
-                 start went by or named."
+                "as its starter or owner, on the word of whoever asked for its start, a \
+                 session or the person, or on what a carry of its session kept."
             ),
             "and what the book rests on is said ({cut}): {text}"
         );

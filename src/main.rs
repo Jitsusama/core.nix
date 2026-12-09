@@ -4096,6 +4096,11 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             };
             return held_roomed(worker, &realm, only).map(|()| ExitCode::SUCCESS);
         }
+        if let (Tree::Holds | Tree::Held(_), Some(why)) =
+            (&asked, own_hold_unasked(named.is_some(), held))
+        {
+            tell!("mycelium: the hold this runs in wasn't read of its node: {why}");
+        }
         let through = match asked {
             Tree::Machines(_) | Tree::Machine(..) => reads,
             _ => &socket,
@@ -9880,6 +9885,32 @@ fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()>
             _ => not_held(&dir, id),
         }),
     }
+}
+
+/// Why a read of what is held that asked no worker socket read
+/// nothing of the hold this process runs in, for a process named a
+/// worker socket and told no hold of its own ([`hold::HELD_SAID`]):
+/// a notice sends such a reader to the first record printed for its
+/// hold, which is then another's, so it is told in the words
+/// [`held_roomed`] says where its node answers none. A socket was
+/// named to ask where `socket_named`; the process is held in the
+/// realm asked where `held`, and then a socket stands where that
+/// realm's node serves. None for any other process.
+fn own_hold_unasked(socket_named: bool, held: bool) -> Option<&'static str> {
+    let told = std::env::var_os(hold::HELD_SAID).is_some_and(|held| !held.is_empty());
+    if told || std::env::var_os(hold::start::WORKER_SOCKET_SAID).is_none() {
+        return None;
+    }
+    Some(if socket_named {
+        "a socket was named with --socket, so the worker socket named to this process \
+         wasn't asked"
+    } else if held {
+        "a socket stands where this realm's node serves, so the worker socket named to \
+         this process wasn't asked"
+    } else {
+        "MYCELIUM_REALM doesn't name the realm asked, so the worker socket named to this \
+         process wasn't asked"
+    })
 }
 
 /// The record of the hold this process runs in, as the node at the
