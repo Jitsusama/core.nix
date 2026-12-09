@@ -65767,4 +65767,27 @@ mod tests {
             "as its node was asked it: {crossed}"
         );
     }
+
+    #[test]
+    fn pin_that_an_end_ends_its_link_at_a_take_of_a_kind_it_knows_not() {
+        let line = json!({"Take": {
+            "ask": 1, "kind": "lamp", "path": "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-lamp",
+        }})
+        .to_string();
+        assert_eq!(
+            unread(&line),
+            None,
+            "a take is a frame of a kind it knows, so one it can't read isn't skipped: \
+             it ends the link"
+        );
+        let asked = json!({"Take": {
+            "machine": "tern", "kind": "lamp",
+            "path": "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-lamp",
+        }});
+        assert!(
+            serde_json::from_value::<crate::wire::Request>(asked)
+                .is_err_and(|why| why.to_string().contains("unknown variant `lamp`")),
+            "and asked at its socket, a node refuses a take of a kind it knows not as no request"
+        );
+    }
 }
