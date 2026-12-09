@@ -346,6 +346,7 @@ in
       cp ${../launcher/Member.js} Member.js
       cp ${../launcher/Parts.js} Parts.js
       cp ${../launcher/Fading.js} Fading.js
+      cp ${../launcher/Joined.js} Joined.js
       cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
