@@ -15975,10 +15975,12 @@ takes keeps its hold's starter or owner from being told. Where it
 answered to such a cell by its connection it may be told of
 itself: the log says which cells those are, and the finding says
 of each that the session's connection answered to it by the
-session's own word, that a reader there that was that session, or
-is its cell started again, reads of its own earlier connection and
-not of another cell, and that any other reader there reads of a
-session that answered to its address. The cells are those the
+session's own word, that a reader there whose own hold is the one
+the finding names, on that machine, reads of its own earlier
+connection and not of another cell, and that any other reader
+there reads of a session that answered to its address: the hold is
+the node's own reading, which no session shapes, and a reader that
+does not know its own hold reads as the other. The cells are those the
 presence its connection said last lists and the first address it
 took. A finding starts no turn there. What the store refuses of a
 finding for a cell is told that cell again once its hold's pace is
@@ -16003,12 +16005,12 @@ answers to, a further name of its own among them, is told by the
 book, the finding naming that orchestrator and saying so, and the
 log where the book names nobody. A reading of the presences that
 came up short says nothing of who answers to a name, and the
-orchestrator it named and the book's cells are both
-told, the finding naming the orchestrator and saying so, or that
-the orchestrator alone is told where the book names no other cell
-to tell,
-and the log saying at each such telling that the reading was
-short. The finding names
+orchestrator it named is told unchecked beside the book's cells,
+or alone where the book names no other cell to tell, the finding
+naming the orchestrator and saying that this node did not check a
+session answers to it, and who is told, and the log saying at each
+such telling that the reading was short and the orchestrator
+unchecked. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and
