@@ -421,3 +421,12 @@ cells say, each line that holds it a row under its cell, and no
 other quest's cell is among them. From the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## list-yank-1
+
+Core's branch `jitsusama/portal-list-yank` at f0b14cd4a821: a
+finder list's rows are copied as lines of a buffer are, `y y`
+for the chosen row and `V` then `y` for a run of them, each as
+it reads. From the kept check as it stands at that commit, run
+once. Its own README has the table, the keys and what the run
+doesn't show.
