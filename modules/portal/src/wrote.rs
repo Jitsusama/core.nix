@@ -109,7 +109,7 @@ fn written(line: &str) -> Option<(String, Who, String)> {
         }
         _ => return None,
     };
-    let his = who == Who::Model || !text.trim_start().starts_with(AUTOMATED);
+    let his = who == Who::Model || !text.starts_with(AUTOMATED);
     let id = entry["id"].as_str().filter(|_| his)?;
     Some((id.to_owned(), who, text))
 }
@@ -484,9 +484,6 @@ pub fn beside(
     quest: impl Fn(&Cell) -> String,
 ) -> Vec<Under> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
-    if words.is_empty() {
-        return kept;
-    }
     let mut kept: HashMap<String, Vec<Line>> = kept
         .into_iter()
         .map(|(cell, lines)| (cell.address, lines))
@@ -695,6 +692,13 @@ mod tests {
             json!({"type": "compaction", "id": "e7", "summary": "sk-SUMMED \"role\":\"user\""}),
             json!({"type": "message", "message": {"role": "user", "content": "sk-UNNAMED"}}),
             json!({"type": "message", "id": "e8", "message": {"role": "user", "content": 7}}),
+            // Only an entry pi calls a message is one, whatever else
+            // one may come to hold.
+            json!({"type": "custom", "id": "e9",
+                "message": {"role": "user", "content": "sk-OTHER"}}),
+            // The model may open with the words a run's own start
+            // opens with: only what was typed is told from them.
+            replied("e10", "[Automated message] is how a run opens."),
         ];
         folder.log("--src--/2026-12-09T10-00-00-000Z_s1.jsonl", None, &entries);
         let read = of(&folder.read(&["s1"]), "s1");
@@ -703,6 +707,7 @@ mod tests {
             "you typed: And look at this",
             "wrote: I ran it.",
             "wrote: It printed nothing.",
+            "wrote: [Automated message] is how a run opens.",
         ];
         assert_eq!(read, held, "what a log holds of their words");
     }
@@ -760,6 +765,13 @@ mod tests {
         sessions.sort_unstable();
         assert_eq!(sessions, ["s1", "s2"], "the sessions with a log here");
         assert_eq!(of(&read, "s2"), ["you typed: Two"]);
+        // A link is no log where the folder is listed, so one named
+        // for a session stands in for no log of it that is real.
+        let mut listed = HashMap::new();
+        logs(&folder.0, true, &mut listed);
+        let mut listed: Vec<&str> = listed.keys().map(String::as_str).collect();
+        listed.sort_unstable();
+        assert_eq!(listed, ["s1", "s2"], "the logs listed");
         let nowhere = told(&mut Logs::of(None), &["s1"]);
         assert_eq!(nowhere, (1, Written::new()), "no folder is no log");
     }
@@ -789,13 +801,16 @@ mod tests {
                 let to = read(path, 0, |_| lines += 1);
                 (to.is_ok(), lines)
             };
-            let _ = say.send([read(&log), read(&linked), read(&pipe)]);
+            let device = Path::new("/dev/null");
+            let _ = say.send([read(&log), read(&linked), read(&pipe), read(device)]);
         });
         let read = said.recv_timeout(Duration::from_secs(10));
         let read = read.expect("a pipe nobody writes was waited on");
         assert_eq!(read[0], (true, 2), "a plain log is read, both its lines");
         assert_eq!(read[1], (false, 0), "a link to a log was followed");
         assert_eq!(read[2], (false, 0), "a pipe was read as a log");
+        // A device can be opened and sought in as a plain file can.
+        assert_eq!(read[3], (false, 0), "a device was read as a log");
     }
 
     #[test]
@@ -906,7 +921,7 @@ mod tests {
         );
         let third = [typed("e3", "Third"), replied("e4", "Fourth\nand last")];
         // It is named by a path that is nowhere: its name is read.
-        let before = "/gone/elsewhere/2026-12-09T11-00-00-000Z_p2.jsonl";
+        let before = "/gone/else_where/2026-12-09T11-00-00-000Z_p2.jsonl";
         let log = folder.log(
             "--src--/2026-12-09T12-00-00-000Z_s1.jsonl",
             Some(before),
@@ -930,6 +945,22 @@ mod tests {
         let missing = "/gone/2026-12-09T09-00-00-000Z_none.jsonl";
         folder.log("2026-12-09T12-00-00-000Z_s2.jsonl", Some(missing), &alone);
         assert_eq!(of(&folder.read(&["s2"]), "s2"), ["you typed: Alone"]);
+    }
+
+    #[test]
+    fn a_log_is_read_back_through_no_more_than_eight_it_rolled_over_from() {
+        let folder = Folder::of("chain");
+        let named = |nth: usize| format!("2026-12-09T10-00-{nth:02}-000Z_p{nth}.jsonl");
+        for nth in 0..=ROLLED + 1 {
+            let parent = nth.checked_sub(1).map(named);
+            let entry = typed(&format!("e{nth}"), &format!("Log {nth}"));
+            folder.log(&named(nth), parent.as_deref(), &[entry]);
+        }
+        let last = format!("p{}", ROLLED + 1);
+        let read = of(&folder.read(&[last.as_str()]), &last);
+        let line = |nth: usize| format!("you typed: Log {nth}");
+        let held: Vec<String> = (1..=ROLLED + 1).map(line).collect();
+        assert_eq!(read, held, "its own log and the eight before it");
     }
 
     #[test]
@@ -970,6 +1001,13 @@ mod tests {
         );
         assert!(oldest.starts_with("077 058 "), "the oldest kept: {oldest}");
         assert!(newest.starts_with("129 099 "), "the newest: {newest}");
+        // A log alone that holds more than is kept, and less than
+        // the twice of it that is held as it is read, keeps no more.
+        let alone: Vec<Value> = (0..80).map(entry).collect();
+        folder.log("2026-12-09T12-00-00-000Z_s2.jsonl", None, &alone);
+        let read = folder.read(&["s2"]);
+        let held: usize = read["s2"].iter().map(|wrote| wrote.words.len()).sum();
+        assert_eq!(held, KEPT - KEPT % 100, "what a first read keeps");
     }
 
     /// A cell's rows, each as its row reads.

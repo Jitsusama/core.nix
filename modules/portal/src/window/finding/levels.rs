@@ -21,6 +21,29 @@ fn rows((cell, lines): Under) -> impl Iterator<Item = Found> {
     std::iter::once(Found::Cell(cell)).chain(lines)
 }
 
+/// What the cells in `order` say, `kept`, and wrote, `read`, that
+/// answers the words typed, each line under its cell, a quest among
+/// `quests` standing for its cells by name. What each cell wrote is
+/// found only once the node has listed what the cells say: before
+/// that the list says it is unread, and holds nothing.
+fn holding(
+    order: &[Cell],
+    kept: Option<Vec<Under>>,
+    read: &wrote::Written,
+    typed: &str,
+    quests: &[Quest],
+) -> Vec<Under> {
+    let quested = |cell: &Cell| {
+        let named = quests.iter().find(|quest| quest.id == cell.quest);
+        named.map(|quest| quest.name.clone()).unwrap_or_default()
+    };
+    let Some(kept) = kept else {
+        return Vec::new();
+    };
+    let kept = lines::answering(kept, typed, quested);
+    wrote::beside(order, kept, read, typed, quested)
+}
+
 impl<Out: Write> Window<Out> {
     /// Finds again over what's typed and what the node now holds, in
     /// the order the list was last laid in.
@@ -73,7 +96,7 @@ impl<Out: Write> Window<Out> {
             let wants = cells::wants(&self.held);
             Some(lines::among(&ordered(""), listed, &wants, &talked()))
         };
-        let said = |quests: &[Quest]| self.holding(&ordered(""), every(), typed, quests);
+        let said = |quests: &[Quest]| holding(&ordered(""), every(), &read, typed, quests);
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Changed => all.iter().filter(|cell| changed(cell)).count(),
@@ -152,30 +175,6 @@ impl<Out: Write> Window<Out> {
         if let (Some(now), Some((_, name))) = (renamed, self.finding.quest.as_mut()) {
             *name = now.name;
         }
-    }
-
-    /// What the cells in `order` say and wrote that answers the words
-    /// typed, each line under its cell, a quest among `quests` standing
-    /// for its cells by name. What each cell wrote is found only once
-    /// the node has listed what the cells say, `kept`: before that the
-    /// list says it is unread, and holds nothing.
-    fn holding(
-        &self,
-        order: &[Cell],
-        kept: Option<Vec<Under>>,
-        typed: &str,
-        quests: &[Quest],
-    ) -> Vec<Under> {
-        let quested = |cell: &Cell| {
-            let named = quests.iter().find(|quest| quest.id == cell.quest);
-            named.map(|quest| quest.name.clone()).unwrap_or_default()
-        };
-        let Some(kept) = kept else {
-            return Vec::new();
-        };
-        let kept = lines::answering(kept, typed, quested);
-        let read = wrote::alone(&self.wrote, order);
-        wrote::beside(order, kept, &read, typed, quested)
     }
 
     /// Goes out a level from the finder's list, as `-` goes up to the

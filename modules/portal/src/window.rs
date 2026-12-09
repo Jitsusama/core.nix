@@ -2485,6 +2485,13 @@ mod tests {
         let titled = opened.starting("Search  ");
         // The node listed what that cell says by the session it named.
         assert!(titled.ends_with("  4 of 4"), "what neither wrote: {titled}");
+        opened.type_in("/keys");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  0 of 4"), "a word it wrote: {titled}");
+        for _ in "keys".chars() {
+            opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         node_says(&mut opened, &[json!({"key": "cell:GATE01", "id": "s1"})]);
         assert_eq!(opened.recalls(), ["s1 s2"], "each names its own again");
         let titled = opened.starting("Search  ");
@@ -2536,10 +2543,18 @@ mod tests {
         opened.returns(went + Duration::from_secs(2));
         assert_eq!(opened.gathers(), 1, "going in to a quest's cells");
         // Until the node has listed what the cells say, a word finds
-        // a cell by what it goes by alone, as before.
+        // a cell by what it goes by alone, as before: what it wrote
+        // is no row either, its log read or not.
+        let folder = crate::wrote::Folder::of("unlisted");
+        let wrote = [crate::wrote::typed("e1", "Open the gate")];
+        folder.log("2026-12-09T10-00-00-000Z_s1.jsonl", None, &wrote);
+        let read = Answered::Wrote(folder.read(&["s1"]));
+        opened.window.hear(Told::Reach(read)).expect("it hears");
         opened.type_in("gate");
         let titled = opened.starting("Gate on a Room  ");
         assert!(titled.ends_with("  1 of 1"), "by its name: {titled}");
+        let none = Answered::Wrote(Written::new());
+        opened.window.hear(Told::Reach(none)).expect("it hears");
         for _ in "gate".chars() {
             opened.press(KeyCode::Backspace, KeyModifiers::NONE);
         }
