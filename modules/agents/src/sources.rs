@@ -370,6 +370,11 @@ impl Inputs {
         match heard {
             Heard::Sessions(answer) => {
                 let moved = self.sessions.took_moving(&answer);
+                // One whose window shut that has since ended where it ran
+                // is kept no longer (shut.rs's ended).
+                if self.kept.ended(self.sessions.records().map(|(_, one)| one)) {
+                    self.keep(paths);
+                }
                 return self.saw_landings(&answer, paths) || moved;
             }
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
@@ -412,7 +417,7 @@ impl Inputs {
                 let kept =
                     record.is_some_and(|record| self.kept.shut(&record, &clock::text_of(now)));
                 if !kept {
-                    eprintln!("agents: no session running elsewhere at {address} to offer again");
+                    eprintln!("agents: no session running elsewhere at {address:?} to offer again");
                     return false;
                 }
                 self.keep(paths);
@@ -1065,11 +1070,13 @@ mod tests {
             Heard::Files(Vec::new()),
             Heard::Inboxes(HashMap::new()),
             Heard::Starts(Stood::default()),
+            Heard::JoinShut(String::new(), 0),
         ];
         let his = [
             Heard::Sharing(true),
             Heard::PutOff,
             Heard::Forget(String::new()),
+            Heard::Joined(String::new()),
             Heard::Read(Vec::new(), 0),
             Heard::Opened(String::new(), 0),
             Heard::KeepPlaces(KeptPlaces::default()),
@@ -1174,9 +1181,12 @@ mod tests {
         let kept = Kept::read(&paths.kept);
         assert_eq!(kept, inputs.kept, "written for the next start");
         assert_eq!(
-            kept.shut[0]["attach"],
-            json!(["mycelium", "attach", "r-skiff"]),
-            "the node's words, not an ask's"
+            (
+                kept.shut[0].get("attach"),
+                &inputs.reopens()[0]["session"]["attach"]
+            ),
+            (None, &json!(["mycelium", "attach", "r-skiff"])),
+            "the node's words as it's offered, none kept and none an ask's"
         );
         // Joined again it's offered no more, and the file says so.
         assert!(
@@ -1195,11 +1205,35 @@ mod tests {
             "shut again it's kept again"
         );
         assert_eq!(offered(&inputs), ["r-skiff"]);
+        let mut closed = session("r-skiff", "SKIFF1", false);
+        closed["standing"] = json!("closed");
+        inputs.hear(Heard::Sessions(json!({"changed": [closed]})), &paths);
+        assert_eq!(offered(&inputs), Vec::<String>::new());
+        assert_eq!(
+            Kept::read(&paths.kept),
+            Kept::default(),
+            "one that ended is let go, and the file says so"
+        );
+        // One the node only stops saying is hidden, and offered again
+        // once it's said again: a record may leave with a machine lost.
+        let skiff = session("r-skiff", "SKIFF1", false);
+        inputs.hear(Heard::Sessions(json!({"changed": [skiff.clone()]})), &paths);
+        assert_eq!(offered(&inputs), Vec::<String>::new(), "not back by itself");
+        assert!(
+            inputs.hear(Heard::JoinShut("SKIFF1".into(), 1_796_779_449_000), &paths),
+            "shut a third time"
+        );
         inputs.hear(
             Heard::Sessions(json!({"gone": ["session:r-skiff"]})),
             &paths,
         );
-        assert_eq!(offered(&inputs), Vec::<String>::new());
+        assert_eq!(
+            offered(&inputs),
+            Vec::<String>::new(),
+            "hidden while unsaid"
+        );
+        inputs.hear(Heard::Sessions(json!({"changed": [skiff]})), &paths);
+        assert_eq!(offered(&inputs), ["r-skiff"], "and back with its record");
         let _ = fs::remove_dir_all(&folder);
     }
 
