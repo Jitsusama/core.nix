@@ -117,7 +117,7 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
     } else {
         Encoding::Kitty(flags)
     };
-    let mut bytes = encoded(&Event::Key(key), encoding, 64)?;
+    let mut bytes = ended_once(encoded(&Event::Key(key), encoding, 64)?);
     // An arrow, Home or End alone is spelt with an O in the bracket's
     // place while the cell has its cursor keys in application mode, as
     // vi and less ask.
@@ -127,6 +127,25 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
         *bracket = b'O';
     }
     Some(bytes)
+}
+
+/// A key's sequence with the tilde that ends it at its end. The encoder
+/// writes Page Up and Page Down, for a cell that asked for kitty's
+/// protocol, with their tilde ahead of what is held and whether the key
+/// was let go, and a `u` after: `5~;5:3u` where kitty sends `5;5:3~`.
+/// A cell reads the tilde as the key's end and the rest as typed, so pi
+/// scrolled a page and found `;5u` in its box. The tilde is moved to
+/// the end, where it takes the `u`'s place; no other key's sequence has
+/// one before its end.
+fn ended_once(mut bytes: Vec<u8>) -> Vec<u8> {
+    let last = bytes.len().saturating_sub(1);
+    if let Some(early) = bytes.iter().position(|byte| *byte == b'~')
+        && bytes[last] == b'u'
+    {
+        bytes[last] = b'~';
+        bytes.remove(early);
+    }
+    bytes
 }
 
 /// Ctrl with a key, as a cell that asked for no protocol reads it: the
@@ -285,6 +304,146 @@ mod tests {
     const SHIFT: KeyModifiers = KeyModifiers::SHIFT;
     const ALT: KeyModifiers = KeyModifiers::ALT;
     const CONTROL: KeyModifiers = KeyModifiers::CONTROL;
+
+    fn kind(code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) -> Event {
+        Event::Key(KeyEvent::new_with_kind(code, modifiers, kind))
+    }
+
+    const KINDS: [KeyEventKind; 3] = [
+        KeyEventKind::Press,
+        KeyEventKind::Repeat,
+        KeyEventKind::Release,
+    ];
+
+    /// What a cell in `mode` is sent for a key pressed, held and let
+    /// go, the escape said as `E` and nothing as nothing.
+    fn said(code: KeyCode, modifiers: KeyModifiers, mode: TermMode) -> [String; 3] {
+        KINDS.map(|how| {
+            let bytes = typed(&kind(code, modifiers, how), mode).unwrap_or_default();
+            String::from_utf8_lossy(&bytes).replace(char::from(ESCAPE), "E")
+        })
+    }
+
+    /// Page Up over pi scrolled its transcript and typed `u` into its
+    /// box, and `;1:3u` once let go, and with Ctrl `;5u` and `;5:3u`:
+    /// the tilde that ends the key's sequence was written mid-way and
+    /// a `u` at the end, so pi read a Page Up and then text (Joel,
+    /// 2026-12-09: "ctrl-pgup prints control characters into the pi
+    /// text box while scrolling up").
+    #[test]
+    fn pi_is_sent_a_page_key_pressed_held_and_let_go_as_kitty_spells_it() {
+        assert_eq!(
+            said(KeyCode::PageUp, NONE, pi()),
+            ["E[5~", "E[5;1:2~", "E[5;1:3~"],
+            "Page Up"
+        );
+        assert_eq!(
+            said(KeyCode::PageUp, CONTROL, pi()),
+            ["E[5;5~", "E[5;5:2~", "E[5;5:3~"],
+            "Ctrl+Page Up"
+        );
+        assert_eq!(
+            said(KeyCode::PageDown, SHIFT, pi()),
+            ["E[6;2~", "E[6;2:2~", "E[6;2:3~"],
+            "Shift+Page Down"
+        );
+        // A cell that asked for no release hears the press again for
+        // a key held, and nothing for one let go.
+        assert_eq!(
+            said(KeyCode::PageDown, ALT, TermMode::DISAMBIGUATE_ESC_CODES),
+            ["E[6;3~", "E[6;3~", ""],
+            "Alt+Page Down, no release asked for"
+        );
+        // The keys beside them were spelt right, and are still.
+        assert_eq!(
+            said(KeyCode::Delete, NONE, pi()),
+            ["E[3~", "E[3;1:2~", "E[3;1:3~"],
+            "Delete"
+        );
+        assert_eq!(
+            said(KeyCode::Home, CONTROL, pi()),
+            ["E[1;5H", "E[1;5:2H", "E[1;5:3H"],
+            "Ctrl+Home"
+        );
+        assert_eq!(
+            said(KeyCode::F(5), NONE, pi()),
+            ["E[15~", "E[15;1:2~", "E[15;1:3~"],
+            "F5"
+        );
+        // And a shell, which asked for no protocol, as it always was.
+        assert_eq!(
+            said(KeyCode::PageUp, CONTROL, TermMode::empty()),
+            ["E[5;5~", "E[5;5~", ""],
+            "Ctrl+Page Up to a shell"
+        );
+    }
+
+    /// Whether what a cell is sent for a key is text alone, or one
+    /// sequence and nothing after it: the escape, a bracket, numbers
+    /// parted by `;` and `:`, and the one letter or tilde that ends
+    /// it. Anything after that end a cell reads as typed.
+    fn whole(sent: &str) -> bool {
+        let Some(rest) = sent.strip_prefix("E[") else {
+            return !sent.contains('E');
+        };
+        let numbers = |one: char| one.is_ascii_digit() || matches!(one, ';' | ':');
+        let end = rest.trim_start_matches(numbers);
+        end.len() == 1
+            && end
+                .chars()
+                .all(|one| one.is_ascii_alphabetic() || one == '~')
+    }
+
+    #[test]
+    fn no_key_a_cell_that_asked_for_the_protocol_is_sent_has_text_after_its_sequence() {
+        assert!(whole("E[5;5:3~") && whole("a") && whole(""), "whole ones");
+        assert!(!whole("E[5~;5u") && !whole("E[5~u"), "text after the end");
+        let named = [
+            KeyCode::Backspace,
+            KeyCode::Enter,
+            KeyCode::Left,
+            KeyCode::Right,
+            KeyCode::Up,
+            KeyCode::Down,
+            KeyCode::Home,
+            KeyCode::End,
+            KeyCode::PageUp,
+            KeyCode::PageDown,
+            KeyCode::Tab,
+            KeyCode::BackTab,
+            KeyCode::Delete,
+            KeyCode::Insert,
+            KeyCode::Esc,
+            KeyCode::CapsLock,
+            KeyCode::ScrollLock,
+            KeyCode::NumLock,
+            KeyCode::PrintScreen,
+            KeyCode::Pause,
+            KeyCode::Menu,
+            KeyCode::KeypadBegin,
+            KeyCode::Char('a'),
+            KeyCode::Char('/'),
+        ];
+        let keys = named.into_iter().chain((1..=24).map(KeyCode::F));
+        let held = [NONE, SHIFT, CONTROL, ALT, CONTROL | SHIFT, CONTROL | ALT];
+        let every = pi() | TermMode::REPORT_ALL_KEYS_AS_ESC;
+        let modes = [TermMode::DISAMBIGUATE_ESC_CODES, pi(), every];
+        let mut broken = Vec::new();
+        for code in keys {
+            for (modifiers, mode) in held.iter().flat_map(|held| modes.map(|mode| (*held, mode))) {
+                for (sent, how) in said(code, modifiers, mode).iter().zip(KINDS) {
+                    if !whole(sent) {
+                        broken.push(format!("{code:?} {modifiers:?} {how:?}: {sent}"));
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            broken,
+            Vec::<String>::new(),
+            "keys a cell would read text after"
+        );
+    }
 
     #[test]
     fn pi_is_sent_its_keys_as_kitty_spells_them() {

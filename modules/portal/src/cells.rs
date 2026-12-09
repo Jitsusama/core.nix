@@ -175,8 +175,8 @@ pub fn turns(held: &Held) -> Turns {
 /// read.
 pub type Waits = HashMap<String, String>;
 
-/// What places the cells that stand alike in the finder's list: when
-/// each last took a turn, and since when each that needs Joel has.
+/// What places the cells in the finder's list: when each last took a
+/// turn, and since when each that needs Joel has.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Order {
     pub turns: Turns,

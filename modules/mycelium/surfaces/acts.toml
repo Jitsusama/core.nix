@@ -322,10 +322,9 @@ by = "XL4N3E"
 due = "2026-12-10 18:00"
 why = "a session carries by running mycelium carry, with no tool of its own"
 
-[act.map.owed]
-by = "KP0L6A"
-due = "2026-12-10 18:00"
-why = "a cell's drawer offers no carry"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'carry: "Carry It Home"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -365,5 +364,6 @@ pattern = '^  ([a-z]+): "'
 [offered.acts]
 go = "go"
 talk = "talk"
+carry = "carry"
 sprout = "sprout"
 forage = "forage"

@@ -56,6 +56,8 @@ QtObject {
             Message.note({ text: "one\ntwo" }, ""), "one");
         check("a channel's eyebrow says where", Message.eyebrow(held, said),
             "in #deploys \u00b7 message");
+        check("a place a replacement reads specially is said as Slack names it",
+            Message.eyebrow({ place: "$& and $$" }, said), "in $& and $$ \u00b7 message");
         check("a direct message's says so", Message.eyebrow(mine, said), "direct message");
         check("Return opens the message itself", Message.opens(held), held.link);
         check("with no link, its conversation in Slack", Message.opens(found),

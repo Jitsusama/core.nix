@@ -11,5 +11,7 @@
   carries, a walk from outside sending nothing and told why; a Carry Home naming any machine but
   this one is never sent, nor the session's address served beside it; and a carry is asked once,
   another press told why, its row given fifteen minutes to read as carrying, after which one
-  never answered can be asked again, an answer come later letting go of no later ask
+  never answered can be asked again, an answer come later letting go of no later ask; and a
+  link's walk to a session's Carry Home takes the rows from the top level down to its own,
+  none where its row serves no Carry Home or a row above it isn't served
 ''

@@ -399,6 +399,51 @@ ShellRoot {
             [oldestAsk, letGoAsk].forEach(answer => answer());
             Expect.expect("and an answer asked before the end is kept no more than taken",
                 borrower.foundKept.size === 0, [...borrower.foundKept.keys()].join(" "));
+            // A place that never says its search ended, as Programs, Code and Capture don't,
+            // ends it by its rows going undrawn: what it found and kept stood for the shell's
+            // life, and words typed at a later opening were listed from them unasked, a file
+            // deleted since among them (a council, 2026-12-09). An answer asked before the
+            // closing is let go as well, or it stood at the next opening.
+            borrower.drawn = true;
+            ["u1", "u2"].forEach(words => asked(words)());
+            const shutLate = asked("u3");
+            const openWith = borrower.found.words === "u2" && borrower.foundKept.has("u1");
+            borrower.drawn = false;
+            Expect.expect("rows going undrawn let go what was found, kept and asked",
+                openWith && borrower.found.words === null && borrower.foundKept.size === 0
+                    && borrower.asking === "",
+                JSON.stringify([openWith, borrower.found.words, [...borrower.foundKept.keys()],
+                    borrower.asking]));
+            shutLate();
+            Expect.expect("and an answer asked before they did is neither taken nor kept",
+                borrower.found.words === null && borrower.foundKept.size === 0,
+                JSON.stringify([borrower.found.words, [...borrower.foundKept.keys()]]));
+            const reopened = link.asked;
+            borrower.drawn = true;
+            const openedAnew = asked("u1");
+            Expect.expect("so words answered before the closing are asked at the next opening",
+                link.asked === reopened + 1 && borrower.asking === "u1",
+                JSON.stringify([link.asked - reopened, borrower.asking]));
+            borrower.drawn = false;
+            openedAnew();
+            // A daemon's hello lets them go too: one come back that serves the same rows
+            // moves none, so the answers of the daemon before stood, and words typed back to
+            // were listed from them with the new one never asked.
+            ["h1", "h2"].forEach(words => asked(words)());
+            const heldBefore = borrower.found.words === "h2" && borrower.foundKept.has("h1");
+            link.said(JSON.stringify({ id: "hello", state: link.state, sources: link.sources,
+                kinds: link.offered }));
+            Expect.expect("a daemon's hello lets go what the one before it found and kept",
+                heldBefore && borrower.found.words === null && borrower.foundKept.size === 0,
+                JSON.stringify([heldBefore, borrower.found.words,
+                    [...borrower.foundKept.keys()]]));
+            const greetedFrom = link.asked;
+            const askedOfNew = asked("h1");
+            Expect.expect("and words it answered are asked of the one come",
+                link.asked === greetedFrom + 1 && borrower.asking === "h1",
+                JSON.stringify([link.asked - greetedFrom, borrower.asking]));
+            askedOfNew();
+            borrower.ended();
             // What's typed can name a member every object has. Kept in a plain object, such
             // words read as on their way before they were asked, and never were (a council,
             // 2026-12-09).
@@ -437,7 +482,7 @@ ShellRoot {
             const slowFrom = link.asked;
             const slowAnswer = asked("slow");
             const slowerAnswer = asked("slower");
-            borrower.onTheirWay.get("slow").at = Date.now() - borrower.onTheirWayFor;
+            borrower.onTheirWay.get("slow").at -= borrower.onTheirWayFor;
             const againAnswer = asked("slow");
             Expect.expect("words whose answer is past its bound are asked again",
                 link.asked === slowFrom + 3 && borrower.asking === "slow",
@@ -457,8 +502,12 @@ ShellRoot {
             Expect.expect("words still asked inside their bound aren't asked again",
                 link.asked === stillFrom + 1, link.asked - stillFrom);
             borrower.askedAt = 5;
-            borrower.onTheirWay.get("still").at = Date.now() - borrower.onTheirWayFor;
+            const givenUpMark = borrower.onTheirWay.get("still");
+            givenUpMark.at -= borrower.onTheirWayFor;
             const inItsPlace = asked("still");
+            // Stamped as the ask made in its place is, so only a mark told by itself keeps
+            // the two apart: their times a moment apart, a comparison of times passed too.
+            givenUpMark.at = borrower.onTheirWay.get("still").at;
             Expect.expect("words still asked past their bound are asked again",
                 link.asked === stillFrom + 2 && borrower.asking === "still",
                 JSON.stringify([link.asked - stillFrom, borrower.asking]));
@@ -482,23 +531,38 @@ ShellRoot {
             borrower.ended();
             // Both answers to the same words come, the second isn't kept beside the first.
             const twiceGivenUpOn = asked("twice");
-            borrower.onTheirWay.get("twice").at = Date.now() - borrower.onTheirWayFor;
+            borrower.onTheirWay.get("twice").at -= borrower.onTheirWayFor;
             const twiceInItsPlace = asked("twice");
             [twiceGivenUpOn, twiceInItsPlace].forEach(answer => answer());
             Expect.expect("a second answer to the words found isn't kept beside the first",
                 borrower.found.words === "twice" && borrower.foundKept.size === 0,
                 JSON.stringify([borrower.found.words, [...borrower.foundKept.keys()]]));
             borrower.ended();
-            // An ask stamped ahead of the clock, the clock set back since, is past its
-            // bound: read as fresh, its words waited out the step back and ten seconds.
-            const aheadFrom = link.asked;
-            const aheadAnswer = asked("ahead");
-            borrower.onTheirWay.get("ahead").at = Date.now() + 3600000;
-            const aheadAgain = asked("ahead");
-            Expect.expect("an ask stamped ahead of the clock is asked again",
-                link.asked === aheadFrom + 2, link.asked - aheadFrom);
+            // An ask made again that goes unanswered past its bound too is left a minute
+            // from its making, then asked once more: asked at every search past the bound,
+            // words a live daemon sat on were sent it every ten seconds while they stayed
+            // typed, the link holding every one of those asks till it's answered.
+            const spacedFrom = link.asked;
+            const spaced = [asked("spaced")];
+            borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
+            spaced.push(asked("spaced"));
+            borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
+            borrower.search("spaced");
+            Expect.expect("an ask made again, unanswered past its bound too, is left",
+                link.asked === spacedFrom + 2 && borrower.asking === "spaced",
+                JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+            spaced.push(asked("spacer"));
+            borrower.search("spaced");
+            Expect.expect("come back to from other words as it is while still asked",
+                link.asked === spacedFrom + 3 && borrower.asking === "spaced",
+                JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+            borrower.onTheirWay.get("spaced").at -= borrower.searchlessFor;
+            spaced.push(asked("spaced"));
+            Expect.expect("and is asked once more a minute from its making",
+                link.asked === spacedFrom + 4 && borrower.onTheirWay.get("spaced").again,
+                JSON.stringify([link.asked - spacedFrom, borrower.onTheirWay.get("spaced")]));
             borrower.ended();
-            [aheadAnswer, aheadAgain].forEach(answer => answer());
+            spaced.forEach(answer => answer());
             link.wire = null;
             // Ended, what was typed inside a row is asked anew too, and its
             // answer still to come let go.

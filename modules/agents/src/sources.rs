@@ -370,12 +370,8 @@ impl Inputs {
         match heard {
             Heard::Sessions(answer) => {
                 let moved = self.sessions.took_moving(&answer);
-                // One whose window shut that has since ended where it ran
-                // is kept no longer (shut.rs's ended).
-                if self.kept.ended(self.sessions.records().map(|(_, one)| one)) {
-                    self.keep(paths);
-                }
-                return self.saw_landings(&answer, paths) || moved;
+                let placed = self.shut_placed(paths);
+                return self.saw_landings(&answer, paths) || moved || placed;
             }
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => return watched(&mut self.landings, &answer),
@@ -410,19 +406,27 @@ impl Inputs {
                 self.keep(paths);
             }
             // Kept as the node's own record names it, the ask naming only
-            // which: one the node doesn't say runs elsewhere is none.
+            // which: one the node doesn't say runs elsewhere is none, but
+            // for one told before the node has said its sessions, which
+            // is held until it has (shut.rs's Unplaced).
             Heard::JoinShut(address, now) => {
-                let records = self.sessions.records().map(|(_, one)| one);
-                let record = shut::far(records).get(address.as_str()).copied().cloned();
-                let kept =
-                    record.is_some_and(|record| self.kept.shut(&record, &clock::text_of(now)));
-                if !kept {
-                    eprintln!("agents: no session running elsewhere at {address:?} to offer again");
+                if !self.shut_at(&address, now) {
+                    if self.unplaced.hold(&address, now) {
+                        eprintln!(
+                            "agents: the window shut at {address:?} is held until the node says \
+                             its sessions"
+                        );
+                    } else {
+                        eprintln!(
+                            "agents: no session running elsewhere at {address:?} to offer again"
+                        );
+                    }
                     return false;
                 }
                 self.keep(paths);
             }
             Heard::Joined(address) => {
+                self.unplaced.joined(&address);
                 if !self.kept.joined(&address) {
                     return false;
                 }
@@ -509,6 +513,53 @@ impl Inputs {
 
     /// Writes what Joel said, saying when it can't, as the next start
     /// would offer again what he put off or forgot.
+    /// Keeps the session the node says another machine runs at `address`
+    /// as one whose window here shut at `now`, and says to the journal
+    /// where it can't be offered yet, so a row that doesn't come reads as
+    /// waiting and not as offered. Whether one was kept.
+    fn shut_at(&mut self, address: &str, now: i64) -> bool {
+        let records = self.sessions.records().map(|(_, one)| one);
+        let Some(record) = shut::far(records).get(address).copied().cloned() else {
+            return false;
+        };
+        if !self.kept.shut(&record, &clock::text_of(now)) {
+            return false;
+        }
+        if !shut::joinable(&record) {
+            eprintln!(
+                "agents: the session at {address:?} is kept to reopen, and offered once its \
+                 machine is in reach and its record says how it's joined"
+            );
+        }
+        true
+    }
+
+    /// The node has said its sessions: places each cut held from before
+    /// it had, and lets go each kept whose session has since ended where
+    /// it ran (shut.rs's ended), saying each to the journal. Whether any
+    /// was placed.
+    fn shut_placed(&mut self, paths: &Paths) -> bool {
+        let mut placed = false;
+        for (address, now) in self.unplaced.placed() {
+            if self.shut_at(&address, now) {
+                placed = true;
+            } else {
+                eprintln!("agents: no session running elsewhere at {address:?} to offer again");
+            }
+        }
+        let gone = self.kept.ended(self.sessions.records().map(|(_, one)| one));
+        for address in gone.iter().flatten() {
+            eprintln!(
+                "agents: the session at {address:?} is kept to reopen no longer: the node says \
+                 it ended where it ran, or runs here now"
+            );
+        }
+        if placed || gone.is_some() {
+            self.keep(paths);
+        }
+        placed
+    }
+
     fn keep(&self, paths: &Paths) {
         if let Err(why) = self.kept.write(&paths.kept) {
             eprintln!("agents: can't keep {}: {why}", paths.kept.display());
@@ -1234,6 +1285,68 @@ mod tests {
         );
         inputs.hear(Heard::Sessions(json!({"changed": [skiff]})), &paths);
         assert_eq!(offered(&inputs), ["r-skiff"], "and back with its record");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The daemon starts again at each switch and takes asks before the
+    // node has answered, so a cut the shell said again at its hello was
+    // placed against no sessions, refused, and never offered (#9073's
+    // round).
+    #[test]
+    fn a_window_told_shut_before_the_node_says_its_sessions_is_held_until_it_has() {
+        let folder = std::env::temp_dir().join(format!("agents-held-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let session = |id: &str, address: &str, state: &str| {
+            json!({"key": format!("session:{id}"), "standing": "running", "here": false,
+                "machine": "harbour", "attach": ["mycelium", "attach", id], "state": state,
+                "presence": {"session": id, "addresses": [address]}})
+        };
+        let offered = |inputs: &Inputs| -> Vec<String> {
+            let id = |one: &Value| one["session"]["id"].as_str().map(str::to_owned);
+            inputs.reopens().iter().filter_map(id).collect()
+        };
+        let heard: Vec<bool> = ["SKIFF1", "NOBODY", "DORY02", "LOST03"]
+            .into_iter()
+            .map(|address| inputs.hear(Heard::JoinShut(address.into(), 1_796_779_447_000), &paths))
+            .collect();
+        assert_eq!(heard, [false; 4], "none can be placed yet");
+        assert_eq!(Kept::read(&paths.kept), Kept::default(), "and none is kept");
+        // One joined again before the node answers is no cut by then.
+        inputs.hear(Heard::Joined("DORY02".into()), &paths);
+        let all = [
+            session("r-skiff", "SKIFF1", "running"),
+            session("r-dory", "DORY02", "running"),
+            session("r-lost", "LOST03", "unreachable"),
+        ];
+        assert!(
+            inputs.hear(Heard::Sessions(json!({"records": all})), &paths),
+            "placed as the node says its sessions"
+        );
+        // The one out of reach is kept and waits unseen, its record's
+        // words unrun; in reach again, it's offered.
+        assert_eq!(offered(&inputs), ["r-skiff"]);
+        let kept = Kept::read(&paths.kept);
+        let ids: Vec<&str> = kept
+            .shut
+            .iter()
+            .filter_map(|one| one["id"].as_str())
+            .collect();
+        assert_eq!(ids, ["r-skiff", "r-lost"], "written for the next start");
+        let back = session("r-lost", "LOST03", "running");
+        inputs.hear(Heard::Sessions(json!({"changed": [back]})), &paths);
+        assert_eq!(offered(&inputs), ["r-lost", "r-skiff"]);
+        // Once the node has said its sessions, one it names none at is
+        // none, as before.
+        assert!(
+            !inputs.hear(Heard::JoinShut("LATER4".into(), 1_796_779_448_000), &paths),
+            "none is held once the node has said its sessions"
+        );
+        let late = session("r-later", "LATER4", "running");
+        inputs.hear(Heard::Sessions(json!({"changed": [late]})), &paths);
+        assert_eq!(offered(&inputs), ["r-lost", "r-skiff"]);
         let _ = fs::remove_dir_all(&folder);
     }
 

@@ -135,9 +135,11 @@ Scope {
             for (const asked of queries.slice(0, queries.length - remember))
                 delete picks[asked];
         }
-        file.setText(JSON.stringify(picks));
+        if (!unloaded.includes(file))
+            file.setText(JSON.stringify(picks));
         latches = Rank.relatch(latches, picks, query, there);
-        latching.setText(JSON.stringify(latches));
+        if (!unloaded.includes(latching))
+            latching.setText(JSON.stringify(latches));
     }
 
     FileView {
@@ -145,6 +147,7 @@ Scope {
         path: Quickshell.statePath("launcher-picks.json")
         blockLoading: true
         printErrors: false
+        onLoadFailed: error => root.loadFailed(file, "picks", error)
     }
 
     FileView {
@@ -152,15 +155,66 @@ Scope {
         path: Quickshell.statePath("launcher-latches.json")
         blockLoading: true
         printErrors: false
+        onLoadFailed: error => root.loadFailed(latching, "latches", error)
     }
 
-    // Each file is read as Fading.js's readTyped has it, where cases hold
-    // the table it makes and its starting afresh.
+    // What a file held that wasn't read whole, kept beside it, each written
+    // only then.
+    FileView {
+        id: fileAside
+        path: Quickshell.statePath("launcher-picks.json.unread")
+        preload: false
+        printErrors: false
+    }
+
+    FileView {
+        id: latchingAside
+        path: Quickshell.statePath("launcher-latches.json.unread")
+        preload: false
+        printErrors: false
+    }
+
+    // The files that are there and couldn't be loaded, which are told with
+    // where they are and never written: read as a first start, as one that
+    // isn't there is, the first pick wrote one query over all the file
+    // held, with nothing in the journal (a council, 2026-12-09).
+    property var unloaded: []
+    function loadFailed(view, what, error) {
+        if (error === FileViewError.FileNotFound)
+            return;
+        unloaded = unloaded.concat([view]);
+        console.warn(`launcher: the ${what} at ${view.path} couldn't be loaded, so they start `
+            + `afresh and the file is left as it is: ${FileViewError.toString(error)}`);
+    }
+
+    // One file's table, read as Fading.js's readTyped has it, where cases
+    // hold the table it makes, what it leaves out and its starting afresh;
+    // what holds that these two reads are made of these two files is
+    // tests/picks-kept.qml, through Quickshell. `rows` says which rows the
+    // file keeps. A file not read whole is told with where it is, and what
+    // it held is kept beside it first, since the next pick writes the file:
+    // a slip of the hand in it cost every learnt query, with one line that
+    // named no file (the same council). How many rows were left out is
+    // said, never the rows, which are what was typed.
+    function readFrom(view, aside, rows) {
+        const text = view.text();
+        const told = why => {
+            aside.setText(text);
+            console.warn(`launcher: ${why}; what ${view.path} held is kept as ${aside.path}`);
+        };
+        return Fading.readTyped(text, {
+            keeps: rows.keeps,
+            unread: error => told(`the ${rows.what} couldn't be read, so they start afresh: `
+                + `${error}`),
+            dropped: queries => told(`${queries.length} of the ${rows.what}' queries held `
+                + "no row that can be read, and are left out")
+        });
+    }
+
     Component.onCompleted: {
-        picks = Fading.readTyped(file.text(), error => console.warn(
-            `The launcher's picks couldn't be read, so it starts afresh: ${error}`));
+        picks = readFrom(file, fileAside, { what: "picks", keeps: Fading.isPicked });
         // None at first: what's latched is worked out from the picks.
-        latches = Fading.readTyped(latching.text(), error => console.warn(
-            `The launcher's latches couldn't be read, so they start afresh: ${error}`));
+        latches = readFrom(latching, latchingAside,
+            { what: "latches", keeps: Fading.isLatch });
     }
 }

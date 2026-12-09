@@ -4,5 +4,6 @@
   key's letters count from the held key's text; and what a source's answer does about a key
   held or listed without it, taken or its ask left unanswered, its daemon gone or refusing,
   where the end of an ask let go, come or not, ends only the mark of a key listed without it
-  and leaves a key held waiting; and which end of several asks out at once says so
+  and leaves a key held waiting; a held key is listed once it waits on no source, never
+  before; and which end of several asks out at once says so
 ''

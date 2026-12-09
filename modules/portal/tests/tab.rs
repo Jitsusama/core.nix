@@ -72,8 +72,9 @@ fn where_a_cell_is_named_tab_offers_each_cell_the_node_holds() {
         json!({}),
     );
     let socket = stand_in.socket.to_str().expect("a path in words");
-    let cells = "MIRROR\tThe Mirror Builds\nKEYS02\tKeys for Rooms\nGATE01\tGate on a Room\n";
-    // By address, the one that needs him first.
+    let cells = "MIRROR\tThe Mirror Builds\nGATE01\tGate on a Room\nKEYS02\tKeys for Rooms\n";
+    // By address, the one that needs him first, and the stuck one
+    // no sooner than the one that moves: neither has said a turn.
     offers(&[], &["--socket", socket, ""], cells);
     // The word being typed is zsh's to match, so it narrows nothing.
     offers(&[], &["--hold", "--socket", socket, "ga"], cells);

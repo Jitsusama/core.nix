@@ -106,7 +106,12 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   What it shows is asked the same way, by `show`, walked by
   `launcher/Showing.js`'s rules. `talkTo` and a session's address opens
   Agents' Talk to it, its field empty for Joel, as a cell on the realm's
-  map asks; whom it names is `launcher/TalkTo.js`'s. `network` and a
+  map asks; whom it names is `launcher/TalkTo.js`'s. `carryTo` and a
+  session's address opens Agents stepped into its row, its Carry Home
+  selected, as the map's Carry It Home on a room's cell asks, walked by
+  `launcher/CarryBack.js`'s `walkedTo`; it carries nothing, which only
+  his Return there does, and a session with none a step lists, or gone,
+  opens Agents with its foot saying so. `network` and a
   network's name opens Agents' Networks on its row, selected, walked by
   the rows Return would take. `machine` and a machine's name opens
   Machines on its row, selected, by `launcher/RealmMachines.js`'s

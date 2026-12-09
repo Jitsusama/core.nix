@@ -3960,12 +3960,14 @@ import {
         return pair && talkEndsKnown(pair) ? `<li><button type="button" class="said" data-go="talk=${esc(pair)}">${said}</button></li>` : `<li>${said}</li>`;
       });
     // What it offers, in acts.ts's order: Go to It first, since a cell
-    // that needs Joel is one he must reach.
-    const acts = cellActs({ address: s.address, host: s.host, receptor, foraged: m.foraged.has(s.address) })
+    // that needs Joel is one he must reach; Carry It Home only on a
+    // basin's machine, the one the map knows to be away from home, and
+    // only of a cell on a quest, which is what is carried.
+    const acts = cellActs({ address: s.address, host: s.host, receptor, foraged: m.foraged.has(s.address), lent: Boolean(runs?.basin), quest: s.quest })
       .map((a) =>
         a.act === "sprout"
           ? `<p class="led"><button type="button" class="inline" data-sprout-from="${esc(a.from)}">${esc(a.words)}</button></p>`
-          : `<p class="led"><a class="inline"${a.act === "go" ? " data-go-to" : ""} href="${esc(a.href)}">${esc(a.words)}</a></p>`,
+          : `<p class="led"><a class="inline"${a.act === "go" ? " data-go-to" : a.act === "carry" ? " data-carry" : ""} href="${esc(a.href)}">${esc(a.words)}</a></p>`,
       )
       .join("");
     // What it asks, whole, said straight after its acts, Go to It first,

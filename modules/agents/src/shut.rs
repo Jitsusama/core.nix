@@ -10,12 +10,18 @@
 //!   session's address. What's kept is read from the node's own record of
 //!   it, so no ask says the words Reopen runs.
 //! - One is kept until a window joins it again, Joel forgets it, or the
-//!   node says it ended where it ran or runs here now (`ended`); never
-//!   more than `SHUT_MOST`, the oldest let go. One the node says nothing
-//!   of is only hidden, since a record may leave with a machine lost.
-//! - It's offered by the words its record joins it by now and no others:
-//!   its machine out of reach, the record has none, and Reopen would run
-//!   words Go To refuses, so it waits unseen until the machine is back.
+//!   node's record of that very session says it ended on the machine it
+//!   ran on, or runs here now (`ended`); never more than `SHUT_MOST`, the
+//!   oldest let go. One the node says nothing of is only hidden, since a
+//!   record may leave with a machine lost.
+//! - It's offered by the words its record joins it by now and no others,
+//!   and only while the node says its machine is in reach, whatever
+//!   words the record has: Reopen would run words Go To refuses, so it
+//!   waits unseen until the machine is back.
+//! - A cut told before the node has said its sessions is held until it
+//!   has (`Unplaced`): the daemon starts again at each switch, takes asks
+//!   before the node answers, and placed against no sessions the cut was
+//!   refused and the row never came (#9073's round).
 
 use std::collections::{HashMap, HashSet};
 
@@ -70,40 +76,61 @@ impl Kept {
         self.shut.len() != kept
     }
 
-    /// Lets go each kept whose session the node's `records` say ended
-    /// where it ran, or runs here now, and that no machine else runs:
-    /// nothing is left to join, so it's kept no longer and can't come
-    /// back when its address is said running elsewhere again. Whether
-    /// any went.
-    pub fn ended<'a>(&mut self, records: impl Iterator<Item = &'a Value>) -> bool {
+    /// Lets go each kept whose session the node's `records` say ended on
+    /// the machine it ran on, or runs here now, and that no machine else
+    /// runs: nothing is left to join, so it's kept no longer and can't
+    /// come back when its address is said running elsewhere again. Only a
+    /// record of the kept session itself, by its address and its id, says
+    /// so, and one that says `here` in so many words: another session at
+    /// its address, a record closed on a machine it was carried from, and
+    /// one that says nothing of where it runs each leave it kept, since
+    /// the record that ran it may have left with a machine lost. One said
+    /// running on another machine than it was kept on is kept on that one
+    /// from then. The addresses let go, or none where nothing kept moved.
+    pub fn ended<'a>(&mut self, records: impl Iterator<Item = &'a Value>) -> Option<Vec<String>> {
         if self.shut.is_empty() {
-            return false;
+            return None;
         }
-        let (mut over, mut far) = (HashSet::new(), HashSet::new());
+        let (mut far, mut closed, mut here) = (HashMap::new(), HashSet::new(), HashSet::new());
         for one in records {
-            let address = Session(one).address();
+            let named = (Session(one).address(), id_of(one));
             if runs_elsewhere(one) {
-                far.insert(address);
-            } else if one["standing"] == "closed" || Session(one).here() {
-                over.insert(address);
+                far.insert(named, Session(one).machine());
+            } else if one["standing"] == "closed" {
+                closed.insert((named, Session(one).machine()));
+            } else if one["here"] == true {
+                here.insert(named);
             }
         }
-        let kept = self.shut.len();
-        self.shut.retain(|one| {
-            !one["address"]
-                .as_str()
-                .is_some_and(|at| over.contains(at) && !far.contains(at))
+        let (mut gone, mut moved) = (Vec::new(), false);
+        self.shut.retain_mut(|one| {
+            let text = |field: &str| one[field].as_str().unwrap_or("").to_owned();
+            let (address, id, ran) = (text("address"), text("id"), text("machine"));
+            let named = (address.as_str(), id.as_str());
+            if let Some(machine) = far.get(&named) {
+                if !machine.is_empty() && *machine != ran {
+                    one["machine"] = json!(machine);
+                    moved = true;
+                }
+                return true;
+            }
+            let over = here.contains(&named) || closed.contains(&(named, ran.as_str()));
+            if over {
+                gone.push(address);
+            }
+            !over
         });
-        self.shut.len() != kept
+        (moved || !gone.is_empty()).then_some(gone)
     }
 
     /// What's kept, with only those whose window closed that still run on
     /// another machine, `far` the node's record of each that does, by its
-    /// address: one that ended there has nothing left to join, and one
-    /// whose address another session has now is not the one kept. Each is
-    /// given the machine and the words its record joins it by now, none
-    /// where it has none, so Reopen runs what Go To would and never words
-    /// kept from before.
+    /// address: one that ended there has nothing left to join, one whose
+    /// address another session has now is not the one kept, and one whose
+    /// machine the node says is out of reach can't be joined yet, whatever
+    /// words its record has. Each is given the machine and the words its
+    /// record joins it by now, none where it has none, so Reopen runs
+    /// what Go To would and never words kept from before.
     #[must_use]
     pub fn running(&self, far: &HashMap<&str, &Value>) -> Self {
         let mut kept = self.clone();
@@ -111,7 +138,7 @@ impl Kept {
             let Some(record) = one["address"].as_str().and_then(|at| far.get(at)) else {
                 return false;
             };
-            if one["id"] != id_of(record) {
+            if one["id"] != id_of(record) || !Session(record).reachable() {
                 return false;
             }
             one["attach"] = joins_by(record);
@@ -120,6 +147,54 @@ impl Kept {
         });
         kept
     }
+}
+
+/// The cuts told before the node had said its sessions, each an address
+/// and when, held until it has: never more than `SHUT_MOST`, nor an
+/// address longer than `ADDRESS_MOST`, since any program may tell one.
+#[derive(Default)]
+pub struct Unplaced {
+    heard: bool,
+    held: Vec<(String, i64)>,
+}
+
+/// The longest address a cut is held by.
+const ADDRESS_MOST: usize = 64;
+
+impl Unplaced {
+    /// Holds the cut at `address`, told at `now`, where the node hasn't
+    /// yet said its sessions, in place of any held of that address.
+    /// Whether it's held: not once the node has, when a cut that names no
+    /// session running elsewhere names none.
+    pub fn hold(&mut self, address: &str, now: i64) -> bool {
+        if self.heard || address.is_empty() || address.len() > ADDRESS_MOST {
+            return false;
+        }
+        self.joined(address);
+        self.held.push((address.to_owned(), now));
+        let over = self.held.len().saturating_sub(SHUT_MOST);
+        self.held.drain(..over);
+        true
+    }
+
+    /// A window joined the session at `address` again, so a cut held of
+    /// it from before is no cut now.
+    pub fn joined(&mut self, address: &str) {
+        self.held.retain(|(held, _)| held != address);
+    }
+
+    /// The node has said its sessions: the cuts held, to place against
+    /// them, the oldest first. None is held from here on.
+    pub fn placed(&mut self) -> Vec<(String, i64)> {
+        self.heard = true;
+        std::mem::take(&mut self.held)
+    }
+}
+
+/// Whether the session of `record`, kept, can be offered now: its machine
+/// in reach and its record saying words that join it.
+pub fn joinable(record: &Value) -> bool {
+    Session(record).reachable() && !joins_by(record).is_null()
 }
 
 /// The id one is kept by: pi's for it where the presence of `record` says
@@ -271,8 +346,18 @@ mod tests {
             Vec::<&str>::new(),
             "no words to join it by, so none to run"
         );
-        let mut back = skiff.clone();
-        back["attach"] = json!("mycelium attach r-skiff");
+        // The node may say its words still while its machine is out of
+        // reach (session.rs's fixture of what it sends): none to run yet.
+        let mut worded = skiff.clone();
+        worded["attach"] = json!("mycelium attach r-skiff");
+        assert_eq!(
+            (joinable(&worded), ids(&offered_of(&kept, &[&worded]))),
+            (false, Vec::<&str>::new()),
+            "out of reach it isn't offered, whatever words its record has"
+        );
+        let mut back = worded.clone();
+        back["state"] = json!("running");
+        assert!(joinable(&back), "in reach with words, it can be joined");
         assert_eq!(
             offered_of(&kept, &[&back])[0]["session"]["attach"],
             json!(["zsh", "-lic", "mycelium attach r-skiff"]),
@@ -315,7 +400,7 @@ mod tests {
         }
         // Said as before, or not said at all, each stays: a record may
         // leave with a machine lost.
-        assert!(!kept.ended([&skiff, &dory].into_iter()), "none ended");
+        assert_eq!(kept.ended([&skiff, &dory].into_iter()), None, "none ended");
         assert_eq!(kept.shut.len(), 3);
         // One closed where it ran goes, as does one that runs here now;
         // one carried, closed here while another machine runs it, stays.
@@ -325,21 +410,80 @@ mod tests {
         here["here"] = json!(true);
         let mut left = punt.clone();
         left["standing"] = json!("closed");
-        assert!(
+        left["here"] = json!(true);
+        left["machine"] = json!("this-one");
+        assert_eq!(
             kept.ended([&closed, &here, &left, &punt].into_iter()),
-            "two ended"
+            Some(vec!["SKIFF1".to_owned(), "DORY02".to_owned()]),
+            "two ended, and are named"
         );
-        let still: Vec<&str> = kept
-            .shut
-            .iter()
-            .filter_map(|one| one["id"].as_str())
-            .collect();
-        assert_eq!(still, ["r-punt"]);
+        let still = |kept: &Kept| -> Vec<String> {
+            let named = |one: &Value| one["id"].as_str().map(str::to_owned);
+            kept.shut.iter().filter_map(named).collect()
+        };
+        assert_eq!(still(&kept), ["r-punt"]);
+        // Its machine lost and its record gone with it, what's left says
+        // nothing of the one kept: the record closed here it was carried
+        // from, another session closed at its address, and a record that
+        // says nothing of where it runs (#9073's round).
+        let mut other = room("r-other", "PUNT03");
+        other["standing"] = json!("closed");
+        let mut unsaid = punt.clone();
+        unsaid.as_object_mut().expect("a record").remove("here");
+        for (one, what) in [
+            (&left, "closed on the machine it left"),
+            (&other, "another's"),
+            (&unsaid, "here unsaid"),
+        ] {
+            assert_eq!(kept.ended([one].into_iter()), None, "{what}");
+        }
+        assert_eq!(still(&kept), ["r-punt"]);
+        // Said running on another machine, it's kept on that one, so the
+        // record closed where it ran before lets nothing go, and one
+        // closed where it runs now does.
+        let mut carried = punt.clone();
+        carried["machine"] = json!("quay");
+        assert_eq!(
+            kept.ended([&carried].into_iter()),
+            Some(Vec::new()),
+            "kept on the machine that runs it now, none let go"
+        );
+        let mut before = punt.clone();
+        before["standing"] = json!("closed");
+        assert_eq!(
+            kept.ended([&before].into_iter()),
+            None,
+            "closed where it was"
+        );
+        carried["standing"] = json!("closed");
+        assert_eq!(
+            kept.ended([&carried].into_iter()),
+            Some(vec!["PUNT03".to_owned()]),
+            "closed where it ran"
+        );
         // Running elsewhere again at its address, it doesn't come back.
         assert_eq!(
-            ids(&offered_of(&kept, &[&skiff, &dory])),
+            ids(&offered_of(&kept, &[&skiff, &dory, &punt])),
             Vec::<&str>::new()
         );
+    }
+
+    #[test]
+    fn a_cut_told_before_the_node_says_its_sessions_is_held_until_it_has() {
+        // The newest of an address, none after the node has said, and
+        // none of a session joined again meanwhile.
+        let mut unplaced = Unplaced::default();
+        let long = "A".repeat(ADDRESS_MOST + 1);
+        let held: Vec<bool> = ["SKIFF1", "", long.as_str(), "DORY02", "SKIFF1"]
+            .into_iter()
+            .zip(1..)
+            .map(|(address, at)| unplaced.hold(address, at))
+            .collect();
+        assert_eq!(held, [true, false, false, true, true]);
+        unplaced.joined("DORY02");
+        assert_eq!(unplaced.placed(), [("SKIFF1".to_owned(), 5)]);
+        assert!(!unplaced.hold("SKIFF1", 6), "none once the node has said");
+        assert_eq!(unplaced.placed(), []);
     }
 
     #[test]

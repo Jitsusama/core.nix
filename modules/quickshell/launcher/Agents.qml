@@ -1820,6 +1820,39 @@ Provider {
         return { name, rows: rows.includes(null) ? [] : rows };
     }
 
+    // The rows a walk into Agents takes to the Carry Home of the session `said` names, as `qs
+    // ipc call launcher carryTo` asks it (Launcher.qml's carryTo): each row above its own as
+    // the top level made it, its own last, and `spot`, the act's row a step into that one,
+    // keyed as every row of the act is (topCarryBack). Only the first word said names one
+    // (TalkTo.js), by its address in either case. `session` is null for nobody here, and
+    // `rows` is empty where no walk reaches a Carry Home of it (CarryBack.walkedTo): its row
+    // serves none, as one that runs on this machine or one the daemon has no name of this
+    // machine to carry to, no step into its row lists the act, or the daemon serves no top
+    // level; `unlisted` says, of an empty walk, that its row does serve one, which no step
+    // reaches. Nothing is carried or asked: the rows are only made.
+    function carryWalk(said) {
+        const session = heldAt(TalkTo.named(said).toUpperCase());
+        if (session === null)
+            return { session: null, rows: [], spot: "", unlisted: false };
+        const made = CarryBack.walkedTo(session.address, top.place, key => top.served(key))
+            .map(key => top.rowAt(key));
+        const rows = made.includes(null) ? [] : made;
+        return { session, rows,
+            spot: KeysServed.keyServed("verb:agent:carry", top.servedBy),
+            unlisted: rows.length === 0
+                && CarryBack.offered(session.address, top.place, key => top.served(key)) };
+    }
+
+    // What the foot says when carryTo names a session with no Carry Home a walk could open:
+    // that the link named one with none to open, and all that must hold for Agents to list
+    // one, or, where its row serves one no step reaches (`unlisted`), that, in the act's own
+    // words.
+    function carryless(unlisted) {
+        const said = Words.of("verb:agent:carry").said ?? {};
+        return unlisted ? { what: said.unlisted ?? "", why: said.unlistedWhy ?? "" }
+            : { what: said.unoffered ?? "", why: said.unofferedWhy ?? "" };
+    }
+
     // What the foot says when talkTo names a network: that it didn't talk, and why, since a
     // network has no one lead to say anything to (VKCF3Z, [e1eb0ebe]).
     function leadless() {

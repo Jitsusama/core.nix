@@ -110,6 +110,12 @@ QtObject {
             ["a notice is no kind to filter by", "notice", "E475: Invalid argument: notice"],
             ["a second kind", "look do", "E475: Invalid argument: do"],
             ["a second source", "mail slack", "E475: Invalid argument: slack"],
+            // A word every object answers to is no kind for that (Y2YBTS,
+            // 2026-12-09): it stepped into a place that held nothing.
+            ["a word every table has is neither", "constructor",
+                "E475: Invalid argument: constructor"],
+            ["nor what every table is made from", "__proto__",
+                "E475: Invalid argument: __proto__"],
             ["nothing at all, since - goes back to everything", " ", "E471: Argument required"]
         ];
         for (const [what, arg, error] of refused)
@@ -153,6 +159,24 @@ QtObject {
                 forYou: { kind: "do", source } }));
         check(failures, "sources by name, numbers as numbers",
             offers(Filter.offered(sessions, "do ", said)), "s9 1, s10 1");
+
+        // A source may be named as it likes, by a word every table has
+        // too: it's a source like any other, to step into, to offer and
+        // to name, and it wears For You's own mark.
+        const odd = items.concat([{ key: "n",
+                forYou: { kind: "look", source: "constructor" } }]);
+        const into = Filter.asked("constructor", odd, said);
+        check(failures, "a source named as every table's own word is a source",
+            `${into.error ?? ""}/${keys(Filter.filtered(odd, into))}/${Filter.heading(into, said)}`,
+            "/n/Constructor");
+        check(failures, "and is offered, named and marked as any the table doesn't know",
+            Filter.offered(odd, "look ", said).map(one => {
+                const mark = Filter.markOf(one);
+                return `${one.value} ${one.side} ${one.note} ${mark.glyph ?? "program"}`;
+            }).join(", "), "constructor 1 Constructor forYou, mail 2 Mail mail, "
+                + "slack 1 Slack program");
+        check(failures, "and a kind's mark is its table's own",
+            Filter.markOf({ field: "kind", value: "constructor" }).glyph, "forYou");
 
         // A to-do Agents holds stands under an agent's kind and its own,
         // so neither filter loses it (Now's agentsOwn; #6777's sixth round).

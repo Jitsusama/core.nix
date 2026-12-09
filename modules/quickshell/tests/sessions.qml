@@ -1701,7 +1701,15 @@ ShellRoot {
             far.window.opened === "pi-session.7", JSON.stringify(far.window));
         expect("and one niri lists none of is the node's word alone",
             !find("OUTSHW").window, JSON.stringify(find("OUTSHW").window));
-        Sessions.joinEnded("FARAWY", "255", "pi-session.9");
+        // The script is answered whether the shell knew a session there:
+        // where it ended as a way lost ends one and none is known, as a
+        // shell just started knows none, it's `unknown`, and told again.
+        const answered = [["NOBODY", "255"], ["NOBODY", "69"], ["NOBODY", "1"],
+            ["FARAWY", "255"]].map(one => Sessions.joinEnded(one[0], one[1], "pi-session.9"));
+        expect("a join cut where no machine is known to run a session is answered unknown,"
+            + " and any other heard",
+            JSON.stringify(answered) === '["unknown","unknown","heard","heard"]',
+            JSON.stringify(answered));
         for (const code of ["1", "3", "64", "130"])
             Sessions.joinEnded("FARAWY", code, "pi-session.7");
         joinsTold = true;
@@ -1726,11 +1734,30 @@ ShellRoot {
         expect("a join asked of one offered for its window shutting is kept by its window",
             JSON.stringify(Sessions.joinsComing) === '{"pi-session.41":"FARAWY"}',
             JSON.stringify(Sessions.joinsComing));
+        // The give-up lets go the patience its join was asked with, so a
+        // press on the row offered again joins at once; and a name any
+        // plain object answers to is no join's.
+        Sessions.attaching = Object.assign({}, Sessions.attaching,
+            { "lighthouse:FARAWY": Date.now(), "lighthouse:NOWIN6": 1 });
+        Sessions.untaken("constructor", String(Date.now()), "none");
         Sessions.untaken("pi-session.41", String(Date.now()), "none");
         Sessions.untaken("pi-session.41", String(Date.now()));
+        expect("a join given up is waited for no longer, another's still",
+            Sessions.attaching["lighthouse:FARAWY"] === undefined
+                && Sessions.attaching["lighthouse:NOWIN6"] === 1,
+            JSON.stringify(Sessions.attaching));
+        // One Reopen took whose join then ends as no way lost ends one
+        // stays taken: refused, it would be refused again.
+        Sessions.joined(far, "pi-session.43");
+        Sessions.joinEnded("FARAWY", "1", "pi-session.43");
+        Sessions.untaken("pi-session.43", String(Date.now()), "none");
         Sessions.joined(find("NOWIN6"), "pi-session.42");
         expect("and kept no longer once it's given up, nor for one not offered so",
             JSON.stringify(Sessions.joinsComing) === "{}", JSON.stringify(Sessions.joinsComing));
+        // A word the daemon hears lets go the older one held of its
+        // address, which said after it would undo it.
+        Sessions.joinHeard("join-shut", "HEARD2", null);
+        Sessions.joinHeard("joined", "HEARD2", {});
         Sessions.joinHeard("join-shut", "UNHERD", null);
         Sessions.joinHeard("joined", "UNHERD", null);
         expect("a join the daemon wasn't there to hear is held, the latest word of it",
@@ -1773,8 +1800,8 @@ ShellRoot {
         expect("a join cut says so once, for its own window and not while another is on it, "
             + "one given up is offered again, and only a window niri lists says it's joined",
             JSON.stringify(shut) === JSON.stringify(["join-shut FARAWY", "join-shut FARAWY",
-                "joined FARAWY", "join-shut FARAWY", "joined NOWIN6", "joined FARAWY",
-                "joined LASTLY"]), JSON.stringify(shut));
+                "joined FARAWY", "join-shut FARAWY", "joined FARAWY", "joined NOWIN6",
+                "joined FARAWY", "joined LASTLY"]), JSON.stringify(shut));
         expect("and the join the daemon didn't hear is said once it speaks, once",
             again === 1 && JSON.stringify(Sessions.joinsUnheard) === "{}",
             JSON.stringify([all, Sessions.joinsUnheard]));
