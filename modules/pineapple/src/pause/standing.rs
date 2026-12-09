@@ -573,13 +573,13 @@ pub(super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     Unheld {
         what: UNREAD.to_owned(),
         why: format!(
-            "{told}; whether it stands is not known, so what it paused is left as it is: \
-             nothing agents start meanwhile is paused for it, and nothing a stop paused \
-             is undone, until a look reads it, or finds it taken away as one that will \
-             never read has to be; meanwhile a pineapple resume typed here, whatever it \
-             names, undoes what this stop paused on this machine unless another stands, \
-             and ends no stop it can't read: one that then reads as standing holds again \
-             until resumed"
+            "{told}; whether it stands is not known, so what it paused is left as it is: nothing \
+             agents start meanwhile is paused for it, and nothing a stop paused is undone, until \
+             a look reads it, or finds it taken away as one that will never read has to be, \
+             which undoes it here alone and leaves each machine it reached to be resumed there; \
+             meanwhile a pineapple resume typed here, whatever it names, undoes what this stop \
+             paused on this machine unless another stands, and ends no stop it can't read: one \
+             that then reads as standing holds again until resumed"
         ),
     }
 }

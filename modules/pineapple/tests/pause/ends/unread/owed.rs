@@ -66,6 +66,42 @@ fn a_resume_asks_no_machine_to_resume_a_stop_that_stands_and_each_once_it_is_res
 }
 
 #[test]
+fn a_record_standing_under_the_stops_name_that_gives_no_id_is_given_to_no_machine() {
+    let (state, mut here) = stopped("owed-no-id");
+    let mut record = json(&state.join(RECORD));
+    record
+        .as_object_mut()
+        .expect("a record's fields")
+        .remove("id");
+    fs::write(state.join(RECORD), record.to_string()).expect("the record with no id");
+    let Some(shut) = Shut::of(&state, "stops") else {
+        let _ = fs::remove_dir_all(&state);
+        return;
+    };
+    here.asked.clear();
+    let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    let unasked = |one: &Took| one.failed == ["its stop's record here reads as standing"];
+    assert!(
+        took.len() > 1
+            && took[1..].iter().all(unasked)
+            && asked_with(&here, "machine=mac").is_empty()
+            && paused["undone"].is_null(),
+        "a record that gives no id is its file's stop, as a listing takes it, so one \
+         standing unlisted is given to no machine and its pause isn't marked undone: \
+         {took:?} {paused} {:?}",
+        here.asked
+    );
+    drop(shut);
+    let looked = tended(&plan(), &state, 2 + 60_000, &mut here);
+    assert!(
+        looked.stood == ["stop-all-1"] && looked.took.is_empty(),
+        "and the look that lists it finds the stop standing: {looked:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_resume_that_couldnt_read_its_stops_record_is_finished_by_the_look_that_reads_it_resumed() {
     let (state, mut here) = stopped("owed-resumed");
     resumed(&state, 2);

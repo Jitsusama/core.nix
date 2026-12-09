@@ -64,7 +64,9 @@ const RETRY_MS: u64 = 60_000;
 /// records can't be written: when each standing stop's starts were
 /// last asked, and what each resumed stop's undo left; and each stop
 /// whose own record a look told as unread and none since has read, by
-/// its id.
+/// its id. One whose pause is then taken away, its record never
+/// reading, stays minded, so no end is said until the daemon starts
+/// again: the record is unread still, and an end would say it reads.
 #[derive(Default)]
 struct Minding {
     starts: standing::Minded,

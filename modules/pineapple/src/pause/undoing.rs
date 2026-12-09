@@ -125,6 +125,11 @@ fn here(host: &str, failed: Vec<String>) -> Took {
     }
 }
 
+/// What is said of a machine the stop reached where what is under the
+/// stop's name here is no record of it: gone, torn or another stop's.
+const NO_RECORD: &str = "its stop's record here is gone or is none of its own, so nothing \
+                         here can ask it to resume: it is resumed there";
+
 /// That a record of what was undone couldn't be written, and `why`.
 fn mark_unwritten(why: &str) -> String {
     couldnt("write down what was undone", why)
@@ -142,6 +147,10 @@ fn mark_unwritten(why: &str) -> String {
 /// no machine the stop reached is asked to resume a record that
 /// stands, which it would keep as it stands while it let agents'
 /// starts go, and each is kept to be asked once it reads as resumed.
+/// Nor is one given what is no record of this stop, as another
+/// stop's under its name: with the record gone, torn or another's a
+/// machine can be asked nothing from here, and is said to need its
+/// resume there.
 fn steps(
     plan: &Plan,
     state: &Path,
@@ -178,15 +187,15 @@ fn steps(
     // A record here that can't be read is said of each machine below,
     // which can't be asked without it, and each is kept to try again.
     let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))));
+    // The stop's own as a listing would take it: by the id it gives,
+    // or else its file's name, which is this stop's. Another stop's
+    // record under this one's name is none of this stop.
     let said = read
         .as_ref()
         .ok()
-        .and_then(|text| serde_json::from_str::<Value>(text).ok());
-    // Standing as a listing would take it: by the id it gives, or
-    // else its file's name, which is this stop's.
-    let stands = said.as_ref().is_some_and(|said| {
-        !resume::ended(said) && said["id"].as_str().is_none_or(|one| one == id)
-    });
+        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+        .filter(|said| said["id"].as_str().is_none_or(|one| one == id));
+    let stands = said.as_ref().is_some_and(|said| !resume::ended(said));
     match &read {
         Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(
             "read its stop's record, which holds again if it reads as standing",
@@ -199,10 +208,10 @@ fn steps(
         ),
         _ => {}
     }
-    let unasked = if stands {
-        "its stop's record here reads as standing"
-    } else {
-        "its stop's record here can't be read"
+    let unasked = match &read {
+        _ if stands => "its stop's record here reads as standing",
+        Err(why) if !resume::reads_as_none(why) => "its stop's record here can't be read",
+        _ => NO_RECORD,
     };
     let mut took = vec![here(host, failed)];
     let mut machines_left = Vec::new();

@@ -9,7 +9,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pineapple::pause::{self, Plan, Tending};
+use pineapple::pause::{self, Plan, Tending, Took};
 
 use super::super::standing::tended;
 use super::super::{FORKS, Machine, asked_with, json, machine, plan, resumed, running, scratch};
@@ -166,7 +166,9 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
                     "; whether it stands is not known, so what it paused is left as it \
                      is: nothing agents start meanwhile is paused for it, and nothing a \
                      stop paused is undone, until a look reads it, or finds it taken \
-                     away as one that will never read has to be; meanwhile a pineapple \
+                     away as one that will never read has to be, which undoes it here \
+                     alone and leaves each machine it reached to be resumed there; \
+                     meanwhile a pineapple \
                      resume typed here, whatever it names, undoes what this stop paused \
                      on this machine unless another stands, and ends no stop it can't \
                      read: one that then reads as standing holds again until resumed"
@@ -246,6 +248,7 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
     for (name, spoil) in spoils {
         let (state, mut here) = stopped(name);
         spoil(&state.join(RECORD));
+        here.asked.clear();
         let looked = tended(&plan(), &state, 2, &mut here);
         assert!(
             looked.took.len() == 1
@@ -255,6 +258,22 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
             "{name}: a record that isn't there, whose folder isn't, or whose bytes \
              are no record, was read: it stands for no stop, so what it paused is \
              undone, as before: {looked:?} {:?}",
+            here.asked
+        );
+        let paused = json(&state.join("paused/stop-all-1.json"));
+        let there = |one: &Took| {
+            one.machine == "mac"
+                && one.failed.len() == 1
+                && one.failed[0].starts_with("its stop's record here is gone or is none of its")
+                && one.failed[0].ends_with(": it is resumed there")
+        };
+        assert!(
+            asked_with(&here, "machine=mac").is_empty()
+                && looked.took[0].1.iter().any(there)
+                && paused["undone"].is_null(),
+            "{name}: the Mac it reached is asked nothing, since nothing here is a \
+             record of the stop to resume it with, another stop's least of all, and \
+             is said to need its resume there: {looked:?} {paused} {:?}",
             here.asked
         );
         let _ = fs::remove_dir_all(&state);
@@ -385,9 +404,11 @@ fn joels_resume_undoes_what_an_unread_stop_paused_and_ends_no_stop_it_cant_read(
         looked.stood == ["stop-all-1"]
             && looked.took.is_empty()
             && looked.unheld.is_empty()
-            && ["work-1-2.scope", "work-9-9.scope"]
-                .iter()
-                .all(|unit| looked.froze.iter().any(|froze| froze == unit)),
+            && ["work-1-2.scope", "work-9-9.scope"].iter().all(|unit| {
+                let asked = asked_with(&here, "systemctl --user freeze");
+                looked.froze.iter().any(|froze| froze == unit)
+                    && asked.iter().any(|asked| asked.contains(unit))
+            }),
         "but the resume ended no stop it couldn't read, as the look's warning says: \
          the look that reads the record finds it standing and holds agents' work \
          again, what the resume thawed and what started since, until it is \
