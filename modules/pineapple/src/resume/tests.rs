@@ -4,6 +4,8 @@
 use super::*;
 use crate::record;
 
+mod told;
+
 /// A stops folder of its own, in a state folder of its own, as the
 /// resumes are kept beside it.
 fn folder(name: &str, records: &[Value]) -> PathBuf {
@@ -158,10 +160,10 @@ fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
     ];
     let dir = folder("as-joel-pressed", &records);
     let resume = 1_700_000_050_000_000;
-    let ended = as_joel(&dir, "all", 1, resume, false).expect("resumes");
+    let ends = as_joel(&dir, "all", 1, resume, false).expect("resumes");
     let left: Vec<String> = standing(&dir).into_iter().map(|stop| stop.id).collect();
     assert_eq!(
-        (ended, left),
+        (ends.ended, left),
         (
             vec!["before".to_owned(), "unpressed".to_owned()],
             vec!["after".to_owned(), "untimed".to_owned()]
@@ -228,7 +230,8 @@ fn joels_resume_ends_a_stop_only_where_it_was_said_pressed_and_widened_before_it
         ("n-heard-after", json!({"heard_at": 1_700_000_060_000_u64})),
     ];
     let dir = folder("as-joel-each", &cases.iter().map(made).collect::<Vec<_>>());
-    let mut ended = as_joel(&dir, "all", 1, 1_700_000_050_000_000, false).expect("resumes");
+    let ends = as_joel(&dir, "all", 1, 1_700_000_050_000_000, false).expect("resumes");
+    let mut ended = ends.ended;
     let mut left: Vec<String> = standing(&dir).into_iter().map(|stop| stop.id).collect();
     // Each in its name's order, whatever order the folder gave them in.
     ended.sort();
@@ -286,12 +289,16 @@ fn joels_resume_ends_only_stops_said_before_it_and_known_to_be() {
     let dir = folder("as-joel", &records);
     let resume = 1_700_000_050_000_000;
     assert_eq!(
-        as_joel(&dir, "all", 1, resume, true).expect("resumes"),
+        as_joel(&dir, "all", 1, resume, true)
+            .expect("resumes")
+            .ended,
         ["before", "heard"],
         "said or heard before it, and in shadow"
     );
     assert_eq!(
-        as_joel(&dir, "all", 1, resume, false).expect("resumes"),
+        as_joel(&dir, "all", 1, resume, false)
+            .expect("resumes")
+            .ended,
         ["live"],
         "a live stop too, once resumes may end one"
     );

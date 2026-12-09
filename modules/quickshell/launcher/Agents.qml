@@ -2193,19 +2193,20 @@ Provider {
             // for a session not heard yet (topGoTo) and still not heard as
             // it's pressed has nowhere to go, and says so on Agents as a
             // notice's Go To does for a session no longer here, the
-            // launcher having shut for it by then: that it isn't heard
-            // yet while no session here was (Sessions' heard), since
-            // "ended" is then said on no evidence, as Super+S's line
-            // holds too. Over a launcher he's opened again by then
-            // nothing is said, and the journal says the key went nowhere.
+            // launcher having shut for it by then, in the words the
+            // launcher has for it (its goneSaid: not heard yet while no
+            // session here was). Where nothing is said, over a launcher
+            // he's opened again by then or with none to say it, the
+            // journal says the key went nowhere and what was known.
             switch: () => act("switch", { later: true, run: () => {
                 const going = current();
                 if (going.unheard === true) {
-                    const early = Sessions.heard ? false : "unheard";
-                    if (provider.launcher?.toldGone?.(early) !== true)
+                    if (provider.launcher?.toldGone?.() !== true)
                         console.info("launcher: Go To found no session at "
-                            + `${String(session.address).toUpperCase()} and said nothing,`
-                            + " as the launcher was in use");
+                            + `${JSON.stringify(String(session.address).toUpperCase())},`
+                            + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
+                            + ` and said nothing: ${provider.launcher ? "the launcher was in use"
+                                : "there was no launcher to say it"}`);
                     return;
                 }
                 provider.heard(session.address);

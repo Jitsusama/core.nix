@@ -202,14 +202,15 @@ pub(super) fn both(one: &str, joiner: &str, other: &str) -> String {
 pub(super) const NAMED_MOST: usize = 40;
 
 /// `names` as a journal line tells them, units or timers as systemd or
-/// a stop's record names them: each made plain by [`one_line`], and
+/// a stop's record names them, or stops by their ids: each made plain by [`one_line`], and
 /// only the first of them told, as many as [`NAMED_MOST`] and as fit
 /// whole in [`NAMES_MOST`] characters with what parts them, so however
 /// much of agents' work runs the line stays one journald keeps whole,
 /// and a name can't write a line of its own. Every name not told is
 /// counted, so those told and the count are all there were, and no
 /// name is told in part past what [`one_line`] keeps of it.
-pub(super) fn named(names: &[String]) -> String {
+#[must_use]
+pub fn named(names: &[String]) -> String {
     let mut told: Vec<String> = Vec::new();
     let mut spent = 0;
     for name in names.iter().take(NAMED_MOST) {

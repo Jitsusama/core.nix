@@ -131,6 +131,7 @@ impl<Out: Write> Window<Out> {
             // list is said to hold.
             Lists::Search => every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &read)),
             Lists::Keys => help::holds(),
+            Lists::Buffers => self.buffered().len(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -177,6 +178,7 @@ impl<Out: Write> Window<Out> {
                 .into_iter()
                 .map(Found::Help)
                 .collect(),
+            Lists::Buffers => self.buffers_answering(typed),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.

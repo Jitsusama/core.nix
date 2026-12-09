@@ -303,15 +303,15 @@ function cellFor(one, cells, running, parked) {
 }
 
 // The words a Go To whose session isn't held says, `{ gone, why }`, from
-// its notice's `said` (words/notices.json's verb:notice:goTo): its `moved`
-// pair where the session has `moved` on to another quest (true), its
-// `unheard` pair where no session here was heard yet ("unheard"), else its
-// own, and its own where that pair says nothing, so the foot is never bare.
-function goneWords(said, moved) {
+// its notice's `said` (words/notices.json's verb:notice:goTo), by `why` it
+// isn't: its `moved` pair where the session has moved on to another quest
+// (true), its `unheard` pair where no session here was heard yet ("unheard"),
+// else its own, and its own where that pair says nothing, so the foot is never bare.
+function goneWords(said, why) {
     const pair = one => ({ gone: typeof one?.gone === "string" ? one.gone : "",
         why: typeof one?.why === "string" ? one.why : "" });
-    const other = pair(moved === "unheard" ? said?.unheard : said?.moved);
-    return (moved === true || moved === "unheard") && other.gone !== "" ? other : pair(said);
+    const other = pair(why === "unheard" ? said?.unheard : said?.moved);
+    return (why === true || why === "unheard") && other.gone !== "" ? other : pair(said);
 }
 
 // Whether the session that left look `one` is still held, running or

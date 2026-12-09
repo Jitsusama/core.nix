@@ -637,24 +637,14 @@ fn unconfirmed(message: &Message) -> String {
 /// and until Slack resumes are let go live, only the stops written in
 /// shadow. `at` is when it's heard, in milliseconds, and when it was
 /// said, in microseconds; `named` is what the journal names it by.
+/// The journal is told what each reach came to, one that ended no
+/// stop too, as each is weighed, and those past a few that ended none
+/// together on one line (`resume::told_each`).
 fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), named: &str, shadow: bool) {
-    let (now, said) = at;
     let shadow = shadow || !SLACK_RESUMES_LIVE;
-    for reach in reaches {
-        let scope = match reach {
-            Target::Everything => "all".to_owned(),
-            named => named.to_string(),
-        };
-        let ended = resume::as_joel(stops, &scope, now, said, shadow);
-        match ended {
-            Ok(ids) if ids.is_empty() => {}
-            Ok(ids) if shadow => {
-                eprintln!("<5>a resume, in shadow, of {}: {named}", ids.join(", "));
-            }
-            Ok(ids) => eprintln!("<5>Joel resumed {}: {named}", ids.join(", ")),
-            Err(error) => eprintln!("<3>couldn't resume what Joel named: {error}"),
-        }
-    }
+    resume::told_each(stops, reaches, at, shadow, named, |line| {
+        eprintln!("{line}");
+    });
 }
 
 /// Say a reply the rules let through, and whether it counts as said: in

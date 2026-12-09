@@ -335,14 +335,6 @@ function leaveSaid(act, guess) {
     return `${act}; ${holds}`;
 }
 
-// A modifier pressed `alone`, as Shift or Ctrl, chose nothing, so the
-// Return after it is still the first key after the leave. A key with no
-// name isn't one, as é or Delete typed into the find moves the rows.
-function passedOver(guess, alone) {
-    return alone && guess.keys >= 0
-        ? Object.assign({}, guess, { keys: guess.keys + 1 }) : guess;
-}
-
 // Whether a Return holds still, doing nothing, under `guess`, and what's
 // guessed after it. `now` is the field's keys, this Return counted, as
 // it counts a key before it acts; the time in ms; the launcher's depth;

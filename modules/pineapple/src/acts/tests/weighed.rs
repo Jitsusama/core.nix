@@ -27,7 +27,8 @@ fn a_stop_joel_pressed_is_weighed_by_his_press_against_a_resume_of_his() {
     ] {
         let dir = pressed(name);
         let ended = resume::as_joel(&dir.join("stops"), "all", 80_000, resume, false)
-            .expect("the resume is weighed");
+            .expect("the resume is weighed")
+            .ended;
         let made = record_of(&dir, "slack-C1-2.0");
         assert_eq!(
             (
@@ -49,9 +50,42 @@ fn a_stop_joel_pressed_is_weighed_by_his_press_against_a_resume_of_his() {
 /// Whether a resume of Joel's said at `said`, in microseconds, leaves
 /// the stop `id` of `dir` standing.
 fn outlasts(dir: &Path, id: &str, said: u128) -> bool {
-    let ended = resume::as_joel(&dir.join("stops"), "all", 80_000, said, false)
+    let ends = resume::as_joel(&dir.join("stops"), "all", 80_000, said, false)
         .expect("the resume is weighed");
-    ended.is_empty() && record_of(dir, id)["resumed"].is_null()
+    ends.ended.is_empty() && record_of(dir, id)["resumed"].is_null()
+}
+
+#[test]
+fn each_later_press_moves_the_stops_mark_holding_the_folder_and_outlasts_a_resume_between() {
+    let dir = pressed("weighed-pressed-thrice");
+    let again = |now: u64| {
+        fs::remove_file(dir.join("acted.jsonl")).expect("the press before is forgotten");
+        placed::held(|| press(&dir, &ask("stop", JOKE), now, &Words::default()))
+    };
+    let (second, held) = again(90_000);
+    let marked = record_of(&dir, "slack-C1-2.0");
+    assert!(
+        second.is_ok()
+            && held == [true, true]
+            && (&marked["heard_at"], &marked["pressed"])
+                == (&json!(60_000), &json!({"at": 90_000, "by": BY})),
+        "a press on a saying whose stop Joel's press made stands marks that stop as \
+         pressed then, holding the folder at the mark's sync and at its folder's: \
+         {second:?} {held:?} {marked}"
+    );
+    let (third, held) = again(120_000);
+    let marked = record_of(&dir, "slack-C1-2.0");
+    assert!(
+        third.is_ok()
+            && held == [true, true]
+            && marked["pressed"] == json!({"at": 120_000, "by": BY})
+            && outlasts(&dir, "slack-C1-2.0", 100_000_000)
+            && !outlasts(&dir, "slack-C1-2.0", 130_000_000),
+        "a press after that moves the mark to its own time, held the same way, so a \
+         resume said between the two leaves the stop and one said after both ends \
+         it: {third:?} {held:?} {marked}"
+    );
+    let _ = fs::remove_dir_all(&dir);
 }
 
 /// Keeps in `dir` a live stop said forty seconds in, which a resume of

@@ -2316,6 +2316,10 @@ NO_CARRY_HOME = (
     " runs on another machine in reach, on a quest, and a session runs on this machine"
 )
 NOT_HERE = "its session isn't here: it has ended, or runs where this launcher can't see it"
+NOT_HEARD = (
+    "its session isn't heard yet: nothing is heard of the sessions here yet, so it may be"
+    " running still"
+)
 
 
 def told_in_agents(shell: Shell, said: str) -> None:
@@ -6235,20 +6239,29 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
             stepped_into_its_acts(shell, "Early Quest")
             shell.down_to("Go To")
             shell.send_key("ret")
-            shell.launcher_until(
-                lambda shown: (
-                    shown["open"]
-                    and any(
-                        "its session isn't" in said.replace("\xa0", " ") for said in shown["saying"]
-                    )
-                )
-            )
-            early = " ".join(shell.showing()["saying"]).replace("\xa0", " ")
+            # Judged on the reading the wait passed on, not on a later one.
+            seen: list[str] = []
+
+            def said_gone(shown: Json) -> bool:
+                foot = " ".join(shown["saying"]).replace("\xa0", " ")
+                if shown["open"] and "its session isn't" in foot:
+                    seen.append(foot)
+                return bool(seen)
+
+            shell.launcher_until(said_gone)
+            early = seen[0]
             assert "its session isn't heard yet" in early, (
                 f"a Go To pressed before any session was heard wasn't said as not heard: {early}"
             )
             assert "ended" not in early, f"it was said ended on no evidence: {early}"
             shell.close_launcher()
+            # A link's Go To and its carry, asked meanwhile of a session nothing names, say the
+            # same: whichever key asks, nothing has said it ended.
+            for verb in ("goTo", "carryTo"):
+                did = followed(shell, verb, "GONE43")
+                assert did == {"done": False, "said": NOT_HEARD}, did
+                told_in_agents(shell, "its session isn't heard yet")
+                shell.close_launcher()
             stepped_into_its_acts(shell, "Early Quest")
             since = shell.mark()
         shell.reported(
