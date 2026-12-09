@@ -24,12 +24,12 @@ use std::time::{Duration, Instant};
 /// no hold's id, one in a pi host on gull, and two whose addresses
 /// differ only in case; then three on tern, a machine a link reaches:
 /// two whose presences say holds that are no hold's id, and one held
-/// as an id of no eight digits of hex; then two more in a pi host on
-/// tern, one whose presence names what is no host of the realm and
-/// one a conversation that is no id. Three wait on their person: skiff's own
+/// as an id of no eight digits of hex; then four more in a pi host on
+/// tern, two whose presences name what is no host of the realm and a
+/// conversation that is no id, twice. Three wait on their person: skiff's own
 /// window the longest, then the one whose title holds a hold's id,
 /// then tern's.
-const CELLS: [&str; 21] = [
+const CELLS: [&str; 23] = [
     r#"{"key":"session:FAR001","id":"02f9","address":"FAR001","title":"Far Harbour","state":"busy","machine":"tern","groups":[],"wants":{"kind":"question","since":"2026-12-05T20:30:00Z","said":"which way?"}}"#,
     r#"{"key":"session:HERE01","id":"01a1","address":"HERE01","title":"Near Harbour","state":"busy","machine":"skiff","groups":[],"wants":{"kind":"question","since":"2026-12-05T20:00:00Z","said":"which berth?"}}"#,
     r#"{"key":"session:OUT001","id":"03c2","address":"OUT001","title":"Out at Sea","state":"busy","machine":"gull","groups":[]}"#,
@@ -51,6 +51,8 @@ const CELLS: [&str; 21] = [
     r#"{"key":"session:ODD003","id":"0d6c","address":"ODD003","title":"Long Mooring","state":"busy","machine":"tern","groups":[]}"#,
     r#"{"key":"session:ODD004","id":"0e7d","address":"ODD004","title":"Odd Host","state":"busy","machine":"tern","groups":[]}"#,
     r#"{"key":"session:ODD005","id":"0f8e","address":"ODD005","title":"Odd Talk","state":"busy","machine":"tern","groups":[]}"#,
+    r#"{"key":"session:ODD006","id":"0a9f","address":"ODD006","title":"Odd Host Unsaid","state":"busy","machine":"tern","groups":[]}"#,
+    r#"{"key":"session:ODD007","id":"0bb0","address":"ODD007","title":"Odd Talk Unsaid","state":"busy","machine":"tern","groups":[]}"#,
 ];
 
 /// The same sessions as the node's `Sessions` says them: tern's with the
@@ -68,16 +70,17 @@ const CELLS: [&str; 21] = [
 /// never run. The one whose hold is no hold's id names a socket beside
 /// the held folder; gull's hosted one has no words while no link
 /// reaches it; and of the twins tern's is held and skiff's is not.
-/// Of the last three, on tern, two are held as a word that reads as
+/// Of the three after them, on tern, two are held as a word that reads as
 /// an option and as the word for an asker's own hold: for the first
 /// its node says no words though its link reaches tern, and for the
 /// second it says words, as a node from before 8 December 2026 built
 /// them for any hold. The third is held as an id that is no eight
-/// digits of hex, with the words its node says join it. The last two
+/// digits of hex, with the words its node says join it. The last four
 /// are in a pi host on tern: the first names, as its host, a word
 /// that reads as an option, with words as a node from before 9
 /// December 2026 built them for any host; the second names a
-/// conversation that reads as one, with words built so too.
+/// conversation that reads as one, with words built so too; and the
+/// last two name the same with no words, as a node says them now.
 const SESSIONS: &str = concat!(
     r#"{"id":"02f9","address":"FAR001","machine":"tern","groups":[],"state":"busy","#,
     r#""held":"5e55aaaa","attach":["sh","-c","echo joined $0; exit 3","5e55aaaa"],"#,
@@ -139,7 +142,11 @@ const SESSIONS: &str = concat!(
     r#""host":"--through-here","conversation":"c0ffee","#,
     r#""attach":["sh","-c","echo words for no host ran"],"at":"2026-12-05T21:00:00Z"},"#,
     r#"{"id":"0f8e","address":"ODD005","machine":"tern","groups":[],"host":"work-attended","#,
-    r#""state":"busy","conversation":"--help","attach":["id"],"at":"2026-12-05T21:00:00Z"}"#,
+    r#""state":"busy","conversation":"--help","attach":["id"],"at":"2026-12-05T21:00:00Z"},"#,
+    r#"{"id":"0a9f","address":"ODD006","machine":"tern","groups":[],"state":"busy","#,
+    r#""host":"--through-here","conversation":"c0ffee","at":"2026-12-05T21:00:00Z"},"#,
+    r#"{"id":"0bb0","address":"ODD007","machine":"tern","groups":[],"state":"busy","#,
+    r#""host":"work-attended","conversation":"--help","at":"2026-12-05T21:00:00Z"}"#,
 );
 
 /// The stand-in node's own machine, skiff, as `Machine` asks it.
@@ -772,28 +779,21 @@ fn a_hold_that_is_no_id_on_a_machine_a_link_reaches_is_not_blamed_on_a_link() {
 // and the conversation tern says a session of its own is in are two
 // more words of the command that joins it from here. So what tern
 // said is what is said, quoted, and the words a node from before 9
-// December 2026 built for any host are not run.
+// December 2026 built for any host are not run. Round 000017 (F1):
+// so it is said with no words too, as a node says such a one now.
 #[test]
 fn a_host_or_conversation_that_is_none_on_a_machine_a_link_reaches_is_said_as_that() {
     let home = short_home();
     let (socket, _) = node(home.path());
-    let whys = [
-        (
-            "ODD004",
-            "tern says ODD004 is in a pi host that isn't joined: \"--through-here\" is no host \
-             of realm work",
-        ),
-        (
-            "ODD005",
-            "tern says ODD005 is in its pi host work-attended as \"--help\", which is no \
-             conversation's id",
-        ),
-    ];
-    for (name, why) in whys {
-        let (ran, said) = attach(home.path(), &socket, name);
+    let host = "is in a pi host that isn't joined: \"--through-here\" is no host of realm work";
+    let talk = "is in its pi host work-attended as \"--help\", which is no conversation's id";
+    let whys = [("4", host), ("5", talk), ("6", host), ("7", talk)];
+    for (name, why) in whys.map(|(one, why)| (format!("ODD00{one}"), why)) {
+        let (ran, said) = attach(home.path(), &socket, &name);
         assert_eq!(ran.status.code(), Some(1), "nothing is joined: {said}");
+        let why = format!("tern says {name} {why}");
         assert!(
-            said.contains(why) && !said.contains("no link") && ran.stdout.is_empty(),
+            said.contains(&why) && !said.contains("no link") && ran.stdout.is_empty(),
             "what tern said is said, no link is blamed and no words run: {said} {ran:?}"
         );
     }

@@ -267,6 +267,11 @@ fn hosted_on_heron(host: &str, conversation: &str) -> Session {
 // names what, as it does of a hold, in lines counted apart from the
 // holds', the word cut where it is long. One on this machine is
 // given its words as it was (our round 000016, F10, F11, F12, F14).
+// Round 000017 (F5, F6): the host named at length is on heron, which
+// a link reaches, so that no words join it is the rule's doing; and
+// a conversation named at length, a new line in it, is said plain
+// and cut as a host is. Round 000018 (F6, F13): that conversation is
+// heron's as well, asked of a second node that had said no line.
 #[tokio::test]
 async fn a_session_elsewhere_in_what_is_no_host_or_conversation_is_given_no_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -283,8 +288,15 @@ async fn a_session_elsewhere_in_what_is_no_host_or_conversation_is_given_no_word
     let joined = skiff.attach(&hosted_on_heron("work-attended", &longest));
     assert!(joined.is_some(), "as is a conversation of 128 letters");
     // One line of a hold is said of heron first: were these counted
-    // with the holds' lines, the eighth below would go unsaid.
+    // with the holds' lines, the seventh below would go unsaid and
+    // the line that no more of heron's are said would come one sooner.
     assert_eq!(skiff.attach(&held_on_heron("-h")), None);
+    let long = hosted_on_heron(&format!("work-{}", "x".repeat(700)), "c0ffee");
+    assert_eq!(
+        skiff.attach(&long),
+        None,
+        "none join one in a host named at length"
+    );
     let odd = [
         ("--through-here", "c0ffee"),
         ("play-attended", "c0ffee"),
@@ -302,12 +314,15 @@ async fn a_session_elsewhere_in_what_is_no_host_or_conversation_is_given_no_word
             assert_eq!(joined, None, "no words join {conversation:?} in {host:?}");
         }
     }
-    let mut long = hosted_on_heron(&format!("work-{}", "x".repeat(700)), "c0ffee");
-    long.machine = "tern".to_owned();
+    // A node that has said no line of heron yet, linked to it as the
+    // first is, so the line is said and the rule is why none join it.
+    let other = tempfile::tempdir().expect("a temporary folder");
+    let fresh = skiff_linked_to_heron(other.path()).await;
+    let long = hosted_on_heron("work-attended", &format!("c\n{}", "x".repeat(7000)));
     assert_eq!(
-        skiff.attach(&long),
+        fresh.attach(&long),
         None,
-        "nor one in a host named at length"
+        "none join a conversation named at length"
     );
     let mut here = hosted_on_heron("play-attended", "--help");
     here.machine = "skiff".to_owned();
@@ -322,9 +337,13 @@ async fn a_session_elsewhere_in_what_is_no_host_or_conversation_is_given_no_word
     let said: Vec<String> = said.filter(|line| line.contains("pi host")).collect();
     assert_eq!(
         said.len(),
-        odd.len() + 1,
-        "each is said, and once: {said:?}"
+        10,
+        "eight of heron's, that no more of its are, and the fresh node's one: {said:?}"
     );
+    // Heron's first is the host named at length, its next seven the
+    // first seven above, and its ninth, for the eighth above, the
+    // line that no more of its are said; the last above has none.
+    // The tenth is the one line of the node that had said none.
     assert_eq!(
         said[8],
         "more lines than the 8 said of one machine in one hour of such lines name a session \
@@ -333,21 +352,30 @@ async fn a_session_elsewhere_in_what_is_no_host_or_conversation_is_given_no_word
         "heron's ninth is said as that no more of its are"
     );
     assert!(
-        said[9].ends_with(
+        said[0].ends_with(
             "x (cut short)\" is no host of realm work, which are work-attended and \
              work-background, so this node says no words that join it"
         ),
         "a host named at length is cut, and what is said of it is whole: {}",
+        said[0]
+    );
+    let begun =
+        "LANE01 (session s-far) on heron is said to be in its pi host work-attended as \"c x";
+    let ended = "x (cut short)\", which is no conversation's id, so this node says no words that \
+                 join it";
+    assert!(
+        said[9].starts_with(begun) && said[9].ends_with(ended) && said[9].len() < 800,
+        "a conversation named at length is said plain and cut: {}",
         said[9]
     );
     assert_eq!(
-        said[0],
+        said[1],
         "LANE01 (session s-far) on heron is said to be in a pi host that isn't joined, \
          \"--through-here\" is no host of realm work, which are work-attended and \
          work-background, so this node says no words that join it"
     );
     assert_eq!(
-        said[2],
+        said[3],
         "LANE01 (session s-far) on heron is said to be in its pi host work-attended as \
          \"--help\", which is no conversation's id, so this node says no words that join it"
     );
