@@ -175,7 +175,7 @@ function listsAgain(held) {
 
 // What the end of one of a source's asks says to whoever waits on that
 // source, where several may be out at once and only the words searched
-// last are wanted (PastNotices.qml's searchAnswered), as { says, told }:
+// last are wanted (NoticeAsks.qml's searchAnswered), as { says, told }:
 // "found" for an answer to the wanted words, "dropped" for one to other
 // words, "left" for one that never came, its daemon gone or refusing, or
 // null. The ask is { wanted, asked, out, told }: the words wanted, those

@@ -743,6 +743,7 @@ let
         "Timekeeping.qml"
         "Words.qml"
         "launcher/Explainer.qml"
+        "launcher/NoticeAsks.qml"
         "launcher/Now.qml"
         "launcher/PastNotices.qml"
         "launcher/Provider.qml"
