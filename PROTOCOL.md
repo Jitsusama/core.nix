@@ -18406,7 +18406,11 @@ holds no subject's hub. An id is the presence's own word as well,
 which a worker's socket and the store hold to a file's name, an `@`
 among its letters: one that reads as a source's name, by opening
 `receptor:`, by holding an `@` or by a letter outside ASCII, is no
-name to go by, and a session left with that alone is none. A make's
+name to go by, and a session left with that alone is none. A
+worker's socket refuses a presence whose session reads so, in words
+that say it reads as a source's name, as it refuses one whose session
+is no file's name; one the store kept from an older build, or another
+machine says, is still read as none. A make's
 asker and the orderer of a
 carry are still told by the first name a presence lists, and only
 where that is an address: a session that lists another first is told
