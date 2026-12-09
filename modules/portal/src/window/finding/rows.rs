@@ -1,0 +1,105 @@
+//! Rows of the finder's list selected and copied, as his editor
+//! selects whole lines of a buffer and yanks them: `V` begins at the
+//! chosen row and the keys that move the choice take the selection's
+//! end with it, `y` copies what's selected and `yy` the chosen row,
+//! or as many rows as the count before it. What's copied goes to his
+//! clipboard through the window's terminal, each row as it reads with
+//! its end, and stays lit a moment as his editor lights what it
+//! yanked. Nothing of the list or of what it lists is changed.
+
+use std::io::{self, Write};
+
+use crossterm::clipboard::CopyToClipboard;
+use crossterm::queue;
+
+use crate::finder::{self, LitRows};
+use crate::modes::Step;
+use crate::select::Picked;
+use crate::window::Window;
+
+impl<Out: Write> Window<Out> {
+    /// Begins a selection of rows at the finder's choice.
+    pub(in crate::window) fn picks(&mut self) {
+        self.finding.picked = Some(self.finding.choice.at());
+    }
+
+    /// Copies rows of the finder's list to his clipboard: those
+    /// selected, the choice then going to the first of them, where
+    /// his editor leaves the cursor once it has copied a selection,
+    /// or the chosen row and those after it that make `count`, as
+    /// many as the list still holds. It says how many only past two,
+    /// as his editor does, and a list with no row says so and leaves
+    /// his clipboard be.
+    ///
+    /// # Errors
+    ///
+    /// The window's terminal couldn't be written to.
+    pub(in crate::window) fn copies(&mut self, count: u32) -> io::Result<()> {
+        let at = self.finding.choice.at();
+        let more = usize::try_from(count.saturating_sub(1)).unwrap_or(usize::MAX);
+        let (first, last) = match self.finding.picked.take() {
+            Some(from) => (from.min(at), from.max(at)),
+            None => (at, at.saturating_add(more)),
+        };
+        let found = &self.finding.found;
+        let last = last.min(found.len().saturating_sub(1));
+        let rows = found.get(first..=last).unwrap_or_default();
+        if rows.is_empty() {
+            self.modes.note = Some(vec!["no row to yank".to_owned()]);
+            return Ok(());
+        }
+        let mut text = String::new();
+        for row in rows {
+            text.push_str(&finder::reads(row));
+            text.push('\n');
+        }
+        let copied = rows.len();
+        queue!(self.aside, CopyToClipboard::to_clipboard_from(text))?;
+        self.finding.copied = Some((first, last));
+        if copied > 2 {
+            self.modes.note = Some(vec![format!("{copied} lines yanked")]);
+        }
+        let back = i32::try_from(at - first).unwrap_or(i32::MAX);
+        if back > 0 {
+            self.choose(Step::By(-back));
+        }
+        Ok(())
+    }
+
+    /// The rows lit besides the chosen one: those being selected,
+    /// from the row it began on to the choice, or those just copied.
+    pub(in crate::window) fn rows_lit(&self) -> Option<LitRows> {
+        let at = self.finding.choice.at();
+        let picked = self.finding.picked.map(|from| LitRows {
+            first: from.min(at),
+            last: from.max(at),
+            copied: false,
+        });
+        let copied = self.finding.copied.map(|(first, last)| LitRows {
+            first,
+            last,
+            copied: true,
+        });
+        picked.or(copied)
+    }
+
+    /// How many rows are selected, while any are: the line says it
+    /// in lines, as his editor's says how much a selection holds.
+    pub(in crate::window) fn rows_picked(&self) -> Option<Picked> {
+        let from = self.finding.picked.filter(|_| self.modes.selects_rows())?;
+        Some(Picked::Lines(from.abs_diff(self.finding.choice.at()) + 1))
+    }
+
+    /// Keeps the rows lit the same as what the modes say stands,
+    /// asked after anything the window hears: a selection the modes
+    /// ended is forgotten, and what a copy left lit is put out once
+    /// it has had its moment.
+    pub(in crate::window) fn rows_kept(&mut self) {
+        if !self.modes.selects_rows() {
+            self.finding.picked = None;
+        }
+        if !self.modes.flashes() {
+            self.finding.copied = None;
+        }
+    }
+}

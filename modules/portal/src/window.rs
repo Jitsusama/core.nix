@@ -53,7 +53,7 @@ use crate::handed::Handed;
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
-use crate::modes::{Does, Mode, Modes, Step};
+use crate::modes::{Does, Mode, Modes, Span, Step};
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::seen::Seen;
@@ -419,6 +419,7 @@ impl<Out: Write> Window<Out> {
             }
             self.keeps_where_he_is();
         }
+        self.rows_kept();
         self.stand();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
@@ -513,6 +514,8 @@ impl<Out: Write> Window<Out> {
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
+                        Does::Pick => self.picks(),
+                        Does::Copy(count) => self.copies(count)?,
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -753,6 +756,8 @@ impl<Out: Write> Window<Out> {
             // says where the keys go.
             Mode::Cell => line::Mode::Cell,
             Mode::Find(_) => line::Mode::Finder,
+            // Rows selected are whole lines selected, and named so.
+            Mode::Listed(_) if self.modes.selects_rows() => line::Mode::Selecting(Span::Lines),
             Mode::Listed(_) => line::Mode::List,
             Mode::Normal => self
                 .modes
@@ -780,7 +785,7 @@ impl<Out: Write> Window<Out> {
             leaves: self.leaves.as_deref(),
             back: self.joined.back(),
             found: self.joined.found(),
-            picked: self.joined.picked(),
+            picked: self.rows_picked().or_else(|| self.joined.picked()),
             wanting: self.counts(),
             place,
             unread: self.answering && self.unread_waits(),
@@ -6270,6 +6275,149 @@ mod tests {
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
+    }
+
+    /// A window whose finder lists the mirror, the gate and the rooms,
+    /// the keys the list's and the choice on its first row, the
+    /// mirror's, with the row of the window that row is on.
+    fn over_three_cells() -> (Opened, u16) {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        node_says(&mut opened, &all_turned(10));
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let first = opened.rested_on();
+        assert!(
+            first.contains("The Mirror Builds"),
+            "not the mirror: {first}"
+        );
+        let top = opened.window.frame().caret.expect("a caret").row;
+        (opened, top)
+    }
+
+    /// The rows of the finder's list drawn with a look, counted down
+    /// from `top`, the row its first is on.
+    fn rows_looking(opened: &Opened, top: u16, look: Looks) -> Vec<u16> {
+        let frame = opened.window.frame();
+        let has = |row: u16| {
+            (0..frame.columns).any(|column| frame.get(column, row).style.looks.has(look))
+        };
+        (top..frame.rows - 1)
+            .filter(|row| has(*row))
+            .map(|row| row - top)
+            .collect()
+    }
+
+    /// What the window's terminal was handed since it held `before`
+    /// bytes: his clipboard is asked of it there, in OSC 52.
+    fn handed_since(opened: &Opened, before: usize) -> String {
+        String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
+    }
+
+    #[test]
+    fn rows_of_the_finder_s_list_are_copied_as_they_read_and_lit_a_moment() {
+        let (mut opened, top) = over_three_cells();
+        let first = opened.rested_on();
+        let looking = |opened: &Opened, look: Looks| rows_looking(opened, top, look);
+        // y y hands his clipboard the chosen row as it reads, its
+        // name and the address it ends in, with a line's end.
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let copied = Instant::now();
+        opened.pressed_at(KeyCode::Char('y'), copied);
+        // "The Mirror Builds  MIRROR\n", as the clipboard is handed it.
+        let mirror = "\u{1b}]52;c;VGhlIE1pcnJvciBCdWlsZHMgIE1JUlJPUgo=\u{1b}\\";
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(mirror), "not the mirror's row: {wrote:?}");
+        let line = opened.rows().swap_remove(23);
+        assert_eq!(line.find("yanked"), None, "a copy of one row is said");
+        // It's lit for the language's moment, dimmed where no theme
+        // colours the chosen row, and no longer.
+        assert_eq!(looking(&opened, Looks::DIM), [0]);
+        let until = copied + language::yank_flash();
+        assert_eq!(opened.window.modes.wakes(), Some(until));
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(
+            looking(&opened, Looks::DIM),
+            [0u16; 0],
+            "lit past its moment"
+        );
+        // V selects from the chosen row, the keys that move the choice
+        // taking its end on, and the line says how much as it says of
+        // lines selected on a cell.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "1 line"));
+        opened.type_in("jj");
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "3 lines"));
+        assert_eq!(looking(&opened, Looks::INVERSE), [0, 1, 2]);
+        // y copies them, each with its end, says how many past two as
+        // his editor does, and leaves the choice on the first of them.
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let all = "\u{1b}]52;c;VGhlIE1pcnJvciBCdWlsZHMgIE1JUlJPUgpHYXRlIG9uIGEgUm9vbSAgR0FURTAx\
+            ClJvb21zIExpbmsgdG8gUm9vbXMgIFJPT01TMQo=\u{1b}\\";
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(all), "not the three rows: {wrote:?}");
+        let line = opened.rows().swap_remove(23);
+        assert_eq!(
+            (at_left(&line), at_right(&line)),
+            (" NOR", "3 lines yanked")
+        );
+        assert_eq!(opened.rested_on(), first, "the choice isn't on the first");
+        assert_eq!(looking(&opened, Looks::DIM), [0, 1, 2]);
+        // A key puts the light out, and a selection Escape ends
+        // leaves the chosen row alone lit and copies nothing.
+        opened.type_in("j");
+        assert_eq!(looking(&opened, Looks::DIM), [0u16; 0], "lit past a key");
+        // It begins where the choice is, wherever that is by then.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("j");
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert_eq!(looking(&opened, Looks::INVERSE), [1, 2]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(looking(&opened, Looks::INVERSE), [2]);
+        assert_eq!(at_left(&opened.rows()[23]), " NOR", "selecting still");
+    }
+
+    #[test]
+    fn a_count_of_rows_past_the_list_s_end_copies_those_it_has_and_no_row_copies_none() {
+        let (mut opened, top) = over_three_cells();
+        // A count past the list's end copies as many rows as it has,
+        // and two are too few to say how many, as in his editor.
+        opened.type_in("j");
+        let before = opened.window.aside.len();
+        opened.type_in("9yy");
+        // "Gate on a Room  GATE01\nRooms Link to Rooms  ROOMS1\n".
+        let rest = "\u{1b}]52;c;R2F0ZSBvbiBhIFJvb20gIEdBVEUwMQpSb29tcyBMaW5rIHRv\
+            IFJvb21zICBST09NUzEK\u{1b}\\";
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(rest), "not the last two rows: {wrote:?}");
+        assert_eq!(rows_looking(&opened, top, Looks::DIM), [1, 2]);
+        let line = opened.rows().swap_remove(23);
+        assert_eq!(line.find("yanked"), None, "a copy of two rows is said");
+        assert!(opened.rested_on().contains("Gate on a Room"), "it moved");
+        // A selection taken upward holds the rows one taken down
+        // would, and leaves the choice on the first of them.
+        opened.type_in("j");
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("k");
+        assert_eq!(rows_looking(&opened, top, Looks::INVERSE), [1, 2]);
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(rest), "not the same two rows: {wrote:?}");
+        assert!(
+            opened.rested_on().contains("Gate on a Room"),
+            "not on its first"
+        );
+        // A list with no row has none to copy, and says so.
+        opened.type_in("izzzz");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let before = opened.window.aside.len();
+        opened.type_in("yy");
+        let nothing = handed_since(&opened, before);
+        assert!(!nothing.contains("\u{1b}]52;"), "copied: {nothing:?}");
+        assert_eq!(at_right(&opened.rows()[23]), "no row to yank");
     }
 
     #[test]

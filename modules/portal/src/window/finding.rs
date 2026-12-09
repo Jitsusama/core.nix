@@ -19,6 +19,7 @@ use crate::reach::Asked;
 
 mod answers;
 mod levels;
+mod rows;
 
 /// What a window holds while its finder floats.
 #[derive(Debug, Default)]
@@ -64,6 +65,10 @@ pub(super) struct Finding {
     /// Whether the node gave nothing for that cell, which is asked for
     /// again when Joel next moves or types, and not as the node talks.
     unanswered: bool,
+    /// The row a selection of rows began on, while one stands.
+    picked: Option<usize>,
+    /// The first and last of the rows last copied, while they're lit.
+    copied: Option<(usize, usize)>,
 }
 
 /// The most squares of a cell's name a note says, so the note's first
@@ -747,6 +752,7 @@ impl<Out: Write> Window<Out> {
             waited: &waited,
             asks: &asks,
             unread: self.finding.lines.is_none(),
+            lit: self.rows_lit(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)
