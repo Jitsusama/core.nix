@@ -225,6 +225,23 @@ function reworded(found, answers, held) {
         .map(one => one.id);
 }
 
+// Which showing of itself a file's look `one` is, the count its record names (Raised.js),
+// or null where it names none: an answer to it is kept with it.
+function shownAt(one) {
+    return Raised.count(one.raised);
+}
+
+// The ids of the files' looks of `listed` whose answer (`answers`, Now.qml's lookAnswers)
+// was given to another showing than the look now names. A file's look keeps its id when its
+// session points at the same thing again, and its count moves; his answer names the showing
+// he was shown, so the session takes it for no other. Kept by the id alone, an answer its
+// session had refused for its count left the look shown again off his list as answered
+// (#9183's round). A look a session raised as its want is `reworded`'s, never one of these.
+function shownAgain(listed, answers) {
+    return listed.filter(one => one.want === undefined && answers[one.id] !== undefined
+        && (answers[one.id].raised ?? null) !== shownAt(one)).map(one => one.id);
+}
+
 // `held` with one more send tried for `id`, where it holds it.
 function tried(held, id) {
     const one = held[id];
