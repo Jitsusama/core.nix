@@ -89,13 +89,13 @@ goes = "next"
 # His own keys for `:bn` and `:bp`, the cells being the portal's buffers.
 [[key]]
 chord = "] b"
-does = "Open the next cell by name, as :bn does"
+does = "Open the next cell down the finder's list, as :bn does"
 act = "next-file"
 group = "cells/going"
 
 [[key]]
 chord = "[ b"
-does = "Open the cell before by name, as :bp does"
+does = "Open the cell before in the finder's list, as :bp does"
 act = "previous-file"
 group = "cells/going"
 

@@ -25,9 +25,12 @@ const TIME_AFTER = /^(.+?)\s+time$/;
 // An offset tzdata writes where a zone has no abbreviation of its own.
 const WRITTEN_OFFSET = /^[+-]\d/;
 
-// The zones from zones.py's lines, and every name each goes by.
+// The zones from zones.py's lines, and every name each goes by. The names have
+// no prototype, since they're read by the place typed, which can name a member
+// every object has: in a plain table "constructor" read as Object itself, and
+// `find` gave neither a zone nor none for it (a council, 2026-12-09).
 function prepare(text) {
-    const table = { zones: {}, named: {} };
+    const table = { zones: {}, named: Object.create(null) };
     for (const line of text.split("\n")) {
         if (line !== "") {
             const [id, names, changes] = JSON.parse(line);

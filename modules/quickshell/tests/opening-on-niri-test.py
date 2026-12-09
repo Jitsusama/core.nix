@@ -575,11 +575,18 @@ def test_the_first_opening_after_a_start_is_drawn_from_home_kept_as_it_started(
 
     Made on the chord instead, the first opening after each switch made every row home reads
     before its frame: 489 on Joel's at 14:05, which took 3,521 ms (2026-11-10). Filled in, a
-    source nothing changed since the start makes none of its rows again.
+    source nothing changed since the start makes none of its rows again. Nor does it weigh
+    the foot's verbs, which the shell weighed as it kept home: weighed at the first opening,
+    every thing's verbs were walked in the frames his first keys were due in, and that
+    opening was usable in 77 to 86 ms after three of seven switches (8 and 9 December).
     """
     assert openings(shell) == [], "the launcher was opened before the test opened it"
     opening = opened_from_kept(shell)
     assert opening.get("first"), f"the opening wasn't the first since the shell started: {opening}"
+    assert opening.get("verbs") == 0, (
+        f"the first opening weighed {opening.get('verbs')} things' verbs for the foot, which"
+        f" the shell weighs as it warms: {opening}"
+    )
     assert opening.get("madeBy", {}).get("applications", 0) == 0, (
         f"filling in remade applications' rows, which nothing changed since the start: {opening}"
     )

@@ -960,6 +960,87 @@ ShellRoot {
             pastNotices.search("parcel");
             expect("kept words listed with nothing out are the words wanted",
                 pastNotices.answers.wanted === "parcel", pastNotices.answers.wanted);
+            // An ask out is weighed as the rows' are (ReadyRows' askStands): asked again
+            // past its bound, and an ask made again that goes unanswered too left a
+            // minute from its making. Unweighed, words a live daemon never answered
+            // were never asked again while the shell ran, and each key typed back to
+            // them was held for an answer that wasn't coming (a council, 2026-12-09).
+            // Each ask's answer is taken from the link as it's made and given by hand,
+            // the stand-in's own going nowhere; a mark is aged by when it says it was
+            // asked.
+            const taken = () => {
+                const then = link.awaited[`find-${link.asked}`];
+                delete link.awaited[`find-${link.asked}`];
+                return then;
+            };
+            const marks = pastNotices.answers.marks;
+            const bound = pastNotices.whole.ready.onTheirWayFor;
+            const outBefore = link.asked;
+            const waits = pastNotices.awaits("pars");
+            const first = taken();
+            expect("an ask inside its bound is the one awaited, asked once",
+                waits === true && pastNotices.awaits("pars") === true
+                    && link.asked === outBefore + 1,
+                JSON.stringify([waits, link.asked - outBefore]));
+            marks.pars.at -= bound;
+            const askedAgain = pastNotices.awaits("pars");
+            const second = taken();
+            expect("past its bound it's asked again, and awaited",
+                askedAgain === true && link.asked === outBefore + 2 && marks.pars.again === true,
+                JSON.stringify([askedAgain, link.asked - outBefore, marks.pars]));
+            marks.pars.at -= bound;
+            expect("an ask made again, unanswered past its bound too, is left, and awaited by none",
+                pastNotices.awaits("pars") === false && link.asked === outBefore + 2,
+                JSON.stringify([link.asked - outBefore, marks.pars]));
+            // Words asked again have two asks out. The answer to the one before ends the
+            // wait, and the one made again's, come after, says nothing: one wait is ended
+            // once.
+            const foundThen = saidFound;
+            const saidThen = [dropped.length, leftSaid];
+            first({ keys: [] });
+            expect("the answer to the ask before ends the wait, and is kept",
+                saidFound === foundThen + 1 && !("pars" in pastNotices.answers.asking)
+                    && pastNotices.awaits("pars") === false && link.asked === outBefore + 2,
+                JSON.stringify([saidFound - foundThen, pastNotices.answers.asking,
+                    link.asked - outBefore]));
+            second({ keys: [] });
+            expect("and the answer to the one made again, come after, says nothing",
+                saidFound === foundThen + 1
+                    && JSON.stringify([dropped.length, leftSaid]) === JSON.stringify(saidThen),
+                JSON.stringify([saidFound - foundThen, dropped.length, leftSaid, saidThen]));
+            // A minute from its making, an ask left is asked once more. The asks before
+            // it say nothing as they end with nothing, or with an answer asked as the
+            // notices no longer are, the newest ask's own still to come.
+            const leftBefore = link.asked;
+            pastNotices.awaits("part");
+            const older = taken();
+            marks.part.at -= bound;
+            pastNotices.awaits("part");
+            const madeAgain = taken();
+            const stale = marks.part;
+            stale.at -= bound;
+            const leftAlone = pastNotices.awaits("part");
+            stale.at -= pastNotices.whole.ready.searchlessFor - bound;
+            const onceMore = pastNotices.awaits("part");
+            const newest = taken();
+            expect("an ask left is asked once more a minute from its making",
+                leftAlone === false && onceMore === true && link.asked === leftBefore + 3
+                    && marks.part.again === true,
+                JSON.stringify([leftAlone, onceMore, link.asked - leftBefore, marks.part]));
+            older(null);
+            stale.placed -= 1;
+            madeAgain({ keys: [] });
+            expect("earlier asks ending with nothing listable say nothing, the newest still out",
+                saidFound === foundThen + 1 && "part" in pastNotices.answers.asking
+                    && JSON.stringify([dropped.length, leftSaid]) === JSON.stringify(saidThen)
+                    && pastNotices.awaits("part") === true && link.asked === leftBefore + 3,
+                JSON.stringify([saidFound - foundThen, dropped.length, leftSaid, saidThen,
+                    pastNotices.answers.asking, link.asked - leftBefore]));
+            newest({ keys: [] });
+            expect("and the newest ask's answer ends the wait",
+                saidFound === foundThen + 2 && !("part" in pastNotices.answers.asking)
+                    && !("part" in marks),
+                JSON.stringify([saidFound - foundThen, pastNotices.answers.asking]));
         }))
             historyPastPage();
     }

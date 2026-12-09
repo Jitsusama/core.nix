@@ -474,44 +474,35 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Opens the cell after this one by name, or the one before, round
-    /// to the other end, as `:bn` and `:bp` go round his buffers: by
-    /// name, an order no turn taken changes, so the same command over
-    /// and over visits every cell the node holds. Run again with
-    /// nothing else of his done between, it goes on from a cell that
-    /// couldn't be opened, so that one keeps him from none past it.
-    /// The keys stay the window's, as his editor's mode is kept from
-    /// one buffer to the next.
+    /// Opens the cell under this one in the finder's list, or the one
+    /// over it, round to the other end, as `:bn` and `:bp` go round
+    /// his buffers in the order `:ls` lists them: the one order every
+    /// list of cells is in (`finder::place`; Joel's steward,
+    /// 2026-12-09: "the ring and what :b offers go by the same one
+    /// order"). That order is the one the list had at the first of a
+    /// run of them (`ring`), since a cell that takes a turn moves to
+    /// the list's top, and gone round by the list as it then stood he
+    /// would meet that cell twice and another never: so the same
+    /// command over and over visits every cell the node held. A cell
+    /// that came since is met once the ring holds no other. Run again
+    /// with nothing else of his done between, it goes on from a cell
+    /// that couldn't be opened, so that one keeps him from none past
+    /// it. The keys stay the window's, as his editor's mode is kept
+    /// from one buffer to the next.
     pub(super) fn along(&mut self, back: bool) {
         // What the leader's n couldn't open is no place of this
         // command's to go on from: he is still on the cell shown.
         if self.by != By::Along {
             self.passed.clear();
         }
-        let mut all = cells::sessions(&self.held);
-        all.sort_by(|one, other| finder::by_name(one).cmp(&finder::by_name(other)));
-        let others: Vec<&Cell> = all
-            .iter()
-            .filter(|cell| cell.address != self.cell.address)
-            .filter(|cell| !self.passed.contains(&cell.address))
-            .collect();
-        let from = self
-            .passed
-            .last()
-            .and_then(|address| cells::at(&self.held, address))
-            .unwrap_or_else(|| self.cell.clone());
-        let place = finder::by_name(&from);
-        let next = if back {
-            let before = others
-                .iter()
-                .rev()
-                .find(|cell| finder::by_name(cell) < place);
-            before.or(others.last())
-        } else {
-            let after = others.iter().find(|cell| finder::by_name(cell) > place);
-            after.or(others.first())
-        };
-        match next.copied().cloned() {
+        if self.ring.is_empty() {
+            self.ring = self.listed();
+        }
+        let next = self.beside(back).or_else(|| {
+            self.ring = self.listed();
+            self.beside(back)
+        });
+        match next {
             Some(cell) => self.ask_to_open(cell, By::Along),
             // What a silent node last said is no word on what cells
             // there are now.
@@ -524,16 +515,52 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// The address of every cell the node holds, in the order the
+    /// finder's list has them now with nothing typed.
+    fn listed(&self) -> Vec<String> {
+        finder::matching(&cells::sessions(&self.held), "", &self.order)
+            .into_iter()
+            .map(|cell| cell.address)
+            .collect()
+    }
+
+    /// The cell after the one shown in the ring, or the one before,
+    /// round either end: the first the node still holds that isn't
+    /// one that couldn't be opened. Those are the cells next to the
+    /// one shown, each asked for from the last, so going on from the
+    /// cell shown past them is going on from the last of them. From
+    /// a cell the ring doesn't hold, one the node has let go, on is
+    /// the ring's first and back its last.
+    fn beside(&self, back: bool) -> Option<Cell> {
+        let many = self.ring.len();
+        let shown = &self.cell.address;
+        let at = self.ring.iter().position(|address| address == shown);
+        (1..=many)
+            .map(|step| match (at, back) {
+                (Some(at), false) => (at + step) % many,
+                (Some(at), true) => (at + many - step) % many,
+                (None, false) => step - 1,
+                (None, true) => many - step,
+            })
+            .map(|nth| &self.ring[nth])
+            .filter(|address| *address != shown)
+            .filter(|address| !self.passed.contains(address))
+            .find_map(|address| cells::at(&self.held, address))
+    }
+
     /// Offers the command line the cells that could finish its `:b`:
     /// those whose address starts with what was said, then those
     /// whose name starts with it, then those whose name holds it, as
     /// his editor's Tab takes a name's start before its inside, each
-    /// lot by name. So Tab's first is the cell Return alone would
-    /// open wherever that's one cell, and no name that holds an
-    /// address comes before the cell at it. With nothing said they
-    /// are every cell, as Tab after `:b` goes through every buffer.
+    /// lot in the order the finder's list has them (`finder::place`),
+    /// as they stand when Tab is first pressed: the line holds them
+    /// from then, so going through them moves none. So Tab's first is
+    /// the cell Return alone would open wherever that's one cell, and
+    /// no name that holds an address comes before the cell at it.
+    /// With nothing said they are every cell as the list has them, as
+    /// Tab after `:b` goes through every buffer.
     pub(super) fn completes(&mut self, said: &str, back: bool) {
-        let all = cells::sessions(&self.held);
+        let all = finder::matching(&cells::sessions(&self.held), "", &self.order);
         let sought = said.to_lowercase();
         let rank = |cell: &Cell| {
             let name = cell.name.to_lowercase();
@@ -551,10 +578,9 @@ impl<Out: Write> Window<Out> {
             .iter()
             .filter_map(|cell| Some((rank(cell)?, cell)))
             .collect();
-        fitting.sort_by(|(rank, one), (after, other)| {
-            let named = || finder::by_name(one).cmp(&finder::by_name(other));
-            rank.cmp(after).then_with(named)
-        });
+        // Each lot keeps the list's order: this sort moves no two of
+        // one rank past each other.
+        fitting.sort_by_key(|(rank, _)| *rank);
         if fitting.is_empty() {
             // What a silent node last said is no word on what cells
             // there are now.
@@ -728,12 +754,13 @@ impl<Out: Write> Window<Out> {
             .seen
             .as_ref()
             .filter(|(id, _)| chosen.is_some_and(|cell| cell.session == *id));
-        // The list's order holds still under his eye, by the waits it
-        // was laid by; what a row says is by the waits held now, so a
-        // cell whose wait ended since says none of it.
+        // The list's order holds still under his eye, by the waits
+        // and turns it was laid by; what a row says is by those held
+        // now, so a cell whose wait ended since says none of it, and
+        // one that took a turn since says so where it stands.
         let waited = finder::waited(
             self.finding.found.iter().filter_map(Found::cell),
-            &self.order.waits,
+            &self.order,
             self.unread_waits(),
             (self.clock)(),
         );
