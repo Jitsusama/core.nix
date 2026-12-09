@@ -647,7 +647,7 @@ fn built_in(
         );
     }
     let told = AtomicBool::new(false);
-    let failed = parts::each(checks, at_once, &|part| {
+    let by_one = |part: &[&str]| {
         built_by_one(nix, at, part, &limit).inspect_err(|unbuilt| {
             // Said at once: the parts under way may run on for minutes.
             if count > 1 && !told.swap(true, Ordering::Relaxed) {
@@ -658,7 +658,9 @@ fn built_in(
                 );
             }
         })
-    });
+    };
+    let passed = |done, of| eprintln!("merge-net: {}", parts::passed(done, of, spent()));
+    let failed = parts::each(checks, at_once, &by_one, &passed);
     if limit.lacked.load(Ordering::Relaxed) {
         super::weighed::keeps_none();
     }

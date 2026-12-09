@@ -217,7 +217,7 @@ pub fn surveyed_asking(
         (finished, pinned),
         (ran, uses),
         (at, sizes, awake, stop, only),
-        (&mut marks, false),
+        (&mut marks, &std::collections::BTreeSet::new()),
     );
     (found, walked, sizes, notes, unoffered)
 }
@@ -750,6 +750,32 @@ fn a_terminal_shows_a_kept_folders_name_as_it_is_said() {
             name.chars().next()
         );
     }
+}
+
+/// A flag in a kept folder's name is said as it is drawn. A subdivision's
+/// flag is the waving flag and the tag characters that spell its region,
+/// which the terminal kit draws only straight after that flag, and the
+/// guard asked the kit of one character at a time: each tag stood alone
+/// then and was said as an escape, six of them for Scotland's flag.
+#[test]
+fn a_flag_in_a_kept_folders_name_is_said_as_it_is_drawn_and_a_tag_alone_escaped() {
+    let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+    let said = |name: &str| disk_guard::survey::held_by(&Path::new("/k").join(name), 0);
+    assert_eq!(
+        said(&format!("a{scotland}b")),
+        format!("held by the keep on /k/a{scotland}b"),
+        "a flag's own tags were said as escapes"
+    );
+    assert_eq!(
+        said("a\u{e0067}b"),
+        r"held by the keep on /k/a\u{e0067}b",
+        "a tag after no flag, which draws nothing, was said bare"
+    );
+    assert_eq!(
+        said(&format!("{scotland}\u{e0067}")),
+        format!(r"held by the keep on /k/{scotland}\u{{e0067}}"),
+        "a tag past a flag's end was said bare"
+    );
 }
 
 /// How many keeps hold a command is said before the first one's name. It

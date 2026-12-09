@@ -266,9 +266,10 @@ fn whole(wants: &Value) -> &str {
 /// yes, which the shell's bell rings for: never a run that ended blocked
 /// while he was away, which waits for him to look (WCJQSG's pivot,
 /// 2026-11-12, on Joel's "my computer constantly dinging instead of being
-/// brought to what i need to interact with").
+/// brought to what i need to interact with"), nor a look that asks
+/// nothing back, which is a thing to read (`joels::only_shows`).
 fn rings(wants: &Value) -> bool {
-    matches!(wants["kind"].as_str(), Some("question" | "approval"))
+    matches!(wants["kind"].as_str(), Some("question" | "approval")) && !joels::only_shows(wants)
 }
 
 /// Who a want is, whatever its words say as they count up, so one
@@ -701,6 +702,41 @@ mod tests {
                 (&json!("KELP"), &json!(false))
             ],
             "each want served says whether it rings, a run stuck listed but silent"
+        );
+    }
+
+    #[test]
+    fn a_look_asking_nothing_back_is_served_to_be_answered_and_rings_for_nothing() {
+        let look = |choices: Value| {
+            json!({"kind": "approval", "said": "Look: A review posted",
+                "since": "2026-12-08T20:27:17.701Z", "ask": {"choices": choices}})
+        };
+        let wants = served(&[
+            asking(
+                "SKIFF",
+                "running",
+                &look(json!([{"value": "seen", "label": "Just See"}])),
+            ),
+            asking("KELP", "running", &look(json!([{"value": "Post It"}]))),
+        ]);
+        let served: Vec<(&Value, &Value, &Value)> = wants
+            .iter()
+            .map(|one| {
+                (
+                    &one["address"],
+                    &one["rings"],
+                    &one["answers"]["choices"][0]["value"],
+                )
+            })
+            .collect();
+        assert_eq!(
+            served,
+            [
+                (&json!("SKIFF"), &json!(false), &json!("seen")),
+                (&json!("KELP"), &json!(true), &json!("Post It")),
+            ],
+            "one that only shows him something is still served, so opening it answers it as \
+             seen, but rings no bell; one with a choice of its own rings"
         );
     }
 

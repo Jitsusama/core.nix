@@ -191,7 +191,7 @@ fn a_run_told_not_to_wait_takes_no_turn_a_run_behind_waits_for() {
     );
     // With every turn held it is turned away as any run that doesn't
     // wait is.
-    let _held = four_here(turns.path());
+    let _held = four_here_once_given_back(turns.path());
     let full = declined(turns.path());
     assert!(
         matches!(&full, Here::Away(_)),

@@ -1,7 +1,8 @@
 //! What of a session's is truly Joel's: who has something he can do now
 //! (`JoelCan`), and whether the one want its presence leads with is his to
 //! answer (`asks_joel`), which the row and how a session stands read
-//! through `Session::asks`, and the want records read bare. Ported from the shell's
+//! through `Session::asks`, and the want records read bare; and whether that
+//! want only shows him something (`only_shows`). Ported from the shell's
 //! Waiting.js, whose cases these tests carry; apart from session.rs since
 //! the rule changes with the kinds of want, not with a session's record.
 
@@ -97,6 +98,31 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     }
 }
 
+/// The one answer a look asking nothing back offers, saying it was seen
+/// (the harness's look-want.ts `SEEN`, the shell's Shows.js).
+const SEEN: &str = "seen";
+
+/// Whether a want only shows Joel something: a look, which a session on a
+/// machine whose looks no launcher reads raises as an approval so that it
+/// reaches his at all (the harness's look-want.ts), offering no choice but
+/// that it was seen and taking no words of his. It is a thing to read, which
+/// the shell lists among his looks (LookWants.js), so its session stands as
+/// it would wanting nothing and counts among none that need him, and its
+/// want rings no bell (WCJQSG's reading, 2026-12-08, of Joel's word that
+/// the top level is for what's important: a review he asked for, posted,
+/// read "needs your yes" and counted in "2 need you"). Its want record is
+/// still served, since opening the look answers it as seen by that record.
+/// A look with choices of its own, or one taking his words, asks him. The
+/// shell says the same once (its launcher/Shows.js), and both are held to
+/// the one table of cases in tests/only-shows.json.
+pub fn only_shows(wants: &Value) -> bool {
+    let ask = &wants["ask"];
+    let seen_alone = ask["choices"]
+        .as_array()
+        .is_some_and(|choices| choices.len() == 1 && choices[0]["value"] == SEEN);
+    wants["kind"] == "approval" && seen_alone && ask["allowOther"] != true
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -162,6 +188,27 @@ mod tests {
             "no want asks nothing"
         );
         assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
+    }
+
+    #[test]
+    fn a_look_asking_nothing_back_only_shows_joel_something() {
+        // The shell's cases too (its tests/session-row.qml), so neither
+        // reading parts from the other unseen.
+        let cases: Vec<Value> = serde_json::from_str(include_str!("../tests/only-shows.json"))
+            .expect("the table of cases reads as JSON");
+        assert!(
+            cases.len() >= 8 && cases.iter().any(|case| case["shows"] == true),
+            "the table holds its cases: {}",
+            cases.len()
+        );
+        for case in &cases {
+            assert_eq!(
+                Value::Bool(only_shows(&case["wants"])),
+                case["shows"],
+                "{}",
+                case["why"]
+            );
+        }
     }
 
     #[test]

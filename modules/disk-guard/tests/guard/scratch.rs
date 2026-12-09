@@ -1,8 +1,9 @@
 use disk_guard::clock::Awake;
 use disk_guard::plan::Class;
 use disk_guard::scratch::{
-    Entry, candidate, entries, heard_beside, heard_entry, heard_folders, heard_open,
+    Entry, Young, candidate, entries, heard_beside, heard_entry, heard_folders, heard_open,
 };
+use disk_guard::sizes::Sizes;
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -313,5 +314,120 @@ fn an_entry_is_idle_since_its_last_write_with_its_sources_healthy_window() {
     crate::assert_exactly(
         candidate(&unread, None, 77, &Awake::default(), 5_000.0).idle,
         0.0,
+    );
+}
+
+/// An entry of a quest's scratch as a survey found it, written at
+/// `written`.
+fn lab(written: f64) -> Entry {
+    Entry {
+        path: PathBuf::from("/home/u/.cache/quests/QEST-1/tmp/lab"),
+        written,
+    }
+}
+
+// On 8 December a laptop's guard read 3 GB every hourly survey dating
+// every entry of every working quest's scratch afresh, four levels down,
+// though one found written an hour ago can't be six hours unwritten for
+// another five, whatever is written to it since.
+#[test]
+fn an_entry_found_young_stays_young_until_its_window_from_its_write_is_up() {
+    let (mut young, awake, lab) = (Young::default(), Awake::default(), lab(1_000.0));
+    assert!(
+        !young.still(&lab.path, 600.0, &awake, 1_100.0),
+        "an entry no survey found was known young"
+    );
+    young.found(&lab, 1_100.0);
+    assert!(
+        young.still(&lab.path, 600.0, &awake, 1_599.0),
+        "found written at 1,000, it was dated again within its 600 s"
+    );
+    assert!(
+        !young.still(&lab.path, 600.0, &awake, 1_600.0),
+        "600 s from its write it could be old, and wasn't dated again"
+    );
+    assert!(
+        !young.still(&lab.path, 100.0, &awake, 1_200.0),
+        "a shorter window, as a quest no session works on has, went by the longer"
+    );
+    assert!(
+        young.still(&lab.path, 600.0, &awake, 900.0),
+        "with the clock set back before its write it was dated again"
+    );
+}
+
+#[test]
+fn an_entry_with_too_much_to_read_is_young_from_when_it_was_found() {
+    let (mut young, awake, lab) = (Young::default(), Awake::default(), lab(f64::INFINITY));
+    young.found(&lab, 1_000.0);
+    assert!(
+        young.still(&lab.path, 600.0, &awake, 1_599.0),
+        "read to its budget at 1,000, it was read again within its 600 s"
+    );
+    assert!(
+        !young.still(&lab.path, 600.0, &awake, 1_600.0),
+        "it was never read again"
+    );
+}
+
+#[test]
+fn what_a_whole_survey_neither_asked_of_nor_found_is_forgotten() {
+    let (mut young, awake, lab) = (Young::default(), Awake::default(), lab(1_000.0));
+    let gone = Entry {
+        path: PathBuf::from("/home/u/.cache/quests/QEST-1/tmp/gone"),
+        ..lab.clone()
+    };
+    young.found(&lab, 1_100.0);
+    young.found(&gone, 1_100.0);
+    young.ended();
+    assert!(
+        young.still(&lab.path, 600.0, &awake, 1_200.0),
+        "an entry the survey found was forgotten at its end"
+    );
+    young.ended();
+    assert_eq!(
+        young.kept().collect::<Vec<_>>(),
+        [(lab.path.as_path(), 1_000.0)],
+        "only the entry the survey asked of is kept"
+    );
+    let mut sizes = Sizes::default();
+    sizes.young.found(&lab, 1_100.0);
+    sizes.ended();
+    sizes.ended();
+    assert_eq!(
+        sizes.young.kept().count(),
+        0,
+        "the surveys' record never forgot what none asked of"
+    );
+}
+
+// A guard is started again at every switch, several a day, and each
+// would date every entry afresh.
+#[test]
+fn what_was_found_young_is_kept_for_a_guard_started_again() {
+    let state = tempfile::tempdir().unwrap();
+    let (mut sizes, awake, lab) = (Sizes::default(), Awake::default(), lab(1_000.0));
+    sizes.young.found(&lab, 1_100.0);
+    sizes.save(state.path()).unwrap();
+    let mut again = Sizes::load(state.path());
+    assert!(
+        again.young.still(&lab.path, 600.0, &awake, 1_599.0),
+        "a guard started again dated afresh what the last found young"
+    );
+    let kept = state.path().join(disk_guard::sizes::FILE);
+    let record = fs::read_to_string(&kept).unwrap();
+    let old = record.replace(
+        ",\"young\":[[\"/home/u/.cache/quests/QEST-1/tmp/lab\",1000.0]]",
+        "",
+    );
+    assert_ne!(
+        old, record,
+        "the record doesn't hold it as expected: {record}"
+    );
+    fs::write(&kept, old).unwrap();
+    let mut before = Sizes::load(state.path());
+    assert!(
+        !before.young.still(&lab.path, 600.0, &awake, 1_599.0),
+        "a record from before any was kept gave one"
     );
 }

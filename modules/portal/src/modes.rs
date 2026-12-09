@@ -35,6 +35,7 @@ use crate::language;
 use crate::verbs;
 
 mod command;
+mod rows;
 mod selecting;
 
 pub use selecting::Span;
@@ -237,6 +238,12 @@ pub enum Does {
     Select(Span),
     /// What's selected is copied to his clipboard.
     Yank,
+    /// A selection of the finder's rows begins at its choice.
+    Pick,
+    /// Rows of the finder's list are copied to his clipboard: those
+    /// selected, or with none selected the chosen one and as many
+    /// after it as make the count.
+    Copy(u32),
     /// The window closes; the cell runs on.
     Leave,
     /// The finder's choice moves, over what's now typed.
@@ -355,6 +362,9 @@ pub struct Modes {
     /// The kind of selection standing on the cell's screen, while
     /// one does.
     selects: Option<Span>,
+    /// Whether rows of the finder's list are being selected, from
+    /// the one `V` was pressed on to the chosen one.
+    rows: bool,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
 }
@@ -378,6 +388,7 @@ impl Default for Modes {
             over: None,
             completing: None,
             selects: None,
+            rows: false,
             flash: None,
         }
     }
@@ -662,6 +673,7 @@ impl Modes {
     /// it is done with.
     pub fn keep(&mut self) {
         self.mode = Mode::Normal;
+        self.rows = false;
         self.note = None;
         self.counts = false;
         self.unled();
@@ -742,6 +754,7 @@ impl Modes {
     pub fn give_back(&mut self, by: Option<KeyCode>) {
         self.mode = Mode::Cell;
         self.selects = None;
+        self.rows = false;
         self.gave = by;
         self.note = None;
         self.counts = false;
@@ -753,8 +766,10 @@ impl Modes {
     /// open does.
     pub fn stand(&mut self, note: &[&str]) {
         self.mode = Mode::Normal;
-        // A selection was of the screen he stood on until now.
+        // A selection was of the screen he stood on until now, and
+        // one of rows of a list that floats no more.
         self.selects = None;
+        self.rows = false;
         self.note = Some(parts(note));
         self.counts = false;
         // Nor is a cell that wasn't opened one he took the keys from.
@@ -1137,9 +1152,17 @@ impl Modes {
         let half = |on: i32| count.map_or(Step::Pages(on), |_| Step::By(times.saturating_mul(on)));
         let pages = |on: i32| Step::Pages(times.saturating_mul(2).saturating_mul(on));
         let step = match (first, key.code) {
-            // Escape cancels a waiting key or a count, and closes
+            // Escape lets a waiting key go and no more, or else
+            // cancels a count and steps back out of a selection of
+            // rows, as his editor's does over either, and closes
             // nothing, ever.
-            (_, KeyCode::Esc) => return vec![],
+            (waiting, KeyCode::Esc) => {
+                if waiting.is_none() {
+                    self.rows = false;
+                }
+                return vec![];
+            }
+            (Some('y'), KeyCode::Char('y')) if plain => return self.copies(now, count),
             (Some('g'), KeyCode::Char('g')) if plain => row(i32::MIN),
             (Some('Z'), KeyCode::Char('Z')) if plain => {
                 // Held, it would go on to close the window, which the
@@ -1152,10 +1175,22 @@ impl Modes {
                 self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
                 return vec![];
             }
-            (_, KeyCode::Char(pair @ ('g' | 'Z'))) if plain => {
-                // A count waits with `g` for the pair's second key,
-                // and goes with `Z`, which takes none.
-                let count = count.filter(|_| pair == 'g');
+            // Over rows selected `y` copies them at once, as it
+            // copies a selection of his editor's, and Ctrl+C does as
+            // it does over a selection anywhere.
+            (_, KeyCode::Char('y')) if plain && self.rows => return self.copies(now, None),
+            (_, KeyCode::Char('c')) if control && self.rows => return self.copies(now, None),
+            // A row has no letters to choose among, so `v` is `V`:
+            // either begins selecting at the chosen row, and either
+            // ends it.
+            (_, KeyCode::Char('v' | 'V')) if plain => {
+                self.rows = !self.rows;
+                return if self.rows { vec![Does::Pick] } else { vec![] };
+            }
+            (_, KeyCode::Char(pair @ ('g' | 'Z' | 'y'))) if plain => {
+                // A count waits with `g` or `y` for the pair's second
+                // key, and goes with `Z`, which takes none.
+                let count = count.filter(|_| pair != 'Z');
                 let said = count.map_or_else(String::new, |count| count.to_string());
                 self.pair = Some((pair, now));
                 self.count = count;
@@ -1190,10 +1225,12 @@ impl Modes {
                 // Out a level, as in his file buffer. The window says
                 // what's typed over the list he comes out to, since
                 // it knows whether there's one further out at all.
+                self.rows = false;
                 return vec![Does::Out];
             }
             (_, KeyCode::Enter) => {
                 self.asked = Some((KeyCode::Enter, now, Pressed::Once));
+                self.rows = false;
                 return vec![Does::Open];
             }
             (_, code) => {
@@ -1210,6 +1247,7 @@ impl Modes {
     /// prompt's where Return was typed at it, so a name typed on
     /// narrows the list gone into, and the list's otherwise.
     pub fn relisted(&mut self, typed: String) {
+        self.rows = false;
         self.mode = match self.mode {
             Mode::Find(_) => Mode::Find(typed),
             _ => Mode::Listed(typed),
@@ -1226,6 +1264,7 @@ impl Modes {
             return vec![];
         };
         let typed = std::mem::take(typed);
+        self.rows = false;
         match key {
             ':' => {
                 self.commands(Some(typed));
@@ -1240,9 +1279,11 @@ impl Modes {
     }
 
     /// Leaves the finder's list for another mode, asking nothing of
-    /// the window.
+    /// the window. A selection of its rows is the list's, and gone
+    /// once the keys go anywhere else.
     fn unlisted(&mut self, mode: Mode) -> Vec<Does> {
         self.mode = mode;
+        self.rows = false;
         vec![]
     }
 }

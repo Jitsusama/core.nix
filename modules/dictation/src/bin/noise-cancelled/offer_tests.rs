@@ -58,6 +58,26 @@ fn standing(chosen: &Chosen) -> Option<Value> {
     Some(serde_json::from_str(&said).expect("the offer is JSON"))
 }
 
+/// When the trial says the offer standing was made.
+fn since(chosen: &Chosen) -> Option<u64> {
+    super::standing(chosen)["since"].as_u64()
+}
+
+/// A recording begins and ends: the offer is withdrawn and stands again,
+/// its file written anew, later than its first by more than a file's time
+/// can miss.
+fn recorded(offers: &mut Offers, chosen: &Chosen) {
+    std::thread::sleep(Duration::from_millis(50));
+    offers.withheld(chosen);
+    offers.stand(chosen);
+}
+
+/// A moment passes, longer than the clock's millisecond, so an offer made
+/// after it is newer than one made before.
+fn later() {
+    std::thread::sleep(Duration::from_millis(5));
+}
+
 /// The MV7 used for a call at `spot`.
 fn called(offers: &mut Offers, chosen: &Chosen, spot: &Spot) {
     offers.heard(chosen, MV7, SHURE, spot, Duration::from_mins(20), None);
@@ -236,6 +256,167 @@ fn the_trial_is_told_the_offer_standing_and_when_it_was_made() {
         told["since"].as_u64().is_some_and(|since| since > 0),
         "it doesn't say when it was made: {told}"
     );
+}
+
+/// The MV7's offer made at the desk and standing, with when it was made.
+fn offered_at_desk(name: &str) -> (Chosen, Offers, Option<u64>) {
+    let chosen = picks(name);
+    let mut offers = Offers::new(&chosen, Vec::new());
+    called(&mut offers, &chosen, &desk());
+    offers.stand(&chosen);
+    let made = since(&chosen);
+    assert!(made.is_some_and(|made| made > 0), "it says no making");
+    (chosen, offers, made)
+}
+
+#[test]
+fn a_recording_or_the_next_call_there_leaves_an_offer_as_old() {
+    let (chosen, mut offers, made) = offered_at_desk("made");
+    recorded(&mut offers, &chosen);
+    assert_eq!(since(&chosen), made, "a recording renewed it");
+    called(&mut offers, &chosen, &desk());
+    recorded(&mut offers, &chosen);
+    assert_eq!(since(&chosen), made, "the next call there renewed it");
+    chosen
+        .choose(MV7, &roadside(), Cleaner::RNNoise)
+        .expect("the pick is kept");
+    called(&mut offers, &chosen, &desk());
+    recorded(&mut offers, &chosen);
+    assert_eq!(
+        (
+            standing(&chosen).map(|offer| offer["new"].clone()),
+            since(&chosen)
+        ),
+        (Some(json!("spot")), made),
+        "picked for elsewhere, only its spot is new, and that renewed it"
+    );
+}
+
+#[test]
+fn a_restart_leaves_an_offer_as_old_standing_or_withdrawn() {
+    let (chosen, _, made) = offered_at_desk("made-restart");
+    let mut restarted = Offers::new(&chosen, Vec::new());
+    recorded(&mut restarted, &chosen);
+    assert_eq!(since(&chosen), made, "a restart renewed it");
+    restarted.withheld(&chosen);
+    let mut again = Offers::new(&chosen, Vec::new());
+    assert_eq!(since(&chosen), None, "it stood through a call");
+    called(&mut again, &chosen, &desk());
+    again.stand(&chosen);
+    assert_eq!(since(&chosen), made, "a restart in a call renewed it");
+}
+
+#[test]
+fn an_offer_elsewhere_is_new_and_leaves_the_first_as_old() {
+    let (chosen, mut offers, made) = offered_at_desk("made-elsewhere");
+    later();
+    called(&mut offers, &chosen, &roadside());
+    recorded(&mut offers, &chosen);
+    let roadside = since(&chosen);
+    assert!(roadside > made, "another spot's is as old as the first");
+    let other = "alsa_input.usb-Another_Microphone-00.mono";
+    offers.heard(&chosen, other, "Another", &desk(), CALL, None);
+    recorded(&mut offers, &chosen);
+    assert!(
+        since(&chosen) > roadside,
+        "another microphone's is as old as one before"
+    );
+    called(&mut offers, &chosen, &desk());
+    recorded(&mut offers, &chosen);
+    assert_eq!(since(&chosen), made, "calls elsewhere renewed the first");
+}
+
+#[test]
+fn a_nudge_is_as_old_as_its_picks_first_and_new_for_a_new_pick() {
+    let chosen = picked_at_desk("made-nudge", -62);
+    let mut offers = Offers::new(&chosen, Vec::new());
+    heard_in(&mut offers, &chosen, &desk(), -48);
+    offers.stand(&chosen);
+    let made = since(&chosen);
+    assert!(made.is_some(), "the nudge says no making");
+    heard_in(&mut offers, &chosen, &desk(), -45);
+    recorded(&mut offers, &chosen);
+    assert_eq!(since(&chosen), made, "the same pick's next nudge is new");
+    crate::room::kept(&chosen, MV7, &desk().key, -50).expect("picked again");
+    later();
+    heard_in(&mut offers, &chosen, &desk(), -30);
+    recorded(&mut offers, &chosen);
+    assert!(since(&chosen) > made, "a new pick's nudge is as old");
+}
+
+#[test]
+fn an_offer_the_service_saw_settled_is_new_when_it_is_made_again() {
+    let chosen = picked_at_desk("made-settled", -62);
+    let mut offers = Offers::new(&chosen, Vec::new());
+    heard_in(&mut offers, &chosen, &desk(), -45);
+    offers.stand(&chosen);
+    let made = since(&chosen);
+    assert!(made.is_some(), "the nudge says no making");
+    taken(&chosen).expect("the nudge is taken");
+    offers.stand(&chosen);
+    crate::room::kept(&chosen, MV7, &desk().key, -62).expect("picked again");
+    later();
+    heard_in(&mut offers, &chosen, &desk(), -45);
+    recorded(&mut offers, &chosen);
+    assert!(
+        since(&chosen) > made,
+        "a nudge from a pick made after one was taken is as old as it"
+    );
+}
+
+#[test]
+fn a_microphone_named_with_a_space_keeps_its_making_and_a_torn_line_none() {
+    let chosen = picks("made-spaced");
+    let mut offers = Offers::new(&chosen, Vec::new());
+    let kept = chosen.beside("offer-made").expect("picks are kept");
+    let call = |offers: &mut Offers, node: &str| {
+        offers.heard(&chosen, node, "A microphone", &desk(), CALL, None);
+    };
+    call(&mut offers, "two\nlines");
+    offers.stand(&chosen);
+    assert!(!kept.exists(), "a name no line holds was kept");
+    std::fs::write(&kept, "no making\n").expect("a torn line is written");
+    call(&mut offers, "My Microphone");
+    recorded(&mut offers, &chosen);
+    let made = since(&chosen);
+    later();
+    call(&mut offers, "My Microphone");
+    recorded(&mut offers, &chosen);
+    assert_eq!(since(&chosen), made, "its next call renewed it");
+    let lines = std::fs::read_to_string(&kept).expect("makings are kept");
+    assert_eq!(
+        lines.lines().count(),
+        1,
+        "a line was added or left: {lines}"
+    );
+}
+
+#[test]
+fn an_offer_kept_before_its_making_was_is_as_old_as_its_file() {
+    let chosen = picks("unmade");
+    let kept = json!({
+        "microphone": SHURE, "node": MV7, "spot": "the desk",
+        "key": "home=6366013", "new": "spot",
+    });
+    let folder = file(&chosen);
+    let folder = folder.parent().expect("the offer is in a folder");
+    std::fs::create_dir_all(folder).expect("the folder is made");
+    std::fs::write(file(&chosen), kept.to_string()).expect("the offer is written");
+    let before = SystemTime::now() - Duration::from_mins(60);
+    std::fs::File::options()
+        .write(true)
+        .open(file(&chosen))
+        .and_then(|offer| offer.set_modified(before))
+        .expect("the offer is an hour old");
+    let written = since(&chosen);
+    assert_eq!(
+        written,
+        before.duration_since(UNIX_EPOCH).ok().map(millis),
+        "a file with no making isn't as old as itself"
+    );
+    let mut offers = Offers::new(&chosen, Vec::new());
+    recorded(&mut offers, &chosen);
+    assert_eq!(since(&chosen), written, "a recording renewed it");
 }
 
 #[test]

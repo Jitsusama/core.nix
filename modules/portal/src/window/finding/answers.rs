@@ -74,14 +74,18 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Asks the node what every cell's session keeps above its prompt,
-    /// where a finder floats on the list that searches them or on
-    /// the one that counts that list's rows: each time he comes to
-    /// either, and as the node's cells change under them. Asked on a
+    /// where a finder floats on the list that searches them, on the
+    /// one that counts that list's rows or on a quest's cells, which
+    /// a word typed searches so: each time he comes to one of them,
+    /// and as the node's cells change under them. Asked on a
     /// thread of its own, what's asked gives way to what's asked
     /// after it, so a node that is slow is waited on once.
     pub(in crate::window) fn read_lines(&mut self) {
         // A finder put away is forgotten, and so lists neither.
-        if matches!(self.finding.lists, Lists::Search | Lists::All) {
+        if matches!(
+            self.finding.lists,
+            Lists::Search | Lists::All | Lists::Quest
+        ) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);
         }
