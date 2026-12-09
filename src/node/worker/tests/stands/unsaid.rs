@@ -39,8 +39,18 @@ pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
     told
 }
 
+/// Has a session on tern answer to `address`, by a presence the
+/// store holds of it.
+pub(super) fn answers(shared: &Shared<Memory>, address: &str) {
+    let session = format!("1ead{}", address.to_ascii_lowercase());
+    let said = presence(&session, &address.to_ascii_uppercase());
+    shared.store.start_elsewhere(&session, "tern", said);
+}
+
 /// Has session 05f6, which says `lead` orchestrates it, if any,
-/// present in hold 5e551011 and hang up while that hold lives.
+/// present in hold 5e551011 and hang up while that hold lives. A
+/// `lead` that is an address and not the session's own is one a
+/// session on tern answers to ([`answers`]).
 pub(super) fn hangs_up(shared: &Shared<Memory>, holdings: &Holdings, lead: Option<&str>) {
     let seat = connects(shared, holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
@@ -51,6 +61,10 @@ pub(super) fn hangs_up(shared: &Shared<Memory>, holdings: &Holdings, lead: Optio
     let answer = seat.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
     seat.leave();
+    let own = |lead: &str| ["3WRKR5", "05F6"].contains(&lead.to_ascii_uppercase().as_str());
+    if let Some(lead) = lead.filter(|lead| crate::forage::is_address(lead) && !own(lead)) {
+        answers(shared, lead);
+    }
 }
 
 /// Has the book of `shared` say OAR001 started what is held here as
@@ -316,6 +330,7 @@ async fn a_parked_seat_woken_is_given_the_wait_anew_from_its_waking() {
     let answer = parking.be(said);
     assert!(answer.is_ok(), "it is present, parked: {answer:?}");
     parking.leave();
+    answers(&shared, "LEAD01");
     rests(&hold, true);
     holdings.let_go_ended(&shared);
     later(240).await;
@@ -367,6 +382,7 @@ async fn a_node_started_again_tells_of_no_close_it_never_saw() {
 
 /// Has `session`, which says `lead` orchestrates it, present on a
 /// new connection from hold 5e551011, and answers that connection.
+/// A session on tern answers to `lead` ([`answers`]).
 pub(super) fn presents<'a>(
     shared: &'a Shared<Memory>,
     holdings: &'a Holdings,
@@ -377,6 +393,7 @@ pub(super) fn presents<'a>(
     said["orchestratedBy"] = json!(lead);
     let answer = seat.be(said);
     assert!(answer.is_ok(), "{session} is present: {answer:?}");
+    answers(shared, lead);
     seat
 }
 
@@ -464,6 +481,7 @@ async fn a_seat_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() 
     let answer = parking.be(said);
     assert!(answer.is_ok(), "it is present, parked: {answer:?}");
     parking.leave();
+    answers(&shared, "LEAD01");
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(told_to(&shared), ["peer.lead01"], "told, its hold living");
@@ -710,6 +728,7 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
     let answer = seat.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
     seat.leave();
+    answers(&shared, "LEAD01");
     later(5).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);

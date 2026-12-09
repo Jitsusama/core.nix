@@ -316,3 +316,29 @@ async fn a_seat_that_names_what_reads_as_no_address_is_said_so_in_the_log() {
         "and the log says what it named"
     );
 }
+
+// A seat's id and the first address its connection took are its own
+// whoever else lists them: a presence elsewhere that lists both
+// takes neither from it, and one that names either as its
+// orchestrator is told by the book, never of itself (council
+// 000056).
+#[tokio::test(start_paused = true)]
+async fn a_seat_whose_id_and_first_address_another_lists_is_still_told_by_the_book() {
+    for own in ["3wrkr5", "05f6"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::room(room.path(), None);
+        let holdings = Holdings::default();
+        booked(&shared);
+        hangs_up(&shared, &holdings, Some(own));
+        let mut twin = presence("0e4a", "TWIN01");
+        twin["addresses"] = json!(["TWIN01", "3WRKR5", "05F6"]);
+        shared.store.start_elsewhere("0e4a", "tern", twin);
+        later(5).await;
+        holdings.let_go_ended(&shared);
+        assert_eq!(
+            told_to(&shared),
+            ["peer.oar001", "peer.own001"],
+            "never of itself, named as {own}"
+        );
+    }
+}
