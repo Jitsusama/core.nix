@@ -94,8 +94,10 @@ fn what_stood_between_two_words_of_a_path_never_joins_them_and_the_kit_changes_n
             "/s/a\u{a0}b\u{2800}c\u{115f}d.json: torn",
             "/s/a b c d.json: torn",
         ),
-        // A soft hyphen and three selectors, which the kit lets by and
-        // nothing draws, each one character from a record's own name.
+        // A soft hyphen and the selectors, which the kit lets by and
+        // nothing draws, each one character from a record's own name:
+        // each selector that stands alone and both ends of each run
+        // of them that pineapple names.
         (
             "/s/stop-all-1\u{ad}.json: torn",
             "/s/stop-all-1 .json: torn",
@@ -105,8 +107,16 @@ fn what_stood_between_two_words_of_a_path_never_joins_them_and_the_kit_changes_n
             "/s/stop-all-1 .json or stop-all-1 .json: torn",
         ),
         (
-            "/s/stop-all-1\u{180b}.json: torn",
-            "/s/stop-all-1 .json: torn",
+            "/s/stop-all-1\u{fe00}.json or stop-all-1\u{e01ef}.json: torn",
+            "/s/stop-all-1 .json or stop-all-1 .json: torn",
+        ),
+        (
+            "/s/stop-all-1\u{180b}.json or stop-all-1\u{180d}.json: torn",
+            "/s/stop-all-1 .json or stop-all-1 .json: torn",
+        ),
+        (
+            "/s/stop-all-1\u{180c}.json or stop-all-1\u{180f}.json: torn",
+            "/s/stop-all-1 .json or stop-all-1 .json: torn",
         ),
         // A word that draws nothing between two blanks: a mark with no
         // letter to be drawn onto.

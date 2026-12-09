@@ -76,9 +76,9 @@ fn plain(said: &str, gap: &str) -> String {
 /// character neither rule names, is said as it comes, whatever a
 /// terminal makes of it. The list of stops draws its words
 /// through the kit, which changes nothing of what this answers, so a
-/// press's warning, a look's and a resume's line say a path as the
-/// list does, to the character, and none pads a line to where a
-/// terminal wraps it into a row of its own.
+/// press's warning, a look's of what a stop paused and a resume's
+/// line say a path as the list does, to the character, and none pads
+/// a line to where a terminal wraps it into a row of its own.
 pub(super) fn closed(said: &str) -> String {
     spaced(&blanked(&plain(said, " ")).replace(unseen, " "))
 }
