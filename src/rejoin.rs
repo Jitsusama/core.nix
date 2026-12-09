@@ -1803,4 +1803,163 @@ mod tests {
             assert!(said.iter().all(Option::is_none), "{spelt:?} closes nothing");
         }
     }
+
+    // Our council on the pins of an empty read (000081): the pin of
+    // a terminal read by the line never made the empty read its
+    // name speaks of. This one makes it: Ctrl+D typed at a terminal
+    // read by the line, the read that comes back empty, and then
+    // the ask.
+    #[test]
+    fn an_empty_read_made_by_ctrl_d_at_a_terminal_read_by_the_line_ends_what_is_typed() {
+        use std::io::Write as _;
+
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+        let (other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        (&other_end).write_all(b"\x04").expect("Ctrl+D is typed");
+        let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
+        let long = Timespec {
+            tv_sec: 120,
+            tv_nsec: 0,
+        };
+        let said = poll(&mut typed, Some(&long));
+        assert!(matches!(said, Ok(1)), "the terminal says it: {said:?}");
+        let mut key = [0_u8; 1];
+        let read = rustix::io::read(&terminal, &mut key);
+        assert!(matches!(read, Ok(0)), "the read comes back empty: {read:?}");
+        assert!(ended(&terminal), "and it is the end of what is typed");
+    }
+
+    // Our councils on the keys a window that stays hears (000074)
+    // found no test of what spells Ctrl+C but those that run a whole
+    // window. These hold what a terminal sends by either protocol,
+    // and what closes nothing.
+    #[test]
+    fn ctrl_c_is_spelt_by_either_protocol_with_control_alone_held() {
+        for spelling in [
+            &b"99;5u"[..],
+            b"99;5:1u",
+            b"99;5:2u",
+            b"99:67;5u",
+            b"99;69u",
+            b"99;133u",
+            b"27;5;99~",
+            b"27;69;99~",
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), Some(Key::CtrlC), "{said} is Ctrl+C");
+        }
+    }
+
+    // Our council on Ctrl+D as a key (000084, F9): the key's code is
+    // read whole, so one past a byte that ends in the same eight
+    // bits is neither key, and another key with Control alone held
+    // closes nothing: each pin of what closes nothing varied the
+    // keys held, the event or the last byte, and never the code.
+    #[test]
+    fn a_key_let_go_another_key_or_another_key_held_spells_no_close() {
+        for spelling in [
+            &b""[..],
+            b"u",
+            b"99u",
+            b"99;0u",
+            b"99;5:3u",
+            b"99;6u",
+            b"99;7u",
+            b"101;5u",
+            b"67;5u",
+            b"355;5u",
+            b"356;5u",
+            b"99;5~",
+            b"27;5~",
+            b"27;5;101~",
+            b"27;5;355~",
+            b"99;5A",
+            b"\xff;5u",
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+    }
+
+    #[test]
+    fn a_key_spelt_out_is_heard_at_the_byte_that_ends_it() {
+        let said = heard_of(b"\x1b[99;5u");
+        let (last, before) = said.split_last().expect("what it said");
+        assert_eq!(*last, Some(Key::CtrlC), "Ctrl+C at its last byte");
+        assert!(before.iter().all(Option::is_none), "nothing before it");
+
+        assert_eq!(
+            heard_of(b"\x1b[A\r"),
+            [None, None, None, Some(Key::Return)],
+            "another key spelt out says nothing, and Return after it is heard"
+        );
+        assert_eq!(
+            heard_of(b"\x1b[101;5u\x03").last(),
+            Some(&Some(Key::CtrlC)),
+            "as is Ctrl+C handed over as a byte"
+        );
+    }
+
+    // 000084 (F3 and F16) beside it: an escape and then the byte of
+    // Ctrl+C or Ctrl+D, as an older terminal sends either with Alt
+    // held, closes, where the same keys spelt out do not. It is so
+    // of both keys, and an escape typed alone before either reads
+    // the same, so neither is mended alone.
+    #[test]
+    fn a_spelling_cut_short_is_dropped_and_what_cut_it_read_for_itself() {
+        assert_eq!(
+            heard_of(b"\x1b[99;5\r").last(),
+            Some(&Some(Key::Return)),
+            "a control byte ends a spelling and is read"
+        );
+        assert_eq!(
+            heard_of(b"\x1b\r"),
+            [None, Some(Key::Return)],
+            "as is what follows an escape that opens none"
+        );
+        assert_eq!(
+            (heard_of(b"\x1b\x03"), heard_of(b"\x1b\x04")),
+            (vec![None, Some(Key::CtrlC)], vec![None, Some(Key::Ended)]),
+            "each close as a byte after an escape among them"
+        );
+        assert_eq!(
+            heard_of(b"\x1bx\x03"),
+            [None, None, Some(Key::CtrlC)],
+            "a letter there says nothing and spells nothing on"
+        );
+        assert_eq!(
+            heard_of(b"\x1b[99\x1b[99;5u").last(),
+            Some(&Some(Key::CtrlC)),
+            "an escape inside a spelling opens the next"
+        );
+    }
+
+    #[test]
+    fn a_key_spelt_longer_than_is_kept_spells_nothing() {
+        let mut long = b"\x1b[".to_vec();
+        long.extend([b'9'; SPELT_WITHIN]);
+        long.extend(b";5u");
+        assert!(
+            heard_of(&long).iter().all(Option::is_none),
+            "it is no key this window knows"
+        );
+        long.push(super::CTRL_C);
+        assert_eq!(
+            heard_of(&long).last(),
+            Some(&Some(Key::CtrlC)),
+            "and a key after it is heard"
+        );
+    }
+
+    // 000084 (F22): the one test that typed a lone control byte
+    // saying nothing went with the rule it held, Ctrl+D passed
+    // over. Every such byte but the four that say something is
+    // still passed over, and so is each byte a person types.
+    #[test]
+    fn no_byte_read_alone_says_anything_but_return_and_the_two_closes() {
+        let saying: Vec<u8> = (0..=u8::MAX)
+            .filter(|byte| *byte != ESCAPE && heard_of(&[*byte]) != [None])
+            .collect();
+        assert_eq!(saying, [super::CTRL_C, CTRL_D, b'\n', b'\r']);
+    }
 }
