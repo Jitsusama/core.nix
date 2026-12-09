@@ -443,24 +443,14 @@ pub fn merges(
     };
     // A pass that stands is used at once, so it is kept as heard
     // here, and why one doesn't is said here.
-    let pass = || {
-        let repo = Path::new(".");
-        let behind = || {
-            let gated = (here.checked, here.main);
-            super::carried::minutes_behind(repo, gated, (&root, now()))
-        };
-        let base = crate::git_at(repo, &["merge-base", here.main, here.checked]);
-        let stood = base
-            .and_then(|base| pass::stood((stands, here.checked), &base, reached(&base), &behind));
-        match stood {
-            Ok(stood) => {
-                heard_through(&root, heads, (&stood.base, "pass"), &stood.moved, now());
-                Some(stood)
-            }
-            Err(why) => {
-                eprintln!("merge-net: the checks that pass named are built at the merge: {why}");
-                None
-            }
+    let pass = || match pass::at(Path::new("."), &root, here, stands, now()) {
+        Ok(stood) => {
+            heard_through(&root, heads, (&stood.base, "pass"), &stood.moved, now());
+            Some(stood)
+        }
+        Err(why) => {
+            eprintln!("merge-net: the checks that pass named are built at the merge: {why}");
+            None
         }
     };
     let asks = Asks {

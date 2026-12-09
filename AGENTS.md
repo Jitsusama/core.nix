@@ -144,8 +144,9 @@ yes and starts none. On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
 (`tools/merge-net/src/ready/overlap.rs`), but none of them where all that
-reaches the change is files both moved that no build compiles, no nix file
-among them, and the pass is no more than ninety minutes behind main
+reaches the change is files both moved that no build compiles, each QML, a
+script beside it or prose, and the pass was no more than ninety minutes
+behind main when `ready` first weighed it, no more than ninety minutes ago
 (`tools/merge-net/src/ready/weighed/pass.rs`); and where main moved a nix file among
 them it evaluates the checks' names at the pass and at the merge, to build each
 check main has added (`tools/merge-net/src/ready/added.rs`). Once that build passes it isn't

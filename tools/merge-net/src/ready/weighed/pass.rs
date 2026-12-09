@@ -22,13 +22,33 @@
 //! make together and tells whoever merged since its last pass.
 //!
 //! What is tied to a build is weighed as before (`Reached::tied`),
-//! and so is a nix file both moved: a check's derivation is read
-//! from it, and two edits that merge clean can leave one that no
-//! longer evaluates, which stops more than its own check. Each pass
-//! heard this way is a line of `through.jsonl`, marked as a pass's.
+//! and so is any file but one of a kind listed here as read as it
+//! is merged (`READ_AS_MERGED`). A nix file is none: a check's
+//! derivation is read from it, and two edits that merge clean can
+//! leave one that no longer evaluates, which stops more than its own
+//! check. Nor is what an evaluation or a build may read under
+//! another name, a list in JSON or a patch a build applies: a kind
+//! is added to the list by whoever has read that none does. Each
+//! pass heard this way is a line of `through.jsonl`, marked as a
+//! pass's.
+
+use std::path::Path;
 
 use super::Reached;
+use crate::ready::overlap::Here;
 use crate::state::short;
+
+/// The endings of the files a pass stands through where both moved
+/// them: a desktop's QML and the scripts beside it, which the shell
+/// reads as it runs, and prose. The four asks of 9 December were
+/// each of a QML file.
+const READ_AS_MERGED: [&str; 3] = ["qml", "js", "md"];
+
+/// Where a gate's pass is first weighed under the state folder,
+/// apart from a VM test's (`first-weighed/` there): a pass that
+/// stood early begins no count for a VM test's pass, which is first
+/// weighed only once main's moves reach the test.
+pub(super) const KEPT: &str = "passes";
 
 /// A pass that stands at the merge: the main its commit parted from,
 /// what main has since moved that reaches the change, the line said
@@ -70,18 +90,24 @@ pub(super) fn stood(
             "main has moved {moved} since that pass, tied to a build"
         ));
     }
-    let nix = |file: &String| file.rsplit('.').next() == Some("nix");
-    if reached.files.iter().any(nix) {
+    // A name with no ending is its own last part, and is none listed.
+    let as_merged = |file: &String| {
+        let ending = file.rsplit('.').next();
+        ending.is_some_and(|ending| READ_AS_MERGED.contains(&ending))
+    };
+    if !reached.files.iter().all(as_merged) {
         return Err(format!(
-            "main has moved {moved} since that pass, a nix file among them, which a \
-             check's derivation is read from"
+            "main has moved {moved} since that pass, not all of a kind read as it is \
+             merged ({}): a nix file, or one an evaluation or a build may read",
+            READ_AS_MERGED.join(", ")
         ));
     }
     let behind = behind().map_err(|why| format!("main has moved {moved} since, and {why}"))?;
     let (head, within) = (short(checked), super::super::carried::STANDS_FOR / 60);
     let stood = format!(
-        "{head} was {behind} minutes behind main, counted from the first merge it lacks, \
-         within the {within} a pass stands for"
+        "{head} was {behind} minutes behind main when ready first weighed it, counted \
+         from the first merge it lacks, within the {within} a pass stands for, and that \
+         weighing holds {within} more"
     );
     Ok(Stood {
         base: base.to_owned(),
@@ -100,6 +126,28 @@ pub(super) fn stood(
     })
 }
 
+/// [`stood`], of the head `here` in the repository at `repo`, its
+/// first weighing kept under the state folder `root` as of `now`:
+/// read of the commit that passed, `here.checked`, from where that
+/// parted from main. For a head that has taken main in, that is
+/// neither the head nor where the head parted: asked of the head,
+/// main would seem to have moved less, and the pass to be younger.
+pub(super) fn at(
+    repo: &Path,
+    root: &Path,
+    here: &Here,
+    stands: &str,
+    now: u64,
+) -> Result<Stood, String> {
+    let behind = || {
+        let gated = (here.checked, here.main);
+        super::super::carried::minutes_behind(repo, gated, (&root.join(KEPT), now))
+    };
+    let base = crate::git_at(repo, &["merge-base", here.main, here.checked])?;
+    let reached = super::reached_since(repo, here.commit, here.main, &base);
+    stood((stands, here.checked), &base, reached, &behind)
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
@@ -109,16 +157,16 @@ mod tests {
     use super::super::{Asks, FRESH_FOR, MEANS, Weighing, keep, merges_by};
     use super::*;
 
+    /// What was built and what a yes said at each ask, each line said,
+    /// and the time of each ask at which the pass was asked.
+    type Told = (Vec<(Vec<String>, String)>, Vec<String>, Vec<u64>);
+
     /// What the head `0123abcd` had built and was told at each of
     /// `asks`, its weighings kept under a folder named `name`: each
     /// ask is made at a time, of a pass that stands or not, and main
     /// has moved a file tied to no build. A weighing kept at main
     /// `a1` at 1000 is there where `kept` says so.
-    fn asked_of(
-        name: &str,
-        kept: bool,
-        asks: &[(u64, bool)],
-    ) -> (Vec<(Vec<String>, String)>, Vec<String>) {
+    fn asked_of(name: &str, kept: bool, asks: &[(u64, bool)]) -> Told {
         let root = crate::tests::scratch(name);
         let named = vec!["one".to_owned(), "two".to_owned()];
         if kept {
@@ -132,12 +180,14 @@ mod tests {
             keep(&root, "0123abcd", &weighing).expect("a weighing couldn't be kept");
         }
         let (given, said) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
+        let asked = RefCell::new(Vec::new());
         let weigh = |named: &[String], said: &str| {
             given.borrow_mut().push((named.to_vec(), said.to_owned()));
             ExitCode::SUCCESS
         };
         for &(now, stands) in asks {
             let pass = || {
+                asked.borrow_mut().push(now);
                 stands.then(|| Stood {
                     base: "a0".to_owned(),
                     moved: "m".to_owned(),
@@ -161,9 +211,67 @@ mod tests {
             };
             let _ = merges_by(&root, "0123abcd", (&named, "yes"), &asks, &weigh);
         }
-        // A folder never made is none to remove.
+        // The folder is this case's own.
         let _ = fs::remove_dir_all(&root);
-        (given.into_inner(), said.into_inner())
+        (given.into_inner(), said.into_inner(), asked.into_inner())
+    }
+
+    // Which commit a pass is read of is the whole of what holds a
+    // head that took main in to the pass it had: asked here of a
+    // real git, as `merges` asks.
+    #[test]
+    fn a_head_that_took_main_in_is_read_at_the_commit_that_passed() {
+        use crate::ready::merged::tests::add;
+        use crate::tests::git_in;
+        let repo = crate::tests::scratch("pass-at");
+        let first = add(&repo, "a.qml", "one\ntwo\nthree\nfour\nfive\n");
+        git_in(&repo, &["branch", "head"]);
+        add(&repo, "a.qml", "ONE\ntwo\nthree\nfour\nfive\n");
+        git_in(&repo, &["checkout", "-q", "head"]);
+        let passed = add(&repo, "a.qml", "one\ntwo\nthree\nfour\nFIVE\n");
+        git_in(&repo, &["merge", "-q", "--no-edit", "main"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-q", "main"]);
+        let main = add(&repo, "a.qml", "ONE\ntwo\nTHREE\nfour\nfive\n");
+        let root = repo.join("state");
+        let here = Here {
+            commit: &head,
+            checked: &passed,
+            main: &main,
+            shared: &[],
+            files: &[],
+            heard: &|| None,
+            behind: true,
+            on_main: &|_| false,
+        };
+
+        let stood = at(&repo, &root, &here, "it merges", crate::state::now());
+
+        let counted = root.join(KEPT).join("first-weighed");
+        let kept = (counted.join(&passed).exists(), counted.join(&head).exists());
+        let beside = root.join("first-weighed").exists();
+        // The repository is this case's own.
+        let _ = fs::remove_dir_all(&repo);
+        let stood = stood.expect("a pass didn't stand through a QML file both moved");
+        assert_eq!(
+            (stood.base.as_str(), stood.moved.as_str()),
+            (first.as_str(), "a.qml"),
+            "a head that took main in wasn't read from where its pass parted from main"
+        );
+        assert!(
+            stood.said.contains(short(&passed)),
+            "the yes didn't name the commit that passed: {}",
+            stood.said
+        );
+        assert_eq!(
+            kept,
+            (true, false),
+            "the count wasn't kept of the commit that passed, or was kept of the head"
+        );
+        assert!(
+            !beside,
+            "a pass's count was kept where a VM test's is, and would begin one's early"
+        );
     }
 
     // The count a pass stands by is a VM test's own (`carried.rs`),
@@ -173,34 +281,44 @@ mod tests {
         use crate::ready::carried::minutes_behind;
         use crate::ready::merged::tests::apart;
         let (repo, main, head) = apart("pass-behind", ("m", "main's\n"), ("h", "the head's\n"));
-        let now = crate::state::now();
+        // Counted from the date git gave main's commit, so each edge
+        // is the minute it says, whatever this machine's clock reads.
+        let made = crate::tests::git_in(&repo, &["show", "-s", "--format=%ct", &main]);
+        let made: u64 = made
+            .trim()
+            .parse()
+            .expect("git gave no date for main's commit");
         let at = |kept: &str, commit: &str, minutes: u64| {
-            let weighed = (&repo.join(kept), now + minutes * 60);
-            minutes_behind(&repo, (commit, &main), (weighed.0.as_path(), weighed.1))
+            let root = repo.join(kept);
+            minutes_behind(&repo, (commit, &main), (&root, made + minutes * 60))
         };
         let came = [
-            // First weighed half an hour after main's merge, and asked
-            // again 91 minutes after that.
+            // First weighed half an hour after main's merge, asked
+            // again 90 minutes after that, and first weighed at 90.
             at("soon", &head, 30),
+            at("soon", &head, 120),
+            at("edge", &head, 90),
+            // Asked again 91 minutes after its first weighing.
             at("soon", &head, 121),
-            // First weighed 91 minutes after it.
+            // First weighed 91 minutes after main's merge.
             at("late", &head, 91),
             // Main lacks no merge of its own.
             at("soon", &main, 0),
         ];
         // The repository is this case's own.
         let _ = fs::remove_dir_all(&repo);
+        let stood: [Result<u64, String>; 3] = [Ok(30), Ok(30), Ok(90)];
         assert_eq!(
-            came[0],
-            Ok(30),
-            "a pass half an hour behind main wasn't counted so"
+            came[..3],
+            stood,
+            "a pass within its ninety, or at its edge, wasn't counted as it was first weighed"
         );
         let turned = [
             "that weighing holds for",
             "past the 90 a pass stands for",
             "isn't known",
         ];
-        for (came, why) in came[1..].iter().zip(turned) {
+        for (came, why) in came[3..].iter().zip(turned) {
             assert!(
                 came.as_ref().is_err_and(|said| said.contains(why)),
                 "a pass stood past its time, or was turned for another cause than {why}: \
@@ -211,7 +329,12 @@ mod tests {
 
     #[test]
     fn a_pass_that_stands_has_none_of_its_checks_built_and_one_that_doesnt_has_all() {
-        let (given, said) = asked_of("pass-alone", false, &[(1000, true), (1060, false)]);
+        let (given, said, asked) = asked_of("pass-alone", false, &[(1000, true), (1060, false)]);
+        assert_eq!(
+            asked,
+            [1000, 1060],
+            "a pass wasn't asked at each ask no weighing spoke at"
+        );
         let named = vec!["one".to_owned(), "two".to_owned()];
         assert_eq!(
             given,
@@ -234,7 +357,12 @@ mod tests {
         // no more, and the pass is asked.
         let late = 1000 + FRESH_FOR + 60;
         let asks = [(1060, true), (late, true), (late, false)];
-        let (given, said) = asked_of("pass-kept", true, &asks);
+        let (given, said, asked) = asked_of("pass-kept", true, &asks);
+        assert_eq!(
+            asked,
+            [late, late],
+            "the pass was asked while a weighing spoke, or not once it spoke no more"
+        );
         let built: Vec<&[String]> = given.iter().map(|(named, _)| named.as_slice()).collect();
         assert_eq!(
             (built[0].len(), built[1].len(), built[2].len()),
@@ -301,8 +429,11 @@ mod tests {
         );
         assert!(
             stood.line.contains("aren't built at the merge")
-                && stood.line.contains("c0ffee was 67 minutes behind main")
-                && stood.line.contains("within the 90"),
+                && stood
+                    .line
+                    .contains("c0ffee was 67 minutes behind main when ready first weighed it")
+                && stood.line.contains("within the 90")
+                && stood.line.contains("holds 90 more"),
             "the line of a pass that stands didn't say what isn't built and why: {}",
             stood.line
         );
@@ -323,7 +454,17 @@ mod tests {
             (asked(&["a.rs"], true, Ok(1)), "tied to a build", false),
             (
                 asked(&["a.qml", "c/checks.nix"], false, Ok(1)),
-                "a nix file among them",
+                "not all of a kind read as it is merged (qml, js, md)",
+                false,
+            ),
+            (
+                asked(&["a.qml", "pkgs/fix.patch"], false, Ok(1)),
+                "not all of a kind",
+                false,
+            ),
+            (
+                asked(&["a.qml", "bin/qml"], false, Ok(1)),
+                "not all of a kind",
                 false,
             ),
             (asked(&[], false, Ok(1)), "wasn't found again", false),

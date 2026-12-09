@@ -124,12 +124,16 @@ away. Each weighing heard through a landing is kept as a line of
 
 The gate's own pass stands the same way, and for longer: where all
 that main moved that reaches the change is files both moved that no
-build compiles, no nix file among them, and the commit that passed was
-no more than ninety minutes behind main when `ready` first weighed it,
-none of the checks the pass named is built at the merge. The checks
-that judge the whole tree are built, and main's own run after the
-merge reads what the two changes make together. Such a pass is a line
-of `through.jsonl` too, marked as a pass's
+build compiles, each of a kind read as it is merged (QML, a script
+beside it or prose, and so no nix file), and the commit that passed
+was no more than ninety minutes behind main when `ready` first
+weighed it, none of the checks the pass named is built at the merge.
+That weighing holds ninety minutes more, so a yes may be said of a
+pass up to three hours of main's merges old, as a VM test's is. The
+checks that judge the whole tree are built, and main's own run after
+the merge reads what the two changes make together. Such a pass is a
+line of `through.jsonl` too, marked as a pass's, and its first
+weighing is kept apart from a VM test's
 (`tools/merge-net/src/ready/weighed/pass.rs`).
 
 A head whose pass went stale takes
