@@ -36,9 +36,11 @@
 //! then lives or not.
 //!
 //! It is told to the orchestrator its last presence names, where that
-//! reads as an address other than its own; else to the cells the book
-//! of starts names as its hold's starter and owner; else to nobody,
-//! and the log says so. The notice is a finding, never an order, and
+//! reads as an address other than its own that another session
+//! answers to; else to the cells the book of starts names as its
+//! hold's starter and owner; else to nobody, and the log says so.
+//! Where the reading came up short of some presence, who answers to
+//! a name is not known, and both are told. The notice is a finding, never an order, and
 //! grants nothing: the orchestrator is the session's own word, as its
 //! title is, and the notice says so, with no more than
 //! [`TITLE_MOST`] characters of the title, in quotes. The node wakes
@@ -74,7 +76,8 @@
 //! A session carried here names no orchestrator until its harness
 //! says one, and its arrival is booked on the machine it left, so it
 //! is said in the log alone. An orchestrator that has itself ended is
-//! told all the same, and the book's cells are not. A seat that turns
+//! told all the same while the store reads a presence of it, and the
+//! book's cells are not. A seat that turns
 //! to another session of its own accord is told as one whose start
 //! came up as another. A finding still held back as the node stops
 //! is told to nobody, and one held back is told to the cells chosen
@@ -302,40 +305,62 @@ pub(super) enum Became<'a> {
 
 /// Who the cells told of a seat are ([`Present::led_by`]).
 enum By {
-    /// The orchestrator its last presence named.
+    /// The orchestrator its last presence named, which another
+    /// session answers to.
     Lead,
-    /// Those the book of starts names for its hold, or nobody where
-    /// it names none.
-    Book,
-    /// Nobody: the book names none but the seat itself, by this many
-    /// names that are the seat's on its presence's word alone.
-    Itself(usize),
+    /// That orchestrator and those the book of starts names for its
+    /// hold: the reading came up short, so who answers to the first
+    /// is not known.
+    Both,
+    /// Those the book names, or nobody where it names none;
+    /// `unanswered` where its presence named an orchestrator that no
+    /// other session answers to.
+    Book { unanswered: bool },
+    /// Nobody: the book names none but the seat itself, `alone` of
+    /// them by a name that is the seat's on its presence's word
+    /// alone.
+    Itself { unanswered: bool, alone: usize },
 }
 
 impl By {
     /// Why nobody is told of a seat whose presence last read as
     /// `last`, as the log says it. What it named is known only of a
     /// presence that reads as a session's, and the book may name the
-    /// seat alone, which a presence that lists another's names can
-    /// make of it: the log counts those.
+    /// seat alone, which a presence that lists a name nobody else
+    /// answers to can make of it: the log counts the cells left out
+    /// so.
     fn nobody(&self, last: Option<&Session>) -> String {
         let lead = last.map(|last| last.orchestrated_by.as_deref());
+        let unanswered = matches!(
+            self,
+            Self::Book { unanswered: true }
+                | Self::Itself {
+                    unanswered: true,
+                    ..
+                }
+        );
         let known = match lead {
             Some(Some(lead)) if !forage::is_address(lead) => {
                 "its last presence names an orchestrator that reads as no address and the book"
+            }
+            Some(_) if unanswered => {
+                "its last presence names an orchestrator no other session answers to and the \
+                 book"
             }
             Some(_) => "its last presence names no orchestrator but itself and the book",
             None => "this node can't read its last presence and the book names",
         };
         match self {
-            Self::Itself(alone) if *alone > 0 => format!(
+            Self::Itself { alone, .. } if *alone > 0 => format!(
                 "{known} none but the seat itself as starter or owner of its hold, {alone} \
-                 of the seat's names being its presence's word alone"
+                 of them by a name that is the seat's on its presence's word alone"
             ),
-            Self::Itself(_) => {
+            Self::Itself { .. } => {
                 format!("{known} none but the seat itself as starter or owner of its hold")
             }
-            Self::Lead | Self::Book => format!("{known} no starter or owner of its hold"),
+            Self::Lead | Self::Both | Self::Book { .. } => {
+                format!("{known} no starter or owner of its hold")
+            }
         }
     }
 }
@@ -347,9 +372,8 @@ struct Seat<'a> {
     held: &'a str,
     /// What its presence last said, where the store still reads one.
     last: Option<&'a Session>,
-    /// Whether the cell told is the orchestrator that presence named,
-    /// not one the book of starts names.
-    lead_named: bool,
+    /// Who the cells told are.
+    by: &'a By,
     closed: Closed,
 }
 
@@ -395,12 +419,18 @@ impl Seat<'_> {
             ".\nThis node woke no program, started none and ended none by it, and says this \
              once.",
         );
-        text.push_str(match (self.last.is_some(), self.lead_named) {
-            (true, true) => {
+        text.push_str(match (self.last.is_some(), self.by) {
+            (true, By::Lead) => {
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, whom this is told."
             }
-            (true, false) => {
+            (true, By::Both) => {
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named. This node could not read every presence, so this is \
+                 told to that orchestrator and to the starter and owner the book of starts \
+                 names for its hold."
+            }
+            (true, _) => {
                 " The address and title are the session's own words; this is told to the \
                  starter and owner the book of starts names for its hold."
             }
@@ -522,7 +552,7 @@ impl<S: Store> Present<'_, S> {
             machine: &shared.machine,
             held,
             last: last.as_ref(),
-            lead_named: matches!(by, By::Lead),
+            by: &by,
             closed,
         };
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
@@ -559,15 +589,18 @@ impl<S: Store> Present<'_, S> {
 
     /// The cells told of a seat whose presence last said `last`, held
     /// here as `held`, and who they are ([`By`]): the orchestrator it
-    /// named, where that reads as an address that is none of the
-    /// seat's own, else its hold's starter and owner by the book of
-    /// starts, and never the seat itself. Its own are its session's
-    /// id and the first address its connection `seat` took, which
-    /// stand where the store reads no presence of it, and each other
-    /// name its connection answers to or the presence the store
-    /// `read` of it lists, where no other session here answers to
-    /// that name ([`Self::others`]): a presence is its writer's word,
-    /// and one that lists its lead is not that lead.
+    /// named, where that reads as an address another session answers
+    /// to ([`Self::others`]) that is none of the seat's own, else its
+    /// hold's starter and owner by the book of starts, and never the
+    /// seat itself. Its own are its session's id and the first
+    /// address its connection `seat` took, which stand where the
+    /// store reads no presence of it, and each other name its
+    /// connection answers to or the presence the store `read` of it
+    /// lists, where no other session answers to that name: a presence
+    /// is its writer's word, and one that lists its lead is not that
+    /// lead. A reading that came up short says nothing of who
+    /// answers to a name: no name past the first two is the seat's
+    /// own by it, and the orchestrator and the book's are both told.
     fn led_by(
         &self,
         (presence, reading): (Option<&Presence>, &Reading),
@@ -583,51 +616,53 @@ impl<S: Store> Present<'_, S> {
         let answers: BTreeSet<String> = (seat.names.iter())
             .filter_map(|name| address(name))
             .collect();
+        let others = self.others(reading, &seat.session);
+        let whole = read_all(reading);
         // Each name it answers to or lists, not its first address
-        // alone: a finding to `peer.<name>` reaches it by any.
-        let more: BTreeSet<String> = (presence.map(listed).into_iter().flatten())
-            .chain(answers.iter().cloned())
-            .filter(|name| !own.contains(name))
-            .collect();
-        let mut alone = 0;
-        if !more.is_empty() {
-            let others = self.others(reading, &seat.session);
-            let its: Vec<String> = (more.into_iter())
-                .filter(|name| !others.contains(name))
-                .collect();
-            alone = its.iter().filter(|name| !answers.contains(*name)).count();
-            own.extend(its);
+        // alone: a finding to `peer.<name>` reaches it by any. What
+        // a presence that reads as no session's lists is not heeded.
+        let lists = last.and(presence).map(listed).into_iter().flatten();
+        let mut worded = BTreeSet::new();
+        for name in lists.chain(answers.iter().cloned()) {
+            let its = whole && !others.contains(&name) && own.insert(name.clone());
+            if its && !answers.contains(&name) {
+                worded.insert(name);
+            }
         }
-        let lead = last
+        let said = last
             .and_then(|last| last.orchestrated_by.as_deref())
-            .and_then(address)
-            .filter(|lead| !own.contains(lead));
-        if let Some(lead) = lead {
-            return (BTreeSet::from([lead]), By::Lead);
+            .and_then(address);
+        let lead = (said.as_ref())
+            .filter(|lead| !own.contains(*lead) && (!whole || others.contains(*lead)));
+        if let Some(lead) = lead.filter(|_| whole) {
+            return (BTreeSet::from([lead.clone()]), By::Lead);
         }
+        let unanswered = lead.is_none()
+            && (said.as_ref()).is_some_and(|lead| !own.contains(lead) || worded.contains(lead));
         let starter = shared.starts.starters();
         let named = shared.starts.named();
         let owner = (named.of(&shared.machine, held)).and_then(|naming| naming.owner.as_deref());
-        let booked: Vec<String> = (starter.of(&shared.machine, held).into_iter())
+        let booked: BTreeSet<String> = (starter.of(&shared.machine, held).into_iter())
             .chain(owner)
             .filter_map(address)
             .collect();
-        let cells: BTreeSet<String> = (booked.iter())
-            .filter(|cell| !own.contains(*cell))
-            .cloned()
-            .collect();
-        let by = if cells.is_empty() && !booked.is_empty() {
-            By::Itself(alone)
+        let mut cells: BTreeSet<String> = booked.difference(&own).cloned().collect();
+        let by = if let Some(lead) = lead {
+            cells.insert(lead.clone());
+            By::Both
+        } else if cells.is_empty() && !booked.is_empty() {
+            let alone = booked.intersection(&worded).count();
+            By::Itself { unanswered, alone }
         } else {
-            By::Book
+            By::Book { unanswered }
         };
         (cells, by)
     }
 
-    /// The names a session other than `session` answers to here: each
-    /// address a presence of another the store read lists, on any
-    /// machine and living or not, and what each other connection to
-    /// this node answers to.
+    /// The names a session other than `session` answers to here: the
+    /// id of each other the store read a presence of and each address
+    /// that presence lists, on any machine and living or not, and
+    /// what each other connection to this node answers to.
     fn others(&self, reading: &Reading, session: &str) -> BTreeSet<String> {
         let held = self.holdings.lock();
         let connected = (held.connections.values())
@@ -637,7 +672,7 @@ impl<S: Store> Present<'_, S> {
             .filter_map(|name| address(name));
         (reading.presences.iter())
             .filter(|other| other.session != session)
-            .flat_map(listed)
+            .flat_map(|other| listed(other).chain(address(&other.session)))
             .chain(connected)
             .collect()
     }
