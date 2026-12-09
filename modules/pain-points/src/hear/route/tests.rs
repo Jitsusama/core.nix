@@ -161,6 +161,8 @@ fn the_mycelium_names_each_sessions_cell() {
             live: true,
             purpose: None,
             before: Vec::new(),
+            opened_on: None,
+            his_own: false,
         })
     );
     assert_eq!(cells.get("s-ended").map(|c| c.live), Some(false));
@@ -200,6 +202,69 @@ fn a_pain_goes_to_its_sessions_cell_else_the_fallback_and_never_the_void() {
         "the void's pains go to the fallback, never to the void"
     );
     assert_eq!(owner("s-ended", false, &cells, &Routes::default()), None);
+}
+
+/// Sessions as the node prints them on the machine `home`: a window he
+/// opened himself, one an orchestrator leads, one a cell sprouted, a
+/// conversation in a pi host, a seat on a room, and one naming no machine.
+const WINDOWS: &str = r#"{"Ok":{"Sessions":[
+    {"id":"s-his","address":"HIS001","state":"idle","machine":"home","host":null,
+     "working_on":"the work in /home/him","presence":{"hosted":null}},
+    {"id":"s-led","address":"LED001","state":"idle","machine":"home",
+     "orchestrated_by":"ORCH01"},
+    {"id":"s-sprout","address":"SPR001","state":"idle","machine":"home",
+     "presence":{"lineage":{"split_from":"ORCH01"}}},
+    {"id":"s-hosted","address":"HST001","state":"idle","machine":"home",
+     "host":"work-background"},
+    {"id":"s-talk","address":"TLK001","state":"idle","machine":"home",
+     "presence":{"hosted":{"host":"work-attended","conversation":"c1"}}},
+    {"id":"s-room","address":"ROOM01","state":"idle","machine":"room-1"},
+    {"id":"s-bare","address":"BARE01","state":"idle"}]}}"#;
+
+#[test]
+fn a_pain_typed_in_his_own_window_is_never_sent_back_into_it() {
+    let routes = routes();
+    let mut cells = cells(WINDOWS);
+    assert_eq!(
+        owner("s-his", false, &cells, &routes),
+        Some("HIS001".into()),
+        "a window is his own only on the machine the listener runs on, once that is said"
+    );
+    spare(&mut cells, "home");
+    assert_eq!(
+        (
+            own("s-his", false, &cells, &routes),
+            owner("s-his", false, &cells, &routes)
+        ),
+        (None, Some("ORCH01".into())),
+        "a pain typed in a window he opened himself was sent back into it, starting a turn \
+         at his prompt, or went to no one"
+    );
+    let kept: Vec<Option<String>> = [
+        "s-led", "s-sprout", "s-hosted", "s-talk", "s-room", "s-bare",
+    ]
+    .iter()
+    .map(|session| own(session, false, &cells, &routes))
+    .collect();
+    assert_eq!(
+        kept,
+        ["LED001", "SPR001", "HST001", "TLK001", "ROOM01", "BARE01"].map(|a| Some(a.to_owned())),
+        "a window an orchestrator leads or a cell sprouted, a conversation in a pi host, a \
+         seat on a room or a session naming no machine lost its own pain"
+    );
+    let typed = pain("s-his", "e1", "why is the launcher so slow", 1);
+    assert_eq!(
+        said(&typed, &cells, &routes),
+        subject_hubs::words("why is the launcher so slow"),
+        "his own window's pain named its subject by the folder it was opened in, not his words"
+    );
+    let mut elsewhere = super::cells(WINDOWS);
+    spare(&mut elsewhere, "room-1");
+    assert_eq!(
+        own("s-room", false, &elsewhere, &routes),
+        None,
+        "a window of his own on the machine the listener runs on, whatever its name, was sent to"
+    );
 }
 
 #[test]
@@ -555,6 +620,8 @@ fn what_a_log_named_reaches_a_send_with_no_control_character() {
         live: true,
         purpose: None,
         before: Vec::new(),
+        opened_on: None,
+        his_own: false,
     };
     cells.insert("s-odd-address".into(), odd);
     let said = finding(&[&pain("s-odd-address", "e1", "why", 1)], &cells, 0);

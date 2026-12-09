@@ -248,8 +248,14 @@ Provider {
     // as it was when it names the same layers, so opening over the same
     // kind of window again rebuilds none of them.
     function opened() {
-        const under = provider.launcher?.cameFrom() ?? null;
-        const now = KeyLayers.over(under?.app_id ?? "", under?.title ?? "", Theme.glyph.portal);
+        openedOver(provider.launcher?.cameFrom() ?? null);
+    }
+
+    // As it opens over `window`, or over none: said by the launcher too as
+    // the shell warms, for each kind of window open then, so Shortcuts is
+    // kept ahead of its first chord over each (Launcher.qml's warmOver).
+    function openedOver(window) {
+        const now = KeyLayers.over(window?.app_id ?? "", window?.title ?? "", Theme.glyph.portal);
         if (now.length !== leads.length || now.some((name, at) => name !== leads[at]))
             leads = now;
     }

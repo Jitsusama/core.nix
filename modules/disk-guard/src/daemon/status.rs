@@ -716,7 +716,7 @@ impl Guard {
     /// or a restart's first look takes. The desktop calls a guard silent
     /// two minutes after its last heartbeat.
     pub fn beat_always(&self) -> io::Result<()> {
-        let mut beat = self.beating();
+        let mut beat = self.beats();
         std::thread::Builder::new()
             .name("heartbeat".to_owned())
             .spawn(move || {

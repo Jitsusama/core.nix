@@ -1,7 +1,8 @@
 //! Where each pain goes, and what it says there. A pain goes to the cell
 //! of the session he said it in, which was working on what hurt, as the
-//! mycelium's sessions name it. One said to the void, or in a session
-//! that has ended, goes to a holder of its subject through that subject's
+//! mycelium's sessions name it. One said to the void, in a session that
+//! has ended, or in a window he opened himself, where a question would
+//! start a turn at his prompt, goes to a holder of its subject through that subject's
 //! hub, as the node names hubs: its session's purpose where it had one,
 //! else his words. Only where no hub takes it does it go to the fallback
 //! the routes file names, which once took every such pain and so was
@@ -40,6 +41,47 @@ pub struct Cell {
     /// The addresses it went by before, as its presence lists them after
     /// the one it has now.
     pub before: Vec<String>,
+    /// The machine it runs on, where it is a pi of its own, in no pi
+    /// host, that no orchestrator leads and no cell sprouted: a window
+    /// nobody but the person opened.
+    pub opened_on: Option<String>,
+    /// Whether it is the person's own window on the machine the listener
+    /// runs on, as `spare` marks it: no pain is sent back into one.
+    pub his_own: bool,
+}
+
+/// Marks each cell that is the person's own window on `here`, the machine
+/// the listener runs on, so a pain he typed there goes to a holder of its
+/// subject, else the fallback, and the window is told nothing. A question
+/// starts a turn where it lands: at 19:00 UTC on 9 December one sent back
+/// into a window he had opened five minutes before started a turn at his
+/// prompt and drew an error at him. A window an agent started for him,
+/// which an orchestrator leads or a cell sprouted, a conversation in a pi
+/// host and a seat on a room keep their own, where a turn costs him
+/// nothing. One naming no machine is left as it was, and with `here`
+/// unread none is marked, since nothing then says the window is here.
+pub fn spare(cells: &mut BTreeMap<String, Cell>, here: &str) {
+    for cell in cells.values_mut() {
+        cell.his_own = !here.is_empty() && cell.opened_on.as_deref() == Some(here);
+    }
+}
+
+/// The machine a session runs on, where its row shows a pi of its own
+/// that nothing but a person at that machine started: in no pi host, led
+/// by no orchestrator and sprouted by no cell.
+fn opened_on(one: &serde_json::Value) -> Option<String> {
+    let named = |at: &str| one.pointer(at).is_some_and(|said| !said.is_null());
+    let started = [
+        "/host",
+        "/presence/hosted",
+        "/orchestrated_by",
+        "/presence/orchestratedBy",
+        "/presence/lineage/split_from",
+    ];
+    if started.iter().any(|at| named(at)) {
+        return None;
+    }
+    text(one, "machine").filter(|machine| !machine.trim().is_empty())
 }
 
 /// The address each live cell went by before, read whatever its case, to
@@ -256,6 +298,8 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
                     live,
                     purpose: text(&one, "working_on").filter(|p| !p.trim().is_empty()),
                     before,
+                    opened_on: opened_on(&one),
+                    his_own: false,
                 },
             )
         })
@@ -263,7 +307,8 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
 }
 
 /// The address a pain said in `session` goes to, or none for now: its own
-/// live cell, else the fallback when the session ended or is the void.
+/// live cell, else the fallback when the session ended, is the void or is
+/// the person's own window.
 /// A pain said in a cell kept apart goes to that cell alone, so once its
 /// session has ended it goes to no one.
 pub fn owner(
@@ -286,7 +331,8 @@ pub fn owner(
 
 /// The words a pain's subject is read from where no live cell of its own
 /// takes it: its session's purpose, where the session had one and wasn't
-/// the void or a cell never sent to, since that is what the work was;
+/// the void, a cell never sent to or his own window, whose purpose is
+/// only the folder he opened it in, since that is what the work was;
 /// else his words. A stall's words are the listener's own account, so
 /// they name a subject only where the provider failed him, which the
 /// provider's owner holds; another stall without a purpose names none.
@@ -296,7 +342,7 @@ pub fn said(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> Ve
     }
     let purpose = cells
         .get(&pain.session)
-        .filter(|cell| !pain.void && !routes.refuses(&cell.address))
+        .filter(|cell| !pain.void && !cell.his_own && !routes.refuses(&cell.address))
         .and_then(|cell| cell.purpose.as_deref());
     if let Some(purpose) = purpose {
         return subject_hubs::words(purpose);
@@ -364,7 +410,8 @@ pub fn holder<'a>(
 }
 
 /// Whether a pain said in `session` goes to its own cell: live, not the
-/// void, and not one the routes say never to send to.
+/// void, not the person's own window, and not one the routes say never
+/// to send to.
 pub fn own(
     session: &str,
     void: bool,
@@ -373,7 +420,7 @@ pub fn own(
 ) -> Option<String> {
     cells
         .get(session)
-        .filter(|cell| cell.live && !void && !routes.refuses(&cell.address))
+        .filter(|cell| cell.live && !void && !cell.his_own && !routes.refuses(&cell.address))
         .map(|cell| cell.address.clone())
 }
 

@@ -2053,20 +2053,19 @@ def test_shortcuts_gone_back_over_a_window_it_was_kept_over_is_drawn_as_kept(she
     Its rows follow the keys of the window under it, and it was kept once, as it last opened: so
     pressed over a terminal, another program and the terminal again it opened whole each time,
     60 ms to its frame on Joel's against 12 drawn as kept (2026-12-09). The window focused is
-    the one the launcher opens over, and the path says whose keys it opened on.
+    the one the launcher opens over, and the path says whose keys it opened on. Over the
+    other program, whose keys are the desktop's alone, it may be drawn as kept too, since
+    it's kept ahead over the bare desktop as the shell warms.
     """
     terminal = shell.opened("Curlew Notes", app="kitty")
     other: Json | None = None
     try:
         _, on_terminal = into_shortcuts(shell)
         other = shell.opened("Whimbrel Notes", app="plover")
-        between, on_other = into_shortcuts(shell)
+        _, on_other = into_shortcuts(shell)
         assert on_other != on_terminal, (
             f"over another program it opened where the terminal's had, {on_other}, so the two"
             " windows' keys aren't told apart and going back shows nothing"
-        )
-        assert not between.get("kept"), (
-            f"over a window it never opened over, it drew as kept: {between}"
         )
         shell.close(other)
         other = None
@@ -2076,10 +2075,65 @@ def test_shortcuts_gone_back_over_a_window_it_was_kept_over_is_drawn_as_kept(she
         assert again.get("kept"), (
             f"gone back over the terminal, Shortcuts was made whole: {again}\n{shell.tail()}"
         )
+        drawn, filled = kept_as_filled(shell)
+        assert drawn == filled, f"gone back over the terminal it drew {drawn}, then {filled}"
     finally:
         if other is not None:
             shell.close(other)
         shell.close(terminal)
+
+
+def kept_as_filled(shell: Shell) -> tuple[list[str], list[str]]:
+    """Give the rows the last opening drew from what was kept, and those it was filled in with."""
+    each: list[Json] = []
+
+    def filled(_: Json) -> bool:
+        each[:] = openings(shell)
+        return "filled" in each[-1]
+
+    shell.launcher_until(filled)
+    return each[-1]["shown"]["keys"], each[-1]["filled"]["keys"]
+
+
+def test_a_shells_first_shortcuts_is_drawn_as_kept_over_what_was_open_as_it_warmed(
+    shell: Shell,
+) -> None:
+    """A shell's first Shortcuts, over a window open as it warmed and over none, draws as kept.
+
+    Shortcuts leads into the keys of the window under it, so it was never kept as the shell
+    started, and each shell's first chord into it opened whole, as did the first over each kind
+    of window after it: 60 ms to its frame on Joel's against 12 drawn as kept, and his shell
+    started seven times on 2026-12-09, once a switch. The path says whose keys it opened on,
+    and what it drew as kept is what it was then filled in with.
+    """
+    terminal = shell.opened("Dunlin Notes", app="kitty")
+    shut = False
+    try:
+        shell.restart()
+        shell.unshared()
+        launcher_on_niri.warmed(shell)
+        first, on_terminal = into_shortcuts(shell)
+        assert first.get("kept"), (
+            "the shell's first Shortcuts, over a window open as it warmed, was made whole:"
+            f" {first}\n{shell.tail()}"
+        )
+        drawn, filled = kept_as_filled(shell)
+        assert drawn == filled, f"kept ahead over the terminal it drew {drawn}, then {filled}"
+        shell.close(terminal)
+        shut = True
+        bare, on_none = into_shortcuts(shell)
+        assert on_none != on_terminal, (
+            f"over no window it opened where the terminal's had, {on_none}, so the two aren't"
+            " told apart and the bare desktop's shows nothing"
+        )
+        assert bare.get("kept"), (
+            f"the shell's first Shortcuts over no window was made whole: {bare}\n{shell.tail()}"
+        )
+        drawn, filled = kept_as_filled(shell)
+        assert drawn == filled, f"kept ahead over no window it drew {drawn}, then {filled}"
+    finally:
+        if not shut:
+            shell.close(terminal)
 
 
 def test_windows_kept_over_one_window_is_drawn_as_kept_over_another(shell: Shell) -> None:

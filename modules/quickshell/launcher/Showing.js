@@ -274,6 +274,20 @@ function acted(plate, row) {
     return acts.length === 0 ? plate : Object.assign({}, plate, { acts });
 }
 
+// The drawer made of a row that holds none of its own: its name, its
+// whole words and its picture, as the launcher draws a quest's, whose
+// daemon serves none (Launcher.qml's drawerOf). A row standing for the
+// same thing shows it too, as a to-do's quest act does (Now.qml).
+function composed(row) {
+    return {
+        title: row.name,
+        body: row.reads ?? "",
+        picture: row.picture ?? "",
+        across: row.across ?? 0,
+        down: row.down ?? 0
+    };
+}
+
 // Whether a drawer says anything its row doesn't: a fact, a picture, a
 // preview (a picture, or a file's first lines), or words, its title
 // among them, other than the row's own name, side and note. One that

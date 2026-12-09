@@ -1383,6 +1383,15 @@ QtObject {
         check(failures, "with none kept over it, the last kept is given, to be refused",
             [Wanted.keptOver(5, overs, "firefox"), Wanted.keptOver(5, undefined, ""),
                 Wanted.keptOver(5, overs, "constructor")].join(" "), "5 5 5");
+        // Kept ahead as the shell warms: once for each kind of window, the
+        // one in front, given last, the newest, and only so many.
+        const ahead = (["desktop", "kitty", "firefox", "kitty", "mpv", "kitty"]
+            .map((under, at) => ({ under: under, at: at })));
+        check(failures, "a place is kept ahead once over each window, the one in front last",
+            JSON.stringify(Wanted.oversWarmed(ahead, 4).map(one => [one.under, one.at])),
+            JSON.stringify([["desktop", 0], ["firefox", 2], ["mpv", 4], ["kitty", 5]]));
+        check(failures, "only so many are kept ahead, the first given going first",
+            Wanted.oversWarmed(ahead, 2).map(one => one.under).join(" "), "mpv kitty");
         const chord = { listed: false, asNow: false, named: false, led: false };
         const under = shared => Object.assign({}, chord, { shared: shared });
         check(failures, "Super+V with nothing sharing draws the copies kept",

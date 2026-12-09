@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{in_agents_cgroup, pineapple, record, scratch};
+use super::{agents_run_this, pineapple, record, scratch};
 
 /// The one stop a scratch state is made with, as the list says it.
 const LISTED: &str = "slack:C1:1.0  (noted only: nothing was stopped)\n  \
@@ -157,7 +157,7 @@ fn a_resume_that_finds_no_stop_names_first_the_pause_nothing_undoes() {
     fs::create_dir_all(&paused).expect("the pauses' folder");
     fs::write(paused.join("stop-all-1.json"), "{}").expect("a record naming no stop");
     let case = "the resume that finds only a pause unread";
-    let under_pi = std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup(case);
+    let under_pi = agents_run_this(case);
     let said = pineapple(&state, &["resume", "all"], false);
     // However the kit wraps what failed and why, its words stay in order.
     let unspaced = |words: &str| words.split_whitespace().collect::<String>();
@@ -169,10 +169,13 @@ fn a_resume_that_finds_no_stop_names_first_the_pause_nothing_undoes() {
         paused.join("stop-all-1.json").display()
     ));
     assert!(
-        (under_pi && said.status.code() == Some(77))
-            || (said.status.code() == Some(66)
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(66)
                 && why.contains(&expected)
-                && why.ends_with("trypineapplestops")),
+                && why.ends_with("trypineapplestops")
+        },
         "out of pi's reach a resume that ended and undid nothing says first what a \
          stop paused here that couldn't be read, by its path and why, which nothing \
          undoes and the list doesn't name; under pi it is refused: {said:?}"
@@ -186,7 +189,7 @@ fn a_resume_that_finds_no_stop_says_one_that_couldnt_be_read_may_stand() {
     none_read(&state);
     let may = may_stand(&unread(&state));
     let case = "the resume that finds only a record unread";
-    let under_pi = std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup(case);
+    let under_pi = agents_run_this(case);
     let said = pineapple(&state, &["resume", "all"], false);
     // However the kit wraps what failed and why, its words stay in order.
     let unspaced = |words: &str| words.split_whitespace().collect::<String>();
@@ -195,10 +198,13 @@ fn a_resume_that_finds_no_stop_says_one_that_couldnt_be_read_may_stand() {
         "no stop standing is named by all {may}; the resume is still kept, so"
     ));
     assert!(
-        (under_pi && said.status.code() == Some(77))
-            || (said.status.code() == Some(66)
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(66)
                 && why.contains(&expected)
-                && why.ends_with("trypineapplestops")),
+                && why.ends_with("trypineapplestops")
+        },
         "out of pi's reach a resume that found no stop its scope names says first \
          that one which couldn't be read may stand, by its path and why, then what \
          it says of the resume kept, and still sends Joel to the list; under pi it \
