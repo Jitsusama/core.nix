@@ -379,6 +379,7 @@ fn bare(name: String, is: Is) -> Cell {
         started_by: None,
         started_by_from: None,
         made_by: None,
+        asked_by: None,
         plan: None,
         cwd: None,
         state: None,
@@ -865,7 +866,22 @@ fn goes_by(session: &Value, said: &str) -> bool {
 /// twice: the record is a node's own writing, from a session it read
 /// key by key, and a node writes no key twice.
 fn made_by(session: &Value) -> Option<Box<Maker>> {
-    let maker = Maker::or_none(&session["made_by"]).ok().flatten()?;
+    said_as_a_maker(session, "made_by")
+}
+
+/// Who the node that counted `session`'s start found asking it, as
+/// its record names them, read and said as [`made_by`] is: a cell by
+/// an address none the session goes by, upper-cased, or the person.
+/// It is that node's reading, where a maker is the asker's own word,
+/// so a cell says it beside its maker and never in its place.
+fn asked_by(session: &Value) -> Option<Box<Maker>> {
+    said_as_a_maker(session, "asked_by")
+}
+
+/// What `session`'s record says under `word` in a maker's shape, as
+/// [`made_by`] tells.
+fn said_as_a_maker(session: &Value, word: &str) -> Option<Box<Maker>> {
+    let maker = Maker::or_none(&session[word]).ok().flatten()?;
     match maker {
         Maker::Cell(address) if goes_by(session, &address) => None,
         Maker::Cell(address) => Some(Box::new(Maker::Cell(address.to_ascii_uppercase()))),
@@ -936,6 +952,7 @@ fn session_cell(session: &Value) -> Option<Cell> {
         started_by_from: started_by.as_ref().map(|(_, from)| *from),
         started_by: started_by.map(|(by, _)| by),
         made_by: made_by(session),
+        asked_by: asked_by(session),
         plan: session
             .get("doing")
             .filter(|doing| doing.is_object())

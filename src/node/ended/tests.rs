@@ -40,6 +40,7 @@ fn session(id: &str, machine: &str, state: State, presence: Value) -> Session {
         owner: None,
         starter_quest: None,
         made_by: None,
+        asked_by: None,
         attach: None,
         host: None,
         conversation: None,

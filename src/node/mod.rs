@@ -1873,15 +1873,11 @@ fn said_asking(
     command: &[String],
     relayed: Option<(&str, bool)>,
 ) -> Option<crate::wire::Asked> {
-    use crate::wire::{Asked, Maker};
+    use crate::wire::Asked;
     if relayed.is_some() {
         return None;
     }
-    let by = match (by, started_by) {
-        (By::Person, _) => Maker::Person,
-        (By::Agent(_), Some(cell)) => Maker::Cell(cell.to_owned()),
-        (By::Agent(_), None) => return None,
-    };
+    let by = starts::found_asking(by, started_by)?;
     let words = sprout::seed_hash(command)?;
     Asked { by, at, words }.fit()
 }
@@ -5992,7 +5988,7 @@ enum Relays {
 /// start's line is kept and goes with the line. It is no whole list:
 /// what follows a hold joined later (`held`, `window`, `attach`) and
 /// `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 16] = [
+const SESSION_LIVE: [&str; 17] = [
     "state",
     "step",
     "title",
@@ -6000,6 +5996,7 @@ const SESSION_LIVE: [&str; 16] = [
     "owner",
     "starter_quest",
     "made_by",
+    "asked_by",
     "wants",
     "landings",
     "doing",
@@ -8241,7 +8238,8 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
 /// `session`, which names a hold, named as `line`, what this node's
 /// book of starts gives that hold on its machine: the cell that started
 /// it, the title its start gave it, the owner its asker named, the quest
-/// its starter worked on and who its asker said asked for its cell.
+/// its starter worked on, who its asker said asked for its cell and
+/// who the node that counted its start found asking it.
 /// The book names the starts this node was asked, on this machine or
 /// relayed to another; past it, a session elsewhere keeps the starter
 /// its own machine's book told the link, and its window's name. A hold
@@ -8258,6 +8256,7 @@ fn named_by(session: &mut Session, line: &BookLine) {
     session.owner = naming.owner;
     session.starter_quest = naming.quest;
     session.made_by = naming.made_by.map(Box::new);
+    session.asked_by = naming.asked_by.map(Box::new);
 }
 
 /// The cells of `machine` that work on a quest, each with what its forage

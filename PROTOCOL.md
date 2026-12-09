@@ -9584,7 +9584,9 @@ another machine, else that machine's node's, as its link carried it.
 A start relayed is booked only where it was asked, so only that
 machine's records name its starter by a book. A held session says
 `owner`, `starter_quest` and `made_by` where the same book names them,
-as a start's `owner` and `made_by` below say. A
+as a start's `owner` and `made_by` below say, and `asked_by` where
+that book's line says who the node that counted the start found
+asking it (below). A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
 `attach` too, the words that join it from a terminal on this machine, to
@@ -12053,7 +12055,8 @@ an agent asking either, or the list, is refused. The stop is
 write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
-"resumes", "reopens", "carried", "left_started_by", "machine", "held",
+"resumes", "reopens", "carried", "left_started_by", "arrives",
+"machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
 "sprouted_from", "made_by", "asked"}`: `at` in milliseconds, `asked` who
@@ -12073,6 +12076,10 @@ uncounted,
 `left_started_by` the cell this node's book named as starting, on
 this machine, the session a carry takes to another, which the book
 then names as the starter of that start, as below,
+`arrives` true where the node read the start's command as shaped like
+a carried session's arrival, whoever asked it and however it counted,
+which only a node that keeps it writes, so a line an older node wrote,
+or wrote again, says none,
 `program` the command's first word alone, so no argument is kept,
 `failed` the node's reason alone, before the words naming the command,
 and the rest only where they apply. The node reads it again as it
@@ -12330,6 +12337,58 @@ relays a start without it and passes over it on one relayed to it, so
 between a newer node and an older one a start begins as it did and no
 session is told who asked. A session reads it by `StartedOwn` (The
 Worker Socket).
+
+A session's record says `asked_by`, who the node that counted its
+start found asking it, in the shape a `made_by` is said: `"person"` or
+`{"cell": ADDRESS}`. Each node says it from its own book, of the newest
+line for the session's hold, as it says `made_by`: of a start it
+counted at its own socket, the person where the line is booked as the
+person's, or the cell an agent's start is booked as counting toward,
+the same reading it relays as a start's `asked`; of a start relayed to
+it, the `by` of the `asked` its line keeps, so only what its maker's
+node said, which that node says only of a start whose command hands
+its session one seed. A line's `by` is not in every case what the node
+judged of the asking process: the person's fork of a fenced session is
+booked as an agent's of that fence, which no session claims, so it
+says none. It says none of an agent's start no session claimed, of a relayed start
+whose line keeps no `asked`, of a start whose line says it brought a
+session back (`resumes`, `reopens`) or was a carry's arrival
+(`arrives`, `carried`, `left_started_by`), since whoever asks to
+bring back or move a cell makes none, and where its book has let the
+line go. So the word is of a hold's booked start and does not outlive
+that hold: a session brought back or carried says none from then on.
+A session takes the word of whichever hold its presence says it runs
+in or that joined it, as it takes a `made_by`, and a hold two living
+sessions claim names none. The book writes no line for a program a
+hold's own process named for it to start next (`AgainOwn`, The Worker
+Socket), so a session that began so still says who asked the hold's
+first start. The line's marks are the node's reading of the command's
+words as it was asked, and they err both ways. A session brought back
+by other words than pi, named bare or by a path the node knows as the
+person's, with `--session` and its id alone, or one the node didn't
+hold as ended, is booked as new work and names who asked that. A
+start worded in an arrival's shape is marked `arrives` whatever else
+its words begin, so new work so worded names nobody: an asker's words
+can take its name away and put no other in. A line an older node
+wrote, or wrote again, keeps no `arrives` and says an arrival only
+where it started uncounted or names the starter its session left
+with, so another such arrival names the person, or the cell that
+ordered the carry. So the machine
+a start was asked on says who it found asking wherever the session
+landed, and a third machine says none. It is a node's reading and no
+proof: a claim proves no cell, among the sessions of one pi host the
+cell is the one the asking process names in its own environment, and
+the person is what a node takes its asker for where nothing says
+otherwise. Where it says `"person"` of a start the node counted
+itself, it is the book's word that `StartedOwn` answers as
+`"unknown"` (The Worker Socket): a session that reads it of itself is
+told no more by it and takes no leave from it. It is another word
+than the `asked_by` a run says. It is said beside `made_by`, the
+asker's own word, and
+never in its place, so a reader tells the two apart, draws each and
+weighs neither: the two agreeing proves nothing more. A record's
+`asked_by` that a reader can't read is read as none, as its `made_by`
+is, and a node older than it says none.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
@@ -18034,7 +18093,13 @@ not that nobody asked; it comes to a living cell and leaves one as
 start names a maker and no starter, their carry of a session alone
 naming the one that session left with, and a starter another machine's
 book told stays where this book's maker has gone; so the three are
-among the fields that change while a cell lives),
+among the fields that change while a cell lives), `asked_by` (who its
+session's record says the node that counted its start found asking
+it, in `made_by`'s shape and held to an address other than its own and
+said uppercase as that is; a node's reading where `made_by` is the
+asker's word, said beside it and never in its place, to be drawn and
+never weighed; it comes and goes with its book's line as `made_by`
+does, so it too changes while a cell lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
