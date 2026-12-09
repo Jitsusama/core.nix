@@ -744,6 +744,44 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_join_that_ended_well_closes_its_window_though_its_session_is_listed() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(0, 0)])
+        };
+        let began = Instant::now();
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 0, "as the join there ended");
+        assert_eq!(
+            (joining.asked, began.elapsed()),
+            (0, Duration::ZERO),
+            "at once and unasked: a join ends well as its session's program does, and a \
+             home node lists a room's session as running for twenty seconds more"
+        );
+        assert_eq!(joining.told, [""; 0], "and the window says nothing");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_session_that_ended_as_its_join_failed_closes_its_window_saying_no_more() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ends_at: Some(3),
+            ..Scripted::ending(&[(7, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
+        assert_eq!(
+            joining.told, [""; 0],
+            "its end reaching the node a moment after the join's keeps no window"
+        );
+        assert_eq!(joining.tried.len(), 1, "nor is it joined again");
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_window_that_stays_outlasts_a_node_that_no_longer_says() {
         let mut joining = Scripted {
             keys: Some(VecDeque::new()),
