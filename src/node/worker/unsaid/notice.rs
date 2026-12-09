@@ -436,9 +436,13 @@ mod tests {
         // so the notice says of none that it is another's (000088,
         // F1, F15 and F17). A test of that alone held one spelling
         // and failed only after this one had (000092, F4, F7, F14
-        // and F19), so it is asked here.
-        assert!(
-            !said.contains("is another hold's") && !said.contains("are another hold's"),
+        // and F19), so it is asked here. Our council on that fold
+        // (000094, F4, F9, F16 and F24): it named two spellings and
+        // any third passed, so another hold is counted, once, in
+        // the sentence held above.
+        assert_eq!(
+            said.matches("another hold").count(),
+            1,
             "and of no record that it is another's: {said}"
         );
     }
