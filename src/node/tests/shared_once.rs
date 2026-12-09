@@ -263,6 +263,48 @@ async fn a_cell_arrived_or_a_carry_noted_begins_another_telling() {
     );
 }
 
+// The cell a session arrived with is kept a day after the session
+// last ran here, and it named whatever address any machine said under
+// that session's id (our round 000061 F14): a session carried on is
+// said by the next machine under its own id, so one said there at the
+// address of a cell of this machine's had that cell told as the cell
+// brought. KELP01's session arrives as DRIFT1 and is then said by
+// kestrel, at TERN01.
+#[tokio::test]
+async fn a_session_elsewhere_under_a_kept_cells_id_renames_no_cell_of_this_machine() {
+    const QUEST: &str = "QEST-20261115-HARBOUR";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    let handover = scratch.path().join(QUEST).join("handover/kestrel");
+    fs::create_dir_all(&handover).expect("a handover");
+    let brought = json!({"session": "s-kelp", "cell": "DRIFT1", "ties": []});
+    fs::write(handover.join("s-kelp.cell.json"), brought.to_string()).expect("written");
+    shared.scratch = Some(scratch.path().to_owned());
+    let carried = arrival::Carried {
+        quest: QUEST.to_owned(),
+        from: "kestrel".to_owned(),
+        at: jiff::Timestamp::now().as_millisecond(),
+    };
+    shared.arrivals.carried("s-kelp", carried);
+    shared.read_arrivals();
+    assert_eq!(
+        shared.who().get("KELP01").map(String::as_str),
+        Some("DRIFT1"),
+        "the session that arrived is the cell it brought while it lives here"
+    );
+    let said = json!({"session": "s-kelp", "addresses": ["TERN01"], "groups": [],
+           "busy": true, "state": "working",
+           "at": jiff::Timestamp::now().to_string()});
+    store.start_elsewhere("s-kelp", "kestrel", said);
+    shared.read_sessions();
+    assert_eq!(
+        shared.who().get("TERN01").map(String::as_str),
+        Some("TERN01"),
+        "a cell of this machine's is named by no session said elsewhere"
+    );
+}
+
 // A session whose time can't be read is said heard as its record is
 // made, which no count says. What is made of one is shared by the
 // kinds one word wakes, as any is, and by no build a later word

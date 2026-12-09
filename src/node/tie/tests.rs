@@ -228,7 +228,8 @@ fn no_name_another_session_lists_folds_a_sessions_own_address_away() {
     assert_eq!(fold["EASES2"], "EASES1", "a name is the first's to list it");
     assert_eq!(fold["SPARE1"], "FAR002", "a name nobody else lists folds");
     assert_eq!(fold["FAR002"], "FAR002");
-    // In whatever order they are read.
+    // Read the other way about, an own address is its own still, and
+    // the name both list is the other's.
     let fold = aliases([&later, &own]);
     assert_eq!(fold["EASES1"], "EASES1", "its own address is its own");
     assert_eq!(fold["EASES2"], "FAR002", "a name is the first's to list it");
