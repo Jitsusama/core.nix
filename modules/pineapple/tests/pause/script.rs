@@ -18,6 +18,7 @@ use super::{FORKS, json, scratch};
 
 mod heard;
 mod kept;
+mod late;
 
 /// Names each other shell the script's cases are to pass under, as a
 /// path is written. The package names dash and busybox's sh, which read
@@ -301,24 +302,6 @@ fn the_script_lets_go_only_the_starts_each_realm_refused() {
         run("resume", "work").asked,
         "starts resume --realm work\n",
         "while the realm it did refuse is let go"
-    );
-    let _ = fs::remove_dir_all(&home);
-}
-
-#[test]
-fn the_script_resumes_nothing_where_the_stop_never_landed() {
-    let home = scratch("script-unlanded");
-    let said = pause::record("stop-all-1", "here", 1);
-    assert_eq!(
-        script_run(&home, &said, "resume", false),
-        "",
-        "starts Joel refused there himself stay refused"
-    );
-    assert!(
-        !home
-            .join(".local/state/pineapple/stops/stop-all-1.json")
-            .exists(),
-        "and no stop is written there by its resume"
     );
     let _ = fs::remove_dir_all(&home);
 }
