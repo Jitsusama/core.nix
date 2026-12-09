@@ -121,6 +121,10 @@ QtObject {
             + " last time where it isn't reading", sides, ["reading \u00b7 as of 01:58",
                 "quiet \u00b7 as of 01:59", "failing \u00b7 last read yesterday 23:40", "off",
                 "resting \u00b7 last read 01:50"]);
+        const whole = stamp(8, 1, 58);
+        Expect.same("a moment the node says to the nanosecond, as it does, is the same moment",
+            [whole.replace(/\.\d+Z$/, ".123456789Z"), whole.replace(/\.\d+Z$/, "Z"), "soon", null]
+                .map(at => Receptors.when(at, one)), ["01:58", "01:58", "", ""]);
         Expect.same("how often it reads is said in minutes where they're whole, else seconds",
             [120, 45, 300, 0, undefined, "60"].map(each => Receptors.every(each, said)),
             ["every 2 min", "every 45 s", "every 5 min", "", "", ""]);
