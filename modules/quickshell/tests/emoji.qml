@@ -307,7 +307,7 @@ ShellRoot {
             const leftIn = row.awaits("grab");
             theEmoji.search("grabs");
             link.gone();
-            Expect.expect("the history going from asks out is passed on as left, a group's rows after",
+            Expect.expect("the history going from asks out is passed on as left, its rows after",
                 leftIn === true && link.asked === asked + 5
                     && JSON.stringify(root.ended) === '["left","found","left"]',
                 JSON.stringify([leftIn, link.asked - asked, root.ended]));

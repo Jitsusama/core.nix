@@ -838,8 +838,12 @@ Scope {
                     + `minute on: ${ActsSaid.errorShown(answer.error, Options.reports)}`);
             searchless = true;
             searchlessAt = Date.now();
-            if (awaited)
-                leftUnanswered();
+            // One to words typed over says nothing, as one that never came does: the ask
+            // made after is still out and its ending speaks. Said as searched, Emoji took
+            // it as an answer found, and a key marked as listed without it was called late.
+            if (!awaited)
+                return;
+            leftUnanswered();
             searched(words);
             return;
         }
@@ -966,8 +970,9 @@ Scope {
     function typedAnswered(within, words, answer, ask, atOnce) {
         const asked = `${within}\n${words}`;
         if (typedAsking !== asked) {
+            // A refusal is no answer come: said as one, it ended a key's mark as late.
             if (ask === typedAsks.made)
-                typedDropped(answer !== null);
+                typedDropped(answer !== null && !answer.error);
             return;
         }
         typedAsking = "";
