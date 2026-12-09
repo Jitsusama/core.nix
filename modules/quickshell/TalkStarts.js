@@ -110,6 +110,22 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
+// What the foot says over a line that begins a start, ahead of his Return, in
+// `words` (the line's own): that Return starts it and in which `place`, the
+// name placeOf gave, since the place is worked out and none of it typed; with
+// none, that it starts while the places are `coming`, asked or never yet heard;
+// else that nothing would, and whether for want of a session to say it over
+// (the places `listed`) or of the places' list.
+function saidAhead(place, { coming, listed }, words) {
+    if (place !== "") {
+        return String(words?.startsIn ?? "").replace("{place}", () => place);
+    }
+    if (coming) {
+        return String(words?.starts ?? "");
+    }
+    return String((listed ? words?.startsNowhere : words?.startsUnlisted) ?? "");
+}
+
 // The shape of a mesh address, as launcher/Sprouting.js reads one. The void is
 // told the address under his name, on a line it reads before his words, so one
 // a session gives in any other shape, as with a line break in it, is never said

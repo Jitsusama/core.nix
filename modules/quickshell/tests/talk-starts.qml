@@ -109,6 +109,24 @@ QtObject {
             [Starts.seedRows(undefined, plain), Starts.seedRows(null, plain),
                 Starts.seedRows([], plain)], [[], [], []]);
 
+        // Ahead of his Return the foot names the place, which he never typed: said over
+        // no session it's the one he last started work in, and that went unsaid.
+        const feet = { starts: "starts", startsIn: "starts in {place}",
+            startsNowhere: "starts nothing: no session", startsUnlisted: "starts nothing: no list" };
+        const ahead = (place, coming, listed) => Starts.saidAhead(place, { coming, listed }, feet);
+        Expect.same("the foot names the place a start begins at, whatever the places' state",
+            [ahead("core.nix", false, true), ahead("//areas/reef", true, false),
+                ahead("$& tidepool", false, true)],
+            ["starts in core.nix", "starts in //areas/reef", "starts in $& tidepool"]);
+        Expect.same("with no place it says it starts only while the places are coming",
+            [ahead("", true, false), ahead("", true, true)], ["starts", "starts"]);
+        Expect.same("with none to begin at it says nothing would, and for want of which",
+            [ahead("", false, true), ahead("", false, false)],
+            ["starts nothing: no session", "starts nothing: no list"]);
+        Expect.same("words it wasn't given say nothing",
+            [Starts.saidAhead("core.nix", { coming: false, listed: true }, undefined),
+                Starts.saidAhead("", { coming: false, listed: false }, {})], ["", ""]);
+
         const words = { startUnnamed: "it started on {machine}, but can't be found" };
         const stands = how => Starts.stood(how, words);
         Expect.same("a start still coming up stands as nothing yet",

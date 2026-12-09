@@ -369,18 +369,14 @@ Scope {
     // working in no place listed it's the one he last started work in, which the foot
     // never named (a council, 2026-12-09); with the places still on their way, that it
     // starts; and with none to begin at, that nothing would and whether for want of
-    // the places' list, before he presses.
+    // the places' list, before he presses (TalkStarts.js's saidAhead).
     readonly property string startsSaid: {
         const door = agents();
         if (!starts || door === null)
             return "";
-        const place = placeFor(session);
-        if (place !== "")
-            return String(said.startsIn ?? "").replace("{place}", () => place);
         const listed = door.startPlaces.length > 0;
-        if (door.startPlacesAsking || (!listed && door.startPlacesUnlisted === ""))
-            return String(said.starts ?? "");
-        return String((listed ? said.startsNowhere : said.startsUnlisted) ?? "");
+        return Starts.saidAhead(placeFor(session), { listed, coming: door.startPlacesAsking
+            || (!listed && door.startPlacesUnlisted === "") }, said);
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
     // sent, seed, over, asked, held }`, whom it's told, when he said it, his words with
