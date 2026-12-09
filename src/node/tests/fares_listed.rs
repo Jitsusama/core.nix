@@ -166,8 +166,9 @@ async fn where_a_listing_tells_processes_a_carry_refused_says_the_step_that_refu
 // A `Listed` end's word of a line held back counted only while a
 // listing showed it. One that tells nothing, as a Mac's under load
 // may, is no word that the end left (VTE40Q's row 70967021 and
-// council 000029): its sender would be told early of a line the
-// link holds.
+// council 000029): its sender would be told nothing of a line the
+// link holds, since a word dropped has the node say nothing of it
+// (council 000030: F4, F14, F20).
 #[test]
 fn a_listing_that_tells_nothing_at_a_look_keeps_what_its_end_said() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -181,6 +182,20 @@ fn a_listing_that_tells_nothing_at_a_look_keeps_what_its_end_said() {
             &Starts::new()
         ),
         "no listing told that the end left"
+    );
+}
+
+// Council 000030 (F1, F9, F16, F19): made a constant, the words a
+// carry's refusal ends with lost a line's continuation and kept its
+// indent, a run of some forty spaces mid-sentence, and no test read
+// them.
+#[test]
+fn the_words_of_an_asker_listed_unmarked_now_run_together() {
+    assert_eq!(
+        link_end::TOLD_NOTHING,
+        "its listing told nothing of it as it asked, though nothing marks it an agent's now: \
+         ask again",
+        "what a carry's refusal ends with, where the listing read again marks nothing"
     );
 }
 
