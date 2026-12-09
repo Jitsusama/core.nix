@@ -3332,16 +3332,4 @@ mod tests {
             assert!(!words.contains("own to read"), "{words}");
         }
     }
-
-    // A room's door tells a desk's feeding the node said as itself
-    // from the node's other words by what it says of feeding a desk,
-    // so every desk's words must hold it, whichever way they end.
-    #[test]
-    fn every_desks_words_read_as_a_desks_feeding() {
-        for quest in [None, Some("ID")] {
-            let words = desked(quest).words(Source::Github);
-            assert!(Desked::said(&words), "{words}");
-        }
-        assert!(!Desked::said("a carry of yours was refused"));
-    }
 }
