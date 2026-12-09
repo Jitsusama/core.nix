@@ -100,7 +100,7 @@ fn a_mark_that_cant_be_trusted_is_said_once_and_a_stop_is_still_heard() {
 /// once, each stop kept and its line written, its mark then put back
 /// as it was, as a reader stopped before the round was kept as judged
 /// leaves it: the home, and its state.
-fn weighed_once(origin: &str) -> (PathBuf, PathBuf) {
+pub(super) fn weighed_once(origin: &str) -> (PathBuf, PathBuf) {
     let home = home();
     let state = home.join("state/pineapple");
     let unjudged = std::fs::read(state.join("judged.json")).expect("the mark a home starts with");
@@ -608,7 +608,7 @@ fn a_stop_whose_record_in_place_cant_be_read_has_its_reply_held_and_is_said() {
 
 /// Each stop's record in `stops`: where it is kept, what it says and
 /// the second it was said in, in the order they were said.
-fn as_said(stops: &Path) -> Vec<(PathBuf, Value, u64)> {
+pub(super) fn as_said(stops: &Path) -> Vec<(PathBuf, Value, u64)> {
     let said = |record: &Value| -> Option<u64> {
         record["said_at"].as_str()?.split('.').next()?.parse().ok()
     };

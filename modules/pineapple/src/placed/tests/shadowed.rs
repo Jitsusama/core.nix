@@ -1,0 +1,49 @@
+//! A stop said where a reader in shadow kept one before: what is in
+//! shadow holds nothing, so a stop said live is kept over it, unless
+//! it was resumed, and each other record that reads is left.
+
+use super::*;
+
+/// A stop's record under the name every case here keeps one by, in
+/// shadow or live, resumed or not, heard at `heard`.
+fn stop(shadow: bool, resumed: bool, heard: u64) -> Value {
+    let resumed = if resumed {
+        json!({"at": 5, "by": "joel"})
+    } else {
+        Value::Null
+    };
+    json!({"id": "slack:C1:1.0", "shadow": shadow, "heard_at": heard, "resumed": resumed})
+}
+
+#[test]
+fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other() {
+    let folder = scratch("shadowed");
+    let path = folder.join("slack-C1-1.0.json");
+    // What is there, what is said, and whether the stop said takes
+    // its place.
+    let each = [
+        (stop(true, false, 1), stop(false, false, 2), true),
+        (stop(true, true, 1), stop(false, false, 2), false),
+        (stop(false, false, 1), stop(false, false, 2), false),
+        (stop(false, true, 1), stop(false, false, 2), false),
+        (stop(true, false, 1), stop(true, false, 2), false),
+        (stop(false, false, 1), stop(true, false, 2), false),
+    ];
+    for (there, said, placed) in each {
+        fs::write(&path, there.to_string()).expect("the record there");
+        let (kept, synced) = refusing(None, || crate::record::keep(&folder, "slack:C1:1.0", &said));
+        let left = read(&path);
+        let expected = if placed { &said } else { &there };
+        assert!(
+            kept.as_ref().is_ok_and(|kept| *kept == placed)
+                && left == *expected
+                && synced.is_empty() != placed,
+            "a stop said live is kept, synced, over one a reader in shadow kept that \
+             nobody resumed, which holds nothing; one resumed is left as Joel left it, \
+             and so is a live one, and whatever is there under a stop said in shadow, \
+             with nothing synced: {there} under {said} gave {kept:?}, {left}, \
+             {synced:?}"
+        );
+    }
+    let _ = fs::remove_dir_all(&folder);
+}

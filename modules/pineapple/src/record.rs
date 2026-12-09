@@ -295,7 +295,9 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// disk. A record already there that reads is left as it stands,
 /// with nothing synced, though another's sync of it may not be done,
 /// since a stop said again is the same stop; what is there and isn't
-/// a record stands for no stop, so the stop said is kept over it. A
+/// a record stands for no stop, so the stop said is kept over it, as
+/// a stop said live is over one a reader in shadow kept and nobody
+/// resumed, which holds nothing. A
 /// stop that may not last holds where none would hold nothing, so one
 /// that only couldn't be synced is kept all the same, which is said
 /// on the error output. Where this makes the folder, for the first
@@ -335,7 +337,11 @@ pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
 fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    crate::placed::unless(&path, record, unsynced)
+    // A stop that says it is in shadow, which nobody resumed, gives
+    // way to one said live.
+    let live = record["shadow"] == false;
+    let gives_way = |there: &Value| there["shadow"] == true && !crate::resume::ended(there);
+    crate::placed::unless(&path, record, unsynced, |there| !(live && gives_way(there)))
 }
 
 /// The record kept under `name` as it stands in place; none where

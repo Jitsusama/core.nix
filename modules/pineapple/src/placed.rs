@@ -200,14 +200,19 @@ fn folder_of(path: &Path) -> &Path {
 }
 
 /// Puts `record` in place at `path` as [`place`] does, unless a
-/// record reads there, which is left. Answers whether the record was
-/// placed.
+/// record reads there that `stays`, which is left. Answers whether
+/// the record was placed.
 ///
 /// # Errors
 ///
 /// As [`there`] and [`place`] fail.
-pub(crate) fn unless(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<bool> {
-    if there(path)?.is_some() {
+pub(crate) fn unless(
+    path: &Path,
+    record: &Value,
+    unsynced: Unsynced,
+    stays: impl Fn(&Value) -> bool,
+) -> io::Result<bool> {
+    if there(path)?.is_some_and(|there| stays(&there)) {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
@@ -248,6 +253,7 @@ mod tests {
 
     mod holding;
     mod marking;
+    mod shadowed;
     mod stopping;
 
     /// What was there as a sync was asked.

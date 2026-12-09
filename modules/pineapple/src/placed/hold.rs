@@ -76,9 +76,11 @@ impl Hold {
 /// no other record's syncs. Joel's own stop on everything is kept so,
 /// by the daemon or his command, under an id of its own moment that
 /// no alert offers a press under, so it meets none. A reader keeping
-/// one said writes only where it read no record, and nothing holds
-/// it off a press of the same saying between that read and its
-/// place. A reader seldom
+/// one said writes only where it read no record, or a live one
+/// where it read one in shadow that nobody resumed (src/record.rs),
+/// and nothing holds it off a press of the same saying, or a resume
+/// of the one in shadow, between that read and its place. A reader
+/// seldom
 /// keeps a stop under a saying whose alert offers the press, as it
 /// does one weighed again as a stop; where both fall in that moment
 /// the reader's record lands over the press's. A live reader's
