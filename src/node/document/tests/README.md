@@ -12,7 +12,8 @@ file to an area, each a module of `tests.rs` that shares its helpers:
   at the first line that is three dashes and white space no reader
   ends a line at, as far in as is read, with a line end after it or,
   where the README ends short of what is read, with none (`readers.rs`
-  holds the one that is the last thing read), and at none that holds
+  holds the one cut by the read's bound, which closes nothing), and at
+  none that holds
   a letter of no width.
 - `closed.rs`: what the node does where it can't judge a term or can't
   know. A home mark written any way its writer may is a mark, text it

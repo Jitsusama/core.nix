@@ -420,12 +420,11 @@ pub(super) fn listed(room: &Shared<Memory>, id: &str) -> Session {
 }
 
 /// The fence skiff's node carries `id`, standing as `address`, in as
-/// the seat of a hold started in the agent fence, its presence saying
-/// `fence` where it says one.
+/// the seat of a hold started in `started`, saying `fence` if any.
 async fn seats_fence(
     (room, store): (&Shared<Memory>, &Memory),
     (id, address): (&str, &str),
-    fence: Option<Value>,
+    (started, fence): (crate::declared::Kind, Option<Value>),
 ) -> Option<crate::declared::Kind> {
     let mut says = presence(id, address);
     if let Some(fence) = fence {
@@ -433,7 +432,7 @@ async fn seats_fence(
     }
     store.start_here(id, says, true);
     room.read_sessions();
-    let seat = ForWhom::ASeat(None, crate::declared::Kind::Fence);
+    let seat = ForWhom::ASeat(None, started);
     room.fence_carried_in(&listed(room, id), seat, address)
         .await
         .expect("its fence is judged")
@@ -449,8 +448,9 @@ async fn a_seat_saying_a_fence_this_build_cant_read_is_carried_strict() {
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
     for unread in [json!("tighter"), json!(3), json!({"kind": "strict"})] {
+        let says = (crate::declared::Kind::Fence, Some(unread.clone()));
         assert_eq!(
-            seats_fence((&room, &store), ("01b2", "7WRKR1"), Some(unread.clone())).await,
+            seats_fence((&room, &store), ("01b2", "7WRKR1"), says).await,
             Some(crate::declared::Kind::Strict),
             "{unread} is read as strict"
         );
@@ -558,24 +558,26 @@ async fn a_seats_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() 
     let skiff = (&room, &store);
     let seat = ("01b2", "7WRKR1");
     let rows = [
-        // One that says no fence is carried as its hold started.
-        (None, Kind::Fence),
-        // So is one that says a fence of null, which claims none.
-        (Some(json!(null)), Kind::Fence),
-        // A looser one it says loosens nothing.
-        (Some(json!("none")), Kind::Fence),
-        // A stricter one it says is kept.
-        (Some(json!("strict")), Kind::Strict),
+        // One that says no fence, or one of null, which claims none,
+        // is carried as its hold started: in the agent fence or none.
+        (Kind::Fence, None, Kind::Fence),
+        (Kind::None, None, Kind::None),
+        (Kind::Fence, Some(json!(null)), Kind::Fence),
+        // A looser one it says loosens nothing; a stricter is kept.
+        (Kind::Fence, Some(json!("none")), Kind::Fence),
+        (Kind::None, Some(json!("fence")), Kind::Fence),
+        (Kind::Fence, Some(json!("strict")), Kind::Strict),
     ];
-    for (says, carried) in rows {
-        let shown = format!("a seat saying {says:?}");
-        let in_fence = seats_fence(skiff, seat, says).await;
+    for (started, says, carried) in rows {
+        let shown = format!("a seat started in {started:?} saying {says:?}");
+        let in_fence = seats_fence(skiff, seat, (started, says)).await;
         assert_eq!(in_fence, Some(carried), "{shown}");
     }
     let seen = BTreeMap::from([("02c3".to_owned(), Kind::Strict)]);
     assert!(room.fences.raise(&seen), "another is seen strictly fenced");
+    let loose = (Kind::Fence, Some(json!("none")));
     assert_eq!(
-        seats_fence(skiff, ("02c3", "8WRKR2"), Some(json!("none"))).await,
+        seats_fence(skiff, ("02c3", "8WRKR2"), loose).await,
         Some(Kind::Strict),
         "and so is one it was seen in"
     );
