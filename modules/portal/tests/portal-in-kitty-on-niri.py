@@ -12,6 +12,10 @@ by its deadline:
 - the window is titled MARK, the theme's mark for the portal, and then the
   title of the one cell that needs Joel, and kitty's screen holds what that
   cell printed;
+- after wlrctl turns the pointer's wheel back over the cell the portal's
+  line says Normal and the cell's newest line is scrolled away, and after
+  it turns as far on that line is shown again, which takes the portal
+  asking kitty for the mouse and kitty telling it of the wheel;
 - after Shift+Escape the portal's line says Normal, which takes kitty
   sending the chord as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
@@ -247,6 +251,11 @@ SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
 # Ctrl held around e, the key his editor moves its window a line on by.
 CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# How far in from the screen's corner the pointer goes, which is over the
+# cell, and how far its wheel turns each way, in the dots a touchpad counts:
+# a few of kitty's rows.
+OVER = ("400", "300")
+TURN = "60"
 # The cell's last line, as the window shows it.
 NEWEST = "~/src/core.nix  opus  41%  38 cents"
 # The lines his editor keeps over and under its cursor, as the view does.
@@ -358,6 +367,13 @@ def press(*keys: str) -> None:
         sys.exit(f"wtype refused {' '.join(keys)}: {said.stderr.decode()}")
 
 
+def pointer(*words: str) -> None:
+    """Move the pointer or turn its wheel as wlrctl is told, over whatever window is under it."""
+    said = asked("wlrctl", "pointer", *words)
+    if said.returncode != 0:
+        sys.exit(f"wlrctl refused pointer {' '.join(words)}: {said.stderr.decode()}")
+
+
 def shot(pictures: Path, name: str) -> None:
     """Write the screen to a picture, once two looks at it, one after the other, are the same."""
     deadline = time.monotonic() + DEADLINE
@@ -404,6 +420,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     niri("action", "maximize-column")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     shot(pictures, "1-opened")
+    by_the_wheel(desk, pictures)
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
     shot(pictures, "2-shift-escape")
@@ -436,6 +453,21 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
     desk.closed()
+
+
+def by_the_wheel(desk: Desk, pictures: Path) -> None:
+    """Turn the wheel back over the cell's lines and on again, and give the cell its keys back."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    pointer("move", *OVER)
+    pointer("scroll", f"-{TURN}", "0")
+    held(lambda: opens(NORMAL), "the wheel turned back hadn't taken the keys to read by")
+    held(lambda: not shows(NEWEST), "the wheel turned back hadn't scrolled the newest line away")
+    shot(pictures, "1a-the-wheel-turned-back")
+    pointer("scroll", TURN, "0")
+    held(lambda: shows(NEWEST), "the wheel turned on hadn't scrolled to the newest line again")
+    shot(pictures, "1b-the-wheel-turned-on")
+    press("i")
+    held(lambda: opens(CELL), "i hadn't given the cell its keys back")
 
 
 def through_the_outline(desk: Desk, pictures: Path) -> None:

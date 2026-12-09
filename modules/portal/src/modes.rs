@@ -37,6 +37,7 @@ use crate::verbs;
 mod command;
 mod rows;
 mod selecting;
+mod wheel;
 
 pub use selecting::Span;
 

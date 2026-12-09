@@ -161,6 +161,7 @@ onLinux {
           pkgs.sway-unwrapped
           pkgs.wl-clipboard
           pkgs.wtype
+          pkgs.wlrctl
         ];
         # Everything draws in software, as the desktop's test machines do.
         __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
