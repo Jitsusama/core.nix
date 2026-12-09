@@ -3,8 +3,25 @@
 //! step a machine couldn't take, and the line of agents' starts refused
 //! again while a stop stands.
 
+use std::collections::BTreeSet;
+
 use super::words::{CUT, LINE_MOST, and, cut, listed, named, one_line};
 use super::{Took, undoing};
+
+/// What a stop whose id says nothing, once made plain, is called, so
+/// no brackets stand empty beside a machine.
+const NO_ID: &str = "a stop with no id";
+
+/// The stops `ids` name, as [`named`] tells names, each id as the
+/// record of what its stop paused here gives it, which pineapple
+/// writes; one that says nothing is said as [`NO_ID`].
+fn stops_named(ids: &[String]) -> String {
+    let said = |id: &String| match one_line(id, " ").trim() {
+        "" => NO_ID.to_owned(),
+        _ => id.clone(),
+    };
+    named(&ids.iter().map(said).collect::<Vec<_>>())
+}
 
 /// A machine nothing here is a record to ask with
 /// ([`undoing::NO_RECORD`]), in the realm it was reached in, and the
@@ -18,12 +35,11 @@ struct Owed<'a> {
 impl Owed<'_> {
     /// The machine as the line names it: its realm and the stops whose
     /// records are owed back in brackets by its name, each stop's id
-    /// as [`named`] says names, so one can't write a line of its own.
-    /// An id is said as the record of what its stop paused here gives
-    /// it, which pineapple writes: one that says nothing names nothing.
+    /// as [`stops_named`] says them, so one can't write a line of its
+    /// own.
     fn said(&self) -> String {
         let machine = one_line(self.machine, " ");
-        let stops = named(&self.stops);
+        let stops = stops_named(&self.stops);
         match self.realm {
             Some(realm) => format!("{machine} (in {}, for {stops})", one_line(realm, " ")),
             None => format!("{machine} (for {stops})"),
@@ -67,7 +83,11 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// one named with a realm isn't read as lending it to those named
 /// before it. Where the line would run past [`LINE_MOST`] the steps
 /// before those machines give way first and then the machines, never
-/// the words that say what they are owed ([`owing`]).
+/// the words that say what they are owed ([`owing`]). The bound is of
+/// what this answers: a line with no such machine that is cut keeps
+/// the cut's mark past it, and whoever says the line, a resume typed
+/// or the daemon telling it again, says its own words after it, which
+/// nothing cuts.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     said_held(act, took, sessions, false)
@@ -152,8 +172,10 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
 /// as fit with the rest counted ([`fitted`]), so the line keeps its
 /// bound, a cut falls among the steps alone, and the words that say a
 /// record is owed and what ends the wait are said whole. Half a line
-/// has room for one machine with its stops, each kept short as they
-/// are, so the first owed is named whatever the steps hold.
+/// has room for the first machine owed, with its stops and a count of
+/// the rest, wherever its name and its stops' ids are no longer than
+/// pineapple and mycelium make them; one whose name, realm and stops
+/// each run to the most a line keeps of them is counted with the rest.
 fn owing(line: String, owed: &[Owed]) -> String {
     let names: Vec<String> = owed.iter().map(Owed::said).collect();
     let count = |said: &str| said.chars().count();
@@ -171,33 +193,67 @@ fn owing(line: String, owed: &[Owed]) -> String {
         line
     };
     let room = LINE_MOST.saturating_sub(count(&line) + fixed);
-    format!("{line}; {} {}", fitted(&names, room), undoing::NO_RECORD)
+    let machines = fitted(owed, &names, room);
+    format!("{line}; {machines} {}", undoing::NO_RECORD)
 }
 
-/// The machines `names` as [`listed`] joins them, whole where that
-/// fits `room` characters, and else as many of the first as fit with
-/// how many more there are, so a list too long for its line says how
-/// many it left unnamed where a cut would lose them uncounted.
-fn fitted(names: &[String], room: usize) -> String {
+/// The machines `owed` a record, by their `names` as [`listed`] joins
+/// them, whole where that fits `room` characters, and else as many of
+/// the first as fit with the rest counted ([`counted`]), so a list too
+/// long for its line says how many it left unnamed, and which stops
+/// only those are owed, where a cut would lose them unsaid. Where no
+/// name fits, all are counted, whatever the room.
+fn fitted(owed: &[Owed], names: &[String], room: usize) -> String {
+    let count = |said: &str| said.chars().count();
     let whole = listed(names);
-    if whole.chars().count() <= room {
+    if count(&whole) <= room {
         return whole;
     }
     let told = |kept: usize| {
         let mut told = names[..kept].to_vec();
-        told.push(match (kept, names.len() - kept) {
-            (0, 1) => "1 machine".to_owned(),
-            (0, rest) => format!("{rest} machines"),
-            (_, 1) => "1 more machine".to_owned(),
-            (_, rest) => format!("{rest} more machines"),
-        });
+        told.push(counted(&owed[..kept], &owed[kept..]));
         listed(&told)
     };
-    // Each name more makes what is told longer, so the most that fit
-    // is where fitting ends.
-    let fewer: Vec<usize> = (0..names.len()).collect();
-    let fits = |kept: &usize| told(*kept).chars().count() <= room;
-    told(fewer.partition_point(fits).saturating_sub(1))
+    // No more are named than fit with nothing said after them, and
+    // not all, which is the whole that didn't fit.
+    let mut spent = 0;
+    let fit = |name: &&String| {
+        spent += count(name) + ", ".len();
+        spent <= room
+    };
+    let most = names.iter().take_while(fit).count().min(names.len() - 1);
+    (1..=most)
+        .rev()
+        .map(&told)
+        .find(|told| count(told) <= room)
+        .unwrap_or_else(|| told(0))
+}
+
+/// How the machines `rest`, which the line has no room to name after
+/// those `kept`, are said: how many they are, and in brackets the
+/// stops whose records only they are owed, as [`stops_named`] says
+/// them, so every stop a record is owed back for is on the line as
+/// far as that tells stops. Where a machine named is owed a stop too,
+/// it is said by that machine alone.
+fn counted(kept: &[Owed], rest: &[Owed]) -> String {
+    let said: BTreeSet<&String> = kept.iter().flat_map(|one| &one.stops).collect();
+    let mut unsaid: Vec<String> = Vec::new();
+    for stop in rest.iter().flat_map(|one| &one.stops) {
+        if !said.contains(stop) && !unsaid.contains(stop) {
+            unsaid.push(stop.clone());
+        }
+    }
+    let machines = match (kept.len(), rest.len()) {
+        (0, 1) => "1 machine".to_owned(),
+        (0, rest) => format!("{rest} machines"),
+        (_, 1) => "1 more machine".to_owned(),
+        (_, rest) => format!("{rest} more machines"),
+    };
+    match (unsaid.is_empty(), kept.is_empty()) {
+        (true, _) => machines,
+        (false, true) => format!("{machines} (for {})", stops_named(&unsaid)),
+        (false, false) => format!("{machines} (also for {})", stops_named(&unsaid)),
+    }
 }
 
 /// The line Joel is told when agents' starts in `realms`, found open
@@ -221,36 +277,77 @@ pub fn refused_again(realms: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::fitted;
+    use super::{Owed, fitted};
+
+    /// What [`fitted`] says of `owed` in each of `rooms`.
+    fn fitted_in(owed: &[Owed], rooms: &[usize]) -> Vec<String> {
+        let names: Vec<String> = owed.iter().map(Owed::said).collect();
+        rooms
+            .iter()
+            .map(|room| fitted(owed, &names, *room))
+            .collect()
+    }
 
     #[test]
     fn a_list_too_long_for_its_room_names_the_first_and_counts_the_rest() {
-        let names = ["mac", "studio", "a-machine-with-a-long-name"].map(str::to_owned);
-        let whole = "mac, studio and a-machine-with-a-long-name";
-        let said: Vec<String> = [whole.len(), whole.len() - 1, 30, 29, 23, 22, 0]
-            .iter()
-            .map(|room| fitted(&names, *room))
-            .collect();
+        let owed = ["mac", "studio", "a-machine-with-a-long-name"].map(|machine| Owed {
+            machine,
+            realm: None,
+            stops: vec!["s1".to_owned()],
+        });
+        let whole = "mac (for s1), studio (for s1) and a-machine-with-a-long-name (for s1)";
+        let two = "mac (for s1), studio (for s1) and 1 more machine";
+        let one = "mac (for s1) and 2 more machines";
+        let none = "3 machines (for s1)";
+        let rooms = [
+            whole.len(),
+            whole.len() - 1,
+            two.len(),
+            two.len() - 1,
+            one.len(),
+            one.len() - 1,
+            0,
+        ];
         assert_eq!(
-            said,
-            [
-                whole,
-                "mac, studio and 1 more machine",
-                "mac, studio and 1 more machine",
-                "mac and 2 more machines",
-                "mac and 2 more machines",
-                "3 machines",
-                "3 machines"
-            ],
+            fitted_in(&owed, &rooms),
+            [whole, two, two, one, one, none, none],
             "a list that fits its room is said whole; one character short of that, and \
              down to what it then says, the last machine is counted; then each fewer \
              named as the room shrinks, to the character, until none is and all are \
-             counted, which is said whatever the room"
+             counted with the stop they are owed, which is said whatever the room"
         );
         assert_eq!(
-            fitted(&names[..1], 0),
-            "1 machine",
-            "one machine that doesn't fit is counted as one"
+            fitted_in(&owed[..1], &[0]),
+            ["1 machine (for s1)"],
+            "one machine that doesn't fit is counted as one, with the stop it is owed"
+        );
+    }
+
+    #[test]
+    fn a_stop_only_machines_counted_are_owed_is_named_beside_their_count() {
+        let stops = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+        let owed = [
+            ("mac", stops(&["s1"])),
+            ("studio", stops(&["s1", "s2"])),
+            ("air", stops(&["s3", "", "s2"])),
+            ("mini", stops(&["s1", "s3"])),
+        ]
+        .map(|(machine, stops)| Owed {
+            machine,
+            realm: None,
+            stops,
+        });
+        let two = "mac (for s1), studio (for s1, s2) and 2 more machines \
+                   (also for s3, a stop with no id)";
+        let one = "mac (for s1) and 3 more machines (also for s2, s3, a stop with no id)";
+        let none = "4 machines (for s1, s2, s3, a stop with no id)";
+        assert_eq!(
+            fitted_in(&owed, &[two.len(), two.len() - 1, one.len() - 1, 0]),
+            [two, one, none, none],
+            "machines counted have the stops only they are owed named by their count, \
+             each once and in the order met, so no stop a record is owed back for goes \
+             unsaid where its machines go unnamed; one a machine named is owed too is \
+             said by that machine alone, and an id that says nothing is said as such"
         );
     }
 }

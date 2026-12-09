@@ -518,9 +518,10 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
     let _ = fs::remove_dir_all(&state);
 }
 
-#[test]
-fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
-    let row = |machine: &str, failed: String, stop: &str| Took {
+/// How `machine` took the undo of `stop`: whole, or `failed` where
+/// that says something.
+fn row(machine: &str, failed: String, stop: &str) -> Took {
+    Took {
         machine: machine.to_owned(),
         recorded: failed.is_empty(),
         failed: Some(failed)
@@ -530,15 +531,23 @@ fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
         reached: true,
         realm: None,
         stop: stop.to_owned(),
-    };
-    let said = |fill: usize, owed: &[Took]| {
-        let mut took = vec![
-            row("here", String::new(), "one"),
-            row("far", "x".repeat(fill), "one"),
-        ];
-        took.extend_from_slice(owed);
-        pause::said("resuming", &took, None)
-    };
+    }
+}
+
+/// The line of a resume whose steps before the machines `owed` a
+/// record hold `fill` characters that are no ASCII, so a line counted
+/// in bytes is told from one counted in characters.
+fn said(fill: usize, owed: &[Took]) -> String {
+    let mut took = vec![
+        row("here", String::new(), "one"),
+        row("far", "\u{e9}".repeat(fill), "one"),
+    ];
+    took.extend_from_slice(owed);
+    pause::said("resuming", &took, None)
+}
+
+#[test]
+fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
     let mac = [
         row("m\u{e9}c", HOLDS_ON.to_owned(), "one"),
         row("m\u{e9}c", HOLDS_ON.to_owned(), "two"),
@@ -553,7 +562,7 @@ fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
             && !whole.contains(" ... ")
             && whole.ends_with(&owed)
             && cut.chars().count() == pause::LINE_MOST
-            && cut.contains("x ... ")
+            && cut.contains("\u{e9} ... ")
             && cut.ends_with(&owed),
         "steps that leave room for the machines owed a record are said whole, to \
          the line's last character as characters count; one more is cut out of the \
@@ -572,7 +581,7 @@ fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
     let kept: String = line.chars().skip(half).take(8).collect();
     assert!(
         line.chars().count() <= pause::LINE_MOST
-            && line.starts_with("resuming every session on here; far xxx")
+            && line.starts_with("resuming every session on here; far \u{e9}\u{e9}")
             && line.matches(" ... ").count() == 1
             && kept == "; 10\u{e9}\u{e9}\u{e9}\u{e9}"
             && line.contains(&format!("; 10{long} (for one), 11{long} (for one), 12"))
@@ -588,8 +597,10 @@ fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
     );
     // Nine machines owed a record that, with the words after them, take
     // one character more than half the line: the last one's name is cut
-    // to make it so.
-    let last = half + 1 - (3 + HOLDS_ON.chars().count()) - (8 * 410 + 7 * 2 + 5 + 10);
+    // to make it so. Each of the eight before it takes its name and
+    // " (for one)" on the line.
+    let entry = pause::SAID_MOST + 10;
+    let last = half + 1 - (3 + HOLDS_ON.chars().count()) - (8 * entry + 7 * 2 + 5 + 10);
     let mut nine = many(10..18);
     nine.push(row(&"z".repeat(last), HOLDS_ON.to_owned(), "one"));
     let before = said(1, &[]).chars().count() - 1;
@@ -599,7 +610,7 @@ fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
             && fits.ends_with(&format!("z (for one) {HOLDS_ON}"))
             && over.chars().count() < pause::LINE_MOST
             && !over.contains(" ... ")
-            && over.contains("x, tried again each minute; 10")
+            && over.contains("\u{e9}, tried again each minute; 10")
             && over.ends_with(&format!(
                 ", 17{long} (for one) and 1 more machine {HOLDS_ON}"
             )),
@@ -635,5 +646,96 @@ fn a_machine_owed_more_stops_records_than_a_line_names_has_the_rest_counted() {
         "a machine owed more stops' records than a line names units has the first \
          forty named and the rest counted, as units are, so one machine's stops \
          can't fill the line"
+    );
+}
+
+#[test]
+fn machines_counted_on_a_long_line_have_the_stops_only_they_are_owed_named() {
+    let long = "\u{e9}".repeat(pause::SAID_MOST - 2);
+    let owed: Vec<Took> = (10..40)
+        .map(|at| {
+            let stop = if at < 35 { "one" } else { "two" };
+            row(&format!("{at}{long}"), HOLDS_ON.to_owned(), stop)
+        })
+        .collect();
+    let line = said(2 * pause::LINE_MOST, &owed);
+    assert!(
+        line.chars().count() <= pause::LINE_MOST
+            && line.ends_with(&format!(
+                ", 17{long} (for one) and 22 more machines (also for two) {HOLDS_ON}"
+            )),
+        "where a line has no room to name every machine owed a record, a stop only \
+         the machines it counts are owed is named by their count, so which records \
+         to bring back is still all on the line: {}",
+        line.chars().count()
+    );
+}
+
+#[test]
+fn the_first_machine_owed_is_named_on_a_long_line_until_its_names_run_to_their_most() {
+    let past = "n".repeat(pause::SAID_MOST + 100);
+    // What a line keeps of a name that long: its start and its end.
+    let cut = |said: &str| format!("{} ... {}", &said[..300], &said[said.len() - 100..]);
+    let ids = |of: &str| -> Vec<String> {
+        (10..51)
+            .map(|at| format!("{of}{at}{}", "i".repeat(395)))
+            .collect()
+    };
+    let owed = |machine: &str, ids: &[String]| -> Vec<Took> {
+        let one = |id: &String| Took {
+            realm: Some(past.clone()),
+            ..row(&format!("{past}{machine}"), HOLDS_ON.to_owned(), id)
+        };
+        ids.iter().map(one).collect()
+    };
+    let (ours, theirs) = (ids("a"), ids("b"));
+    let first = format!(
+        "{} (in {}, for {} and 36 more)",
+        cut(&format!("{past}1")),
+        cut(&past),
+        ours[..5].join(", ")
+    );
+    let same = said(
+        2 * pause::LINE_MOST,
+        &[owed("1", &ours), owed("2", &ours)].concat(),
+    );
+    let other = said(
+        2 * pause::LINE_MOST,
+        &[owed("1", &ours), owed("2", &theirs)].concat(),
+    );
+    assert!(
+        same.chars().count() <= pause::LINE_MOST
+            && same.ends_with(&format!("; {first} and 1 more machine {HOLDS_ON}"))
+            && other.chars().count() <= pause::LINE_MOST
+            && other.ends_with(&format!(
+                "; 2 machines (for {} and 77 more) {HOLDS_ON}",
+                ours[..5].join(", ")
+            )),
+        "half a line has room for the first machine owed a record however long its \
+         name, its realm and its stops' ids are said, beside a count of the rest; \
+         only where the rest are owed other stops as long does it give way, and then \
+         every machine is counted and the stops named as far as a line names them: \
+         {} {}",
+        same.chars().count(),
+        other.chars().count()
+    );
+}
+
+#[test]
+fn a_stop_whose_id_says_nothing_is_said_as_one_beside_its_machine() {
+    let took = [
+        row("mac", HOLDS_ON.to_owned(), ""),
+        row("mac", HOLDS_ON.to_owned(), "\u{200b} "),
+        row("mac", HOLDS_ON.to_owned(), "stop-all-3"),
+    ];
+    assert_eq!(
+        pause::said("resuming", &took, None),
+        format!(
+            "resuming nothing fully; mac (for a stop with no id, a stop with no id, \
+             stop-all-3) {HOLDS_ON}"
+        ),
+        "an id that says nothing once made plain leaves no empty brackets by the \
+         machine: each such stop is said as one with no id, beside those that have \
+         one"
     );
 }
