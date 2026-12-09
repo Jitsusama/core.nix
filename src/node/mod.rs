@@ -30060,6 +30060,8 @@ mod tests {
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
     mod worded;
+    // And what a session told to carry is told its machine takes.
+    mod takes_said;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

@@ -1079,6 +1079,29 @@ mod tests {
     }
 
     #[test]
+    fn only_an_ordered_carry_says_what_its_machine_takes_and_as_one_line() {
+        let line = r#"{"takes":1,"roomTrees":true}"#;
+        let ordered = json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
+                             "by": "QUAY", "from": "QUAY", "takes": line});
+        let ordering = Steer::new("AB12", &ordered).expect("an ordered carry");
+        assert_eq!(
+            ordering.body.get("takes"),
+            Some(&json!(line)),
+            "what its machine takes is written for the harness"
+        );
+        for said in [
+            json!({"act": "carry", "to": "tern", "takes": line}),
+            json!({"act": "pause", "takes": line}),
+            json!({"text": "a word", "takes": line}),
+            json!({"act": "ordered-carry", "to": "tern", "why": "its camera", "takes": 1}),
+            json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
+                   "takes": {"takes": 1}}),
+        ] {
+            assert!(Steer::new("AB12", &said).is_err(), "{said} is refused");
+        }
+    }
+
+    #[test]
     fn only_whole_lines_are_read_and_none_is_appended_twice() {
         let inboxes = inboxes();
         let far = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");

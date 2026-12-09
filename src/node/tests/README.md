@@ -536,3 +536,7 @@ areas sharing one would hide one from a reader:
   said this run, as it said it, and a finding that answers nothing,
   which a link and a share write by paths of their own; anything else
   kept under that name was laid by another hand and is never taken.
+- `takes_said.rs`: what a session told to carry is told the machine
+  it goes to takes. The steer says that machine's own line, as its
+  record declares it, and "unsaid" where it declares none, whatever
+  whoever asked the carry said of it.

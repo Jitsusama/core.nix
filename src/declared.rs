@@ -2037,6 +2037,118 @@ mod tests {
         );
     }
 
+    /// A configuration at `file` saying nothing but `also`'s words.
+    fn configured(file: &Path, also: &serde_json::Value) {
+        let mut said = serde_json::json!({"reach": [], "outlives": [], "costs_money": false,
+                                          "taints": []});
+        if let (Some(said), Some(also)) = (said.as_object_mut(), also.as_object()) {
+            said.extend(also.clone());
+        }
+        fs::write(file, said.to_string()).expect("the configuration is written");
+    }
+
+    /// What the configuration at `file` reads as saying the program
+    /// that lays a carried session's work down takes, as the word
+    /// crosses the wire: null where it reads as saying none.
+    fn carry_takes_at(file: &Path) -> serde_json::Value {
+        let read = read(file).expect("the configuration reads");
+        serde_json::to_value(read).expect("it is written")["carry_takes"].clone()
+    }
+
+    #[test]
+    fn a_line_beside_the_configuration_says_what_a_carry_takes() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let line = r#"{"takes":1,"roomTrees":true}"#;
+
+        fs::write(&beside, format!("{line}\n")).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!(line),
+            "the file's one line, its end trimmed"
+        );
+        fs::write(&beside, "x".repeat(400)).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("x".repeat(400)),
+            "a line of the most is read"
+        );
+        for (no_line, what) in [
+            (String::new(), "an empty file"),
+            (" \n".to_owned(), "a blank line"),
+            ("x".repeat(401), "a line one byte past the most"),
+            ("x".repeat(4096), "a line far past the most"),
+            (format!("{line}\n{line}\n"), "two lines"),
+            ("it takes\u{7}trees".to_owned(), "a control character"),
+        ] {
+            fs::write(&beside, no_line).expect("written");
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{what} says no line, and spoils nothing else"
+            );
+        }
+        // A link is never followed, whatever it leads to.
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, line).expect("written");
+        fs::remove_file(&beside).expect("removed");
+        std::os::unix::fs::symlink(&elsewhere, &beside).expect("linked");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::Value::Null,
+            "a link says no line"
+        );
+    }
+
+    #[test]
+    fn a_line_beside_stands_over_the_configurations_own_word() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({"carry_takes": " its own word "}));
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("its own word"),
+            "with no file beside it, its own word is read, as a line is"
+        );
+        fs::write(folder.path().join("takes"), "the line beside\n").expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("the line beside"),
+            "the file beside it stands over its own word"
+        );
+        fs::write(folder.path().join("takes"), "").expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("its own word"),
+            "and a file beside it saying no line leaves its own word"
+        );
+    }
+
+    #[test]
+    fn a_word_of_what_a_carry_takes_that_is_no_line_spoils_only_itself() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        // Read first as a line, so the word is one this build reads.
+        configured(&file, &serde_json::json!({"carry_takes": "a line"}));
+        assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        for no_line in [
+            serde_json::json!(7),
+            serde_json::json!({"takes": 1}),
+            serde_json::json!("x".repeat(401)),
+            serde_json::json!("two\nlines"),
+            serde_json::json!(""),
+        ] {
+            configured(&file, &serde_json::json!({"carry_takes": no_line}));
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{no_line} is no line, and the rest still reads"
+            );
+        }
+    }
+
     #[test]
     fn a_machine_that_costs_money_leaves_or_reaches_aquifer_is_a_worker() {
         let lasting = Declared {
