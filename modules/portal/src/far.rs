@@ -13,7 +13,9 @@
 //! within what the node takes of one ask: eight words at most, each
 //! of 64 characters at most, 64 sessions an ask. A search past
 //! those asks the node nothing, and finds what this machine's logs
-//! hold alone.
+//! hold alone. How many cells a word wasn't looked for in, the node
+//! not asked or answering nothing for them, the list says beside
+//! what's typed (`Far::unsearched`, finder.rs).
 //!
 //! Each line answered is held as a line read here is, one printable
 //! line of bounded length, shown as text and never acted on, and is
@@ -285,6 +287,24 @@ impl Far {
             }
         }
         read
+    }
+
+    /// How many of `cells`, each naming a session no other does,
+    /// the words `typed` weren't looked for in: those with no log
+    /// on this machine that the node didn't answer for, as it
+    /// answers for none it says unread, and every one of them where
+    /// it isn't asked at all, being from before the word or what's
+    /// typed past what it takes. None where nothing is typed, which
+    /// searches no cell. Until the node answers what's typed now,
+    /// a session it last answered for counts as it did then.
+    pub fn unsearched(&self, cells: &[Cell], typed: &str) -> usize {
+        if wrote::words(typed).is_empty() {
+            return 0;
+        }
+        let asked = self.asked.is_some() && !self.unknown;
+        let answered = |id: &String| asked && self.found.contains_key(id);
+        let left = |cell: &&Cell| self.unlogged.contains(&cell.session) && !answered(&cell.session);
+        cells.iter().filter(left).count()
     }
 }
 
@@ -560,6 +580,41 @@ mod tests {
         assert_eq!(both.sessions.len(), 2, "another session has no log here");
         far.told(both, Told::Unknown);
         assert_eq!(far.asks(&cells, "other", rooms), None, "it knows no recall");
+    }
+
+    #[test]
+    fn the_cells_the_node_didn_t_answer_for_are_counted_as_not_searched() {
+        let mut far = Far::default();
+        let cells = two();
+        assert_eq!(far.unsearched(&cells, "keys"), 0, "none lacks a log yet");
+        far.unlogged(ids(&["s1", "s2"]));
+        assert_eq!(
+            far.unsearched(&cells, " "),
+            0,
+            "nothing typed searches none"
+        );
+        let asked = far.asks(&cells, "keys", rooms).expect("something to ask");
+        assert_eq!(far.unsearched(&cells, "keys"), 2, "not answered yet");
+        // A session the node says unread is none it answered for; one
+        // it found no line of was searched.
+        let answer = json!({"recalled": [{"id": "s2", "older": 0, "lines": []}],
+            "unread": ["s1"]});
+        far.told(asked.clone(), answering(&asked, &answer));
+        assert_eq!(far.unsearched(&cells, "keys"), 1, "the one said unread");
+        assert_eq!(
+            far.unsearched(&cells[..1], "keys"),
+            0,
+            "of the mirror alone"
+        );
+        // Past what the node takes of one ask it is asked nothing.
+        let wordy = "a b c d e f g h i";
+        assert_eq!(far.asks(&cells, wordy, rooms), None, "nine words");
+        assert_eq!(far.unsearched(&cells, wordy), 2, "the node wasn't asked");
+        // Nor is a node from before the word asked again.
+        let again = far.asks(&cells, "keys", rooms).expect("asked again");
+        assert_eq!(far.unsearched(&cells, "keys"), 1, "as it last answered");
+        far.told(again, Told::Unknown);
+        assert_eq!(far.unsearched(&cells, "keys"), 2, "it knows no recall");
     }
 
     #[test]

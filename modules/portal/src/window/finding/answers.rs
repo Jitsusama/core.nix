@@ -137,8 +137,11 @@ impl<Out: Write> Window<Out> {
     /// list that looks them up in what its cells wrote: the search
     /// across every cell, or one quest's cells. It is asked as the
     /// list is found, and only where what would be asked isn't what
-    /// it was asked last: the same words of the same sessions.
+    /// it was asked last: the same words of the same sessions. How
+    /// many of those cells the words weren't looked for in is kept
+    /// for the list to say, which no other list searches.
     pub(super) fn recalls_afar(&mut self) {
+        self.finding.unsearched = 0;
         let lists = self.finding.lists;
         let Some(typed) = self.sought().map(str::to_owned) else {
             return;
@@ -167,6 +170,7 @@ impl<Out: Write> Window<Out> {
             // A thread that has gone leaves what it last answered.
             let _ = self.afar.send(ask);
         }
+        self.finding.unsearched = self.far.unsearched(&cells, &typed);
     }
 
     /// Takes what the node answered of the cells with no log here,
