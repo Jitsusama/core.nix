@@ -20,6 +20,8 @@ a folder.
 | `fenced-runs.nix`, `-vm-test.py`                 | an agent's run reaching no socket, secret or home past its fence |
 | `firmware-asks.nix`, `-vm-test.py`               | writing firmware asking an administrator, even at the seat       |
 | `libvirt.nix`, `-vm-test.py`                     | libvirt's daemon stopping at once while its udev thread waits    |
+| `locked-node-recalls.nix`, `-vm-test.py`         | the locked node answering a recall by the reader pi hands it     |
+| `locked-node-recalls-ask.mjs`                    | that test's ask of the node's socket, as the portal asks one     |
 | `memory-tune.nix`, `-vm-test.py`                 | nine memory settings set with no password; a busy account's new pipe whole |
 | `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
