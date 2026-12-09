@@ -7756,6 +7756,21 @@ refusal's reason is, so it is told with its control characters escaped
 and its backslashes doubled, cut from the middle to 1000 characters.
 One that went through is told only where the orderer was not among the
 sessions carried, which know they arrived. A finding starts no turn.
+Where it failed and a session it carried doesn't run here again, the
+node tells the cell that orchestrates the carry's quest too, once,
+where that cell is neither who ordered the carry nor one of its
+sessions: the one whose session claimed the quest in this node's
+record of orchestrations, as it was last kept, and never the one the
+carried session's presence names, so no session chooses whom the node
+speaks to. So a session that asked its own carry, told at an address
+it reads no more once closed, and one its node carried to ease the
+machine, ordered by no address, each has who answers for it hear why
+it rests. A node keeps only what an orchestrator's session told it
+over its own connection, and no link carries that record: where the
+quest's orchestrator runs on another machine, as where the person
+alone heads the quest, this node's record names none, nobody more is
+told, and its log says so. It is said as the carry fails and by no
+node started again, so never twice.
 
 Where such a carry fails, the node keeps beside its line in
 `carries.jsonl` a line of its own, `{"failed": "<session>:<at>",

@@ -240,7 +240,9 @@ areas sharing one would hide one from a reader:
   since its word.
   A wait judges the sessions as it starts and ends, at no look
   between. At its
-  start it starts nothing and says so.
+  start it starts nothing and says so. The cell that orchestrates the
+  quest of one left closed, by the node's own record, is told why,
+  once, and nothing of one that runs here again.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
