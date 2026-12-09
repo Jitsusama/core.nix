@@ -18,7 +18,11 @@
   the list, and to what every cell says of itself, did lately, was last told by him and
   last murmured under each cell, where a word typed keeps the two cells that say it, were
   told it or murmured it with the rows of each that hold it, and a row
-  cut at the list's width is said whole beside it once it is chosen, lists at g and O the parts of
+  cut at the list's width is said whole beside it once it is chosen, asks at d twice
+  over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
+  says it is closing, its row going and the line saying it closed with no key pressed
+  once the node says it ended,
+  lists at g and O the parts of
   the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that
   holds it, which V and y put on the clipboard, goes at [ twice to the first line of the fold
@@ -38,7 +42,8 @@
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
   gives a cell chosen the keys, its name said over its screen for a moment waited out and
   pictured where a look at the screen comes within it, sends that cell Page Up pressed and
-  let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once, and
+  let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once,
+  opens at [ and b the cell over that one in the finder's list, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows

@@ -32,12 +32,45 @@ nl='
 '
 
 # A resume of a stop that never reached this machine has nothing to undo
-# here, and letting its starts go would undo Joel's own refusal. A stop
-# notes that it names its realms before its record lands, so no stop cut
-# off between them reads as one made before stops noted theirs.
+# here, and letting its starts go would undo Joel's own refusal. It
+# leaves its mark all the same where it can, as each resume that ends
+# well does: a stop is run once on a machine, so one that begins after
+# its resume ran here came late, its run held up on the way, and
+# nothing would be sent after it to let go what it refused or to end
+# the record it put back. Such a stop does nothing: the record stays as
+# its resume left it, or unwritten, and no start is refused. It ends as
+# a failure of its own and says why, so whoever still listens, as where
+# the mark isn't its resume's, is told nothing stopped here. The mark of
+# a resume with nothing to undo is left as it can be: one that can't be
+# written fails no resume, and none is synced, so a power loss may take
+# it. Three things are left open. A stop already asking when its resume
+# runs, its asker gone at its limit, still ends with its starts refused
+# under a record resumed, as before: letting them go here could undo a
+# hold placed since. A resume that runs between a stop's look for the
+# mark and its record's write, a few lines on, leaves the record
+# standing with the resume's mark beside it, which a resume typed here
+# reads as that stop's starts let go. And the mark is only where a
+# resume ran: one mycelium says it never ran, after a stop it said it
+# never ran either, isn't sent again, so that stop come late lands as
+# before. One that only went unanswered is sent again each minute.
+#
+# A stop notes that it names its realms before its record lands, so no
+# stop cut off between them reads as one made before stops noted
+# theirs.
 case ${act:?} in
-resume) [ -e "$d/$file.json" ] || exit 0 ;;
-*) : >"$noted" ;;
+resume)
+	if [ ! -e "$d/$file.json" ]; then
+		true 2>/dev/null >"$resumed" || :
+		exit 0
+	fi
+	;;
+*)
+	if [ -e "$resumed" ]; then
+		echo "the stop's resume ran here before it, so it stops nothing here" >&2
+		exit "${own:?}"
+	fi
+	: >"$noted"
+	;;
 esac
 # The record takes its place at once, so a stop holds however slow the
 # disk is, which is slowest when agents write hardest. A sync of it and

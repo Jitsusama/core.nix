@@ -151,7 +151,17 @@ or launchd, and [`home.nix`][2] the account's.
   3 GB every hourly survey dating every entry afresh. An entry whose times
   are set back, or one swapped for an older by its name, stays as young
   as the one found: kept for longer, never shorter. `src/scratch.rs`
-  holds it.
+  holds it. On a disk no pass reaches past filling for, by its band or
+  a forecast's, an entry of `tmp/` a survey offered is dated again only
+  once such a disk could take it, a week from the write found, and is
+  offered until then as it was found, so a holder's row and a preview
+  still count it. On 9 December, its disk filling, a laptop's guard
+  read 1.7 to 3.6 GB a survey dating 60,496 entries between six hours
+  and a week unwritten, none of which its pass could take. One so
+  offered is read whole again before it goes, as a live quest's is. A
+  link is dated by itself, so a build's root still goes at a day. A
+  worse band, a forecast of one, or a clear asked for dates all again
+  at once (`src/daemon/short.rs`, `sources::dated_after`).
 - **Windows.** How long a thing has to sit idle before it goes narrows with
   each band, and counts only time the machine was awake. Even while healthy,
   waste goes, and so does what nobody has used for long: a build after a
@@ -1405,7 +1415,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
-| `src/daemon/short.rs`     | which disks a survey walks as for one short of room      |
+| `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |

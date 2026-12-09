@@ -772,7 +772,7 @@ QtObject {
         // its wait run to the tick that says it and not to a clock read
         // after: the line's own writing, a stall's parts added up first,
         // read as more of the wait (Y2YBTS, 2026-12-06).
-        const view = viewed();
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
         const wired = ["traces.began(\"act\", { key: choice.key ?? \"\", depth: held.length });"
                 + " if (feltTicking.running) feltWatch = Felt.picked(feltWatch,"
                 + " KeyTimes.lastInputHeard(), KeyTimes.now());",
@@ -800,13 +800,6 @@ QtObject {
         check(failures, "the launcher's source hands the watch his pick, the closing and"
             + " each input as it's heard, says an opening asked again, and writes the line"
             + " as these read", wired.filter(line => !view.includes(line)).join(" | "), "");
-    }
-
-    // The launcher's own source without its comments, each run of spaces and line
-    // ends as one space, so a wiring read from it holds however it's wrapped.
-    function viewed() {
-        return Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
-            .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
     }
 
     function collector(failures, pace) {
@@ -1879,7 +1872,7 @@ QtObject {
         // the daemons' lines and the thread's clocks are taken last as it's made,
         // on a fresh frame where none listened, and ended at its frame or the shut;
         // the rest is worked out for a slow one alone, its thread's clocks first.
-        const source = viewed();
+        const source = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
         const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard) => {"
                 + " const ran = root.drawerFramed(framing);",
             "const took = Math.round(now - began); const slow = DrawerSaid.past(took, () =>"

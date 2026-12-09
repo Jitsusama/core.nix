@@ -257,6 +257,16 @@
       dozes = 45;
       pace = 1.0e-2;
     };
+    # Five parts side by side, of 92 to 155 s of cases each by their
+    # times on 9 December (--durations): in one run its 25 cases took
+    # 665 s, the longest build of every gate a change to the shell's
+    # files ran, eleven minutes of each.
+    parts = [
+      "test_keys_back_on_its_column_ride_it_back_with_its_window"
+      "test_the_cat_stretches_as_the_screen_unlocks"
+      "test_an_empty_workspace_has_it_fall_to_the_floor_and_climb_back"
+      "test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below"
+    ];
     # A virtual pointer, to pet it and click beside it.
     given = [
       "QT_QUICK_BACKEND=rhi"

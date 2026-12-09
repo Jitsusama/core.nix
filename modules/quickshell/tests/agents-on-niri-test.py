@@ -6021,6 +6021,32 @@ def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell:
     assert ended[-1].startswith("none of 0 "), f"every opening owed rows: {ended}"
 
 
+def test_the_first_opening_at_home_after_a_start_owes_none_of_agents_rows(shell: Shell) -> None:
+    """The first opening at home after the shell starts finds the top level's rows made.
+
+    The top level's rows are read only at home, so nothing made them until an opening there,
+    which makes eight a frame: after each switch the first opening made every one, all 141 of
+    the keys lab's over its first 18 frames, in the longest stall of each first opening still
+    slow once the foot's verbs were weighed ahead (9 of 70, 2026-12-09). The shell makes them
+    as it starts, the launcher shut, and says how many once none is left, so this waits on
+    that report and on no time, and the opening after it owes none.
+    """
+    ended: list[str] = []
+    shell.launcher_closed()
+    since = shell.mark()
+    shell.restart()
+    launcher_on_niri.warmed(shell)
+    shell.reported("top rows made as the shell started: ", lambda rest: int(rest) > 0, since)
+    since = shell.mark()
+    shell.as_account(shell.ipc("toggle"))
+    try:
+        shell.launcher_ready()
+        shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
+    finally:
+        shell.close_launcher()
+    assert ended[-1].startswith("none of 0 "), f"the first opening owed Agents' rows: {ended}"
+
+
 def wrap_quiet_for(shell: Shell, ms: int) -> str:
     """Set how long after a key a run at home gives way, 0 for the shell's own, and say it."""
     call = f"qs -p {shell.folder} ipc call agents wrapQuietFor {ms}"

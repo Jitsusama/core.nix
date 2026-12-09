@@ -361,18 +361,65 @@ fn young(entry: &scratch::Entry, unwritten: f64, world: &World) -> bool {
     young
 }
 
-/// The scratch entry at `path`, dated by its last write and what was
-/// heard of it, once it has gone `unwritten` awake seconds without
-/// either; none while an earlier survey's finding says it can't have,
-/// which costs no read of it, or this one's dating does.
-fn old_enough(path: PathBuf, unwritten: f64, world: &World) -> Option<scratch::Entry> {
-    let known = (world.sizes.borrow_mut().young).still(&path, unwritten, world.awake, world.now);
-    if known {
-        return None;
+/// How long from the write a survey found an entry of a quest's `tmp/`
+/// with, on `device` and of `class`, it's dated again: `shortest`, the
+/// plan's shortest window for one, where a pass may reach past filling,
+/// and on a calm disk as long as such a disk waits for its kind. On 9
+/// December a laptop's guard, its disk filling, read 1.7 to 3.6 GB of
+/// quests' scratch at each of five surveys in three hours: of 79,693
+/// entries in 315 quests' `tmp/`, 60,496 were between six hours and a
+/// week unwritten, each dated four levels down and read whole where a
+/// session lived, every time, though no pass there takes one under a
+/// week.
+fn dated_after(shortest: f64, class: Class, device: u64, world: &World) -> f64 {
+    if !world.calm.contains(&device) {
+        return shortest;
     }
+    crate::plan::calm_window(class).map_or(shortest, |calm| calm.max(shortest))
+}
+
+/// Whether `entry` is too young to offer, `shortest` awake seconds not
+/// yet gone since its last write, keeping that write in the survey's
+/// record while it's within `window` of it, the longer.
+fn too_young(entry: &scratch::Entry, shortest: f64, window: f64, world: &World) -> bool {
+    young(entry, window, world) && scratch::idle(entry, world.awake, world.now) < shortest
+}
+
+/// The scratch entry at `path`, dated by its last write and what was
+/// heard of it, once it has gone `shortest` awake seconds without
+/// either; none while an earlier survey's finding says it can't have,
+/// which costs no read of it, or this one's dating does. With it,
+/// whether it's as an earlier survey found it and not as this one did:
+/// one found less than `window` ago, the longer, that has gone
+/// `shortest` since and was offered with that very write, as its size
+/// kept at it says. Such a one is offered again by that write, and no
+/// pass a calm disk has takes it before it's dated again.
+fn old_enough(
+    path: PathBuf,
+    (shortest, window): (f64, f64),
+    world: &World,
+) -> Option<(scratch::Entry, bool)> {
+    let found = (world.sizes.borrow_mut().young).since(&path, window, world.awake, world.now);
+    if let Some(written) = found {
+        let mut entry = scratch::Entry { path, written };
+        heard(world, &mut entry);
+        if scratch::idle(&entry, world.awake, world.now) < shortest {
+            return None;
+        }
+        // One never offered as found, or heard opened since, is dated.
+        if world.sizes.borrow().sized_at(&entry.path, entry.written) {
+            return Some((entry, true));
+        }
+        return dated_old_enough(entry.path, shortest, world);
+    }
+    dated_old_enough(path, shortest, world)
+}
+
+/// As [`old_enough`], of an entry it must date.
+fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scratch::Entry, bool)> {
     let mut entry = scratch::dated(path);
     heard(world, &mut entry);
-    (!young(&entry, unwritten, world)).then_some(entry)
+    (!young(&entry, shortest, world)).then_some((entry, false))
 }
 
 /// The quest workspaces in `path`, judged by their quests' READMEs in
@@ -426,8 +473,16 @@ pub(super) fn offer_workspaces(
             scratch::QUEST_UNWRITTEN
         };
         let a_profile = |path: &Path| profiles.iter().any(|profile| profile.path == path);
-        for path in scratch::listed(&tmp) {
-            let Some(mut entry) = old_enough(path, unwritten, world) else {
+        for (path, link) in scratch::listed_links(&tmp) {
+            // A link is dated by itself, which reads next to nothing, and
+            // a build's root goes sooner than what lies beside it.
+            let kind = if link {
+                Class::QuestRoot
+            } else {
+                Class::QuestTemp
+            };
+            let window = dated_after(unwritten, kind, device, world);
+            let Some((mut entry, kept)) = old_enough(path, (unwritten, window), world) else {
                 continue;
             };
             if a_profile(&entry.path) || worked_in(&entry.path) {
@@ -435,19 +490,22 @@ pub(super) fn offer_workspaces(
             }
             // The shallow date can miss a live session's edit far down, so
             // what passes it is read whole, and dated again by that.
-            let whole = live && !(world.stop)() && scratch::dated_whole(&mut entry, &mut left);
+            let whole =
+                live && !kept && !(world.stop)() && scratch::dated_whole(&mut entry, &mut left);
             // Read whole, it's dated by its writes alone again.
             heard(world, &mut entry);
-            if live && (!whole || young(&entry, unwritten, world)) {
+            if !kept && ((live && !whole) || too_young(&entry, unwritten, window, world)) {
                 continue;
             }
             let size = || sized(&entry.path, entry.written, world);
-            let candidate = scratch::quest_candidate(&entry, size, world.awake, world.now);
+            let candidate = scratch::quest_candidate((&entry, link), size, world.awake, world.now);
             if let Some(candidate) =
                 candidate.filter(|found| !live || found.class == Class::QuestTemp)
             {
                 let root = resolved(&tmp);
-                let action = if live {
+                // One offered as an earlier survey found it is read
+                // again before it goes, as a live quest's is.
+                let action = if live || kept {
                     Action::LiveEntry {
                         root,
                         written: entry.written,
@@ -485,7 +543,8 @@ fn offer_beside_tmp(
     let read = || read_noting(&quest_ledgers, world);
     let in_ledger = |name: &OsStr| ledger.get_or_init(read).holds(name);
     for path in scratch::listed_beside_tmp(workspace) {
-        let Some(entry) = old_enough(path, scratch::QUEST_SCRATCH_UNWRITTEN, world) else {
+        let unwritten = scratch::QUEST_SCRATCH_UNWRITTEN;
+        let Some((entry, _)) = old_enough(path, (unwritten, unwritten), world) else {
             continue;
         };
         let shared = || entry.path.file_name().is_none_or(in_ledger);

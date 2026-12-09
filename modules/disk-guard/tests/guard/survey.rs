@@ -211,13 +211,14 @@ pub fn surveyed_asking(
     BTreeMap<String, String>,
 ) {
     let mut marks = disk_guard::marks::Marks::default();
+    let none = std::collections::BTreeSet::new();
     let (found, walked, sizes, notes, unoffered, _) = crate::survey_spares::surveyed_marking(
         config,
         processes,
         (finished, pinned),
         (ran, uses),
         (at, sizes, awake, stop, only),
-        (&mut marks, &std::collections::BTreeSet::new()),
+        (&mut marks, &none, &none),
     );
     (found, walked, sizes, notes, unoffered)
 }

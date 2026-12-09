@@ -174,6 +174,50 @@ Provider {
         laidOut();
         landedWarming.from = 0;
         landedWarming.start();
+        topWarming.made = 0;
+        topWarming.turns = 0;
+        topWarming.start();
+    }
+
+    // The top level's rows, which only home reads, are made as the shell
+    // starts too, a few milliseconds a frame while the launcher's shut, so
+    // the first opening since finds them made. Made by that opening
+    // instead, eight a frame (wrapSoon), all 141 of the lab's were made
+    // over its first 18 frames, 3 to 10 ms of each, which was in the
+    // longest stall of every first opening still slow once the foot's
+    // verbs were weighed ahead: 9 of 70 past 30 ms to usable (LAB_WHOLE =
+    // "kept", 2026-12-09), as Joel's first after the 23:08 switch stalled
+    // 36 ms with it (8 December). The daemon may not have served them as
+    // warming reaches Agents, so it waits for them, a few seconds at most;
+    // the launcher open, it waits too, and what it hasn't made by an
+    // opening that opening makes, as before.
+    Timer {
+        id: topWarming
+
+        property int made: 0
+        property int turns: 0
+        readonly property real budget: 4
+        readonly property int most: 300
+
+        interval: 16
+        repeat: true
+        onTriggered: {
+            if (provider.launcher?.open)
+                return;
+            turns += 1;
+            const owed = provider.topOwed();
+            const began = KeyTimes.now();
+            let at = 0;
+            while (at < owed.length && KeyTimes.now() - began < budget) {
+                top.rowAt(owed[at]);
+                at += 1;
+            }
+            made += at;
+            if (at < owed.length || (!provider.topServed && turns < most))
+                return;
+            stop();
+            Report.say(`top rows made as the shell started: ${made}`);
+        }
     }
 
     // Landed's rows are kept as the shell starts too, a few milliseconds a
@@ -859,9 +903,14 @@ Provider {
                 key => held[key]?.row?.kind === "fold"),
                 () => orchestrators ? shutOrchestrators.filter(one =>
                     wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators)) : []],
-            home: [() => topServed ? top.keys.filter(key =>
-                !(key in top.made) && !top.served(key)?.parent) : []]
+            home: [() => topOwed()]
         };
+    }
+    // The top level's rows not made yet, those under no other row, which
+    // only home reads.
+    function topOwed() {
+        return topServed ? top.keys.filter(key =>
+            !(key in top.made) && !top.served(key)?.parent) : [];
     }
     function wrapNow(now) {
         const held = rowsKind?.held ?? {};

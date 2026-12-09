@@ -45,8 +45,13 @@ by its deadline:
   and a word the two cells that say it, were told it or murmured it with the
   rows of each that hold it, which takes the portal asking the node for
   every session's lines and for what its cells murmured; after / and a word past where a row is
-  cut, Escape and j, the preview beside the list says that row whole; and
-  `:q` and Return put the finder away;
+  cut, Escape and j, the preview beside the list says that row whole;
+  out in the list of every cell, after the name of one, Escape and d
+  twice the line asks whether to close it, Escape keeps it, and d twice
+  and Return close it: the line says it is closing, and once the stand-in
+  node says it has ended its row goes and the line says it closed, no key
+  pressed; and `:q` and
+  Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
@@ -64,6 +69,10 @@ by its deadline:
   cell's screen holds the key as kitty spells it for a cell that asked for
   its keyboard protocol, pressed and then let go, each ended once, which
   the cell's terminal echoes there since the stand-in reads no keys;
+- after Shift+Escape, [ and b the window is titled by the cell over that
+  one in the finder's list, the one whose turn was the next newer, which
+  takes the cells he goes round being in the list's order: by their names
+  the one before it is another;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
@@ -150,6 +159,12 @@ AGED = ("A Drawer Draws", " 5 h")
 # its keyboard protocol, the escape said as the terminal echoes one.
 PAGE_UP = ("-k", "Prior")
 PAGED = "^[[5~^[[5;1:3~"
+# His keys for the cell before the one shown, and what the window is titled
+# by once they are pressed over the cell chosen: the cell the stand-in node
+# says took a turn next before that one did, which is the row over it in
+# the finder's list. By name the cell before it is the one that needs him.
+BEFORE = "[b"
+OVER_IT = "A Drawer Draws in Time While Joel Types"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -220,6 +235,13 @@ SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
 SIX = " 6 of 39"
 MURMURED = "murmured  Cut again, and handed to the rooms"
+# A word of the name of the one cell closed, which no later step stands on;
+# what its row ends in; and how the line asks of it and says it is closing.
+CLOSED = "Launcher"
+ITS_ROW = "  LAUNCH"
+CLOSE = "close The Launcher Finds"
+CLOSING = "closing The Launcher Finds"
+HAS_CLOSED = "closed The Launcher Finds"
 # The later of the two things the other cell murmured, and a word of the
 # earlier, which is no row until a word of it is typed.
 LATER = "murmured  The first pair is linked"
@@ -471,6 +493,14 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press(*PAGE_UP)
     held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
     shot(pictures, "29a-page-up")
+    press(*SHIFT_ESCAPE)
+    held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
+    press(BEFORE)
+    held(
+        lambda: [OVER_IT in title for title in titles()] == [True],
+        "[ and b hadn't opened the cell over the chosen one in the finder's list",
+    )
+    shot(pictures, "29b-bracket-b")
     desk.closed()
 
 
@@ -731,6 +761,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
+    a_cell_closed(desk, pictures)
     press(":q")
     press("-k", "Return")
     held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
@@ -815,6 +846,30 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(MURMURED), "a word a cell murmured hadn't kept that row under its cell")
     shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
+
+
+def a_cell_closed(desk: Desk, pictures: Path) -> None:
+    """Come out to the list of every cell, ask to close one, keep it, then close it."""
+    held, shows = desk.held, desk.shows
+    press(*MINUS)
+    press("gg")
+    press("-k", "Return")
+    press(f"/{CLOSED}")
+    held(lambda: shows(ITS_ROW), "the cell to close wasn't listed under a word of its name")
+    press("-k", "Escape")
+    press("dd")
+    held(lambda: shows(CLOSE), "d twice hadn't asked whether to close the chosen cell")
+    shot(pictures, "17d-slash-a-name-escape-d-d")
+    press("-k", "Escape")
+    held(lambda: not shows(CLOSE) and shows(ITS_ROW), "Escape hadn't kept the cell, asking no more")
+    press("dd")
+    held(lambda: shows(CLOSE), "d twice hadn't asked again once Escape had kept the cell")
+    press("-k", "Return")
+    held(lambda: shows(CLOSING), "Return hadn't said the cell asked about is closing")
+    shot(pictures, "17e-escape-d-d-return")
+    held(lambda: not shows(ITS_ROW), "the cell closed was still listed once the node said it ended")
+    held(lambda: shows(HAS_CLOSED), "the line hadn't said the cell closed once its row had gone")
+    shot(pictures, "17f-no-key-pressed")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:

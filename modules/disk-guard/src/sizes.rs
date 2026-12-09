@@ -192,6 +192,12 @@ impl Sizes {
             .collect();
     }
 
+    /// Whether an earlier survey sized `path` at `stamp`, as it does only
+    /// what it offers.
+    pub(crate) fn sized_at(&self, path: &Path, stamp: f64) -> bool {
+        (self.known.get(path)).is_some_and(|known| known.stamp.to_bits() == stamp.to_bits())
+    }
+
     /// What `path`, stamped `stamp`, holds: known when an earlier survey
     /// sized it at that stamp, `measure`d otherwise, as is one whose size
     /// is due again for its age while the survey has time for it. A stamp

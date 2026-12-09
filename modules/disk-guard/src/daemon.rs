@@ -72,6 +72,9 @@ struct Watched {
     /// The pool this filesystem's freed blocks go back to, as an image on
     /// it that discards (`pool::backed_by`).
     backing: Option<u64>,
+    /// The band the pass last due for it reached for, when it reached: a
+    /// forecast's is past the band the disk is in (`short::calm`).
+    reach: Option<Band>,
 }
 
 #[derive(Clone, Copy, Debug)]

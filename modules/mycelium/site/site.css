@@ -729,6 +729,14 @@ body {
   stroke-width: 3;
 }
 
+/* A lost window: a small empty ring at a cell's shoulder, over its
+   membrane, in the strongest ink since it is told by where it sits. */
+.m-unwindowed {
+  fill: var(--background);
+  stroke: var(--strong);
+  stroke-width: 1.5;
+}
+
 .m-changed {
   fill: none;
   stroke: var(--rule);

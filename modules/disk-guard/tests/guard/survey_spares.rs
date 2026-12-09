@@ -6,16 +6,18 @@
 #[cfg(target_os = "linux")]
 use crate::daemon::{CALM, Home, tick};
 use crate::discover::{CARGO_TAG, checkout, dir, file};
-use crate::survey::{BOOT, config, find, now, real, src};
+use crate::survey::{BOOT, DAY, config, find, now, real, src, written_ago};
 use disk_guard::activity::Process;
 use disk_guard::clock::Awake;
 use disk_guard::config::Config;
 use disk_guard::marks::{Marks, WALK_AGAIN_AFTER, WALK_AGAIN_LATEST, WALK_AGAIN_PRESSED};
+use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::{SETTLED, Sizes};
 use disk_guard::survey::{LedgerNotes, Offer, Reads, World, survey};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// What says of a folder whether it is so: finished, or pinned.
@@ -24,14 +26,15 @@ type Says<'a> = &'a dyn Fn(&Path) -> bool;
 /// As `surveyed_asking`, keeping its walks in `marks` and going on from
 /// those kept there, as a daemon's surveys do, with how many folders
 /// straight under a root its walks went no further into; `pressed` the
-/// devices of the disks nearly full or worse.
+/// devices of the disks nearly full or worse, and `calm` those of the
+/// disks no pass reaches past filling for.
 pub fn surveyed_marking(
     config: &Config,
     processes: &[Process],
     (finished, pinned): (Says, Says),
     (ran, uses): (&BTreeMap<String, f64>, &Uses),
     (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
-    (marks, pressed): (&mut Marks, &BTreeSet<u64>),
+    (marks, pressed, calm): (&mut Marks, &BTreeSet<u64>, &BTreeSet<u64>),
 ) -> (
     Vec<Offer>,
     usize,
@@ -69,6 +72,7 @@ pub fn surveyed_marking(
         only,
         marks,
         pressed,
+        calm,
         unread: Vec::new(),
         stop,
     };
@@ -104,9 +108,30 @@ fn offers_pressed(
         (&|_| false, &|_| false),
         (&none, &Uses::default()),
         (at, Sizes::default(), &Awake::default(), &|| false, None),
-        (marks, pressed),
+        (marks, pressed, &BTreeSet::new()),
     );
     (found, spared)
+}
+
+/// What a survey at `at` offers after earlier ones kept what `sizes`
+/// holds, with the disks of the devices `calm` reached for by no pass
+/// past filling, and what it leaves kept for the next.
+fn offers_calm(
+    config: &Config,
+    at: f64,
+    sizes: Sizes,
+    calm: &BTreeSet<u64>,
+) -> (Vec<Offer>, Sizes) {
+    let none = BTreeMap::new();
+    let (found, _, sizes, ..) = surveyed_marking(
+        config,
+        &[],
+        (&|_| false, &|_| false),
+        (&none, &Uses::default()),
+        (at, sizes, &Awake::default(), &|| false, None),
+        (&mut Marks::default(), &BTreeSet::new(), calm),
+    );
+    (found, sizes)
 }
 
 /// Waits out the time a stamp must settle for, so a walk keeps one the
@@ -614,4 +639,92 @@ fn a_daemon_s_survey_spares_a_folder_an_hour_and_no_longer_once_its_disk_is_near
             if nearly_full { "" } else { " short of" }
         );
     }
+}
+
+/// A quest at work under `home` and the config surveying its scratch,
+/// with `folder` in it holding a log, both last written `seconds` ago.
+pub(crate) fn quest_at_work(home: &Path) -> (PathBuf, Config, impl Fn(PathBuf, f64) -> PathBuf) {
+    let quests = dir(&home.join("quests"));
+    file(
+        &quests.join("QEST-20200101-ABCDEF/README.md"),
+        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
+    );
+    let workspaces = dir(&home.join("workspaces"));
+    let config = config(&format!(
+        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+        workspaces.display(),
+        quests.display()
+    ));
+    let aged = |folder: PathBuf, seconds: f64| {
+        file(&dir(&folder).join("run.log"), "x");
+        written_ago(&folder.join("run.log"), seconds);
+        written_ago(&folder, seconds);
+        folder
+    };
+    (dir(&workspaces.join("QEST-20200101-ABCDEF")), config, aged)
+}
+
+// On 9 December a laptop's guard, its disk filling, read 1.7 to 3.6 GB of
+// quests' scratch at each of five surveys in three hours: 60,496 of the
+// 79,693 entries in 315 quests' tmp/ were between six hours and a week
+// unwritten, each dated four levels down every time, though a healthy or
+// filling disk takes none under a week. On a disk no pass reaches past
+// filling for, what a survey offered is offered as found until a week
+// from its write: here its times are set back by hand, which only a
+// reading shows. What it never offered is dated, as is what lies beside
+// tmp/, and a link by itself, so a build's root still goes at a day.
+#[test]
+fn scratch_no_pass_reaching_its_disk_takes_is_offered_as_found_and_not_dated() {
+    const HOUR: f64 = 3_600.0;
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (workspace, config, aged) = quest_at_work(&home);
+    let lab = aged(workspace.join("tmp/lab"), 2.0 * DAY);
+    let fresh = aged(workspace.join("tmp/fresh"), 3.0 * HOUR);
+    let clone = aged(workspace.join("clone"), 2.0 * DAY);
+    let root = workspace.join("tmp/result");
+    std::os::unix::fs::symlink("/nix/store/0000-shell", &root).unwrap();
+    written_ago(&root, 2.0 * DAY);
+    let device = fs::metadata(&workspace).unwrap().dev();
+    let (calm, reached) = (BTreeSet::from([device]), BTreeSet::new());
+    let began = now();
+    let (found, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    assert_eq!(
+        found.len(),
+        3,
+        "a calm disk's first survey offered other than all two days unwritten: {found:?}"
+    );
+    assert_eq!(find(&found, &root).candidate.class, Class::QuestRoot);
+    for folder in [&lab, &fresh, &clone] {
+        aged(folder.clone(), 8.0 * DAY);
+    }
+    // What each was offered as: how long idle, and whether as an earlier
+    // survey found it, to be read again before it goes.
+    let offered = |found: &[Offer], path: &Path| {
+        let offer = find(found, path);
+        let week = offer.candidate.idle >= 7.0 * DAY;
+        (week, offer.action.surveyed_write().is_some())
+    };
+    let (found, _) = offers_calm(&config, began + 4.0 * HOUR, kept, &calm);
+    assert_eq!(
+        [&lab, &fresh, &clone, &root].map(|path| offered(&found, path)),
+        [(false, true), (true, false), (true, false), (false, false)],
+        "four hours on, a calm disk's survey offered other than what it offered before as \
+         found, and dated what it hadn't, what lies beside tmp/ and a link"
+    );
+    let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    aged(lab.clone(), 8.0 * DAY);
+    let (found, _) = offers_calm(&config, began + HOUR, kept, &reached);
+    assert_eq!(
+        offered(&found, &lab),
+        (true, false),
+        "a pass reaching past filling was offered scratch as a calm survey found it"
+    );
+    let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    let (found, _) = offers_calm(&config, began + 5.0 * DAY + HOUR, kept, &calm);
+    assert_eq!(
+        offered(&found, &lab),
+        (true, false),
+        "a week from the write a survey found, scratch wasn't dated again"
+    );
 }
