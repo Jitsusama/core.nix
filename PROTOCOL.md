@@ -3851,7 +3851,13 @@ Three seams shape a link:
   output is passed on, escaped, and a
   line saying the other end "turned this machine away" is taken as a
   refused SSH key is, only where no link came up: SSH refuses a key,
-  naming in brackets the ways in it would take, before any link. A line
+  naming in brackets the ways in it would take, before any link. A
+  line starting `Your account has expired`, where no link came up,
+  says the account this machine logs in by has run out there, which
+  nothing here can mend or see mended: its way is dialled again an
+  hour on and not ten minutes, or at once where what names its
+  machine names it afresh, and the log says so once for as long as
+  the way goes on saying it. A line
   starting `mycelium-gone:`, from a program whose
   far end closed without saying hello, whether or not it had taken
   ours, says the machine no longer exists, as one its provider took

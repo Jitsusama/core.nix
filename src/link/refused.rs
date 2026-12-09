@@ -95,6 +95,15 @@ pub fn stopped_by(line: &str) -> &str {
     line.strip_prefix(STOPPED).unwrap_or(line).trim()
 }
 
+/// What SSH says, of the far machine's own words, where the account
+/// this machine logs in by has run out there: no key refused and no
+/// machine out of reach, and nothing here can tell when it is mended.
+/// One home's way to a room said it at every dial for two days, and
+/// sixteen hours on that room linked; six more said it and never did.
+/// So it is no refusal, which is dialled no more: its way is dialled
+/// again, seldom ([`Said::RanOut`]).
+const RAN_OUT: &str = "Your account has expired";
+
 /// What a way in said of the other machine as it ended, beyond its being
 /// out of reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,6 +114,9 @@ pub enum Said {
     Gone(String),
     /// Its provider says it is stopped, in the line that said so.
     Stopped(String),
+    /// The account this machine logs in by has run out there, in the
+    /// line that said so.
+    RanOut(String),
     /// It holds this machine off for a while, in the line that said so.
     HeldOff(String),
 }
@@ -721,10 +733,11 @@ impl Refusals {
 /// Passes on each line `said` holds, as SSH's own error output, answering
 /// the first that says the other machine turned this one away, or else
 /// the first that says it is gone, or else the first that says it is
-/// stopped, or else the first in which it says it holds this machine
-/// off, once all of it has been said. A refusal wins, since it is the
-/// one a person must act on, and a machine gone can't be started again;
-/// a hold comes last, since it ends by itself.
+/// stopped, or else the first that says this machine's account there
+/// has run out, or else the first in which it says it holds this
+/// machine off, once all of it has been said. A refusal wins, since it
+/// is the one a person must act on, and a machine gone can't be started
+/// again; a hold comes last, since it ends by itself.
 /// Each line is said behind `from`, the source the node names, such as
 /// `link to kestrel` or `release of kestrel`, so none reads as a line
 /// of the node's own; it is matched as it came. What the node itself
@@ -736,6 +749,7 @@ impl Refusals {
 pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<Said> {
     let mut said = BufReader::new(said);
     let (mut refused, mut gone, mut stopped, mut held) = (None, None, None, None);
+    let mut ran_out = None;
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
@@ -771,6 +785,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
             gone = Some(escaped);
         } else if stopped.is_none() && line.starts_with(STOPPED) {
             stopped = Some(escaped);
+        } else if ran_out.is_none() && line.starts_with(RAN_OUT) {
+            ran_out = Some(escaped);
         } else if held.is_none() && holds_off(&line) {
             held = Some(escaped);
         }
@@ -791,6 +807,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         .map(Said::TurnedAway)
         .or(gone.map(Said::Gone))
         .or(stopped.map(Said::Stopped))
+        .or(ran_out.map(Said::RanOut))
         .or(held.map(Said::HeldOff))
 }
 
