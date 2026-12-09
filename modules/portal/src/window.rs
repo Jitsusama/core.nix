@@ -3983,6 +3983,20 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_the_node_let_go_while_he_goes_round_is_gone_past() {
+        let mut opened = among_turns();
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        // The lanes were next as he set out; the node holds them no
+        // more, so the next is the rooms.
+        let gone = json!({"gone": ["cell:NEARBY"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "ROOMS1");
+    }
+
+    #[test]
     fn from_a_cell_the_node_let_go_bn_is_the_list_s_first_and_bp_its_last() {
         // The node lets the gate go while it is the cell shown, so the
         // cells gone round are the mirror, the lanes and the rooms,
