@@ -7581,7 +7581,26 @@ in order and says each step:
    beside its done file, which stays for `pi-carry` there to read, and
    no carry takes a done file up again until it is written afresh, newer
    than its mark, so neither a later carry nor this one taken again
-   starts a session twice. The mark holds a line each: the session's
+   starts a session twice. Two carries made at once would each read
+   the same done file and start from it, so a carry holds every done
+   file it gathered before it shares: the system's lock on the empty
+   file `.<session>.carry-held` beside it, never taken away, and
+   kept until the done file is marked started, since the mark then
+   keeps every carry from it, or until the carry ends where it
+   starts nothing of it. One another carry holds is left to that
+   carry, and the handover is read again once held, so one started
+   from meanwhile is left too. Where the one another holds is of a
+   session this carry told, or is the quest's own in a carry of the
+   whole quest, its `push` step fails saying so, as it does where
+   that second look leaves out a done file the carry counts on. The
+   hold's file is opened to read alone, never through a link nor
+   waiting on a pipe, a plain file of that one name, and is made
+   readable by every account. The holds another has are asked for
+   again for half a second across them all. A hold that can't be
+   asked for is logged, and the carry goes on without it. The hold
+   keeps out only who asks for it: a carry or a node of
+   an older mycelium asks for none and reads no `.carry-back`. The
+   mark holds a line each: the session's
    id, the machine it started on as the realm names it, and the hash
    of the done file as the carry read it here, before the handover
    crossed. The session there starts from the done file as it arrived,
@@ -7749,8 +7768,9 @@ sessions back. It writes `<session>.carry-failed.json` beside the
 done file of each session in the handover that nothing has started
 from, where its own record says so: that session's newest carry from
 here is kept as failed at its `push` or `share` step, the done file
-says the session left since that carry was ordered, and the node
-sees the session on no other machine. Those are the sessions the
+says the session left since that carry was ordered, the node sees
+the session on no other machine, and no carry holds the done file,
+since one that does starts it where it goes. Those are the sessions the
 failed carry was told, and any at rest whose own earlier carry
 failed so. A done file alone earns no word: its session's carry may
 be on its way yet, about to start it where it goes, or may have
@@ -7761,13 +7781,13 @@ own carry's and `done` is the done file's `at` as the file writes
 it. The harness, which refuses the log of a session it holds as
 carried away, opens it on that word only where `done` is the `at` of
 the done file beside it. A done file that says no `at` gets no word.
-A carry that starts all that rests in the handover, as one the
-person types does, takes every such word away before it pushes,
-since it starts a done file at rest as it stands, and the word would
-answer that file still once its session ran where it went. A carry
-that starts only the sessions it was told, as one a node carries on
-does, takes away theirs alone. So a word that stands for a session
-as a carry comes to start it was left since that carry gathered, by
+A carry takes away the word of each done file it holds, once it
+holds it and before it shares, since it starts that file as it
+stands, and the word would answer the file still once its session
+ran where it went. It takes no other's: the word of a done file it
+leaves to another carry, or to the node bringing that session back,
+still says what is so. So a word that stands for a session as a
+carry comes to start it was left since that carry took hold, by
 another carry over the same done file that failed meanwhile: the
 carry starts nothing of that session, and its `start` step fails
 saying so. Then, for each session it was told
@@ -7783,9 +7803,34 @@ as a carry the person made meanwhile does, or the sessions here
 couldn't be judged anew, so whether it runs is unknown: then nothing
 is started. Seen on another machine or started from, the session
 has its word taken back, which would answer its done file still.
-And where the word itself is gone by then, a carry that starts all
-that rests took it as it gathered and holds the done file yet, so
-nothing is started either. That start declares at least the fence
+And where the word itself is gone by then, a carry took it once it
+held the done file, and starts that file where it goes or fails
+saying so, so nothing is started either. The node writes its word
+holding the done file as a carry does, looking once it holds that
+nothing has started from it, and holds it again from the end of its
+wait until its start is answered, so its looks at the done file and
+the word are one act with that start; what it sees of other
+machines is as its sessions were last judged. Where another carry
+holds the done file by then, nothing is started and the word is
+taken back. The node asks for the hold for five seconds, each time
+and for each session, where a carry asks for half of one, and where
+it can't be asked for at all the log says so and the node goes on
+without it, as a carry does. Once its start is answered the node
+writes `<session>.carry-back` beside the done file, the session's
+id and this machine on a line each; where the session runs here
+again by its own holder, it writes it holding the done file, and
+only where the word still names the `at` of the done file that
+stands. A carry reads that mark as it reads `<session>.started`
+while it is dated within five minutes of now, before or after: none
+starts from that done file meanwhile unless it is written afresh.
+The start may open nothing, and the node sees no more of it: the
+harness sets the done file aside as the session's log opens, so one
+that stands past those minutes is taken as never opened from, and a
+carry taken again starts it as any. Where a harness sets it aside
+later than that, or not at all, as for a session left open and not
+yet asked anything, a carry of all that rests starts that session
+where it goes though it runs here, as every such carry did before
+the mark. That start declares at least the fence
 the session ran
 in here, which the carry's line keeps as `ran` beside the `fence`
 the start of its arrival would declare, a room's floor and the agent

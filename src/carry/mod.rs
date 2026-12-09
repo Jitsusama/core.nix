@@ -330,21 +330,33 @@ pub trait Hands {
     }
     /// Takes away what an earlier carry that failed left in the
     /// handover for the harness, the word that nothing of a session
-    /// started where it went, before this carry pushes what is there
-    /// again ([`gathered`]): every such word, or where `of` names
-    /// sessions, theirs alone.
-    fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+    /// started where it went, for each of the sessions `of`, whose
+    /// done files this carry holds ([`Hands::hold`]), before it
+    /// shares what is there again ([`rest`]).
+    fn forget_failed(&mut self, of: &BTreeSet<&str>) {
         let _ = of;
     }
     /// Whether the word that a carry of `session` failed with nothing
     /// started stands in the handover. A carry takes away the words
-    /// of what it starts as it gathers ([`Hands::forget_failed`]), so
+    /// of what it holds once it holds it ([`Hands::forget_failed`]), so
     /// one standing as it comes to start was left since: by another
     /// carry over the same done file that failed meanwhile, whose
     /// node may be bringing the session back here by that word.
     fn failed_stands(&mut self, session: &str) -> bool {
         let _ = session;
         false
+    }
+    /// Holds the done file of each of `sessions` in the handover for
+    /// this carry alone, until it ends, and answers those it couldn't:
+    /// another carry holds each, or this machine's node bringing its
+    /// session back. Nothing else keeps two carries from one done
+    /// file, since each reads the handover as it gathers: both started
+    /// its session, on two machines where they went to two, and a
+    /// failed carry's node could start it here beside the other
+    /// (council 000005 of 8 December 2026).
+    fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
+        let _ = sessions;
+        Vec::new()
     }
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
@@ -857,8 +869,10 @@ fn rest<F: FnMut(&Value)>(
     let gathering = gathered(
         hands,
         (quest, here, to),
-        (sessions, whole, own),
-        &mut |waiting| said.line(Step::Push, Stood::Doing, waiting),
+        (sessions, whole),
+        &mut |waiting| {
+            said.line(Step::Push, Stood::Doing, waiting);
+        },
     );
     let mut done = said.or_failed(Step::Push, gathering)?;
     if own {
@@ -871,6 +885,17 @@ fn rest<F: FnMut(&Value)>(
             )?;
         }
     }
+    let holding = held_alone(hands, (quest, whole), &done, sessions);
+    let done = said.or_failed(Step::Push, holding)?;
+    // A done file at rest here from a carry that failed is started
+    // from as it stands, so the word that failure left for it goes
+    // first: nothing may say nothing started once this carry starts
+    // it. Only the words of what it holds go, once it holds them:
+    // another's still says what is so, and whoever holds that done
+    // file, this machine's node bringing its session back among
+    // them, may be starting it by that word this minute.
+    let held: BTreeSet<&str> = done.iter().map(|one| one.session.as_str()).collect();
+    hands.forget_failed(&held);
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
     let first = shared_there(hands, (quest, to), (&done, sessions), said)?;
@@ -943,6 +968,62 @@ fn rest<F: FnMut(&Value)>(
         );
     }
     Ok(arrived)
+}
+
+/// What of `done`, gathered, this carry holds for itself alone until
+/// it ends ([`Hands::hold`]), as the handover holds each once held.
+/// One another carry holds is left to that carry. The rest are read
+/// again, since a look made before the hold says nothing of a start
+/// made since: one started from meanwhile is left too, and one
+/// written afresh is carried as written. That look is the carry's
+/// last, so what it lost is judged as the gather's was
+/// ([`none_lost`]).
+///
+/// # Errors
+///
+/// Where another holds the done file of a session this carry told,
+/// which ended here for it, or `quest`'s own where the carry is
+/// `whole`, which names the trees no session held, so the carry
+/// can't go on without it; where the handover can't be read again or
+/// that look left out one this carry counts on; and where nothing is
+/// left.
+fn held_alone(
+    hands: &mut impl Hands,
+    (quest, whole): (&str, bool),
+    done: &[Done],
+    sessions: &[Session],
+) -> Result<Vec<Done>, String> {
+    let gathered: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
+    let elsewhere = hands.hold(&gathered);
+    let told = sessions.iter().find(|session| {
+        session_id(session).is_some_and(|id| elsewhere.iter().any(|one| one == id))
+    });
+    if let Some(session) = told {
+        return Err(format!(
+            "{}'s done file is held by another carry, which starts it where it goes or \
+             fails saying so, so this carry goes no further",
+            session.address
+        ));
+    }
+    if whole && elsewhere.iter().any(|one| one == quest) {
+        return Err(format!(
+            "{quest}'s own done file, which names the trees no session held, is held by \
+             another carry, so this carry goes no further rather than be said whole \
+             without them"
+        ));
+    }
+    let held: Vec<Done> = hands
+        .done()?
+        .into_iter()
+        .filter(|one| gathered.contains(&one.session.as_str()) && !elsewhere.contains(&one.session))
+        .collect();
+    none_lost(hands, (quest, whole), sessions)?;
+    if held.is_empty() {
+        return Err(format!(
+            "nothing of {quest} was here to carry that no other carry holds or has started"
+        ));
+    }
+    Ok(held)
 }
 
 /// The words a person takes a carried session up here again by, once
@@ -1895,13 +1976,11 @@ fn tell(
 
 /// Waits until each of `sessions`, told, has carried its work, then,
 /// where `whole`, carries what none of them held, and answers everything
-/// carried. A session that refuses stops it at once. Where `own`, the
-/// carry starts only what it told, so it takes away the words of a
-/// failed carry for those alone ([`Hands::forget_failed`]).
+/// carried. A session that refuses stops it at once.
 fn gathered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
-    (sessions, whole, own): (&[Session], bool, bool),
+    (sessions, whole): (&[Session], bool),
     say_waiting: &mut impl FnMut(String),
 ) -> Result<Vec<Done>, String> {
     let waiting: BTreeSet<&str> = sessions.iter().filter_map(session_id).collect();
@@ -1948,14 +2027,6 @@ fn gathered(
             return Err(not_in_time(hands, sessions, &left));
         }
     }
-    // A done file at rest here from a carry that failed is started
-    // from, as it stands, by a carry that starts all that is here, so
-    // the word that failure left for it goes first: nothing may say
-    // nothing started once this one starts it. A carry that starts
-    // only what it told takes away theirs alone: another's word still
-    // says what is so, and the failure that left it may be bringing
-    // its session back by it this minute.
-    hands.forget_failed(own.then_some(&waiting));
     // What none of them held stays with the sessions that stay.
     if whole {
         hands.carry_rest(quest, to)?;
@@ -2885,11 +2956,18 @@ mod tests {
         /// earlier carry left, written before this one began.
         earlier: Vec<String>,
         /// Whether the words an earlier failure left were taken away
-        /// before `pi-carry` ran, once they were.
-        forgot_before_rest: Option<bool>,
-        /// Each time words were taken away, the sessions whose
-        /// alone were, or none where every word was.
-        forgot_of: Vec<Option<Vec<String>>>,
+        /// before anything was shared, once they were.
+        forgot_before_share: Option<bool>,
+        /// Each time words were taken away, the sessions whose were.
+        forgot_of: Vec<Vec<String>>,
+        /// The sessions, by id, whose done files another carry holds.
+        held_elsewhere: Vec<String>,
+        /// The sessions, by id, whose done files are started from as
+        /// this carry takes hold of what it gathered.
+        started_as_held: Vec<String>,
+        /// The done files that start nothing by the time this carry
+        /// holds what it gathered, each with why.
+        spoils_as_held: Vec<(String, String)>,
         /// The sessions, by id, for which a failed carry's word stands
         /// in the handover as this carry comes to start each.
         worded: Vec<String>,
@@ -3239,13 +3317,28 @@ mod tests {
         fn left_since_told(&mut self, session: &str) -> bool {
             !self.earlier.iter().any(|one| one == session)
         }
-        fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
-            self.forgot_before_rest = Some(self.rest.is_none());
+        fn forget_failed(&mut self, of: &BTreeSet<&str>) {
+            self.forgot_before_share = Some(self.shared.is_empty());
             self.forgot_of
-                .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
+                .push(of.iter().map(|one| (*one).to_owned()).collect());
         }
         fn failed_stands(&mut self, session: &str) -> bool {
             self.worded.iter().any(|one| one == session)
+        }
+        fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
+            let spoils = std::mem::take(&mut self.spoils_as_held);
+            self.spoil(spoils);
+            for (one, started) in &mut self.handover {
+                if self.started_as_held.contains(&one.session) {
+                    *started = true;
+                }
+            }
+            let elsewhere = |one: &&&str| self.held_elsewhere.iter().any(|held| held == **one);
+            sessions
+                .iter()
+                .filter(elsewhere)
+                .map(|one| (*one).to_owned())
+                .collect()
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {
@@ -6693,7 +6786,7 @@ mod tests {
             .cloned()
             .collect();
         let named = (QUEST, "skiff", "tern");
-        super::gathered(realm, named, (&told, whole, false), &mut |_| {}).map(|done| done.len())
+        super::gathered(realm, named, (&told, whole), &mut |_| {}).map(|done| done.len())
     }
 
     /// A session's id and why nothing starts from its done file.
@@ -7253,28 +7346,25 @@ mod tests {
     // 8 December 2026: the word a failed carry leaves for the
     // harness answers a done file by the time that file says, and a
     // later carry pushes a done file at rest again as it stands.
+    // Its name is older than the order it now shows: the words go
+    // once the carry holds each done file, after its push and before
+    // its share.
     #[test]
     fn the_words_an_earlier_failure_left_go_before_a_carry_pushes() {
         let mut realm = realm();
-        realm.write("s-busy01");
-        gathered_of(&mut realm, &["BUSY01"], true).expect("it gathers");
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("it is carried: {}", last_said(&lines)));
         assert_eq!(
-            realm.forgot_before_rest,
+            realm.forgot_before_share,
             Some(true),
-            "taken away, and before `pi-carry` pushed"
+            "taken away, and before anything was shared"
         );
     }
-    /// As [`gathered_of`], of a carry that starts only what it told
-    /// and carries nothing more.
-    fn gathered_own_of(realm: &mut Realm, addresses: &[&str]) -> Result<usize, String> {
-        let told: Vec<Session> = realm
-            .sessions
-            .iter()
-            .filter(|one| addresses.contains(&one.address.as_str()))
-            .cloned()
-            .collect();
-        let named = (QUEST, "skiff", "tern");
-        super::gathered(realm, named, (&told, false, true), &mut |_| {}).map(|done| done.len())
+
+    /// The sessions whose words `realm`'s carry took away, each time
+    /// it took any.
+    fn forgot(realm: &Realm) -> Vec<Vec<String>> {
+        realm.forgot_of.clone()
     }
 
     // A carry of one session took away the word a sibling's failed
@@ -7284,20 +7374,36 @@ mod tests {
     #[test]
     fn a_carry_that_starts_only_what_it_told_takes_away_only_their_words() {
         let mut own = realm();
-        own.write("s-busy01");
-        gathered_own_of(&mut own, &["BUSY01"]).expect("it gathers");
+        // An earlier carry left NAPS02's done file unstarted.
+        own.write("s-naps02");
+        let _ = itself(&mut own, "s-busy01");
+        let (done, lines) = told(&mut own, "s-busy01", false, "BUSY01");
+        done.unwrap_or_else(|_| panic!("it is carried: {}", last_said(&lines)));
         assert_eq!(
-            own.forgot_of,
-            [Some(vec!["s-busy01".to_owned()])],
+            forgot(&own),
+            [vec!["s-busy01".to_owned()]],
             "the word of the one it told, and no other session's"
         );
-        let mut all = realm();
-        all.write("s-busy01");
-        gathered_of(&mut all, &["BUSY01"], true).expect("it gathers");
+    }
+
+    // A carry of all that rests took every word away as it gathered,
+    // the word of a done file it then found another holding among
+    // them: where that was the node bringing its session back, the
+    // start it had just asked found no word and opened nothing, and
+    // the carry left the done file too (a reader's row of 9 December
+    // 2026).
+    #[test]
+    fn a_carry_takes_away_the_words_of_what_it_holds_alone() {
+        let mut realm = Realm {
+            held_elsewhere: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("the rest is carried: {}", last_said(&lines)));
         assert_eq!(
-            all.forgot_of,
-            [None],
-            "one that starts all that rests takes every word away"
+            forgot(&realm),
+            [[QUEST, "s-busy01", "s-naps02"].map(str::to_owned).to_vec()],
+            "the word of each done file it holds, and never of the one another holds"
         );
     }
 
@@ -7331,5 +7437,121 @@ mod tests {
         let words = "s-gone isn't started on tern: a carry of it that failed since this one \
                      gathered left word that nothing of it started, so it may run here again";
         assert!(said.contains(words), "{words}: {said}");
+    }
+
+    // Two carries gathered one done file and each started its session,
+    // on two machines where they went to two (council 000005 of 8
+    // December 2026).
+    #[test]
+    fn a_carry_starts_nothing_of_a_done_file_another_carry_holds() {
+        let mut realm = Realm {
+            held_elsewhere: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("the rest is carried: {}", last_said(&lines)));
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01", "s-naps02", QUEST],
+            "every one it holds is started, and that one left to the carry that holds it"
+        );
+        assert_eq!(
+            realm.marks.get("s-gone"),
+            None,
+            "nor is its done file marked started"
+        );
+    }
+
+    #[test]
+    fn a_carry_told_a_session_whose_done_file_another_holds_fails_at_its_push() {
+        let mut realm = Realm {
+            held_elsewhere: vec!["s-busy01".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails before anything is shared or started"
+        );
+        assert!(realm.started.is_empty(), "nothing is started");
+        let said = last_said(&lines);
+        let words = "BUSY01's done file is held by another carry, which starts it where it \
+                     goes or fails saying so, so this carry goes no further";
+        assert!(said.contains(words), "{words}: {said}");
+    }
+
+    // The trees no session held go with a whole carry or it fails:
+    // held by another carry, the quest's own done file was left to
+    // it unsaid and the carry said whole without them (council 000006
+    // of 9 December 2026).
+    #[test]
+    fn a_whole_carry_whose_quests_own_done_file_another_holds_fails_at_its_push() {
+        let mut realm = Realm {
+            held_elsewhere: vec![QUEST.to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails before anything is shared or started"
+        );
+        assert!(realm.started.is_empty(), "nothing is started");
+        let said = last_said(&lines);
+        let words = format!(
+            "{QUEST}'s own done file, which names the trees no session held, is held by \
+             another carry, so this carry goes no further rather than be said whole \
+             without them"
+        );
+        assert!(said.contains(&words), "{words}: {said}");
+    }
+
+    // The look a carry takes once it holds is its last, and what it
+    // lost was judged by nobody: a told session's done file that
+    // starts nothing by then was passed over unsaid, its session
+    // ended here and started nowhere (council 000006 of 9 December
+    // 2026).
+    #[test]
+    fn a_told_sessions_done_file_that_starts_nothing_once_held_fails_the_carry() {
+        let mut realm = Realm {
+            spoils_as_held: vec![left_out("s-busy01", NO_CARRYS)],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails before anything is shared or started"
+        );
+        assert!(realm.started.is_empty(), "nothing is started");
+        let said = last_said(&lines);
+        let words = format!(
+            "BUSY01 carried its work, but nothing starts from its done file now, since \
+             {NO_CARRYS}"
+        );
+        assert!(said.contains(&words), "{words}: {said}");
+    }
+
+    // A carry read the handover as it gathered and never again, so
+    // one started from since was started a second time.
+    #[test]
+    fn a_done_file_started_from_as_a_carry_takes_hold_is_started_by_nobody_again() {
+        let mut realm = Realm {
+            started_as_held: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("the rest is carried: {}", last_said(&lines)));
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01", "s-naps02", QUEST],
+            "read again once held, the one started from meanwhile is left"
+        );
+        assert_eq!(
+            forgot(&realm),
+            [[QUEST, "s-busy01", "s-naps02"]],
+            "nor is its word taken, which the start made meanwhile may open it by"
+        );
     }
 }

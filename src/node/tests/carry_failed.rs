@@ -868,6 +868,10 @@ async fn a_session_seen_elsewhere_as_the_node_waits_is_started_by_nobody_and_its
         .store
         .put_presence("s-harbour", "tern", &there)
         .expect("tern's word of it is kept");
+    // Judged before its hold goes, as the node's loop judges what a
+    // machine tells: a wait whose first look found the hold gone
+    // believes the judgement it began with, made before tern's word.
+    skiff.read_sessions();
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
     tokio::time::timeout(PATIENCE, failing)
@@ -1098,9 +1102,8 @@ async fn a_session_whose_word_is_taken_away_as_the_node_waits_is_started_by_nobo
     );
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again here, on skiff: the word that its carry failed is \
-                 gone from its handover, which a carry that starts all that rests there takes \
-                 as it gathers, so it may be started where that carry goes, and nothing is \
-                 started here.";
+                 gone from its handover, which a carry takes once it holds its done file, so \
+                 it may be started where that carry goes, and nothing is started here.";
     assert!(told.contains(words), "{words}: {told}");
 }
 
@@ -1174,4 +1177,273 @@ async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothin
     let words = "HARBOR doesn't run again here, on skiff: this node's record of its carries \
                  couldn't be read, so whether one of it is on its way can't be told: ";
     assert!(told.contains(words), "{words}: {told}");
+}
+
+/// Holds HARBOR's quest's done file of `session` on skiff as a carry
+/// that gathered it does, until what it answers is dropped; none
+/// where another holds it.
+fn holds_done(skiff: &Shared<Memory>, session: &str) -> Option<fs::File> {
+    let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
+    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    through::held(&handover, session, through::HELD_ASKED).expect("its hold is asked")
+}
+
+// Two carries gathered one done file and nothing kept one from the
+// other: a carry the person typed held it from its gather to its
+// start, and the node, its own carry of that session failing
+// meanwhile, started the session here before the other started it
+// where it went (council 000005 of 8 December 2026).
+#[tokio::test]
+async fn a_session_whose_done_file_another_carry_holds_has_no_word_left_and_is_started_by_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let _other = holds_done(&skiff, "s-harbour").expect("another carry holds it");
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(
+        word_left(&skiff, "s-harbour"),
+        None,
+        "and no word says nothing of it started, which would keep that carry from starting it"
+    );
+    let told = told_orderer(&skiff);
+    let words = "HARBOR doesn't run again here, on skiff: another carry holds its done file, \
+                 so it may start it where it goes, and nothing is started here.";
+    assert!(told.contains(words), "{words}: {told}");
+}
+
+// The same carry, taking hold in the minute the node waits for the
+// session's join to let its window go: the node's look and its start
+// are one act, under the hold a carry starts under.
+#[tokio::test]
+async fn a_session_whose_done_file_a_carry_takes_hold_of_as_the_node_waits_is_started_by_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let join = joined(dir.path(), "5e551011");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
+    tokio::pin!(failing);
+    word_seen(&skiff, &mut failing).await;
+    let _other = holds_done(&skiff, "s-harbour").expect("a carry takes hold of it");
+    fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
+    drop(join);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once no hold names the session");
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(
+        word_left(&skiff, "s-harbour"),
+        None,
+        "and its word is taken back, so that carry starts it where it goes"
+    );
+    let told = told_orderer(&skiff);
+    let words = "HARBOR doesn't run again here, on skiff: another carry holds its done file \
+                 by now, so it may start it where it goes, and nothing is started here.";
+    assert!(told.contains(words), "{words}: {told}");
+}
+
+// A session brought back left its done file as one nothing had started
+// from, so a later carry of all that rests started it where it went
+// while it ran here (council 000005 of 8 December 2026).
+#[tokio::test]
+async fn a_session_brought_back_has_its_done_file_kept_from_a_carry_as_its_log_opens() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    assert_eq!(
+        through::unstarted_in(&handover),
+        Vec::<String>::new(),
+        "and its done file is one no later carry starts from"
+    );
+    assert!(
+        holds_done(&skiff, "s-harbour").is_some(),
+        "which the node holds no longer, its start answered"
+    );
+}
+
+// The node's looks and its start are one act only while it holds the
+// done file across them: nothing showed it kept the hold until its
+// start was answered (council 000006 of 9 December 2026).
+#[tokio::test]
+async fn the_node_holds_a_done_file_until_the_start_it_asks_is_answered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let mut failing = Box::pin(failing);
+    let given = holder_given(dir.path(), &mut failing).await;
+    assert!(
+        holds_done(&skiff, "s-harbour").is_none(),
+        "its start asked and not yet answered, the node holds the done file"
+    );
+    let (holder, program) = holds_for_real(&dir.path().join("held"), given_after(&given, "--id"));
+    let _let_go = LetGo(vec![holder, program]);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once its start is held");
+    assert!(
+        holds_done(&skiff, "s-harbour").is_some(),
+        "and lets it go once that start is answered"
+    );
+}
+
+// A session its own holder took back ran here from a done file that
+// read as one nothing had started from, which a carry of all that
+// rests started where it went (council 000006 of 9 December 2026).
+#[tokio::test]
+async fn a_session_its_own_holder_takes_back_has_its_done_file_kept_from_a_later_carry() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    let _join = joined(dir.path(), "5e551011");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    tokio::pin!(failing);
+    word_seen(&skiff, &mut failing).await;
+    present(&skiff, "s-harbour", "HARBOR");
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once the session runs here again");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    assert!(
+        handover.join("s-harbour.done.json").exists(),
+        "its done file stands"
+    );
+    assert_eq!(
+        through::unstarted_in(&handover),
+        Vec::<String>::new(),
+        "and is one no later carry starts from as the session opens here"
+    );
+}
+
+// The mark was laid with no hold and no look at which done file it
+// stamped: a session taken back and told a carry again before the
+// node saw it run had the done file it wrote afresh marked, which
+// that carry then read as started from (council 000007 of 9 December
+// 2026).
+#[tokio::test]
+async fn a_done_file_written_afresh_as_its_session_is_taken_back_stays_a_carrys() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    let _join = joined(dir.path(), "5e551011");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    tokio::pin!(failing);
+    word_seen(&skiff, &mut failing).await;
+    left_again(&skiff);
+    present(&skiff, "s-harbour", "HARBOR");
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once the session runs here again");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    assert_eq!(
+        through::unstarted_in(&handover),
+        ["s-harbour"],
+        "the word answers the file before it, so this one is left a carry's"
+    );
+    assert!(
+        holds_done(&skiff, "s-harbour").is_some(),
+        "and the hold the node looked under is let go"
+    );
+}
+
+// The node listed a handover and then asked for each done file's
+// hold, for seconds: one a carry started from and let go meanwhile
+// was given the word that nothing had started, by the look made
+// before the hold (council 000007 of 9 December 2026).
+#[tokio::test]
+async fn a_done_file_started_from_before_the_node_holds_it_has_no_word_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "WCJQSG");
+    let failure = json!({"failed": format!("s-harbour:{began}"), "step": "push",
+                         "said": jiff::Timestamp::now().to_string()});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let carries = kept::read(&skiff.carries, jiff::Timestamp::MIN).expect("they read");
+    let nowhere = HashMap::new();
+    let judged = |skiff: &Shared<Memory>| {
+        skiff
+            .failed_unstarted(&handover, "s-harbour", (&carries, &nowhere))
+            .err()
+    };
+    assert_eq!(
+        judged(&skiff),
+        None,
+        "a done file nothing has started from may have its word"
+    );
+    fs::write(handover.join("s-harbour.started"), "s-harbour\n").expect("its start is marked");
+    let why = judged(&skiff).expect("none once it is started from");
+    assert!(
+        why.contains("its done file has been started from"),
+        "looked at again once held, it says why: {why}"
+    );
+}
+
+// A handover that takes no hold, or a name there that can't be one,
+// ended every bring-back: no word was left and nothing started,
+// where a carry in the same case went on (council 000006 of 9
+// December 2026).
+#[tokio::test]
+async fn a_session_whose_done_file_cant_be_held_is_brought_back_as_before_any_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        word_left(&skiff, "s-harbour").is_some(),
+        "on the word left for it"
+    );
+    // All above held before any hold was asked for, so it alone
+    // shows nothing of this change: with a file free to stand at the
+    // name again, the done file is held as any.
+    fs::remove_dir(handover.join(".s-harbour.carry-held")).expect("the folder goes");
+    assert!(
+        holds_done(&skiff, "s-harbour").is_some(),
+        "and once its name is free the done file is held as any"
+    );
+}
+
+// The fence a session ran in here is what this machine's own carry of
+// it kept: a line of a carry from another machine says what it ran in
+// there (a reader's row on the change of 8 December 2026).
+#[tokio::test]
+async fn only_a_carry_from_here_says_the_fence_a_session_ran_in_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, _began) = carried_on(dir.path(), "WCJQSG");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    told_again(&skiff, &json!({"fence": "strict", "ran": "fence"}));
+    told_again(
+        &skiff,
+        &json!({"from": "wren", "fence": "none", "ran": "none"}),
+    );
+    assert_eq!(
+        back_fence(&skiff, "s-harbour"),
+        Some(FenceKind::Fence),
+        "the fence its newest carry from here kept, whatever a newer line from wren says"
+    );
 }
