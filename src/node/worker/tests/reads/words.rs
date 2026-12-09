@@ -8,6 +8,7 @@
 
 use serde_json::json;
 
+use super::needs::fed;
 use super::{answered, client_of, refused, room};
 use crate::group::Pattern;
 use crate::node::Shared;
@@ -158,6 +159,49 @@ async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
             let read = reader.ask(&json!({"Messages": {"groups": ">", "limit": limit}}));
             assert_eq!(read, kept, "a limit of {limit} answers the one it keeps");
             assert_eq!(read["Ok"]["Messages"][0]["id"], id, "whole: {read}");
+        }
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// KP0L6A's ruling of 8 December 2026 (2a00bd36): a feeding is a message
+// its receptor's cell sends the cell fed, so the latest messages read
+// at this door told a fenced hold which source's finds reach which
+// other seat, when, and in what words. A fed cell's own watch sends it
+// what it was fed; the latest messages hand no hold one a receptor
+// said, and still the latest it asked for of the rest.
+#[tokio::test]
+async fn a_fenced_hold_on_a_room_reads_no_message_a_receptor_fed_a_cell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let asked = asked(&room);
+    fed(&room, "OTHER1");
+    let everything = Request::Messages {
+        groups: Pattern::everything(),
+        limit: 20,
+    };
+    let held = answered(&room, everything);
+    let senders = |read: &serde_json::Value| -> Vec<String> {
+        (read["Ok"]["Messages"].as_array().into_iter().flatten())
+            .filter_map(|message| message["from"].as_str().map(str::to_owned))
+            .collect()
+    };
+    assert_eq!(
+        senders(&held),
+        ["KESTRL", "slack@skiff"],
+        "the node holds the question and then the feeding: {held}"
+    );
+    let reader = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut reader = reader;
+        for limit in [20, 1] {
+            let read = reader.ask(&json!({"Messages": {"groups": ">", "limit": limit}}));
+            assert_eq!(
+                (senders(&read), &read["Ok"]["Messages"][0]["id"]),
+                (vec!["KESTRL".to_owned()], &json!(asked)),
+                "of the latest {limit}, the question and no feeding: {read}"
+            );
         }
     })
     .await
