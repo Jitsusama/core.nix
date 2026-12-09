@@ -1,11 +1,13 @@
 # shellcheck shell=bash # The check runs it with bash.
 # Runs chunks-given-back.sh, the script named first, with stand-ins for
 # btrfs, date and timeout, each answering only the calls the script may
-# make. btrfs's usage says the disk's size and the bytes in no chunk,
-# kept in files, and each balance step adds what a file of steps gives
-# that step, fails for want of room or otherwise, runs until timeout ends
-# it at 06:00, outlives that by a minute and is killed, or is killed by
-# day. date reads a clock a step
+# make. btrfs's usage says the disk's size, the bytes in no chunk and
+# what the metadata chunks take and hold, kept in files, and each balance
+# step adds what a file of steps gives that step, to the bytes in no
+# chunk for a data step and off the metadata chunks for a metadata one,
+# named m and its fullness, fails for want of room or otherwise, runs
+# until timeout ends it at 06:00, outlives that by a minute and is
+# killed, or is killed by day. date reads a clock a step
 # can move, on a day whose 06:00 a file can bring forward as a night the
 # clocks go forward does, and timeout notes each step's deadline. It
 # balances only from 01:00 to 06:00 and while short, ends a step at
@@ -13,7 +15,10 @@
 # fails or is killed by day, stops at half-full chunks, ends well when
 # left short only by full chunks or 06:00, saying which, and fails when no
 # step finished, the half-full one was killed by day or failed for anything
-# but room, or it can't read the usage.
+# but room, or it can't read the usage. With enough in no chunk it packs
+# metadata chunks holding empty more than half of what's in them and more
+# than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
+# chunks left are 70% full, ending and failing as the data steps do.
 set -euo pipefail
 
 given=$1
@@ -31,10 +36,15 @@ if [ "\$*" = "filesystem usage -b /" ]; then
   fi
   printf 'Overall:\n    Device size:\t\t%s\n    Device unallocated:\t\t%s\n' \
     "\$(cat "$work/size")" "\$(cat "$work/free")"
+  if [ ! -e "$work/no-metadata" ]; then
+    printf '\nData,single: Size:1, Used:1 (100.00%%)\n'
+    printf '\nMetadata,DUP: Size:%s, Used:%s (50.00%%)\n' \
+      "\$(cat "$work/held")" "\$(cat "$work/filled")"
+  fi
   exit 0
 fi
 if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
-  || ! [[ \$3 =~ ^-dusage=[0-9]+$ ]]; then
+  || ! [[ \$3 =~ ^-[dm]usage=[0-9]+$ ]]; then
   echo "the stand-in for btrfs was asked: \$*" >&2
   exit 99
 fi
@@ -43,7 +53,16 @@ if [ "\${LC_ALL:-}" != C ]; then
   echo "the stand-in for btrfs was asked to balance outside the C locale" >&2
   exit 99
 fi
+# A data step frees room into what's in no chunk, and a metadata step,
+# named m and its fullness, takes it off what the metadata chunks hold.
 step=\${3#-dusage=}
+room="$work/free"
+sign=1
+if [[ \$3 == -musage=* ]]; then
+  step=m\${3#-musage=}
+  room="$work/held"
+  sign=-1
+fi
 echo "\$step" >>"$work/steps"
 # A step the file doesn't name gives nothing.
 read -r gives after < <(awk -v step="\$step" '\$1 == step { print \$2, \$3 }' "$work/gives") || true
@@ -61,7 +80,7 @@ ends)
   exit 124
   ;;
 ends+*)
-  echo \$((\$(cat "$work/free") + \${gives#ends+})) >"$work/free"
+  echo \$((\$(cat "\$room") + sign * \${gives#ends+})) >"\$room"
   echo 06:00:00 >"$work/clock"
   exit 124
   ;;
@@ -70,7 +89,7 @@ killed)
   exit 137
   ;;
 killed-by-day) exit 137 ;;
-*) echo \$((\$(cat "$work/free") + \${gives:-0})) >"$work/free" ;;
+*) echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room" ;;
 esac
 EOF
 
@@ -109,11 +128,13 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout"
 # A disk of SIZE GiB with FREE GiB in no chunk, whose steps give what
 # each line of the rest says: a step's fullness, then GiB, "fails",
 # "fails-full" (for want of room), "ends", "killed" or "killed-by-day",
-# and the clock after it, if the step moves it.
+# and the clock after it, if the step moves it. Its metadata chunks take
+# 10 GiB and hold 8, which nothing packs, until metadata says otherwise.
 disk() {
-  rm -f "$work/garbled"
+  rm -f "$work/garbled" "$work/no-metadata"
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
+  metadata 10 8
   shift 2
   : >"$work/steps"
   : >"$work/gives"
@@ -128,6 +149,12 @@ disk() {
     *) echo "$step $((gives * gib)) $after" >>"$work/gives" ;;
     esac
   done
+}
+
+# The disk's metadata chunks take HELD GiB and hold FILLED GiB.
+metadata() {
+  echo $(($1 * gib)) >"$work/held"
+  echo $(($2 * gib)) >"$work/filled"
 }
 
 # Runs the script at CLOCK (03:00:00 unless given), on a night whose
@@ -330,3 +357,111 @@ if grep -qF "needs files gone" "$work/out" "$work/err"; then
   echo "a half-full step killed past 06:00 said files must go, though the night was cut short"
   exit 1
 fi
+
+# Metadata chunks are packed only with enough in no chunk, and only
+# while they hold empty more than half of what's in them and 8 GiB.
+disk 950 50
+metadata 33 22
+give
+expect "" 0 "metadata chunks holding empty half of what's in them are left alone"
+
+disk 950 50
+metadata 12 4
+give
+expect "" 0 "metadata chunks holding 8 GiB empty are left alone"
+
+disk 950 50 "m10 6" "m25 15" "m40 5"
+metadata 48 22
+give
+expect "m10 m25 " 0 "packing stops at the first step that leaves a quarter empty"
+expect_said "26 GiB empty beside 22 GiB of metadata" "a night that packs says what it found"
+expect_said "5 GiB is empty in metadata chunks now, after chunks up to 25% full" \
+  "a night that packed enough says what's left"
+expect_deadlines "10800 10800 " "each metadata step at 03:00 is given until 06:00"
+
+disk 950 50 "m10 5" "m25 5"
+metadata 13 4
+give
+expect "m10 " 0 "packing little metadata stops with 4 GiB empty"
+
+disk 950 0 "0 50" "m10 20"
+metadata 48 22
+give
+expect "0 " 0 "a night short of room in no chunk balances data and packs no metadata"
+
+disk 950 50 "m10 20"
+metadata 48 22
+CLOCK=09:00:00 give
+expect "" 0 "a start by day packs nothing"
+
+disk 950 50 "m10 1"
+metadata 48 22
+give
+expect "m10 m25 m40 m55 m70 " 0 "packing stops at chunks 70% full and ends well"
+expect_said "which is as far as they're packed" \
+  "a night whose steps packed too little says that's as far as it goes"
+
+disk 950 50 "m10 fails" "m25 fails" "m40 21"
+metadata 48 22
+give
+expect "m10 m25 m40 " 0 "a metadata step that fails is passed for the next"
+expect_said "balancing metadata chunks up to 10% full failed, so the next step is tried" \
+  "a metadata step that fails says the next is tried"
+
+disk 950 50 "m10 fails" "m25 fails" "m40 fails" "m55 fails" "m70 fails"
+metadata 48 22
+give
+expect "m10 m25 m40 m55 m70 " 1 "a night when every metadata step fails fails"
+expect_said "no balance step finished, so metadata chunks still hold 26 GiB empty" \
+  "a night when every metadata step fails says none finished"
+
+disk 950 50 "m10 1" "m25 1" "m40 1" "m55 1" "m70 killed-by-day"
+metadata 48 22
+give
+expect "m10 m25 m40 m55 m70 " 1 "a night whose last metadata step is killed by day fails"
+expect_said "up to 70% full didn't finish" "a last metadata step killed by day says so"
+if grep -qF "next step is tried" "$work/out" "$work/err"; then
+  echo "the last metadata step said a next step is tried, though it is the last"
+  exit 1
+fi
+
+disk 950 50 "m10 1" "m25 fails-full" "m40 1" "m55 1" "m70 fails-full"
+metadata 48 22
+give
+expect "m10 m25 m40 m55 m70 " 1 "a night whose last metadata step wants room fails"
+expect_said "No space left on device" "a metadata step's failure is said as btrfs gave it"
+
+disk 950 50 "m10 ends" "m25 20"
+metadata 48 22
+CLOCK=05:30:00 give
+expect "m10 " 0 "a metadata step ended at 06:00 is the last, and the night ends well"
+expect_said "balancing metadata chunks up to 10% full was ended at 06:00" \
+  "a metadata step ended at 06:00 says so"
+expect_said "26 GiB empty in metadata chunks, so the rest waits for the next night" \
+  "a night of packing ended at 06:00 says when the rest runs"
+expect_deadlines "1800 " "a metadata step at 05:30 is given half an hour"
+
+disk 950 50 "m10 ends+21" "m25 20"
+metadata 48 22
+CLOCK=05:30:00 give
+expect "m10 " 0 "a metadata step ended at 06:00 that packed enough leaves enough"
+expect_said "5 GiB is empty in metadata chunks now" \
+  "a metadata step ended at 06:00 that packed enough says so"
+
+disk 950 50 "m10 killed" "m25 20"
+metadata 48 22
+CLOCK=05:30:00 give
+expect "m10 " 0 "a metadata step killed a minute past 06:00 is the last"
+expect_said "was killed after 06:00" "a metadata step killed past 06:00 says so"
+
+disk 950 50 "m10 1 06:00:00" "m25 20"
+metadata 48 22
+CLOCK=05:00:00 give
+expect "m10 " 0 "a night of packing that reaches 06:00 between steps stops and ends well"
+
+disk 950 50 "m10 20"
+metadata 48 22
+touch "$work/no-metadata"
+give
+expect "" 65 "usage that says nothing of metadata chunks packs nothing and fails"
+expect_said "gave no metadata chunks' size" "usage with no metadata line says so"
