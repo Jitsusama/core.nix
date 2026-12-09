@@ -411,10 +411,11 @@ fn an_undo_whose_mark_a_folder_in_its_way_leaves_unwritten_says_that_one_step_wh
             && asked_with(&here, "--user thaw").len() == 1
             && asked_with(&here, "machine=mac").len() == 1
             && json(&paused)["undone"] == 7 + 60_000,
-        "and a look once the record can be written takes the whole undo again, as \
-         the record it couldn't write still says all of it is owed: it thaws and \
-         asks the Mac anew, each of which changes nothing done already, and marks \
-         the pause undone: {looked:?} {} {:?}",
+        "and a look that minds nothing of that undo, as it wasn't the one that \
+         tried it, takes the whole undo again once the record can be written, as \
+         the record still says all of it is owed: it thaws and asks the Mac anew, \
+         each of which changes nothing done already, and marks the pause undone: \
+         {looked:?} {} {:?}",
         json(&paused),
         here.asked
     );

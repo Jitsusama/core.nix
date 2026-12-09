@@ -329,6 +329,52 @@ fn a_machine_kept_before_stops_said_they_asked_is_let_go_once_it_never_ran() {
 }
 
 #[test]
+fn a_machine_a_stop_kept_twice_is_one_machine_asked_where_either_naming_was() {
+    let mac = |asked: bool| serde_json::json!({"machine": "mac", "realm": null, "asked": asked});
+    for (name, asked, held) in [
+        ("twice-first", [true, false], true),
+        ("twice-last", [false, true], true),
+        ("twice-both", [true, true], true),
+        ("twice-neither", [false, false], false),
+    ] {
+        let state = scratch(name);
+        let mut here = machine();
+        pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+        // As a pineapple that told no two namings apart kept it.
+        let path = state.join("paused/stop-all-1.json");
+        let mut paused = json(&path);
+        paused["machines"] = asked.iter().map(|asked| mac(*asked)).collect();
+        fs::write(&path, paused.to_string()).expect("rewritten");
+        resumed(&state, 2);
+        let before = pause::left(&state).pop();
+        here.asked.clear();
+        here.unreached = Some("machine=mac");
+        pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
+        let after = json(&path);
+        let kept = held.then(|| after["machines"].clone());
+        assert_eq!(
+            (
+                before.as_deref(),
+                asked_with(&here, "machine=mac").len(),
+                kept,
+                after["undone"].is_null()
+            ),
+            (
+                Some("mac not yet resumed"),
+                1,
+                held.then(|| serde_json::json!([mac(true)])),
+                held
+            ),
+            "a machine a stop kept twice is said once as not yet resumed and its \
+             resume asked once; where mycelium never ran it there, it is kept, once and \
+             as asked, if either naming says the stop asked it, whichever came first, \
+             and let go with the pause undone if neither does: {name} {after}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
 fn a_machine_kept_before_stops_said_they_asked_is_kept_while_its_resume_may_have_run() {
     let (state, mut here, said) = resumed_answering("kept-before-refused", kept_before, |mac| {
         mac.refusing = Some("machine=mac");

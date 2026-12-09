@@ -422,11 +422,9 @@ pub fn left(state: &Path) -> Vec<String> {
         if !names(&paused, "starts").is_empty() {
             left.push("agents' starts refused".to_owned());
         }
-        let machines: Vec<String> = paused["machines"]
-            .as_array()
+        let kept = paused["machines"].as_array().into_iter().flatten();
+        let machines: Vec<String> = Reached::once(kept.filter_map(Reached::from_kept))
             .into_iter()
-            .flatten()
-            .filter_map(Reached::from_kept)
             .map(|one| one.machine)
             .collect();
         if !machines.is_empty() {
