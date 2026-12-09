@@ -1220,16 +1220,23 @@ async fn a_session_whose_done_file_another_carry_holds_has_no_word_left_and_is_s
 }
 
 // The same carry, taking hold in the minute the node waits for the
-// session's join to let its window go: the node's look and its start
-// are one act, under the hold a carry starts under.
+// session's join to let its window go, which it can only where the
+// node couldn't ask for the hold as it left its word and so waits
+// without it: the node asks again once its wait is over, and its
+// look and its start are one act, under the hold a carry starts
+// under.
 #[tokio::test]
 async fn a_session_whose_done_file_a_carry_takes_hold_of_as_the_node_waits_is_started_by_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     let join = joined(dir.path(), "5e551011");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
     tokio::pin!(failing);
     word_seen(&skiff, &mut failing).await;
+    fs::remove_dir(handover.join(".s-harbour.carry-held")).expect("the folder goes");
     let _other = holds_done(&skiff, "s-harbour").expect("a carry takes hold of it");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -1300,6 +1307,50 @@ async fn the_node_holds_a_done_file_until_the_start_it_asks_is_answered() {
     assert!(
         holds_done(&skiff, "s-harbour").is_some(),
         "and lets it go once that start is answered"
+    );
+}
+
+// The node let its hold go once its word stood and took it again at
+// the end of its wait, a minute on: a carry the person typed in that
+// minute took hold of the done file, took the word the harness's
+// join may already have given the window back on, and started the
+// session where it went too. One only at rest, which the node gives
+// its word again and starts nothing of, is let go as before (council
+// 000007 and a keeper's ruling of 9 December 2026).
+#[tokio::test]
+async fn a_done_file_the_node_left_its_word_for_is_held_from_every_carry_as_it_waits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    let ago = |hours: i64| began - jiff::SignedDuration::from_hours(hours);
+    rests(
+        &skiff,
+        "s-earlier",
+        Some((ago(3), Some("push"))),
+        (Some(ago(2)), false),
+    );
+    let _join = joined(dir.path(), "5e551011");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    tokio::pin!(failing);
+    word_seen(&skiff, &mut failing).await;
+    assert!(
+        holds_done(&skiff, "s-harbour").is_none(),
+        "its word left and its wait begun, the node holds the done file yet"
+    );
+    assert!(
+        word_left(&skiff, "s-earlier").is_some(),
+        "one at rest from an earlier carry has its word again"
+    );
+    assert!(
+        holds_done(&skiff, "s-earlier").is_some(),
+        "and is held no longer, since the node starts nothing of it"
+    );
+    present(&skiff, "s-harbour", "HARBOR");
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once the session runs here again");
+    assert!(
+        holds_done(&skiff, "s-harbour").is_some(),
+        "and the node lets it go once the session runs here again"
     );
 }
 

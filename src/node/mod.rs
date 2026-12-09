@@ -5030,10 +5030,11 @@ const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is s
 /// ([`through::HELD_ASKED`]), since a hold just let go lingers in a
 /// child its holder was starting, longest on the busy machine a
 /// carry is ordered off, and nothing else brings the session back.
-/// It is spent for each session, twice: once before its word and
-/// once before its start, each on the blocking task its carry ran
-/// on, so a failed carry of several sessions another carry holds
-/// waits this long for each before the last is answered.
+/// It is spent for each session before its word, and once more
+/// before its start only where it couldn't be asked for then, each
+/// on the blocking task its carry ran on, so a failed carry of
+/// several sessions another carry holds waits this long for each
+/// before the last is answered.
 #[cfg(not(test))]
 const HELD_HERE_WITHIN: Duration = Duration::from_secs(5);
 
@@ -16885,8 +16886,9 @@ impl<S: Store> Shared<S> {
     /// rest from an earlier such carry among them, that its carry
     /// failed ([`Self::say_failed`]), which the harness needs before
     /// it opens such a session's log again; and brings each told
-    /// session it said so of back ([`Self::back_here`]), then asks it
-    /// to go on, as a question, so its turn starts. One it couldn't
+    /// session it said so of back ([`Self::back_here`]), holding its
+    /// done file from that word on, then asks it to go on, as a
+    /// question, so its turn starts. One it couldn't
     /// say so of is started by nobody, since its log would be refused
     /// or it may run elsewhere. Until 8 December 2026 it stayed
     /// closed, its carry's end said to nobody that reads. One that
@@ -16945,14 +16947,18 @@ impl<S: Store> Shared<S> {
             }
         }
         // Before any start is asked, so the log it opens isn't refused.
-        let said = self.say_failed(&handover);
+        // The hold each word was written under is kept for a session
+        // brought back, and let go here for one only at rest.
+        let mut said = self.say_failed(&handover);
+        said.retain(|(id, _)| back.iter().any(|one| easing::id(one) == id));
         for session in back {
             let address = session.address.clone();
             let shown = address.escape_debug();
             let id = easing::id(session);
-            let came = match said.iter().find(|(one, _)| one == id) {
-                Some((_, Ok(()))) => self.back_here(id, &handover).await,
-                Some((_, Err(why))) => Err(why.clone()),
+            let word = said.iter().position(|(one, _)| one == id);
+            let came = match word.map(|at| said.swap_remove(at).1) {
+                Some(Ok(held)) => self.back_here(id, &handover, held).await,
+                Some(Err(why)) => Err(why),
                 None => Err(STARTED_FROM.to_owned()),
             };
             match came {
@@ -16993,7 +16999,11 @@ impl<S: Store> Shared<S> {
     /// carry failed with nothing started where it went
     /// ([`through::mark_failed`]), where this node's own record says
     /// so ([`Self::failed_unstarted`]), and answers each such session
-    /// with whether it said so, or why not. The log says each.
+    /// with the hold on its done file it said so under, none where
+    /// that couldn't be asked for, or why it didn't say so. The log
+    /// says each. The hold is its caller's to keep or let go: kept
+    /// until a session brought back is started, no carry takes the
+    /// done file, or the word, between the word and that start.
     ///
     /// A done file alone says less than the record. One whose own
     /// carry is still on its way is about to be started from where it
@@ -17002,7 +17012,7 @@ impl<S: Store> Shared<S> {
     /// runs on another machine. Until this was held to the record,
     /// every done file not yet started from was given the word
     /// (council 000004 of 8 December 2026).
-    fn say_failed(&self, handover: &Path) -> Vec<(String, Result<(), String>)> {
+    fn say_failed(&self, handover: &Path) -> Vec<(String, Result<Option<fs::File>, String>)> {
         // Unread, the record says nothing, never that it keeps none.
         let carries = kept::read(&self.carries, jiff::Timestamp::MIN).map_err(|error| {
             format!(
@@ -17018,10 +17028,12 @@ impl<S: Store> Shared<S> {
                 .as_ref()
                 .map_err(Clone::clone)
                 .and_then(|carries| self.failed_unstarted(handover, &id, (carries, &elsewhere)))
-                // The word is written under the hold, kept until it
-                // stands whole: a carry that takes hold after finds
-                // the word and takes it as its own.
-                .and_then(|(carry, step, _held)| {
+                // The word is written under the hold, which goes on
+                // with it: let go once the word stood, it was a
+                // carry's to take, and the word with it, through the
+                // minute this node waits before its start (council
+                // 000007 and a keeper's ruling of 9 December 2026).
+                .and_then(|(carry, step, held)| {
                     let to = carry.said("to");
                     through::mark_failed(handover, &id, (&carry.id, to, step)).map(|()| {
                         said!(
@@ -17029,6 +17041,7 @@ impl<S: Store> Shared<S> {
                              {step} step with nothing started there",
                             handover.display()
                         );
+                        held
                     })
                 });
             if let Err(why) = &came {
@@ -17055,7 +17068,8 @@ impl<S: Store> Shared<S> {
     /// ([`through::left`]), the node sees it on no other machine
     /// (`elsewhere`, where each session runs) and no carry holds the
     /// done file. With them comes the hold on that done file, for the
-    /// word to be written under, or none where it couldn't be asked
+    /// word to be written under and its session brought back under
+    /// ([`Self::back_here`]), or none where it couldn't be asked
     /// for: a handover that takes no hold stops no carry, and ends no
     /// bring-back either, which goes on as before any was held. Once
     /// it holds, it looks again that nothing has started from the
@@ -17251,14 +17265,18 @@ impl<S: Store> Shared<S> {
     /// carry may ([`Self::back_start`]), judged, counted and placed as
     /// that start is from any asker. Named by a hold yet, nothing is
     /// started and nothing tried again, since a second pi on it would
-    /// write over the first: why says that hold. The wait over, it
-    /// takes the hold a carry gathers and starts under
-    /// ([`through::held`]) and keeps it until its start is answered,
-    /// so its looks at the handover and that start are one act. Held
-    /// by a carry by then, the session is that carry's to start where
-    /// it goes: nothing is started here and the word is taken back.
-    /// Where the hold can't be asked for, it goes on without, as a
-    /// carry does, and the log says so. Under the hold it looks once
+    /// write over the first: why says that hold. Through that wait
+    /// and until its start is answered it keeps `under`, the hold a
+    /// carry gathers and starts under ([`through::held`]), which its
+    /// word was written under ([`Self::say_failed`]), so a carry made
+    /// meanwhile takes neither the done file nor the word, and the
+    /// word, its looks at the handover and that start are one act.
+    /// Given none, since it couldn't be asked for then, it waits
+    /// without, as a carry goes on without, and asks again once the
+    /// wait is over, the log saying where it still can't: held by a
+    /// carry by then, the session is that carry's to start where it
+    /// goes, nothing is started here and the word is taken back.
+    /// Under the hold, or without, it looks once
     /// more for what a carry made meanwhile may have done, a
     /// person's own among them: seen on another machine as the
     /// sessions were last judged, or its done file started from or
@@ -17277,9 +17295,20 @@ impl<S: Store> Shared<S> {
     /// again. One its own holder took back is marked under the hold
     /// and only where the word still answers the done file that
     /// stands ([`through::failed_answers`]). Like
-    /// [`Self::failed_unstarted`] it waits for its hold where it
-    /// runs, on the blocking task its carry ran on.
-    async fn back_here(&self, id: &str, handover: &Path) -> Result<Option<Started>, String> {
+    /// [`Self::failed_unstarted`] it waits for a hold it asks for
+    /// where it runs, on the blocking task its carry ran on.
+    async fn back_here(
+        &self,
+        id: &str,
+        handover: &Path,
+        under: Option<fs::File>,
+    ) -> Result<Option<Started>, String> {
+        let again = |within| {
+            under.map_or_else(
+                || through::held(handover, id, within),
+                |held| Ok(Some(held)),
+            )
+        };
         match self.waits_here(id, |runs, held| runs || !held).await? {
             (true, _) => {
                 // Marked under the hold, and only where the word still
@@ -17287,7 +17316,7 @@ impl<S: Store> Shared<S> {
                 // wrote afresh for a carry it was told since is that
                 // carry's, and one a carry holds went with its word
                 // (council 000007 of 9 December 2026).
-                let held = through::held(handover, id, through::HELD_ASKED);
+                let held = again(through::HELD_ASKED);
                 if let Err(error) = &held {
                     Self::unheld_said(handover, id, error);
                 }
@@ -17306,8 +17335,9 @@ impl<S: Store> Shared<S> {
             (false, None) => {}
         }
         // What it looks at and the start it asks are one act, under
-        // the hold a carry gathers and starts under.
-        let held = match through::held(handover, id, HELD_HERE_WITHIN) {
+        // the hold a carry gathers and starts under: the one its word
+        // was written under, or one asked for now where that wasn't.
+        let held = match again(HELD_HERE_WITHIN) {
             Ok(None) => {
                 Self::unsay_failed(handover, id);
                 return Err(format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}"));

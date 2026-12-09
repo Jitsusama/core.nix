@@ -7807,15 +7807,20 @@ And where the word itself is gone by then, a carry took it once it
 held the done file, and starts that file where it goes or fails
 saying so, so nothing is started either. The node writes its word
 holding the done file as a carry does, looking once it holds that
-nothing has started from it, and holds it again from the end of its
-wait until its start is answered, so its looks at the done file and
-the word are one act with that start; what it sees of other
-machines is as its sessions were last judged. Where another carry
-holds the done file by then, nothing is started and the word is
-taken back. The node asks for the hold for five seconds, each time
-and for each session, where a carry asks for half of one, and where
-it can't be asked for at all the log says so and the node goes on
-without it, as a carry does. Once its start is answered the node
+nothing has started from it, and for a session it brings back it
+keeps that hold through its wait and until its start is answered,
+so no carry takes the done file or its word between the two, and
+the word, its looks at the done file and that start are one act;
+what it sees of other machines is as its sessions were last judged.
+A carry made meanwhile leaves that session to the node, and fails at
+its push where it was told that session. One at rest that the node
+only leaves its word for is let go once the word stands. The node
+asks for the hold for five seconds for each session, where a carry
+asks for half of one, and where it can't be asked for at all the
+log says so and the node goes on without it, as a carry does, then
+asks once more as its wait ends: where another carry holds the done
+file by then, nothing is started and the word is taken back. Once
+its start is answered the node
 writes `<session>.carry-back` beside the done file, the session's
 id and this machine on a line each; where the session runs here
 again by its own holder, it writes it holding the done file, and
