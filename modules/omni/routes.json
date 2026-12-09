@@ -55,6 +55,22 @@
           ]
         },
         {
+          "name": "open-work",
+          "about": "what the last record found open with no live owner",
+          "actions": [
+            {
+              "name": "show",
+              "runs": ["open-work", "show"],
+              "about": "how much was open with no live owner, and where"
+            },
+            {
+              "name": "list",
+              "runs": ["open-work", "list"],
+              "about": "the same, then each quest and what it left open"
+            }
+          ]
+        },
+        {
           "name": "session",
           "plural": "sessions",
           "was": ["cell", "cells"],

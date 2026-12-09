@@ -128,7 +128,11 @@
 # that day for root's files in an idle build going by the machine's
 # guard and emptying ending at a mount: only root makes a folder an
 # account can't empty or binds one filesystem into itself, and only a
-# booted machine has both guards, the socket between them and a mount.
+# booted machine has both guards, the socket between them and a mount,
+# then by 41 that day for emptying going on into a writable subvolume and
+# ending at a read-only snapshot: that an account with no privilege may
+# remove a subvolume it has emptied, which only a booted kernel's Btrfs
+# answers, and the guard's own cases skip where their folder isn't on it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -145,7 +149,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46687;
+    vm-test-lines = 46728;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

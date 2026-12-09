@@ -337,6 +337,7 @@
   ];
   "launcher/PastNotices.qml" = [
     "Fuzzy.js"
+    "launcher/ActsSaid.js"
     "launcher/Awaited.js"
     "launcher/Notice.js"
   ];

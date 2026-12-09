@@ -22,6 +22,7 @@ import qs
 import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
+import "ActsSaid.js" as ActsSaid
 import "Awaited.js" as Awaited
 import "Notice.js" as Notice
 
@@ -586,14 +587,28 @@ Provider {
         told: null })
     readonly property int answersKept: 8
 
+    // Whether the daemon said it can't search, said once in the journal with
+    // its error, and asked again only a minute on, as ReadyRows' `searchless`
+    // is: a daemon an old shell asked while a switch put a new one in its
+    // place can search once it's back. Unsaid, a daemon refusing every
+    // search left no line at all, its refusal ending a key's wait inside
+    // the hold with nothing called late, and it was asked again at every
+    // listing (a council, 2026-12-08).
+    property bool searchless: false
+    property double searchlessAt: 0
+    readonly property int searchlessFor: 60000
+
     // Asks the daemon what `asked` finds, unless it's being asked already,
-    // and says whether an answer is coming. Named apart from Provider's
+    // and says whether an answer is coming: none is from a daemon that
+    // can't search, till it's asked again. Named apart from Provider's
     // `ask` and `answered`, which are a URL's.
     function searchAsked(asked) {
         if (asked in answers.asking)
             return true;
         const link = mixed.link;
         if (!link || link.wire === null)
+            return false;
+        if (searchless && Date.now() - searchlessAt <= searchlessFor)
             return false;
         answers.asking[asked] = mixed.placings;
         answers.told = null;
@@ -613,15 +628,26 @@ Provider {
     // (Launcher.qml's leftUnanswered): unsaid, the mark stood till the
     // daemon next answered anything, which was then called late. Which
     // ending says what, and that one wait is ended once, is Awaited.js's
-    // endSays, where cases hold it.
+    // endSays, where cases hold it. One the daemon refused, an answer that
+    // came without what it found, is said in the journal the first time
+    // (`searchless`); one that never came, the daemon gone, is the link's
+    // to say.
     function searchAnswered(asked, answer) {
         const at = answers.asking[asked];
         delete answers.asking[asked];
         const came = Array.isArray(answer?.keys);
-        if (came)
+        if (came) {
+            searchless = false;
             answers.kept = answers.kept.filter(one => one.words !== asked)
                 .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
                     found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
+        } else if (answer !== null) {
+            if (!searchless)
+                console.warn("launcher: the notices daemon can't search, asked again a minute "
+                    + `on: ${ActsSaid.errorShown(answer.error ?? null, Options.reports)}`);
+            searchless = true;
+            searchlessAt = Date.now();
+        }
         const ends = Awaited.endSays({ wanted: answers.wanted, asked,
             out: Object.keys(answers.asking).length, told: answers.told }, came);
         answers.told = ends.told;

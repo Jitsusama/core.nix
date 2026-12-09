@@ -20,10 +20,11 @@ let
       ++ lib.concatMap runsIn (builtins.attrValues (removeAttrs value [ "runs" ]))
     else
       [ ];
-  # Those of them that run mycelium, each once.
-  myceliumRuns = lib.unique (
-    lib.filter (words: lib.head words == "mycelium") (runsIn (lib.importJSON ./routes.json))
-  );
+  routes = runsIn (lib.importJSON ./routes.json);
+  # Those of them that run mycelium, each once, and those that run
+  # open-work.
+  myceliumRuns = lib.unique (lib.filter (words: lib.head words == "mycelium") routes);
+  openWorkRuns = lib.unique (lib.filter (words: lib.head words == "open-work") routes);
   # The words of a route that name its command: those before its first flag.
   commandOf =
     words:
@@ -57,6 +58,24 @@ in
         touch $out
       '';
 
+  # open-work is built from this tree, and nothing joined the table's
+  # words to its own: commands-agree runs its commands by a list of its
+  # own, which a rename inside open-work would move and the table's not.
+  # So the open-work built here is asked for the help of each command
+  # the table runs. It refuses a word it doesn't hold, so a route fails
+  # here until it moves with the command, and a table that runs none of
+  # open-work's fails too, as this check would then hold nothing.
+  omni-runs-only-what-open-work-takes =
+    pkgs.runCommandLocal "omni-runs-only-what-open-work-takes"
+      {
+        nativeBuildInputs = [ (pkgs.callPackage ../open-quests/open-work/package.nix { }) ];
+      }
+      ''
+        ${lib.concatMapStrings (words: "${lib.escapeShellArgs words} --help\n") openWorkRuns}
+        test ${toString (lib.length openWorkRuns)} -gt 0
+        touch $out
+      '';
+
   # The asking script, shared with mycelium's check of core's callers,
   # passes a table the program takes; fails a refused command saying
   # whose and where to change it, and a command it reads as another
@@ -79,6 +98,8 @@ in
   # by mycelium's hyphae and started by its sprout, watching the flumen runs
   # mycelium's watch, holding a machine's link off runs mycelium's
   # hold-off, going to a session runs the portal with no word added,
+  # open work is shown and listed by open-work's own two words, a
+  # program the path lacks is said not to be on this machine,
   # help after an action alone is omni's, a flag before
   # the action that would seem to hold is refused, each action answers
   # help under its part saying what it runs, the root, each part and each
