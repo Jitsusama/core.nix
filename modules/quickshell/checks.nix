@@ -31,6 +31,7 @@ let
     ./checks/margin.nix
     ./checks/networks.nix
     ./checks/notices.nix
+    ./checks/open-work.nix
     ./checks/passwords.nix
     ./checks/people.nix
     ./checks/power.nix

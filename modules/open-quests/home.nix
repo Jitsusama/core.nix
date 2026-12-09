@@ -35,6 +35,9 @@
 # `open-work`, on that account's path, says the same kept record in a
 # terminal, set to its width: how much is open and where it sits, or
 # all of it (open-work/src/main.rs); omni runs it as `omni mycelium open-work`.
+# Where the page is laid and the account has the launcher, the launcher
+# has a row, Open Work, whose Return opens the page (OpenWork.qml): the
+# record reached by a press, with nothing typed in a terminal.
 {
   config,
   lib,
@@ -175,6 +178,10 @@ let
   };
 in
 {
+  # The launcher's providers, declared for an account without the shell
+  # too, where what's set below is left unread.
+  imports = [ ../quickshell/providers.nix ];
+
   options.jitsusama.open-quests.into = lib.mkOption {
     type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
     default = null;
@@ -206,5 +213,15 @@ in
     # Where the record is kept for the page, the command that reads the
     # kept record is on the path.
     home.packages = lib.mkIf paged [ (pkgs.callPackage ./open-work/package.nix { }) ];
+    # And the launcher has a row that opens the page, at the address the
+    # sites say they serve it from. After the receptors' rows, since it
+    # is one more row typing finds and nothing else.
+    jitsusama.quickshell.launcher.providers = lib.mkIf paged {
+      open-work = {
+        order = 48;
+        source = ./OpenWork.qml;
+        page = "${sites.address}open-work/";
+      };
+    };
   };
 }

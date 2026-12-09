@@ -202,6 +202,26 @@ onLinux {
         served.systemd.user.services ? open-work-page && carries served && !carries named && !carries unkept
       );
 
+  # The launcher's row that opens the page is declared exactly where the
+  # page is laid, told the address the sites say they serve it at, and
+  # nowhere else: an account that names no folder or serves no sites lays
+  # no page, and a row there would lead nowhere.
+  open-work-has-a-row-where-its-page-is =
+    let
+      rows = home: home.jitsusama.quickshell.launcher.providers;
+      row = (rows served).open-work;
+    in
+    holds "open-work-has-a-row-where-its-page-is"
+      "An account that lays the record of open work as a page doesn't give the launcher a row that opens it at the address its sites serve, or one that lays no page gives the launcher that row all the same"
+      (
+        served.systemd.user.services ? open-work-page
+        && row.source == ./OpenWork.qml
+        && row.page == "${served.jitsusama.local-sites.address}open-work/"
+        && lib.hasPrefix "http://" row.page
+        && !(rows named ? open-work)
+        && !(rows unkept ? open-work)
+      );
+
   # clippy finds nothing in open-work, its tests included.
   open-work-passes-clippy = passesClippy "open-work-passes-clippy" (
     pkgs.callPackage ./open-work/package.nix { }
