@@ -747,3 +747,42 @@ async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
         said[0].1
     );
 }
+
+// Council 000082 (F12 and F14): where the book names the
+// orchestrator alone, the notice said the book names "that
+// address", and the one address it had named by then was the
+// seat's own, so it read as the node's record vouching for a name
+// the session took. The notice names the orchestrator, on a whole
+// reading as on a short one, and says what the book's word rests
+// on: an address the session that asked for the start went by or
+// named, which is a session's word too.
+#[tokio::test(start_paused = true)]
+async fn a_notice_names_the_orchestrator_the_book_names_and_what_the_book_rests_on() {
+    for cut in [false, true] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::room(room.path(), None);
+        let holdings = Holdings::default();
+        started_alone(&shared, "LEAD01");
+        if cut {
+            short(&shared, &holdings);
+        } else {
+            hangs_up(&shared, &holdings, Some("LEAD01"));
+        }
+        later(5).await;
+        holdings.let_go_ended(&shared);
+        let said = told(&shared);
+        assert_eq!(said.len(), 1, "the one cell, once: {said:?}");
+        let text = &said[0].1;
+        assert!(
+            !text.contains("that address") && text.contains("record, names LEAD01 "),
+            "the book's cell is named, cut short or not ({cut}): {text}"
+        );
+        assert!(
+            text.contains(
+                "as its starter or owner, by the address the session that asked for its \
+                 start went by or named."
+            ),
+            "and what the book rests on is said ({cut}): {text}"
+        );
+    }
+}

@@ -279,8 +279,9 @@ reader.
 - `sources.rs`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
   no line reaching stderr but through the log's writer, the link, the
-  exchange and its clones printing only through `said!`, and no test
-  under `src` reading the source, or `PROTOCOL.md`.
+  exchange and its clones printing only through `said!`, no test
+  under `src` reading the source, or `PROTOCOL.md`, and a hang-up
+  notice repeating what `holds` says of a hold its node did not answer.
   A test that reads the source alone lives here, since the checks a
   merge waits for run this file and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias

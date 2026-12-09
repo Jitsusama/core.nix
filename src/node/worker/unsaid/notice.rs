@@ -390,4 +390,44 @@ mod tests {
             assert!(said.contains(part), "it says {part:?}: {said}");
         }
     }
+
+    // Council 000082 (F1, F7, F11 and F17): the record `mycelium
+    // holds` prints first is a room's reader's own hold only where
+    // its node answered it. Where it did not, the command says so,
+    // still ends well and prints first a hold its account holds,
+    // which the reader then took for its own. The notice names the
+    // words the command says then: such a reader can't tell.
+    #[test]
+    fn a_reader_whose_node_answered_no_hold_is_told_it_cant_tell_its_own() {
+        let said = of_itself("5e551011");
+
+        assert!(
+            said.contains(
+                "where that command says `the hold this runs in wasn't read of its node`, \
+                 the record it prints first is another hold's, and that reader can't tell \
+                 its own."
+            ),
+            "it says what the command says then: {said}"
+        );
+    }
+
+    // Council 000082 (F4 and F18): a reader in no hold, off a room,
+    // finds no `MYCELIUM_HELD` either, and nothing said what tells
+    // a session it is on a room, so it could take the room's
+    // reading for itself: `mycelium holds` lists every hold there,
+    // the seat's among them, which it then read as its own. A
+    // room's session is named a worker socket, which the notice
+    // says, and a reader left neither is any other reader.
+    #[test]
+    fn a_reader_left_no_hold_and_no_worker_socket_is_any_other_reader() {
+        let said = of_itself("5e551011");
+
+        for part in [
+            "One left none there and named a worker socket in `MYCELIUM_WORKER_SOCKET`, as \
+             a room's session is,",
+            "One left neither runs in no hold it was told of and is any other reader.",
+        ] {
+            assert!(said.contains(part), "it says {part:?}: {said}");
+        }
+    }
 }

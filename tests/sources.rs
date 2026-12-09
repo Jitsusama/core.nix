@@ -405,3 +405,20 @@ fn a_node_asks_of_its_file_of_keys_before_all_else_it_does() {
         "the first thing a node does as it runs: {body}"
     );
 }
+
+// Council 000082 (F1, F7, F11 and F17): a hang-up notice sends a
+// room's reader to the record `mycelium holds` prints first, which is
+// its own hold only where its node answered. Where it did not, the
+// command says so and the notice repeats those words, so a reader
+// knows them when it meets them: the two are held to one spelling.
+#[test]
+fn a_notice_repeats_what_the_command_says_of_a_hold_its_node_did_not_answer() {
+    let words = "the hold this runs in wasn't read of its node";
+    for file in ["main.rs", "node/worker/unsaid/notice.rs"] {
+        let text = std::fs::read_to_string(src().join(file)).expect("a source");
+        assert!(
+            before_its_tests(&text).contains(words),
+            "{file} says {words:?}"
+        );
+    }
+}
