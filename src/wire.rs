@@ -2182,15 +2182,18 @@ impl Rest {
     /// `parked`, it holds one that ended and stands still; `unheard`,
     /// the machine's own word of itself isn't fresh; `holds`, its
     /// node holds a program running or hasn't said; `runs`, its
-    /// harness has a heavy run running or waiting, or it says none
-    /// of its harness's runs; `leaving`, it declares a leaving it
-    /// means; `tells`, it tells the node of a session on a machine
-    /// the node links none of; `unnamed`, no room beside it names
-    /// it; `ground`, it is one of the few rooms kept linked so that
-    /// work has somewhere to land.
-    pub const WEIGHS: [&'static str; 10] = [
-        "lasting", "sessions", "parked", "unheard", "holds", "runs", "leaving", "tells", "unnamed",
-        "ground",
+    /// harness has a heavy run running or waiting; `untold`, it says
+    /// none of its harness's runs; `leaving`, it declares a leaving
+    /// it means; `tells`, it tells the node of a session on a
+    /// machine the node links none of; `starting`, a start the node
+    /// placed is on its way there; `handed`, a run the node handed
+    /// on runs there; `carries`, a carry the node asked has it in
+    /// hand; `unnamed`, no room beside it names it; `ground`, it is
+    /// one of the few rooms kept linked so that work has somewhere
+    /// to land.
+    pub const WEIGHS: [&'static str; 14] = [
+        "lasting", "sessions", "parked", "unheard", "holds", "runs", "untold", "leaving", "tells",
+        "starting", "handed", "carries", "unnamed", "ground",
     ];
 }
 

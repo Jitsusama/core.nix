@@ -17,17 +17,20 @@
 //! session no presence does, and its harness no heavy run in hand,
 //! running or waiting, which the pool places on the very rooms no
 //! session lives on, where a room that says none of its runs is
-//! kept as one that has some; it declares no leaving it means
+//! kept by a name of its own; it declares no leaving it means
 //! ([`crate::handover::leaving`]), which its handover and its maker
 //! read over the link; it tells the node of no session on a room
 //! beside it that the node links no machine of, whose rows hang on
-//! its link ([`crate::link::shown::Shown`]); and a room beside it
-//! names it as one its own link stands with ([`Machine::stands`]),
-//! so the node still hears that the room is there by another road
-//! than the link it lets rest. Of the rooms that pass all of that,
-//! the few with the most room are kept linked as ground
-//! ([`GROUND`]), so that work placed from here always has a room
-//! whose word is fresh.
+//! its link ([`crate::link::shown::Shown`]); no start this node
+//! placed is on its way there, no run it handed on runs there, and
+//! no carry it asked has the room in hand ([`carried`]); and a room
+//! beside it names it as one its own link stands with
+//! ([`Machine::stands`]), so the node still hears that the room is
+//! there by another road than the link it lets rest. Of the rooms
+//! nothing on them keeps, named or not, the few with the most room
+//! are kept linked as ground ([`GROUND`]) before any name is read,
+//! so that work placed from here always has a room whose word is
+//! fresh.
 //!
 //! A word another room passes on decides nothing here but whether a
 //! link would rest: no session, readiness or fact of the room named
@@ -43,16 +46,31 @@
 //! other are both kept. One that declares its leaving names still,
 //! until it goes: what it named is judged again on each ask.
 //!
+//! A quest shared with a room keeps no link while nothing of it
+//! moves: its mark says the room may hold the quest's record, and
+//! with no session or program there nothing reads that copy (G2E0EI,
+//! 9 December 2026). What strands is a carry in flight, which is
+//! weighed.
+//!
+//! A row is said as soon as its link holds its machine's claim,
+//! which may be before that machine's sessions are heard
+//! ([`super::business`]): a room linked for the first time may read
+//! as one to rest for the moment before it says who lives there, so
+//! whatever acts on a verdict asks again first.
+//!
 //! Not weighed yet, and named as such by [`Rest::WEIGHS`] leaving
-//! them out and by the line a person reads: a start on its way there,
-//! a run this node handed on, a quest shared with the room, and a
-//! program the room's node holds parked, which its count of those
-//! running leaves out. No link rests until those are.
+//! them out and by the line a person reads: a carry asked back of
+//! the room, whose handover is marked as taken home; a lend that
+//! goes through the room; a program the room's node holds parked,
+//! which its count of those running leaves out; and the room's own
+//! load, since its harness's count holds only the runs that went
+//! through its door. No link rests until those are.
 
 use std::collections::BTreeMap;
 
 use super::business::Held;
 use crate::facts::{Machine, Readiness};
+use crate::share::exchange::Places;
 use crate::wire::{Rest, Rests};
 
 /// How many rooms that would otherwise rest are kept linked, those
@@ -67,7 +85,7 @@ pub(super) const GROUND: usize = 3;
 const HEARD_WITHIN: i64 = 180;
 
 /// What the node itself has of one machine it links.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Seen {
     /// Whether it is a worker of the node's.
     pub(super) worker: bool,
@@ -76,6 +94,38 @@ pub(super) struct Seen {
     /// How many sessions it tells the node of on rooms beside it
     /// that the node links no machine of.
     pub(super) tells: usize,
+    /// Whether a start the node placed there is still on its way
+    /// ([`crate::placement::Starts::placed_on`]).
+    pub(super) starting: bool,
+    /// How many runs the node handed on to it still run.
+    pub(super) handed: usize,
+    /// Whether a carry the node asked has it in hand, or the marks
+    /// that would say so can't be read ([`carried`]).
+    pub(super) carried: bool,
+}
+
+/// Whether a carry this node asked has `machine` in hand, by the
+/// marks under `places`, where the node shares quests: a carry asked
+/// and not answered names it, as the room carried to or the one
+/// asked, or it holds a seat on a quest given for a carry. Marks that
+/// can't be listed say that one may, so its link is kept; a node that
+/// shares no quest asks no carry.
+pub(super) fn carried(places: Option<&Places>, machine: &str) -> bool {
+    let Some(places) = places else {
+        return false;
+    };
+    let Ok(asking) = places.carries_asking() else {
+        return true;
+    };
+    let Ok(given) = places.given_named(machine) else {
+        return true;
+    };
+    asking
+        .iter()
+        .any(|(to, _, asked)| to == machine || asked == machine)
+        || given
+            .iter()
+            .any(|quest| places.seated_for_a_carry(machine, quest))
 }
 
 /// By how many seconds a machine's word of itself may be ahead of
@@ -121,9 +171,11 @@ fn named_by(
 /// What keeps the link with the machine `seen` is of, by the names of
 /// [`Rest::WEIGHS`] in their order, but a name and its place as
 /// ground: `own` is its record. A room that says no room of its own,
-/// or none of the runs its harness has in hand, is kept as one with
-/// a run: the loop that writes its queue's record may have ended
-/// while runs go on, so no word of them is not told, never none. A
+/// or none of the runs its harness has in hand, is kept as `untold`:
+/// the loop that writes its queue's record may have ended while runs
+/// go on, or never run there, so no word of them is not told, never
+/// none, and a name apart from `runs` tells a reader which rooms
+/// want a word of their runs and which less work. A
 /// leaving is read from its record however old, since a machine
 /// declares it once, and one from the
 /// year 3000 on is a provider's word that it keeps the machine for
@@ -148,11 +200,15 @@ fn kept(seen: Seen, own: Option<&Machine>, now: jiff::Timestamp) -> Vec<String> 
         (
             "runs",
             heard.is_some_and(|one| {
-                in_hand(one).is_none_or(|runs| runs.running > 0 || runs.waiting > 0)
+                in_hand(one).is_some_and(|runs| runs.running > 0 || runs.waiting > 0)
             }),
         ),
+        ("untold", heard.is_some_and(|one| in_hand(one).is_none())),
         ("leaving", own.is_some_and(|one| leaves(one).is_some())),
         ("tells", seen.tells > 0),
+        ("starting", seen.starting),
+        ("handed", seen.handed > 0),
+        ("carries", seen.carried),
     ];
     let keeps = weighed.iter().filter(|(_, keeps)| *keeps);
     keeps.map(|(name, _)| (*name).to_owned()).collect()
@@ -222,13 +278,13 @@ pub(super) fn of(
 /// What a node of this build weighs of no machine yet, as the line a
 /// person reads says it, so that a count of links that would rest is
 /// never read as a count of links safe to rest.
-const UNWEIGHED: &str =
-    "a start on its way, a run handed on, a quest shared, a program parked there";
+const UNWEIGHED: &str = "a carry asked back of it, a lend, a program parked there, its own load";
 
 /// `rows` in a line a person reads: how many machines, how many
 /// links would rest, and how many are kept as ground, for what is on
 /// them or unknown of them, for no room naming them alone, and as no
-/// worker of the node's; and what is weighed of none yet.
+/// worker of the node's; what is weighed of none yet; and how many
+/// nothing keeps but that they say none of their runs.
 fn said(rows: &[Rest]) -> String {
     let kept_by = |name: &str| {
         rows.iter()
@@ -237,10 +293,16 @@ fn said(rows: &[Rest]) -> String {
     };
     let (ground, unnamed, lasting) = (kept_by("ground"), kept_by("unnamed"), kept_by("lasting"));
     let rest = rows.iter().filter(|one| one.rests).count();
+    let alone = |one: &&Rest| {
+        let mut kept = one.keeps.iter().filter(|name| *name != "unnamed");
+        kept.next().is_some_and(|name| name == "untold") && kept.next().is_none()
+    };
+    let untold = rows.iter().filter(alone).count();
     format!(
         "machines this node links itself: {}; links it would let rest: {rest}; kept as \
          ground: {ground}; kept for what is there, or unknown of it: {}; unnamed by any \
-         room beside: {unnamed}; no worker of its own: {lasting}; not weighed yet: {UNWEIGHED}",
+         room beside: {unnamed}; no worker of its own: {lasting}; not weighed yet: \
+         {UNWEIGHED}; kept by nothing but saying none of its runs: {untold}",
         rows.len(),
         rows.len() - rest - ground - unnamed - lasting,
     )

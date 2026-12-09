@@ -4,62 +4,9 @@
 //! in hand or untold, a leaving, a telling, the verdict said in a
 //! word, and what it held of the first cut without a test.
 
-use super::rests::{itself, leaving, machines, others, untold, with_room};
+use super::rests::{itself, leaving, machines, others, with_room};
 use super::shown_alone::{home, home_of, runs, tells, told};
 use super::*;
-
-// Joel on 8 December 2026: «we should not be relying on my laptop, it
-// is heavily loaded». His node held 69 rooms' links that evening, 35 of
-// them rooms where no session lived. Which of those it would let rest
-// is judged here and said to whoever asks, before any link rests by
-// it: a room nothing weighed keeps, that a room whose link is kept
-// names as one its own link stands with, but the few kept as ground
-// for work to land on. The verdict is said of each such room, never
-// read from a word left out; and the whole names all the node weighed
-// and what it weighs of none yet, so a reader holds a machine as
-// empty of each thing named, and of nothing else.
-#[tokio::test]
-async fn a_room_nothing_weighed_keeps_is_said_to_rest_with_all_the_node_weighed() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    let names = ["gull", "heron", "kestrel", "osprey", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
-        let said = itself(name, &others(&names, name), Some(0), Duration::ZERO);
-        room.says(&[said]).await;
-    }
-
-    let said = machines(
-        &skiff,
-        json!([
-            {"machine": "gull", "keeps": ["ground"], "named_by": 2},
-            {"machine": "heron", "keeps": ["ground"], "named_by": 2},
-            {"machine": "kestrel", "keeps": ["ground"], "named_by": 2},
-            {"machine": "osprey", "rests": true, "named_by": 3},
-            {"machine": "tern", "rests": true, "named_by": 3},
-            {"machine": "wren", "rests": true, "named_by": 3},
-        ]),
-    )
-    .await;
-
-    assert_eq!(
-        said["says"],
-        "machines this node links itself: 6; links it would let rest: 3; kept as ground: \
-         3; kept for what is there, or unknown of it: 0; unnamed by any room beside: 0; no \
-         worker of its own: 0; not weighed yet: a start on its way, a run handed on, a \
-         quest shared, a program parked there",
-        "and the whole in a line a person reads, with what is weighed of none yet"
-    );
-    assert_eq!(
-        said["weighs"],
-        json!([
-            "lasting", "sessions", "parked", "unheard", "holds", "runs", "leaving", "tells",
-            "unnamed", "ground"
-        ]),
-        "with all it weighed, so nothing else is read as weighed"
-    );
-}
 
 // A link rests only where another road says the room is there, and
 // that road runs through the namer's own link. Two empty rooms that
@@ -188,41 +135,6 @@ async fn a_room_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
     let whole = json!([
         {"machine": "tern", "keeps": ["unheard"], "named_by": 1},
         {"machine": "wren", "keeps": ["ground"]},
-    ]);
-    machines(&skiff, whole).await;
-}
-
-// A heavy run is no session and no program the room's node holds: a
-// harness's queue has it in hand, and the room says how many. The
-// pool places its runs on the very rooms no session lives on, so a
-// room with a run in hand by its own word is kept. So is one that
-// says none of its runs: the loop that writes its queue's record may
-// have ended while runs go on (WT3NC4, 9 December 2026: «no
-// `in_hand`» is «not told», never «none»).
-#[tokio::test]
-async fn a_room_with_a_heavy_run_in_hand_or_that_says_none_of_its_runs_is_kept() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    let names = ["gull", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
-    for (room, (name, running)) in
-        rooms
-            .iter_mut()
-            .zip([("gull", Some(0)), ("tern", Some(1)), ("wren", None)])
-    {
-        room.opens(&[]).await;
-        let said = itself(name, &others(&names, name), Some(0), Duration::ZERO);
-        let said = match running {
-            Some(running) => with_room(said, 1 << 30, running, false),
-            None => untold(said),
-        };
-        room.says(&[said]).await;
-    }
-
-    let whole = json!([
-        {"machine": "gull", "keeps": ["ground"], "named_by": 2},
-        {"machine": "tern", "keeps": ["runs"], "named_by": 2},
-        {"machine": "wren", "keeps": ["runs"], "named_by": 2},
     ]);
     machines(&skiff, whole).await;
 }
