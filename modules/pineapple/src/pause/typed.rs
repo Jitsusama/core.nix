@@ -18,7 +18,7 @@ use std::fs;
 use std::path::Path;
 
 use super::told::said_held;
-use super::words::{and, one_line, plain};
+use super::words::{and, closed, one_line};
 use super::{Took, file_of, undoing};
 use crate::resume;
 
@@ -77,12 +77,13 @@ fn unpaused(beside: &Beside) -> String {
 }
 
 /// What a typed resume says of `what`, a record of what a stop paused
-/// here or their folder, that couldn't be read, by its path with why.
+/// here or their folder, that couldn't be read, by its path with why,
+/// closed as every path the line says is.
 fn left_paused(what: &str) -> String {
     format!(
         "what a stop paused here couldn't be read ({}), so what it froze, stopped or \
          refused here may stay so until it reads",
-        plain(what, " ")
+        closed(what)
     )
 }
 
@@ -113,7 +114,10 @@ fn left_paused(what: &str) -> String {
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
 /// plain, each machine's name in it already kept short where the
-/// list is built (`Reached::named`). What a stop paused that couldn't
+/// list is built (`Reached::named`). A thing left, a path and why no
+/// plan was read are closed as they are made plain
+/// ([`closed`](super::words::closed)), so the line says a path as the
+/// list of stops and a press's warning say it. What a stop paused that couldn't
 /// be read is named by its folder's path where that didn't list
 /// whole, and else by the first such record's, with why, and counts
 /// as something left. Starts a given stop refused in a realm are let
@@ -126,7 +130,7 @@ pub fn line(typed: &Typed) -> String {
         names.iter().map(|name| one_line(name, " ")).collect()
     };
     let whole =
-        |lists: &[String]| -> Vec<String> { lists.iter().map(|list| plain(list, " ")).collect() };
+        |lists: &[String]| -> Vec<String> { lists.iter().map(|list| closed(list)).collect() };
     let resumed = short(typed.resumed).join(", ");
     let unkept = typed
         .unkept
@@ -139,7 +143,7 @@ pub fn line(typed: &Typed) -> String {
             "resuming",
             format!(
                 ", left to the daemon where it read a plan, as none could be read here ({}){}",
-                plain(why, " "),
+                closed(why),
                 if typed.beside.held {
                     undoing::HELD_BACK
                 } else {
@@ -189,7 +193,7 @@ pub fn line(typed: &Typed) -> String {
         .beside
         .unread
         .as_deref()
-        .map_or_else(String::new, |what| format!(" ({})", plain(what, " ")));
+        .map_or_else(String::new, |what| format!(" ({})", closed(what)));
     let close = match (typed.stands, narrower) {
         (Some(id), _) => format!(
             "{} still stands, so agents stay stopped at least until it is resumed too",
@@ -298,12 +302,15 @@ pub fn record_unread(stops: &Path, unread: &resume::Unread, stem: &str) -> Optio
 /// names it, where no resume's line says it: by `pineapple stops`
 /// after the stops it lists, and by a resume that found no stop its
 /// scope names. A stop that couldn't be read is left out of both, and
-/// may stand.
+/// may stand. What went unread is said whole, plain and closed
+/// ([`closed`](super::words::closed)): as the list, drawn through the
+/// terminal kit, says it, so a press's warning in the journal does
+/// too.
 #[must_use]
 pub fn unseen(unread: &str) -> String {
     format!(
         "a stop that couldn't be read here may stand ({})",
-        plain(unread, " ")
+        closed(unread)
     )
 }
 

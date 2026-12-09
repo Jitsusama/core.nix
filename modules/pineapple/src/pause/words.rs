@@ -2,6 +2,8 @@
 //! systemd said made plain and short, so it can't write lines of its
 //! own, and why a step failed in one line.
 
+use terminal_kit::layout::spaced;
+
 pub(super) fn and(names: &[&str]) -> String {
     let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
     listed(&plain)
@@ -51,11 +53,24 @@ pub fn one_line(said: &str, gap: &str) -> String {
 
 /// `said` with each run of characters that [`breaks`] told as `gap`,
 /// whole however long it is.
-pub(super) fn plain(said: &str, gap: &str) -> String {
+fn plain(said: &str, gap: &str) -> String {
     said.split(breaks)
         .filter(|piece| !piece.is_empty())
         .collect::<Vec<_>>()
         .join(gap)
+}
+
+/// `said` whole on one line, as a path another left among the stops
+/// is told with why it couldn't be read: plain, a blank where anything
+/// that [`breaks`] stood, and then laid out as the terminal kit lays
+/// out words from outside, each run of blanks closed to one and what
+/// the kit keeps from a terminal gone. The list of stops draws its
+/// words through the kit, so a press's warning, a look's and a
+/// resume's line say a path as the list does, to the character, and
+/// none pads a line to where a terminal wraps it into a row of its
+/// own.
+pub(super) fn closed(said: &str) -> String {
+    spaced(&plain(said, " "))
 }
 
 /// Whether a character another machine says breaks its words rather than
