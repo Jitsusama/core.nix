@@ -137,6 +137,12 @@ if [[ ${said} != *"riding ${north:0:12} ${south:0:12} ${peer:0:12}; 3 left off"*
   echo "FAIL the train names each rider and how many were left off: ${said}" >&2
   failed=1
 fi
+# Landing takes a tip main moved under, so the train made says to land
+# this one and not to make another when main has moved.
+if [[ ${said} != *"build the checks there, then land it, whatever main is by then."* ]]; then
+  echo "FAIL the train made says to land it whatever main is by then: ${said}" >&2
+  failed=1
+fi
 tip=$(made)
 parents=$(git rev-parse "${tip}^1^1^1" "${tip}^1^1^2" "${tip}^1^2" "${tip}^2")
 if [[ ${parents} != "${base}"$'\n'"${north}"$'\n'"${south}"$'\n'"${peer}" ]]; then
