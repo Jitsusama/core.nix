@@ -24,6 +24,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::placed::{self, Unsynced};
 use crate::record;
 use crate::resume;
 use crate::tell;
@@ -101,7 +102,9 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
         "stop" => {
             let id = row["saying"].as_str().unwrap_or_default();
             let said = said_whole(&kept, id, row);
-            stand(&stops, id, &stopped(row, &said, now)).map_err(failed)?;
+            if let Some(was) = stand(&stops, id, &stopped(row, &said, now)).map_err(failed)? {
+                eprintln!("<5>Joel's stop of {id} is kept over what held nothing there: {was}");
+            }
             json!({"stopped": id})
         }
         "approve" => json!({"resumed": approve(&stops, row, now).map_err(failed)?}),
@@ -152,27 +155,52 @@ fn stopped(row: &Value, words: &Value, now: u64) -> Value {
 /// as his own earlier press on the saying may have been, one a reader
 /// wrote in shadow, or what reads and is no record. His stop is
 /// written over such a one, in place at once as a stop said is, so no
-/// press answers that it stopped with nothing made to stand. What the
-/// record there said of its resume goes with it; the resume itself
-/// stays in the resumes kept beside the stops. Standing live, it is
-/// carried to the other machines as any stop is, over a copy of the
-/// one before (src/pause/carry.rs).
+/// press answers that it stopped with nothing made to stand. What is
+/// there is read once, with the folder held (src/placed.rs), so a
+/// resume that listed the record before can't put its copy back over
+/// his stop. What the record there said goes with it, its resume too
+/// where that was of a stop in shadow, which is kept nowhere else, so
+/// what it said is answered, for the journal. The stop takes the
+/// saying's id a second time, and what is counted by that id counts
+/// both: the sessions its row says it parked are those either parked,
+/// and a reply sent where it was said counts again while it stands.
+/// Standing live, it is carried to the other machines as any stop is,
+/// over a copy of the one before (src/pause/carry.rs).
 ///
 /// # Errors
 ///
 /// Why the stop couldn't be written, or why what is there couldn't be
 /// read, which is then left as it is.
-fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
-    if record::keep(stops, id, stop)? {
-        return Ok(());
+fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<Option<Value>> {
+    std::fs::create_dir_all(stops)?;
+    let _alone = placed::alone(stops)?;
+    let mut over = None;
+    record::kept(stops, id, stop, Unsynced::Stands, |there| {
+        let holds = there["shadow"] == false && !resume::ended(there);
+        if !holds {
+            over = Some(was(there));
+        }
+        holds
+    })?;
+    Ok(over)
+}
+
+/// What a record written over said, for the journal: who said its
+/// stop or pressed it, when it was heard, what it reached, and how it
+/// came to hold nothing; or that it was no record.
+fn was(there: &Value) -> Value {
+    if !there.is_object() {
+        return json!("no record");
     }
-    let holds = record::in_place(stops, id)?
-        .is_some_and(|there| there["shadow"] == false && !resume::ended(&there));
-    if holds {
-        return Ok(());
-    }
-    let file = stops.join(format!("{}.json", record::file_name(id)));
-    crate::placed::place(&file, stop, crate::placed::Unsynced::Stands)
+    json!({
+        "said_by": there["said_by"],
+        "stopped_by": there["stopped_by"],
+        "heard_at": there["heard_at"],
+        "shadow": there["shadow"],
+        "reaches": there["reaches"],
+        "widened": there["widened"],
+        "resumed": there["resumed"],
+    })
 }
 
 /// Resumes what a resume asked for reaches: each reach its row names, and
@@ -203,8 +231,11 @@ fn ended(resumed: resume::Resumed) -> Vec<String> {
 /// place, so a power loss leaves the stop as it was or widened, and
 /// this writes no record that can't be read, which would end it. One
 /// that can't be synced is so answered and the stop left as it was:
-/// narrower, and no less likely to last than before.
+/// narrower, and no less likely to last than before. The folder is
+/// held from its read to its place (src/placed.rs), so it widens the
+/// stop as it stands, not one resumed since.
 fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
+    let _alone = placed::alone(stops)?;
     let stop = resume::standing(stops)
         .into_iter()
         .find(|stop| stop.id == id)
@@ -216,7 +247,7 @@ fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
         fields.insert("reaches".to_owned(), json!(["everything"]));
         fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
     }
-    crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Left)
+    placed::place(&stop.file, &record, Unsynced::Left)
 }
 
 #[cfg(test)]
@@ -254,6 +285,20 @@ mod tests {
 
     fn ask(verb: &str, key: &str) -> Value {
         json!({"ask": verb, "key": key})
+    }
+
+    /// The key of the alert [`joked`] has offered.
+    const JOKE: &str = "pineapple:joke:slack:C1:1.0";
+
+    /// Has a saying waved through as a joke, live, so its alert offers
+    /// a Stop.
+    fn joked(dir: &Path) {
+        let said = json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0",
+            "verdict": "waved:joke", "heard_at": 10, "by_joel": false, "shadow": false,
+            "text": "pineapple override jk", "author": "U0OTHER001",
+            "link": "https://example.slack.com/archives/C1/p2",
+            "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
+        decision(dir, &said);
     }
 
     #[test]
@@ -398,12 +443,7 @@ mod tests {
 
     #[test]
     fn stop_on_a_saying_makes_it_stand_over_a_stop_of_it_that_holds_nothing() {
-        let said = json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0",
-            "verdict": "waved:joke", "heard_at": 10, "by_joel": false, "shadow": false,
-            "text": "pineapple override jk", "author": "U0OTHER001",
-            "link": "https://example.slack.com/archives/C1/p2",
-            "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
-        let key = "pineapple:joke:slack:C1:1.0";
+        let key = JOKE;
         let words = Words::default();
         let there = |shadow: bool, resumed: Value| {
             json!({"id": "slack:C1:2.0", "shadow": shadow, "reaches": ["quest:QEST-A"],
@@ -418,8 +458,11 @@ mod tests {
         ];
         for (name, there) in hold_nothing {
             let dir = state(name);
-            decision(&dir, &said);
+            joked(&dir);
             record::keep(&dir.join("stops"), "slack:C1:2.0", &there).expect("one is kept");
+            // A session the stop under that id parked while it stood.
+            let parked = json!({"stop": "slack:C1:2.0", "session": "a"});
+            record::append(&dir.join("parked.jsonl"), &parked).expect("it is noted");
             let done = press(&dir, &ask("stop", key), 20, &words);
             let made = record_of(&dir, "slack-C1-2.0");
             assert!(
@@ -439,11 +482,15 @@ mod tests {
                 ["pineapple:slack:C1:2.0"],
                 "and the stop is offered in the alert's place ({name})"
             );
+            assert_eq!(
+                rows[0]["parked"], 1,
+                "its row counts what was parked under its id before, too ({name})"
+            );
         }
 
         // A live stop of the saying that stands is the same stop.
         let dir = state("stands");
-        decision(&dir, &said);
+        joked(&dir);
         let stands = there(false, Value::Null);
         record::keep(&dir.join("stops"), "slack:C1:2.0", &stands).expect("one is kept");
         press(&dir, &ask("stop", key), 20, &words).expect("stops");
@@ -454,19 +501,145 @@ mod tests {
         );
 
         // What is there and can't be read is left, and the press fails.
+        // A link to itself never reads, and a record could take its
+        // place, so only the read's failing keeps the press off it.
         let dir = state("unread");
-        decision(&dir, &said);
-        fs::create_dir_all(dir.join("stops/slack-C1-2.0.json")).expect("a folder in its place");
+        joked(&dir);
+        let looped = dir.join("stops/slack-C1-2.0.json");
+        std::os::unix::fs::symlink("slack-C1-2.0.json", &looped).expect("a link to itself");
         let refused = press(&dir, &ask("stop", key), 20, &words);
         let rows = tell::rows(&tell::kept(&dir), 30, &words);
         assert!(
             refused
                 .as_ref()
                 .is_err_and(|refused| refused.code == "failed")
-                && rows.iter().any(|row| row["key"] == key),
+                && rows.iter().any(|row| row["key"] == key)
+                && fs::symlink_metadata(&looped).is_ok_and(|there| there.is_symlink()),
             "a press that could make nothing stand says it failed and leaves the alert \
-             offered: {refused:?}"
+             offered, and what it couldn't read as it is: {refused:?}"
         );
+    }
+
+    #[test]
+    fn a_stop_made_to_stand_answers_what_the_record_it_was_written_over_said() {
+        let dir = state("over");
+        let stops = dir.join("stops");
+        let mine = json!({"id": "s1", "shadow": false, "heard_at": 20, "resumed": null});
+        let later = json!({"id": "s1", "shadow": false, "heard_at": 21, "resumed": null});
+        assert_eq!(
+            stand(&stops, "s1", &mine).expect("stands"),
+            None,
+            "nothing was there to say anything"
+        );
+        assert!(
+            stand(&stops, "s1", &later).expect("stands").is_none() && record_of(&dir, "s1") == mine,
+            "a live stop that stands is left, and nothing is said of it"
+        );
+        fs::write(stops.join("s1.json"), "{\"id\": \"s1\", \"resu").expect("one torn");
+        assert!(
+            stand(&stops, "s1", &mine).expect("stands").is_none() && record_of(&dir, "s1") == mine,
+            "what doesn't read as a record is written over, having said nothing"
+        );
+        let resumed = json!({"id": "s1", "shadow": false, "said_by": "U0OTHER001",
+            "words": "pineapple", "heard_at": 5, "reaches": ["quest:QEST-A"],
+            "widened": {"at": 6, "by": "joel"}, "resumed": {"at": 7, "by": "joel"}});
+        fs::write(stops.join("s1.json"), resumed.to_string()).expect("one resumed");
+        assert_eq!(
+            stand(&stops, "s1", &later).expect("stands"),
+            Some(
+                json!({"said_by": "U0OTHER001", "stopped_by": null, "heard_at": 5,
+                "shadow": false, "reaches": ["quest:QEST-A"],
+                "widened": {"at": 6, "by": "joel"}, "resumed": {"at": 7, "by": "joel"}})
+            ),
+            "one resumed says who said it, what it reached and how it ended, not its words"
+        );
+        assert_eq!(
+            record_of(&dir, "s1"),
+            later,
+            "and his stop stands in its place"
+        );
+        fs::write(stops.join("s1.json"), "[1]").expect("no record");
+        assert_eq!(
+            stand(&stops, "s1", &mine).expect("stands"),
+            Some(json!("no record")),
+            "what reads and is no record says so"
+        );
+    }
+
+    /// A resume of everything that listed the stops `dir` holds, the
+    /// shadow stop `a` and one of the joke's saying, before `since`
+    /// was done, as a writer between its listing and its reaching the
+    /// second does: what it resumed, and the saying's record after.
+    fn raced(dir: &Path, only_shadow: bool, since: &dyn Fn()) -> (Vec<String>, Value) {
+        joked(dir);
+        stop(dir, "a", &["everything"], true);
+        let listed = json!({"id": "slack:C1:2.0", "shadow": true, "reaches": ["everything"],
+            "heard_at": 5, "resumed": null});
+        fs::write(dir.join("stops/slack-C1-2.0.json"), listed.to_string()).expect("one kept");
+        let done = std::cell::Cell::new(false);
+        let resumed = resume::resume_only(&dir.join("stops"), "all", 30, BY, |record| {
+            if !done.replace(true) {
+                since();
+            }
+            !only_shadow || record["shadow"] != false
+        })
+        .expect("resumes");
+        (resumed, record_of(dir, "slack-C1-2.0"))
+    }
+
+    #[test]
+    fn a_resume_leaves_a_stop_written_since_it_listed_the_one_before() {
+        let words = Words::default();
+        for (name, only_shadow) in [("raced-shadow", true), ("raced-all", false)] {
+            let dir = state(name);
+            let (resumed, made) = raced(&dir, only_shadow, &|| {
+                press(&dir, &ask("stop", JOKE), 20, &words).expect("stops");
+            });
+            assert!(
+                resumed == ["a"] && made["stopped_by"] == "joel" && made["resumed"].is_null(),
+                "a stop Joel pressed over one a resume had listed stands, and isn't \
+                 answered as resumed ({name}): {resumed:?} {made}"
+            );
+        }
+        let dir = state("raced-resumed");
+        let (resumed, made) = raced(&dir, false, &|| {
+            resume::resume(&dir.join("stops"), "slack:C1:2.0", 8, "another").expect("resumed");
+        });
+        assert!(
+            resumed == ["a"] && made["resumed"] == json!({"at": 8, "by": "another"}),
+            "one resumed since the listing keeps the resume it was given: {resumed:?} {made}"
+        );
+    }
+
+    #[test]
+    fn a_press_a_widening_and_a_resume_each_wait_while_another_holds_the_folder() {
+        let dir = state("alone");
+        joked(&dir);
+        stop(&dir, "s1", &["pr:example/shop#12"], false);
+        stop(&dir, "s2", &["pr:example/shop#12"], false);
+        let asks = [
+            ask("stop", JOKE),
+            ask("widen", "pineapple:s1"),
+            ask("resume", "pineapple:s2"),
+        ];
+        for said in asks {
+            let held = placed::alone(&dir.join("stops")).expect("the folder is held");
+            let (done, waited) = std::sync::mpsc::channel();
+            let (state, asked) = (dir.clone(), said.clone());
+            let acting = std::thread::spawn(move || {
+                let pressed = press(&state, &asked, 20, &Words::default());
+                let _ = done.send(());
+                pressed
+            });
+            let early = waited.recv_timeout(std::time::Duration::from_millis(200));
+            drop(held);
+            let pressed = acting.join().expect("the press ends");
+            assert!(
+                early.is_err() && pressed.is_ok(),
+                "{said} waits while another writer holds the folder, and is done once \
+                 that lets go: {early:?} {pressed:?}"
+            );
+        }
     }
 
     #[test]

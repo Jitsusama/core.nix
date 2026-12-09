@@ -5,8 +5,9 @@
 //!
 //! What a machine was last given is kept under `carried/`, one file for
 //! each stop, so a stop is written there once, and again only when its
-//! record here changes: when Joel resumes, narrows or widens it. A stop
-//! standing goes to each machine mycelium lists a session on, and to the
+//! record here changes: when Joel resumes, narrows or widens it, or
+//! presses Stop over it once resumed. A stop standing goes to each
+//! machine mycelium lists a session on, and to the
 //! machines the plan names, so a machine that starts a session while it
 //! stands is given it too. Whatever follows (a resume, a narrowing, a
 //! widening) goes to each machine that may hold the stop, one whose give

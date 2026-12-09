@@ -24,10 +24,12 @@ use serde_json::Value;
 pub(crate) enum Unsynced {
     /// It takes its place first and is synced there, and that is said
     /// where the sync fails. So a stop being said: it is kept only
-    /// where nothing whole is there to lose, and one that may not
-    /// last, or doesn't yet, holds where none would hold nothing,
-    /// however long the disk takes, which is longest when agents
-    /// write hardest. It holds so for whatever reads the folder;
+    /// where nothing that holds is there to lose (no whole record,
+    /// or under Joel's press one resumed, in shadow or no record),
+    /// and one that may not last, or doesn't yet, holds where none
+    /// would hold nothing, however long the disk takes, which is
+    /// longest when agents write hardest. It holds so for whatever
+    /// reads the folder;
     /// whoever placed it waits for the syncs all the same, and with it
     /// what that does next. Until its sync is done another machine may
     /// be given a copy of a record that a power loss then leaves
@@ -189,8 +191,46 @@ fn folder_of(path: &Path) -> &Path {
         .unwrap_or(Path::new("."))
 }
 
-/// Whether a record that reads is at `path`. Nothing there answers no,
-/// and so does what is there and isn't a record, as a power loss could
+/// Holds `folder` to one writer for as long as what this answers is
+/// kept. Whoever reads a record there and then puts one in its place
+/// (a resume, a widening, Joel's press of Stop) holds it from that
+/// read to the place, so none of them writes the copy it read over
+/// what another placed since. A press waits here only while another
+/// such record is being put in place, its syncs included. A reader
+/// keeping a stop said doesn't hold it, so a stop said waits on no
+/// other record's syncs: it writes only where it read no record.
+///
+/// # Errors
+///
+/// Why the folder couldn't be opened or held.
+pub(crate) fn alone(folder: &Path) -> io::Result<File> {
+    let held = File::open(folder)?;
+    held.lock()?;
+    Ok(held)
+}
+
+/// Puts `record` in place at `path` as [`place`] does, unless a
+/// record reads there and `stays`. What is there is read once, so
+/// what was judged is what is left or written over. Answers whether
+/// the record was placed.
+///
+/// # Errors
+///
+/// As [`there`] and [`place`] fail.
+pub(crate) fn unless(
+    path: &Path,
+    record: &Value,
+    unsynced: Unsynced,
+    stays: impl FnOnce(&Value) -> bool,
+) -> io::Result<bool> {
+    if there(path)?.is_some_and(|there| stays(&there)) {
+        return Ok(false);
+    }
+    place(path, record, unsynced).map(|()| true)
+}
+
+/// The record that reads at `path`. Nothing there answers none, and
+/// so does what is there and isn't a record, as a power loss could
 /// leave one written before records were synced: nothing takes that
 /// for a stop, so it isn't left in the way of one said.
 ///
@@ -199,11 +239,11 @@ fn folder_of(path: &Path) -> &Path {
 /// Why what is there couldn't be read, naming it. It may be whole, a
 /// stop since resumed or widened, so it is never taken for one to
 /// write over.
-pub(crate) fn whole(path: &Path) -> io::Result<bool> {
+pub(crate) fn there(path: &Path) -> io::Result<Option<Value>> {
     match fs::read(path) {
-        Ok(read) => Ok(serde_json::from_slice::<Value>(&read).is_ok()),
+        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
         // No record is kept under this name yet.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(io::Error::new(
             error.kind(),
             format!(
