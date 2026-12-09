@@ -72,3 +72,4 @@ pub mod window;
 mod words;
 #[cfg(test)]
 mod written;
+pub mod wrote;
