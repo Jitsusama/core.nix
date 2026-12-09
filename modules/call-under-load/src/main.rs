@@ -239,6 +239,9 @@ fn camera_check(context: &Context, device: Option<&str>) -> Result<(), Failure> 
         },
     };
     let now = seconds_now() * 1000;
+    // When he was told in the last day, so a fault that came back says so.
+    let tellings = folder().join("camera-told.json");
+    let mut told = None;
     let what = if read {
         "gives frames"
     } else {
@@ -264,16 +267,17 @@ fn camera_check(context: &Context, device: Option<&str>) -> Result<(), Failure> 
         // He's told before the check is kept, so a state file that can't
         // be written never keeps the notice from him, and a notice that
         // couldn't be sent keeps the meeting due for the next minute.
-        camera::Outcome::Tell(fault) => (
-            format!("{}: {fault}", node.display()),
-            notice(&camera::told(meeting, now, read, &fault)),
-        ),
+        camera::Outcome::Tell(fault) => {
+            let earlier = camera::checked(&tellings, now);
+            let again = camera::again(earlier.len()).map_or_else(String::new, |n| format!(", {n}"));
+            let noticed = notice(&camera::told(meeting, now, read, &fault, earlier.len()));
+            told = Some(earlier);
+            (format!("{}: {fault}{again}", node.display()), noticed)
+        }
     };
     let kept = if noticed.is_ok() {
-        camera::remember(&file, starts, meeting.start).map_err(|error| {
-            Failure::new(Exit::Failed, "the check couldn't be kept")
-                .because(format!("{}: {error}", file.display()))
-        })
+        let telling = told.map_or(Ok(()), |earlier| keep(&tellings, earlier, now));
+        keep(&file, starts, meeting.start).and(telling)
     } else {
         Ok(())
     };
@@ -281,7 +285,16 @@ fn camera_check(context: &Context, device: Option<&str>) -> Result<(), Failure> 
     noticed.and(kept)
 }
 
-/// Tells Joel his camera gives no picture, in a notice from Camera that
+/// Keeps in `file` that the meeting starting at `at` was checked, or that
+/// Joel was told at `at`, beside those `kept` there already.
+fn keep(file: &Path, kept: Vec<u64>, at: u64) -> Result<(), Failure> {
+    camera::remember(file, kept, at).map_err(|error| {
+        Failure::new(Exit::Failed, "the check couldn't be kept")
+            .because(format!("{}: {error}", file.display()))
+    })
+}
+
+/// Tells Joel what his camera's check found, in a notice from Camera that
 /// waits for him until he reads it.
 fn notice((summary, body): &(String, String)) -> Result<(), Failure> {
     let words = [
