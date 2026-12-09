@@ -464,14 +464,33 @@ fn checkout(repository: &Repository<'_>, home: &Path, disk: &impl Disk) -> Optio
 
 /// Whether a checkout fetching from `origin`, as
 /// `https://<host>/<owner>/<repo>.git` or `git@<host>:<owner>/<repo>`,
-/// is `repository`'s.
+/// is `repository`'s: its host is the repository's, compared whole,
+/// and its path ends in the owner and name, letter case aside.
 fn fetches_from(origin: &str, repository: &Repository<'_>) -> bool {
-    let origin = origin.to_ascii_lowercase().replace(':', "/");
-    let origin = origin.trim_end_matches('/');
-    let origin = origin.strip_suffix(".git").unwrap_or(origin);
-    let path = format!("/{}/{}", repository.owner, repository.name).to_ascii_lowercase();
-    let host = format!("{}/", repository.host.to_ascii_lowercase());
-    origin.ends_with(&path) && origin.contains(&host)
+    let Some((host, path)) = host_and_path(origin) else {
+        return false;
+    };
+    let path = path.trim_end_matches('/').to_ascii_lowercase();
+    let path = path.strip_suffix(".git").unwrap_or(&path);
+    let owned = format!("{}/{}", repository.owner, repository.name).to_ascii_lowercase();
+    host.eq_ignore_ascii_case(repository.host)
+        && (path == owned || path.ends_with(&format!("/{owned}")))
+}
+
+/// The host `origin` fetches from and the path after it, where it is
+/// written as a URL, `<scheme>://[<user>@]<host>[:<port>]/<path>`, or
+/// scp-like, `[<user>@]<host>:<path>`; none where it is neither.
+fn host_and_path(origin: &str) -> Option<(&str, &str)> {
+    fn without_user(at: &str) -> &str {
+        at.rsplit_once('@').map_or(at, |(_, host)| host)
+    }
+    if let Some((_, rest)) = origin.split_once("://") {
+        let (authority, path) = rest.split_once('/')?;
+        let host = without_user(authority);
+        return Some((host.split_once(':').map_or(host, |(host, _)| host), path));
+    }
+    let (before, path) = origin.split_once(':')?;
+    (!before.contains('/')).then(|| (without_user(before), path))
 }
 
 /// The cell a sprout says it came from, where it is one: a mesh address
@@ -1743,6 +1762,40 @@ pub(crate) mod tests {
         }
         let unknown = Held::of(&["/home/kestrel/src/skiff"], &[]);
         assert!(folder(asked(None, Path::new("/tmp")), &pull, &unknown).is_err());
+    }
+
+    // A checkout was taken as the link's by its origin holding the
+    // host's name followed by a slash anywhere, and ending in the owner
+    // and name: so one fetching from a host whose name merely ends in
+    // the link's, or from another host's path holding it, was taken.
+    #[test]
+    fn an_origin_is_the_links_by_its_host_whole() {
+        let pull = link("https://example.org/owner/skiff/pull/7");
+        let begun = |origin: &str| {
+            let disk = Held::default().fetching("/home/kestrel/src/skiff", origin);
+            folder(asked(None, Path::new("/home/kestrel")), &pull, &disk)
+        };
+        for other in [
+            "https://evilexample.org/owner/skiff.git",
+            "https://example.org.evil/owner/skiff",
+            "git@notexample.org:owner/skiff.git",
+            "https://mirror/example.org/owner/skiff",
+            "example.org/owner/skiff",
+        ] {
+            assert!(begun(other).is_err(), "{other} isn't the link's");
+        }
+        for same in [
+            "ssh://git@example.org:22/owner/skiff.git",
+            "https://user@Example.org/owner/skiff",
+            "git@example.org:owner/skiff",
+            "https://example.org/owner/skiff/",
+        ] {
+            assert_eq!(
+                begun(same),
+                Ok(PathBuf::from("/home/kestrel/src/skiff")),
+                "{same} is the link's"
+            );
+        }
     }
 
     #[test]
