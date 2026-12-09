@@ -389,7 +389,7 @@ done
 mkdir "${work}/outside"
 cd "${work}/outside"
 code=0
-said=$(GIT_CEILING_DIRECTORIES=${work} bash "${gate}" "${head}" 2>&1) || code=$?
+said=$(GIT_CEILING_DIRECTORIES=${work} LC_ALL=C bash "${gate}" "${head}" 2>&1) || code=$?
 if ((code != 128)) || [[ ${said} != *"not a git repository"* ]]; then
   echo "FAIL the gate run outside any checkout stops with git's status and words:" \
     "it ended ${code}, saying: ${said}" >&2
