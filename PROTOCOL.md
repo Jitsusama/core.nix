@@ -10052,8 +10052,13 @@ join ended with, since closing the window is the person's own
 choice and no failure of the join. Ctrl+C as a key is the one byte
 3, or the key spelt out where the join left the terminal spelling
 keys out, as `ESC [ 99 ; MODIFIERS u` or `ESC [ 27 ; MODIFIERS ; 99
-~`, the modifiers saying Control held and no other key, a lock on or
-not, and the key pressed and not let go. It hears keys from the
+~`, the modifiers saying Control held and none other of the six keys
+they count, a lock on or not, and the key pressed and not let go. It
+exits 130 too at the end of what is typed, which is Ctrl+D where the
+join left the terminal read by the line: the person pressed it, so it
+is their own close as Ctrl+C is; where the join left keys handed on
+as typed Ctrl+D is a key like any other and is passed over. It hears
+keys from the
 moment the join has ended, dropping what was typed before, so
 Ctrl+C closes it in the 2 seconds before it says it stays too; a
 Return typed then joins nothing. It exits with the code the join
@@ -10061,10 +10066,9 @@ ended with once its terminal answers no more, unless the hang-up
 signal a terminal sends as it goes ends it first, which then is what
 its starter reads; a terminal the join left answering a read at
 once, or with nothing where nothing is typed, is waited on for its
-key. The end of what is typed closes it as a terminal gone does:
-that is Ctrl+D where the join left the terminal read by the line,
-and where it left keys handed on as typed Ctrl+D is a key like any
-other and is passed over. While it stays it asks `Sessions` again
+key, and one it left read by the character is set to answer each key
+as it comes, whatever least count the join left it. While it stays
+it asks `Sessions` again
 every 2 seconds, hearing a key as it asks as between asks and before
 an answer that comes with it, and it waits out no ask as it closes;
 once they list the session `ended` and not parked

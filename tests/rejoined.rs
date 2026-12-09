@@ -791,38 +791,6 @@ fn a_window_that_stays_on_a_terminal_left_raw_starts_each_line_at_its_left_edge(
     assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
 }
 
-// Council 000068: Ctrl+D on a terminal read by the line ends what is
-// typed there, and a window that stays closed at it as its join had
-// ended until the window came to wait on a terminal that answers a
-// read with nothing. From then it closed nothing at Ctrl+D and no
-// word said so. A read that comes back empty once the terminal has
-// said it has something to read is the end of what is typed, and
-// closes the window as before.
-#[test]
-fn ctrl_d_at_a_window_that_stays_on_a_terminal_read_by_the_line_closes_it_as_its_join_ended() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "exit 7");
-    let node = dir.path().join("work.sock");
-    node_listing_harbour_work(&node);
-
-    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
-
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
-        window.said
-    );
-    window.press("\u{4}");
-
-    assert_eq!(
-        window.ends(),
-        Some(7),
-        "as the join there ended: {:?}",
-        window.said
-    );
-    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
-}
-
 // The keeper's read of the change before this one: the carriage
 // return that starts each line a window says puts it at the left
 // edge and clears nothing, so where a join left words on that row
@@ -1154,4 +1122,144 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     window.press("\u{1b}[99");
     window.press("\u{3}");
     assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+}
+
+// Council 000073 (F4 and F13): Ctrl+D ends what is typed only at a
+// terminal read by the line. On one a join left handing keys on as
+// they are typed it is a byte like any other that says nothing, so
+// the window is there still and Return joins again.
+#[test]
+fn ctrl_d_handed_on_as_a_key_closes_no_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{4}");
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "it is there still, and Return joins it again: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "it stays again as that join ends: {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+}
+
+// The keeper's read of the change before this one: a spelling's
+// modifiers count six keys held, Hyper and Meta the last two, and
+// the window read four, so Ctrl+C with Hyper or with Meta held read
+// as Ctrl+C alone and closed it. With either held it is another
+// key, as with Shift, and closes nothing.
+#[test]
+fn ctrl_c_spelt_out_with_hyper_or_meta_held_closes_no_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    // Control is 4, Hyper 16 and Meta 32, each said one more than held.
+    window.press("\u{1b}[99;21u");
+    window.press("\u{1b}[99;37u");
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "with either held it closes nothing, and Return joins again: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "it stays again as that join ends: {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+    assert_eq!(
+        asked(dir.path()).lines().count(),
+        2,
+        "joined once more, as Return was pressed once"
+    );
+}
+
+// Council 000073 (F17): a join's program may leave the terminal
+// answering a read only once several keys are typed, by a least
+// count above one, and such a terminal says it has nothing to read
+// until then: one Ctrl+C handed on as a key waited for two keys
+// more, the window staying. The window reads each key as it comes.
+#[test]
+fn one_key_closes_a_window_that_stays_on_a_terminal_left_waiting_for_three() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(
+        dir.path(),
+        1,
+        "stty -isig -icanon -echo min 3 time 0\nexit 7",
+    );
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "at the one key, as a shell says Ctrl+C: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// Council 000073 (F5 and F24): Ctrl+D at a terminal read by the line
+// ends what is typed there, and the window closed with its join's
+// code, a failure, as where its terminal had gone. But the person
+// pressed it: closing the window was their own choice, as at
+// Ctrl+C, and what started the window must not read a join lost.
+#[test]
+fn ctrl_d_at_a_window_that_stays_on_a_terminal_read_by_the_line_closes_it_as_ctrl_c_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{4}");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "the person's own close, whatever the join ended with: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
