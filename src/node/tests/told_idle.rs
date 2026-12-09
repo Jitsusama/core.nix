@@ -541,3 +541,81 @@ async fn an_idle_lane_elsewhere_is_told_by_its_hold_once_none_here_bears_it() {
         "by its hold, which ends it from here: {told:?}"
     );
 }
+
+// Our council on the row (9 December 2026): the node chooses a
+// lane's door by looking among its own held sessions, and every
+// lane on its own machine is held there. Such a lane is told by its
+// hold and ended from here, as it was.
+#[tokio::test]
+async fn an_idle_lane_here_is_told_by_its_hold_which_lies_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let now = jiff::Timestamp::now();
+    let book = dir.path().join("starts.jsonl");
+    let start = json!({"at": now.as_millisecond(), "by": {"Agent": "fence"},
+                       "started_by": "OAR001", "machine": "skiff", "held": "6f662022"});
+    let booked = fs::read_to_string(&book).expect("the book");
+    fs::write(&book, format!("{booked}{start}\n")).expect("a second start");
+    let ended = now - jiff::SignedDuration::from_mins(45);
+    // A session here is its hold's by the process its presence names.
+    let lane = json!({"session": "0e52", "addresses": ["LANE02"], "groups": [],
+                      "state": "idle", "at": now.to_string(),
+                      "owner": {"pid": std::process::id()},
+                      "usage": {"turns": {"last": {"at": ended.to_string()}}}});
+    store.start_here("0e52", lane, true);
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    stood_asked::holds(&skiff.held, "6f662022");
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(told.len(), 1, "its cell is told of both: {told:?}");
+    let here = told[0].lines().find(|line| line.starts_with("- LANE02"));
+    assert_eq!(
+        here,
+        Some("- LANE02 on skiff, held 6f662022, idle 45 min, titled \"untitled\""),
+        "by its hold, which ends it from here: {}",
+        told[0]
+    );
+    // And the lane elsewhere beside it, whose id is not the one that
+    // lies here, is told by its hold too.
+    let there = told[0].lines().find(|line| line.starts_with("- LANE01"));
+    assert_eq!(
+        there,
+        Some("- LANE01 on tern, held 5e551011, idle 45 min, titled \"untitled\""),
+        "a hold of another id here withholds none: {}",
+        told[0]
+    );
+}
+
+// The same round: a lane elsewhere that this node's book didn't
+// start, whose hold nothing here bears, is told by its hold as one
+// that ends only itself, as it was since 30 November 2026.
+#[tokio::test]
+async fn an_idle_lane_elsewhere_no_book_here_started_is_told_by_its_hold_to_end_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    fs::remove_file(dir.path().join("starts.jsonl")).expect("no book");
+    let now = jiff::Timestamp::now();
+    let ended = now - jiff::SignedDuration::from_mins(45);
+    let mut lane = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                          "state": "idle", "at": now.to_string(),
+                          "usage": {"turns": {"last": {"at": ended.to_string()}}}});
+    lane[mesh::HELD_AS] = json!("5e551011");
+    lane[mesh::STARTED_BY_AS] = json!("OAR001");
+    store.start_elsewhere("0e51", "tern", lane);
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(told.len(), 1, "its cell is told of it: {told:?}");
+    assert_eq!(
+        lane_line(&told[0]),
+        "- LANE01 on tern, held 5e551011, idle 45 min, titled \"untitled\", which ends only \
+         itself",
+        "by its hold, as one that ends only itself"
+    );
+}
