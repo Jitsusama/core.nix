@@ -93,7 +93,9 @@ pub(super) async fn later(minutes: u64) {
 // minutes with its hold living is told to the orchestrator its last
 // presence names, once, at the look the node already makes each
 // minute, and nothing is let go, woken or started by it. The lead it
-// names is told alone, whoever the book says started its hold.
+// names was told alone, whoever the book said started its hold,
+// which let a seat choose by a name who hears (council 000063):
+// the starter and owner the book names are told beside it.
 #[tokio::test(start_paused = true)]
 async fn a_seat_nothing_says_again_in_its_living_hold_is_told_to_its_lead_once() {
     let room = tempfile::tempdir().expect("a temporary folder");
@@ -113,7 +115,12 @@ async fn a_seat_nothing_says_again_in_its_living_hold_is_told_to_its_lead_once()
     later(1).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
-    assert_eq!(said.len(), 1, "its lead is told: {said:?}");
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(
+        to,
+        ["peer.lead01", "peer.oar001", "peer.own001"],
+        "its lead is told, and its hold's starter and owner"
+    );
     let (to, text) = &said[0];
     assert_eq!(to, "peer.lead01", "by the address its presence named");
     for part in [
@@ -131,7 +138,7 @@ async fn a_seat_nothing_says_again_in_its_living_hold_is_told_to_its_lead_once()
 
     later(60).await;
     holdings.let_go_ended(&shared);
-    assert_eq!(told(&shared).len(), 1, "it is told once");
+    assert_eq!(told(&shared).len(), 3, "each is told once");
 }
 
 // A presence that names no orchestrator, or names what reads as no
@@ -587,7 +594,11 @@ async fn a_reading_that_came_up_short_spends_no_telling() {
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
-    assert_eq!(to, ["peer.lead01"], "read, its lead is told");
+    assert_eq!(
+        to,
+        ["peer.lead01", "peer.oar001", "peer.own001"],
+        "read, its lead is told beside the book's cells"
+    );
 }
 
 // A seat that names its own address as its orchestrator names no
@@ -770,7 +781,7 @@ async fn a_seat_the_book_names_as_its_own_starter_has_that_starter_told_beside_t
     assert_eq!(to, ["peer.oar001", "peer.own001"], "the starter too");
     for (to, text) in &said {
         assert!(
-            text.contains("Its own connection answered to OAR001: read there,"),
+            text.contains("By the session's own word its connection answered to OAR001."),
             "{to} reads whose address the starter's is: {text}"
         );
     }
