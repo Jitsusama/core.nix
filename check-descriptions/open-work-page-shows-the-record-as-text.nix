@@ -14,6 +14,11 @@
   alone; and for one dated ahead of a clock set back, the clock coming within ten minutes
   of its date, a whole record, or its removal, said to lose the last one; a record that
   can't be kept is laid and fails the pass; a link laid where the page goes, or left by a
-  pass that was stopped, is replaced and never written through; and no folder for the page
-  fails saying what makes one
+  pass that was stopped, is replaced and never written through; no folder for the page
+  fails saying what makes one; and each pass writes, dated, the count the record's first
+  line says for the launcher's row, of a record shown with no word against it alone: none of
+  one that stopped coming, which is said as that, of one turned away, of none, or of a first
+  line that is no count; a count that can't be written fails the pass, which keeps the record
+  all the same, a record that can't be kept is counted all the same, and where both fail
+  both are said, as a record turned away is beside a count that can't be written
 ''

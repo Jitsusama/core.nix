@@ -9,7 +9,9 @@
   drawer's times are worded by the clock, the sessions beside the one drawn are found
   to watch their drawers ahead, what it landed is kept past its end, the landing he's on is
   the one whose drawer is out or whose step he stands in, and what a Reopen Them
-  All walk found gone is said as one folder gone or many, then how many reopened;
+  All walk found gone is said as one folder gone or many, then how many reopened, and a
+  session to reopen whose window shut says at its side its quest, when the window was lost
+  and its machine, the machine kept least;
   and a session working past a long run of slashes in its path is found at once;
   and each word a carry says by, back or home, is in the launcher's words;
   and a want that only shows him a look to read holds no ask open, so his words reach its

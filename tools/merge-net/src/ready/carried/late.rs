@@ -35,7 +35,7 @@ use crate::rules::{self, Area, lock};
 /// The VM tests whose pass at a head stands whatever names them or
 /// moved: those `tools/merge-net/must-run.txt` runs before a merge
 /// though a revert mends what they find.
-const A_REVERT_MENDS: [&str; 1] = ["vm-desktop-keeps-pace"];
+const A_REVERT_MENDS: [&str; 2] = ["vm-desktop-keeps-pace", "vm-desktop-keeps-pace-in-places"];
 
 /// Holds the head `of.0` to main, `of.1`, where a revert comes too
 /// late for one of `reached.0`, the tests main's moves reach, of

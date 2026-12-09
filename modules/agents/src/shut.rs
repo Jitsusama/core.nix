@@ -47,6 +47,10 @@ impl Kept {
     /// any program may ask this: reopen.rs offers one whose window shut
     /// whatever he forgot of the file. It goes by pi's id for it where
     /// its presence says one, else by the node's.
+    /// Its quest's title is kept beside its name, since its row has to
+    /// say what it worked on to a man who no longer knows which it was
+    /// (Joel, 2026-12-09: "i don't remember what they were"), and the
+    /// record that said it may be out of reach by then.
     /// Whether it was kept: not one the node names no id, address or
     /// machine of.
     pub fn shut(&mut self, record: &Value, at: &str) -> bool {
@@ -59,6 +63,7 @@ impl Kept {
         let one = json!({
             "id": id, "address": address, "machine": machine,
             "title": session.named().0, "quest": session.quest(), "cwd": "",
+            "questTitle": session.quest_title(),
             SHUT: {"from": machine, "at": at},
         });
         self.shut.retain(|kept| kept["address"] != address);
@@ -275,10 +280,22 @@ mod tests {
         assert_eq!(
             all[1]["session"],
             json!({"id": "r-skiff", "address": "SKIFF1", "machine": "harbour",
-                "title": "On SKIFF1", "quest": "QEST-REEF", "cwd": "",
+                "title": "On SKIFF1", "quest": "QEST-REEF", "cwd": "", "questTitle": "",
                 "attach": ["ssh", "-t", "harbour", "mycelium", "attach", "r-skiff"],
                 "shut": {"from": "harbour", "at": "2026-12-09T01:24:07.000Z"}}),
             "as restore.json names one held elsewhere, by the node's own record"
+        );
+        // Its quest's title is kept as its record said it when the window shut.
+        let mut titled = room("r-punt", "PUNT03");
+        titled["presence"]["questInfo"]["title"] = json!("Reef Survey");
+        let mut apart = Kept::default();
+        assert!(
+            apart.shut(&titled, "2026-12-09T01:24:11.000Z"),
+            "one is kept"
+        );
+        assert_eq!(
+            apart.shut[0]["questTitle"], "Reef Survey",
+            "what it worked on is kept for its row to say"
         );
         // One that ended there, or runs here now, is offered no more.
         let mut ended = skiff.clone();

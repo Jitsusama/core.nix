@@ -31,7 +31,9 @@
 # desktop, its boot and helpers from desktop_session.py. So a
 # change to one area reruns only that one, and the areas run side by side.
 # The root's checks.nix names each area, or the checks.nix of its area of
-# tests/vm/ once it has moved there.
+# tests/vm/ once it has moved there. An area whose cases run too long in
+# one machine is named there more than once, each time with the cases it
+# runs (`only`) and all but one with a name of its own (`part`).
 #
 # Long because every desktop area's VM test boots this one machine, so the
 # stand-ins each area needs, and which areas bring them, are declared here
@@ -46,6 +48,11 @@
   pkgs,
   area,
   gallery ? false,
+  # The cases of the area's file this test runs, as pytest's -k takes them,
+  # or null for them all; and what its name gains where the area is named
+  # more than once.
+  only ? null,
+  part ? "",
   # The screen's size in pixels. Every area but the looks areas,
   # looks-machine, looks-programs and launcher-keeps-up keeps the one its
   # pictures were taken on; those have the laptop's, so the launcher and its
@@ -571,7 +578,10 @@ let
   '';
 in
 import ../lib/pytest-vm-test.nix { inherit pkgs; } {
-  name = "desktop-${area}${pkgs.lib.optionalString gallery "-gallery"}";
+  name = "desktop-${area}${
+    pkgs.lib.optionalString (part != "") "-${part}"
+  }${pkgs.lib.optionalString gallery "-gallery"}";
+  inherit only;
   # Reads the colours of the windows it shoots. The desktop it drives
   # is desktop_session.py, a module of the driver's Python, which
   # every area imports, with how it waits on what's reported (heard.py).
@@ -1680,6 +1690,8 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
       pkgs
       area
       screen
+      only
+      part
       ;
     gallery = true;
   };
