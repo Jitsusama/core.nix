@@ -140,12 +140,14 @@ pub struct Took {
 }
 
 /// What a stop standing couldn't hold again at a look, and why; or
-/// its record's folder that an ask couldn't sync, though the stop holds.
+/// its record's folder that an ask couldn't sync, though the stop holds;
+/// or what a look couldn't read, of a stop's own record or of what
+/// stops paused here, which it knows no standing stop for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unheld {
     /// What it is of: a realm's starts, one way agents' work or timers
-    /// couldn't be held or the stop's record, so the journal rations each
-    /// apart.
+    /// couldn't be held, the stop's record or what went unread, so the
+    /// journal rations each apart.
     pub what: String,
     /// What Joel is told of it, with what it leaves open and when it is
     /// tried again.
@@ -174,8 +176,9 @@ pub struct Tended {
     pub refused: Vec<String>,
     /// What a stop standing couldn't hold again: agents' starts open
     /// that couldn't be refused, or work and timers that couldn't be
-    /// listed, written down, frozen or stopped; and a record's folder
-    /// that couldn't be synced.
+    /// listed, written down, frozen or stopped; a record's folder
+    /// that couldn't be synced; and, whether or not a stop stands,
+    /// what the look couldn't read of what stops paused here.
     pub unheld: Vec<Unheld>,
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
@@ -238,7 +241,12 @@ pub fn id(at: u64) -> String {
 /// record can't be read, so once that reads as standing it holds
 /// again. A record that is gone, torn or no text was read: it stands
 /// for no stop, and is undone on this machine, each machine it
-/// reached asked nothing. A look holds this machine
+/// reached asked nothing. What a stop paused here whose record
+/// couldn't be read, or wasn't listed, is another matter
+/// (`Unpaused`): the look comes to no stop for it, so holds nothing
+/// again for that stop, undoes nothing of it and holds no other
+/// stop's undo back for it, and tells that too as what it couldn't
+/// hold, whether or not a stop stands. A look holds this machine
 /// alone: one the stop reached keeps nothing a look there reads, so
 /// its starts are asked refused at the stop and by nothing after. A
 /// record that can't be written is told as what the look couldn't hold
@@ -280,7 +288,9 @@ fn tend_minding(
     let standing: Vec<String> = stops.into_iter().map(|stop| stop.id).collect();
     let mut tended = Tended::default();
     let mut starts = standing::Gathered::default();
-    let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
+    let (paused, unpaused) = pauses_read(state);
+    tended.unheld.extend(standing::unpaused(&unpaused));
+    let mut records: Vec<Value> = paused.into_iter().map(|one| one.1).collect();
     // What the look couldn't read of a record's stop. One that was
     // read is held or undone as it reads, whatever of its folder went
     // unread.
@@ -440,17 +450,19 @@ pub fn left(state: &Path) -> Vec<String> {
 /// and whose pause isn't undone.
 #[must_use]
 pub fn stands(state: &Path) -> Option<String> {
-    stands_among(state, &standing_ids(state))
+    stands_among(&pauses(state), &standing_ids(state))
 }
 
-/// As [`stands`], of the stops `standing` by id, for whoever has read
-/// them already and would have one read say all it says.
-fn stands_among(state: &Path, standing: &[String]) -> Option<String> {
-    pauses(state)
-        .into_iter()
+/// As [`stands`], of the pauses `paused` and the stops `standing` by
+/// id, for whoever has read both already and would have one read of
+/// each say all it says.
+fn stands_among(paused: &[(PathBuf, Value)], standing: &[String]) -> Option<String> {
+    paused
+        .iter()
         .filter(|(_, paused)| paused["undone"].is_null())
-        .filter_map(|(_, paused)| paused["id"].as_str().map(str::to_owned))
-        .find(|id| standing.contains(id))
+        .filter_map(|(_, paused)| paused["id"].as_str())
+        .find(|id| standing.iter().any(|stands| stands == id))
+        .map(str::to_owned)
 }
 
 fn standing_ids(state: &Path) -> Vec<String> {
@@ -462,21 +474,91 @@ fn standing_ids(state: &Path) -> Vec<String> {
 
 /// What each stop-all under `state` paused, from its `.json` files only.
 fn pauses(state: &Path) -> Vec<(PathBuf, Value)> {
-    let Ok(entries) = fs::read_dir(state.join(PAUSED)) else {
-        return Vec::new();
+    pauses_read(state).0
+}
+
+/// What of the pauses kept under a state folder gave no record of
+/// one, each by its path with why. What a stop paused under such a
+/// file, or under a record its folder's listing didn't come to, no
+/// look holds again and nothing undoes (`tend_minding`, [`settle`]),
+/// so whoever tells of the pauses says it. What a listing cut short
+/// did give is read, held and undone as ever.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Unpaused {
+    /// The folder, where it couldn't be listed for any reason but that
+    /// the machine finds none, or its listing was cut short, which
+    /// leaves unread each record it didn't come to. One the machine
+    /// says isn't found is no fault: no stop paused anything here.
+    /// Any other failure to list names it, a state folder that is
+    /// itself a file among them.
+    folder: Option<String>,
+    /// Each `.json` file listed that couldn't be read, or that reads
+    /// and is no record of a pause, in the files' order.
+    records: Vec<String>,
+}
+
+impl Unpaused {
+    /// The first to name: the folder where it didn't list whole, since
+    /// what it didn't come to may be any stop's, and else the first
+    /// record that gave none.
+    fn first(&self) -> Option<&str> {
+        let record = || self.records.first();
+        self.folder.as_ref().or_else(record).map(String::as_str)
+    }
+}
+
+/// As [`pauses`], and beside them what gave no record of a pause.
+fn pauses_read(state: &Path) -> (Vec<(PathBuf, Value)>, Unpaused) {
+    let folder = state.join(PAUSED);
+    let named = |why: &io::Error| format!("{}: {why}", folder.display());
+    let (files, cut) = match fs::read_dir(&folder) {
+        Ok(entries) => listed(entries.map(|entry| entry.map(|entry| entry.path()))),
+        Err(why) if why.kind() == io::ErrorKind::NotFound => return Default::default(),
+        Err(why) => (Vec::new(), Some(why)),
     };
-    let mut found: Vec<(PathBuf, Value)> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .filter_map(|path| {
-            let paused = serde_json::from_str::<Value>(&fs::read_to_string(&path).ok()?).ok()?;
-            paused["id"].as_str()?;
-            Some((path, paused))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    let mut unread = Unpaused {
+        folder: cut.as_ref().map(named),
+        records: Vec::new(),
+    };
+    let mut found = Vec::new();
+    for path in files {
+        match read_paused(&path) {
+            Ok(paused) => found.push((path, paused)),
+            Err(why) => unread.records.push(format!("{}: {why}", path.display())),
+        }
+    }
+    (found, unread)
+}
+
+/// The `.json` files among `entries`, a folder's listing, in their
+/// names' order, and the error that cut the listing short where one
+/// did: what it gave before that is kept and nothing is asked of it
+/// after.
+fn listed(entries: impl Iterator<Item = io::Result<PathBuf>>) -> (Vec<PathBuf>, Option<io::Error>) {
+    let (mut files, mut cut) = (Vec::new(), None);
+    for entry in entries {
+        match entry {
+            Ok(path) if path.extension().is_some_and(|kind| kind == "json") => files.push(path),
+            Ok(_) => {}
+            Err(why) => {
+                cut = Some(why);
+                break;
+            }
+        }
+    }
+    files.sort();
+    (files, cut)
+}
+
+/// The record of a pause kept at `path`, or why it gave none.
+fn read_paused(path: &Path) -> Result<Value, String> {
+    let text = fs::read_to_string(path).map_err(|why| why.to_string())?;
+    let paused: Value =
+        serde_json::from_str(&text).map_err(|why| format!("it holds no record: {why}"))?;
+    if paused["id"].as_str().is_none() {
+        return Err("it names no stop".to_owned());
+    }
+    Ok(paused)
 }
 
 fn names(value: &Value, key: &str) -> Vec<String> {
