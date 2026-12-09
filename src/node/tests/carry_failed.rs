@@ -2657,3 +2657,84 @@ async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
         );
     }
 }
+
+// Two keepers' row of 9 December 2026: the line took whatever a
+// session's presence put under that name, of any shape and length,
+// into this node's record of carries. It keeps of it only the steps
+// this node knows, each once, and nothing of what is no list.
+#[tokio::test]
+async fn a_carrys_line_keeps_of_its_harnesss_steps_only_those_this_node_knows() {
+    use super::super::worker::tests::presence;
+    use super::carries_itself::{listed, skiff_room};
+    let long = "x".repeat(4000);
+    for (says, keeps) in [
+        (
+            json!(["start-unsent", "push", long, 7, {"step": "share"}, "start", "push"]),
+            json!(["push", "start-unsent"]),
+        ),
+        (json!(["close", "answer"]), json!([])),
+        (json!("start-unsent"), Value::Null),
+        (json!({"start-unsent": true}), Value::Null),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_room(dir.path(), &store);
+        let mut running = presence("01b2", "7WRKR1");
+        running["carryFailedSteps"] = says.clone();
+        store.start_here("01b2", running, true);
+        room.read_sessions();
+        let target = listed(&room, "01b2");
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
+        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, json!({}));
+        let (_, _, kept) = judged.await.expect("the carry is judged");
+        assert_eq!(
+            kept.get("carryFailedSteps").cloned().unwrap_or(Value::Null),
+            keeps,
+            "of {says}: {kept}"
+        );
+    }
+}
+
+// A keeper's row of 9 December 2026: the mark that placement here
+// answered nowhere was cleared only as a start was answered, so one
+// left by a placing that no start of the carry asked for counted the
+// next start, refused for another reason, as answered nowhere.
+#[tokio::test]
+async fn a_nowhere_answered_to_no_start_of_the_carry_counts_toward_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let one = crate::carry::Done {
+        session: "s-harbour".to_owned(),
+        started_before: None,
+    };
+    let arrival = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+    let at = jiff::Timestamp::now().as_millisecond();
+    let why = skiff
+        .placed((arrival, at), None, Screen::Ground, false)
+        .await
+        .expect_err("skiff knows no tern to place it on");
+    assert!(why.starts_with(NOWHERE), "by its own placement: {why}");
+    let bare = Start {
+        command: Vec::new(),
+        ..skiff.back_start("s-harbour")
+    };
+    let refused = match answered(&skiff, Ok(Request::Start(bare))).await {
+        Answer::Err(why) => why,
+        other => panic!("a start that names no program is refused: {other:?}"),
+    };
+    assert!(
+        !refused.starts_with("nowhere"),
+        "before any placement: {refused}"
+    );
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &refused)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start")),
+        "its carry stands failed at its start step"
+    );
+}

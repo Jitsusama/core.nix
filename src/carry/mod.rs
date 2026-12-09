@@ -7705,6 +7705,27 @@ mod tests {
         );
     }
 
+    // A keeper's row of 9 December 2026: the stop was looked for at
+    // the words' last character alone, so words that close their
+    // sentence inside a quote or a bracket («tern said "no room."»)
+    // were given a second stop after it.
+    #[test]
+    fn words_that_close_inside_a_quote_or_a_bracket_gain_no_second_stop() {
+        let places = (QUEST, "BUSY01", "tern");
+        for (said, ends) in [
+            ("tern said \"no room.\"", "tern said \"no room.\""),
+            ("it failed (see its log.)", "it failed (see its log.)"),
+            ("is it 'up?'", "is it 'up?'"),
+            ("it failed (see its log)", "it failed (see its log)."),
+            ("tern said \"no room\"", "tern said \"no room\"."),
+        ] {
+            let failed = ("push".to_owned(), said.to_owned());
+            let told = ended_said(places, Err(Some(&failed)));
+            let ends = format!("carries it no further: {ends}");
+            assert!(told.ends_with(&ends), "{said:?} ends {ends:?}: {told}");
+        }
+    }
+
     // A reader's read of 9 December 2026: a room stopped after the
     // share had its carry's start answered nowhere by the sending
     // node's own placement, with nothing sent off the machine, and
