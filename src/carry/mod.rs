@@ -824,6 +824,34 @@ pub fn orchestrator_said(
 ) -> String {
     let carry =
         format!("The carry of {names} ({quest}, which you orchestrate) to {to}, ordered by {by},");
+    no_further(&carry, failed)
+}
+
+/// What the cell that started `names`, sessions of `quest`, is told
+/// where their carry to `to`, which `by` ordered and it didn't,
+/// `failed` and left them closed where they were: that it hears as
+/// the cell that started them, which says no more of whose they are
+/// than that, then the step and that step's own words, escaped and
+/// cut as [`ended_said`] cuts them. A cell that orchestrates a quest
+/// from another machine is in no record of the carrying node's, and
+/// is most often the cell that started the quest's sessions.
+#[must_use]
+pub fn starter_said(
+    (quest, names, to): (&str, &str, &str),
+    by: &str,
+    failed: Option<&(String, String)>,
+) -> String {
+    let carry = format!(
+        "You are told this as the cell that started {names}, whose carry ({quest}) to {to}, \
+         ordered by {by},"
+    );
+    no_further(&carry, failed)
+}
+
+/// That what `carry` opens by naming `failed`, at the step and with
+/// the step's own words where one said why, escaped and cut as
+/// [`ended_said`] cuts them, and that the node carries it no further.
+fn no_further(carry: &str, failed: Option<&(String, String)>) -> String {
     match failed {
         Some((step, said)) => format!(
             "{carry} failed at its {step} step, and this machine's node carries it no \
