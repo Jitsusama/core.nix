@@ -209,16 +209,56 @@ const UNREAD_HERE: &str = "its stop's record here can't be read";
 pub(super) const HELD_BACK: &str =
     ", not tried again while a stop's record here is unread or reads as standing";
 
-/// Whether `step`, one an undo is told it couldn't take, says its
-/// stop's own record couldn't be read or reads as standing: the stop
-/// may stand, so a look that reads it as standing holds again all it
-/// names, and no look tries the undo again until it reads as resumed
-/// or is taken away.
-pub(super) fn may_stand(step: &str) -> bool {
+/// What this machine's undo waits on where it couldn't read its
+/// stop's record: a look that reads it as resumed, or one that finds
+/// it taken away, which undoes here and leaves nothing here to ask
+/// the machines the stop reached with ([`NO_RECORD`]).
+const UNTIL_READ: &str = ", not tried again until that record reads as resumed, or is taken \
+     away, which undoes what it holds here alone";
+
+/// What a machine the stop reached waits on while the stop's record
+/// here can't be read: taken away, it would be asked nothing.
+const UNTIL_RESUMED: &str = ", not tried again until that record reads as resumed";
+
+/// What an undo waits on whose stop's record wasn't listed: a look
+/// reads a record only through its folder's listing, so one that
+/// can't list it neither undoes a record resumed nor finds one gone.
+const UNTIL_LISTED: &str =
+    ", not tried again until the stops' folder lists and that record reads as resumed";
+
+/// What `step`, one an undo is told it couldn't take, waits on where
+/// it says its stop's own record couldn't be read or reads as
+/// standing, and none for any other step: the stop may stand, so a
+/// look that reads it as standing holds again all it names, and no
+/// look tries the undo again before what is answered. Each is what
+/// the wait needs and not all it may: another stop's record unread
+/// holds the undo back as well.
+pub(super) fn until(step: &str) -> Option<&'static str> {
     let unread = step
         .strip_prefix("couldn't ")
         .is_some_and(|what| what.starts_with(UNREAD));
-    unread || [UNLISTED, STANDS_HERE, UNREAD_HERE].contains(&step)
+    match step {
+        _ if unread => Some(UNTIL_READ),
+        UNREAD_HERE => Some(UNTIL_RESUMED),
+        UNLISTED | STANDS_HERE => Some(UNTIL_LISTED),
+        _ => None,
+    }
+}
+
+/// Whether `step` says its stop's own record couldn't be read or
+/// reads as standing ([`until`]).
+pub(super) fn may_stand(step: &str) -> bool {
+    until(step).is_some()
+}
+
+/// What of the stop `paused` records went unread among `unread`, as a
+/// look and a typed resume's line each weigh it.
+pub(super) fn unread_of<'a>(
+    paused: &Value,
+    unread: &'a resume::Unread,
+) -> Option<resume::Missed<'a>> {
+    let id = paused["id"].as_str().unwrap_or_default();
+    unread.of(&file_of(id))
 }
 
 /// Takes each step of the undo of what `paused` records, this machine

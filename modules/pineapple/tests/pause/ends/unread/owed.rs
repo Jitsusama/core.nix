@@ -35,6 +35,10 @@ fn numbered(state: &Path) {
     fs::write(state.join(RECORD), record.to_string()).expect("the record with a number for id");
 }
 
+/// What an undo is said to wait on whose stop's record wasn't listed.
+const UNTIL_LISTS: &str =
+    ", not tried again until the stops' folder lists and that record reads as resumed";
+
 /// Whether the Mac among `took` is said to hold on, asked nothing.
 fn held_on(took: &[Took]) -> bool {
     took.iter()
@@ -66,6 +70,13 @@ fn a_resume_asks_no_machine_to_resume_a_stop_that_stands_and_each_once_it_is_res
          asks no machine the stop reached to resume it: the Mac would keep the record \
          as it stands and let agents' starts go: {took:?} {:?}",
         here.asked
+    );
+    let said = pause::said("resuming", &took, None);
+    assert!(
+        said.matches(UNTIL_LISTS).count() == took.len() && !said.contains("taken away"),
+        "and each is said to wait on the folder listing and the record reading as \
+         resumed, not on the record taken away, which no look that can't list the \
+         folder finds: {said:?}"
     );
     drop(shut);
     let looked = tended(&plan(), &state, 2 + 60_000, &mut here);

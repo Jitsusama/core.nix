@@ -248,21 +248,24 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
             format!(
                 "resumed stop-all-1; resuming every session on here; here couldn't read \
                  its stop's record, which holds again if it reads as standing: \
-                 Input/output error, tried again once that record reads as resumed or \
-                 is taken away; mac its stop's record here can't be read, tried again \
-                 once that record reads as resumed or is taken away{may}"
+                 Input/output error, not tried again until that record reads as \
+                 resumed, or is taken away, which undoes what it holds here alone; mac \
+                 its stop's record here can't be read, not tried again until that \
+                 record reads as resumed{may}"
             ),
             format!(
                 "resuming every session on here; here its stop's record wasn't listed \
-                 and reads as standing, so it holds again once listed, tried again \
-                 once that record reads as resumed or is taken away; mac its stop's \
-                 record here reads as standing, tried again once that record reads \
-                 as resumed or is taken away{may}"
+                 and reads as standing, so it holds again once listed, not tried \
+                 again until the stops' folder lists and that record reads as \
+                 resumed; mac its stop's record here reads as standing, not tried \
+                 again until the stops' folder lists and that record reads as \
+                 resumed{may}"
             ),
         ),
         "an undo whose own stop's record couldn't be read, or reads as standing \
-         unlisted, is of a stop on everything that may stand: no look undoes until \
-         it reads as resumed or is taken away, and one that reads it standing holds \
+         unlisted, is of a stop on everything that may stand: no look undoes before \
+         what each step is said to wait on, which taking a record away brings only \
+         for this machine's own, and one that reads it standing holds \
          every agent again"
     );
     assert!(
@@ -375,8 +378,9 @@ fn a_resume_beside_a_stop_on_less_and_one_unread_says_both() {
         }),
         format!(
             "resumed slack:C1:1.0; resuming every session on here; here couldn't thaw \
-             work-1.scope: refused, {listed}, tried again once that record reads as \
-             resumed or is taken away; mac couldn't resume there: refused, not tried \
+             work-1.scope: refused, {listed}, not tried again until the stops' \
+             folder lists and that record reads as resumed; mac couldn't resume \
+             there: refused, not tried \
              again while a stop's record here is unread or reads as standing; 1 other \
              stop still stands, so what it names stays stopped; a stop that couldn't \
              be read here may stand still, so other agents may stay stopped too\n"
@@ -669,6 +673,92 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
     assert!(
         refused_here(&stops.join("none"), &resumed).is_empty(),
         "where the stops' folder can't be listed, nothing is said refused"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn only_a_pause_whose_own_stop_went_unread_holds_undos_back_and_is_what_is_named() {
+    let state = state("held-own");
+    let stops = state.join("stops");
+    fs::create_dir_all(state.join("paused")).expect("a folder of pauses");
+    let pause = |id: &str| {
+        let paused = json!({"id": id, "undone": null});
+        fs::write(state.join(format!("paused/{id}.json")), paused.to_string())
+            .expect("a pause is written");
+    };
+    // Another's record unread, first by name, beside a pause whose own
+    // stop reads as resumed, as a look's undo that couldn't thaw leaves.
+    let other = stops.join("folder.json");
+    fs::create_dir_all(&other).expect("a folder in a record's place");
+    let resumed = json!({"id": "stop-all-2", "shadow": false, "reaches": ["everything"],
+        "resumed": {"at": 5, "by": "joel"}});
+    fs::write(stops.join("stop-all-2.json"), resumed.to_string()).expect("a record is written");
+    pause("stop-all-2");
+    let first = format!("{}: Is a directory (os error 21)", other.display());
+    assert_eq!(
+        after(&state),
+        (None, beside(0, Some(&first))),
+        "a pause not yet undone whose own stop's record was read holds no undo back, \
+         whatever else went unread: a look tries what is left each minute"
+    );
+    // Its own unread too, later by name than the other's.
+    let own = stops.join("stop-all-3.json");
+    fs::create_dir_all(&own).expect("a folder in its stop's record's place");
+    pause("stop-all-3");
+    let holds = Beside {
+        held: true,
+        ..beside(
+            0,
+            Some(&format!("{}: Is a directory (os error 21)", own.display())),
+        )
+    };
+    assert_eq!(
+        after(&state),
+        (None, holds.clone()),
+        "one whose own went unread holds them back, and its record is what is named, \
+         ahead of one unread that is first by name and holds nothing"
+    );
+    let stuck = [took("here", &["couldn't thaw work-1.scope: refused"])];
+    let under = line(&Typed {
+        stands: Some("stop-all-9"),
+        beside: &holds,
+        ..typed(&[], &stuck, &[])
+    });
+    assert!(
+        under.starts_with(
+            "thawing every session on here; here couldn't thaw work-1.scope: refused; "
+        ),
+        "under a stop on everything that stands a step is said bare, held back or \
+         not: {under:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_pause_whose_stops_folder_wont_list_is_held_back_and_the_folder_is_what_is_named() {
+    // A stops' folder that can't be listed: a file in its place.
+    let state = state("held-folder");
+    fs::remove_dir_all(state.join("stops")).expect("the stops' folder taken away");
+    fs::write(state.join("stops"), "").expect("a file in the folder's place");
+    fs::create_dir_all(state.join("paused")).expect("a folder of pauses");
+    let paused = json!({"id": "stop-all-1", "undone": null});
+    fs::write(state.join("paused/stop-all-1.json"), paused.to_string()).expect("a pause");
+    let folder = format!(
+        "{}: Not a directory (os error 20)",
+        state.join("stops").display()
+    );
+    assert_eq!(
+        after(&state),
+        (
+            None,
+            Beside {
+                held: true,
+                ..beside(0, Some(&folder))
+            }
+        ),
+        "a pause not yet undone whose stop's folder wouldn't list is held back too, \
+         the folder what is named"
     );
     let _ = fs::remove_dir_all(&state);
 }

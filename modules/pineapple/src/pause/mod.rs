@@ -282,10 +282,7 @@ fn tend_minding(
     // What the look couldn't read of a record's stop. One that was
     // read is held or undone as it reads, whatever of its folder went
     // unread.
-    let unread_of = |paused: &Value| {
-        let id = paused["id"].as_str().unwrap_or_default();
-        unread.of(&file_of(id))
-    };
+    let unread_of = |paused: &Value| undoing::unread_of(paused, &unread);
     // Whether a stop holds every other stop's undo back: one not yet
     // undone that stands, or that the look couldn't read and so may
     // stand. Undone is as the record here says: a pause a look undid
@@ -456,9 +453,9 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// sessions stay stopped: how many sessions, on which machines, and
 /// each step a machine couldn't take, with why, and for "resuming"
 /// that it is tried again each minute, or, where a step says the
-/// stop's own record can't be read or reads as standing, once that
-/// reads as resumed or is taken away, since no look undoes until
-/// then. A step beside such a one is said not tried again meanwhile:
+/// stop's own record can't be read or reads as standing, not until
+/// what that step waits on ([`undoing::until`]), since no look undoes
+/// before. A step beside such a one is said not tried again meanwhile:
 /// a look undoes nothing while any stop not yet undone stands or went
 /// unread. One stop's undo has every machine wait so or none, so that
 /// is said only of several stops' undos given as one, as a resume
@@ -517,9 +514,9 @@ fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> S
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let waits = one.failed.iter().any(|step| undoing::may_stand(step));
-        let so = if waits && act == "resuming" {
-            ", tried again once that record reads as resumed or is taken away"
+        let waits = one.failed.iter().find_map(|step| undoing::until(step));
+        let so = if let Some(until) = waits.filter(|_| act == "resuming") {
+            until
         } else if held && act == "resuming" {
             undoing::HELD_BACK
         } else if one.recorded || act != "stopping" {

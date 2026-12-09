@@ -51,13 +51,15 @@ pub struct Typed<'a> {
 pub struct Beside {
     /// How many live stops stand that reach less than everything.
     pub narrower: usize,
-    /// What went unread first and why, where a stop may stand unseen:
-    /// the stops' folder, which couldn't be listed whole, or a record
-    /// in it, each by its path.
+    /// What went unread and why, where a stop may stand unseen: what
+    /// holds every undo back where something does, and else what went
+    /// unread first. It is the stops' folder, which couldn't be
+    /// listed whole, or a record in it, each by its path.
     pub unread: Option<String>,
     /// Whether a look undoes nothing as the stops read: a stop here
     /// that isn't yet undone went unread, which holds every stop's
-    /// undo back until it reads or is taken away.
+    /// undo back until a look reads it, or finds it gone from a
+    /// folder that lists.
     pub held: bool,
 }
 
@@ -193,7 +195,9 @@ pub fn line(typed: &Typed) -> String {
 /// may stand unseen, named by its path so it can be found whatever
 /// folder Joel types in. One in shadow holds nothing, so is neither.
 /// And whether a stop kept paused here, not yet undone, is among what
-/// went unread, as a look weighs it (`tend_minding`).
+/// went unread, as a look weighs it (`tend_minding`): where one is,
+/// its record or its folder is what is named, ahead of any other, so
+/// the one path on the line is of what holds the undo back.
 #[must_use]
 pub fn after(state: &Path) -> (Option<String>, Beside) {
     let stops = state.join("stops");
@@ -207,14 +211,20 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
     let whole = |stop: &&resume::Standing| resume::reaches(&stop.record).contains(&"everything");
     let stands =
         super::stands_among(state, &ids).or_else(|| live().find(whole).map(|stop| stop.id.clone()));
-    let held = super::pauses(state).iter().any(|(_, paused)| {
-        let id = paused["id"].as_str().unwrap_or_default();
-        paused["undone"].is_null() && unread.of(&file_of(id)).is_some()
-    });
-    let unread = unread.first().map(|(record, why)| match record {
+    let named = |record: Option<&str>, why: &std::io::Error| match record {
         Some(stem) => format!("{}: {why}", stops.join(format!("{stem}.json")).display()),
         None => format!("{}: {why}", stops.display()),
+    };
+    let holds = super::pauses(state).iter().find_map(|(_, paused)| {
+        let missed = undoing::unread_of(paused, &unread).filter(|_| paused["undone"].is_null())?;
+        let file = file_of(paused["id"].as_str().unwrap_or_default());
+        Some(match missed {
+            resume::Missed::Record(why) => named(Some(&file), why),
+            resume::Missed::Folder(why) => named(None, why),
+        })
     });
+    let held = holds.is_some();
+    let unread = holds.or_else(|| unread.first().map(|(record, why)| named(record, why)));
     let narrower = live().filter(|stop| !whole(stop)).count();
     let beside = Beside {
         narrower,
