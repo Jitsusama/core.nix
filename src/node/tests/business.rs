@@ -297,6 +297,26 @@ async fn a_machine_a_process_apart_holds_the_claim_of_is_no_row() {
     assert_eq!(said["linked"], one, "gull is none this node links");
 }
 
+// Council 000006 (F1, F8): the command refuses an answer that names
+// nothing it weighed, so a node that links no machine at all must
+// still name what it would weigh of one, or the command would fail at
+// every such node.
+#[tokio::test]
+async fn a_node_that_links_no_machine_still_names_what_it_weighs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, _rooms) = home(dir.path(), &store, &[], &[]);
+
+    let said = business(&skiff, |_| true).await;
+
+    assert_eq!(said["linked"], json!([]), "it links none");
+    assert_eq!(
+        said["weighs"],
+        json!(crate::wire::Linked::WEIGHS),
+        "and names each word it would weigh"
+    );
+}
+
 // Council 000004 (F51): a reader checks an answer's `weighs` against
 // the names this build reads, so a word added to a row and not to
 // those names would be said by a node whose answer still claimed it
