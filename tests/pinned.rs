@@ -813,3 +813,26 @@ fn a_link_to_the_machine_that_keeps_copies_says_its_dial_and_its_keys() {
     );
     assert!(said.contains(&wanted), "{wanted:?} is said: {said}");
 }
+
+// A link over SSH the node was told nothing of shares a quest whole,
+// as it always did: what the machine that keeps copies is left out of
+// is left out by its word alone.
+#[test]
+fn a_machine_dialled_with_no_word_of_copies_is_shared_a_quest_whole() {
+    let home = tempfile::tempdir().expect("a home");
+    let far = tempfile::tempdir().expect("tern's home");
+    let (home, far) = (home.path(), far.path());
+    a_quest_of_every_kind(home);
+    let (_kestrel, _tern) = kestrel_beside_tern(home, far, None);
+    shares(home, QUEST, true);
+    let theirs = record(far, QUEST);
+    for sent in READ.into_iter().chain(UNREAD) {
+        made(far, &theirs.join(sent), PATIENCE);
+    }
+    made(far, &scratch(far, QUEST).join("notes/tide.md"), PATIENCE);
+    let said = fs::read_to_string(home.join("log")).expect("the log");
+    assert!(
+        !said.contains("keeps copies"),
+        "and the log says of no machine that it keeps copies: {said}"
+    );
+}

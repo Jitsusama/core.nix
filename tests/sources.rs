@@ -311,3 +311,48 @@ fn a_link_is_marked_the_machines_that_keeps_copies_by_the_held_dial_alone() {
         "and it lays the mark of a worker with it, by the same dial"
     );
 }
+
+/// The body of the function `opening` begins in `code`, as far as the
+/// first line after it that closes a function of a type's own.
+fn body_of<'a>(code: &'a str, opening: &str) -> &'a str {
+    let from = code.find(opening).expect("the function is there");
+    let rest = &code[from..];
+    let to = rest.find("\n    }\n").or_else(|| rest.find("\n}\n"));
+    &rest[..to.expect("the function ends")]
+}
+
+// Round council-20261209T055013142-000041 (F1, F7, F12, F17): the
+// test a merge waits for reads the list of words a dial over SSH
+// says, so the dial must run that list and no other word, or the
+// list is proved and the command isn't.
+#[test]
+fn a_dial_over_ssh_runs_the_one_list_of_words_and_no_other() {
+    let dial = std::fs::read_to_string(src().join("link/dial.rs")).expect("the dial");
+    let code = before_its_tests(&dial);
+    let body = body_of(
+        &code,
+        "    fn spawn_through(&self, program: &str, realm: &str)",
+    );
+    assert!(
+        body.contains("ssh.args(self.dialled(realm));"),
+        "SSH is given the list: {body}"
+    );
+    let given = body.matches(".arg(").count() + body.matches(".args(").count();
+    assert_eq!(given, 1, "and no word beside it: {body}");
+}
+
+// The same round (F4, F13, F23): a node asks whether the file of
+// keys it was told of may be kept to before it does anything else,
+// so none starts a dial held to a file others may write.
+#[test]
+fn a_node_asks_of_its_file_of_keys_before_all_else_it_does() {
+    let command = std::fs::read_to_string(src().join("main.rs")).expect("the command");
+    let code = before_its_tests(&command);
+    let body = body_of(&code, "\nfn run_node(");
+    let first = body.lines().nth(2).map(str::trim);
+    assert_eq!(
+        first,
+        Some("node.keeper_held()?;"),
+        "the first thing a node does as it runs: {body}"
+    );
+}
