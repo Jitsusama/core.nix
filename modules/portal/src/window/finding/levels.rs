@@ -13,6 +13,13 @@ use crate::outline;
 use crate::quests::{self, Quest};
 use crate::receptors;
 use crate::talks;
+use crate::wrote;
+
+/// A cell's row with each line found under it.
+fn rows((cell, lines): Under) -> impl Iterator<Item = Found> {
+    let lines = lines.into_iter().map(Found::Line);
+    std::iter::once(Found::Cell(cell)).chain(lines)
+}
 
 impl<Out: Write> Window<Out> {
     /// Finds again over what's typed and what the node now holds, in
@@ -65,37 +72,32 @@ impl<Out: Write> Window<Out> {
             let wants = cells::wants(&self.held);
             Some(lines::among(&ordered(""), listed, &wants, &talked()))
         };
-        let said = |typed: &str, quests: &[Quest]| {
-            let quested = |cell: &Cell| {
-                let named = quests.iter().find(|quest| quest.id == cell.quest);
-                named.map(|quest| quest.name.clone()).unwrap_or_default()
-            };
-            lines::answering(every().unwrap_or_default(), typed, quested)
-        };
-        let rows = |(cell, lines): Under| {
-            let lines = lines.into_iter().map(Found::Line);
-            std::iter::once(Found::Cell(cell)).chain(lines)
-        };
+        let said = |quests: &[Quest]| self.holding(&ordered(""), every(), typed, quests);
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Changed => all.iter().filter(|cell| changed(cell)).count(),
             Lists::Cells => all.len(),
             Lists::Quests => grouped().len(),
             // A quest's cells, and once a word is typed every row
-            // it could find: what each of them says too.
+            // it could find: what each of them says and wrote too.
             Lists::Quest => {
-                let said = (!typed.trim().is_empty()).then(every).flatten();
-                let said = said.into_iter().flatten().filter(|(cell, _)| works(cell));
-                let said: usize = said.map(|(_, lines)| lines.len()).sum();
-                all.iter().filter(|cell| works(cell)).count() + said
+                let kept = (!typed.trim().is_empty()).then(every).flatten();
+                let under = |cell: &Cell| {
+                    let kept = kept.as_ref();
+                    1 + kept.map_or(0, |kept| wrote::under(cell, kept, &self.wrote))
+                };
+                all.iter().filter(|cell| works(cell)).map(under).sum()
             }
             Lists::Receptors => sensing().len(),
             Lists::Said => talked().len(),
             Lists::Outline => parted.len(),
             // Every row a word could find, the older things a cell
-            // did among them, which nothing typed doesn't list: a
-            // word then never finds more than the list is said to hold.
-            Lists::Search => every().into_iter().flatten().flat_map(rows).count(),
+            // did and what it wrote among them, which nothing typed
+            // doesn't list: a word then never finds more than the
+            // list is said to hold.
+            Lists::Search => {
+                every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &self.wrote))
+            }
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -119,7 +121,7 @@ impl<Out: Write> Window<Out> {
             Lists::Quest => {
                 let lane: Vec<Cell> = ordered("").into_iter().filter(works).collect();
                 let named: Vec<Cell> = cells().filter(works).collect();
-                let within = lines::within(&lane, &named, said(typed, &[]), typed);
+                let within = lines::within(&lane, &named, said(&[]), typed);
                 within.into_iter().flat_map(rows).collect()
             }
             Lists::Receptors => {
@@ -137,7 +139,7 @@ impl<Out: Write> Window<Out> {
                 let answering = parted.iter().filter(answering).cloned();
                 answering.map(Found::Part).collect()
             }
-            Lists::Search => said(typed, &grouped()).into_iter().flat_map(rows).collect(),
+            Lists::Search => said(&grouped()).into_iter().flat_map(rows).collect(),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.
@@ -151,6 +153,29 @@ impl<Out: Write> Window<Out> {
         if let (Some(now), Some((_, name))) = (renamed, self.finding.quest.as_mut()) {
             *name = now.name;
         }
+    }
+
+    /// What the cells in `order` say and wrote that answers the words
+    /// typed, each line under its cell, a quest among `quests` standing
+    /// for its cells by name. What each cell wrote is found only once
+    /// the node has listed what the cells say, `kept`: before that the
+    /// list says it is unread, and holds nothing.
+    fn holding(
+        &self,
+        order: &[Cell],
+        kept: Option<Vec<Under>>,
+        typed: &str,
+        quests: &[Quest],
+    ) -> Vec<Under> {
+        let quested = |cell: &Cell| {
+            let named = quests.iter().find(|quest| quest.id == cell.quest);
+            named.map(|quest| quest.name.clone()).unwrap_or_default()
+        };
+        let Some(kept) = kept else {
+            return Vec::new();
+        };
+        let kept = lines::answering(kept, typed, quested);
+        wrote::beside(order, kept, &self.wrote, typed, quested)
     }
 
     /// Goes out a level from the finder's list, as `-` goes up to the

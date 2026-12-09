@@ -18,6 +18,7 @@
 use std::fmt;
 use std::io::{self, Write, stdout};
 use std::panic::{self, PanicHookInfo};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -61,6 +62,7 @@ use crate::seen::Seen;
 use crate::shell::Back;
 use crate::theme::Theme;
 use crate::verbs;
+use crate::wrote::Written;
 
 mod finding;
 mod named;
@@ -139,6 +141,10 @@ pub struct Opens {
     /// What he has seen of each cell, by which the finder lists the
     /// ones that changed since.
     pub seen: Seen,
+    /// The folder pi keeps its sessions' logs in on this machine,
+    /// where the search across the cells reads what each wrote; none
+    /// where nothing names one, and no cell is then found by it.
+    pub logs: Option<PathBuf>,
 }
 
 /// How a window came by the cell it opens on.
@@ -229,6 +235,13 @@ pub struct Window<Out: Write> {
     /// its prompt, on a third thread, so neither of the others' asks
     /// gives way to it nor it to them.
     gathers: Sender<Asked>,
+    /// Where the sessions whose logs are read for what they wrote are
+    /// sent, by id, on a thread that reads this machine's files and
+    /// asks the node nothing.
+    recalls: Sender<Vec<String>>,
+    /// What each session wrote, as its log was last read: kept while
+    /// the window is, since reading it again reads what was added.
+    wrote: Written,
     /// Where the cells Joel said to close are sent to be closed, on a
     /// thread where nothing gives way: each one sent is closed.
     closing: Sender<Vec<Cell>>,
@@ -356,6 +369,10 @@ impl<Out: Write> Window<Out> {
             let _ = answers.send(Told::Reach(answered));
         });
         let answers = tell.clone();
+        let recalls = reach::recalling(opens.logs, move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
+        let answers = tell.clone();
         let closing = reach::closing(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
@@ -387,6 +404,8 @@ impl<Out: Write> Window<Out> {
             looks,
             reads,
             gathers,
+            recalls,
+            wrote: Written::new(),
             closing,
             reopening,
             order,
@@ -1323,6 +1342,8 @@ mod tests {
         read: Receiver<Asked>,
         /// Each time it asks the node for every cell's lines.
         gathered: Receiver<Asked>,
+        /// The sessions whose logs it has read, each time it asks.
+        recalled: Receiver<Vec<String>>,
         /// The cells it has the node's thread close, each time it does.
         closed: Receiver<Vec<Cell>>,
         /// The cells it has the shell's thread bring back, likewise.
@@ -1399,6 +1420,8 @@ mod tests {
         window.reads = reads;
         let (gathers, gathered) = mpsc::channel();
         window.gathers = gathers;
+        let (recalls, recalled) = mpsc::channel();
+        window.recalls = recalls;
         let (closing, closed) = mpsc::channel();
         window.closing = closing;
         let (reopening, reopened) = mpsc::channel();
@@ -1411,6 +1434,7 @@ mod tests {
             looked,
             read,
             gathered,
+            recalled,
             closed,
             reopened,
         }
@@ -1439,6 +1463,7 @@ mod tests {
             waits: Some(Waits::new()),
             last: Last::default(),
             seen: Seen::default(),
+            logs: None,
         }
     }
 
@@ -1686,6 +1711,16 @@ mod tests {
                 backs.collect::<Vec<String>>().join(", ")
             };
             self.reopened.try_iter().map(said).collect()
+        }
+
+        /// The sessions whose logs the window has had read since this
+        /// was last read, by id, each time it asked apart.
+        fn recalls(&self) -> Vec<String> {
+            let named = |mut sessions: Vec<String>| {
+                sessions.sort_unstable();
+                sessions.join(" ")
+            };
+            self.recalled.try_iter().map(named).collect()
         }
 
         /// How many times the window has asked the node for every
@@ -2397,6 +2432,76 @@ mod tests {
         assert_eq!(opened.rested_on(), "now       Mirrors the rooms");
         assert_eq!(opened.gathers(), 0, "an answer asked again");
         // Return on a line opens the cell that says it.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(2));
+        let asked = opened.asked();
+        assert_eq!(asked.last().map(String::as_str), Some("join MIRROR"));
+    }
+
+    #[test]
+    fn a_word_is_searched_in_what_the_cells_wrote_once_their_logs_are_read() {
+        use crate::wrote::{Folder, add, replied, typed};
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // The list of every cell reads no log; a level out counts the
+        // search's rows, so has both cells' sessions read.
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(opened.recalls(), [""; 0], "a list of cells read logs");
+        opened.type_in("-");
+        assert_eq!(opened.recalls(), ["s1 s2"], "going out a level");
+        let folder = Folder::of("window");
+        let said = [
+            typed("e1", "Cut the keys for the rooms"),
+            replied("e2", "The keys are cut.\nNothing else changed."),
+        ];
+        let log = folder.log("--src--/2026-12-09T10-00-00-000Z_s2.jsonl", None, &said);
+        let read = |opened: &mut Opened| {
+            let heard = Told::Reach(Answered::Wrote(folder.read(&["s1", "s2"])));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // What was written is no row until the node has listed what
+        // the cells say, which the list says is unread till then.
+        read(&mut opened);
+        let unread = opened.starting("Search  ");
+        assert!(unread.ends_with("  0"), "lines not read yet: {unread}");
+        node_lists(&mut opened, "Mirroring the rooms");
+        let counted = opened.starting("Search  ");
+        assert!(
+            counted.ends_with("  8"),
+            "five rows, three lines: {counted}"
+        );
+        opened.type_in("/search");
+        let went = Instant::now();
+        opened.returns(went);
+        assert_eq!(opened.recalls(), ["s1 s2"], "going in to the search");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  5 of 8"), "nothing typed: {titled}");
+        // A word typed finds the lines that hold it under their cell,
+        // the newest first, after what the cell says.
+        opened.type_in("/KEYS");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  3 of 8"), "a cell, two lines: {titled}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert!(opened.rested_on().contains("The Mirror Builds"), "its cell");
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "wrote     The keys are cut.");
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "you typed Cut the keys for the rooms");
+        // A log read again while the list floats is found over, the
+        // choice on its row; and the node's cells changing under the
+        // list has the logs read again.
+        add(&log, &[replied("e3", "New keys went to the rooms.")]);
+        read(&mut opened);
+        assert_eq!(opened.rested_on(), "you typed Cut the keys for the rooms");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  4 of 9"), "one line more: {titled}");
+        opened.type_in("kk");
+        assert_eq!(opened.rested_on(), "wrote     New keys went to the rooms.");
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.recalls(), ["s1 s2"], "the node's cells changed");
+        // Return on a line opens the cell that wrote it.
         opened.asked();
         opened.returns(went + Duration::from_secs(2));
         let asked = opened.asked();
@@ -5201,6 +5306,7 @@ mod tests {
             waits: Some(Waits::new()),
             last: Last::default(),
             seen: Seen::default(),
+            logs: None,
         };
         let outs = (Vec::new(), Vec::new());
         let window = Window::open(outs, opens, (60, 1), (0, 0), tell).expect("a shell joins");
