@@ -3,7 +3,7 @@
 //! from a decision (a record, a stop, a reply, a resume).
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use pineapple::deaf::{Deafness, Round, Search};
@@ -35,10 +35,11 @@ pub(super) struct Reader {
     origin: String,
     words: Words,
     shadow: bool,
-    /// The keys of the stops whose records it couldn't keep, so each
-    /// is said and written down once in its run, however many rounds
-    /// try to keep it again.
-    unkept: RefCell<HashSet<String>>,
+    /// Why the record of each stop it couldn't keep couldn't be, as
+    /// last said, by the stop's key: so each is said once for each
+    /// reason, and its line tried once, however many rounds try to
+    /// keep it again. One kept since is forgotten.
+    unkept: RefCell<HashMap<String, String>>,
 }
 
 impl Reader {
@@ -231,11 +232,15 @@ fn in_part(
 }
 
 /// Each new message `heard` judged once, in the order they were said, and
-/// kept as judged, but for a stop whose record couldn't be kept: it
-/// holds nothing, so it is left to weigh and keep again each round a
-/// search still gives it, written down the once, and written down
-/// again and answered, where the rules still let a reply through, in
-/// the round that keeps it. Each is weighed, and the stop it says kept, before
+/// kept as judged, but for a stop whose record couldn't be kept, as
+/// where the stops' folder can't be written or what is in the
+/// record's place can't be read: nothing is known to hold for it, so
+/// it is left to weigh and keep again each round a search still gives
+/// it, however long after it was said. Its line is written in the
+/// first of those rounds alone, where the log can be written then,
+/// and again, with its reply where the rules still let one through,
+/// in the round that keeps it or finds it kept, which is when one
+/// kept so late is heard. Each is weighed, and the stop it says kept, before
 /// anything is written down or answered of any of them: a reply is a
 /// post that waits on Slack, for as long as ten seconds, and a stop
 /// that waited behind its own reply, or behind the reply to a message
@@ -411,18 +416,19 @@ fn keep(reader: &Reader, state: &Path, weighed: &Weighed<'_>) -> Kept {
     }
     let source = weighed.source();
     let mut stop = record::stop(&source, &weighed.decision, weighed.now, reader.shadow);
-    let tried = reader.unkept.borrow().contains(&weighed.key);
+    let said = reader.unkept.borrow().get(&weighed.key).cloned();
     let stops = state.join("stops");
-    match (
-        keep_stop(&stops, &mut stop, weighed, reader.shadow, tried),
-        tried,
-    ) {
-        (true, _) => Kept::Yes,
-        (false, true) => Kept::StillNot,
-        (false, false) => {
-            reader.unkept.borrow_mut().insert(weighed.key.clone());
-            Kept::Not
-        }
+    let why = keep_stop(&stops, &mut stop, weighed, reader.shadow, said.as_deref());
+    let mut unkept = reader.unkept.borrow_mut();
+    let Some(why) = why else {
+        unkept.remove(&weighed.key);
+        return Kept::Yes;
+    };
+    unkept.insert(weighed.key.clone(), why);
+    if said.is_some() {
+        Kept::StillNot
+    } else {
+        Kept::Not
     }
 }
 
@@ -536,15 +542,16 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
 /// Keeps a stop's record, `stop`, under `weighed`'s key in `records`,
 /// and says so. No second ask having agreed with it, it never says
 /// Joel said it and calls its writer unconfirmed; agreed, its
-/// unconfirmed copy is taken away. Whether the record is in place: one
-/// that couldn't be kept is said unless it was `tried` and said before.
+/// unconfirmed copy is taken away. Answers why the record couldn't be
+/// kept, where it couldn't, which is said unless that is what was
+/// `said` of it in a round before.
 fn keep_stop(
     records: &Path,
     stop: &mut serde_json::Value,
     weighed: &Weighed<'_>,
     shadow: bool,
-    tried: bool,
-) -> bool {
+    said: Option<&str>,
+) -> Option<String> {
     let (message, key, agreed) = (weighed.message, weighed.key.as_str(), weighed.agreed);
     if !agreed {
         stop["by_joel"] = false.into();
@@ -564,6 +571,7 @@ fn keep_stop(
         ", in an answer no second ask agreed with"
     };
     let kept = record::keep(records, key, stop);
+    let why = kept.as_ref().err().map(ToString::to_string);
     let at = named(message, key, agreed);
     match &kept {
         Ok(true) if resume::ended(stop) => {
@@ -572,12 +580,14 @@ fn keep_stop(
         Ok(true) => eprintln!("<5>a stop{shadow}{unagreed}: {at}"),
         // Named as one kept is, so the stop whose reply is held for
         // want of a record can be told from the journal. It is tried
-        // again each round a search still gives it, and said the once.
-        Err(error) if !tried => {
+        // again each round a search still gives it, and said once
+        // for each reason it couldn't be, so one that outlasts what
+        // was mended says why it still does.
+        Err(error) if why.as_deref() != said => {
             eprintln!("<3>couldn't keep a stop's record: {at}: {error}");
         }
         // A record already there, left as it stands, or one that
-        // couldn't be kept in a round before, and was said then.
+        // couldn't be kept in a round before for the reason said then.
         Ok(false) | Err(_) => {}
     }
     if agreed
@@ -586,7 +596,7 @@ fn keep_stop(
     {
         eprintln!("<3>couldn't take away a stop's unconfirmed copy: {error}");
     }
-    kept.is_ok()
+    why
 }
 
 /// What the journal names a message by, a stop, an ask or Joel's own
@@ -683,9 +693,10 @@ const RESUMED: &str = "resumed-since";
 /// standing for it, its own record not kept, lets no reply through
 /// either: it holds what an answer no second ask agreed with said,
 /// which needn't be what this one names. One whose record couldn't
-/// be kept is weighed again each round a search still gives it, and
-/// answered in the round that keeps it; one whose record in place
-/// can't be read is judged, so its reply is never said.
+/// be kept, what is in its place being unreadable among the reasons,
+/// is weighed again each round a search still gives it, and answered
+/// in the round that keeps it or finds it kept. What is there and
+/// reads as no record is written over, so that stop is kept.
 const UNKEPT: &str = "not-kept";
 
 /// The rule held to tell no thread anything, live over a gateway, which
