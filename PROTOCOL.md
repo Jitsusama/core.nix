@@ -7570,8 +7570,11 @@ in order and says each step:
    have come. The note is the node's memory alone: one that starts
    again has forgotten it, and reads the session after as a cell of
    its own. No note is made of a session that stands on this machine
-   as its arrival is asked, running or parked, nor of one a cell is
-   kept for here, as one carried away and back within the day has:
+   as its arrival is asked, running or parked by its node's record
+   or by its presence here, or woken by a pi host here within the
+   last two minutes with its own pi yet to name itself, nor of one a
+   cell is kept for here, as one carried away and back within the
+   day has:
    each keeps what it stands as, with the ties it first came with,
    the log saying so, since a seat on the room beside writes the
    handover its node reads a carry's sessions from, and the cell
