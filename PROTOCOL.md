@@ -10263,28 +10263,43 @@ start and the far SSH's first word together. So a try begun while the
 way is down ends as a dropped link does within seconds rather than
 when the system gives up on the connection, and one slower than the
 bound is tried again. A bound on the line outranks one the person's
-SSH configuration names.
+SSH configuration names. Words that run anything but `ssh`, a
+provider's program's among them, are given none of these: there the
+program's own SSH words say how soon a dead way ends a try.
 Each time it puts back the terminal modes the program there left set
 (the kitty keyboard flags, the alternate screen, a hidden cursor, a
 wrap at the last column turned off, mouse and focus reports and
 bracketed paste) when its standard error
-is a terminal, says `Lost the link to MACHINE at HH:MM:SS. Trying
-again (try N); Ctrl+C closes this window.` and waits 1
+is a terminal, and waits 1
 second, then twice as long each time up to 30, back to 1 after a join
 that held 45 seconds, which is longer than a try that died connecting
-at each of two addresses. `HH:MM:SS` is when the join's SSH ended, by
+at each of two addresses. As the try that follows the wait begins, and
+not before, it says `Lost the link to MACHINE at HH:MM:SS. Trying
+again (try N); Ctrl+C closes this window.`
+`HH:MM:SS` is when the join's SSH ended, by
 this machine's clock, and stays as first said; `N` counts the tries
 since, from 1; both begin anew at the drop that ends a join that held
 45 seconds, or one that ended otherwise. On a terminal that says its
-height the line is kept alone at the window's top. At try 1 the join
-puts the cursor on the last row and writes as many new lines as the
-window has rows, so what the window showed moves up whole and none of
-it is erased. Then, at every try, it clears the window from its first
-row down and says the line there, ended. What a try says, SSH or a
-program that makes SSH's connection, shows beneath the line until the
-next try clears it, as does what a session drew whose join dropped
-within the 45 seconds; SSH is given no `LogLevel`. Elsewhere, and on a
-terminal that says no height, each is a line of its own.
+height the line is kept alone at the window's top. Before each line
+the join turns origin mode off, puts the scroll margins back to the
+window's first and last rows and puts colour and style back (`CSI ? 6
+l`, `CSI r`, `CSI m`), which a program whose link dropped may have
+left set. Where the window is taller than it was when last moved up,
+as it is at try 1, the join puts the cursor on the last row (row
+9999, which a terminal takes as its last) and writes as many new
+lines as the window has rows, so what the window showed moves up
+whole and none of it is erased; a window made taller, which a
+terminal may fill from its scrollback, is so moved up again. Then, at
+every try, it clears the window from its first row down and says the
+line there, ended. What a try says, SSH or a program that makes SSH's
+connection, why it failed among it, shows beneath the line through
+the wait that follows, until the next try begins and clears it, as
+does what a session drew whose join dropped within the 45 seconds;
+SSH is given no `LogLevel`. Elsewhere, and on a terminal that says no
+height, each is a line of its own. Inside a hold the height is the
+hold's, which is that of the terminal that joined it or changed size
+last: a taller terminal joined to the same hold has as many of its
+rows erased as it is taller by.
 Before each try it asks this node's `Sessions`, and once they
 list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is

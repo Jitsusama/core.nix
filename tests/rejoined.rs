@@ -269,7 +269,9 @@ fn ctrl_c_while_waiting_to_join_again_ends_it() {
     .expect("mycelium runs");
     let mut said = BufReader::new(joining.stderr.take().expect("its error output"));
     let mut line = String::new();
-    while clockless(&line) != format!("{}\n", lost(1)) {
+    // The line of a lost link is said only as the next try begins, a
+    // minute on, so what tells of the wait is the drop before it.
+    while line != "Connection to skiff closed.\n" {
         line.clear();
         assert_ne!(
             said.read_line(&mut line).expect("it says"),
@@ -330,7 +332,7 @@ fn what_a_try_says_beneath_the_line_of_a_lost_link_is_gone_at_the_next_count() {
         "the first try's words are said where the window was, before any line is kept: \
          {before:?}"
     );
-    let up = format!("\u{1b}[24;1H{}", "\n".repeat(24));
+    let up = format!("{WHOLE}{TO_THE_LAST_ROW}{}", "\n".repeat(24));
     assert!(
         before.ends_with(&up) && said.matches(&up).count() == 1,
         "what the window showed is moved up by its 24 rows from the last, at the first \

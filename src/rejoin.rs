@@ -24,10 +24,11 @@
 //!
 //! While a link is down the join keeps one line of it ([`Lost`]):
 //! when the link was lost, and the tries since, which count. Where a
-//! terminal shows it, what the window showed is moved up whole once
-//! and the line is kept alone at the window's top, all beneath it
-//! cleared before each count, so what a try says, SSH or a program
-//! that makes its connection, shows only until the next. With the
+//! terminal shows it, what the window showed is moved up whole and
+//! the line is kept alone at the window's top, all beneath it cleared
+//! as each try begins, so what a try says, SSH or a program that makes
+//! its connection, shows through the wait after it and is gone at the
+//! next. With the
 //! network down some three minutes, each try of each window had added
 //! a line of SSH's and a line of the join's beneath the last, none
 //! saying when the link went (Joel's home, 9 December 2026).
@@ -158,6 +159,16 @@ fn over_ssh_with(mut words: Vec<String>, options: &[&str]) -> Vec<String> {
     words
 }
 
+/// What gives a terminal its whole height back before a line is kept
+/// at its top ([`Lost`]): origin mode turned off, so a row is counted
+/// from the terminal's first; the scroll margins put back to its first
+/// and last rows, so a new line at the last moves all it shows up; and
+/// colour and style put back, so what is cleared is cleared plain. A
+/// program that set them and whose link dropped leaves them set, and
+/// [`RESET`] puts none back: margins put back send the cursor to the
+/// first row, where a line said in place must not go.
+const WHOLE: &str = "\x1b[?6l\x1b[r\x1b[m";
+
 /// A link to a machine lost and tried for again, as the one line a
 /// join keeps of it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -169,13 +180,16 @@ pub struct Lost {
     /// How many tries have followed, the one about to be made among
     /// them.
     pub tries: u32,
+    /// How many rows high the terminal was when what it showed was
+    /// last moved up, 0 before any.
+    moved: u16,
 }
 
 impl Lost {
     /// The line, whole.
     #[must_use]
     pub fn said(&self) -> String {
-        let Self { on, at, tries } = self;
+        let Self { on, at, tries, .. } = self;
         format!(
             "Lost the link to {on} at {at}. Trying again (try {tries}); Ctrl+C closes \
              this window."
@@ -183,30 +197,37 @@ impl Lost {
     }
 
     /// What keeps the line alone at the top of a terminal `rows` high,
-    /// or none where the terminal says no height. At the first try,
-    /// what the terminal shows is moved up whole first, by as many new
-    /// lines from its last row as it has rows, so its scrollback keeps
-    /// what an erase would lose. Then, at every try, the terminal is
-    /// cleared from its first row down and the line said there, ended:
-    /// what the try before said beneath it is gone, and what this one
-    /// says follows it.
+    /// or none where the terminal says no height. The terminal is
+    /// given its whole height back first ([`WHOLE`]). Then, where it
+    /// is taller than it was when what it showed was last moved up,
+    /// as it is at the first try, that is moved up whole, by as many
+    /// new lines from its last row as it has rows, so its scrollback
+    /// keeps what an erase would lose: a terminal made taller may have
+    /// filled its new rows from its scrollback, and one that said no
+    /// height until now was never moved up. The last row is reached by
+    /// a row number past any terminal's, which each takes as its last,
+    /// so a height read too low still starts from the bottom. Then, at
+    /// every try, the terminal is cleared from its first row down and
+    /// the line said there, ended: what the try before said beneath
+    /// it is gone, and what this one says follows it.
     ///
     /// A line kept in place on a row of its own could not be. A
     /// program that makes SSH's connection says what it will each time
     /// it starts, at no level of SSH's, and SSH's own word of a
     /// connection closed is of the level that ends a link for good;
     /// and a row that scrolled is not where it was.
-    fn kept(&self, rows: u16) -> Option<String> {
+    fn kept(&mut self, rows: u16) -> Option<String> {
         if rows == 0 {
             return None;
         }
-        let up = if self.tries == 1 {
-            format!("\x1b[{rows};1H{}", "\n".repeat(usize::from(rows)))
+        let up = if rows > self.moved {
+            self.moved = rows;
+            format!("\x1b[9999;1H{}", "\n".repeat(usize::from(rows)))
         } else {
             String::new()
         };
         let line = crate::declared::controls_escaped(&self.said());
-        Some(format!("{up}\x1b[H\x1b[J{line}\r\n"))
+        Some(format!("{WHOLE}{up}\x1b[H\x1b[J{line}\r\n"))
     }
 }
 
@@ -333,12 +354,12 @@ pub trait Joining {
     /// The time of day, by this machine's clock, as [`Lost`] says it.
     fn now(&self) -> String;
 
-    /// Says the line of `lost` to the person before a try for the
-    /// link again: where a terminal shows it, alone at the top of the
-    /// window, all the try that just dropped said cleared from beneath
-    /// it, so one line stays and counts; and elsewhere as a line of
-    /// its own.
-    fn counts(&mut self, lost: &Lost);
+    /// Says the line of `lost` to the person as a try for the link
+    /// again begins: where a terminal shows it, alone at the top of
+    /// the window, all the try before it said cleared from beneath it,
+    /// so one line stays and counts; and elsewhere as a line of its
+    /// own.
+    fn counts(&mut self, lost: &mut Lost);
 
     /// Whether somebody is there to ask what to do once a try has
     /// ended with `code`, which no dropped way ends with.
@@ -1488,7 +1509,7 @@ impl Joining for Over {
         jiff::Zoned::now().strftime("%H:%M:%S").to_string()
     }
 
-    fn counts(&mut self, lost: &Lost) {
+    fn counts(&mut self, lost: &mut Lost) {
         match lost.kept(crate::lines::terminal_rows()) {
             Some(kept) => crate::lines::to_terminal(&kept),
             // Nothing is kept in place where no terminal reads it, or
@@ -1669,11 +1690,14 @@ async fn ends_with(
 /// be joined again ([`ends_with`]). After each drop it asks whether the
 /// session still runs and
 /// puts the terminal back, answering 0 once it has ended, and
-/// otherwise says when the link to `on` was lost and which try
-/// follows ([`Lost`]) and tries again after a wait:
+/// otherwise tries again after a wait:
 /// `waits.first`, doubling with each drop in a row up to `waits.most`,
 /// and `first` again after a try that held, whose drop is a link lost
-/// anew. One line is said a try, so no faster than the least wait.
+/// anew. As each try begins, and not before, it says when the link to
+/// `on` was lost and which try this is ([`Lost`]): what the try
+/// before said, why it failed among it, stands through the wait
+/// where its person can read it, and is cleared only then. One line
+/// is said a try, so no faster than the least wait.
 /// Ctrl+C, as `interrupted` resolves, ends it with [`INTERRUPTED`].
 pub async fn rejoin(
     on: &str,
@@ -1714,13 +1738,14 @@ pub async fn rejoin(
             on: on.to_owned(),
             at,
             tries: 0,
+            moved: 0,
         });
-        lost.tries += 1;
-        joining.counts(lost);
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
             () = &mut interrupted => return Ok(INTERRUPTED),
         }
+        lost.tries += 1;
+        joining.counts(lost);
         wait = (wait * 2).min(waits.most);
     }
 }
@@ -1844,7 +1869,7 @@ mod tests {
             format!("{hours:02}:{minutes:02}:{seconds:02}")
         }
 
-        fn counts(&mut self, lost: &Lost) {
+        fn counts(&mut self, lost: &mut Lost) {
             self.counted.push(Instant::now());
             self.say(&lost.said());
         }
