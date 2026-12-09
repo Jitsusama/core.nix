@@ -389,6 +389,23 @@ mod tests {
     }
 
     #[test]
+    fn an_address_hubbing_one_subject_hubs_no_other_a_free_holder_can() {
+        let made = read_back(&[
+            holder("WADE01", &["harbour:tides"], 1.0),
+            holder("OSPREY", &["harbour:tides"], 2.0),
+            holder("wade01", &["harbour:kelp"], 1.0),
+        ]);
+        assert_eq!(
+            made["hub:harbour:tides"]["hub"], "OSPREY",
+            "an address hubbing the rarer subject leaves the other to a holder hubbing none"
+        );
+        assert_eq!(
+            made["hub:harbour:kelp"]["hub"], "WADE01",
+            "a subject only the second holder at an address says keeps its hub"
+        );
+    }
+
+    #[test]
     fn cells_saying_a_subject_in_any_case_share_its_hub_as_the_cap_folds_it() {
         // Each cell's subjects pass the cap alone, as the node's do, so
         // only the hub's own fold can join what two cells say.
