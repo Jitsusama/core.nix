@@ -18,8 +18,13 @@ fn unreadable(dir: &Path, name: &str) -> String {
 
 /// What a press says in the journal of `what` that went unread.
 fn warned(what: &str) -> String {
+    warned_it("resumes", what)
+}
+
+/// As [`warned`], of a press that `does` something else to a stop.
+fn warned_it(does: &str, what: &str) -> String {
     format!(
-        "<4>a stop that couldn't be read here may stand ({what}); a press resumes none it \
+        "<4>a stop that couldn't be read here may stand ({what}); a press {does} none it \
          can't read"
     )
 }
@@ -202,44 +207,41 @@ fn a_press_on_a_row_gone_warns_only_where_its_own_stops_record_went_unread() {
     let resumed = json!({"id": "s2", "shadow": false, "reaches": ["everything"],
         "heard_at": 1, "resumed": {"at": 5, "by": "joel"}});
     fs::write(dir.join("stops/s2.json"), resumed.to_string()).expect("a stop resumed");
-    let clean = pressed(&dir, "resume", "pineapple:s1x");
     unreadable(&dir, "ahead.json");
     fs::remove_file(dir.join("stops/s1.json")).expect("the record taken away");
     let own = format!("{}: {A_FOLDER}", unreadable(&dir, "s1.json"));
+    // A reader's stop, whose id isn't the name its record is kept under.
+    let heard = format!("{}: {A_FOLDER}", unreadable(&dir, "slack-C1-2.0.json"));
     let presses = [
-        ("resume", "pineapple:s1"),
-        ("widen", "pineapple:s1"),
-        ("dismiss", "pineapple:s1"),
-        ("approve", "pineapple:s1"),
-        ("resume", "pineapple:s2"),
-        ("resume", "pineapple:s3"),
-        ("resume", "pineapple:s9"),
-        ("resume", "s1"),
+        ("resume", "pineapple:s1", Some(warned(&own))),
+        ("widen", "pineapple:s1", Some(warned_it("widens", &own))),
+        ("resume", "pineapple:slack:C1:2.0", Some(warned(&heard))),
+        ("dismiss", "pineapple:s1", None),
+        ("approve", "pineapple:s1", None),
+        ("stop", "pineapple:s1", None),
+        ("resume", "pineapple:s2", None),
+        ("resume", "pineapple:s3", None),
+        ("resume", "pineapple:s9", None),
+        ("resume", "pineapple:s1x", None),
+        ("resume", "pineapples1", None),
+        ("resume", "s1", None),
     ];
-    let said: Vec<Vec<String>> = presses
-        .iter()
-        .map(|(verb, key)| {
-            let (answer, said) = pressed(&dir, verb, key);
-            assert_eq!(
-                answer,
-                not_offered(key),
-                "{verb} on {key} is refused as gone"
-            );
-            said
-        })
-        .collect();
-    let widens = warned(&own).replace("resumes", "widens");
-    let mut expected = vec![vec![warned(&own)], vec![widens]];
-    expected.resize(presses.len(), Vec::new());
-    assert_eq!(
-        (clean, said, dir.join("acted.jsonl").exists()),
-        ((not_offered("pineapple:s1x"), Vec::new()), expected, false),
-        "a resume or a widen pressed on a stop whose record has stopped reading, \
-         which is why it has no row, warns the journal that it may stand, by that \
-         record's path and not the one unread first; no other verb does, nor a \
-         resume on a stop already resumed, one in shadow, one no record is of, or a \
-         key of no stop, each beside those records unread; and no refused press is \
-         kept as pressed"
+    for (verb, key, warning) in presses {
+        assert_eq!(
+            pressed(&dir, verb, key),
+            (not_offered(key), warning.into_iter().collect()),
+            "a resume or a widen pressed on a stop whose record has stopped reading, \
+             which is why it has no row, is refused as gone and warns the journal \
+             that the stop may stand, by that record's path, under the name its id \
+             is kept by, and not the one unread first; no other verb does, nor a \
+             resume on a stop already resumed, one in shadow, one no record is of, \
+             one whose id only starts as an unread record's name does, or a key of \
+             no stop, each beside those records unread: {verb} on {key}"
+        );
+    }
+    assert!(
+        !dir.join("acted.jsonl").exists(),
+        "no press refused as gone is kept as pressed"
     );
     let _ = fs::remove_dir_all(&dir);
 }
