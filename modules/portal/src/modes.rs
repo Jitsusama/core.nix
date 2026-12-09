@@ -253,8 +253,9 @@ pub enum Does {
     /// The cells he was asked about are closed: Return answered.
     Close,
     /// The cells last closed from the finder's list are brought
-    /// back, whole, as his editor's `u` takes back one change.
-    Undo,
+    /// back, whole, as his editor's `u` takes back one change: those
+    /// of as many closes as the count before it says.
+    Undo(u32),
     /// The window closes; the cell runs on.
     Leave,
     /// The finder's choice moves, over what's now typed.
@@ -1221,9 +1222,9 @@ impl Modes {
             (_, KeyCode::Char('y')) if plain && self.rows => return self.copies(now, None),
             (_, KeyCode::Char('c')) if control && self.rows => return self.copies(now, None),
             (_, KeyCode::Char('d')) if plain && self.rows => return self.ends(None),
-            // One change taken back, whatever was counted, and a
-            // selection of rows left standing.
-            (_, KeyCode::Char('u')) if plain => return vec![Does::Undo],
+            // As many changes taken back as were counted, one where
+            // none was, and a selection of rows left standing.
+            (_, KeyCode::Char('u')) if plain => return vec![Does::Undo(count.unwrap_or(1))],
             // A row has no letters to choose among, so `v` is `V`:
             // either begins selecting at the chosen row, and either
             // ends it.

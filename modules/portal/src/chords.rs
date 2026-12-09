@@ -458,7 +458,7 @@ mod tests {
                 return Some((vec![Does::End(1)], Mode::Listed(typed.to_owned())));
             }
             // The window is to bring back what was last closed.
-            "undo" => return Some((vec![Does::Undo], Mode::Listed(typed.to_owned()))),
+            "undo" => return Some((vec![Does::Undo(1)], Mode::Listed(typed.to_owned()))),
             _ => return None,
         };
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))

@@ -1,7 +1,8 @@
 //! Cells brought back to the finder's list at `u`, as his editor's
 //! `u` takes back one change: each `dd`, counted or over rows `V`
 //! selected, is one change, so `u` brings back every cell the last
-//! of them closed, and `u` again those of the one before. What
+//! of them closed, and `u` again those of the one before; a count
+//! before it takes back that many closes at once. What
 //! brings a cell back is its session's id and folder, as the node
 //! said them just before it was closed, handed to the desktop's
 //! shell (shell.rs), which begins each with no window of its own:
@@ -123,21 +124,28 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Brings back the cells the last close from here took, `u`
-    /// having asked: the shell is handed each that ran here, on a
-    /// thread of its own, and the line says its row returns.
-    /// Nothing is handed over while one of them hasn't ended, and
-    /// that close stays the one `u` takes back.
-    pub(in crate::window) fn undoes(&mut self) {
+    /// having asked, or those of the last `closes` of them where a
+    /// count came before it, and of every close kept where that is
+    /// fewer: the shell is handed each that ran here, those of the
+    /// last close first, on a thread of its own, and the line says
+    /// its row returns. Nothing is handed over while one of them
+    /// hasn't ended, and those closes stay the ones `u` takes back,
+    /// each its own still.
+    pub(in crate::window) fn undoes(&mut self, closes: u32) {
         let shuts = &mut self.finding.ends.shut;
-        let Some(last) = shuts.closed.pop() else {
+        let closes = usize::try_from(closes).unwrap_or(usize::MAX);
+        let kept = shuts.closed.len().saturating_sub(closes);
+        let taken = shuts.closed.split_off(kept);
+        let last: Vec<&Shut> = taken.iter().rev().flatten().collect();
+        if last.is_empty() {
             let none = "no cell closed here to bring back";
             self.modes.note = Some(vec![none.to_owned()]);
             return;
-        };
+        }
         let cells: Vec<&Cell> = last.iter().map(|shut| &shut.cell).collect();
         if last.iter().any(|shut| !shut.gone) {
             self.modes.note = Some(unended(&cells));
-            shuts.closed.push(last);
+            shuts.closed.extend(taken);
             return;
         }
         let mut handed = Vec::new();
@@ -169,7 +177,8 @@ impl<Out: Write> Window<Out> {
     /// shell took say no more: the line said they were coming, and
     /// their rows return as they run. Where it didn't, that is said
     /// in its words, over whatever the line says by then, and the
-    /// cells are kept as closed still, so `u` asks it again. One the
+    /// cells are kept as closed still, as one close whatever count
+    /// took them, so `u` asks it again. One the
     /// node holds again by then came back all the same, as a shell
     /// too slow to answer may still have opened it, and isn't said.
     pub(in crate::window) fn reopened(

@@ -60,7 +60,10 @@ by its deadline:
   its own to the `qs` on the path, a stand-in for the
   desktop's shell that tells the stand-in node the session runs again under
   that fence, and its row returns and the
-  line says it is back, no key pressed; and `:q` and
+  line says it is back, no key pressed; d twice and Return close it once
+  more, and after the name of another close that one, each its own close,
+  and 2 and u have the line say both are being brought back, and that both
+  are back once the stand-in node says they run; and `:q` and
   Return put the finder away;
 - after F1 the finder lists the portal's keys, the first place they work
   in over the key pressed there; after / and words of what a key does the
@@ -279,6 +282,16 @@ HAS_CLOSED = "closed The Launcher Finds"
 BRINGING = "bringing The Launcher Finds"
 RETURNS = "its row returns once it runs"
 IS_BACK = " is back"
+# A word of the name of a second cell closed, by a close of its own; what
+# its row ends in; how the line says it closed; and how the line says of
+# the two closes a count takes back at once that their cells are coming,
+# and that they are back.
+ALSO_CLOSED = "Steward"
+ALSO_ROW = "  STEWRD"
+ALSO_HAS_CLOSED = "closed The Steward Keeps"
+BRINGING_BOTH = "bringing 2 cells back"
+BOTH_RETURN = "their rows return once they run"
+BOTH_BACK = "2 cells are back"
 # The first place the list of the portal's keys names, and what the key
 # pressed there does; words of what the two keys that close the window do,
 # and what the line says of the first of them at Return.
@@ -847,6 +860,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
     a_cell_closed(desk, pictures)
+    two_closes_taken_back(desk, pictures)
     press(":q")
     press("-k", "Return")
     held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
@@ -971,6 +985,36 @@ def a_cell_closed(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(ITS_ROW), "the cell brought back wasn't listed once the node said it runs")
     held(lambda: shows(IS_BACK), "the line hadn't said the cell is back once its row had returned")
     shot(pictures, "17h-no-key-pressed")
+
+
+def two_closes_taken_back(desk: Desk, pictures: Path) -> None:
+    """Close that cell again and then another, and bring both back at one count."""
+    held, shows = desk.held, desk.shows
+    press("dd")
+    held(lambda: shows(CLOSE), "d twice hadn't asked whether to close the cell brought back")
+    press("-k", "Return")
+    held(
+        lambda: shows(HAS_CLOSED) and not shows(ITS_ROW),
+        "the cell brought back hadn't closed a second time",
+    )
+    press(f"/{ALSO_CLOSED}")
+    held(lambda: shows(ALSO_ROW), "a second cell to close wasn't listed under a word of its name")
+    press("-k", "Escape")
+    press("dd")
+    press("-k", "Return")
+    held(
+        lambda: shows(ALSO_HAS_CLOSED) and not shows(ALSO_ROW),
+        "the second cell hadn't closed, by a close of its own",
+    )
+    press("2u")
+    held(
+        lambda: shows(BRINGING_BOTH) and shows(BOTH_RETURN),
+        "2 and u hadn't said the cells of both closes are being brought back",
+    )
+    shot(pictures, "17h1-two-closes-2-u")
+    held(lambda: shows(ALSO_ROW), "the second cell wasn't listed once the node said it runs")
+    held(lambda: shows(BOTH_BACK), "the line hadn't said both cells are back once they ran")
+    shot(pictures, "17h2-no-key-pressed")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
