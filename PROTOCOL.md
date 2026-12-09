@@ -3658,54 +3658,61 @@ Three seams shape a link:
   One of a node's own `--ssh` destinations may be named as the machine
   that keeps copies of the quests this node shares, with the one file
   the key it answers SSH with is read from, in `--ssh-keeps-copies
-  DEST=KNOWN_HOSTS`, given once. That one dial says, before any
-  `--ssh-option` the node was given, `StrictHostKeyChecking=yes`,
-  `VerifyHostKeyDNS=no`, `KnownHostsCommand=none`,
-  `UserKnownHostsFile=KNOWN_HOSTS`, `GlobalKnownHostsFile=/dev/null`,
-  `UpdateHostKeys=no`, `NoHostAuthenticationForLocalhost=no`,
-  `ControlPath=none` and `ControlMaster=no`, behind only the three
-  words every dial of the node's says of itself, which are none of
-  these. SSH takes the first it is told of each and its command line
-  before any file, so whatever the account's own SSH configuration or
-  the node's other options say, that dial proves the far end's key
-  itself, riding no connection opened before it, and takes no key but
-  one a line of that file names: a key found in DNS, by a command or
-  in the system's file counts for nothing, none is taken unproved for
-  a name that is this machine's own, SSH writes none into the file,
-  and one a program read from a provider is no key of that file's
-  unless whoever writes the file put it there. Which line of the file
-  answers stays SSH's to say: a line that names an authority takes
-  every key that authority signed, and a `HostKeyAlias` among the
-  node's options chooses the name the lines are matched by. The words
-  the node gives for a window's join of a session there carry the nine
-  too, and a window opened before the word was given joins on as it
-  was started. KNOWN_HOSTS is named whole from the root, and holds no
-  space, `%`, `$`, `=`, quote or backslash, which SSH would read as
-  more than a file's name: a start line that says otherwise is refused
-  as any wrong word of it is, and so is one whose DEST is none of the
-  node's `--ssh` destinations, saying `--ssh-keeps-copies names DEST,
-  which is none of this node's --ssh destinations (THOSE): the word
-  holds one of this node's own dials over SSH to the keys in a file,
-  and there is no such dial to hold`. A node doesn't start where, as
-  it starts, the file is not one it takes as its own to read, as a
-  links file is taken and holding no more than 1048576 bytes, or holds
-  no line that could name a key, saying `--ssh-keeps-copies names
-  KNOWN_HOSTS as the one file DEST's key is read from, and WHY, so
-  that dial could trust no key`. SSH reads the file again at each
-  dial, so whoever may write it, or the folders it lies in, afterwards
-  says which key is trusted. A dial whose far end proves no key of the
-  file is kept as one that machine turned away, as any dial is, and is
-  dialled again only once that is withdrawn or lapses: mending the
-  file alone does not bring it back. The same DEST named in a file of
-  `--ssh-file` is dialled once, by this dial; a destination spelt any
-  other way, there or among `--ssh`, is never held so, whatever
-  machine it reaches. An SSH from before 8.5 knows no
-  `KnownHostsCommand` and ends on it, so that dial never comes up. A
-  build from before the word refuses a start line that says it, so a
-  unit's line says it only where every build that unit may start knows
-  it. It is the word of whoever writes the node's start line. Nothing
-  else reads it yet: what the node's end gives over that link comes
-  with what reads it.
+  DEST=KNOWN_HOSTS`, given once. That one dial reads no configuration
+  file, the account's or the system's: it says `-F /dev/null` first of
+  all, so nothing applies to it but what its own line says, whatever a
+  file could say that an SSH knows and the node never heard of. Then
+  it says `StrictHostKeyChecking=yes`, `VerifyHostKeyDNS=no`,
+  `KnownHostsCommand=none`, `UserKnownHostsFile=KNOWN_HOSTS`,
+  `GlobalKnownHostsFile=/dev/null`, `UpdateHostKeys=no`,
+  `CheckHostIP=no`, `NoHostAuthenticationForLocalhost=no`,
+  `ControlPath=none` and `ControlMaster=no`, ahead of the three words
+  every dial of the node's says of itself and of every `--ssh-option`
+  the node was given. SSH takes the first it is told of each, so
+  whatever the node's other options say, that dial proves the far
+  end's key itself, riding no connection opened before it, and takes
+  no key but one a line of that file names: a key found in DNS, by a
+  command or in the system's file counts for nothing, none is taken
+  unproved for a name that is this machine's own, SSH writes none into
+  the file, and one a program read from a provider is no key of that
+  file's unless whoever writes the file put it there. Which line of
+  the file answers stays SSH's to say: a line that names an authority
+  takes every key that authority signed, and a `HostKeyAlias` or a
+  `HostName` among the node's options chooses the name the lines are
+  matched by. What the dial needs to reach the machine, a jump or a
+  port, is said among the node's options, since no file says it. The
+  words the node gives for a window's join of a session there say the
+  ten too, where that dial is the one that reached the machine, and
+  read the terminal's own configuration, which names the person's way
+  in: a join carries no quest. A window opened before the word was
+  given joins on as it was started, and a machine reached some other
+  way is joined as it always was. KNOWN_HOSTS is named whole from the
+  root, and holds no space, `%`, `$`, `=`, quote or backslash, which
+  SSH would read as more than a file's name: a start line that says
+  otherwise is refused as any wrong word of it is, and so is one whose
+  DEST is none of the node's `--ssh` destinations, saying
+  `--ssh-keeps-copies names DEST, which is none of this node's --ssh
+  destinations (THOSE): the word holds one of this node's own dials
+  over SSH to the keys in a file, and there is no such dial to hold`.
+  A node doesn't start where, as it starts, the file is not one it
+  takes as its own to read, as a links file is taken and holding no
+  more than 1048576 bytes, or holds no line that could name a key,
+  saying `--ssh-keeps-copies names KNOWN_HOSTS as the one file DEST's
+  key is read from, and WHY, so that dial could trust no key`. SSH
+  reads the file again at each dial, so whoever may write it, or the
+  folders it lies in, afterwards says which key is trusted. A dial
+  whose far end proves no key of the file is kept as one that machine
+  turned away, as any dial is, and is dialled again only once that is
+  withdrawn or lapses: mending the file alone does not bring it back.
+  The same DEST named in a file of `--ssh-file` is dialled once, by
+  this dial; a destination spelt any other way, there or among
+  `--ssh`, is never held so, whatever machine it reaches. An SSH from
+  before 8.5 knows no `KnownHostsCommand` and ends on it, so that dial
+  never comes up. A build from before the word refuses a start line
+  that says it, so a unit's line says it only where every build that
+  unit may start knows it. It is the word of whoever writes the node's
+  start line. Nothing else reads it yet: what the node's end gives
+  over that link comes with what reads it.
   More machines over SSH may be named in `--ssh-file PATH`, a
   destination a line as `--ssh` takes it, each dialled with the node's
   `--ssh-option`s and `--remote-command`, so machines beside each other

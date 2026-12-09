@@ -8,6 +8,7 @@
 //! script.
 
 use std::io;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -161,6 +162,53 @@ pub struct Ssh {
     /// ends. None for the node's own `--ssh`, which lasts as long as it
     /// does, and whose ends SSH's known hosts prove.
     pub named: Option<Arc<OnceLock<String>>>,
+    /// What holds this dial to one file of keys, where it is the dial
+    /// of the machine that keeps copies of the quests this machine
+    /// shares ([`Held`]). None for any other.
+    pub held: Option<Held>,
+}
+
+/// What holds a dial over SSH to the keys in one file: the mark of
+/// the dial of the machine that keeps copies of the quests this
+/// machine shares, which whatever gives that machine anything knows
+/// its link by, never by a name or an address. Such a dial reads no
+/// configuration file, the account's or the system's, so nothing
+/// applies to it but what its own line says ([`Self::options`], then
+/// the node's): a file could say what an SSH knows and this never
+/// heard of, and what proves the far end is then no longer the whole
+/// of what was said here (the security seat's ruling of 9 December
+/// 2026).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    /// The one file the far end's key is read from.
+    pub keys: PathBuf,
+}
+
+impl Held {
+    /// What the dial says before any other option, so it proves the
+    /// far end's key itself and takes none but one in the file: SSH
+    /// takes the first it is told of each, so no option said after
+    /// says otherwise. A key found in DNS, by a command or in the
+    /// system's file counts for nothing; SSH writes no key into the
+    /// file, the far end's other keys or its address among them; none
+    /// is taken unproved for a name that is this machine's own; and
+    /// the dial rides no connection opened before it, which would
+    /// prove no key at all, nor leaves one open for another to ride.
+    #[must_use]
+    pub fn options(&self) -> [String; 10] {
+        [
+            "StrictHostKeyChecking=yes".to_owned(),
+            "VerifyHostKeyDNS=no".to_owned(),
+            "KnownHostsCommand=none".to_owned(),
+            format!("UserKnownHostsFile={}", self.keys.display()),
+            "GlobalKnownHostsFile=/dev/null".to_owned(),
+            "UpdateHostKeys=no".to_owned(),
+            "CheckHostIP=no".to_owned(),
+            "NoHostAuthenticationForLocalhost=no".to_owned(),
+            "ControlPath=none".to_owned(),
+            "ControlMaster=no".to_owned(),
+        ]
+    }
 }
 
 impl Dial for Ssh {
@@ -176,6 +224,12 @@ impl Dial for Ssh {
 
     fn there(&self, words: &[String]) -> Vec<String> {
         let mut there = vec!["ssh".to_owned(), "-t".to_owned()];
+        // What holds the dial holds a join over it too, though a
+        // join reads the terminal's own configuration, which names
+        // the person's way in, and carries no quest.
+        for option in self.held.iter().flat_map(Held::options) {
+            there.extend(["-o".to_owned(), option]);
+        }
         for option in self
             .options
             .iter()
@@ -749,6 +803,15 @@ impl Ssh {
     /// for SSH.
     fn spawn_through(&self, program: &str, realm: &str) -> io::Result<Connection> {
         let mut ssh = tokio::process::Command::new(program);
+        if let Some(held) = &self.held {
+            // No configuration file is read, the empty one standing
+            // in for the account's and the system's, and what holds
+            // the dial comes before all else it is told.
+            ssh.args(["-F", "/dev/null"]);
+            for option in held.options() {
+                ssh.args(["-o", option.as_str()]);
+            }
+        }
         // Never a prompt, and a dead link found within 45 seconds.
         ssh.args([
             "-o",
@@ -841,6 +904,7 @@ mod tests {
             options: vec!["IdentitiesOnly=yes".to_owned()],
             command: "mycelium".to_owned(),
             named: None,
+            held: None,
         };
 
         let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
@@ -881,6 +945,7 @@ mod tests {
             options: Vec::new(),
             command: "mycelium".to_owned(),
             named: Some(Arc::default()),
+            held: None,
         };
         assert_eq!(ssh.machine(), None, "no name before a link says one");
 
@@ -982,6 +1047,7 @@ mod tests {
             .to_vec(),
             command: "mycelium".to_owned(),
             named: None,
+            held: None,
         };
         assert_eq!(
             ssh.there(&[
@@ -1527,6 +1593,7 @@ mod tests {
             options: Vec::new(),
             command: "mycelium".to_owned(),
             named: None,
+            held: None,
         });
         assert!(ssh.release().await.is_none(), "SSH releases nothing");
     }

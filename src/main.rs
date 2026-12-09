@@ -28,7 +28,7 @@ use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
-use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
+use mycelium::link::dial::{Connection, Dial as _, Held, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
 use mycelium::link::membership::{
     FromAWay, HeldOff, Holding, KeepsCopies, Membership, Proven, Realm,
@@ -1308,8 +1308,9 @@ struct Node {
     /// The one `--ssh` destination that is the machine that keeps
     /// copies of the quests this node shares, and the one file the
     /// key it answers SSH with is read from, as `DEST=KNOWN_HOSTS`.
-    /// That dial says, before any `--ssh-option`, that it proves the
-    /// key itself and takes none but one in that file ([`held_to`]).
+    /// That dial reads no configuration file and says, before all
+    /// else, that it proves the key itself and takes none but one in
+    /// that file ([`Held`]).
     /// The file is named whole from the root; a node whose word names
     /// none of its `--ssh` destinations, or a file it doesn't take as
     /// its own to read or that names no key, doesn't start.
@@ -1690,30 +1691,6 @@ fn keeper_said(said: &str) -> Result<(String, PathBuf), String> {
 /// one, as it starts.
 const KEYS_MOST: u64 = 1 << 20;
 
-/// What the dial of the machine that keeps copies says before any
-/// other option the node was given, so it proves the far end's key
-/// itself and takes none but one in `known`: SSH takes the first it
-/// is told of each, and its command line before any file, so neither
-/// the account's own SSH configuration nor a `--ssh-option` says
-/// otherwise. A key found in DNS, by a command or in the system's
-/// file counts for nothing; SSH writes no key into the file; none is
-/// taken unproved for a name that is this machine's own; and the
-/// dial rides no connection opened before it, which would prove no
-/// key at all, nor leaves one open for another to ride.
-fn held_to(known: &Path) -> [String; 9] {
-    [
-        "StrictHostKeyChecking=yes".to_owned(),
-        "VerifyHostKeyDNS=no".to_owned(),
-        "KnownHostsCommand=none".to_owned(),
-        format!("UserKnownHostsFile={}", known.display()),
-        "GlobalKnownHostsFile=/dev/null".to_owned(),
-        "UpdateHostKeys=no".to_owned(),
-        "NoHostAuthenticationForLocalhost=no".to_owned(),
-        "ControlPath=none".to_owned(),
-        "ControlMaster=no".to_owned(),
-    ]
-}
-
 /// Readies this process to run `node`: it may hold as many open files as
 /// its limit lets it, and its links send files at the pace it names.
 fn process_readied(node: &Node) -> io::Result<()> {
@@ -1869,23 +1846,25 @@ impl Node {
         Ok(())
     }
 
-    /// The options `destination` is dialled with over SSH: the node's
-    /// own, behind what holds the dial of the machine that keeps
-    /// copies to its file of keys where this is that one.
-    fn options_to(&self, destination: &str) -> Vec<String> {
-        let held = (self.keeps_copies.iter())
-            .filter(|(keeper, _)| keeper == destination)
-            .flat_map(|(_, known)| held_to(known));
-        held.chain(self.options.iter().cloned()).collect()
+    /// What holds the dial of `destination` to a file of keys, where
+    /// it is the machine that keeps copies: the mark that dial
+    /// carries, and no other.
+    fn held(&self, destination: &str) -> Option<Held> {
+        (self.keeps_copies.iter())
+            .find(|(keeper, _)| keeper == destination)
+            .map(|(_, known)| Held {
+                keys: known.clone(),
+            })
     }
 
     /// The ways its links are dialled: over SSH, then through programs.
     fn dials(&self) -> Vec<Way> {
         let over_ssh = self.destinations.iter().map(|destination| Ssh {
             destination: destination.clone(),
-            options: self.options_to(destination),
+            options: self.options.clone(),
             command: self.remote_command.clone(),
             named: None,
+            held: self.held(destination),
         });
         over_ssh
             .map(Way::Ssh)
@@ -9553,6 +9532,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
             options: Vec::new(),
             command: "mycelium".to_owned(),
             named: None,
+            held: None,
         };
         ssh.there(&joins)
     } else {
@@ -10789,10 +10769,14 @@ mod tests {
     // the dial of the machine that keeps copies is proved where a
     // merge waits for it, the words a window's join runs among it,
     // since a join built some other way would ride the account's own
-    // known hosts unseen.
+    // known hosts unseen. Round council-20261209T010421702-000035
+    // (F7, F13, F21, F23): the dial carries what holds it as a mark of
+    // its own, apart from the options the node was given, which is
+    // what a link is known by; and a join reads the terminal's own
+    // configuration, where the dial reads none.
     #[test]
     fn the_dial_of_the_machine_that_keeps_copies_and_its_join_open_with_what_holds_them() {
-        use mycelium::link::dial::{Dial as _, Ssh, Way};
+        use mycelium::link::dial::{Dial as _, Held, Ssh, Way};
         let line = [
             "mycelium",
             "node",
@@ -10818,6 +10802,7 @@ mod tests {
             "UserKnownHostsFile=/keys/known",
             "GlobalKnownHostsFile=/dev/null",
             "UpdateHostKeys=no",
+            "CheckHostIP=no",
             "NoHostAuthenticationForLocalhost=no",
             "ControlPath=none",
             "ControlMaster=no",
@@ -10834,12 +10819,24 @@ mod tests {
         let [keeper, other] = dials.as_slice() else {
             panic!("it dials the two it names over SSH");
         };
+        let mark = Held {
+            keys: Path::new("/keys/known").to_owned(),
+        };
         assert_eq!(
-            keeper.options,
-            [held.as_slice(), &given].concat(),
-            "what holds the dial comes before every option the node was given"
+            keeper.held.as_ref().map(Held::options),
+            Some(held.map(str::to_owned)),
+            "the dial carries what holds it as its own mark, which says the ten"
         );
-        assert_eq!(other.options, given, "and no other dial says it");
+        assert_eq!(keeper.held, Some(mark), "by the file its word names");
+        assert_eq!(
+            keeper.options, given,
+            "apart from the options the node was given"
+        );
+        assert_eq!(
+            (other.held.as_ref(), other.options.as_slice()),
+            (None, given.map(str::to_owned).as_slice()),
+            "and no other dial carries it"
+        );
         let opens: Vec<String> = ["ssh", "-t"]
             .into_iter()
             .chain(held.into_iter().flat_map(|option| ["-o", option]))
@@ -10852,6 +10849,10 @@ mod tests {
             Some(opens.as_slice()),
             "the words of a window's join of a session there open with the same, the key \
              the node signs with left to the terminal's own"
+        );
+        assert!(
+            !join.iter().any(|word| word == "-F"),
+            "a join names no configuration file, so the terminal's own is read: {join:?}"
         );
         assert!(
             !other.there(&[]).iter().any(|word| word == held[0]),
@@ -13020,6 +13021,7 @@ mod tests {
                 options: words("IdentityAgent=/run/agent HostKeyAlias=skiff"),
                 command: "/run/current-system/sw/bin/mycelium".to_owned(),
                 named: None,
+                held: None,
             }
         }
 
@@ -13041,6 +13043,7 @@ mod tests {
                 options: words("HostKeyAlias=osprey"),
                 command: "mycelium".to_owned(),
                 named: None,
+                held: None,
             };
             let ospreys = to_osprey.joins("osprey", &hold::start::attach_here("work", "33333333"));
             Stands {
@@ -13362,6 +13365,7 @@ mod tests {
                 options: words("IdentityAgent=/run/agent HostKeyAlias=tern BatchMode=yes"),
                 command: "mycelium".to_owned(),
                 named: None,
+                held: None,
             }
         }
 
