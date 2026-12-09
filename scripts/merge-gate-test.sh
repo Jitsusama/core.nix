@@ -30,11 +30,11 @@ git push -q origin HEAD:main
 head=$(commit head)
 
 pass_as_main "${head}"
-expect merges "${head}" "No Mac built it" \
-  "a head on main with every check passed there merges"
+expect merges "${head}" "by what ${MERGE_GATE_PASSED} keeps. No Mac built it" \
+  "a head on main with every check passed there merges, the folder read named"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${head}"
-expect merges "${head}" "a Mac built it" "a Mac's build is said"
+expect merges "${head}" "by what ${MERGE_GATE_PASSED} keeps, and a Mac built it" "a Mac's build is said"
 
 # A merge waits for every check but the tests in a debug build and the
 # release builds with theirs, which are left for main, and named so they
@@ -74,7 +74,7 @@ expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
 # Main as it landed may be taken, by a lock or a node, only once the checks
 # left for it passed there too.
 gate_flag=--after expect merges "${first}" \
-  "a lock or a node may take it. No Mac built it, so no Mac takes it until" \
+  "by what ${MERGE_GATE_PASSED} keeps, so a lock or a node may take it. No Mac built it, so no Mac takes it until" \
   "main with every check passed there may be taken, though by no Mac yet"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${first}"
@@ -570,8 +570,8 @@ remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries f
 # and whatever lands a train reads that end rather than the words.
 ended 3 "a pass too old to carry is one a build at the tip made again would answer"
 touch -d '14 minutes ago' "${MERGE_GATE_PASSED}/${old}"
-remade merges "${old}" "${new}" "made again there" \
-  "one a little younger does"
+remade merges "${old}" "${new}" "passed at ${old:0:12}, by what ${MERGE_GATE_PASSED} kept " \
+  "one a little younger does, and its yes names the folder that pass was read from"
 touch -d '5 minutes' "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "is dated ahead of this machine's clock" \
   "a record dated ahead of the clock says nothing of its age"
