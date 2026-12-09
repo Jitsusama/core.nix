@@ -751,3 +751,30 @@ async fn a_finding_held_back_that_the_store_refuses_each_cell_is_owed_them_all()
         }
     }
 }
+
+// Council 000069 (F1, F10, F13 and F16): the lines the log says of
+// one finding came with every cell told first and every cell the
+// store refused after, where a reader follows a finding cell by
+// cell and they once came so. They come in the order of its cells.
+#[tokio::test(start_paused = true)]
+async fn the_log_says_of_each_cell_of_a_finding_in_their_order() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    shared.store.refuse_messages_to(&["@OAR001"]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+
+    let cells = [
+        "told LEAD01 that",
+        "OAR001 can't be told",
+        "told OWN001 that",
+    ];
+    let said = crate::lines::said();
+    let of_it: Vec<&str> = (said.iter())
+        .filter_map(|line| cells.into_iter().find(|cell| line.contains(cell)))
+        .collect();
+    assert_eq!(of_it, cells, "cell by cell: {said:?}");
+}

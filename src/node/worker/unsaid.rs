@@ -712,7 +712,7 @@ mod tests {
             again: false,
             cells: BTreeSet::new(),
             text: "A notice.".to_owned(),
-            of: String::new(),
+            of: "a seat was not said again".to_owned(),
             at: "2026-12-08T10:15:30Z".parse().expect("a time"),
         }
     }
@@ -721,6 +721,8 @@ mod tests {
     // hold that kept none, which would hold that hold's next finding
     // back as one told again never does (council 000067, F4). No
     // telling reaches that today: a finding is told inside a pace.
+    // And it was dropped with no word, the log having just said it
+    // is told again (council 000069, F3): the log says the drop.
     #[test]
     fn what_is_owed_of_a_hold_that_keeps_no_pace_starts_none() {
         let mut paces = Paces::default();
@@ -730,6 +732,14 @@ mod tests {
         assert!(
             paces.free("5e551011.wake") && paces.holds.is_empty(),
             "its next finding is told at once"
+        );
+        assert_eq!(
+            crate::lines::said().last().map(String::as_str),
+            Some(
+                "nobody is told again that a seat was not said again: its hold keeps no \
+                 pace, so what the store refused is tried no more"
+            ),
+            "and the log says what was owed is dropped"
         );
     }
 
