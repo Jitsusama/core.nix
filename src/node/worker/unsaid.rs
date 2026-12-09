@@ -56,8 +56,12 @@
 //! look that reads it, for five minutes more and no longer: one
 //! still unread then is told by the book. And a five-minute telling
 //! no cell could be told, the store refusing each finding, is tried
-//! again once its hold's pace is over; any other the store refused
-//! to every cell is in the log alone.
+//! again whole once its hold's pace is over. What the store refused
+//! of any other telling, for one cell or for each, is owed to the
+//! cells it refused and told them as that pace ends, as written and
+//! saying it is told again ([`Paces::owe`]): so a starter or owner
+//! the store refused is not left out because the orchestrator a
+//! seat named was told.
 //!
 //! Once and the pace are read before the store is and written after
 //! the finding is said, with no lock held between. That is sound
@@ -80,14 +84,19 @@
 //! A session carried here names no orchestrator until its harness
 //! says one, and its arrival is booked on the machine it left, so it
 //! is said in the log alone. An orchestrator that has itself ended is
-//! told all the same while the store reads a presence of it, and the
-//! book's cells are not. A cell the book names that the seat itself
-//! answered to is told as any other, where its session alone may
-//! read it, and the log and the notice say which, as the finding is
-//! written, by the presence its connection said last and the first
-//! address it took: an address it answered to between is not named.
-//! A telling the store took for one cell is spent, though that cell
-//! be one the seat itself answered to. A seat that turns
+//! told all the same while the store reads a presence of it, beside
+//! the book's cells. A cell the book names that the seat itself
+//! answered to is told as any other, and the log and the notice say
+//! which, on the session's word and as the finding is written, by
+//! the presence its connection said last and the first address it
+//! took: an address it answered to between is not named. What the
+//! store refused is told again once: refused then too, or where a
+//! finding of its hold is held back already, it is in the log
+//! alone, as is what it refused of one held back. A hold's starter
+//! and owner are told of each seat of it that is told, the at-once
+//! tellings among them, so one finding a hold in five minutes
+//! reaches them where its seats name an orchestrator too. A seat
+//! that turns
 //! to another session of its own accord is told as one whose start
 //! came up as another. A finding still held back as the node stops
 //! is told to nobody, and one held back is told to the cells chosen
@@ -200,26 +209,39 @@ struct Finding {
     text: String,
     of: String,
     at: jiff::Timestamp,
+    /// Whether it is what the store refused of a finding, kept for
+    /// the cells it refused ([`Self::say`]).
+    again: bool,
 }
 
 impl Finding {
-    /// Says it to each of its cells as the node of `shared`, and how
-    /// many the store took it for. One a pace held back says so and
-    /// from when, since it is told as it was written then, and how
-    /// many of its hold `held_back` before it, told to nobody.
-    fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>) -> usize {
+    /// Says it to each of its cells as the node of `shared`, and
+    /// what is left of it: itself for the cells the store refused,
+    /// where it refused any, to be told them again ([`Paces::owe`]).
+    /// One a pace held back says so and from when, since it is told
+    /// as it was written then, and how many of its hold `held_back`
+    /// before it, told to nobody; one told again says that instead.
+    fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>) -> Option<Self> {
         if let Some(more) = held_back {
             self.held_back(more);
         }
-        (self.cells.iter())
-            .filter(|cell| says(shared, cell, &self.text, &self.of))
-            .count()
+        (self.cells).retain(|cell| !says(shared, cell, &self.text, &self.of));
+        self.again = true;
+        (!self.cells.is_empty()).then_some(self)
     }
 
     /// Adds to its words that a pace held it back, from when it was
     /// written, and how many `more` of its hold were held back before
-    /// it and told to nobody.
+    /// it and told to nobody; or, of one told again, that the store
+    /// did not take it the first time.
     fn held_back(&mut self, more: u32) {
+        if self.again {
+            self.text.push_str(
+                "\nThis node tells this again: its store did not take it for this cell the \
+                 first time.",
+            );
+            return;
+        }
         // Writing to a string can't fail.
         let _ = write!(
             self.text,
@@ -259,7 +281,10 @@ impl Paces {
             owed: None,
         });
         if !free {
-            let before = pace.owed.take().map_or(0, |(_, before)| before + 1);
+            // One told again was told to some cell, so it is none
+            // of those told to nobody.
+            let before =
+                (pace.owed.take()).map_or(0, |(old, before)| before + u32::from(!old.again));
             pace.owed = Some((new, before));
             return (None, true);
         }
@@ -267,6 +292,19 @@ impl Paces {
         match pace.owed.replace((new, 0)) {
             Some((older, before)) => (Some((older, Some(before))), true),
             None => (pace.owed.take().map(|(new, _)| (new, None)), false),
+        }
+    }
+
+    /// Keeps `left`, what the store refused of a finding just told
+    /// of the hold `wake` names, to be told the cells it refused as
+    /// that hold's pace ends ([`Self::due`]), once: nothing where a
+    /// finding of that hold is held back already, which the log's
+    /// word of each refusal stands for.
+    fn owe(&mut self, wake: &str, left: Finding) {
+        if let Some(pace) = self.holds.get_mut(wake)
+            && pace.owed.is_none()
+        {
+            pace.owed = Some((left, 0));
         }
     }
 
@@ -292,11 +330,11 @@ impl Paces {
 impl super::Holdings {
     /// Tells each finding a pace held back whose hold's pace is over,
     /// at the look the node already makes ([`Self::let_go_ended`]).
-    /// One the store takes for no cell is in the log alone.
+    /// What the store refuses of one is in the log alone.
     pub(super) fn tell_held_back<S: Store>(&self, shared: &Shared<S>) {
         let due = self.lock().told.due();
         for (finding, before) in due {
-            finding.say(shared, Some(before));
+            let _left = finding.say(shared, Some(before));
         }
     }
 }
@@ -412,11 +450,13 @@ impl<S: Store> Present<'_, S> {
             true
         } else {
             let text = seat.told(became) + &itself(&answered, &cells, &of);
+            let all = cells.len();
             let new = Finding {
                 cells,
                 text,
                 of: of.clone(),
                 at: jiff::Timestamp::now(),
+                again: false,
             };
             let (now, held_back) = self.holdings.lock().told.turn(&wake, new);
             if held_back {
@@ -425,10 +465,17 @@ impl<S: Store> Present<'_, S> {
                 );
                 self.holdings.say_paced(Paced::HeldBack, &session, &line);
             }
-            let reached = now.map(|(finding, late)| finding.say(shared, late));
+            let left = now.and_then(|(finding, late)| finding.say(shared, late));
             // A five-minute telling the store refused to every cell
-            // stands on, and is tried again once the pace is over.
-            held_back || !unsaid || reached.is_some_and(|reached| reached > 0)
+            // stands on, and is tried again whole once the pace is
+            // over. What it refused of any other is owed to the
+            // cells it refused.
+            let stands = (unsaid && !held_back)
+                && (left.as_ref()).is_some_and(|left| left.cells.len() == all);
+            if let Some(left) = left.filter(|_| !stands) {
+                self.holdings.lock().told.owe(&wake, left);
+            }
+            !stands
         };
         if spent
             && let Some(connection) = self.holdings.lock().connections.get_mut(&self.id)
@@ -575,6 +622,7 @@ mod tests {
     #[test]
     fn a_finding_held_back_says_the_time_it_was_written_with() {
         let mut finding = Finding {
+            again: false,
             cells: BTreeSet::new(),
             text: "A notice.".to_owned(),
             of: String::new(),
