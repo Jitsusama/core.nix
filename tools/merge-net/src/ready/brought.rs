@@ -3,7 +3,9 @@
 //! take main in, push and ask again, and only that second ask started
 //! its run. The taking in is a merge anyone makes the same way, so
 //! `ready` makes it itself where the tree is its to move, and starts
-//! the run at the head that makes in the same ask.
+//! the run at the head that makes in the same ask, for an asker that
+//! asks it to (`unasked.rs`): any other is told how to, and its tree
+//! left.
 //!
 //! The tree is its to move where it is the writer's own at the head
 //! asked of: at that commit, on a branch of its own, asked from its
@@ -99,6 +101,7 @@ use crate::going::Gate;
 use crate::ready::plainly;
 use crate::state::short;
 
+mod unasked;
 mod way;
 
 use way::{clear, in_the_way, stands_here, stands_too, weighed};
@@ -763,6 +766,10 @@ pub fn here(commit: &str, main: &str) -> Brought {
         going: crate::rerun::speaks(commit) || within(&gates, &folder, &crate::going::alive),
         leaves: std::env::var_os(super::draft::LEAVES).is_some(),
     };
+    // A program's own clone is told nothing, asked or not.
+    if !asked.leaves && std::env::var_os(unasked::TAKES).is_none() {
+        return unasked::unasked(&asked);
+    }
     bring(&asked, &|head| {
         let offered = crate::rerun::offer(&folder, head, &gates);
         (offered.sent, offered.said)
