@@ -44,6 +44,8 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-5.resumed-",
         "stop-all-6.stopped-",
         "stop-all-6.resumed-",
+        // A stop the resume doesn't name, and one its bare resume
+        // let go.
         "stop-all-10.stopped",
         "stop-all-2.stopped",
         "stop-all-2.resumed",
