@@ -152,6 +152,13 @@ fn joins(dir: &Path, id: &str, nonce: &str) -> (fs::File, PathBuf) {
     (mark, path)
 }
 
+/// When the file at `path` was last written: for a mark its join
+/// left and nothing has stamped, when that join began.
+fn made(path: &Path) -> jiff::Timestamp {
+    let written = fs::metadata(path).and_then(|looked| looked.modified());
+    jiff::Timestamp::try_from(written.expect("it is there")).expect("a time")
+}
+
 /// How many terminals `held` says are joined to the hold `id` in
 /// `dir`, and since when none is.
 fn counts(dir: &Path, id: &str) -> (Option<u32>, Option<String>) {
@@ -211,18 +218,21 @@ fn a_hold_whose_holder_counts_nothing_is_counted_by_the_marks_its_joins_keep() {
     assert_eq!(counts(dir, "ab12"), (Some(1), None), "one let go");
     drop(second);
     counts_once(dir, "ab12", |said| said.0 != Some(1));
+    // A lock given is knowledge (KP0L6A 6deb6834): both joins have
+    // gone, and until the node says when, each mark's own file says
+    // since when at the least, which is when its join began.
+    let later = made(&first_at).max(made(&second_at)).to_string();
     assert_eq!(
         counts(dir, "ab12"),
-        (None, None),
-        "none lives and none says when it left: not known, never nobody"
+        (Some(0), Some(later)),
+        "none lives: nobody, since the later of them began"
     );
     fs::write(&first_at, "2026-12-09T01:24:00Z").expect("stamped");
-    assert_eq!(counts(dir, "ab12"), (None, None), "one says nothing yet");
     fs::write(&second_at, "a while ago").expect("stamped with no time");
     assert_eq!(
         counts(dir, "ab12"),
-        (None, None),
-        "and what it says is no time"
+        (Some(0), Some(made(&second_at).to_string())),
+        "what is no time says nothing, so its file does"
     );
     fs::write(&second_at, "2026-12-09T01:25:00Z").expect("stamped");
     assert_eq!(
@@ -230,6 +240,10 @@ fn a_hold_whose_holder_counts_nothing_is_counted_by_the_marks_its_joins_keep() {
         (Some(0), Some("2026-12-09T01:25:00Z".to_owned())),
         "nobody since the last left"
     );
+    // One that can't be read is no knowledge of its join.
+    fs::create_dir(dir.join("ab12.n5.join")).expect("no plain file");
+    assert_eq!(counts(dir, "ab12"), (None, None), "not known, never nobody");
+    fs::remove_dir(dir.join("ab12.n5.join")).expect("it goes");
     let (_third, _) = joins(dir, "ab12", "n3");
     assert_eq!(counts(dir, "ab12"), (Some(1), None), "and one joins again");
 
@@ -267,12 +281,15 @@ async fn a_join_that_dies_has_its_mark_stamped_the_moment_the_kernel_lets_it_go(
 
     let (_watcher, mut told) = super::watch(dir).expect("it is watched");
     let time = |said: &Option<String>| said.as_deref()?.parse::<jiff::Timestamp>().ok();
-    let (_, first) = counts_once(dir, "ab12", |said| said.0 == Some(0));
-    assert!(
-        time(&first) >= Some(began),
-        "one let go before the watch is stamped as it begins: {first:?}"
-    );
-    // Removed by the thread that waited on it, whenever that runs.
+    // Lost from the first, since its join began; the watch, as it
+    // begins, says a time of its own for it.
+    let (_, first) = counts_once(dir, "ab12", |said| {
+        said.0 == Some(0) && time(&said.1) >= Some(began)
+    });
+    // A mark of no hold that lies there: the watch removes it as it
+    // begins, before it waits on any. Waited for all the same, as a
+    // wait's own removal is, never asserted at once (it failed so
+    // once on main, in another head's gate, 9 December).
     counts_once(dir, "ab12", |_| !gone_at.exists());
 
     let (live, live_at) = joins(dir, "ab12", "n1");
@@ -285,12 +302,13 @@ async fn a_join_that_dies_has_its_mark_stamped_the_moment_the_kernel_lets_it_go(
     let last = loop {
         let heard = tokio::time::timeout(Duration::from_secs(10), told.recv()).await;
         assert_eq!(heard, Ok(Some(())), "the watch tells of a join's end");
-        if let (Some(0), last) = counts(dir, "ab12") {
+        let (joined, last) = counts(dir, "ab12");
+        if joined == Some(0) && time(&last) >= Some(left) {
             break last;
         }
     };
     assert!(
-        time(&last) >= Some(left) && time(&last) > time(&first),
+        time(&last) > time(&first),
         "stamped as it was let go: {last:?} after {first:?}"
     );
     assert_eq!(
@@ -346,8 +364,8 @@ async fn a_join_marks_a_hold_that_counts_nothing_and_no_child_of_its_process_kee
     let let_go =
         tokio::task::spawn_blocking(move || counts_once(&folder, "ab12", |said| said.0 != Some(1)));
     assert_eq!(
-        let_go.await.expect("it is read"),
-        (None, None),
+        let_go.await.expect("it is read").0,
+        Some(0),
         "the join gone, its mark is let go though its child lives"
     );
     let _ = child.kill();
@@ -440,5 +458,70 @@ async fn waits_that_fail_start_none_again_while_the_folder_stands_unchanged() {
     assert!(
         tellings <= 64,
         "the waits went on starting each other with nothing changed"
+    );
+}
+
+// Council 000097: a mark that said when its join left stayed after
+// its hold had ended, until the next node started, where PROTOCOL.md
+// says a mark of a hold that lies there no more is removed.
+#[tokio::test]
+async fn a_mark_goes_with_its_hold_at_the_next_change() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    holds(dir, "cd34", 0);
+    let (_watcher, _told) = super::watch(dir).expect("it is watched");
+    let (gone, gone_at) = joins(dir, "ab12", "n1");
+    drop(gone);
+    // Stamped, so nothing waits on it any more.
+    counts_once(dir, "ab12", |_| {
+        fs::read_to_string(&gone_at).is_ok_and(|said| !said.is_empty())
+    });
+    fs::remove_file(socket(dir, "ab12")).expect("its socket goes");
+    fs::remove_file(dir.join("ab12.json")).expect("its record goes");
+    counts_once(dir, "cd34", |_| !gone_at.exists());
+}
+
+// Council 000097: a wait that ended without saying its time (the
+// folder full as the join died, the node out of files) was never
+// tried again, and its mark, saying nothing, kept the hold at not
+// known for the node's whole life: each later loss hidden. The loss
+// is read whether or not the time can be written, and the wait is
+// tried again at the next change.
+#[tokio::test]
+async fn a_wait_that_could_not_say_its_time_hides_no_loss_and_is_tried_again() {
+    use std::os::unix::fs::PermissionsExt as _;
+    // Root writes whatever a folder's mode says, so only another
+    // account shows a time that can't be written.
+    if rustix::process::getuid().is_root() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let (_watcher, _told) = super::watch(dir).expect("it is watched");
+    let (live, live_at) = joins(dir, "ab12", "n1");
+    counts_once(dir, "ab12", |said| *said == (Some(1), None));
+    let began = made(&live_at);
+    // Nothing can be written there now, so no time can be said.
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o500)).expect("it is shut");
+    drop(live);
+    let lost = counts_once(dir, "ab12", |said| said.0 == Some(0));
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    assert_eq!(
+        lost,
+        (Some(0), Some(began.to_string())),
+        "lost, since its join began, though nothing could say when it left"
+    );
+    // Each change in the folder has what waits look again.
+    let record = fs::read(dir.join("ab12.json")).expect("its record");
+    let exact = counts_once(dir, "ab12", |said| {
+        fs::write(dir.join("ab12.json"), &record).expect("a change");
+        said.1.as_deref().and_then(|at| at.parse().ok()) > Some(began)
+    });
+    assert_eq!(
+        exact.0,
+        Some(0),
+        "and the time comes when it can: {exact:?}"
     );
 }

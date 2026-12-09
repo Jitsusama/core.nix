@@ -673,6 +673,9 @@ fn a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed() {
     });
     fs::write(held.join("e0d1.json"), record.to_string()).expect("its record");
     let listener = UnixListener::bind(socket(&held, "e0d1")).expect("its socket");
+    listener
+        .set_nonblocking(true)
+        .expect("it is asked without waiting");
     let joins = || {
         let join = Command::new(env!("CARGO_BIN_EXE_mycelium"))
             .env("HOME", home.path())
@@ -686,7 +689,19 @@ fn a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed() {
             .stderr(Stdio::null())
             .spawn()
             .expect("a join starts");
-        let (joined, _) = listener.accept().expect("it joins");
+        // Looked for until it comes, so a join that never dials
+        // fails this within the patience rather than hanging it.
+        let asked = Instant::now();
+        let joined = loop {
+            match listener.accept() {
+                Ok((joined, _)) => break joined,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(asked.elapsed() < PATIENCE, "the join never dialled");
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(error) => panic!("the join could not be heard: {error}"),
+            }
+        };
         (Running(join), joined)
     };
     // What `holds` says is joined to it, once it says `wanted`.
@@ -719,9 +734,12 @@ fn a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed() {
     drop(first);
     counted(Some(1));
     drop(second);
-    let after = counted(None);
+    // No node runs here to say when the last left; the loss is read
+    // all the same, since when that join began at the least.
+    let after = counted(Some(0));
+    let since = |said: &serde_json::Value| said.as_str()?.parse::<jiff::Timestamp>().ok();
     assert!(
-        after.get("joined").is_none() && after.get("unjoined_since").is_none(),
-        "with no node to say when the last left it is not known, never nobody: {after}"
+        since(&after["unjoined_since"]) > since(&after["since"]),
+        "lost, and since later than the session began: {after}"
     );
 }
