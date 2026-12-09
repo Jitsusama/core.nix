@@ -171,6 +171,13 @@ ShellRoot {
                 ["function", "anchor", true], ["function", "skiff", true]]) && facts.length > 0
             && JSON.stringify(stepped.slice(0, facts.length)) === JSON.stringify(facts),
             JSON.stringify([drawers, facts, stepped]));
+        // The drawer goes by kind, so a row holding one and never saying
+        // it's a thing never shows it: another machine's didn't, from the
+        // day the place was made (a council on #9232, 9 Dec).
+        const things = rows().map(row => row.thing === true && typeof row.drawer === "function");
+        Expect.expect("each row says it's a thing, so the drawer it holds is shown",
+            JSON.stringify(things) === JSON.stringify([true, true, true, true]),
+            JSON.stringify(things));
         // A row is made with no drawer worked out: a machine no node
         // lists, counting each reading of its disk, which only a drawer
         // says, is read by none until its drawer is asked for.
