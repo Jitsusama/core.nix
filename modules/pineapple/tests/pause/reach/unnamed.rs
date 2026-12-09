@@ -41,11 +41,12 @@ fn a_want_of_a_mycelium_is_the_wait_said_only_of_the_steps_it_leaves() {
     let in_work = format!("{STARTS} in work");
     let unread = "couldn't read its stop's record, which holds again if it reads as standing: why";
     // Words a node or a machine answered, which open with what
-    // couldn't be done, and one that only opens as the step does.
+    // couldn't be done, and two that only open as a step does.
     let answered = format!("couldn't let agents start: {STARTS}");
     let there = format!("couldn't resume there: {THERE}");
     let longer = format!("{STARTS} inside");
-    let rows: [(&[&str], &str); 10] = [
+    let further = format!("{THERE} in work");
+    let rows: [(&[&str], &str); 11] = [
         (&[STARTS], &alone),
         (&[&in_work], &alone),
         (&[THERE], &alone),
@@ -60,6 +61,7 @@ fn a_want_of_a_mycelium_is_the_wait_said_only_of_the_steps_it_leaves() {
         (&[&answered], MINUTE),
         (&[&there], MINUTE),
         (&[&longer], MINUTE),
+        (&[&further], MINUTE),
     ];
     for (failed, so) in rows {
         let line = pause::said("resuming", &[left("s1", failed)], None);
@@ -81,6 +83,17 @@ fn a_want_of_a_mycelium_is_the_wait_said_only_of_the_steps_it_leaves() {
         ),
         "and another stop's record that holds every undo back is the wait said of it"
     );
+    for (act, step, so) in [
+        ("stopping", THERE, ", so its agents may run on"),
+        ("thawing", STARTS, ""),
+    ] {
+        assert_eq!(
+            pause::said(act, &[left("s1", &[step])], None),
+            format!("{act} nothing fully; here {step}{so}"),
+            "and only a resume's line says the plan's wait: a stop's or a thaw's \
+             ends as it did"
+        );
+    }
 }
 
 #[test]
