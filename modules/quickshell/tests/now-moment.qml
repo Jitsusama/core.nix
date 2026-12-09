@@ -3488,7 +3488,7 @@ ShellRoot {
         const roomA = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
             asked: "Open: https://example.com/r2",
-            ask: { choices: [mergeIt, { value: "no", label: "Not Yet" }] } } } }];
+            ask: { choices: [mergeIt, { value: "no", label: "Not Yet" }], raised: 7 } } } }];
         Sessions.wanting = roomA;
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const trayAsked = ForYouHolds.count;
@@ -3531,11 +3531,16 @@ ShellRoot {
         expect("a refusal leaves an earlier failure as it stood", failedKept === "untaken",
             failedKept);
         const wantAnswers = agents.answered.slice(answeredFrom)
-            .map(one => [one.address, one.want, one.fields.want, one.fields.value]);
-        expect("a room's look answers its own want once, a refusal of its first keeping nothing",
+            .map(one => [one.address, one.want, one.fields.want, one.fields.value,
+                one.fields.raised, one.says]);
+        // Its session counts each raising, so the answer names the one the look was read at,
+        // and is kept as answering it: a second look alike in every word comes under the
+        // same id, and by the id alone his answer to the first was the second's.
+        expect("a room's look answers its own want once, naming the raising it was read at,"
+            + " a refusal of its first keeping nothing",
             wantLook !== null && refusedKept === null && JSON.stringify(wantAnswers)
                 === JSON.stringify([["ROOMA1", "approval@2026-11-08T13:00:00.000Z",
-                    "approval@2026-11-08T13:00:00.000Z", "yes"]]),
+                    "approval@2026-11-08T13:00:00.000Z", "yes", 7, "{\"raised\":7}"]]),
             JSON.stringify([wantLook?.id ?? null, refusedKept, wantAnswers]));
         Sessions.wanting = [];
         now.lookAnswers = {};

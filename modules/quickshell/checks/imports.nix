@@ -261,12 +261,14 @@
   "launcher/LookWants.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
+    "launcher/Raised.js"
     "launcher/Shows.js"
   ];
   "launcher/Looks.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
     "launcher/Order.js"
+    "launcher/Raised.js"
   ];
   "launcher/Machine.js" = [ "launcher/Numbers.js" ];
   "launcher/Machine.qml" = [
@@ -432,7 +434,10 @@
     "launcher/Addresses.js"
     "launcher/Numbers.js"
   ];
-  "launcher/TalkAnswers.js" = [ "TalkLine.js" ];
+  "launcher/TalkAnswers.js" = [
+    "TalkLine.js"
+    "launcher/Raised.js"
+  ];
   "launcher/TalkOn.js" = [ "launcher/Order.js" ];
   "launcher/Timers.qml" = [
     "Fuzzy.js"

@@ -11,5 +11,5 @@
   kept then as not delivered with why, shown under what it asks now, its words never given
   back;
   and where its session counts each raising, the count alone tells its asks apart and his
-  answer names the one drawn
+  answer names the one drawn, a row that read the ask by its id and count held to it the same
 ''
