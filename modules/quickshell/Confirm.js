@@ -46,8 +46,9 @@ const YES = ["Return", "Enter"];
 
 // What a key says to an ask: "early" in its first `guard` ms, so the
 // Return that asked, doubled or bounced, and a key typed on from it
-// neither answer nor reach the line, or for no key at all, as a modifier
-// alone; "yes" for Return; and "no" for any other, Escape, - and y among
+// neither answer nor reach the line, or for a key with no name, as é
+// (a modifier alone never reaches an ask: Prompt.qml's modalKey ends it);
+// "yes" for Return; and "no" for any other, Escape, - and y among
 // them, as any other key lets an armed row go. A key whose time isn't a
 // number, as a caller that leaves it out, is early too, so that slip costs
 // the one key. An ask put at no time or with no guard can never be timed,
@@ -85,7 +86,7 @@ function untimed(ask, guard) {
 // clock gone back or another clock would give. Each holds the Return for
 // as long as it lasts, while the foot says the ask is ready, so each is
 // said whether or not reports are on. A key early in the guard as it
-// should be, a modifier alone, or a key that answers says nothing here.
+// should be, a key with no name, or a key that answers says nothing here.
 // Only a yes key is named: with no time, every key is early, and naming
 // each would put what Joel typed in the journal.
 function letBy(ask, key, now, guard) {

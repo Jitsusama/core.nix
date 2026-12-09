@@ -246,8 +246,8 @@ function landedAfter(before, from, landed, now) {
 // keysTaken), the clock's key having been the `heard`th. The prompt
 // clears its word as each key comes, before counting it, and says a move
 // once the key is read, so only a move said while the clock's own key
-// is the last counted is that key's: a Shift after j clears the word
-// without moving the clock, and read then, j's move was forgotten and a
+// is the last counted is that key's: a letter typed after j clears the
+// word without moving the clock, and read then, j's move was forgotten and a
 // share's change beside j taken for an act. A held key's repeat is
 // counted once read, so its word is the prompt's as its clock moves.
 function movedSaid(word, heard, keys, moved) {
