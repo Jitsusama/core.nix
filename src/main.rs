@@ -1632,6 +1632,13 @@ struct Node {
     /// follow its words, and the first line it prints answers the ask.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     secret_asks_with: Option<Words>,
+    /// The command run for each search of what sessions on this machine
+    /// wrote, as a JSON list of its words, the program first: the search
+    /// goes on its input as one JSON object, and the one line it prints,
+    /// ended well, answers it. Unnamed, each session asked of this
+    /// machine is answered as unread.
+    #[arg(long, value_name = "JSON", value_parser = words_of)]
+    recalls_with: Option<Words>,
     /// A JSON file saying how fast the links this node keeps together send
     /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
@@ -4979,11 +4986,10 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
+        recalls: node.recalls_with.unwrap_or_default(),
     };
-    tell!(
-        "mycelium: {}",
-        mycelium::declared::said_at_start(&declared, &given.runs.declarers)
-    );
+    let said = mycelium::declared::said_at_start(&declared, &given.runs.declarers);
+    tell!("mycelium: {said}");
     given.lend = Lender::named(node.lend, node.feeds, &given.runs.declarers);
     if let (Some(kit), Some(starter)) = (node.kit, given.starter.as_mut()) {
         let checked = mycelium::declared::kit_checked(&kit, &given.runs.declarers);

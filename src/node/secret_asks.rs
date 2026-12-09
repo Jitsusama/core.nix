@@ -913,9 +913,16 @@ impl Asking {
 
 /// A command's process group, which is killed whole once let go of: on
 /// its answer, its stop, or the node dropping the run.
-struct Group(Option<Pid>);
+pub(super) struct Group(Option<Pid>);
 
 impl Group {
+    /// The group `child` leads, where it was started as the leader of
+    /// one of its own and has a process yet.
+    pub(super) fn of(child: &tokio::process::Child) -> Self {
+        let leader = child.id().and_then(|pid| i32::try_from(pid).ok());
+        Self(leader.and_then(Pid::from_raw))
+    }
+
     /// Sends `signal` to every process of the group still there.
     fn signal(&self, signal: Signal) {
         if let Some(group) = self.0 {
@@ -958,12 +965,7 @@ pub(super) async fn run(
         .kill_on_drop(true)
         .spawn()
         .map_err(|error| format!("{program} didn't start: {error}"))?;
-    let group = Group(
-        child
-            .id()
-            .and_then(|pid| i32::try_from(pid).ok())
-            .and_then(Pid::from_raw),
-    );
+    let group = Group::of(&child);
     let mut input = child.stdin.take().ok_or("its input wasn't open")?;
     let output = child.stdout.take().ok_or("its output wasn't open")?;
     let answering = async move {

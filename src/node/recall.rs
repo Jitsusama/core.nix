@@ -1,0 +1,460 @@
+//! A recall: a search of what sessions wrote, asked of the reader a
+//! machine's configuration names.
+//!
+//! The person's portal finds a word in what a session's person and
+//! its model wrote in its log. The node reads no log. It hands the
+//! ask to the machine's reader, a program of the harness's that the
+//! node's configuration names by its words: the ask goes on its
+//! input as one JSON object, and the one line it prints, ended well,
+//! answers it. A machine given no reader answers each session it is
+//! asked of as unread.
+//!
+//! An ask is bounded before a reader hears it ([`Ask::read`]), and
+//! what a reader says is taken only in an answer's shape
+//! ([`Ask::answered`]): the sessions asked of it, each once, their
+//! lines one printable line each of the fields the shape names. A
+//! session whose answer is out of that shape is unread, as is each
+//! session of a reader that could not be run, ended badly, said no
+//! answer, or had not both said one and ended in the time its ask
+//! waits.
+//!
+//! The node keeps nothing of an ask or of its answer. Its log says
+//! that a reader answered nothing and how it failed, and never a
+//! word asked for, a session named or a line found.
+
+use std::collections::HashSet;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use serde_json::{Map, Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
+
+use super::secret_asks::Group;
+
+/// The most sessions one ask names.
+const SESSIONS_MOST: usize = 64;
+
+/// The most words one session is searched for, those it must hold
+/// all of and those it may hold any of together.
+const WORDS_MOST: usize = 8;
+
+/// The most characters of one word.
+const WORD_LONGEST: usize = 64;
+
+/// The most lines one ask may ask of a session, and how many it asks
+/// where it says none.
+const LINES_MOST: u64 = 20;
+
+/// The most characters of one line found.
+const LINE_LONGEST: usize = 400;
+
+/// The longest an ask may wait for a machine's reader, in
+/// milliseconds.
+const WAITS_LONGEST: u64 = 30_000;
+
+/// How long an ask that says no time waits, in milliseconds.
+const WAITS_UNSAID: u64 = 10_000;
+
+/// The most bytes of a session's id, or of the id of a log's entry.
+const ID_LONGEST: usize = 96;
+
+/// The most bytes of text one machine's answer holds, every line's
+/// together: a session whose lines would pass it is cut there and
+/// said to hold more, and each session after it is unread.
+const TEXT_MOST: usize = 1024 * 1024;
+
+/// The most bytes of the one line a reader says. An answer in shape
+/// is shorter: 64 sessions of 20 lines of 400 characters, each
+/// written as an escape of twelve bytes at the longest.
+const SAID_LONGEST: usize = 8 * 1024 * 1024;
+
+/// Whether `text` is one printable line: no control character and no
+/// separator of lines or paragraphs.
+fn one_line(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|one| one.is_control() || one == '\u{2028}' || one == '\u{2029}')
+}
+
+/// Whether `id` can name a session or a log's entry: letters, digits,
+/// `-` and `_`, so it is no path. A reader is handed one on its
+/// input alone, never as a word of its command.
+fn plain(id: &str) -> bool {
+    let named = |one: u8| one.is_ascii_alphanumeric() || one == b'-' || one == b'_';
+    !id.is_empty() && id.len() <= ID_LONGEST && id.bytes().all(named)
+}
+
+/// One session an ask names, and the words it is searched for.
+struct Sought {
+    /// The session's id.
+    id: String,
+    /// The words a line found holds every one of.
+    all: Vec<String>,
+    /// The words a line found holds one of.
+    any: Vec<String>,
+}
+
+impl Sought {
+    /// The `nth` session an ask names, counted from one, as `said`.
+    fn read(nth: usize, said: &Value) -> Result<Self, String> {
+        let id = (said.get("id").and_then(Value::as_str))
+            .filter(|id| plain(id))
+            .ok_or_else(|| {
+                format!(
+                    "a recall's session {nth} goes by no id: one is letters, digits, `-` and \
+                     `_`, {ID_LONGEST} at most"
+                )
+            })?;
+        let words = |field: &str| match said.get(field) {
+            None => Ok(Vec::new()),
+            Some(list) => (list.as_array())
+                .and_then(|list| {
+                    let words = list.iter().map(|word| word.as_str().map(str::to_owned));
+                    words.collect::<Option<Vec<String>>>()
+                })
+                .ok_or_else(|| format!("a recall's `{field}` for {id} isn't a list of words")),
+        };
+        let (all, any) = (words("all")?, words("any")?);
+        match all.len() + any.len() {
+            0 => return Err(format!("a recall names no word to find in {id}")),
+            count if count > WORDS_MOST => {
+                return Err(format!(
+                    "a recall names {count} words to find in {id}, and a session may be asked \
+                     {WORDS_MOST}"
+                ));
+            }
+            _ => {}
+        }
+        for word in all.iter().chain(&any) {
+            if word.is_empty() {
+                return Err(format!("a recall's word for {id} is empty"));
+            }
+            if !one_line(word) {
+                return Err(format!("a recall's word for {id} isn't one printable line"));
+            }
+            if word.chars().count() > WORD_LONGEST {
+                return Err(format!(
+                    "a recall's word for {id} is longer than {WORD_LONGEST} characters"
+                ));
+            }
+        }
+        let id = id.to_owned();
+        Ok(Self { id, all, any })
+    }
+}
+
+/// A recall as the node read it, within what one ask may hold.
+pub(super) struct Ask {
+    /// The sessions it names, each once, in the order asked.
+    sessions: Vec<Sought>,
+    /// The most lines it asks of each.
+    most: u64,
+    /// How long it waits for one machine's reader, in milliseconds.
+    within: u64,
+}
+
+impl Ask {
+    /// The recall `said` asks.
+    ///
+    /// # Errors
+    ///
+    /// When it names no session, more than [`SESSIONS_MOST`] or one
+    /// twice; a session by no plain id, with no word, with more than
+    /// [`WORDS_MOST`] or with one that is empty, no printable line
+    /// or longer than [`WORD_LONGEST`] characters; or lines or a
+    /// time past what one ask may ask, saying which.
+    pub(super) fn read(said: &Value) -> Result<Self, String> {
+        let named = said.get("sessions").and_then(Value::as_array);
+        let named = named.filter(|named| !named.is_empty());
+        let named = named.ok_or("a recall names no session")?;
+        if named.len() > SESSIONS_MOST {
+            return Err(format!(
+                "a recall names {} sessions, and one ask may name {SESSIONS_MOST}",
+                named.len()
+            ));
+        }
+        let mut sessions: Vec<Sought> = Vec::new();
+        for (nth, session) in named.iter().enumerate() {
+            let one = Sought::read(nth + 1, session)?;
+            if sessions.iter().any(|other| other.id == one.id) {
+                return Err(format!("a recall names {} twice", one.id));
+            }
+            sessions.push(one);
+        }
+        let number = |field: &str, unsaid: u64, most: u64| match said.get(field) {
+            None => Ok(unsaid),
+            Some(given) => (given.as_u64())
+                .filter(|given| (1..=most).contains(given))
+                .ok_or(given),
+        };
+        let most = number("most", LINES_MOST, LINES_MOST).map_err(|given| {
+            format!("a recall asks for {given} lines a session, and may ask for 1 to {LINES_MOST}")
+        })?;
+        let within = number("within", WAITS_UNSAID, WAITS_LONGEST).map_err(|given| {
+            format!("a recall waits {given} milliseconds, and may wait 1 to {WAITS_LONGEST}")
+        })?;
+        Ok(Self {
+            sessions,
+            most,
+            within,
+        })
+    }
+
+    /// The ask a reader is handed for the sessions `asked` lets by:
+    /// what the node read, never what its asker wrote; none where it
+    /// lets none by.
+    fn handed(&self, asked: impl Fn(&str) -> bool) -> Option<Value> {
+        let sessions: Vec<Value> = (self.sessions.iter())
+            .filter(|one| asked(&one.id))
+            .map(|one| json!({"id": one.id, "all": one.all, "any": one.any}))
+            .collect();
+        (!sessions.is_empty()).then(|| {
+            json!({"ask": "recall", "sessions": sessions, "most": self.most,
+                   "within": self.within})
+        })
+    }
+
+    /// The answer to this ask, where a reader `said` what it did, or
+    /// nothing, of the sessions `asked` lets by: each of those it
+    /// answered in shape ([`shaped`]), as it first answered it, in
+    /// the order asked, until the text of their lines would pass
+    /// [`TEXT_MOST`]; and as unread every other session the ask
+    /// names.
+    fn answered(&self, said: Option<&Value>, asked: impl Fn(&str) -> bool) -> Map<String, Value> {
+        let said = said.and_then(|said| said.get("recalled")?.as_array());
+        let of = |id: &str| {
+            let named = |one: &&Value| one.get("id").and_then(Value::as_str) == Some(id);
+            said?.iter().find(named)
+        };
+        let (mut recalled, mut unread) = (Vec::new(), Vec::new());
+        let mut left = Some(TEXT_MOST);
+        for one in &self.sessions {
+            let found = (asked(&one.id).then(|| of(&one.id)).flatten())
+                .and_then(|entry| shaped(entry, self.most));
+            let (Some((lines, older)), Some(room)) = (found, left) else {
+                unread.push(Value::from(one.id.clone()));
+                continue;
+            };
+            let mut kept = Vec::new();
+            let mut room = room;
+            let whole = lines.len();
+            for (line, text) in lines {
+                if text > room {
+                    break;
+                }
+                room -= text;
+                kept.push(line);
+            }
+            let cut = kept.len() < whole;
+            let older = if cut { json!("more") } else { older };
+            left = (!cut).then_some(room);
+            recalled.push(json!({"id": one.id, "lines": kept, "older": older}));
+        }
+        Map::from_iter([
+            ("recalled".to_owned(), Value::from(recalled)),
+            ("unread".to_owned(), Value::from(unread)),
+        ])
+    }
+}
+
+/// One session's answer as a reader said it in `entry`, where it is
+/// in shape: at most `most` lines, each in shape ([`line`]) and with
+/// the bytes of its text, and how many older lines hold the words,
+/// a count or the word `more`.
+fn shaped(entry: &Value, most: u64) -> Option<(Vec<(Value, usize)>, Value)> {
+    let lines = entry.get("lines")?.as_array()?;
+    if u64::try_from(lines.len()).is_ok_and(|lines| lines > most) {
+        return None;
+    }
+    let counted = |older: &&Value| older.is_u64() || older.as_str() == Some("more");
+    let older = entry.get("older").filter(counted)?;
+    let lines = lines.iter().map(line).collect::<Option<Vec<_>>>()?;
+    Some((lines, older.clone()))
+}
+
+/// One line found as a reader `said` it, where it is in shape, with
+/// the bytes of its text: the plain id of the log's entry it is in,
+/// which line of the entry it is, whether the person or the model
+/// wrote it, and its text, one printable line of [`LINE_LONGEST`]
+/// characters at most. Only those four fields are kept.
+fn line(said: &Value) -> Option<(Value, usize)> {
+    let entry = said.get("entry")?.as_str().filter(|entry| plain(entry))?;
+    let nth = said.get("nth")?.as_u64()?;
+    let who = said.get("who")?.as_str()?;
+    let text = said.get("text")?.as_str()?;
+    let fits = one_line(text) && text.chars().count() <= LINE_LONGEST;
+    (fits && ["person", "model"].contains(&who)).then(|| {
+        let line = json!({"entry": entry, "nth": nth, "who": who, "text": text});
+        (line, text.len())
+    })
+}
+
+/// The answer to `ask` of this machine, whose reader is run by
+/// `words`, none where its configuration names none: what the reader
+/// says of the sessions `asked` lets by, those this machine may hold
+/// the log of, and every other as unread. A reader that answers
+/// nothing is said in the log, with how it failed and no more.
+pub(super) async fn answer(
+    words: &[String],
+    ask: &Ask,
+    asked: impl Fn(&str) -> bool,
+) -> Map<String, Value> {
+    let said = match (words.split_first(), ask.handed(&asked)) {
+        (Some(reader), Some(handed)) => {
+            let within = Duration::from_millis(ask.within);
+            match run(reader, &handed, within).await {
+                Ok(said) => Some(said),
+                Err(why) => {
+                    said!("a recall's reader answered nothing: {why}");
+                    None
+                }
+            }
+        }
+        _ => None,
+    };
+    ask.answered(said.as_ref(), asked)
+}
+
+/// The sessions of `sessions`, the record's, that it shows on
+/// another machine than `here`: a recall of one is not this
+/// machine's reader's to answer. The record keeps one machine for a
+/// session, so one two machines say, as around a carry, is where it
+/// was last said to be.
+pub(super) fn elsewhere<'a>(
+    sessions: impl Iterator<Item = &'a crate::record::Session>,
+    here: &str,
+) -> HashSet<String> {
+    sessions
+        .filter(|one| one.machine != here)
+        .map(|one| one.id.clone())
+        .collect()
+}
+
+/// Runs the reader, a program and its words, with `handed` on its
+/// input, and gives the answer it says: the first line it prints,
+/// where it then ends well. What it prints past that line is dropped
+/// unread, its output open until it ends: closed at the first line,
+/// a reader that printed more would end on a broken pipe or not, as
+/// the two raced. It is killed, by its own id and with its process
+/// group, once it has said its line and ended, its first line has
+/// failed or `within` has passed, whichever is first: where it
+/// ended saying no line and a process it started holds its output
+/// open, its group is killed at `within`. A process it started that
+/// left its group is not reached by that.
+///
+/// # Errors
+///
+/// When it can't be started, says no line or one past
+/// [`SAID_LONGEST`], ends badly, says what is no JSON or no answer's
+/// shape, or has not both answered and ended within `within`,
+/// saying which and nothing of what it was asked or said.
+async fn run(
+    (program, rest): (&String, &[String]),
+    handed: &Value,
+    within: Duration,
+) -> Result<Value, String> {
+    let mut child = tokio::process::Command::new(program)
+        .args(rest)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| format!("{program} didn't start: {error}"))?;
+    let group = Group::of(&child);
+    let mut input = child.stdin.take().ok_or("its input wasn't open")?;
+    let output = child.stdout.take().ok_or("its output wasn't open")?;
+    let mut output = tokio::io::BufReader::new(output);
+    let handed = format!("{handed}\n");
+    let answered = AtomicBool::new(false);
+    let saying = async {
+        // Handed while its answer is read and what it prints past
+        // its line is dropped, so a reader that says more than a
+        // pipe holds before it has read its ask whole is not
+        // waited on for that. One that reads none of its ask is
+        // judged by what it says and how it ends: once its line
+        // failed or it ended, the rest of its ask is handed no
+        // more.
+        let hand = async {
+            let _ = input.write_all(handed.as_bytes()).await;
+            drop(input);
+        };
+        let read = async {
+            // Marked as its line comes, whether or not it took its
+            // ask whole by then.
+            let line = first_line(&mut output).await;
+            answered.store(line.is_ok(), Ordering::Relaxed);
+            let line = line?;
+            let ended = {
+                let mut dropped = tokio::io::sink();
+                let rest = tokio::io::copy(&mut output, &mut dropped);
+                tokio::pin!(rest);
+                tokio::select! {
+                    ended = child.wait() => ended,
+                    _ = &mut rest => child.wait().await,
+                }
+            };
+            let ended =
+                ended.map_err(|error| format!("how {program} ended wasn't read: {error}"))?;
+            if !ended.success() {
+                return Err(format!("{program} ended as {ended}"));
+            }
+            let said = serde_json::from_str::<Value>(&line)
+                .map_err(|_| format!("{program} said a line that is no JSON"))?;
+            let shaped = said.get("recalled").is_some_and(Value::is_array);
+            shaped
+                .then_some(said)
+                .ok_or_else(|| format!("{program} said a line in no answer's shape"))
+        };
+        tokio::pin!(hand, read);
+        tokio::select! {
+            biased;
+            said = &mut read => said,
+            () = &mut hand => read.await,
+        }
+    };
+    let said = tokio::time::timeout(within, saying).await;
+    let said = said.unwrap_or_else(|_| {
+        let how = if answered.load(Ordering::Relaxed) {
+            "answered and had not ended"
+        } else {
+            "said nothing"
+        };
+        Err(format!(
+            "{program} {how} within {} milliseconds",
+            within.as_millis()
+        ))
+    });
+    // By its own id too, so one that left its group is ended and the
+    // wait below ends. Where it hasn't ended, its leader is unreaped
+    // yet and keeps the group's id its own while the rest is killed;
+    // where it has, the id was freed a moment ago.
+    let _ = child.start_kill();
+    drop(group);
+    let _ = child.wait().await;
+    said
+}
+
+/// The first line of `output`, which is left open past it.
+async fn first_line(
+    output: &mut tokio::io::BufReader<tokio::process::ChildStdout>,
+) -> Result<String, String> {
+    // Read as bytes and judged for its length first, so a line cut
+    // part way into a letter is said as too long and not as no text.
+    let mut line = Vec::new();
+    let longest = u64::try_from(SAID_LONGEST).unwrap_or(u64::MAX) + 1;
+    (output.take(longest))
+        .read_until(b'\n', &mut line)
+        .await
+        .map_err(|error| format!("the reader's answer wasn't read: {error}"))?;
+    if line.len() > SAID_LONGEST {
+        return Err(format!("the reader's answer ran past {SAID_LONGEST} bytes"));
+    }
+    let line = String::from_utf8(line).map_err(|_| "the reader's answer is no text")?;
+    if line.trim().is_empty() {
+        return Err("the reader said nothing".to_owned());
+    }
+    Ok(line)
+}

@@ -343,3 +343,47 @@ async fn a_slow_read_holds_up_no_other_connection() {
         "the other was answered while the read was still being made"
     );
 }
+
+// A lead's term for the word (9 December 2026): a daemon that knows
+// `recall` and answers none refuses it in words a caller can tell
+// from one that never heard of the word, and from a search that
+// found nothing. Beside it an ask no daemon knows, so each code is
+// read where the other could have been said.
+#[tokio::test]
+async fn a_daemon_that_recalls_nothing_refuses_a_recall_as_an_ask_it_knows() {
+    let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
+    writing
+        .write_all(
+            concat!(
+                r#"{"id":1,"ask":"recall","sessions":[{"id":"s-a","all":["tide"]}]}"#,
+                "\n",
+                r#"{"id":2,"ask":"remember"}"#,
+                "\n",
+            )
+            .as_bytes(),
+        )
+        .await
+        .expect("asked");
+    let mut lines = BufReader::new(reading).lines();
+    assert_eq!(next(&mut lines).await["id"], json!(0), "the hello first");
+    // A recall is answered once its search ends, so the two answers
+    // come in either order.
+    let (first, second) = (next(&mut lines).await, next(&mut lines).await);
+    let of = |id: u64| {
+        let answer = [&first, &second].into_iter().find(|one| one["id"] == id);
+        answer.map(|answer| answer["error"].clone())
+    };
+    assert_eq!(
+        of(1),
+        Some(json!({
+            "code": "refused",
+            "message": "a recall is asked of a machine's node, and this daemon answers none",
+        })),
+        "the recall is an ask it knows and doesn't do: {first} {second}"
+    );
+    assert_eq!(
+        of(2).map(|error| error["code"].clone()),
+        Some(json!("unknown-ask")),
+        "and a word no daemon knows is still unknown: {first} {second}"
+    );
+}

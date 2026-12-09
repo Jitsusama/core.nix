@@ -168,6 +168,21 @@ pub trait Steers: Send + Sync + 'static {
     /// from whichever machine runs them, answering where each went, or
     /// why it wasn't carried: only the person's own login asks it.
     fn carry(&self, quest: &str, to: &str) -> impl Future<Output = Result<Value, String>> + Send;
+
+    /// Searches what sessions wrote as `asked` says, a `recall` as its
+    /// line said it, answering the fields of its answer: what was
+    /// `recalled` of each session read and which were `unread`. Only
+    /// a machine's node answers one, so a daemon that says nothing
+    /// else of it refuses it, as an ask it knows and doesn't do.
+    fn recall(
+        &self,
+        asked: &Value,
+    ) -> impl Future<Output = Result<Map<String, Value>, String>> + Send {
+        let _ = asked;
+        std::future::ready(Err(
+            "a recall is asked of a machine's node, and this daemon answers none".to_owned(),
+        ))
+    }
 }
 
 /// The version of the interface this node speaks.
@@ -446,6 +461,11 @@ fn answer<H: Holds + Steers>(
             });
             return None;
         }
+        What::Recall(asked) => {
+            // A reader may take as long as its ask waits.
+            later_saying(answering, id, begun, recalled(Arc::clone(holds), asked));
+            return None;
+        }
     };
     let mut answer = answered.unwrap_or_else(|refusal| refused(&id, &refusal));
     if let Some(fields) = answer.as_object_mut() {
@@ -495,10 +515,33 @@ fn later(
     begun: std::time::Instant,
     answered: impl Future<Output = Result<(&'static str, Value), String>> + Send + 'static,
 ) {
+    later_saying(answering, id, begun, async move {
+        let (field, said) = answered.await?;
+        Ok(Map::from_iter([(field.to_owned(), said)]))
+    });
+}
+
+/// What `holds` answers a recall of `asked`, owning both until it has.
+async fn recalled<H: Steers>(holds: Arc<H>, asked: Value) -> Result<Map<String, Value>, String> {
+    holds.recall(&asked).await
+}
+
+/// Answers `id` through `answering` once `answered` ends, with the
+/// fields it gives or as refused, as [`later`] does under one field.
+/// The answer's own `id` and `took` are laid over any field named so.
+fn later_saying(
+    answering: &mpsc::Sender<String>,
+    id: Value,
+    begun: std::time::Instant,
+    answered: impl Future<Output = Result<Map<String, Value>, String>> + Send + 'static,
+) {
     let answering = answering.clone();
     tokio::spawn(async move {
         let mut answer = match answered.await {
-            Ok((field, said)) => json!({"id": id, field: said}),
+            Ok(mut fields) => {
+                fields.insert("id".to_owned(), id);
+                Value::Object(fields)
+            }
             Err(why) => refused(&id, &Refusal::Refused(why)),
         };
         if let Some(fields) = answer.as_object_mut() {
