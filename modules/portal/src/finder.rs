@@ -368,27 +368,32 @@ const UNSEEN: &str = "its lines aren't read yet";
 /// long.
 const UNREAD: &str = "not read yet";
 
-/// What each row of the list says of how long its cell has waited on
-/// Joel, by the cell's address, so the order they are in explains
-/// itself: how long, as of `now`, for each that needs him and whose
-/// wait is read, and while they are `unread` that it isn't yet for
-/// each whose wait isn't held. A cell that doesn't need him says
-/// nothing, nor one whose session says no time once it's read.
+/// What each row of the list says of how long, by the cell's address,
+/// so the order they are in explains itself (Joel's steward,
+/// 2026-12-09: "each row says how long ago its cell's turn was"). A
+/// cell that needs him says how long it has waited on him, as of
+/// `now`, where its wait is read, and while the waits are `unread`
+/// that it isn't yet; one whose session says no time says nothing
+/// once it's read. Every other cell says how long ago it last took a
+/// turn, which is what places it, and nothing where it has said none.
 pub fn waited<'a>(
     found: impl IntoIterator<Item = &'a Cell>,
-    waits: &Waits,
+    order: &Order,
     unread: bool,
     now: i64,
 ) -> Vec<(String, String)> {
     found
         .into_iter()
-        .filter(|cell| cell.standing == Standing::NeedsYou)
         .filter_map(|cell| {
-            let since = waits.get(&cell.address);
-            let said = since
-                .and_then(|since| cells::waited(since, now))
-                .or_else(|| unread.then(|| UNREAD.to_owned()))?;
-            Some((cell.address.clone(), said))
+            let said = if cell.standing == Standing::NeedsYou {
+                let since = order.waits.get(&cell.address);
+                since
+                    .and_then(|since| cells::waited(since, now))
+                    .or_else(|| unread.then(|| UNREAD.to_owned()))
+            } else {
+                None
+            };
+            Some((cell.address.clone(), said?))
         })
         .collect()
 }
@@ -636,8 +641,8 @@ pub struct Shows<'a> {
     pub chosen: usize,
     /// The chosen cell's session as the node holds it, once it has said.
     pub seen: Option<&'a Value>,
-    /// What each row says of how long its cell has waited on Joel, by
-    /// the cell's address (`waited`).
+    /// What each row says of how long its cell has waited on Joel, or
+    /// how long ago it took a turn, by the cell's address (`waited`).
     pub waited: &'a [(String, String)],
     /// What each cell that needs him asks, by the cell's address,
     /// where the rows say it: in the list of those that do.
@@ -888,8 +893,8 @@ struct Row<'a> {
     /// What the row's end says of it: a cell's address, and how many
     /// rows a list holds.
     hint: String,
-    /// How long it has waited on Joel and what it asks, where the
-    /// float was given them for it.
+    /// How long it has waited on Joel, or how long ago it took a
+    /// turn, and what it asks, where the float was given them for it.
     waited: Option<&'a str>,
     asks: Option<&'a str>,
 }
@@ -964,7 +969,8 @@ pub fn reads(found: &Found) -> String {
 
 /// Draws the page of the list the chosen row is on: each cell's mark in
 /// its standing's colour, its name, and at the row's end how long it
-/// has waited on Joel, where it needs him, and its address. A row too
+/// has waited on Joel, where it needs him, or how long ago it took a
+/// turn, where it doesn't, and its address. A row too
 /// narrow for all of them gives up its address first, which the
 /// preview says too, and then the wait: so words of a wait too wide
 /// to leave the name twelve squares are left out and the address
@@ -1906,8 +1912,11 @@ mod tests {
     #[test]
     fn a_row_says_how_long_its_cell_has_waited_or_that_it_isn_t_read_yet() {
         let found = answering("");
-        let waits = Waits::from([at("MIRROR", "09:30:00"), at("GATE01", "08:00:00")]);
-        let said = |unread: bool| -> Vec<(String, String)> { waited(&found, &waits, unread, NOON) };
+        let order = Order {
+            turns: Turns::new(),
+            waits: Waits::from([at("MIRROR", "09:30:00"), at("GATE01", "08:00:00")]),
+        };
+        let said = |unread: bool| -> Vec<(String, String)> { waited(&found, &order, unread, NOON) };
         let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
         // Once read, a cell whose session says no time says nothing,
         // and a cell that doesn't need him never says a wait.
@@ -1943,6 +1952,63 @@ mod tests {
         let (rows, _) = drawn(34, 11, &shows);
         assert_eq!(row(&rows, "The Mirror"), "W The Mirror Builds    2 h");
         assert_eq!(row(&rows, "Keys for"), "W Keys for Rooms    ROOMS2");
+    }
+
+    #[test]
+    fn a_row_of_a_cell_that_doesn_t_need_him_says_how_long_ago_it_took_a_turn() {
+        let found = answering("");
+        let order = Order {
+            // The mirror took a turn a minute ago and has waited on him
+            // since hours before: its row says the wait, which is what
+            // places it. The keys' cell needs him and says no time.
+            turns: Turns::from([
+                at("MIRROR", "11:59:00"),
+                at("ROOMS2", "11:00:00"),
+                at("GATE01", "11:45:00"),
+                at("ROOMS1", "08:10:00"),
+            ]),
+            waits: Waits::from([at("MIRROR", "09:30:00")]),
+        };
+        let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
+        let said = waited(&found, &order, false, NOON);
+        // The old room has said no turn, and says nothing.
+        assert_eq!(
+            said,
+            [
+                pair("MIRROR", "2 h"),
+                pair("GATE01", "15 min"),
+                pair("ROOMS1", "3 h")
+            ]
+        );
+        let listed = rows("");
+        let shows = Shows {
+            waited: &said,
+            ..resting(&listed, None)
+        };
+        let (rows, _) = drawn(80, 14, &shows);
+        let row = |name: &str| {
+            let row = rows.iter().find(|row| row.contains(name));
+            row.map(|row| row.trim().to_owned()).unwrap_or_default()
+        };
+        // How long ago stands where a wait does: two squares before
+        // the address, at the row's end.
+        assert!(
+            row("Gate on a Room").ends_with("   15 min  GATE01"),
+            "the gate's row doesn't say its turn: {:?}",
+            row("Gate on a Room")
+        );
+        assert!(
+            row("Rooms Link").ends_with("   3 h  ROOMS1"),
+            "the rooms' row doesn't say its turn: {:?}",
+            row("Rooms Link")
+        );
+        let old = row("An Old Room");
+        let words: Vec<&str> = old.split_whitespace().skip(1).collect();
+        assert_eq!(
+            words,
+            ["An", "Old", "Room", "OLDONE"],
+            "a cell that said no turn says one"
+        );
     }
 
     #[test]

@@ -728,12 +728,13 @@ impl<Out: Write> Window<Out> {
             .seen
             .as_ref()
             .filter(|(id, _)| chosen.is_some_and(|cell| cell.session == *id));
-        // The list's order holds still under his eye, by the waits it
-        // was laid by; what a row says is by the waits held now, so a
-        // cell whose wait ended since says none of it.
+        // The list's order holds still under his eye, by the waits
+        // and turns it was laid by; what a row says is by those held
+        // now, so a cell whose wait ended since says none of it, and
+        // one that took a turn since says so where it stands.
         let waited = finder::waited(
             self.finding.found.iter().filter_map(Found::cell),
-            &self.order.waits,
+            &self.order,
             self.unread_waits(),
             (self.clock)(),
         );
