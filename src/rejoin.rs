@@ -347,6 +347,37 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
     None
 }
 
+/// What a terminal waited on says of itself where it has gone.
+fn gone() -> rustix::event::PollFlags {
+    use rustix::event::PollFlags;
+    PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL
+}
+
+/// Whether a read of `terminal` that came back empty is the end of
+/// what is typed there: it answers for its modes, is read by the
+/// line, and says no hang-up asked again at once. An ask a signal
+/// cut short says nothing either way and is asked again, as where
+/// a terminal is waited on.
+fn ended(terminal: &impl std::os::fd::AsFd) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::termios::{LocalModes, tcgetattr};
+    let by_line =
+        tcgetattr(terminal).is_ok_and(|modes| modes.local_modes.contains(LocalModes::ICANON));
+    let mut asked = [PollFd::new(terminal, PollFlags::IN)];
+    let at_once = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    let went = loop {
+        match poll(&mut asked, Some(&at_once)) {
+            Ok(_) => break asked[0].revents().intersects(gone()),
+            Err(rustix::io::Errno::INTR) => {}
+            Err(_) => break true,
+        }
+    };
+    by_line && !went
+}
+
 /// The next key typed at this terminal that says anything, each other
 /// passed over: Return once `returns` says the person was asked,
 /// Ctrl+C handed over as a key, as one byte or spelt out
@@ -365,34 +396,15 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
 /// no least count, which [`Joining::hears`] gives it, so an empty
 /// read there is the terminal gone.
 fn typed(returns: &AtomicBool) -> Key {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::event::{PollFd, PollFlags, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
-    let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
-    // Whether an empty read is the end of what is typed: the
-    // terminal answers for its modes, is read by the line, and
-    // says no hang-up asked again at once. An ask a signal cut
-    // short says nothing of a hang-up, as where it is waited on.
-    let ended = || {
-        let by_line = rustix::termios::tcgetattr(terminal)
-            .is_ok_and(|modes| (modes.local_modes).contains(rustix::termios::LocalModes::ICANON));
-        let mut asked = [PollFd::new(&terminal, PollFlags::IN)];
-        let at_once = Timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
-        let went = match poll(&mut asked, Some(&at_once)) {
-            Ok(_) => asked[0].revents().intersects(gone),
-            Err(error) => error != Errno::INTR,
-        };
-        by_line && !went
-    };
     let mut key = [0_u8; 1];
     let mut spelling = None;
     loop {
         let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
         match poll(&mut typed, None) {
-            Ok(_) if typed[0].revents().intersects(gone) => return Key::Gone,
+            Ok(_) if typed[0].revents().intersects(gone()) => return Key::Gone,
             Ok(_) => {}
             Err(Errno::INTR) => continue,
             Err(_) => return Key::Gone,
@@ -410,7 +422,7 @@ fn typed(returns: &AtomicBool) -> Key {
             // terminal that answers at once by its flags: it is
             // waited on again.
             Err(Errno::INTR | Errno::AGAIN) => {}
-            Ok(_) if ended() => return Key::Ended,
+            Ok(_) if ended(&terminal) => return Key::Ended,
             Ok(_) | Err(_) => return Key::Gone,
         }
     }
@@ -1677,6 +1689,52 @@ mod tests {
             asking.read(&mut more).map_err(|error| error.kind()),
             Err(io::ErrorKind::WouldBlock),
             "the ask still waits for its answer: nothing waited it out"
+        );
+    }
+
+    // Our council on the change that reads an empty answer by the
+    // terminal's modes (000079) found that nothing failed with the
+    // judgement taken back, and that a test could reach it once it
+    // is asked of a terminal a test makes. These four ask it so, on
+    // each machine the tests run on.
+    #[test]
+    fn an_empty_read_of_a_terminal_read_by_the_line_is_the_end_of_what_is_typed() {
+        let (_other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        assert!(
+            ended(&terminal),
+            "a terminal that stands and is read by the line ends what is typed"
+        );
+    }
+
+    #[test]
+    fn an_empty_read_of_a_terminal_read_by_the_character_is_no_end_of_what_is_typed() {
+        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+        let (_other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        let mut modes = tcgetattr(&terminal).expect("the terminal's modes");
+        modes.local_modes.remove(LocalModes::ICANON);
+        tcsetattr(&terminal, OptionalActions::Now, &modes).expect("read by the character");
+        assert!(
+            !ended(&terminal),
+            "Ctrl+D is a byte there, so an empty read is the terminal gone"
+        );
+    }
+
+    #[test]
+    fn an_empty_read_of_a_terminal_whose_other_end_went_is_no_end_of_what_is_typed() {
+        let (other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        drop(other_end);
+        assert!(
+            !ended(&terminal),
+            "a terminal gone is not the person's own close, though it was read by the line"
+        );
+    }
+
+    #[test]
+    fn an_empty_read_of_what_is_no_terminal_is_no_end_of_what_is_typed() {
+        let nothing = std::fs::File::open("/dev/null").expect("a file that reads empty");
+        assert!(
+            !ended(&nothing),
+            "what answers for no modes is read by no line"
         );
     }
 }
