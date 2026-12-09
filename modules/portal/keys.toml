@@ -678,18 +678,20 @@ group = "finder/rows"
 # returns. A dot asks again as the last close asked, from the chosen
 # row, as his editor's does its last change again: over as many rows as
 # that close took, or as the count before it says, and closes nothing
-# until Return either.
+# until Return either. Over the list of buffers a row is a buffer, and
+# the same keys take it off that list as :bd does, asking nothing: its
+# cell runs on.
 
 [[key]]
 chord = "d d"
-does = "Close the cell chosen, after asking"
+does = "Close the cell chosen, after asking; over :ls, unlist the buffer"
 when = "in the finder's list"
 act = "ending"
 group = "finder/rows"
 
 [[key]]
 chord = "d"
-does = "Close the cells selected, after asking"
+does = "Close the cells selected, after asking; over :ls, unlist them"
 when = "while selecting rows"
 act = "delete-motion"
 group = "finder/rows"

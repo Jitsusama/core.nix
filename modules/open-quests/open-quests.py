@@ -842,6 +842,7 @@ class Seen:
         self.was: Json = {}
         self.now: Json = {}
         self.read_now = 0
+        self.unkept = False
         # What it kept is what this program made of each file, so another program's is no use.
         self.program = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
         if path is None:
@@ -907,7 +908,8 @@ class Seen:
         What the last pass kept of one stays kept while the file is there, and is used
         only where the file stands as it did. A pass that asked after no file, as one
         whose quests have gone astray, leaves what was kept as it is. One that can't
-        write it down says so and goes on: its list is none the worse.
+        write it down says so and lays its list all the same, and is failed once that is
+        laid: with nothing kept the next pass reads no further than this one did.
         """
         if self.path is None or not self.now:
             return
@@ -920,13 +922,15 @@ class Seen:
             lay(self.path, json.dumps(kept).encode(), 0o600)
         except OSError as why:
             print(f"open-quests: {NOT_KEPT}: {why}", file=sys.stderr)
+            self.unkept = True
 
 
 def there(name: str) -> bool:
     """Say whether a file is there still: one that can't be asked after may be."""
     try:
         os.lstat(name)
-    except FileNotFoundError, NotADirectoryError:
+    except FileNotFoundError, NotADirectoryError, ValueError:
+        # A name no file can have, as a damaged record may hold, is the name of none.
         return False
     except OSError:
         return True
@@ -1501,7 +1505,8 @@ def main() -> int:
         return 1
     try:
         clock = Clock(told.reads_for, told.weighs_for)
-        index = write(told.quests, told.into, Seen(told.seen, clock), told.lines)
+        seen = Seen(told.seen, clock)
+        index = write(told.quests, told.into, seen, told.lines)
     except UnwrittenError as why:
         print(f"open-quests: no list is written: {why}", file=sys.stderr)
         return 1
@@ -1526,7 +1531,9 @@ def main() -> int:
             if lines["there"]
             else "no record of what was said is there yet"
         )
-    return 0
+    # A pass that couldn't keep what it read has laid its list and fails all the same: a
+    # failed unit is seen, and one line among an hour's is not.
+    return int(seen.unkept)
 
 
 if __name__ == "__main__":

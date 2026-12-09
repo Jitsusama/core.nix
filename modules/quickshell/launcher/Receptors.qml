@@ -128,11 +128,16 @@ Provider {
 
     // A receptor's row: its drawer, and Return stepping into its figures.
     // One failing wears the alert's colour, and one off dims. Its drawer is
-    // worked out as it's asked for, or as he steps in, and once.
+    // worked out as it's asked for, or as he steps in, and once. It says it
+    // is a thing, since the drawer goes by kind and never by what a row
+    // holds (Launcher.qml's detailed): without that word its drawer was
+    // never shown, and the walk of every row named it as holding one for
+    // nothing.
     function made(record, place, said) {
         let drawn = null;
         const later = () => drawn ?? (drawn = Listed.drawer(record, place));
         const row = thingRow({
+            thing: true,
             key: Listed.rowKey(record),
             name: said.name,
             note: said.note,

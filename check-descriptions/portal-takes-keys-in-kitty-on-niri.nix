@@ -62,8 +62,9 @@
   let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once,
   opens at [ and b the buffer before that one's, the cell the window started on,
   lists the two at :ls as his editor lists two buffers, takes the second off the list at
-  :bd 2 and finds it still among every cell at :Ex, and
+  d and d on its row, nothing asked, and finds it still among every cell at :Ex, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
-  once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
+  once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
+  and lists at :ls the buffer the window before kept, then the cell it opened on;
   the screen after each step is kept as a picture, and no step is held to what one shows
 ''

@@ -178,6 +178,14 @@ def what_was_said_to_an_open_quest_is_listed_with_its_words(said: Said) -> None:
         "said": 4,
         "withheld": 0,
     }
+    # As the timer runs it, keeping what it read of the quests: the pass after reads no file
+    # again and lists the same lines.
+    both = ("--lines", str(said.record), "--seen", str(said.root / "seen.json"))
+    assert said.run(*both).returncode == 0
+    again = said.run(*both)
+    assert again.returncode == 0, again.stderr
+    index = json.loads((said.into / "open-quests.json").read_text())
+    assert (index["files_read"], said.lines()) == (0, [first, outside, look, skill])
 
 
 def a_line_nobody_typed_is_counted_and_left_out(said: Said) -> None:

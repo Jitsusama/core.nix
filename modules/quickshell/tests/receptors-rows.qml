@@ -123,6 +123,11 @@ PlaceCase {
         same("the one failing wears the alert's colour and the one off dims",
             theReceptors.all.map(row => [row.hue, row.gone === true]),
             [["alert", false], ["machine", true], ["machine", false], ["machine", false]]);
+        // The drawer goes by kind, so a row with a drawer and no word that
+        // it's a thing never shows it (main's walk of every row, 9 Dec).
+        same("each row says it's a thing, so the drawer it holds is shown",
+            theReceptors.all.map(row => row.thing === true && typeof row.drawer === "function"),
+            [true, true, true, true]);
         const slack = named("Slack");
         expect("a row says what it took in and how it stands",
             slack.note === "11 this hour \u00b7 47 today \u00b7 9 for you"
