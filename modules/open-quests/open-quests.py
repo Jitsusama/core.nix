@@ -62,7 +62,7 @@ each for what it keeps:
   as nothing for longer than a line is gone through, is withheld and counted as one shaped
   like a secret is, and says which of the three it was: what reads as such a code may be
   words, or a space, to what shows it, and a line is weighed in each such reading, and once
-  more with a space where what shows as nothing stood. A heading of as many codes is left
+  more with a space where anything was taken out of it. A heading of as many codes is left
   blank and says nothing, as one shaped like a secret does.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
@@ -260,9 +260,13 @@ MOST_OF_AN_ORDER = 256
 # and a line's turn ends a line of a document and is a space in what was said.
 PARTING = "\x0b\x0c\r\x1c\x1d\x1e\x1f\x85"
 PARTING_MARK = re.compile(f"[{PARTING}]")
-# Where a mark that shows as nothing stood in what is weighed, and a run of them.
+# Where a mark that shows as nothing stood in what is weighed, and where a code read as
+# gone did; a run of the first, a run of either, and what takes both out.
 GAP = "\x00"
+GONE = "\x01"
 GAPS = re.compile(f"{GAP}+")
+TAKEN = re.compile(f"[{GAP}{GONE}]+")
+UNTAKEN = {ord(GAP): None, ord(GONE): None}
 # The codes a line may hold and be weighed, an order one and such a mark one, in an order or
 # out of it: a word in a colour is two, and each more doubles the readings a line is weighed in.
 MOST_ORDERS = 2
@@ -541,15 +545,15 @@ def in_parts(words: str, most: int) -> tuple[list[tuple[str, ...]], str]:
             parts += [("".join(run),), readings(code)]
             run = []
         else:
-            seen = mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
-            run.append(GAP if not seen else " " if mark == "\t" else mark)
-            plain += seen
+            shows = mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
+            run.append(GAP if not shows else " " if mark == "\t" else mark)
+            plain += shows
         at += len(code) or 1
     return [*parts, ("".join(run),)], ""
 
 
 def readings(code: str) -> tuple[str, ...]:
-    """Give what a code may show as: nothing first, as a terminal shows an order, then its marks.
+    """Give what a code may show as: gone first, as a terminal shows an order, then its marks.
 
     A mark that may set words apart is a space in one reading and nothing in another,
     whether it stands alone or inside an order.
@@ -559,7 +563,7 @@ def readings(code: str) -> tuple[str, ...]:
         "".join(run + space for run, space in zip(runs, (*between, ""), strict=True))
         for between in itertools.product(("", " "), repeat=len(runs) - 1)
     )
-    return tuple(dict.fromkeys(("", *kept)))
+    return (GONE, *filter(None, kept))
 
 
 def unsteered(marks: str) -> str:
@@ -580,20 +584,21 @@ def weighed(words: str, most: int) -> tuple[str, str]:
     marks as words, and a mark that is nothing to one is a space to another, so words are
     weighed in every reading, each code gone or kept, and withheld if any holds a secret:
     one order may take a secret's first letter with it where another hides the rest, and a
-    form's feed may join a secret to the word before it. So may any mark that shows as
-    nothing, so what goes out is weighed once more with a space where each run of them
-    stood. Each reading is weighed by shape, as any words are, so a token that an order's
-    own last mark stands against is none in it.
+    form's feed may join a secret to the word before it. So may anything taken out, a mark
+    that shows as nothing or a code, so what goes out is weighed twice more: with a space
+    where each run of such marks stood, and with one where each run of either did. Each
+    reading is weighed by shape, as any words are, so a token that an order's own last mark
+    stands against is none in it, as is one typed against the word before it.
     """
     parts, why = in_parts(words, most)
     if why:
         return "", why
     each = map("".join, itertools.product(*parts))
     first = next(each)
-    plain = first.replace(GAP, "")
-    rest = (reading.replace(GAP, "") for reading in each)
-    parted = first != plain and secret(GAPS.sub(" ", first))
-    if secret(plain) or parted or any(map(secret, rest)):
+    plain = first.translate(UNTAKEN)
+    parted = {GAPS.sub(" ", first.replace(GONE, "")), TAKEN.sub(" ", first)} - {plain}
+    rest = (reading.translate(UNTAKEN) for reading in each)
+    if secret(plain) or any(map(secret, parted)) or any(map(secret, rest)):
         return "", WITHHELD
     return plain, ""
 

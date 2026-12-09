@@ -311,7 +311,9 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
 def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -> None:
     # Joined here, so the source never holds the shape of a token.
     token = "gh" + "p" + "_" + "A1b2C3d4" * 3
-    # Each mark that parts words where one thing shows it and is nothing where another does.
+    # Each mark that parts words where one thing shows it and is nothing where another does,
+    # but a carriage's return, which what was said holds a space for: the quests' cases
+    # hold that one.
     parting = "\x0b\x0c\x1c\x1d\x1e\x1f\x85"
     said.quest(WORKED)
     said.day(
@@ -319,7 +321,11 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         # A mark that shows as nothing joins a token to the word before it, which is no
         # token by its shape: a line is weighed with a space where such a mark stood too.
         line(f"run it\u200b{token}"),
-        line(f"run it\x07\u00ad{token} now"),
+        line(f"run it\x07{token} now"),
+        # As does an order, which a terminal shows as nothing.
+        line(f"run it\x1b[0m{token}"),
+        # And a mark may part words where an order between two halves of a token is gone.
+        line(f"run it\u200b{token[:9]}\x1b[0m{token[9:]}"),
         # Each parting mark is read both ways by itself: here a space, where another mark
         # that shows as nothing splits the token and must be read as gone.
         *(line(f"run it{mark}{token[:9]}\u200b{token[9:]}") for mark in parting),
@@ -328,12 +334,14 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         # An order of more such marks than a line is weighed with is turned away before any
         # reading of it is made: each more would double them.
         line("\x1b]" + "\x0c" * 250 + "\x07"),
-        # What shows as nothing between two words goes out as nothing, as it shows.
-        line("two\u200bwords"),
+        # What shows as nothing between two words goes out as nothing, as it shows, the
+        # mark a gap is kept as among them.
+        line("two\u200bwords\x00here"),
     )
     assert said.run().returncode == 0
     *secrets, fed_often, joined = said.lines()
-    assert len(secrets) == len(parting) + len(("joined", "joined by two", "one of each"))
+    joined_by = ("a mark", "a bell", "an order", "a mark, an order gone")
+    assert len(secrets) == len(joined_by) + len(parting) + len(("one of each",))
     for one in secrets:
         assert (one.get("withheld"), one.get("text")) == (
             "it holds something shaped like a secret",
@@ -341,7 +349,7 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         ), one
     ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
     assert (fed_often.get("withheld"), fed_often.get("text")) == (ordered, None)
-    assert joined["text"] == "twowords"
+    assert joined["text"] == "twowordshere"
     assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
 
 
