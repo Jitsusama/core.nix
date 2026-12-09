@@ -2,6 +2,9 @@
 //! joined the session it brings: what the node first asked says of it
 //! to the machine it relays the arrival to, whatever the ask said, and
 //! what the node an arrival is relayed to tells the holder it starts.
+//!
+//! Long because each reading that leaves or drops the word has a row
+//! that stands up a node and asserts the whole line its log says.
 
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
@@ -434,4 +437,371 @@ fn a_start_says_none_joined_only_where_it_is_so() {
         let read: Start = serde_json::from_value(odd).expect("it is still a start");
         assert_eq!(read, start, "{other} says nothing of its joins");
     }
+}
+
+/// The lines this thread's log holds past its first `past` that say
+/// anything of the terminals that joined a session.
+fn said_of_joins(past: usize) -> Vec<String> {
+    let said = crate::lines::said().into_iter().skip(past);
+    said.filter(|line| {
+        line.contains("no terminal ever joined") || line.contains("nothing of its terminals")
+    })
+    .collect()
+}
+
+/// What skiff's log says as it counts the arrival of `session`, which
+/// a carry takes from it: that the arrival says none ever joined it,
+/// or that it says nothing and `why`.
+fn counted_line(session: &str, why: Option<&str>) -> String {
+    match why {
+        None => format!(
+            "a carry takes {session:?} from here, and the hold it is seen in here says no \
+             terminal ever joined it: its arrival says so where it is sent on"
+        ),
+        Some(why) => format!(
+            "a carry takes {session:?} from here, and its arrival says nothing of its terminals, \
+             so it is listed where it lands: {why}"
+        ),
+    }
+}
+
+/// What a room's log says of a start relayed from `from` that says
+/// none ever joined `session`: that the word is kept, or that it is
+/// dropped and `why`.
+fn relayed_line(from: &str, session: &str, why: Option<&str>) -> String {
+    // Quoted, as an asker's own words are; "its session" is the
+    // node's, of a start that names none.
+    let session = match session {
+        "its session" => session.to_owned(),
+        named => format!("{named:?}"),
+    };
+    let said = format!("a start relayed from {from:?} says that no terminal ever joined {session}");
+    match why {
+        None => format!("{said}, which is kept for its holder"),
+        Some(why) => {
+            format!("{said}, which is dropped, so it is listed from its start: {why}")
+        }
+    }
+}
+
+// The owner seat's order of 9 December 2026: the first build of this
+// word was green and never said it in a real carry, and nothing a
+// person could read said why. The log of the machine a session
+// leaves says of each arrival it counts whether the arrival says the
+// word, and where it says nothing, which of its own readings stopped
+// it; each reading here is one our councils on the word (000101,
+// 000102) found no test would miss.
+#[tokio::test]
+async fn the_log_says_of_an_arrival_sent_afar_what_it_says_of_its_joins_and_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    skiff.held = dir.path().join("held");
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    let left = json!({"joined": 0, "unjoined_since": "2026-12-09T07:30:00Z"});
+    ended_in(&skiff, "s-kelp", "e0d02", &json!({"joined": 0}));
+    ended_in(&skiff, "s-crane", "e0d03", &json!({"joined": 0}));
+    seen_in(&skiff, "s-crane", "e0d03", (false, true));
+    ended_in(&skiff, "s-rail", "e0d10", &left);
+    let named = ["pi", "--session", "s-rail"];
+    lives_in(&skiff, ("s-rail", "e0d09"), &named, (Some(0), None));
+    // A terminal is joined to s-heron's hold, which lives.
+    let named = ["pi", "--session", "s-heron"];
+    lives_in(&skiff, ("s-heron", "e0d04"), &named, (Some(1), None));
+    // s-pipit's presence names no wake file, so no hold.
+    let bare = json!({"session": "s-pipit", "addresses": ["GONEPIPIT"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string(), "cwd": skiff.held});
+    skiff.store.start_here("s-pipit", bare, false);
+    skiff.read_sessions();
+    let by_agent = (
+        By::Agent(crate::declared::Kind::None),
+        Some("s-asker".to_owned()),
+    );
+    for (session, by, why) in [
+        ("s-kelp", (By::Person, None), None),
+        ("s-kelp", by_agent, None),
+        (
+            "s-absent",
+            (By::Person, None),
+            Some("it isn't seen on this machine"),
+        ),
+        (
+            "s-crane",
+            (By::Person, None),
+            Some("a pi host runs it, whose hold counts none of its terminals"),
+        ),
+        (
+            "s-pipit",
+            (By::Person, None),
+            Some("its presence names no hold"),
+        ),
+        (
+            "s-rail",
+            (By::Person, None),
+            Some("a hold kept here as ended names it and doesn't say none joined it"),
+        ),
+        (
+            "s-heron",
+            (By::Person, None),
+            Some(
+                "the hold it is seen in, living or kept as ended, isn't read to say none ever \
+                 joined it",
+            ),
+        ),
+    ] {
+        let (past, had) = (crate::lines::said().len(), relayed_last(&relayed).0);
+        let start = saying_none_joined(&arrival(session, "skiff"));
+        let began = (skiff.counted(by, start, 0, Whither::Placed, None)).await;
+        assert!(began.is_ok(), "{session}'s arrival begins: {began:?}");
+        let says = why.is_none().then_some(json!(true));
+        assert_eq!(
+            relayed_last(&relayed),
+            (had + 1, says),
+            "what {session}'s arrival says of its joins"
+        );
+        assert_eq!(
+            said_of_joins(past),
+            [counted_line(session, why)],
+            "what the log says of {session}'s arrival"
+        );
+    }
+    // A start that is no arrival of a session from here has nothing
+    // read for it and no line.
+    let past = crate::lines::said().len();
+    let other = saying_none_joined(&arrival("s-kelp", "wren"));
+    let began = (skiff.counted((By::Person, None), other, 0, Whither::Placed, None)).await;
+    assert!(began.is_ok(), "another machine's arrival begins: {began:?}");
+    assert_eq!(said_of_joins(past), [""; 0], "nothing is said of it");
+}
+
+// The same order, of the two readings left: where sessions have
+// seats, a session seen out of its own says nothing, its presence
+// being some program's word of which hold to read; and an arrival
+// that placement lands on the machine its session leaves has the
+// word dropped, since no carry takes it anywhere. Neither had a test
+// (000102, F18 and F25).
+#[tokio::test]
+async fn the_log_says_of_an_arrival_out_of_its_seat_or_landing_here_that_it_says_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    skiff.held = dir.path().join("held");
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    ended_in(&skiff, "s-kelp", "e0d02", &json!({"joined": 0}));
+    // Pinned to skiff itself, where its hold says none ever joined.
+    let past = crate::lines::said().len();
+    let here = Start {
+        work: work(vec![Need::Machine("skiff".to_owned())]),
+        ..arrival("s-kelp", "skiff")
+    };
+    let _ = (skiff.counted((By::Person, None), here, 0, Whither::Placed, None)).await;
+    assert_eq!(relayed_last(&relayed).0, 0, "tern is relayed nothing");
+    assert_eq!(
+        said_of_joins(past),
+        [
+            counted_line("s-kelp", None),
+            "the arrival of \"s-kelp\" lands on this machine, so its holder is told nothing of its \
+             terminals: that none ever joined is said only to the machine a carry takes a \
+             session to"
+                .to_owned()
+        ],
+        "the word read is dropped where the arrival lands here"
+    );
+    // Sessions run as an account of their own, and s-kelp is in no
+    // seat this node keeps.
+    skiff.launches_as = Some(rustix::process::geteuid().as_raw());
+    let past = crate::lines::said().len();
+    let start = arrival("s-kelp", "skiff");
+    let began = (skiff.counted((By::Person, None), start, 0, Whither::Placed, None)).await;
+    assert!(began.is_ok(), "its arrival begins: {began:?}");
+    assert_eq!(
+        relayed_last(&relayed),
+        (1, None),
+        "it says nothing of its joins"
+    );
+    assert_eq!(
+        said_of_joins(past),
+        [counted_line("s-kelp", Some("it is seen out of its seat"))],
+        "and the log says its seat is why"
+    );
+}
+
+/// Why a room drops the word of a relay that is no arrival of a
+/// session from the machine relaying it.
+const NO_ARRIVAL: &str = "it is no arrival of a session a carry takes from that machine";
+
+/// Why a machine whose sessions run as its node's own account drops
+/// the word, whoever relays it.
+const AS_ITS_NODE: &str = "this machine's sessions run as its node's own account, where no asker \
+                           is taken for a link's end";
+
+// The same order, at the machine an arrival is relayed to: of every
+// start that says the word its log says whether it kept it, and
+// which gate dropped it where it didn't, on an agent's relay and on
+// one taken as the person's, whose gates no test told apart (000101,
+// F6 and F14). A start that says nothing of its joins has no line.
+#[tokio::test]
+async fn the_log_says_of_a_relay_saying_none_joined_whether_it_is_kept_or_what_dropped_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut link, dir.path(), MAKER);
+    link.held = dir.path().join("held");
+    fs::create_dir_all(&link.held).expect("its folder of holds");
+    let left = json!({"id": "e0d09", "command": ["pi", "--session", "s-ibis"],
+                      "since": "2026-12-09T07:00:00Z", "at": "2026-12-09T08:00:00Z", "code": 0,
+                      "counted": {"joined": 0, "unjoined_since": "2026-12-09T07:30:00Z"}});
+    fs::write(hold::outcome::path(&link.held, "e0d09"), left.to_string())
+        .expect("how its hold here ended");
+    let said =
+        |session: &str, from: &str| saying_none_joined(&arriving(&fenced, session, from, None));
+    let unproved = "no link's key proved that machine, or what asked isn't the end holding this \
+                    node's claim on it";
+    let mut shaped = said("s-crane", MAKER);
+    shaped.command.push("one word more".to_owned());
+    for (marked, start, session, why) in [
+        ((MAKER, true, true), said("s-heron", MAKER), "s-heron", None),
+        (
+            (MAKER, false, true),
+            said("s-auk", MAKER),
+            "s-auk",
+            Some(unproved),
+        ),
+        (
+            (BESIDE, true, false),
+            said("s-wren", BESIDE),
+            "s-wren",
+            Some(unproved),
+        ),
+        (
+            (MAKER, true, true),
+            said("s-kite", BESIDE),
+            "s-kite",
+            Some(NO_ARRIVAL),
+        ),
+        ((MAKER, true, true), shaped, "s-crane", Some(NO_ARRIVAL)),
+        (
+            (MAKER, true, true),
+            said(QUEST, MAKER),
+            "its session",
+            Some(NO_ARRIVAL),
+        ),
+        (
+            (MAKER, true, true),
+            saying_none_joined(&declaring_none(&fenced)),
+            "its session",
+            Some(NO_ARRIVAL),
+        ),
+        (
+            (MAKER, true, true),
+            said("s-ibis", MAKER),
+            "s-ibis",
+            Some("a hold kept here as ended names its session and doesn't say the same"),
+        ),
+    ] {
+        let past = crate::lines::said().len();
+        let began = relayed_as(&link, dir.path(), marked, start).await;
+        assert!(began.is_ok(), "{session} {marked:?} begins: {began:?}");
+        assert_eq!(
+            holder_told(dir.path()),
+            why.is_none(),
+            "what {session}'s holder is told {marked:?}"
+        );
+        assert_eq!(
+            said_of_joins(past),
+            [relayed_line(marked.0, session, why)],
+            "what the log says of {session} {marked:?}"
+        );
+    }
+    let past = crate::lines::said().len();
+    let unsaid = arriving(&fenced, "s-rook", MAKER, None);
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), unsaid).await;
+    assert!(began.is_ok(), "one saying nothing begins: {began:?}");
+    assert_eq!(said_of_joins(past), [""; 0], "nothing is said of it");
+    // An agent's relay from a room beside, once the end that asks
+    // holds the claim on it.
+    ends_link_with(&mut link, dir.path(), BESIDE);
+    let past = crate::lines::said().len();
+    let besides = said("s-wren", BESIDE);
+    let began = relayed_as(&link, dir.path(), (BESIDE, true, false), besides).await;
+    assert!(began.is_ok(), "a room beside's begins: {began:?}");
+    assert_eq!(said_of_joins(past), [relayed_line(BESIDE, "s-wren", None)]);
+    // The same end and claim on a machine whose sessions run as its
+    // node's own account, which takes no asker for a link's end: the
+    // log says that, and blames no claim that is held (our council
+    // 000116).
+    link.starts_apart = false;
+    let past = crate::lines::said().len();
+    let besides = said("s-dove", BESIDE);
+    let began = relayed_as(&link, dir.path(), (BESIDE, true, false), besides).await;
+    assert!(
+        began.is_ok(),
+        "one to the node's own account begins: {began:?}"
+    );
+    assert_eq!(
+        (holder_told(dir.path()), said_of_joins(past)),
+        (
+            false,
+            vec![relayed_line(BESIDE, "s-dove", Some(AS_ITS_NODE))]
+        )
+    );
+}
+
+// The gates of a relay taken as the person's, each alone: an end that
+// holds no claim on its maker, an asker that is no link's end, and,
+// on a machine that keeps no maker and so takes every relay as the
+// person's, one no link's key proved.
+#[tokio::test]
+async fn the_log_says_which_gate_of_the_persons_relay_dropped_none_joined() {
+    let bare = tempfile::tempdir().expect("a temporary folder");
+    let (unclaimed, fenced) = a_room(bare.path(), Keeps::AsAWorker, false);
+    let start = saying_none_joined(&arriving(&fenced, "s-lark", MAKER, None));
+    let past = crate::lines::said().len();
+    let began = relayed_as(&unclaimed, bare.path(), (MAKER, true, true), start).await;
+    assert!(began.is_ok(), "an unclaimed end's begins: {began:?}");
+    let unclaimed = "what asked doesn't hold this node's claim on that machine";
+    assert_eq!(
+        (holder_told(bare.path()), said_of_joins(past)),
+        (false, vec![relayed_line(MAKER, "s-lark", Some(unclaimed))])
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut makerless, fenced) = a_room(dir.path(), Keeps::None, true);
+    ends_link_with(&mut makerless, dir.path(), MAKER);
+    let start = saying_none_joined(&arriving(&fenced, "s-teal", MAKER, None));
+    let past = crate::lines::said().len();
+    let began = relayed_as(&makerless, dir.path(), (MAKER, false, true), start.clone()).await;
+    assert!(began.is_ok(), "an unproved relay begins: {began:?}");
+    let unproved = "no link's key proved that machine's relay";
+    assert_eq!(
+        (holder_told(dir.path()), said_of_joins(past)),
+        (false, vec![relayed_line(MAKER, "s-teal", Some(unproved))])
+    );
+    // The same room's asker as a process that began at another time
+    // than the link's end did, so it speaks for no link.
+    let began_at = makerless.client_started.replace(311);
+    let past = crate::lines::said().len();
+    let began = relayed_as(&makerless, dir.path(), (MAKER, true, true), start).await;
+    assert!(began.is_ok(), "one from no link's end begins: {began:?}");
+    let no_end = "what asked is no link's end";
+    assert_eq!(
+        (holder_told(dir.path()), said_of_joins(past)),
+        (false, vec![relayed_line(MAKER, "s-teal", Some(no_end))])
+    );
+    // The link's end again, its key proved, on a machine whose
+    // sessions run as its node's own account.
+    (makerless.client_started, makerless.starts_apart) = (began_at, false);
+    let start = saying_none_joined(&arriving(&fenced, "s-smew", MAKER, None));
+    let past = crate::lines::said().len();
+    let began = relayed_as(&makerless, dir.path(), (MAKER, true, true), start).await;
+    assert!(
+        began.is_ok(),
+        "one to the node's own account begins: {began:?}"
+    );
+    assert_eq!(
+        (holder_told(dir.path()), said_of_joins(past)),
+        (
+            false,
+            vec![relayed_line(MAKER, "s-smew", Some(AS_ITS_NODE))]
+        )
+    );
 }

@@ -293,3 +293,33 @@ fn what_is_written_of_a_room_says_the_flag_would_tell_one_and_what_weighs_a_rela
         );
     }
 }
+
+// PROTOCOL.md's row on a start's `none_joined` quotes the word and
+// its one value as a start's line says them, and says one left out
+// says nothing. Who may say the word is the node's own tests'; this
+// holds the row to the line, a copy written by hand beside the
+// crate's (our council on the word, 000101, F3, F11 and F18): the
+// two could part with every test passing.
+#[test]
+fn what_is_written_of_none_joined_is_what_a_starts_line_says() {
+    let written = r#"may say `"none_joined": true`"#;
+    assert!(protocol().contains(written), "PROTOCOL.md says: {written}");
+    let read = |line: &str| {
+        let start: mycelium::wire::Start = serde_json::from_str(line).expect("a start");
+        let said = serde_json::to_value(&start).expect("a start is JSON");
+        (start.none_joined.said(), said.get("none_joined").cloned())
+    };
+    assert_eq!(
+        read(r#"{"work":{},"command":["/none"],"none_joined":true}"#),
+        (true, Some(serde_json::Value::Bool(true))),
+        "the word is read and said as it is written"
+    );
+    let written = "One left out says nothing: a node older than `none_joined` relays an arrival \
+                   without it";
+    assert!(protocol().contains(written), "PROTOCOL.md says: {written}");
+    assert_eq!(
+        read(r#"{"work":{},"command":["/none"]}"#),
+        (false, None),
+        "one left out says nothing and is left out"
+    );
+}

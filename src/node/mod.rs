@@ -9213,6 +9213,63 @@ fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
     *since == ended.since && born_in_it && (its_own || begins_one)
 }
 
+/// What the log says as this node relays the arrival of `session`,
+/// which a carry takes from this machine: that it says none ever
+/// joined it, or that it says nothing of its terminals and why
+/// (`unsaid`), so whether a carried session is listed where it lands
+/// can be read from the log of the machine it left.
+fn none_joined_said(session: &str, unsaid: Option<&str>) -> String {
+    match unsaid {
+        None => format!(
+            "a carry takes {session:?} from here, and the hold it is seen in here says no \
+             terminal ever joined it: its arrival says so where it is sent on"
+        ),
+        Some(why) => format!(
+            "a carry takes {session:?} from here, and its arrival says nothing of its terminals, \
+             so it is listed where it lands: {why}"
+        ),
+    }
+}
+
+/// Why a machine whose sessions run as its node's own account drops
+/// the word that none ever joined a session, whoever relays it: there
+/// no asker is taken for the end of a link
+/// ([`Shared::relays_as_end_of`]).
+const AS_ITS_NODE: &str = "this machine's sessions run as its node's own account, where no asker \
+                           is taken for a link's end";
+
+/// What the log says of a start relayed from `from` that says none
+/// ever joined the session it brings: that the word is kept, or
+/// that it is dropped and by which gate (`dropped`). The machine
+/// and the session are the asker's words, so each is said quoted.
+fn none_joined_heard(from: &str, asked: &Start, dropped: Option<&str>) -> String {
+    let said = match crate::carry::arrives(&asked.command) {
+        Some(arrives) => format!("that no terminal ever joined {:?}", arrives.session),
+        None => "that no terminal ever joined its session".to_owned(),
+    };
+    match dropped {
+        None => format!("a start relayed from {from:?} says {said}, which is kept for its holder"),
+        Some(why) => format!(
+            "a start relayed from {from:?} says {said}, which is dropped, so it is listed from \
+             its start: {why}"
+        ),
+    }
+}
+
+/// What the log says of `asked`, the arrival of a session a carry
+/// takes from this machine, that placement lands on this machine:
+/// the word this node read for it is dropped.
+fn none_joined_lands_here(asked: &Start) -> String {
+    let session = crate::carry::arrives(&asked.command).map_or_else(
+        || "a session".to_owned(),
+        |one| format!("{:?}", one.session),
+    );
+    format!(
+        "the arrival of {session} lands on this machine, so its holder is told nothing of its \
+         terminals: that none ever joined is said only to the machine a carry takes a session to"
+    )
+}
+
 /// Whether `arguments`, opening with `--fork`, fork a session as the
 /// node's own fork starts pi (KP0L6A, 28 November): `--fork` naming the
 /// copy the node made for the new session, as [`crate::fork::copied_here`]
@@ -22627,7 +22684,9 @@ impl<S: Store> Shared<S> {
     /// read as nothing. Of one `relayed` here it is what the relaying
     /// node said, kept as [`Self::none_joined_kept`] keeps it. What
     /// can't be read or proved says nothing, so the session is listed
-    /// from its arrival on, as before the word.
+    /// from its arrival on, as before the word. The log says which
+    /// it was of each arrival of a session from here, and why where
+    /// it says nothing ([`none_joined_said`]).
     async fn none_joined_carried(
         &self,
         asked: &Start,
@@ -22641,22 +22700,41 @@ impl<S: Store> Shared<S> {
         else {
             return false.into();
         };
+        let unsaid = self.none_joined_unsaid(&session).await;
+        said!("{}", none_joined_said(&session, unsaid));
+        unsaid.is_none().into()
+    }
+
+    /// Why this node says nothing of the terminals that joined
+    /// `session`, which a carry takes from this machine, or none
+    /// where it says none ever joined it
+    /// ([`Self::none_joined_carried`]).
+    async fn none_joined_unsaid(&self, session: &str) -> Option<&'static str> {
         let sessions = self.lock().state.sessions();
-        let Some(one) = (sessions.iter())
-            .find(|one| one.id == session && one.machine == self.machine)
-            .filter(|one| !(one.presence.get("hosted")).is_some_and(serde_json::Value::is_object))
-            .filter(|one| self.launches_as.is_none() || self.sits(one))
+        let Some(one) =
+            (sessions.iter()).find(|one| one.id == session && one.machine == self.machine)
         else {
-            return false.into();
+            return Some("it isn't seen on this machine");
         };
+        if (one.presence.get("hosted")).is_some_and(serde_json::Value::is_object) {
+            return Some("a pi host runs it, whose hold counts none of its terminals");
+        }
+        if self.launches_as.is_some() && !self.sits(one) {
+            return Some("it is seen out of its seat");
+        }
         let Some(hold) = Self::seat_of(one) else {
-            return false.into();
+            return Some("its presence names no hold");
         };
         if self.kept_says_one_joined(&one.id).await {
-            return false.into();
+            return Some("a hold kept here as ended names it and doesn't say none joined it");
         }
         let lives = self.lives_none_joined(hold, &one.id).await;
-        (lives || self.ended_none_joined(hold, &one.id).await).into()
+        if lives || self.ended_none_joined(hold, &one.id).await {
+            return None;
+        }
+        Some(
+            "the hold it is seen in, living or kept as ended, isn't read to say none ever joined it",
+        )
     }
 
     /// Whether `asked`, relayed from `from`, keeps the word it says
@@ -22668,16 +22746,37 @@ impl<S: Store> Shared<S> {
     /// here as ended names that session without saying the same
     /// ([`Self::kept_says_one_joined`]), so a session a hold kept
     /// here says lost a terminal is listed whatever is said of it.
+    /// The log says of each start that says the word whether it was
+    /// kept, and which of these dropped it ([`none_joined_heard`]).
     async fn none_joined_kept(&self, (from, ends): (&str, bool), asked: &Start) -> bool {
-        if !(asked.none_joined.said() && ends) {
+        if !asked.none_joined.said() {
             return false;
         }
+        let dropped = if ends {
+            self.none_joined_dropped(from, asked).await
+        } else if !self.starts_apart {
+            Some(AS_ITS_NODE)
+        } else {
+            Some(
+                "no link's key proved that machine, or what asked isn't the end holding this \
+                 node's claim on it",
+            )
+        };
+        said!("{}", none_joined_heard(from, asked, dropped));
+        dropped.is_none()
+    }
+
+    /// Why the word `asked` says that none ever joined its session
+    /// is dropped though the end relaying it from `from` is proved,
+    /// or none where it is kept ([`Self::none_joined_kept`]).
+    async fn none_joined_dropped(&self, from: &str, asked: &Start) -> Option<&'static str> {
         let Some(session) = Self::carried_back(from, asked)
             .filter(|_| crate::carry::arrives(&asked.command).is_some())
         else {
-            return false;
+            return Some("it is no arrival of a session a carry takes from that machine");
         };
-        !self.kept_says_one_joined(&session).await
+        (self.kept_says_one_joined(&session).await)
+            .then_some("a hold kept here as ended names its session and doesn't say the same")
     }
 
     /// Whether `asked`, relayed from `from` and taken as the
@@ -22693,15 +22792,23 @@ impl<S: Store> Shared<S> {
         claims: &[String],
         asked: &Start,
     ) -> bool {
-        if !(asked.none_joined.said() && proven) {
+        if !asked.none_joined.said() {
             return false;
         }
         let (client, began) = (self.client, self.client_started);
-        let speaks =
-            link_end::no_links_end_because(client, began, claims, &self.processes).is_none();
-        speaks
-            && self.relays_as_end_of(from, claims).await
-            && self.none_joined_kept((from, true), asked).await
+        let dropped = if !proven {
+            Some("no link's key proved that machine's relay")
+        } else if link_end::no_links_end_because(client, began, claims, &self.processes).is_some() {
+            Some("what asked is no link's end")
+        } else if !self.starts_apart {
+            Some(AS_ITS_NODE)
+        } else if !self.relays_as_end_of(from, claims).await {
+            Some("what asked doesn't hold this node's claim on that machine")
+        } else {
+            self.none_joined_dropped(from, asked).await
+        };
+        said!("{}", none_joined_heard(from, asked, dropped));
+        dropped.is_none()
     }
 
     /// The starter the line kept of `asked` names its session as
@@ -26358,6 +26465,9 @@ impl<S: Store> Shared<S> {
         }
         // The word that none ever joined is for the machine a carry
         // takes its session to, so one that lands here says none.
+        if asked.none_joined.said() {
+            said!("{}", none_joined_lands_here(&asked));
+        }
         asked.none_joined = false.into();
         // Held only while it starts here, never as it waited for room or
         // a machine, so a start relayed here meanwhile starts no second

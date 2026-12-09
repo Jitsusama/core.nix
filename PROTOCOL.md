@@ -10504,9 +10504,10 @@ here.` and watches on; where the hold can't be named them it says
 WHY.` and watches no more. The id outlives the join, which ends each
 time the last window on its hold goes: it is kept beside the hold's
 record as `<id>.seat`, three words and a new line, the session's id,
-the machine and the hold it was seen in, written whole under
-`.<id>.seat` first, and the join started in its place reads it as it
-begins to wait, so a session a carry took while a window was on the
+the machine and the hold it was seen in (for a join by host and
+conversation the conversation's id, the host not kept), written
+whole under `.<id>.seat` first, and the join started in its place
+reads it as it begins to wait, so a session a carry took while a window was on the
 hold is followed once that window has closed (9 December 2026): the
 session the join knew as that window opened, since one the hold came
 to list after is not learnt while the window stays. A join keeps it
@@ -10525,6 +10526,10 @@ title, and nothing is kept of which machine was said to have no words
 that join it, so that line is said again by each join started. The
 holder takes the file away as it starts and as it ends, and an end
 asked of a hold whose holder was killed takes both names away. A join
+cut between its write and the rename, as one that ends while its
+node's answer is being kept, leaves `.<id>.seat`, which the holder
+does not take away as it ends: an end asked of the hold does, and
+the next session a join keeps there is written over it. A join
 that kept nothing, as one whose first try began before the node
 listed its session and whose window then stayed, leaves the join
 after it to follow nothing that left the hold before it began. A session
@@ -13547,6 +13552,19 @@ left out says nothing: a node older than `none_joined` relays an
 arrival without it and passes over it on one relayed to it, and the
 session it brings says `unjoined_since` from its arrival on, as
 every carried session did before the word: listed, never hidden.
+Each of the two says in its log what became of the word, so a
+session listed where none was expected can be traced to the reading
+that listed it. The node that counts the arrival of a session a carry
+takes from its machine says whether the arrival says none ever joined
+it, or which of its readings above left that unsaid, and that the
+word is dropped where the arrival lands on that machine itself. The
+node a start saying the word is relayed to says whether it kept it,
+or which of these dropped it: no key's proof or no claim held, a
+machine whose sessions run as its node's own account, a start that is
+no arrival of a session from the machine relaying it, or a hold it
+kept as ended. The machine and the session, being the asker's words,
+are said quoted. A start that says nothing of its joins
+has no such line.
 
 A session's record says `asked_by`, who the node that counted its
 start found asking it, in the shape a `made_by` is said: `"person"` or
