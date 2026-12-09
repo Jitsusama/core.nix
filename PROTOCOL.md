@@ -10064,10 +10064,13 @@ choice and no failure of the join. Ctrl+C as a key is the one byte
 keys out, as `ESC [ 99 ; MODIFIERS u` or `ESC [ 27 ; MODIFIERS ; 99
 ~`, the modifiers saying Control held and none other of the six keys
 they count, a lock on or not, and the key pressed and not let go. It
-exits 130 too at the end of what is typed, which is Ctrl+D where the
-join left the terminal read by the line: the person pressed it, so it
-is their own close as Ctrl+C is; where the join left keys handed on
-as typed Ctrl+D is a key like any other and is passed over. It hears
+exits 130 too at Ctrl+D: the person pressed it, so it is their own
+close as Ctrl+C is. Where the join left the terminal read by the
+line that is the end of what is typed; where it left keys handed on
+as typed, as a join that was killed does, it is the one byte 4, or
+the key spelt out as Ctrl+C is with 100 for 99 (on 9 December 2026
+a window that stayed after its join was killed passed Ctrl+D over
+and closed at nothing but Ctrl+C). It hears
 keys from the
 moment the join has ended, dropping what was typed before, so
 Ctrl+C closes it in the 2 seconds before it says it stays too; a

@@ -259,8 +259,9 @@ pub enum Key {
     Return,
     /// Ctrl+C, handed over as a key rather than as a signal.
     CtrlC,
-    /// Ctrl+D at a terminal read by the line, which ends what is
-    /// typed there: the person's own close, as Ctrl+C is.
+    /// Ctrl+D, which ends what is typed at a terminal read by the
+    /// line and is handed over as a key at one read by the
+    /// character: the person's own close, as Ctrl+C is.
     Ended,
     /// None: the terminal has gone.
     Gone,
@@ -270,6 +271,10 @@ pub enum Key {
 /// keys on as they are typed, rather than as a signal.
 const CTRL_C: u8 = 3;
 
+/// Ctrl+D as such a terminal hands it over: read by the line, a
+/// terminal ends what is typed at it and hands no byte over.
+const CTRL_D: u8 = 4;
+
 /// The byte that opens a key spelt out as a control sequence.
 const ESCAPE: u8 = 0x1b;
 
@@ -277,18 +282,20 @@ const ESCAPE: u8 = 0x1b;
 /// spells no key this window knows.
 const SPELT_WITHIN: usize = 24;
 
-/// What `byte` says, read as it is: Return, Ctrl+C handed over as a
-/// key, or nothing.
+/// What `byte` says, read as it is: Return, Ctrl+C or Ctrl+D handed
+/// over as a key, or nothing.
 fn plain(byte: u8) -> Option<Key> {
     match byte {
         b'\r' | b'\n' => Some(Key::Return),
         CTRL_C => Some(Key::CtrlC),
+        CTRL_D => Some(Key::Ended),
         _ => None,
     }
 }
 
-/// Whether `spelling`, what a terminal sent after an escape and a
-/// bracket up to the byte that ends it, is Ctrl+C pressed: a program
+/// The key that `spelling`, what a terminal sent after an escape and
+/// a bracket up to the byte that ends it, says was pressed, where it
+/// is Ctrl+C or Ctrl+D, each the person's own close: a program
 /// joined may leave the terminal spelling each key out, by either of
 /// two protocols, and what puts the terminal back takes back only
 /// the first, and only once the window stays. One gives the key's
@@ -297,15 +304,11 @@ fn plain(byte: u8) -> Option<Key> {
 /// modifiers and then the code, and ends with `~`. The modifiers are
 /// one more than the keys held, Control being 4, and count Caps Lock
 /// and Num Lock from 64 up, which are no key held, above the six
-/// that are. A key let go, and Ctrl+C with another key held, close
+/// that are. A key let go, and either with another key held, close
 /// nothing.
-fn spells_ctrl_c(spelling: &[u8]) -> bool {
-    let Some((last, fields)) = spelling.split_last() else {
-        return false;
-    };
-    let Ok(fields) = std::str::from_utf8(fields) else {
-        return false;
-    };
+fn spelt(spelling: &[u8]) -> Option<Key> {
+    let (last, fields) = spelling.split_last()?;
+    let fields = std::str::from_utf8(fields).ok()?;
     // The first two numbers of each field.
     let mut fields = fields.split(';').map(|field| {
         let mut numbers = field.split(':').map(|number| number.parse::<u32>().ok());
@@ -319,7 +322,14 @@ fn spells_ctrl_c(spelling: &[u8]) -> bool {
         _ => None,
     };
     let held = modifiers.unwrap_or(1).saturating_sub(1) & 0b11_1111;
-    code == Some(u32::from(b'c')) && held == 4 && event != Some(3)
+    if held != 4 || event == Some(3) {
+        return None;
+    }
+    match u8::try_from(code?).ok()? {
+        b'c' => Some(Key::CtrlC),
+        b'd' => Some(Key::Ended),
+        _ => None,
+    }
 }
 
 /// What `byte`, the next read at a terminal, says with what came
@@ -339,7 +349,7 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
     }
     so_far.push(byte);
     if so_far.len() > 1 && (b'@'..=b'~').contains(&byte) {
-        return spells_ctrl_c(&so_far[1..]).then_some(Key::CtrlC);
+        return spelt(&so_far[1..]);
     }
     if so_far.len() < SPELT_WITHIN {
         *spelling = Some(so_far);
@@ -380,8 +390,8 @@ fn ended(terminal: &impl std::os::fd::AsFd) -> bool {
 
 /// The next key typed at this terminal that says anything, each other
 /// passed over: Return once `returns` says the person was asked,
-/// Ctrl+C handed over as a key, as one byte or spelt out
-/// ([`spells_ctrl_c`]), the end of what is typed, or none where
+/// Ctrl+C or Ctrl+D handed over as a key, as one byte or spelt out
+/// ([`spelt`]), the end of what is typed, or none where
 /// the terminal has gone. The
 /// terminal is waited on until it says it has something to read, and
 /// only then read: a join's program shares it, and may leave it
@@ -626,9 +636,10 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
-/// join's failure. The end of what is typed there, as Ctrl+D is on
-/// a terminal read by the line, is the person's own close too and
-/// ends it the same. A terminal that has gone ends it with the code,
+/// join's failure. Ctrl+D there, the end of what is typed on a
+/// terminal read by the line and a key on one read by the
+/// character, is the person's own close too and ends it the
+/// same. A terminal that has gone ends it with the code,
 /// where the hang-up signal it sends as it goes has not ended the
 /// command first. A key is heard from
 /// the moment the try has ended, so Ctrl+C closes the window while

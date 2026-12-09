@@ -1124,40 +1124,6 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
 }
 
-// Council 000073 (F4 and F13): Ctrl+D ends what is typed only at a
-// terminal read by the line. On one a join left handing keys on as
-// they are typed it is a byte like any other that says nothing, so
-// the window is there still and Return joins again.
-#[test]
-fn ctrl_d_handed_on_as_a_key_closes_no_window_that_stays() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
-    let node = dir.path().join("work.sock");
-    node_listing_harbour_work(&node);
-
-    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
-
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
-        window.said
-    );
-    window.press("\u{4}");
-    window.press("\r");
-    assert!(
-        window.says("joined by --realm work attach 5e55"),
-        "it is there still, and Return joins it again: {:?}",
-        window.said
-    );
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "it stays again as that join ends: {:?}",
-        window.said
-    );
-    window.press("\u{3}");
-    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
-}
-
 // The keeper's read of the change before this one: a spelling's
 // modifiers count six keys held, Hyper and Meta the last two, and
 // the window read four, so Ctrl+C with Hyper or with Meta held read
