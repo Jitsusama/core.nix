@@ -99,6 +99,8 @@ pub struct Placing<'a, T: Trees> {
     /// Every place met, by its number: its class and its item.
     places: Vec<(u32, Option<String>)>,
     numbers: HashMap<(u32, Option<String>), u32>,
+    /// The classes an item of which was given no number of its own.
+    unnamed: std::collections::BTreeSet<u32>,
 }
 
 impl<'a, T: Trees> Placing<'a, T> {
@@ -120,6 +122,7 @@ impl<'a, T: Trees> Placing<'a, T> {
             found: HashMap::new(),
             places: Vec::new(),
             numbers: HashMap::new(),
+            unnamed: std::collections::BTreeSet::new(),
         };
         // Place 0 is no class at all, whatever else is met.
         placing.number(0, None);
@@ -133,6 +136,7 @@ impl<'a, T: Trees> Placing<'a, T> {
             return number;
         }
         if item.is_some() && self.places.len() >= PLACES {
+            self.unnamed.insert(class);
             return self.number(class, None);
         }
         let number = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
@@ -151,6 +155,12 @@ impl<'a, T: Trees> Placing<'a, T> {
     /// Every place met so far, by its number, each with its class's.
     pub fn places(&self) -> &[(u32, Option<String>)] {
         &self.places
+    }
+
+    /// The classes, by number, an item of which was counted as its
+    /// class alone, every number a count gives being taken by then.
+    pub fn unnamed(&self) -> impl Iterator<Item = u32> + '_ {
+        self.unnamed.iter().copied()
     }
 
     /// Lets go of the folders found, which a count does between

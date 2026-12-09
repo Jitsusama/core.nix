@@ -85,6 +85,9 @@ pub struct Count {
     pub tree_bytes: u64,
     /// What the files of runs take.
     pub kept_bytes: u64,
+    /// The classes, by number, that had an item counted with no name of
+    /// its own, since a count names only so many.
+    pub unnamed: Vec<u32>,
 }
 
 /// How long after one count began the next may: most of a day, so one
@@ -112,6 +115,11 @@ pub fn fingerprint(text: &str) -> u64 {
         (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
     })
 }
+
+/// Told apart from what a count was declared as in what is kept of a
+/// subvolume a root lies in, so runs kept by a build whose every file
+/// named each place its count had met are read again, once.
+const NAMES_ITS_OWN: u64 = 1;
 
 /// The file the `index`th lot of a subvolume's runs is kept in.
 fn file(folder: &Path, tree: u64, index: u32) -> PathBuf {
@@ -141,11 +149,24 @@ impl Reading<'_> {
         file(self.folder, self.tree, index).with_extension("new")
     }
 
-    /// Writes the runs gathered as the next file, with `places` where
-    /// each file was placed.
-    fn write(&mut self, places: &[Place]) -> io::Result<()> {
+    /// Writes the runs gathered as the next file. A marked subvolume's
+    /// names, by `named`, the places its own runs lie in and no other,
+    /// each run numbered among them: a file that named every place the
+    /// count had met would number a thing again after it was deleted,
+    /// for as long as the file stood.
+    fn write(&mut self, named: &dyn Fn(u32) -> Place) -> io::Result<()> {
         let path = self.unfinished(self.files);
-        runs::write(&path, self.marked.then_some(places), &mut self.runs)?;
+        let places = self.marked.then(|| {
+            let mut lain_in: Vec<u32> = self.runs.iter().map(|run| run.place).collect();
+            lain_in.sort_unstable();
+            lain_in.dedup();
+            for run in &mut self.runs {
+                let among = lain_in.binary_search(&run.place).unwrap_or_default();
+                run.place = u32::try_from(among).unwrap_or(u32::MAX);
+            }
+            lain_in.into_iter().map(named).collect::<Vec<Place>>()
+        });
+        runs::write(&path, places.as_deref(), &mut self.runs)?;
         self.runs.clear();
         self.files += 1;
         Ok(())
@@ -190,11 +211,6 @@ fn read<T: Trees>(
         runs: Vec::new(),
         files: 0,
     };
-    let places = |placing: &Placing<T>| -> Vec<Place> {
-        let all = 0..u32::try_from(placing.places().len()).unwrap_or(u32::MAX);
-        all.map(|place| placing.named(place, asked.classes))
-            .collect()
-    };
     // The file being read: its inode, the folder its first name lies in
     // and that name, and its place once a run of it asked.
     let mut current: (u64, u64, OsString) = (0, 0, OsString::new());
@@ -226,7 +242,8 @@ fn read<T: Trees>(
                 last = Some((inode, place));
                 reading.runs.push(Run { at, bytes, place });
                 if reading.runs.len() >= FILE_RUNS {
-                    reading.write(&places(placing))?;
+                    let named = |place| placing.named(place, asked.classes);
+                    reading.write(&named).map_err(|error| keeping(&error))?;
                 }
             }
         }
@@ -237,14 +254,21 @@ fn read<T: Trees>(
         if stopped {
             return Ok(None);
         }
-        reading.write(&places(placing))?;
-        reading.keep(before)?;
+        let named = |place| placing.named(place, asked.classes);
+        reading.write(&named).map_err(|error| keeping(&error))?;
+        reading.keep(before).map_err(|error| keeping(&error))?;
         Ok(Some(reading.files))
     });
     if !matches!(written, Ok(Some(_))) {
         reading.abandon();
     }
     written
+}
+
+/// A failure to keep the runs a count read, said as that: its folder
+/// taken from under it is no subvolume deleted, which is left out.
+fn keeping(error: &io::Error) -> io::Error {
+    io::Error::other(format!("keeping the runs read of a subvolume: {error}"))
 }
 
 /// Removes every file in the folder that isn't one of a subvolume's
@@ -320,7 +344,7 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
             at: subvolume.root.at,
             files: 0,
             marked,
-            declared: asked.declared,
+            declared: asked.declared ^ NAMES_ITS_OWN,
             lay,
         };
         if before.is_some_and(|read| fresh(&read, subvolume, &now, asked)) {
@@ -363,6 +387,7 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
     Ok(Some(Count {
         tally,
         places: placing.places().to_vec(),
+        unnamed: placing.unnamed().collect(),
         subvolumes: subvolumes.len(),
         read: read_now,
         tree_bytes,
@@ -424,8 +449,8 @@ fn tallied<T: Trees>(
 /// each with what it holds, what the machine declared of it and its
 /// items, the one holding most first. A class that holds nothing and
 /// was never declared is left out.
-#[cfg(target_os = "linux")]
-fn classes_counted(
+#[must_use]
+pub fn by_class(
     names: &[String],
     declared: &BTreeMap<String, crate::config::Class>,
     swaps: &[PathBuf],
@@ -499,12 +524,17 @@ pub fn let_go(account: &Path, ours: &Path, now: std::time::SystemTime) {
         let old = now
             .duration_since(noted)
             .is_ok_and(|since| since >= KEPT_FOR);
-        // One whose lock won't open or is held is left to its count.
-        let free = fs::File::open(folder.join(LOCK)).is_ok_and(|lock| {
-            let asked = rustix::fs::FlockOperation::NonBlockingLockExclusive;
-            rustix::fs::flock(&lock, asked).is_ok()
-        });
-        if folder != ours && old && free {
+        if folder == ours || !old {
+            continue;
+        }
+        // One whose lock won't open or is held is left to its count. The
+        // lock is held until the folder is gone, so no count of that disk
+        // begins on runs being removed.
+        let Ok(lock) = fs::File::open(folder.join(LOCK)) else {
+            continue;
+        };
+        let asked = rustix::fs::FlockOperation::NonBlockingLockExclusive;
+        if rustix::fs::flock(&lock, asked).is_ok() {
             // What stays is tried again after the next count.
             let _ = fs::remove_dir_all(&folder);
         }
@@ -549,7 +579,14 @@ fn marked(
         // disk or another kind of filesystem doesn't.
         match crate::linux::rooted(root) {
             Ok(Rooted::At { pool, tree, inode }) if pool == disk => {
-                found.marks.insert((tree, inode), Mark { class, each });
+                let mark = Mark { class, each };
+                if found.marks.insert((tree, inode), mark).is_some() {
+                    found.notes.push(format!(
+                        "{} is the root of more than one class, so it is counted as the \
+                         last of them alone: declare it in one",
+                        root.display()
+                    ));
+                }
                 if swap {
                     found.swaps.push(root.clone());
                 }
@@ -642,6 +679,13 @@ pub fn disk(
         _ => path,
     };
     let trees = crate::tree_search::Search::through(through)?;
+    // The marks and the runs kept are this disk's, so the folder
+    // searched has to be on it: a name on the way aimed elsewhere since
+    // would have another disk's trees counted as this one's.
+    if trees.disk()? != disk {
+        let moved = format!("{} came to be on another disk", path.display());
+        return Err(io::Error::other(moved));
+    }
     let asked = Asked {
         classes: &names,
         marks: marks.into_iter().collect(),
@@ -653,7 +697,16 @@ pub fn disk(
         return Ok(None);
     };
     let_go(&account, &folder, std::time::SystemTime::now());
-    let classes = classes_counted(&names, declared, &swaps, &count);
+    let classes = by_class(&names, declared, &swaps, &count);
+    let mut notes = notes;
+    for class in &count.unnamed {
+        let name = names.get(*class as usize).map_or("", String::as_str);
+        notes.push(format!(
+            "{name} holds more than a count names apart, {} over every class, so some of \
+             it is counted in the class with no name of its own",
+            crate::places::PLACES
+        ));
+    }
     let walked = walk.end();
     Ok(Some(Counted {
         disk,

@@ -1191,14 +1191,19 @@ or launchd, and [`home.nix`][2] the account's.
   to a file so the guard holds 24 MB of them at most, the tally 8 KiB of
   each file and the climb a quarter of a million folders before it lets
   them go. A count names 32,768 places at most; past that a class counts
-  the next folders as itself. Each file says how long its runs are, so
+  the next folders as itself, and the account says which class did. A
+  file of runs names the places its own runs lie in and no others. Each
+  file says how long its runs are, so
   one cut short, emptied or added to has its subvolume read again, and
   runs that still won't tally fail that count and have the next read
   every subvolume. A subvolume no root lies in is one place whole and is
   placed afresh at each count, so a tree moved costs no read; one a root
   lies in is read again when the classes change or it comes to lie in
   another place. A subvolume deleted while a count runs is left out of
-  it. A root is declared by its real path: one that is a link, or
+  it; the count's own files taken from under it fail it instead. A root
+  two classes declare counts as the later by name alone, which the
+  account says, and no class is named nothing or `in no class`. A root
+  is declared by its real path: one that is a link, or
   reached through one, is taken as no root and the account says so,
   since whoever owns a folder on the way could aim it anywhere. A kernel
   before 6.10 doesn't say a folder's subvolume, and the count fails
@@ -1208,8 +1213,11 @@ or launchd, and [`home.nix`][2] the account's.
   own. A count begins only while the machine is on the charger or well
   charged and not saving power, no writers' hold stands and no disk is
   nearly full, since it keeps its runs on one, a few bytes a run. Under
-  way, it stands down as a writers' hold begins or the hours end,
-  through the tally too, and goes on from the subvolumes it finished.
+  way, it stands down as a writers' hold begins, the hours end, power
+  runs low or a disk comes to be nearly full, through the tally too,
+  and goes on from the subvolumes it finished. When it last ran a count
+  to its end is the guard's own note, `account/last.json`, so a count
+  by hand or one that stood down costs no night.
   A count also watches the kernel's own word that the disk is under a
   balance or another operation that moves its blocks
   (`exclusive_operation`; a paused balance moves nothing), since a run

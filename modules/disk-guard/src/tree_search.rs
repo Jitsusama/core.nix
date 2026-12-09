@@ -289,6 +289,12 @@ mod search {
             Ok(Search { dir, small })
         }
 
+        /// The disk the folder searched through is on, by the handle
+        /// held.
+        pub fn disk(&self) -> io::Result<u64> {
+            crate::linux::pool_held(&self.dir)
+        }
+
         /// Asks the kernel for at most `limit` items of `tree` from
         /// `from` to `to` into `args`, a header and its buffer, and gives
         /// how many it wrote. Only root may search.

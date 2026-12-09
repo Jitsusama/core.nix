@@ -595,6 +595,11 @@ fn a_class_whose_root_isnt_a_plain_whole_path_or_that_says_more_is_refused() {
             "a key it doesn't read",
         ),
         (r#"{"hours": "sometime"}"#, "hours that aren't"),
+        (r#"{"classes": {"": {"roots": ["/a"]}}}"#, "a class unnamed"),
+        (
+            r#"{"classes": {"in no class": {"roots": ["/a"]}}}"#,
+            "a class named as what lies in none",
+        ),
     ] {
         let refused = Config::parse(&with_account(account));
         assert!(refused.is_err(), "{why} was taken: {account}");

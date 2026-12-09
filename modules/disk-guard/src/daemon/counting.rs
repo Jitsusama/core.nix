@@ -72,6 +72,13 @@ mod by_night {
         Moved,
     }
 
+    /// Where the guard keeps when the last count it ran to its end
+    /// began, beneath its state folder and its own: the account kept
+    /// beside it is also written by a count asked for by hand, and says
+    /// nothing of a count that stood down before its last disk, so
+    /// neither may cost a night's count.
+    const LAST: &str = "account/last.json";
+
     /// How long a disk has to have been still before a count of it
     /// begins: a night's balance is a dozen short ones a moment apart,
     /// and a count begun between two is read for nothing. Measured in
@@ -266,8 +273,9 @@ mod by_night {
         /// none is being moved, as by a balance, or was seen so in the last
         /// five minutes, which the guard asks only once the rest holds, so
         /// a count begun straight after a move it never saw is stood down
-        /// by its own watch; one under way is stopped as a hold begins or the hours
-        /// end, stops itself when its disk is moved, and goes on from the
+        /// by its own watch; one under way is stopped as a hold begins, the
+        /// hours end, power runs low or a disk comes to be nearly full,
+        /// stops itself when its disk is moved, and goes on from the
         /// subvolumes it finished the next time one may start.
         pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
             let asked = &self.config.account;
@@ -279,10 +287,12 @@ mod by_night {
             if let Some(thread) = &self.counts.thread
                 && !thread.is_finished()
             {
-                if !may && !self.counts.stop.swap(true, Ordering::Relaxed) {
+                let goes_on = may && powered && self.worst_band() < Band::NearlyFull;
+                if !goes_on && !self.counts.stop.swap(true, Ordering::Relaxed) {
                     say!(
                         "disk-guard: the count of the disks for their account stands down, for \
-                         a writers' hold or the end of its hours, keeping what it read"
+                         a writers' hold, the end of its hours, low power or a nearly full \
+                         disk, keeping what it read"
                     );
                 }
                 return;
@@ -291,10 +301,13 @@ mod by_night {
                 self.count_ended(thread, now);
             }
             if !self.counts.looked {
-                // A guard started again counts again only once the count
-                // the last one kept is most of a day old.
-                let kept = crate::accounting::kept(self.state());
-                self.counts.last = kept.iter().map(|count| count.at).reduce(f64::max);
+                // A guard started again counts again only once the last
+                // count a guard ran to its end is most of a day old. A
+                // note that won't read is as none, and so is one later
+                // than now, kept by a clock that ran ahead: the count
+                // then made reads only what changed.
+                let noted = crate::state::load::<f64>(&self.state().join(LAST));
+                self.counts.last = noted.ok().flatten().filter(|last| *last <= now);
                 self.counts.looked = true;
             }
             let roomy = self.worst_band() < Band::NearlyFull;
@@ -327,6 +340,17 @@ mod by_night {
             }
         }
 
+        /// Keeps when the count that just ended began, as the last that
+        /// ran to its end, for this guard and the one started after it.
+        fn ran_whole(&mut self) {
+            self.counts.last = Some(self.counts.began);
+            let note = self.state().join(LAST);
+            let made = note.parent().map_or(Ok(()), std::fs::create_dir_all);
+            if let Err(error) = made.and_then(|()| crate::state::save(&note, &self.counts.began)) {
+                say!("disk-guard: keeping when the disks were last counted: {error}");
+            }
+        }
+
         /// Journals what a count that ended at `now` did, and keeps when
         /// it began where it ran to its end, so the next waits most of a
         /// day, or that a disk was moved under it, so the next waits for
@@ -335,11 +359,11 @@ mod by_night {
             let Ok((lines, ended)) = thread.join() else {
                 say!("disk-guard: the count of the disks ended without saying what it did");
                 // Not tried again until tomorrow, as one that ran through.
-                self.counts.last = Some(self.counts.began);
+                self.ran_whole();
                 return;
             };
             match ended {
-                Ended::Whole => self.counts.last = Some(self.counts.began),
+                Ended::Whole => self.ran_whole(),
                 Ended::Moved => self.counts.moved = Some(now),
                 Ended::Short => {}
             }

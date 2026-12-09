@@ -6,14 +6,17 @@
 use crate::places::{
     ACCOUNT, CLASSES, DEEP, Disk, FIRST, HOME, NESTED, SCRATCH, SWAP, SWAPFILE, TREE_A, TREE_B,
 };
-use disk_guard::counting::{Asked, Count, KEPT_FOR, count, due, fingerprint, let_go, may_go};
+use disk_guard::config::Class;
+use disk_guard::counting::{
+    Asked, Count, KEPT_FOR, by_class, count, due, fingerprint, let_go, may_go,
+};
 use disk_guard::hours::Hours;
 use disk_guard::places::Mark;
 use disk_guard::runs::Held;
 use disk_guard::tree_search::{Root, TOP};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const BLOCK: u64 = 4096;
 
@@ -156,6 +159,98 @@ fn a_subvolume_nothing_changed_isnt_read_again_and_one_changed_is() {
         held(&third, 2, Some("tree-a")),
         blocks(11, 0),
         "the run they shared is now the first tree's own"
+    );
+}
+
+#[test]
+fn a_thing_deleted_is_named_no_more_though_another_subvolumes_runs_stand_unread() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut disk = disk();
+    let first = counted(&disk, dir.path());
+    let quest = (3, Some("quest-a".to_owned()));
+    assert!(first.places.contains(&quest), "named while it stands");
+    // The quest's one file goes. The swap file's subvolume, read after
+    // the home's and holding nothing of the quest, stands unread.
+    let files = disk.files.get_mut(&HOME).unwrap();
+    files.retain(|file| file.folder != DEEP);
+    disk.touch(HOME);
+    scanned(&disk);
+    let second = counted(&disk, dir.path());
+    assert_eq!(scanned(&disk), [HOME], "only the home is read again");
+    let named = &second.places;
+    assert!(
+        !named.contains(&quest),
+        "a thing gone is named no more: {named:?}"
+    );
+}
+
+#[test]
+fn runs_kept_by_a_build_whose_files_named_every_place_are_read_again_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let disk = disk();
+    counted(&disk, dir.path());
+    scanned(&disk);
+    // As that build kept them: declared as the count was asked, no more.
+    let note = dir.path().join("read.json");
+    let mut kept: serde_json::Value = serde_json::from_slice(&fs::read(&note).unwrap()).unwrap();
+    for read in kept.as_object_mut().unwrap().values_mut() {
+        read["declared"] = 1.into();
+    }
+    fs::write(&note, kept.to_string()).unwrap();
+    counted(&disk, dir.path());
+    let marked = [HOME, SWAP];
+    assert_eq!(scanned(&disk), marked, "each a root lies in, and no other");
+    counted(&disk, dir.path());
+    assert_eq!(scanned(&disk), [0u64; 0], "and only the once");
+}
+
+#[test]
+fn what_a_count_found_is_said_by_class_with_the_largest_of_each_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut count = counted(&disk(), dir.path());
+    let is_second = |(_, item): &(u32, Option<String>)| item.as_deref() == Some("tree-b");
+    let second = count.places.iter().position(is_second).unwrap();
+    // The second tree comes to hold the most; a file lies in no class;
+    // the home, the scratch and the swap file hold nothing.
+    count.tally.places[second] = blocks(9, 0);
+    count.tally.classes[0] = blocks(1, 0);
+    for emptied in [1, 3, 4] {
+        count.tally.classes[emptied] = blocks(0, 0);
+    }
+    let declared: BTreeMap<String, Class> = ["trees", "scratch"]
+        .map(|name| {
+            let class = Class {
+                roots: vec![format!("/{name}").into()],
+                each: true,
+                made_by: "a case".to_owned(),
+                what_for: "showing".to_owned(),
+            };
+            (name.to_owned(), class)
+        })
+        .into();
+    let swaps = [PathBuf::from("/swap/swapfile")];
+    let said = by_class(&classes(), &declared, &swaps, &count);
+    let names = |said: &[disk_guard::accounting::Class]| -> Vec<String> {
+        said.iter().map(|class| class.name.clone()).collect()
+    };
+    assert_eq!(
+        names(&said),
+        ["in no class", "trees", "scratch", "swap files"],
+        "the home, undeclared and empty, is left out; the scratch, declared, isn't"
+    );
+    let trees = &said[1];
+    let items: Vec<&str> = trees.items.iter().map(|item| item.name.as_str()).collect();
+    assert_eq!(items, ["tree-b", "tree-a"], "the one holding most first");
+    assert_eq!(trees.items[0].own, 9 * BLOCK, "with what it holds");
+    let told = (trees.made_by.as_str(), trees.what_for.as_str());
+    assert_eq!(told, ("a case", "showing"), "as the machine declared it");
+    assert_eq!(trees.roots, [PathBuf::from("/trees")], "with its roots");
+    assert_eq!(said[3].roots, swaps, "the swap files are the class's roots");
+    let unswapped = by_class(&classes(), &declared, &[], &count);
+    assert_eq!(
+        names(&unswapped),
+        ["in no class", "trees", "scratch"],
+        "with no swap file there, an empty class of them is left out"
     );
 }
 
@@ -439,6 +534,69 @@ fn a_subvolume_deleted_since_it_was_listed_is_left_out_and_the_rest_counted() {
     assert!(
         !dir.path().join(format!("{TREE_B}.0.runs")).exists(),
         "the runs kept of it are let go"
+    );
+}
+
+#[test]
+fn a_subvolume_whose_holder_was_deleted_is_left_out_where_roots_lie_in_it_and_in_no_class_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let (plain, rooted) = (270, 271);
+    let mut disk = disk();
+    // Both lie deep in a quest's scratch in home; a root lies in one.
+    disk.subvolume(plain, Some((HOME, DEEP, "plain")));
+    disk.subvolume(rooted, Some((HOME, DEEP, "rooted")));
+    disk.file(plain, 257, TOP, "kept", &[(70 * BLOCK, 7 * BLOCK)]);
+    disk.file(rooted, 257, TOP, "kept", &[(80 * BLOCK, 8 * BLOCK)]);
+    let mut marks = Disk::marks();
+    let within = Mark {
+        class: 2,
+        each: false,
+    };
+    marks.insert((rooted, 400), within);
+    let count = counted_by(&disk, dir.path(), marks.clone(), 1).unwrap();
+    assert_eq!(held(&count, 3, Some("quest-a")), blocks(3 + 7 + 8, 0));
+    scanned(&disk);
+    // Home goes: its folders no longer say where they lie.
+    disk.gone.set(Some(HOME));
+    disk.touch(rooted);
+    let count = counted_by(&disk, dir.path(), marks, 1).unwrap();
+    assert_eq!(scanned(&disk), [0u64; 0], "the one roots lie in isn't read");
+    assert_eq!(
+        held(&count, 0, None),
+        blocks(7, 0),
+        "the other, read before, lies in no class now"
+    );
+    let kept = dir.path().join(format!("{rooted}.0.runs"));
+    assert!(
+        !kept.exists(),
+        "and the runs of the one left out are let go"
+    );
+}
+
+#[test]
+fn a_count_whose_own_files_are_taken_from_under_it_fails_rather_than_leaving_out_what_it_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("runs");
+    let disk = disk();
+    *disk.removes.borrow_mut() = Some(folder.clone());
+    let classes = classes();
+    let asked = Asked {
+        classes: &classes,
+        marks: Disk::marks(),
+        declared: 1,
+        folder: &folder,
+        stop: &|| false,
+    };
+    let failed = count(&disk, &asked).expect_err("its runs had nowhere to be kept");
+    let said = failed.to_string();
+    assert!(
+        said.contains("keeping the runs"),
+        "it says what failed: {said}"
+    );
+    assert_ne!(
+        failed.kind(),
+        std::io::ErrorKind::NotFound,
+        "not as a path gone"
     );
 }
 

@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 GUARD = "/run/current-system/sw/bin/disk-guard"
 # Where the machine's guard keeps what it counted, for any account to read.
 KEPT = "/var/lib/disk-guard/account.json"
+LAST = "/var/lib/disk-guard/account/last.json"
 MIB = 1 << 20
 # The subvolumes the layout makes of /home: its first, two work trees and the swap file's.
 SUBVOLUMES = 4
@@ -88,7 +89,8 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
         " && head -c 1M /dev/urandom > lone"
-        " && ln -s trees linked && mkdir scratch/quest-2"
+        " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
+        " && ln -s linked-to linked && mkdir scratch/quest-2"
         f" && for n in $(seq {SMALL_FILES}); do"
         f" head -c {SMALL} /dev/urandom > scratch/quest-2/$n; done",
     )
@@ -121,6 +123,8 @@ def test_the_machines_guard_counts_a_btrfs_disk_by_itself(laid_out: BaseMachine)
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     assert said["counted_at"] is not None, said
     assert laid_out.succeed("stat -c %a /var/lib/disk-guard/account").strip() == "700"
+    # The guard's own note of the count it ran to its end, which the next guard is due by.
+    laid_out.wait_until_succeeds(f"jq -e '. > 0' {LAST}", timeout=SOON)
 
 
 def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares(
@@ -140,14 +144,19 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "swap files")["own_bytes"] == 64 * MIB, said
     assert held(said, "swap files")["roots"] == ["/home/swap/swapfile"], said
     assert held(said, "A lone file")["own_bytes"] == MIB, said
-    # The account's notes, and what its guard and its manager keep in the home.
-    assert MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
+    # The account's notes, what the link leads to, and what its guard and manager keep there.
+    assert 2 * MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
     assert said["shared_between_classes_bytes"] == 0, said
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said
+    # Nothing is counted through the link: what it leads to, which no class names, is the home's.
     assert held(said, "through a link")["own_bytes"] == 0, said
     linked = "/home/joel/linked is reached through a link"
     assert any(linked in note for note in said["count_notes"]), said
+    assert held(said, "A file twice")["own_bytes"] == 0, said
+    twice = "/home/joel/lone is the root of more than one class"
+    assert any(twice in note for note in said["count_notes"]), said
+    assert [each["name"] for each in said["classes"]].count("swap files") == 1, said
     words = as_account(laid_out, f"{GUARD} account /home")
     for line in (
         "THE LARGEST IN EACH",
@@ -281,10 +290,10 @@ def test_no_count_is_kept_while_a_balance_moves_the_disk_by_hand_or_by_night(
         laid_out.wait_until_succeeds(refused, timeout=SOON)
         said = laid_out.succeed("cat /run/refused")
         assert "moves what a count reads" in said, said
-        # The guard's own count, due at once with no account kept, outlasts the moment between
-        # two balances: it waits, or stands down as it is moved. The runs it kept stay, read
-        # at their places from before these balances.
-        laid_out.succeed(f"rm {KEPT}")
+        # The guard's own count, due at once with its note of the last one gone, outlasts the
+        # moment between two balances: it waits, or stands down as it is moved. The runs it
+        # kept stay, read at their places from before these balances.
+        laid_out.succeed(f"rm {KEPT} {LAST}")
         laid_out.succeed("systemctl restart disk-guard.service")
         waits = "waits for the balance|stands down, to begin again once the disk is still"
         said_so = f"{moved} && journalctl -u disk-guard.service --grep '{waits}'"

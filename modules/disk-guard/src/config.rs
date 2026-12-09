@@ -495,6 +495,21 @@ fn check_command(command: &[String]) -> Result<(), String> {
     }
 }
 
+/// Refuses a class of the account with a root that isn't a plain
+/// absolute path, or with no name or the name of the count's own row for
+/// what lies under no root, which is told from a class by its name.
+fn plain_classes(classes: &BTreeMap<String, Class>) -> Result<(), String> {
+    for (name, class) in classes {
+        if name.trim().is_empty() || name == crate::accounting::NO_CLASS {
+            return Err(format!("a class of the account can't be named {name:?}"));
+        }
+        if let Some(root) = class.roots.iter().find(|root| !plain_absolute(root)) {
+            return Err(format!("{} is not a plain absolute path", root.display()));
+        }
+    }
+    Ok(())
+}
+
 fn plain_absolute(path: &Path) -> bool {
     path.is_absolute()
         && path
@@ -934,18 +949,12 @@ impl Config {
             .chain(roots)
             .chain(&rendered.writer_holds)
             .chain(&rendered.calls_heard)
-            .chain(
-                rendered
-                    .account
-                    .classes
-                    .values()
-                    .flat_map(|class| &class.roots),
-            )
         {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));
             }
         }
+        plain_classes(&rendered.account.classes)?;
         for (path, reason) in &rendered.keep {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));

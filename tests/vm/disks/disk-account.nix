@@ -68,7 +68,14 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       hours = null;
       classes = {
         # First by its name of every class, and a file: the guard
-        # searches the disk through the folder it lies in.
+        # searches the disk through the folder it lies in. The class
+        # after it by name declares the same file, and is the one that
+        # counts it.
+        "A file twice" = {
+          roots = [ "/home/joel/lone" ];
+          made_by = "the test";
+          for = "a root another class declares too, which counts nothing";
+        };
         "A lone file" = {
           roots = [ "/home/joel/lone" ];
           made_by = "the test";
