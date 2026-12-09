@@ -371,7 +371,8 @@ pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String
 /// stop's own mark is read as that stop's, though this one wrote it
 /// for a realm holding a dot: a realm the module names holds no dot. And
 /// another stop's marks are told from this one's only while its
-/// record is there. A dash mark is let go by its own resume's mark,
+/// record is there, which the mark of a stop's turn comes before. A
+/// dash mark is let go by its own resume's mark,
 /// a dash alone after it, and not by the bare one's.
 #[must_use]
 pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {

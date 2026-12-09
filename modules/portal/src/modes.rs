@@ -969,7 +969,8 @@ impl Modes {
     }
 
     /// What a key that goes from one buffer to another does, where
-    /// it's one: his own keys for `:bn` and `:bp`, and Vim's own key
+    /// it's one: his own keys for `:bn` and `:bp`, his editor's for
+    /// `:bfirst` and `:blast` beside them, and Vim's own key
     /// for the buffer he was in before, which with a count is the
     /// buffer of that number. A terminal says that key as Ctrl+^ or
     /// as Ctrl+6, with Shift held or not, as Vim takes either. Each
@@ -986,6 +987,9 @@ impl Modes {
         let does = match (first, key.code) {
             (Some(way @ (']' | '[')), KeyCode::Char('b')) if held.is_empty() => {
                 Does::Along { back: way == '[' }
+            }
+            (Some(way @ (']' | '[')), KeyCode::Char('B')) if held.is_empty() => {
+                Does::Edge { last: way == ']' }
             }
             (None, KeyCode::Char('^' | '6')) if held == KeyModifiers::CONTROL => {
                 count.map_or(Does::Back, Does::Numbered)
@@ -3204,12 +3208,25 @@ mod tests {
     }
 
     #[test]
-    fn a_bracket_makes_a_pair_with_b_and_with_itself_alone() {
+    fn a_bracket_makes_a_pair_with_either_b_and_with_itself_alone() {
         for first in [']', '['] {
+            // The small b goes one buffer along and the capital to
+            // the end that way, as his editor's own pairs do.
+            let back = first == '[';
+            let mut modes = normal();
+            assert_eq!(
+                pressed(&mut modes, &[letter(first), letter('b')]),
+                [Does::Along { back }]
+            );
+            assert_eq!(
+                pressed(&mut modes, &[letter(first), letter('B')]),
+                [Does::Edge { last: !back }]
+            );
+            assert_eq!(modes.note, None, "{first} B said something");
             // A key with work of its own does none of it after one,
             // the other bracket among them.
             let other = if first == ']' { '[' } else { ']' };
-            for spent in ['w', 'j', 'i', ':', 'B', other, 'n'] {
+            for spent in ['w', 'j', 'i', ':', 'W', other, 'n'] {
                 let mut modes = normal();
                 assert_eq!(pressed(&mut modes, &[letter(first), letter(spent)]), []);
                 assert_eq!(modes.mode, Mode::Normal, "{first} {spent} left Normal");
@@ -3226,6 +3243,9 @@ mod tests {
             let held = key(KeyCode::Char('b'), CONTROL);
             assert_eq!(pressed(&mut modes, &[letter(first), held]), []);
             assert_eq!(noted(&modes)[0], format!("{first} Ctrl+b not here"));
+            let held = key(KeyCode::Char('B'), CONTROL | SHIFT);
+            assert_eq!(pressed(&mut modes, &[letter(first), held]), []);
+            assert!(noted(&modes)[0].ends_with("not here"), "{:?}", modes.note);
             // Escape ends the pair and says nothing.
             let mut modes = normal();
             pressed(&mut modes, &[letter(first), key(KeyCode::Esc, NONE)]);

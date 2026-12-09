@@ -182,13 +182,27 @@ function said(text, at, want, typed) {
         typed: typed === undefined ? words : String(typed).trim(), stage: "sent", why: "" };
 }
 
+// The answer `now` laid in the place of `was`, with what its session said came of `was`
+// (receipted) standing: one it took nothing of stays as that left it, and one it took reads
+// answered, whatever `now` says of the node's putting it.
+function carrying(was, now) {
+    if (was.untaken === true) {
+        return was;
+    }
+    return was.taken === true
+        ? Object.assign({}, now, { stage: "answered", why: "", taken: true }) : now;
+}
+
 // A session's answers, newest first, once `one` is said or has moved on: in its place where
-// it's there already, else first; the newest KEPT, so one dropped never comes back.
+// it's there already, else first; the newest KEPT, so one dropped never comes back. What
+// its session said came of the one in its place stands (carrying): the node's word is of
+// the steer written, and where it came after the session's and was laid over it, the
+// answer read answered again until its receipts were next read (#9217's round).
 function kept(list, one) {
     const same = other => other.at === one.at && other.want === one.want;
     const all = list ?? [];
     if (all.some(same)) {
-        return all.map(other => (same(other) ? one : other));
+        return all.map(other => (same(other) ? carrying(other, one) : other));
     }
     return one.stage === "sent" ? [one].concat(all).slice(0, KEPT) : all;
 }
@@ -397,16 +411,27 @@ function receiptId(atMs, ordinal) {
 // not delivered, `why`, whatever the node said of putting it, since the node says an answer
 // is put as its steer is written and its session reads it after, taking nothing of one to
 // an ask it has raised again or lowered by then. Let go already, so its words are never
-// given back to answer what it asks since. `list` itself where none of them turns.
+// given back to answer what it asks since. One it took, where the node hadn't said it was
+// put (sent still, or unheard), reads answered: left not known to have arrived, it let a
+// second Return go to an ask already answered once SENT_STANDS_MS passed. `list` itself
+// where none of them turns.
 function receipted(list, receipts, why) {
-    const untaken = (receipts ?? []).filter(one => one?.stage === "failed").map(one => one.id);
-    const turns = one => one.talk !== undefined && untaken.includes(one.talk)
-        && one.untaken !== true;
-    if (!(list ?? []).some(turns)) {
+    const stageOf = one => (one.talk === undefined ? undefined
+        : (receipts ?? []).find(each => each?.id === one.talk)?.stage);
+    const untaken = one => stageOf(one) === "failed" && one.untaken !== true;
+    const taken = one => stageOf(one) === "taken" && one.untaken !== true
+        && (one.stage === "sent" || one.stage === "unheard");
+    if (!(list ?? []).some(one => untaken(one) || taken(one))) {
         return list;
     }
-    return list.map(one => (turns(one) ? Object.assign({}, one, { stage: "failed",
-        why: String(why ?? ""), letGo: true, untaken: true }) : one));
+    return list.map(one => {
+        if (untaken(one)) {
+            return Object.assign({}, one, { stage: "failed", why: String(why ?? ""),
+                letGo: true, untaken: true });
+        }
+        return taken(one) ? Object.assign({}, one, { stage: "answered", why: "", taken: true })
+            : one;
+    });
 }
 
 // How an answer of his reads under the field: his words, with when at their right; sent

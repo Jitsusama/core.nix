@@ -1233,7 +1233,9 @@ def a_pass_that_cant_keep_what_it_read_lays_its_list_and_fails(kept: Kept) -> No
     kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. Open"))
     unkept = kept.run("--seen", str(nowhere))
     assert (unkept.returncode, kept.listed()[OPEN]["open"]) == (1, 1)
-    assert "what this pass read can't be kept" in unkept.stderr
+    # The record that went unkept is named beside it, whatever stood in its way.
+    unsaid = "the record a pass couldn't keep went unnamed"
+    assert f"can't be kept, so the next reads it again: {nowhere}: " in unkept.stderr, unsaid
     last = unkept.stderr.splitlines()[-1]
     # What is in the way is named, and that is the folder here and not the record.
     assert last.endswith(f"{FAILED}: {nowhere.parent}: File exists"), unkept.stderr

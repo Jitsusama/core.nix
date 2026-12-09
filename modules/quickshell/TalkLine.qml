@@ -27,7 +27,6 @@ import "TalkStarts.js" as Starts
 import "TalkThread.js" as Thread
 import "When.js" as When
 import "launcher/Cloud.js" as Cloud
-import "launcher/Sprouting.js" as Sprouting
 
 Scope {
     id: root
@@ -379,11 +378,11 @@ Scope {
             || (!listed && door.startPlacesUnlisted === "") }, said);
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
-    // sent, seed, over, asked, held }`, whom it's told, when he said it, his words with
-    // what went with them as the void is told them and as the cell is seeded with them,
-    // the pi session he said it over, whether Agents was asked yet and the hold it
-    // started under, "" until it has; null while none is. One at a time, as Agents
-    // starts one at a time.
+    // sent, seed, over, place, asked, held }`, whom it's told, when he said it, his words
+    // with what went with them as the void is told them and as the cell is seeded with
+    // them, the pi session he said it over, the place the foot named as he pressed, ""
+    // where it named none, whether Agents was asked yet and the hold it started under,
+    // "" until it has; null while none is. One at a time, as Agents starts one at a time.
     property var start: null
 
     // Return on a line that begins a start: his words leave the line and stand under it
@@ -400,12 +399,12 @@ Scope {
         const since = Date.now();
         // The cell is his own, so what a window or a page wrote of itself goes into its
         // seed as plain words and only where he saw it go: the rows shown above the line,
-        // each line of one without the characters that are never seen, as a link's
-        // offered words are read (Sprouting.offered). The void is still told every row,
-        // as it was sent them (a council, 2026-12-09).
-        const plain = line => Sprouting.uncontrolled(Sprouting.unformatted(line));
-        const seed = Said.said(text, Starts.seedRows(shownRows, plain));
-        start = { to: hears, since, sent, seed, over: session, asked: false, held: "" };
+        // each line of one as the words seen in it (TalkStarts.js's seedLine), as a
+        // link's offered words are read. The void is still told every row, as it was
+        // sent them (a council, 2026-12-09).
+        const seed = Said.said(text, Starts.seedRows(shownRows));
+        start = { to: hears, since, sent, seed, over: session, place: placeFor(session),
+            asked: false, held: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
         registers = [];
@@ -420,7 +419,8 @@ Scope {
     // or `anyway` once its patience ran out, where Agents says in its own words which
     // hasn't come: asked at once, a Return in the shell's first moments was refused for
     // offers still on their way, his words already gone from the line. It starts at the
-    // place TalkStarts.js's placeOf names, and with none it isn't asked, which says why:
+    // place the foot named as he pressed, else the one TalkStarts.js's placeOf names now
+    // (placeAsked), and with none it isn't asked, which says why:
     // Agents' own why where the places weren't listed, which said over a session's
     // window was told as "say which repository: over a session's window".
     // Agents answers a start it refuses unasked by counting no sprout, its why on the
@@ -435,7 +435,7 @@ Scope {
             return;
         startPatience.stop();
         start = Object.assign({}, start, { asked: true });
-        const place = placeFor(start.over);
+        const place = Starts.placeAsked(start.place, placeFor(start.over));
         if (place === "") {
             const unlisted = door.startPlaces.length === 0 ? door.startPlacesUnlisted : "";
             started({ started: false, why: unlisted === "" ? said.startUnplaced ?? ""

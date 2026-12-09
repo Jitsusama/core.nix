@@ -79,10 +79,13 @@ onLinux {
   # with when, its session, address, quest and machine and how it came,
   # in parts named by the index as the quests' are, under the letter the
   # last pass didn't use; counts and leaves out one handed to a session
-  # as it started; writes only one said to an open quest listed with its
-  # own, its words cut where they run long, and counts under why, with
-  # nothing of it written, one said to no quest, to one kept home or to
-  # one ended or not listed; withholds words shaped like a secret, one
+  # as it started; writes whole only one said to an open quest listed
+  # with its own, its words cut where they run long, and counts under
+  # why, with nothing of it written, one said to one kept home or to one
+  # ended or not listed; writes one said to no quest as when and to
+  # which session, with no word of it, in none of a pass's six thousand
+  # places, the newest six hundred a pass; withholds words shaped like a
+  # secret, one
   # that straddles the cut, hides behind what shows as nothing, is
   # joined to a word by it or by one of a terminal's control codes,
   # stands against such a code or is one in any reading of its codes

@@ -32,6 +32,7 @@ PART = 200 * 1024
 MOST = 600
 MOST_SAID = 2000
 MOST_SAID_A_PASS = 6000
+MOST_SAID_TO_NONE = 600
 MOST_DAYS_FILES = 12
 MOST_NAMES = 20_000
 DAYS_SAID = 3
@@ -52,6 +53,8 @@ OVER = "QEST-20261202-ISOVER"
 NEVER = "QEST-20261204-NEVER0"
 SESSION = "01a24dd0-5ad8-7104-985d-703a41045d1f"
 AT_HOME = "0b35ee1f-6ae9-8215-a96e-814b52156e20"
+ON_NONE = "1c46ff20-7bfa-9326-ba7f-925c63267f31"
+TO_NONE = "it was said to a session with no quest"
 
 
 @dataclass(frozen=True)
@@ -190,10 +193,13 @@ def what_was_said_to_an_open_quest_is_listed_with_its_words(said: Said) -> None:
 
 def a_line_nobody_typed_is_counted_and_left_out(said: Said) -> None:
     said.quest(WORKED)
-    said.day(DAY, line("You are a new seat: read the brief", how="start"), line("Go on"))
+    # Nor does one handed to a session with no quest go, as a line typed to one does.
+    to_none = line("You are a new seat on no quest", quest=None, how="start", session=ON_NONE)
+    said.day(DAY, line("You are a new seat: read the brief", how="start"), to_none, line("Go on"))
     assert said.run().returncode == 0
+    assert said.written().count(ON_NONE.encode()) == 0, "the session a start was handed to went out"
     assert [one["text"] for one in said.lines()] == ["Go on"]
-    assert (said.told()["started"], said.told()["said"]) == (1, 1)
+    assert (said.told()["started"], said.told()["said"]) == (1 + 1, 1)
     assert said.written().count(b"new seat") == 0
 
 
@@ -203,17 +209,14 @@ def only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out(said: Sai
     said.quest(OVER, status="concluded")
     said.day(
         DAY,
-        line("unspoken to none", quest=None),
         line("unspoken at home", quest=PRIVATE, at=f"{DAY}T03:04:05.678Z", session=AT_HOME),
         line("unspoken once over", quest=OVER),
         line("unspoken to a quest never kept", quest=NEVER),
-        line("unspoken to none again", quest=None),
         line("spoken"),
     )
     assert said.run().returncode == 0
     assert [(one["quest"], one["text"]) for one in said.lines()] == [(WORKED, "spoken")]
     assert said.told()["kept"] == {
-        "it was said to a session with no quest": 2,
         "its quest keeps its documents home": 1,
         "its quest has ended or is not listed": 2,
     }
@@ -223,6 +226,41 @@ def only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out(said: Sai
     assert written.count(b"03:04:05") == 0, "the time of a line said to a quest kept home went out"
     assert written.count(AT_HOME.encode()) == 0, "the session a line kept home was said to went out"
     assert written.count(NEVER.encode()) == 0, "the id of a quest that isn't listed went out"
+
+
+def what_was_said_to_no_quest_goes_out_with_no_word_of_it(said: Said) -> None:
+    said.quest(WORKED)
+    # What is asked of a window on no quest is carried by that window alone: when and to
+    # which it was said go out, so a reader elsewhere can tell when that window has gone.
+    asked = f"{DAY}T05:06:07.890Z"
+    said.day(
+        DAY,
+        # With a field the harness doesn't write, which goes nowhere either.
+        line("unspoken to none", None, "outside", at=asked, session=ON_NONE, note="unspoken too"),
+        line("spoken"),
+        line("unspoken to none again", quest=None),
+    )
+    assert said.run().returncode == 0
+    # Those with words go first, and then those said to no quest, each the oldest first.
+    spoken, first, last = said.lines()
+    as_kept = line("", None, "outside", at=asked, session=ON_NONE) | {"withheld": TO_NONE}
+    del as_kept["words"]
+    assert first == as_kept, first
+    assert (spoken["quest"], spoken["text"]) == (WORKED, "spoken")
+    assert (last["quest"], last["withheld"], last.get("text")) == (None, TO_NONE, None)
+    told = said.told()
+    assert (told["said"], told["withheld"], told["kept"]) == (1 + 2, 2, {})
+    assert said.written().count(b"unspoken") == 0, "the words of a line said to no quest went out"
+    # It has no words to weigh, so a pass gone on too long to weigh one still sends it.
+    late = said.run("--lines", str(said.record), "--weighs-for", "0")
+    assert (late.returncode, said.lines()) == (0, [first, last]), late.stderr
+    assert (said.told()["left_out"], said.told()["withheld"]) == (1, 2)
+    # Nor is the clock asked after one: a late pass with no other line leaves none out,
+    # and says nothing of having gone on too long.
+    said.day(DAY, line("unspoken to none", quest=None), line("unspoken to none again", quest=None))
+    late = said.run("--lines", str(said.record), "--weighs-for", "0")
+    assert (late.returncode, said.told()["said"], said.told()["left_out"]) == (0, 2, 0)
+    assert "too long" not in late.stderr, late.stderr
 
 
 def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
@@ -423,6 +461,14 @@ def what_is_no_line_of_the_record_is_counted_and_goes_nowhere(said: Said) -> Non
         line("astray", machine="laptop astray"),
         # Well shaped as a machine's name, and shaped like a secret.
         line("astray", machine=token),
+        # One said to no quest goes out as these alone, and is held to the same shapes.
+        line("astray", quest=None, how="whispered"),
+        line("astray", quest=None, address="41045D1F astray"),
+        line("astray", quest=None, at=f"{DAY}T14:02:03.456Z astray"),
+        line("astray", quest=None, session=f"{SESSION}-astray"),
+        line("astray", quest=None, machine="laptop astray"),
+        line("astray", quest=None, machine=token),
+        line(["astray"], quest=None),
         line(["astray"]),
         line("astray " * (MOST_OF_A_SAID_LINE // 7)),
         "[" * 100_000,
@@ -491,19 +537,48 @@ def a_days_newest_lines_go_and_the_rest_are_counted(said: Said) -> None:
 def a_pass_reads_so_many_files_and_sends_so_many_lines(said: Said) -> None:
     said.quest(WORKED)
     machines = MOST_DAYS_FILES + 2
+    for over in (0, 3):
+        its_lines_and_those_to_no_quest_go_as_a_pass_has_places(said, machines, over)
+
+
+def its_lines_and_those_to_no_quest_go_as_a_pass_has_places(
+    said: Said, machines: int, over: int
+) -> None:
+    """Lay more files than a pass reads, with so many lines to no quest over what one sends."""
+    # Lines said to no quest, half in the newest file and the rest in the oldest a pass
+    # reads, which it comes to with every place for a line with words taken.
+    half = MOST_SAID_TO_NONE // 2
+    to_none = {
+        hour: [
+            line("unspoken", quest=None, at=f"{DAY}T{hour}:{n // 60:02d}:{n % 60:02d}.000Z")
+            for n in range(count)
+        ]
+        for hour, count in (("09", over + half), ("10", half))
+    }
+    in_file = {machines - MOST_DAYS_FILES: to_none["09"], machines - 1: to_none["10"]}
     for at in range(machines):
         name = f"room-{at:02d}"
-        said.day(DAY, *(line(f"{name} line {n}", machine=name) for n in range(600)), machine=name)
+        with_words = (line(f"{name} line {n}", machine=name) for n in range(600))
+        said.day(DAY, *with_words, *in_file.get(at, []), machine=name)
     done = said.run()
     assert done.returncode == 0, done.stderr
     told = said.told()
     # The files past a pass's most are counted unread, and of what the rest hold the newest go.
     assert told["unread"] == machines - MOST_DAYS_FILES
-    assert told["said"] == MOST_SAID_A_PASS
+    # One said to no quest takes none of a pass's places for lines with words, nor waits
+    # on one: as many of them go from a file read once those places are all taken.
+    assert told["said"] == MOST_SAID_A_PASS + MOST_SAID_TO_NONE
     assert told["left_out"] == MOST_DAYS_FILES * 600 - MOST_SAID_A_PASS
     oldest = machines - MOST_SAID_A_PASS // 600
     ends = (f"room-{oldest:02d} line 0", f"room-{machines - 1:02d} line 599")
-    assert (said.lines()[0]["text"], said.lines()[-1]["text"]) == ends
+    lines = said.lines()
+    assert (lines[0]["text"], lines[MOST_SAID_A_PASS - 1]["text"]) == ends
+    # Of those the newest of the pass go, after the rest, the oldest first, and one before
+    # them is counted under why: none is, where there are just as many as go.
+    newest = [*to_none["09"][over:], *to_none["10"]]
+    assert [one["at"] for one in lines[MOST_SAID_A_PASS:]] == [one["at"] for one in newest]
+    counted = {TO_NONE: over} if over else {}
+    assert (told["kept"], told["withheld"]) == (counted, MOST_SAID_TO_NONE)
     assert "2 are more than a pass reads" in done.stderr, done.stderr
 
 
@@ -660,6 +735,7 @@ def main() -> None:
         what_was_said_to_an_open_quest_is_listed_with_its_words,
         a_line_nobody_typed_is_counted_and_left_out,
         only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out,
+        what_was_said_to_no_quest_goes_out_with_no_word_of_it,
         a_secret_said_is_withheld_and_a_long_line_is_cut,
         a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld,
         the_last_days_by_the_clock_go_out,

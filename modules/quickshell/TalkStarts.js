@@ -12,6 +12,7 @@
 // decides, and the foot says which before he presses (KP0L6A [e180cbb8]).
 // tests/talk-starts.qml holds it to its cases in Qt's own engine.
 .pragma library
+.import "launcher/Sprouting.js" as Sprouting
 
 // The act a start typed on the line is asked as, among Start New Work's, so how it
 // stands is said under a key no row of the launcher's has.
@@ -39,8 +40,9 @@ const THINGS = ["cell", "cells", "session", "sessions"];
 const KINDS = ["a", "an", "another", "me", "one", "two", "three", "four", "five", "six",
     "new", "fresh", "cloud", "pi"];
 
-// How many, in figures.
-const COUNT = /^\d{1,2}$/u;
+// How many, in figures: one or more, so "start 0 cells until I say" forbids as
+// "start no cells" does and is the void's (a council, 2026-12-09).
+const COUNT = /^[1-9]\d?$/u;
 
 // How many of a line's first words may come before the thing it starts, that
 // one counted, so "please spin up a cloud cell" is one and a line that only
@@ -54,14 +56,35 @@ const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
 // What parts one word from the next.
 const BETWEEN = /\s+/u;
 
+// What rounds a word's end.
+const ENDS = /[^a-z0-9]+$/u;
+
+// Whether a word as typed ends by asking, whatever else rounds it: "cell?",
+// "cell?!" and a mark standing alone.
+function asking(typed) {
+    const end = String(typed ?? "").match(ENDS) ?? [""];
+    return end[0].includes("?");
+}
+
+// Whether a line whose thing to start is its word `at` asks rather than tells:
+// the thing asks, a mark alone follows it ("start a cell ?"), or the whole line is
+// only how it begins and ends by asking ("start a cell now?"). A longer line that
+// asks further on is a start whose task is a question ("start a cell: is the gate
+// red?").
+function asks(typed, at) {
+    const next = String(typed[at + 1] ?? "");
+    return asking(typed[at]) || (next !== "" && next.replace(ROUND, "") === "" && asking(next))
+        || (typed.length <= WITHIN && asking(typed[typed.length - 1]));
+}
+
 // Whether `text` begins a start: its first word, or its second after a polite
 // one, is a verb that starts, and the first word after it that isn't how many
 // or what kind (KINDS) is a cell or a session, among its first WITHIN words and
-// not asked as a question ("start a cell? or wait"). Only how it begins is
-// read, never what it goes on to say.
+// not asked as a question ("start a cell? or wait", `asks`). Only how it begins
+// is read, never what it goes on to say.
 function begins(text) {
-    const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN).slice(0, WITHIN);
-    const words = typed.map(word => word.replace(ROUND, ""));
+    const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
+    const words = typed.slice(0, WITHIN).map(word => word.replace(ROUND, ""));
     const from = POLITE.includes(words[0]) ? 1 : 0;
     const verb = VERBS.find(one => one.every((word, at) => words[from + at] === word));
     if (verb === undefined) {
@@ -70,7 +93,7 @@ function begins(text) {
     const after = from + verb.length;
     const thing = words.findIndex((word, at) => at >= after && !KINDS.includes(word)
         && !COUNT.test(word));
-    return thing >= 0 && THINGS.includes(words[thing]) && !typed[thing].endsWith("?");
+    return thing >= 0 && THINGS.includes(words[thing]) && !asks(typed, thing);
 }
 
 // Whether `folder` is `under` or inside it.
@@ -110,6 +133,15 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
+// The place Agents is asked to start at: the one the foot `named` as he pressed
+// Return, else the one worked out `now` that the places are heard. Worked out
+// again when asked, up to its patience later, a start could begin somewhere the
+// foot never named (a council, 2026-12-09).
+function placeAsked(named, now) {
+    const said = String(named ?? "");
+    return said !== "" ? said : String(now ?? "");
+}
+
 // What the foot says over a line that begins a start, ahead of his Return, in
 // `words` (the line's own): that Return starts it and in which `place`, the
 // name placeOf gave, since the place is worked out and none of it typed; with
@@ -132,14 +164,30 @@ function saidAhead(place, { coming, listed }, words) {
 // (HBZALA [b5b7f73f]): the start then stands as one with nothing to find it by.
 const ADDRESS = /^[A-Z0-9]{1,12}$/u;
 
+// What parts two words on a line yet is neither a space nor seen: a tab and the
+// next line character, both control characters, and Unicode's line and
+// paragraph separators, which nothing here ends a line at though a reader of
+// the words may.
+const PARTING = /[\t\u0085\u2028\u2029]/gu;
+
+// One line of a seed as the words seen in it: what parts its words a space,
+// then its format, blank and control characters left out, as a link's offered
+// words are read (Sprouting.offered). A tab went with the controls, so
+// tab-indented code and a table's columns reached the cell with their words
+// run together (a council, 2026-12-09).
+function seedLine(line) {
+    return Sprouting.uncontrolled(Sprouting.unformatted(
+        String(line ?? "").replace(PARTING, " ")));
+}
+
 // The rows that go into a start's seed with his words, of `rows` as the line
 // shows them (TalkLine.js's shownRows): each as it is but for the words it
-// sends, every line of them read by `plain`, which drops what's never seen. A
+// sends, every line of them read by seedLine, which drops what's never seen. A
 // window or a page writes its own title, and the seed is the opening words of a
 // cell that stands as him.
-function seedRows(rows, plain) {
+function seedRows(rows) {
     return (Array.isArray(rows) ? rows : []).map(row => Object.assign({}, row,
-        { sent: String(row.sent ?? row.text ?? "").split("\n").map(plain).join("\n") }));
+        { sent: String(row.sent ?? row.text ?? "").split("\n").map(seedLine).join("\n") }));
 }
 
 // Whether what Agents says on the line's key (`how`, its sproutStood) is of the
