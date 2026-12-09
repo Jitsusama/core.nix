@@ -170,6 +170,37 @@ async fn a_holder_that_arrived_takes_no_address_of_a_holder_that_did_not() {
     );
 }
 
+// A holder that arrived and is kept from its cell was still seated by
+// the cell's name (our round on the change before, F1, F10, F13):
+// the hubs named every session that arrived as its cell, so the seat
+// read as never heard, its talk told under the address, and the
+// machine said the cell's count at the address. WADE01's session
+// arrives as DRIFT2 holding the subject a holder at WADE01 holds;
+// WADE01 talked with REEF01.
+#[tokio::test]
+async fn a_holder_kept_from_its_cell_is_seated_by_the_address_it_is_heard_under() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    let stayed = says("s-wade", &["WADE01"], &["harbour:tides"]);
+    store.start_here("s-wade", stayed, true);
+    let came = says("a-wade", &["WADE01"], &["harbour:tides"]);
+    store.start_here("a-wade", came, true);
+    shared.read_sessions();
+    let _scratch = arrived(&mut shared, "a-wade", "DRIFT2");
+    talked(&store, "WADE01", "REEF01");
+    shared.read_messages();
+    let hubs = serde_json::to_string(&shared.hub_records()).expect("the hubs");
+    assert!(
+        !hubs.contains("DRIFT2"),
+        "a cell kept from its address is no seat of its own: {hubs}"
+    );
+    let said = shared.measure_said().talked.unwrap_or_default();
+    assert!(
+        said.get("WADE01").is_some_and(|count| *count > 0.0),
+        "the address is said with the talk heard under it: {said:?}"
+    );
+}
+
 // Of two sessions that hold no subject and list one name, this
 // machine's is read first (our round 000063 F5, F9): nothing failed
 // where the sessions another machine says were read before it.
@@ -220,7 +251,8 @@ async fn a_holder_elsewhere_one_here_lists_is_ordered_by_its_own_talk() {
 }
 
 // A session that arrived and holds a subject is the cell it brought
-// whoever else goes by its address (our round 000066 F4, F8): nothing
+// though a holder elsewhere goes by its address (our round 000066
+// F4, F8; no holder here does, which keeps it from its cell): nothing
 // failed where the node kept every session at a holder's address
 // elsewhere from its cell. KELP01's session arrives as DRIFT1 holding
 // a subject, and kestrel's holder goes by KELP01.
