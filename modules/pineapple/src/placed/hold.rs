@@ -13,7 +13,8 @@ const WAIT: Duration = Duration::from_secs(5);
 const AGAIN: Duration = Duration::from_millis(5);
 
 /// How long a thread that waited a folder out waits no longer than
-/// [`BRIEF`] for one.
+/// [`BRIEF`] for one, and how long one that said a folder can't be held
+/// at all doesn't say so again.
 const SPENT: Duration = Duration::from_secs(60);
 
 /// How long such a thread waits for a folder another holds.
@@ -105,7 +106,11 @@ impl Hold {
 /// be held at all is said so once in a minute on a thread, whatever
 /// the folder and why, or until the thread takes one: a resume of
 /// many stops, or a reader's round, asks for each record, and would
-/// say the same of each. A thread that
+/// say the same of each. A later act on the thread within that
+/// minute, as another press on the launcher's connection, so places
+/// unheld with only the earlier line said, which says as much. The
+/// minute is counted from the saying: an ask left unsaid doesn't
+/// begin it again. A thread that
 /// waited one out waits no longer than [`BRIEF`] for each folder it
 /// asks for in the minute after, and goes on unheld, saying no more,
 /// where that isn't enough, so a resume of many stops, or a reader's
@@ -138,7 +143,10 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
             return Hold(None);
         }
         SAID_NONE.set(Some(Instant::now()));
-        unheld(why)
+        unheld(&format!(
+            "{why}, which is said here once and then no more for a minute, or until a \
+             folder is taken"
+        ))
     };
     let held = match File::open(folder) {
         Ok(held) => held,
@@ -153,7 +161,10 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
         // Asked once more as its wait is up, so one let go while this
         // slept, or was kept from running, is taken however late.
         let last = began.elapsed() >= wait;
-        match held.try_lock() {
+        let asked = held.try_lock();
+        #[cfg(test)]
+        let asked = tests::refused(asked);
+        match asked {
             Ok(()) => {
                 RAN_OUT.set(None);
                 SAID_NONE.set(None);
@@ -203,6 +214,24 @@ pub(crate) mod tests {
         /// How often a folder was asked for on this thread and found
         /// held, each time one ask asked again counted.
         static ASKED: Cell<usize> = const { Cell::new(0) };
+        /// Whether the next ask for a folder on this thread is refused.
+        static REFUSING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Has the next ask for a folder on this thread refused, as by a
+    /// disk that holds nothing so.
+    pub(in crate::placed) fn refusing() {
+        REFUSING.set(true);
+    }
+
+    /// What an ask answered, or a refusal where a case asked for one.
+    pub(super) fn refused(asked: Result<(), TryLockError>) -> Result<(), TryLockError> {
+        if REFUSING.replace(false) {
+            return Err(TryLockError::Error(std::io::Error::other(
+                "a case refuses it",
+            )));
+        }
+        asked
     }
 
     /// How often a folder was asked for on this thread and found held
@@ -240,12 +269,18 @@ pub(crate) mod tests {
         at
     }
 
+    /// When this thread last said a folder can't be held at all.
+    pub(in crate::placed) fn said_none() -> Option<Instant> {
+        SAID_NONE.get()
+    }
+
     /// Makes this thread one that said a folder can't be held at all
-    /// `ago`.
-    pub(in crate::placed) fn said_none_since(ago: Duration) {
+    /// `ago`, and answers when that was.
+    pub(in crate::placed) fn said_none_since(ago: Duration) -> Option<Instant> {
         let at = Instant::now().checked_sub(ago);
         assert!(at.is_some(), "the machine has run for {ago:?}");
         SAID_NONE.set(at);
+        at
     }
 
     /// Has `then` done on this thread, once, where it next finds a
