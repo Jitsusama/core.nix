@@ -10904,6 +10904,83 @@ mod tests {
         );
     }
 
+    // Round council-20261209T010421702-000035 (F4, F12, F15, F24):
+    // what keeps a node from starting on a word of copies is pinned
+    // beside the code that says it, where a merge waits for it: the
+    // file's bound to the byte, and that any line but a remark or a
+    // blank one counts as one that could name a key, a revoked key's
+    // among them, since which line answers is SSH's to say.
+    #[test]
+    fn a_word_of_copies_is_kept_by_a_file_within_its_bound_that_could_name_a_key() {
+        use super::KEYS_MOST;
+        use std::os::unix::fs::PermissionsExt as _;
+        let home = tempfile::tempdir().expect("a folder");
+        let file = |name: &str, said: &[u8]| {
+            let file = home.path().join(name);
+            std::fs::write(&file, said).expect("a file of keys");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))
+                .expect("its user alone may write it");
+            file.display().to_string()
+        };
+        let kept = |destination: &str, known: &str| {
+            let word = format!("{destination}={known}");
+            let line = [
+                "mycelium",
+                "node",
+                "--ssh",
+                "mycelium@192.0.2.7",
+                "--ssh-keeps-copies",
+                word.as_str(),
+            ];
+            let Ok(Some(Action::Node(node))) =
+                Command::try_parse_from(line).map(|asked| asked.action)
+            else {
+                panic!("{word} is a word of copies");
+            };
+            node.keeper_held()
+        };
+        let key = "192.0.2.7 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA\n";
+        let most = usize::try_from(KEYS_MOST).expect("a bound that fits");
+        let padded = |bytes: usize| {
+            let mut said = key.as_bytes().to_vec();
+            said.resize(bytes, b'\n');
+            said
+        };
+        let revoked = b"@revoked * ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA\n".to_vec();
+        for (name, said) in [
+            ("one", key.as_bytes().to_vec()),
+            ("revoked", revoked),
+            ("most", padded(most)),
+        ] {
+            let held = kept("mycelium@192.0.2.7", &file(name, &said));
+            assert!(
+                held.is_ok(),
+                "{name}: a file within the bound that could name a key keeps the word: {held:?}"
+            );
+        }
+        for (name, said, why) in [
+            ("past", padded(most + 1), "it isn't taken"),
+            (
+                "remarks",
+                b"# none yet\n \n".to_vec(),
+                "it holds no line that could name a key",
+            ),
+            ("letters", vec![0xff, 0xfe, b'\n'], "it isn't taken"),
+        ] {
+            let Err(unkept) = kept("mycelium@192.0.2.7", &file(name, &said)) else {
+                panic!("{name}: a node can't keep the word by it");
+            };
+            assert!(
+                !is_asked_wrongly(&unkept) && unkept.to_string().contains(why),
+                "{name}: it is the run's failure, saying why: {unkept}"
+            );
+        }
+        let Err(wrong) = kept("mycelium@192.0.2.9", &file("known", key.as_bytes())) else {
+            panic!("a word naming no dial of the node's own is refused");
+        };
+        assert!(is_asked_wrongly(&wrong), "{wrong}");
+    }
+
     #[test]
     fn a_via_marks_naming_no_via_is_asked_wrongly() {
         let marks = mycelium::made::Via::of("nowhere={}").expect("marks");
