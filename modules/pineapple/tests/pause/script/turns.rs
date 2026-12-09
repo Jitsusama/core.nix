@@ -474,14 +474,15 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
         open.said
     );
     // Opened again however the case ends: a run that panics under a
-    // shut folder, as one with no shell does, leaves it to be cleared.
+    // shut folder, as one whose shell can't be started would, leaves
+    // it to be cleared.
     let _reopens = Reopens(folder.clone());
     shut(0o555).expect("the folder shut");
-    // Root writes through a shut folder, so there the case has nothing
-    // to show, and says so (held.rs).
+    // Root writes through a shut folder, so there the shut folder's
+    // half has nothing to show, and says so (held.rs).
     if fs::write(folder.join("probe"), "").is_ok() {
         shut(0o755).expect("the folder opened");
-        eprintln!("a shut folder takes a write here, as for root, so this case shows nothing");
+        eprintln!("a shut folder takes a write here, as for root: its half shows nothing");
         let _ = fs::remove_dir_all(&home);
         return;
     }
