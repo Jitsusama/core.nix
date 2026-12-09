@@ -425,7 +425,8 @@ ShellRoot {
     Timer {
         running: true
         interval: 30000
-        onTriggered: root.fail(`never came: ${root.waiting}`)
+        onTriggered: root.fail(`never came: ${root.waiting}, said dropped `
+            + JSON.stringify(root.dropped))
     }
 
     function names(rows) {
@@ -546,7 +547,11 @@ ShellRoot {
                     expect("typed back to the words answered, nothing waits",
                         !theQuests.awaits("20261003"), "it waits");
                     root.dropped = [];
+                    // Named, with what was said dropped, so a drop said only while an ask
+                    // stands, or never, fails by what it waited on.
+                    root.waiting = "an answer said as dropped";
                     root.whenDropped = came => {
+                        root.waiting = "the first cases";
                         expect("of two answers typed back from, only the last says it was dropped",
                             JSON.stringify(root.dropped) === "[true]",
                             JSON.stringify(root.dropped));
@@ -681,6 +686,10 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
+            // Read again a stage on, nothing searched since: a drop said after the one
+            // the case above read, by an answer come in another order, is counted here.
+            expect("no answer said itself dropped after the last did",
+                JSON.stringify(root.dropped) === "[true]", JSON.stringify(root.dropped));
             const lines = theQuests.saidKept.worked - root.linesBefore;
             expect("a row told among as many has its line worked out, not every row's, and the"
                 + " launcher is told", root.changes > root.changesBefore && lines > 0

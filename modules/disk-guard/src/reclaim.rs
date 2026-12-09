@@ -131,9 +131,20 @@ pub fn target(
     }
     drop(held);
     let trash = detached.name().to_owned();
-    match handed(detached.empty_paced(unlinked), &candidate.path, looker) {
+    if let Err(error) = handed(detached.empty_paced(unlinked), &candidate.path, looker) {
+        return Outcome::Failed(format!("emptying {}: {error}", trash.to_string_lossy()));
+    }
+    // Moving aside never takes a trash an earlier pass left, one that died
+    // or was refused its emptying that once, as a hand-over asked while
+    // the machine's guard emptied another's is: it goes now, or stays for
+    // good, since nothing else looks for it.
+    let left = dir.leftovers().and_then(|left| {
+        left.into_iter()
+            .try_for_each(|trash| trash.empty_paced(unlinked))
+    });
+    match handed(left, &candidate.path, looker) {
         Ok(()) => Outcome::Reclaimed,
-        Err(error) => Outcome::Failed(format!("emptying {}: {error}", trash.to_string_lossy())),
+        Err(error) => left_unemptied(&error),
     }
 }
 

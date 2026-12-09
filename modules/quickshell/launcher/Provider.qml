@@ -219,7 +219,9 @@ Scope {
     // An answer of its daemon's came and was dropped, its words typed over or typed back from
     // since, so no foundMore says it came: a key the launcher listed without this source's
     // answer waits on it no longer, and says how late it came (Launcher.qml's answerDropped).
-    // `came` is false where the daemon went rather than answered.
+    // `came` is false where the daemon went rather than answered: nothing came late, so the
+    // launcher takes that as it takes leftUnanswered below, the two differing only in whose
+    // ask ended, one let go here and the one awaited there.
     signal answerDropped(bool came)
     // Its daemon went, or wouldn't answer, with the ask for what's typed still awaited, so
     // neither foundMore nor answerDropped says an answer came: a key the launcher holds for

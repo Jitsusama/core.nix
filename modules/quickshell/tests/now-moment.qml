@@ -865,6 +865,24 @@ ShellRoot {
             expect("a daemon that refused is held as searchless till an answer comes",
                 refusedStill && !pastNotices.searchless,
                 JSON.stringify([refusedStill, pastNotices.searchless]));
+            // A key that starts waiting on an ask already out begins a wait no ending
+            // has spoken for. Left as `told` stood, what the wanted words' earlier
+            // ending said silenced that ask's own, come once typed back from it, so a
+            // key listed without the notices kept its mark till the daemon next
+            // answered anything, which was called late (a council, 2026-12-09). The
+            // waits go through `awaits`, where `told` is kept; the endings by hand.
+            const placed = pastNotices.whole.ready.placings;
+            Object.assign(pastNotices.answers.asking, { parr: placed, parro: placed });
+            pastNotices.awaits("parr");
+            pastNotices.searchAnswered("parr", { keys: [] });
+            const waitsAnew = pastNotices.awaits("parro");
+            const keptBack = pastNotices.awaits("parr");
+            const droppedBefore = dropped.length;
+            pastNotices.searchAnswered("parro", { keys: [] });
+            expect("a wait begun on an ask already out is ended as that ask ends",
+                waitsAnew === true && keptBack === false
+                    && JSON.stringify(dropped.slice(droppedBefore)) === "[true]",
+                JSON.stringify([waitsAnew, keptBack, dropped.slice(droppedBefore)]));
         }))
             historyPastPage();
     }

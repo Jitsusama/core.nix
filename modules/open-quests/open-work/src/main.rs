@@ -274,7 +274,13 @@ mod tests {
 
     #[test]
     fn the_mark_a_stopped_record_is_told_under_is_one_the_kit_holds() {
-        assert_eq!(terminal_kit::Pen::plain().mark(STOPPED_MARK), "!");
+        // The kit draws no mark, and says nothing, for a name it lacks.
+        let pen = terminal_kit::Pen::plain();
+        let mark = pen.mark(STOPPED_MARK);
+        assert!(
+            !mark.is_empty(),
+            "the kit holds no mark named {STOPPED_MARK}"
+        );
     }
 
     #[test]
@@ -304,12 +310,17 @@ mod tests {
     #[test]
     fn every_record_unsaid_names_the_pass_that_says_why() {
         let path = Path::new("/state/open-work-page/open-work.txt");
-        for (unread, exit) in [
-            (Unread::Gone, Exit::NotFound),
-            (Unread::Unfit("it is no plain file"), Exit::BadInput),
+        for (unread, exit, says) in [
+            (Unread::Gone, Exit::NotFound, "isn't there"),
+            (
+                Unread::Unfit("it is no plain file"),
+                Exit::BadInput,
+                "it is no plain file",
+            ),
             (
                 Unread::Failed(io::ErrorKind::PermissionDenied.into()),
                 Exit::Failed,
+                "permission denied",
             ),
         ] {
             let failure = unsaid(unread, path);
@@ -317,6 +328,7 @@ mod tests {
             assert_eq!(failure.then.as_deref(), Some(ASK_THE_PASS), "{exit:?}");
             let why = failure.why.unwrap_or_default();
             assert!(why.starts_with("/state/open-work-page/"), "{why}");
+            assert!(why.ends_with(says), "{why}");
         }
     }
 

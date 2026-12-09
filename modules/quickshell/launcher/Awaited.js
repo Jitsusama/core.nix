@@ -133,7 +133,8 @@ function droppedTakes(held, late, source, came) {
 // words, "left" for one that never came, its daemon gone or refusing, or
 // null. The ask is { wanted, asked, out, told }: the words wanted, those
 // this ask was for, how many asks are still out, and the wanted words an
-// ending has spoken for since an ask was last made, given back as `told`
+// ending has spoken for since a wait last began, on an ask made then or
+// one already out (the caller clears it at both), given back as `told`
 // now stands. The wanted words' own ending always speaks. Another's speaks
 // only as the last out, and only where the wanted words' own hasn't:
 // typed on from and back to with both asks out, each ending spoke, and one

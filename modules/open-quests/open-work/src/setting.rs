@@ -35,11 +35,11 @@ const DASH: &str = "- ";
 /// was written could be made to carry a mebibyte of spaces.
 const DEEPEST: usize = 16;
 
-/// The most bytes a run of a broken word holds for each cell of its
-/// line. A letter takes four at most; marks that take no cell ride on
-/// the letter before them, and a run of nothing else is parted here, so
-/// measuring a run whole stays cheap however many the record holds.
-const BYTES_A_CELL: usize = 16;
+/// The most bytes of marks measured with the letter they ride on. A
+/// picture with the marks that make it, or a flag with its tags, takes
+/// fewer; past it a mark is measured apart, so a record of marks alone
+/// is measured once however many it holds.
+const RIDES: usize = 32;
 
 /// What ends a sentence, or opens what follows it.
 const CLOSES: [char; 4] = ['.', '?', '!', ':'];
@@ -160,31 +160,40 @@ pub fn set(lines: &[String], room: Room) -> Vec<String> {
 /// Words with none wider than `measure` cells: one that is, such as a
 /// link, is broken into runs that fit, a space between them. The kit
 /// fits a word too wide for its line by cutting its middle out, and the
-/// record's words are said whole. A run is measured as the kit measures
-/// a word, whole: a letter after another can change the cells the two
-/// take, as a mark that makes a sign a picture does.
+/// record's words are said whole.
+///
+/// A letter is measured with the marks that ride on it, as the kit
+/// measures them: a mark that takes no cell can change the cells its
+/// letter takes, as the one that makes a sign a picture does, so the
+/// break goes before the letter and never between the two. Letters the
+/// kit draws as one, such as a picture joined to another, are counted
+/// apart here, so a run can be broken a letter early and is never wide.
 fn fitted(words: &str, measure: usize) -> String {
-    let most = measure.saturating_mul(BYTES_A_CELL);
     let mut fitted = String::with_capacity(words.len());
     for word in words.split(' ') {
         if !fitted.is_empty() {
             fitted.push(' ');
         }
-        // Where the run being fitted opens, and the cells it takes.
-        let (mut opens, mut wide) = (fitted.len(), 0);
+        // Where the run being fitted opens, where its last letter that
+        // takes a cell sits, and the cells the run takes before it.
+        let (mut opens, mut rides, mut settled) = (fitted.len(), fitted.len(), 0);
         for letter in word.chars() {
             let before = fitted.len();
+            if before - rides >= RIDES || layout::width(letter.encode_utf8(&mut [0; 4])) > 0 {
+                settled += layout::width(&fitted[rides..before]);
+                rides = before;
+            }
             fitted.push(letter);
-            // A plain letter adds its one cell whatever it follows.
-            wide = if letter.is_ascii() {
-                wide + 1
-            } else {
-                layout::width(&fitted[opens..])
-            };
-            if before > opens && (wide > measure || fitted.len() - opens > most) {
-                fitted.insert(before, ' ');
-                opens = before + 1;
-                wide = layout::width(&fitted[opens..]);
+            if settled + layout::width(&fitted[rides..]) > measure {
+                // Before the letter and its marks, or, where they are
+                // all the run holds, before the mark that made it wide.
+                let breaks = if rides > opens { rides } else { before };
+                if breaks > opens {
+                    fitted.insert(breaks, ' ');
+                    opens = breaks + 1;
+                    rides = opens;
+                    settled = 0;
+                }
             }
         }
     }
@@ -197,20 +206,22 @@ fn laid(lines: &[String], cells: usize, prose: Room) -> Vec<String> {
     // The cells a line of words has at an inset, and under a hang there.
     let line = |room: usize, inset: usize| room.saturating_sub(inset).max(1);
     let hung = |room: usize, inset: usize| line(room, inset + layout::GAP);
-    // No line sits further in than half the room, so a narrow terminal
-    // keeps words on every line.
+    // No line sits further in than half the room, or than leaves a line
+    // hung under it the two cells a wide letter takes, so from four
+    // cells up every line holds words.
+    let deepest = (cells / 2).min(cells.saturating_sub(layout::GAP + 2));
     let held = |piece: Piece| match piece {
         Piece::Words {
             inset,
             listed,
             words,
         } => Piece::Words {
-            inset: inset.min(cells / 2),
+            inset: inset.min(deepest),
             listed,
             words,
         },
         Piece::Row { inset, written } => Piece::Row {
-            inset: inset.min(cells / 2),
+            inset: inset.min(deepest),
             written,
         },
         Piece::Gap => Piece::Gap,
@@ -325,7 +336,7 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
     }
 
     /// Every width a terminal is opened at, and some no one would.
-    const WIDTHS: [usize; 8] = [8, 20, 40, 60, 80, 100, 140, 200];
+    const WIDTHS: [usize; 12] = [4, 5, 6, 7, 8, 20, 40, 60, 80, 100, 140, 200];
 
     #[test]
     fn a_record_fits_every_width_a_terminal_is_opened_at() {
@@ -357,30 +368,54 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
         assert_eq!(fitted("as written", 7), "as written");
     }
 
+    /// A sign and the mark that makes it a picture: two cells together,
+    /// where each alone takes one and none.
+    const PICTURE: &str = "\u{263a}\u{fe0f}";
+
     #[test]
     fn a_broken_word_is_measured_as_the_kit_measures_it() {
-        // A sign and the mark that makes it a picture take two cells
-        // together, where each alone takes one and none.
-        let pictures = "\u{263a}\u{fe0f}".repeat(9);
-        // Marks that take no cell, more than a run holds.
+        let pictures = PICTURE.repeat(9);
+        // Marks that take no cell, more than are measured with a letter.
         let marked = format!("ab{}cd", "\u{301}".repeat(1_000));
-        for (word, measure) in [
-            (pictures.as_str(), 4),
-            (marked.as_str(), 2),
-            ("abcdefgh", 1),
-        ] {
-            let broken = fitted(word, measure);
-            assert_eq!(broken.replace(' ', ""), word, "{measure}");
-            for run in broken.split(' ') {
-                assert!(layout::width(run) <= measure, "{run:?} at {measure}");
-                assert!(run.len() <= measure * BYTES_A_CELL, "{run:?} at {measure}");
+        // A picture and its shade, and three pictures joined as one.
+        let shaded = "\u{1f44d}\u{1f3fd}".repeat(6);
+        let joined = "\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}".repeat(4);
+        // Wide letters among plain ones, and two letters drawn as one.
+        let mixed = "ab\u{6f22}\u{5b57}cd\u{6f22}e".repeat(5);
+        let tied = "\u{644}\u{627}".repeat(12);
+        for word in [&pictures, &marked, &shaded, &joined, &mixed, &tied] {
+            for measure in 2..10 {
+                let broken = fitted(word, measure);
+                assert_eq!(&broken.replace(' ', ""), word, "{measure}");
+                for run in broken.split(' ') {
+                    assert!(layout::width(run) <= measure, "{run:?} at {measure}");
+                }
             }
         }
         assert_eq!(
-            fitted(&pictures, 4).split(' ').count(),
+            fitted("ab\u{6f22}\u{5b57}cd\u{6f22}e", 3),
+            "ab \u{6f22} \u{5b57}c d\u{6f22} e"
+        );
+        assert_eq!(fitted(&marked, 2), marked.replace("cd", " cd"));
+    }
+
+    #[test]
+    fn a_mark_stays_with_the_letter_it_rides_on() {
+        // The mark is what makes the run too wide, and the break goes
+        // before its sign: apart, the sign is drawn as text and the
+        // mark opens a line with nothing to ride on.
+        assert_eq!(fitted(&format!("a{PICTURE}"), 2), format!("a {PICTURE}"));
+        for measure in [2, 3] {
+            let broken = fitted(&PICTURE.repeat(9), measure);
+            assert!(broken.split(' ').all(|run| run == PICTURE), "{broken:?}");
+        }
+        assert_eq!(
+            fitted(&PICTURE.repeat(9), 4).split(' ').count(),
             5,
             "two pictures a run"
         );
+        // One cell holds no picture, so there alone the two are parted.
+        assert_eq!(fitted(PICTURE, 1), "\u{263a} \u{fe0f}");
     }
 
     #[test]
