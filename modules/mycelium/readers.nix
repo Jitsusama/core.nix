@@ -126,6 +126,13 @@ let
       };
     };
   };
+  # Each word gh reads a token from in place of its own sign-in.
+  ghTokens = [
+    "GH_TOKEN"
+    "GITHUB_TOKEN"
+    "GH_ENTERPRISE_TOKEN"
+    "GITHUB_ENTERPRISE_TOKEN"
+  ];
 in
 {
   options.readers.changes = {
@@ -234,11 +241,16 @@ in
           "CHANGES_GITHUB_GH=${lib.getExe config.programs.gh.package}"
         ];
         # Where a machine names none, a word of either left in the user
-        # manager's own environment never reaches the reader.
-        UnsetEnvironment = lib.optionals (changes.githubThroughGh == [ ]) [
-          "CHANGES_GITHUB_THROUGH_GH"
-          "CHANGES_GITHUB_GH"
-        ];
+        # manager's own environment never reaches the reader. Nowhere does
+        # a token left there reach it: gh hands one of those in place of
+        # its own sign-in, so the owners named would be read as whoever
+        # set it.
+        UnsetEnvironment =
+          lib.optionals (changes.githubThroughGh == [ ]) [
+            "CHANGES_GITHUB_THROUGH_GH"
+            "CHANGES_GITHUB_GH"
+          ]
+          ++ ghTokens;
         # A node takes what was found only from the person's own login,
         # outside every slice agents run in, so this is the account's
         # daemons' slice. Its programs sign in as the person does, so
