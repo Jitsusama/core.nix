@@ -131,7 +131,7 @@ use crate::wire::Draft;
 
 mod notice;
 
-use notice::{Book, By, Seat};
+use notice::{By, Names, Seat};
 
 /// How long a presence stands, its hold living and nothing presenting
 /// in it, before whoever leads its session is told: five minutes,
@@ -545,7 +545,7 @@ impl<S: Store> Present<'_, S> {
         };
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
         if let By::Both { book } = by {
-            let whom = if book == Book::Others {
+            let whom = if book == Names::Others {
                 "the orchestrator named is unchecked and, beside the book's cells, is"
             } else {
                 "the orchestrator named is unchecked and, the book naming no other cell to \
@@ -645,7 +645,7 @@ impl<S: Store> Present<'_, S> {
             .filter_map(address)
             .collect();
         let by = if let Some(lead) = lead {
-            let book = Book::beside(&cells, lead);
+            let book = Names::beside(&cells, lead);
             cells.insert(lead.clone());
             if others.contains(lead) {
                 By::Lead { book }
