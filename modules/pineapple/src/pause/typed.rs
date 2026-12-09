@@ -100,7 +100,8 @@ fn unpaused(beside: &Beside) -> String {
 /// will never read ends every resume so until it is taken away. Nor
 /// is it said of what a stop on less than everything, standing
 /// still, names, which is counted whether or not another went
-/// unread. What a
+/// unread: such stops may between them name every agent, so those
+/// that carry on beside them are said as any other agents. What a
 /// stop names came from whoever said it, so each id and each thing
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
@@ -194,7 +195,7 @@ pub fn line(typed: &Typed) -> String {
              stay stopped"
         ),
         (None, Some(narrower)) => {
-            format!("{narrower}; other agents carry on within a minute")
+            format!("{narrower}; any other agents carry on within a minute")
         }
         (None, None) if some_left => "other agents carry on within a minute".to_owned(),
         (None, None) => "agents carry on within a minute".to_owned(),

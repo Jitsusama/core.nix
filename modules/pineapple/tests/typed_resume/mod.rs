@@ -82,7 +82,7 @@ fn a_typed_resume_counts_the_narrower_stops_left_standing_in_its_close() {
     assert_eq!(
         out,
         "resumed slack:C1:1.0; 1 other stop still stands, so what it names stays stopped; \
-         other agents carry on within a minute\n",
+         any other agents carry on within a minute\n",
         "the command reads what stands beside what it resumed, and says so"
     );
 }

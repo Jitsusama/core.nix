@@ -316,17 +316,17 @@ fn a_resume_beside_a_stop_on_less_says_what_it_names_stays_stopped() {
         ),
         (
             "resumed slack:C1:1.0; 1 other stop still stands, so what it names stays \
-             stopped; other agents carry on within a minute\n"
+             stopped; any other agents carry on within a minute\n"
                 .to_owned(),
             "resumed slack:C1:1.0; resuming every session on here; here couldn't thaw \
              work-1.scope: refused, tried again each minute; 2 other stops still \
-             stand, so what they name stays stopped; other agents carry on within a \
-             minute\n"
+             stand, so what they name stays stopped; any other agents carry on within \
+             a minute\n"
                 .to_owned(),
         ),
         "a live stop on less than everything that stands after the resume holds \
-         what it names, so only other agents are said to carry on, however many \
-         stand and whatever the undo left"
+         what it names, so only any other agents are said to carry on, since such \
+         stops may name them all, however many stand and whatever the undo left"
     );
     assert!(
         line(&Typed {
