@@ -5347,7 +5347,11 @@ def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
         before = seats(page, talk=len(TALKING))
         found: dict[str, object] = {"key": f"cell:{ON_ITS_OWN}", "asked_by": {"cell": "HERON1"}}
         made_node.tell("cell", changed=[found])
-        page.wait_for_function(f"{PAINTED}.found === 1", timeout=PACE_MS)
+        # The reading moves no cell and no made line, and still draws
+        # the map whole: the line appears, in dashes by the canvas's ink.
+        page.wait_for_function(
+            f"(p => p.foundAsking === 1 && p.foundDashed === 1)({PAINTED})", timeout=PACE_MS
+        )
         assert seats(page, talk=len(TALKING)) == before, "who a node found asking moved a cell"
         page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
         the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
@@ -5363,11 +5367,13 @@ def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
         expect(said, "a person found asking wasn't said").to_contain_text(
             "you, by its node's book", timeout=PACE_MS
         )
-        page.wait_for_function(f"{PAINTED}.found === 0", timeout=PACE_MS)
+        page.wait_for_function(f"{PAINTED}.foundAsking === 0", timeout=PACE_MS)
         made_node.tell("cell", changed=[{**found, "asked_by": None}])
         expect(said, "a reading taken back was still said").to_have_count(0, timeout=PACE_MS)
         # A cell already standing by that cell on a made line says it and
-        # gains no second line.
+        # gains no second line (found.test.ts holds each case of that): the
+        # drawer is written by the reading that draws the map whole, so
+        # once it says so the lines are that reading's.
         stands: dict[str, object] = {"key": "cell:TERN01", "asked_by": {"cell": "SKIFF1"}}
         made_node.tell("cell", changed=[stands])
         page.evaluate("location.hash = '#cell=TERN01'")
@@ -5376,7 +5382,7 @@ def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
             said, "a cell standing by its maker didn't say who was found asking"
         ).to_contain_text("by its node's book", timeout=PACE_MS)
         painted = page.evaluate(PAINTED)
-        assert painted["found"] == 0, "a cell standing by the cell found asking gained a line"
+        assert painted["foundAsking"] == 0, "a cell hanging from its asker gained a line"
         assert painted["made"] == len(MADE_BY), "who a node found asking changed the made lines"
         made_node.tell("cell", changed=[{**stands, "asked_by": None}])
     finally:
