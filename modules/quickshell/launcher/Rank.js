@@ -55,7 +55,7 @@ function keyed(keys) {
 // object has: in a plain object a pick for "__proto__" was written onto the
 // prototype every object shares, where each plain object in the shell then
 // walked the picked row's key as its own, and one for "constructor" onto
-// Object itself, which no file kept (a council, 2026-12-09).
+// Object itself (a council, 2026-12-09).
 function byTyped(kept) {
     return Object.assign(Object.create(null), kept);
 }
@@ -299,10 +299,10 @@ function heldOn(held) {
     return typeof held === "string" ? held : held?.on ?? "";
 }
 
-// The latches after a pick for `typed`, as a new table (byTyped): each
-// query the pick counts at (it, and every start of it when it's one word)
-// left on what's latched there now, and a latch on a row with no picks left
-// forgotten.
+// The latches after a pick for `typed`, as a new table (byTyped), or the
+// one given where the pick was inside a step: each query the pick counts at
+// (it, and every start of it when it's one word) left on what's latched
+// there now, and a latch on a row with no picks left forgotten.
 function relatch(latches, picks, typed, there) {
     // Only the top latches: inside a step, what's learned orders the rows
     // found there and never lands on one by itself.
