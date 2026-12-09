@@ -12,10 +12,11 @@ pragma ComponentBehavior: Bound
 // that stopped nothing, draws a drawer too. Every row holds an act d
 // clears it by, where For You shows it: a stop its Resume, asked once
 // first, and an alert its Leave It, at once (Joel, 29 Nov: "no way for
-// me to remove it"). A press the daemon refuses is said in the foot by
-// the words of its code, under the name its act is shown by: a stop whose
-// record couldn't be read is said to stand still, perhaps, whichever act
-// was pressed, and never to have moved on.
+// me to remove it"). A refusal's code, handed to the safe word as the
+// daemon would answer it and with no press made, is told to the launcher
+// by the words of its code, under the name its act is shown by: a stop
+// whose record couldn't be read is said to stand still, perhaps,
+// whichever act it was, and never to have moved on.
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
@@ -270,8 +271,8 @@ ShellRoot {
             }
         }],
         ["a press refused says why by its code, under the act's own name", () => {
-            // What the foot is told of a refusal the daemon answers by
-            // `code`, its message a path the foot must never say.
+            // What the launcher is told of a refusal handed over with
+            // `code`, its message a path that must never be said.
             const told = (verb, code) => {
                 theLauncher.told = [];
                 safeWord.refused({ key: `verb:pineapple:${verb}` },

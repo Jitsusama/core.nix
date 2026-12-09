@@ -130,15 +130,15 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
 /// no word of what failed goes in the answer. In a folder that
 /// listed whole, a row gone any other way is `gone` and says nothing
 /// more, as is one whose record is kept under another name than its
-/// stop's id gives. Where the folder didn't list whole, a stop's
-/// record may be among what the listing didn't come to, so a
-/// `resume` or a `widen` on a key of a stop's shape whose record the
-/// listing didn't read is `unread` there, whether or not a stop was
-/// ever kept by it; one whose record it did read is `gone`, as in a
-/// folder that listed whole. A key is matched by the name its id
-/// gives a record's file, so one that differs from an unread
-/// record's id only in what that name folds is `unread` too. Every
-/// other verb is `gone` wherever it finds no row.
+/// stop's id gives. A key is matched by the name its id gives a
+/// record's file, so one that differs from an unread record's id
+/// only in what that name folds is `unread` too. Where the folder
+/// didn't list whole, a stop's record may be among what the listing
+/// didn't come to, so a `resume` or a `widen` on a key of a stop's
+/// shape is `unread` there, whether or not a stop was ever kept by
+/// it, unless the listing read a record under the name the key's id
+/// gives: that key is `gone`, as in a folder that listed whole.
+/// Every other verb is `gone` wherever it finds no row.
 fn gone(kept: &tell::Kept, stops: &Path, verb: &str, key: &str) -> Refused {
     let does = match verb {
         "resume" => Some("resumes"),

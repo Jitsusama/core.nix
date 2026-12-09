@@ -1,9 +1,9 @@
-//! What a press that resumes or widens says in the journal of a
-//! stop's record that couldn't be read: no press ends it, and it may
-//! stand whatever the press answers, which the answer of a press that
-//! resumed another stop doesn't say. A resume or a widen pressed on
-//! the unread stop itself is refused, and its answer says so by a
-//! code of its own; any other verb pressed on it is refused as gone.
+//! What a press that resumes says in the journal of a stop's record
+//! that couldn't be read: no press ends it, and it may stand whatever
+//! the press answers, which the answer of a press that resumed another
+//! stop doesn't say. A resume or a widen pressed on the unread stop
+//! itself is refused, and its answer says so by a code of its own; any
+//! other verb pressed on it is refused as gone.
 
 use super::*;
 
@@ -185,9 +185,10 @@ fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_may_stand() {
-    let dir = state("unread-folder");
+/// A state named `name` whose stops' folder gives no listing at all,
+/// a file standing in its place, beside what the journal says of it.
+fn unlisted(name: &str) -> (PathBuf, String) {
+    let dir = state(name);
     asked(&dir, &["everything"]);
     fs::remove_dir(dir.join("stops")).expect("the stops' folder taken away");
     fs::write(dir.join("stops"), "").expect("a file where the stops are kept");
@@ -195,6 +196,12 @@ fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_ma
         "{}: Not a directory (os error 20)",
         dir.join("stops").display()
     );
+    (dir, folder)
+}
+
+#[test]
+fn an_approval_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_may_stand() {
+    let (dir, folder) = unlisted("unread-folder-approved");
     assert_eq!(
         pressed(&dir, "approve", "pineapple:resume:t"),
         (Ok(json!({"resumed": []})), vec![warned(&folder)]),
@@ -202,6 +209,12 @@ fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_ma
          couldn't be listed it resumes none and its journal says a stop may stand \
          there, by the folder's path and why"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_may_stand() {
+    let (dir, folder) = unlisted("unread-folder");
     let presses = [
         ("resume", "pineapple:s1", Some("resumes")),
         ("widen", "pineapple:s1", Some("widens")),
@@ -220,10 +233,10 @@ fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_ma
         assert_eq!(
             pressed(&dir, verb, key),
             meant,
-            "a resume or a widen pressed on any key of a stop's shape then finds no \
-             row and is refused as unread, by a message naming the row alone, with \
-             the journal warned of the folder, whether or not a stop was ever kept \
-             by that key, since any stop's record may be in a folder that gave no \
+            "a resume or a widen pressed on any key of a stop's shape, one no stop \
+             was ever kept by among them, then finds no row and is refused as \
+             unread, by a message naming the row alone, with the journal warned of \
+             the folder, since any stop's record may be in a folder that gave no \
              listing at all; every other verb, and a key of no stop's shape, is \
              refused as gone and warns of nothing: {verb} on {key}"
         );
