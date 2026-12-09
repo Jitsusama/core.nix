@@ -588,12 +588,14 @@ Provider {
     // again, with the rows it found that the place doesn't serve and those
     // made of them; the words being asked, with theirs; and the words
     // searched last, the only ones an answer is worth searching again for
-    // (`wanted`; a listing from a kept answer leaves them be, `search`).
+    // (`wanted`, set by every listing and every `awaits`, whether it asks
+    // or a kept answer serves it).
     // The last few, so typing back over what was typed finds it at once.
     // `told` is the wanted words an ending has spoken for since a wait last
     // began (Awaited.js's endSays), or null. `marks` holds each ask's own
     // mark by its words, `{ at, again, placed }`: when it was asked, whether
-    // it was an ask made again, and the placings it was asked at.
+    // it was an ask made again, and the placings it was asked at; and once
+    // it's left, that its leaving was said (`leftSaid`).
     readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "",
         told: null, marks: Object.create(null) })
     readonly property int answersKept: 8
@@ -672,6 +674,24 @@ Provider {
         // answered anything, which was called late (a council, 2026-12-09).
         if (stands === "out")
             answers.told = null;
+        // An ask left is given up on for its minute, and says so once, in
+        // the journal and to the launcher, as one that never came: unsaid,
+        // words unlisted for most of a minute had no line to say why, the
+        // line before it saying they were asked again, and a key listed
+        // without the notices kept its mark till the daemon next answered
+        // anything, which was called late (a council, 2026-12-09). Said as
+        // dropped, not as left unanswered, since no key is held for an ask
+        // left and a dropped one touches none: this is said inside the
+        // launcher's choosing of what to hold. Its giving up speaks for
+        // the words, so no other ask's ending ends the same wait again.
+        if (stands === "left" && !given.leftSaid) {
+            given.leftSaid = true;
+            answers.told = asked;
+            console.warn("launcher: the notices' search went unanswered a second time, asked "
+                + `${Math.round(KeyTimes.now() - given.at)} ms ago, and is left a minute `
+                + "from then");
+            provider.answerDropped(false);
+        }
         if (stands === "out" || stands === "left")
             return stands === "out";
         const link = mixed.link;
@@ -736,7 +756,7 @@ Provider {
             searchlessAt = Date.now();
         }
         const ends = Awaited.endSays({ wanted: answers.wanted, asked,
-            out: Object.keys(answers.asking).length, told: answers.told }, came);
+            out: asksOut(), told: answers.told }, came);
         answers.told = ends.told;
         if (ends.says === "found")
             provider.foundMore(false);
@@ -744,6 +764,19 @@ Provider {
             provider.answerDropped(true);
         else if (ends.says === "left")
             provider.leftUnanswered();
+    }
+    // How many asks have an answer on its way still: those inside their
+    // bound, and any with no mark. One past its bound is given up on, to
+    // be asked again or left a minute, and nothing lets these asks go at
+    // a closing: counted as out, one the daemon never answered silenced
+    // every other ask's ending, typed back from, for as long as the
+    // connection lived, each key listed without the notices keeping its
+    // mark till the daemon next answered anything (a council, 2026-12-09).
+    function asksOut() {
+        return Object.keys(answers.asking).filter(words => {
+            const mark = answers.marks[words];
+            return mark === undefined || mixed.askStands(mark) === "out";
+        }).length;
     }
 
     function everything() {
