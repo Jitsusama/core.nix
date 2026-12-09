@@ -42,7 +42,9 @@ const WRITING: &str = "left";
 /// The most marks one watch waits on at a time, a thread and an open
 /// file each. A mark past it is counted all the same, waited on as a
 /// wait ahead of it ends, and asked at each change of the folder,
-/// without waiting, whether its join has gone ([`gone`]).
+/// without waiting, whether its join has gone ([`gone`]): an open
+/// and a try at its lock for each such mark at each change, and each
+/// time so said is a change of the folder itself.
 const WAITS_MOST: usize = 256;
 
 /// Marks the hold whose holder serves `socket` as joined by this
@@ -364,10 +366,12 @@ fn ended(dir: &Path, id: &str, path: &Path) -> bool {
 }
 
 /// Whether the join that keeps the mark at `path`, of the hold `id`
-/// in `dir`, has gone and its mark says when: asked without waiting,
-/// of a mark no wait has a place for. One whose join lives, or that
-/// can't be read or written, is asked again at the folder's next
-/// change.
+/// in `dir`, has gone and its mark says a time: asked without
+/// waiting, of a mark no wait has a place for. The time it comes to
+/// say is that of this asking, later than its join left, since a
+/// join's own end changes nothing in the folder and so asks nothing.
+/// One whose join lives, or that can't be read or written, is asked
+/// again at the folder's next change.
 fn gone(dir: &Path, id: &str, path: &Path) -> bool {
     let Ok(mark) = super::open_small(path) else {
         return false;

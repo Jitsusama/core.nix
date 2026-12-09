@@ -543,7 +543,14 @@ async fn a_wait_that_could_not_say_its_time_hides_no_loss_and_is_tried_again() {
 
 /// As many marks of the hold `id` in `dir`, each locked as a living
 /// join's, as one watch waits on at a time (PROTOCOL.md: 256).
+///
+/// A test that fills every wait keeps about 514 files open, each
+/// mark and its wait's own copy, and two such run side by side: past
+/// the 1024 a process starts with under systemd and the 256 under
+/// launchd. So this process is given all it may have first, as the
+/// node gives itself, which changes nothing where it has it already.
 fn joins_filling_every_wait(dir: &Path, id: &str) -> Vec<(fs::File, PathBuf)> {
+    crate::open_files::raise().expect("a process may raise its own soft limit");
     (0..256)
         .map(|nth| joins(dir, id, &format!("k{nth}")))
         .collect()

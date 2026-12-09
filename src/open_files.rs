@@ -215,8 +215,9 @@ mod tests {
         );
     }
 
-    /// The only test that raises this test process's own limit, so what
-    /// it started with is known here.
+    /// What this test process started with is kept by the first raise,
+    /// this one or that of a test that needs more files than a process
+    /// starts with, so it is known here whichever came first.
     #[test]
     fn the_process_takes_all_it_may_and_what_it_starts_gets_what_it_started_with() {
         let before = getrlimit(Resource::Nofile);
