@@ -251,7 +251,8 @@ mod tests {
         ] {
             assert!(
                 PAGE.lines().any(|line| line == written),
-                "open-work-page.py holds no line `{written}`, a bound this file reads the record by too"
+                "open-work-page.py holds no line `{written}`, \
+                 a bound this file reads the record by too"
             );
             let (_, figures) = written.split_once(" = ").expect("a name and its bound");
             let product: u64 = figures
@@ -278,12 +279,21 @@ mod tests {
     impl Folder {
         fn of(test: &str) -> Self {
             let folder = env::temp_dir().join(format!("open-work-{}-{test}", process::id()));
-            // What a run that was stopped left goes first, and one that
-            // something else made there since is not written into.
-            let _ = fs::remove_dir_all(&folder);
-            fs::create_dir(&folder).expect("a folder of this test's own, which nothing else made");
+            // What a run that was stopped left goes first.
+            if let Err(error) = fs::remove_dir_all(&folder) {
+                let gone = io::ErrorKind::NotFound;
+                assert_eq!(error.kind(), gone, "clearing {}: {error}", folder.display());
+            }
+            fresh(&folder).unwrap_or_else(|error| panic!("making {}: {error}", folder.display()));
             Self(folder)
         }
+    }
+
+    /// A folder made there, and only where nothing is: one that something
+    /// else made since the clearing is not written into, and the folder
+    /// above it is the system's to have made.
+    fn fresh(folder: &Path) -> io::Result<()> {
+        fs::create_dir(folder)
     }
 
     impl Drop for Folder {
@@ -302,6 +312,13 @@ mod tests {
         let folder = Folder::of("left");
         let holds = fs::read_dir(&folder.0).expect("the folder can be read");
         assert_eq!(holds.count(), 0, "what the stopped run left is still there");
+    }
+
+    #[test]
+    fn a_tests_folder_is_never_one_that_was_there() {
+        let folder = Folder::of("there");
+        let again = fresh(&folder.0).map_err(|error| error.kind());
+        assert_eq!(again, Err(io::ErrorKind::AlreadyExists));
     }
 
     /// A file holding `words` there, dated `came`.

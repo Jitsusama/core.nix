@@ -185,9 +185,16 @@ fn fitted(words: &str, measure: usize) -> String {
             }
             fitted.push(letter);
             if settled + layout::width(&fitted[rides..]) > measure {
-                // Before the letter and its marks, or, where they are
-                // all the run holds, before the mark that made it wide.
-                let breaks = if rides > opens { rides } else { before };
+                // Before the letter and its marks. Where they are all
+                // the run holds, before the mark that made it wide, and
+                // nowhere where the letter alone is wider than the line.
+                let breaks = if rides > opens {
+                    rides
+                } else if layout::width(&fitted[rides..before]) <= measure {
+                    before
+                } else {
+                    opens
+                };
                 if breaks > opens {
                     fitted.insert(breaks, ' ');
                     opens = breaks + 1;
@@ -320,12 +327,15 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
 
     /// A record that ends with words no narrow terminal holds on a line,
     /// one in each kind of piece: a listed item, a row's name, and a
-    /// paragraph as far in as a line is set, in letters two cells wide.
+    /// paragraph as far in as a line is set. The paragraph's letters
+    /// take two cells each, and so do those of a second listed item,
+    /// whose lines hang under its first.
     fn with_wide_words() -> Vec<String> {
         let mut written = lines(WRITTEN_SO);
         written.extend([
             format!("    - Read {} before the sitting.", link()),
             format!("  {}  [QWERTY]", link()),
+            format!("    - {} hangs.", "\u{5b57}\u{6f22}".repeat(40)),
             format!(
                 "{}See {} first.",
                 " ".repeat(DEEPEST),
@@ -373,7 +383,7 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
     const PICTURE: &str = "\u{263a}\u{fe0f}";
 
     #[test]
-    fn a_broken_word_is_measured_as_the_kit_measures_it() {
+    fn no_run_of_a_broken_word_is_wider_than_the_kit_measures_it() {
         let pictures = PICTURE.repeat(9);
         // Marks that take no cell, more than are measured with a letter.
         let marked = format!("ab{}cd", "\u{301}".repeat(1_000));
@@ -383,7 +393,13 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
         // Wide letters among plain ones, and two letters drawn as one.
         let mixed = "ab\u{6f22}\u{5b57}cd\u{6f22}e".repeat(5);
         let tied = "\u{644}\u{627}".repeat(12);
-        for word in [&pictures, &marked, &shaded, &joined, &mixed, &tied] {
+        // A sign whose mark comes after more marks than are measured
+        // with it, and a picture with the mark that makes it a sign.
+        let late = format!("\u{263a}{}\u{fe0f}", "\u{301}".repeat(16)).repeat(4);
+        let plain = "\u{1f44d}\u{fe0e}".repeat(6);
+        for word in [
+            &pictures, &marked, &shaded, &joined, &mixed, &tied, &late, &plain,
+        ] {
             for measure in 2..10 {
                 let broken = fitted(word, measure);
                 assert_eq!(&broken.replace(' ', ""), word, "{measure}");
@@ -416,6 +432,8 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
         );
         // One cell holds no picture, so there alone the two are parted.
         assert_eq!(fitted(PICTURE, 1), "\u{263a} \u{fe0f}");
+        // A letter wider than its line keeps its mark all the same.
+        assert_eq!(fitted("\u{6f22}\u{301}", 1), "\u{6f22}\u{301}");
     }
 
     #[test]
