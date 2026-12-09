@@ -411,6 +411,32 @@ mod tests {
         );
     }
 
+    // Our round on #1916 (000055 F1, F8, F14): a feeding is a message
+    // its receptor's cell sends the cell fed, or the node itself where
+    // it starts a desk's turn, so the talk a weaving is given ties a
+    // cell to `mail@skiff` or `mycelium@skiff`, and a record of the
+    // weaving named the cell with its source. Neither is a cell.
+    #[test]
+    fn a_tie_to_a_name_only_a_node_speaks_as_weaves_no_cell_to_another() {
+        let fed = [
+            tie("A", "MAIL@SKIFF", 9.0),
+            tie("mail@skiff", "B", 9.0),
+            tie("A", "MYCELIUM@SKIFF", 9.0),
+            tie("MYCELIUM@SKIFF", "B", 9.0),
+        ];
+        assert!(
+            woven(&fed).is_empty(),
+            "two cells one source or one node feeds are in no network for it"
+        );
+        let mut beside = two_threes();
+        beside.extend([tie("C", "MAIL@SKIFF", 40.0), tie("D", "MAIL@SKIFF", 40.0)]);
+        assert_eq!(
+            cells(&woven(&beside)),
+            [["A", "B", "C"], ["D", "E", "F"]],
+            "nor does it join their networks, or stand in one"
+        );
+    }
+
     // A source that feeds two cells is no talk between them.
     #[test]
     fn a_tie_to_a_receptor_weaves_no_cell_to_another() {
