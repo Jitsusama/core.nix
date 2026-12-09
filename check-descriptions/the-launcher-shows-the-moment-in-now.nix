@@ -94,7 +94,9 @@
   its own said as found, each with nothing weighed before it; and a
   notices' ask unanswered past ten seconds is asked again and said in the journal, one made
   again and unanswered too is left a minute from its making and awaited by no key, its
-  leaving said once in the journal and to the launcher as an ask that never came, of two
-  asks out for the same words one answer ends the wait once, and an ask past its bound
-  silences no other ask's ending, its own answers saying nothing once that ending spoke
+  leaving said once in the journal, by how long ago it was made, and to the launcher as an
+  ask that never came, as the ask made a minute on says its own in its turn, of two
+  asks out for the same words one answer ends the wait once, and an ask past its bound,
+  asked once or made again and left, silences no other ask's ending, its own answers
+  saying nothing once that ending spoke
 ''

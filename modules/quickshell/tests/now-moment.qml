@@ -1162,6 +1162,21 @@ ShellRoot {
                     && pastNotices.awaits("part") === true && link.asked === leftBefore + 3,
                 JSON.stringify([saidFound - foundThen, dropped.length, leftSaid, saidBy,
                     pastNotices.answers.asking, link.asked - leftBefore]));
+            // The ask made a minute on is weighed as the one before it: unanswered past
+            // its bound too it's left, and says so itself, once, the saying kept on the
+            // ask's own mark. Kept by its words, the first leaving said was the last,
+            // however many minutes the daemon sat on them, and no case asked: the third
+            // ask was answered as made (a council, 2026-12-09). Its answer, come late,
+            // is its words' own, so it's said as found all the same.
+            const leftsBy = dropped.length;
+            marks.part.at -= bound;
+            const leftOnceMore = [pastNotices.awaits("part"), pastNotices.awaits("part")];
+            expect("the ask made a minute on, unanswered past its bound too, says its own leaving",
+                JSON.stringify(leftOnceMore) === "[false,false]" && link.asked === leftBefore + 3
+                    && JSON.stringify(dropped.slice(leftsBy)) === "[false]"
+                    && leftSaid === saidBy[1],
+                JSON.stringify([leftOnceMore, link.asked - leftBefore, dropped.slice(leftsBy),
+                    leftSaid - saidBy[1]]));
             newest({ keys: [] });
             expect("and the newest ask's answer ends the wait",
                 saidFound === foundThen + 2 && !("part" in pastNotices.answers.asking)
@@ -1194,6 +1209,30 @@ ShellRoot {
                     && leftSaid === saidBy[1] && !("paru" in pastNotices.answers.asking),
                 JSON.stringify([typedOnTo, endedBy, dropped.slice(droppedBy),
                     saidFound - foundThen, leftSaid - saidBy[1], pastNotices.answers.asking]));
+            // The same of an ask made once and never searched again, which stands to be
+            // asked again for as long as it's out: the plain way words are typed over and
+            // their answer never comes, and the one the counting was mended for. Held
+            // only for an ask left, as above, a count that let go of those alone passed
+            // every case (a council, 2026-12-09).
+            const onceFrom = link.asked;
+            pastNotices.awaits("park");
+            const askedOnce = taken();
+            marks.park.at -= bound;
+            const onFromOnce = pastNotices.awaits("parz");
+            const overOnce = taken();
+            pastNotices.search("part");
+            const droppedOnce = dropped.length;
+            overOnce({ keys: [] });
+            const endedOnce = dropped.slice(droppedOnce);
+            askedOnce({ keys: [] });
+            expect("nor does one asked once and past its bound, never searched again",
+                onFromOnce === true && link.asked === onceFrom + 2
+                    && JSON.stringify(endedOnce) === "[true]"
+                    && dropped.length === droppedOnce + 1 && saidFound === foundThen + 2
+                    && leftSaid === saidBy[1] && !("park" in pastNotices.answers.asking),
+                JSON.stringify([onFromOnce, link.asked - onceFrom, endedOnce,
+                    dropped.slice(droppedOnce), saidFound - foundThen, leftSaid - saidBy[1],
+                    pastNotices.answers.asking]));
         }))
             historyPastPage();
     }

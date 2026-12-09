@@ -9,7 +9,8 @@
   said in the journal by how long ago it was made, an ask given up on leaving the mark of the
   one made in its place though stamped alike, its answer come late having that one asked
   again past its bound rather than left, and an ask made again that goes unanswered too
-  left a minute from its making, said in the journal once, words typed inside a row
+  left a minute from its making, said in the journal once by how long ago it was made, as
+  the ask made a minute on is in its turn, words typed inside a row
   weighed by the same bound and no key held for one left, an answer said as coming only
   to the words asked inside their bound, to a place's find as well; and the last few
   answers are kept by their
