@@ -6,17 +6,19 @@
 # long ago it was made, the search's and the one for words typed inside a row each in its
 # own words, and the answer to such words typed inside a row says they were asked again; a
 # search's ask left once it too went unanswered says so once, however often its words are
-# searched meanwhile. A daemon that refuses is said once each refusing and once more where
-# it refuses after a hello, each hello as having it asked again, and each refusing's end
-# once, by the answer that ended it, a hello before it or none, and how long it stood: each
-# is set to have begun 42 s back, the first two by ageing the launcher's own stamp, so a
-# line measured from anything but that beginning, a hello among them, is counted as none,
-# and a hello said twice running is said once. Four of the hellos and three of the ends are
-# the case's that has a hello ask the words a refusing daemon was left unasked of, and one
-# refusing and its end are the case's whose daemon is asked once its minute is out, with no
-# hello. Every count that's off is
-# said before the log, and a log that can't be read fails, where it once passed any line
-# wanted only "some" times.
+# searched meanwhile, and so does the ask made a minute on, each by an age of ten seconds
+# and some, the bound its case aged it by: any number passed a line measured from another
+# ask's making, or by another clock. A daemon that refuses is said once each refusing and
+# once more where it refuses after a hello, each hello as having it asked again, and each
+# refusing's end once, by the answer that ended it, a hello before it or none, and how
+# long it stood: each is set to have begun 42 s back, the first two by ageing the
+# launcher's own stamp, so a line measured from anything but that beginning, a hello among
+# them, is counted as none, and a hello said twice running is said once. Four of the
+# hellos and three of the ends are the case's that has a hello ask the words a refusing
+# daemon was left unasked of, and one refusing and its end are the case's whose daemon is
+# asked once its minute is out, with no hello. Every count that's off is said before the
+# log, and a log that can't be read fails, where it once passed any line wanted only
+# "some" times.
 set -euo pipefail
 said=$1
 off=0
@@ -47,8 +49,9 @@ heard "a search lost twice" 3 \
   "search went unanswered again once asked again, left for the next key"
 heard "an ask made again past its bound" 7 \
   "search went unanswered, asked [0-9]+ ms ago, and is asked again"
-heard "an ask made again and left, once" 1 \
-  "search went unanswered a second time, asked [0-9]+ ms ago, and is left a minute from then"
+heard "an ask made again and left, and the one made a minute on, once each" 2 \
+  "search went unanswered a second time, asked 1[0-9]{4} ms ago, and is left a minute from then"
+heard "an ask left, each counted above" 2 "search went unanswered a second time"
 heard "an ask for words typed inside a row made again past its bound" 2 \
   " typed in .* went unanswered, asked [0-9]+ ms ago, and is asked again"
 heard "an answer to words typed inside a row that were asked again past their bound" 1 \
