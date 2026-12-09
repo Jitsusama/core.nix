@@ -15315,7 +15315,8 @@ The node judges who asks, as `by`, `"Person"` or `{"Agent": kind}`:
 an agent, in the strictest fence the presences of its process and its
 forebears say, and in a strict one where it can't tell; an agent too
 where its process runs as one of the machine's agents, may gain no
-privileges the node may, or sees other mounts; else the person. A node
+privileges the node may or can't be read to say whether it may, or
+sees other mounts; else the person. A node
 started with `--unattended`, as one in a cell lent from a basin is,
 where the person reaches it only over a link, takes no asker for the
 person: one it would tell as the person is a strictly fenced agent
