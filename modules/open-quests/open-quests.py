@@ -179,11 +179,14 @@ NEXT = re.compile(r"[^:=]{1,32}=")
 FLAG = re.compile(r"(?<![A-Za-z0-9_-])--?([A-Za-z][A-Za-z0-9_-]{0,63})(\s)")
 # What follows a flag is a value of the same length, as written, past runs of marks as
 # before a value under a sign. A run that opens with a dash is not stepped over, and what
-# opens with one is the next flag and not this one's value: as a page shows it, where a
-# flag in code marks opens with its dash.
+# opens with one is the next flag and not this one's value. That is asked of the reading
+# the flag was found in, since a flag in code marks or in bold opens with its dash on the
+# page, and of the line as written, where only the marks a page shows as nothing may stand
+# before the dash: one someone escaped is no flag's, and what follows it is measured.
 STEPPED = r"\s*(?:(?!-)[^A-Za-z0-9\s]{1,7}\s+)*+"
 FLAG_VALUE = re.compile(rf"{STEPPED}\S{{8}}")
 NEXT_FLAG = re.compile(rf"{STEPPED}-")
+NEXT_WRITTEN = re.compile(rf"{STEPPED}[*`_]*-")
 # Neither escapes nor marks hold a space, so a line holds as many as written as its page
 # shows, in the same order, and a place found in one reading is found in the other by them.
 SPACE = re.compile(r"\s")
@@ -257,12 +260,13 @@ def flagged(reading: str, words: str) -> bool:
         word = reading[size - before.end(1) : size - before.start(1)] if before else ""
         if not NAMES.search(flag.group(1)) and not NAMES.search(word):
             continue
-        if NEXT_FLAG.match(reading, flag.start(2)):
-            continue
         spaces = (space.start() for space in SPACE.finditer(words))
         read = (space.start() for space in SPACE.finditer(reading))
         written = written or dict(zip(read, spaces, strict=True))
-        if FLAG_VALUE.match(words, written[flag.start(2)]):
+        at = written[flag.start(2)]
+        if NEXT_FLAG.match(reading, flag.start(2)) and NEXT_WRITTEN.match(words, at):
+            continue
+        if FLAG_VALUE.match(words, at):
             return True
     return False
 

@@ -4,6 +4,7 @@
 use crate::age::last_write;
 use crate::clock::Awake;
 use crate::plan::{Candidate, Class};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::MetadataExt;
@@ -26,29 +27,100 @@ const BUDGET: usize = 50_000;
 /// Every entry of a scratch directory with its last write. A symlink is
 /// an entry of its own, dated by itself, and removing it removes only it.
 pub fn entries(dir: &Path) -> Vec<Entry> {
-    dated(dir, |_| true)
+    listed(dir).into_iter().map(dated).collect()
 }
 
-/// The entries a quest's workspace holds beside its `tmp/`, with their last
-/// writes, leaving out those it keeps whatever their age before any is
-/// dated: a working quest's `tmp/` alone can hold tens of thousands of
-/// entries, read to the budget on every pass for nothing.
-pub fn beside_tmp(workspace: &Path) -> Vec<Entry> {
-    dated(workspace, |path| !kept_beside_tmp(path))
-}
-
-fn dated(dir: &Path, wanted: impl Fn(&Path) -> bool) -> Vec<Entry> {
+/// The path of every entry of a scratch directory, none of them dated.
+pub fn listed(dir: &Path) -> Vec<PathBuf> {
     let Ok(listing) = fs::read_dir(dir) else {
         return Vec::new();
     };
-    let paths = listing.filter_map(Result::ok).map(|entry| entry.path());
-    paths
-        .filter(|path| wanted(path))
-        .map(|path| Entry {
-            written: last_write(&path, DEPTH, BUDGET),
-            path,
-        })
+    listing
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
         .collect()
+}
+
+/// The paths of the entries a quest's workspace holds beside its `tmp/`,
+/// leaving out those it keeps whatever their age before any is dated: a
+/// working quest's `tmp/` alone can hold tens of thousands of entries,
+/// read to the budget on every pass for nothing.
+pub fn listed_beside_tmp(workspace: &Path) -> Vec<PathBuf> {
+    let mut listed = listed(workspace);
+    listed.retain(|path| !kept_beside_tmp(path));
+    listed
+}
+
+/// The entry at `path` with its last write.
+pub fn dated(path: PathBuf) -> Entry {
+    Entry {
+        written: last_write(&path, DEPTH, BUDGET),
+        path,
+    }
+}
+
+/// When each entry of quests' scratch found too young to offer was last
+/// written, in wall seconds, kept from one survey to the next, so an
+/// entry is dated again only once it could be old enough. On 8 December
+/// a laptop's guard read 3 GB an hourly survey dating every entry of
+/// every working quest's scratch afresh, four levels down. Only a write
+/// moves an entry's last write, and only later, so one found written at
+/// some time stays too young until its window from then is up, whatever
+/// is written to it since. An entry whose times are set back, or one
+/// swapped for an older by its name, stays as young as the one found:
+/// kept for longer, never shorter.
+#[derive(Debug, Default)]
+pub struct Young {
+    /// Each entry's last write as a survey found it.
+    written: BTreeMap<PathBuf, f64>,
+    /// The entries asked of or found since the last whole survey ended.
+    asked: BTreeSet<PathBuf>,
+}
+
+impl Young {
+    /// Whether `path` was found last written less than `unwritten` awake
+    /// seconds before `now`, so it needn't be dated to know it stays.
+    pub fn still(&mut self, path: &Path, unwritten: f64, awake: &Awake, now: f64) -> bool {
+        let young = self
+            .written
+            .get(path)
+            .is_some_and(|written| awake.since(written.min(now), now) < unwritten);
+        if young {
+            self.asked.insert(path.to_owned());
+        }
+        young
+    }
+
+    /// Keeps `entry` as found too young to offer at `now`. One with more
+    /// in it than could be read counts as written then.
+    pub fn found(&mut self, entry: &Entry, now: f64) {
+        self.asked.insert(entry.path.clone());
+        self.written
+            .insert(entry.path.clone(), entry.written.min(now));
+    }
+
+    /// Forgets every entry the whole survey just ended neither asked of
+    /// nor found, gone or old enough to be dated each time.
+    pub fn ended(&mut self) {
+        let asked = std::mem::take(&mut self.asked);
+        self.written.retain(|path, _| asked.contains(path));
+    }
+
+    /// Every entry kept and its last write, for the file a guard started
+    /// again reads them from.
+    pub fn kept(&self) -> impl Iterator<Item = (&Path, f64)> {
+        self.written
+            .iter()
+            .map(|(path, written)| (path.as_path(), *written))
+    }
+
+    /// Takes up what an earlier guard kept, but a last write that isn't
+    /// a time.
+    pub fn keep(&mut self, path: PathBuf, written: f64) {
+        if written.is_finite() {
+            self.written.insert(path, written);
+        }
+    }
 }
 
 /// The candidate a scratch entry makes, idle for the awake time since its

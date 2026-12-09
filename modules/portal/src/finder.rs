@@ -160,13 +160,18 @@ impl Lists {
     /// What the float says where nothing is listed: that nothing
     /// answers what's typed, or that the list is empty with nothing
     /// typed, where an empty list says something of itself. The
-    /// search across what the cells say holds `holds` rows in all.
-    fn none(self, typed: &str, holds: usize) -> &'static str {
+    /// search across what the cells say holds `holds` rows in all,
+    /// and `unread` is whether the node has yet to list what they say.
+    fn none(self, typed: &str, holds: usize, unread: bool) -> &'static str {
         match self {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
             Self::Quests if typed.trim().is_empty() => "no cell says its quest",
             Self::Quest if typed.trim().is_empty() => "no cell works on it now",
             Self::Changed if typed.trim().is_empty() => "no cell you were in took a turn since",
+            // A word over a quest's cells is looked for in what they
+            // say too, which isn't known until the node lists it:
+            // that none answers would say it had been read.
+            Self::Quest if unread => "no cell goes by that; no lines have come",
             Self::Cells | Self::Needing | Self::Changed | Self::Quest => "no cell answers that",
             Self::Quests => "no quest answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
@@ -630,6 +635,9 @@ pub struct Shows<'a> {
     /// What each cell that needs him asks, by the cell's address,
     /// where the rows say it: in the list of those that do.
     pub asks: &'a [(String, String)],
+    /// Whether the node has yet to list what the cells say, which a
+    /// word typed over a quest's cells is looked for in.
+    pub unread: bool,
     /// Whether the keys move the choice rather than type: the caret is
     /// then a block at the chosen row, as his editor's is on a line.
     pub moving: bool,
@@ -948,7 +956,7 @@ fn list(
     inks: &Inks,
 ) {
     if shows.found.is_empty() {
-        let none = shows.lists.none(shows.typed, shows.all);
+        let none = shows.lists.none(shows.typed, shows.all, shows.unread);
         frame.write(first, top, none, inks.muted, across);
         return;
     }
@@ -1565,6 +1573,7 @@ mod tests {
             chosen: 1,
             seen,
             waited: &[],
+            unread: false,
             moving: false,
         }
     }
@@ -1906,6 +1915,7 @@ mod tests {
             chosen: 0,
             seen: Some(&seen),
             waited: &[],
+            unread: false,
             moving: false,
         };
         let (rows, caret) = drawn(140, 30, &shows);
@@ -2040,6 +2050,7 @@ mod tests {
             chosen: 0,
             seen: None,
             waited: &[],
+            unread: false,
             moving: false,
         };
         let (rows, caret) = drawn(33, 8, &shows);
@@ -2067,6 +2078,7 @@ mod tests {
             chosen: 17,
             seen: None,
             waited: &[],
+            unread: false,
             moving: false,
         };
         // Thirty-four columns by eleven rows of cell hold three of list.
@@ -2102,6 +2114,7 @@ mod tests {
             chosen: 0,
             seen: None,
             waited: &[],
+            unread: false,
             moving: false,
         };
         let (rows, caret) = drawn(34, 9, &shows);
@@ -2447,6 +2460,22 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &none);
         assert_eq!(rows[6].trim(), "no cell works on it now");
+        // A word looked for before the node lists what the cells say
+        // was looked for in what they go by alone, and is said so.
+        let unread = Shows {
+            typed: "log",
+            unread: true,
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &unread);
+        let said = "no cell goes by that; no lines have come";
+        assert_eq!(rows[6].trim(), said, "a word before the lines came");
+        let read = Shows {
+            unread: false,
+            ..unread
+        };
+        let (rows, _) = drawn(80, 24, &read);
+        assert_eq!(rows[6].trim(), "no cell answers that", "the lines read");
         let none = Shows {
             lists: Lists::Quests,
             ..none

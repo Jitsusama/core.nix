@@ -114,6 +114,16 @@ or launchd, and [`home.nix`][2] the account's.
   than six hours ago is walked again, oldest first, a tenth of the record
   or a minute of walking per survey at most, which is what counts a
   change deeper than the stamp reads.
+- **Dating quests' scratch.** An entry of a working quest's scratch is
+  dated by its newest write four levels down, and a survey that finds it
+  too young to offer keeps that date, in `sizes.json` too: only a write
+  moves it, and only later, so the entry is read again only once its
+  window from that date is up, six hours in `tmp/`, twelve beside it, two
+  days where a live session works. On 8 December a laptop's guard read
+  3 GB every hourly survey dating every entry afresh. An entry whose times
+  are set back, or one swapped for an older by its name, stays as young
+  as the one found: kept for longer, never shorter. `src/scratch.rs`
+  holds it.
 - **Windows.** How long a thing has to sit idle before it goes narrows with
   each band, and counts only time the machine was awake. Even while healthy,
   waste goes, and so does what nobody has used for long: a build after a
@@ -1080,8 +1090,13 @@ or launchd, and [`home.nix`][2] the account's.
   with whose it is (a quest, a worktree, a cache, containers or other),
   whether the guard may clear any of it and, when not, why. Sizing them
   reads millions of entries, so a thread at idle priority does it at most
-  every half hour, and while the disks' use has moved less than a
-  gibibyte since the last, only every six hours; `holders_at` says when.
+  every half hour, never sooner than a hundred times as long as the last
+  took, a hundredth of the day, or twelve hours if that is sooner, so the
+  ledger has a measure within the day to read growth from, and while the
+  disks' use has moved less than a gibibyte since the last, only every
+  six hours; `holders_at` says when. At twenty times, a laptop's guard
+  read 98 GB for it in 19.5 hours on 8 December, and a cheaper measure
+  only came round sooner.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have, unless the last didn't finish, which
   it says, or the config names a source the last didn't size. A clear

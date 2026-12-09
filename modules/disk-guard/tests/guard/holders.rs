@@ -2,8 +2,7 @@ use disk_guard::activity::Use;
 use disk_guard::anchor::Dir;
 use disk_guard::config::Config;
 use disk_guard::holders::{
-    self, Kind, LastMeasure, MOVED, Offered, Offers, Place, SPARED, Sized, due, holders, mark,
-    places,
+    self, Kind, LastMeasure, MOVED, Offered, Offers, Place, Sized, due, holders, mark, places,
 };
 use disk_guard::keeps::{Keep, Keeps};
 use disk_guard::ledger::{Grown, Growth};
@@ -691,7 +690,7 @@ fn last() -> LastMeasure {
     LastMeasure {
         at: 0.0,
         used: used(&[(1, 500 * GIB)]),
-        took: 60.0,
+        took: 15.0,
         sources: None,
     }
 }
@@ -748,32 +747,32 @@ fn a_disk_that_held_still_is_measured_again_only_after_six_hours() {
 }
 
 /// A walk of every holder took 6 to 12 minutes of a core at a time on 9
-/// November, every half hour on a filling disk, so the guard spent a fifth
-/// of a core sizing what it couldn't clear.
+/// November, every half hour on a filling disk, a fifth of a core. Spaced
+/// at twenty times its length it still read 98 GB in 19.5 hours on 8
+/// December, four walks, a third of all a laptop's guard read that day.
 #[test]
-fn a_measure_that_took_long_waits_that_many_times_its_length_before_the_next() {
+fn a_measure_that_took_long_waits_a_hundred_times_its_length_before_the_next() {
     let slow = LastMeasure {
-        took: 600.0,
+        took: 300.0,
         ..last()
     };
     let moved = used(&[(1, 600 * GIB)]);
-    let wait = 600.0 * SPARED;
+    let wait = 30_000.0;
     assert!(
         !due(Some(&slow), wait - 1.0, &moved),
-        "a ten minute walk waits {wait} s however the disk moved"
+        "a five minute walk waits {wait} s however the disk moved"
     );
     assert!(due(Some(&slow), wait, &moved), "and is due once it has");
     let slower = LastMeasure {
         took: HOUR / 2.0,
         ..last()
     };
-    let still = used(&[(1, 500 * GIB)]);
-    let longer = HOUR / 2.0 * SPARED;
+    let longer = 12.0 * HOUR;
     assert!(
-        !due(Some(&slower), longer - 1.0, &still),
-        "a still disk after a half hour walk waits {longer} s, past six hours"
+        !due(Some(&slower), longer - 1.0, &moved),
+        "a half hour walk waits {longer} s, a measure within the day for the ledger"
     );
-    assert!(due(Some(&slower), longer, &still), "and is due once it has");
+    assert!(due(Some(&slower), longer, &moved), "and is due once it has");
 }
 
 #[test]
@@ -782,7 +781,7 @@ fn what_moved_on_each_disk_counts_together_and_a_new_disk_counts_whole() {
     let both = LastMeasure {
         at: 0.0,
         used: used(&[(1, 500 * GIB), (2, 100 * GIB)]),
-        took: 60.0,
+        took: 15.0,
         sources: None,
     };
     let opposite = used(&[(1, 500 * GIB + half), (2, 100 * GIB - half)]);

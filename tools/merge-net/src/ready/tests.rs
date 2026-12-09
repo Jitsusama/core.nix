@@ -625,6 +625,15 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
     let unshown = text_at(&repo, &at, "kept");
     let nowhere = text_at(&repo, "no-such-commit", "kept");
+    // A folder's object goes: what is under it is no path the commit
+    // lacks, whether or not the folder names it.
+    fs::create_dir(repo.join("below")).unwrap();
+    fs::write(repo.join("below/held"), "held's words\n").unwrap();
+    crate::tests::git_in(&repo, &["add", "."]);
+    let later = crate::tests::commit(&repo, "two\n");
+    let id = crate::tests::git_in(&repo, &["rev-parse", &format!("{later}:below")]);
+    fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
+    let under = ["below/held", "below/never"].map(|file| text_at(&repo, &later, file));
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
         (held, lacked),
@@ -639,5 +648,33 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     assert!(
         nowhere.is_err(),
         "a file asked for at a commit git doesn't know was read as {nowhere:?}"
+    );
+    assert!(
+        under.iter().all(Result::is_err),
+        "a path under a folder git couldn't read was taken as one the commit lacks, or \
+         as read: {under:?}"
+    );
+}
+
+// A clone cut without files truly lacks a file's object, and git asks
+// its remote for it: where the remote gives none, the file is unshown.
+#[test]
+fn a_file_a_partial_clone_cant_fetch_is_said_and_is_no_empty_file() {
+    let (from, clone) = partial::tests::cut("text-at-cut", "--filter=blob:none");
+    let older = crate::tests::git_in(&clone, &["rev-parse", "HEAD~1"]);
+    crate::tests::git_in(&clone, &["config", "remote.origin.uploadpack", "false #"]);
+    let unshown = text_at(&clone, &older, "w");
+    let lacked = text_at(&clone, &older, "never");
+    for repo in [&from, &clone] {
+        fs::remove_dir_all(repo).unwrap();
+    }
+    assert!(
+        unshown.as_ref().is_err_and(|why| why.contains(":w")),
+        "a file whose object the clone lacks and couldn't fetch was read as {unshown:?}"
+    );
+    assert_eq!(
+        lacked,
+        Ok(String::new()),
+        "a path the commit lacks wasn't read as holding nothing in a clone cut without files"
     );
 }

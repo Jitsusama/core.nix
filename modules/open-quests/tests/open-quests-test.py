@@ -350,6 +350,17 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "run --token --value " + "hunter7l" * 2,
         # A value past a mark that a space sets off, as a line carried over after its flag.
         "run deploy --token \\ " + "hunter7m" * 2,
+        # Past two such runs; a run of eight marks, which is a value itself; and a value of
+        # eight with the quotes about it, which no space sets off and so are part of it.
+        'run deploy --token \\ " ' + "hunter7n" * 2,
+        "deploy --token " + "*!*!*!*!" + " now",
+        'login --token "' + "hunt7o" + '"',
+        # A dash someone escaped is no flag's: what follows a flag only the page shows is
+        # measured as written, whether its name holds the escape or bold marks stand about it.
+        "deploy --pass\\_word \\-" + "hunter7p" * 2,
+        "**--password** \\-" + "hunter7q" * 2,
+        # Nor is a dash in marks after a flag found as written, which reads no mark as nothing.
+        "deploy --token *-" + "hunter7r" + "*",
         # Meant, as the cost of asking for no sign: a flag spoken of with a long word after
         # it, and one that names a kind of token and no token.
         "make --token mandatory",
@@ -499,7 +510,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     # The next flag in code marks, which a page shows opening with its dash; a dash alone,
     # which no value is sought past; and a dash inside a word, which opens no flag.
     plain += ["deploy `--password` `--verbose-logging`", "deploy --token - something-long"]
-    plain += ["a single-token run finishes cleanly", "two-pass rendering everywhere"]
+    plain += ["a single-token deployment finishes", "two-pass rendering everywhere"]
+    # The next flag in bold, in underscores, and on the line a command was carried over to.
+    plain += ["**--password** _--verbose-logging_"]
+    plain += ["**--password** **--verbose-logging**", "deploy --password \\ --verbose-logging"]
     # A name in one run with sixty-four characters after it, which is no word of its own
     # before a colon or an equals.
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
