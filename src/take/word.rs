@@ -219,8 +219,8 @@ pub const UNNAMED: &str = "a take that goes onward names the rooms it may reach,
 /// asked for, as one a link's end hands on does, and not a client
 /// asking for itself or of another machine.
 ///
-/// A harness is proved by nothing a node can tell, so no room passes
-/// one on, and a take of the one machine isn't what was asked. The
+/// A harness is proved by nothing a node can tell, nor is pi, so no room
+/// passes either on, and a take of the one machine isn't what was asked. The
 /// bare word a client says is refused, since it names no rooms, so
 /// it never crosses a link from this node; one a link carries is an
 /// older node's, which can say no other, and is taken to go nowhere
@@ -232,11 +232,15 @@ pub fn refused(take: &Take, linked: bool) -> Option<String> {
     match &take.onward {
         Onward::No => None,
         Onward::Bare if !linked => Some(UNNAMED.to_owned()),
-        _ if take.kind == Kind::Harness => Some(
-            "a harness goes onward to no machine: a room passes on only a build of mycelium, \
-             which its own health proves, so ask each machine to take this one"
-                .to_owned(),
-        ),
+        _ if take.kind != Kind::Mycelium => Some(format!(
+            "{} goes onward to no machine: a room passes on only a build of mycelium, \
+             which its own health proves, so ask each machine to take this one",
+            if take.kind == Kind::Pi {
+                "pi"
+            } else {
+                "a harness"
+            }
+        )),
         Onward::Bare | Onward::All => None,
         Onward::To(rooms) if rooms.len() > ROOMS_MOST => Some(format!(
             "a take names at most {ROOMS_MOST} rooms to go onward to, and this names {}",

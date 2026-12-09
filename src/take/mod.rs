@@ -1,5 +1,5 @@
-//! A machine taking a signed build of mycelium or of the harness, when
-//! asked, without being remade from an image.
+//! A machine taking a signed build of mycelium, of the harness or of pi,
+//! when asked, without being remade from an image.
 //!
 //! A take names a kind and a store path, nothing else: no key, no cache
 //! and no command. The node fetches the path from the cache its nix
@@ -18,7 +18,8 @@
 //! nix with those keys alone trusted, and a node given none takes no
 //! mycelium. A harness is held to the keys nix trusts, and its unit
 //! takes it only by the hash nix's record of the path holds, which
-//! the signature checked here is over ([`harness::hash_said`]).
+//! the signature checked here is over ([`harness::hash_said`]). So is
+//! pi, by the same unit under a profile of its own ([`harness::PI`]).
 //!
 //! Nix asks no signature of a content-addressed path, which its own
 //! content names, so anyone who can add to the store can make one. The
@@ -28,9 +29,9 @@
 //! than the signer's.
 //!
 //! By kind, the node then asks the harness's own unit to move the
-//! harness's profile ([`harness`]), or points its own link at the build
-//! and restarts on it ([`pointed`]), where the build proves itself or is
-//! pointed back ([`started`]).
+//! harness's profile or pi's ([`harness`]), or points its own link at
+//! the build and restarts on it ([`pointed`]), where the build proves
+//! itself or is pointed back ([`started`]).
 //!
 //! Only a build that would do that is taken as mycelium: its own
 //! `bin/mycelium ssh --acts` must name the take's frame, which a build
@@ -44,7 +45,8 @@
 //! as it says it ([`floored`]), and a build older than the one the node
 //! runs, or saying none, is refused, before its own program is run to
 //! ask what it knows. A harness is held to the same floor against the
-//! harness its profile names, before its unit is asked anything.
+//! harness its profile names, and pi against the pi its own profile
+//! names, before their unit is asked anything.
 //!
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
@@ -146,6 +148,10 @@ pub enum Kind {
     /// The harness its sessions start with: a session started after
     /// takes it, and those running keep theirs.
     Harness,
+    /// The pi its sessions start, taken as the harness is. An end of a
+    /// link older than this would end the link at one, so it is asked
+    /// only of an end that says it takes one.
+    Pi,
 }
 
 impl Kind {
@@ -155,6 +161,18 @@ impl Kind {
         match self {
             Self::Mycelium => "mycelium",
             Self::Harness => "harness",
+            Self::Pi => "pi",
+        }
+    }
+
+    /// The profile the harness's unit moves for a build of this kind,
+    /// none for mycelium, which the node points its own link at.
+    #[must_use]
+    pub fn profiled(self) -> Option<&'static harness::Profiled> {
+        match self {
+            Self::Mycelium => None,
+            Self::Harness => Some(&harness::HARNESS),
+            Self::Pi => Some(&harness::PI),
         }
     }
 }
@@ -172,8 +190,9 @@ impl FromStr for Kind {
         match said {
             "mycelium" => Ok(Self::Mycelium),
             "harness" => Ok(Self::Harness),
+            "pi" => Ok(Self::Pi),
             other => Err(format!(
-                "a build's kind is mycelium or harness, not {other}"
+                "a build's kind is mycelium, harness or pi, not {other}"
             )),
         }
     }
@@ -483,21 +502,21 @@ async fn taking(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value,
         }
         return Err(proving.holds_off(&take.path));
     }
-    match take.kind {
-        Kind::Mycelium => mycelium(given, take, by).await,
-        Kind::Harness => {
+    match take.kind.profiled() {
+        None => mycelium(given, take, by).await,
+        Some(profiled) => {
             if let Some(stays) = passed::held_here(&given.links, take, passed) {
                 return Err(stays);
             }
-            let profile = given.harness.profiles.join(harness::NAME);
-            let linked = floored::named_by(&profile, &take.path)?;
+            let profile = given.harness.profiles.join(profiled.name);
+            let linked = floored::named_by(&profile, &take.path, profiled.thing)?;
             // What its unit takes it by, so root takes the build signed.
             let described = fetched(given, &take.path, None, None).await?;
             // Read only now: until nix found it signed, what the path
             // holds is anyone's, the file its revision is said in too.
-            floored::HARNESS.passes(&take.path, linked.as_deref(), floored::now())?;
+            floored::of(take.kind).passes(&take.path, linked.as_deref(), floored::now())?;
             let hash = harness::hash_said(&take.path, &described)?;
-            harness::ask(&given.harness, &take.path, &hash).await?;
+            harness::ask(&given.harness.of(profiled), &take.path, &hash).await?;
             let taken = Taken::now(take, TOOK, None);
             keep(&given.kept, &taken);
             Ok(taken.value())

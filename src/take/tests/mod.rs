@@ -16,6 +16,7 @@ mod needing;
 mod on_trial;
 mod owning;
 mod passing;
+mod pi;
 mod proving;
 mod rooting;
 mod signing;
@@ -215,6 +216,7 @@ fn stood() -> Stood {
         own: None,
         counted: false,
         harness: harness::Places {
+            profile: &harness::HARNESS,
             asks: at("asks"),
             profiles: at("profiles"),
             // Made by a test whose unit says how an ask ended.
@@ -246,12 +248,12 @@ fn mycelium_at(path: &Path) -> Take {
 }
 
 #[test]
-fn a_kind_is_mycelium_or_harness_and_nothing_else() {
+fn a_kind_is_mycelium_harness_or_pi_and_nothing_else() {
     assert_eq!("mycelium".parse(), Ok(Kind::Mycelium));
     assert_eq!("harness".parse(), Ok(Kind::Harness));
     assert_eq!(
         "kernel".parse::<Kind>(),
-        Err("a build's kind is mycelium or harness, not kernel".to_owned())
+        Err("a build's kind is mycelium, harness or pi, not kernel".to_owned())
     );
     assert_eq!(
         serde_json::to_value(Kind::Harness).expect("a kind writes"),

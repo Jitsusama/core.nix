@@ -27837,6 +27837,7 @@ mod tests {
             own: None,
             counted: false,
             harness: crate::take::harness::Places {
+                profile: &crate::take::harness::HARNESS,
                 asks: beside("asks"),
                 profiles: beside("profiles"),
                 // Never made, so its unit is one that says nothing.

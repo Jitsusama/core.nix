@@ -4379,8 +4379,10 @@ impl CarryingBack {
 }
 
 /// What an end that said `said` in its hello is too old to do of what is
-/// `asked`, if it is: it carries only what it said it carries, a
-/// reopening only where its node judges one too, and a run saying who
+/// `asked`, if it is: it carries only what it said it carries, a take
+/// of pi only where it says it takes one, since an older end would end
+/// its link at one, a reopening only where its node judges one too, and
+/// a run saying who
 /// asked it (`asked_by`) only where its node runs that through a shell
 /// reading no profile, since an older one drops who asked and runs it as
 /// any agent's, through the login shell.
@@ -4392,6 +4394,9 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
         Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
+        Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
+            (said.takes && said.takes_pi, "be asked to take pi")
+        }
         Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
@@ -28804,6 +28809,7 @@ mod tests {
             hands: true,
             patches: false,
             takes: true,
+            takes_pi: true,
             stood: true,
             stays: true,
             hyphae: true,
@@ -65765,6 +65771,63 @@ mod tests {
             crossed["Take"]["to"],
             json!(["tern"]),
             "as its node was asked it: {crossed}"
+        );
+    }
+
+    #[test]
+    fn pin_that_an_end_ends_its_link_at_a_take_of_a_kind_it_knows_not() {
+        let line = json!({"Take": {
+            "ask": 1, "kind": "lamp", "path": "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-lamp",
+        }})
+        .to_string();
+        assert_eq!(
+            unread(&line),
+            None,
+            "a take is a frame of a kind it knows, so one it can't read isn't skipped: \
+             it ends the link"
+        );
+        let asked = json!({"Take": {
+            "machine": "tern", "kind": "lamp",
+            "path": "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-lamp",
+        }});
+        assert!(
+            serde_json::from_value::<crate::wire::Request>(asked)
+                .is_err_and(|why| why.to_string().contains("unknown variant `lamp`")),
+            "and asked at its socket, a node refuses a take of a kind it knows not as no request"
+        );
+    }
+
+    /// A hello from tern, saying it takes builds and, as `pi` says, pi too.
+    fn hello_taking_pi(pi: bool) -> Hello {
+        serde_json::from_value(json!({
+            "machine": "tern", "realm": "work", "version": VERSION,
+            "takes": true, "takes_pi": pi,
+        }))
+        .expect("a hello is read from its words")
+    }
+
+    /// A take of `kind`, as a node reads one from its words.
+    fn take_of(kind: &str) -> crate::take::Take {
+        serde_json::from_value(json!({
+            "kind": kind, "path": "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-pi",
+        }))
+        .expect("a take is read from its words")
+    }
+
+    #[test]
+    fn a_take_of_pi_is_asked_only_of_an_end_that_says_it_takes_one() {
+        for asked in [Asked::Take(take_of("pi")), Asked::Passed(take_of("pi"))] {
+            assert_eq!(cannot_carry(&asked, &hello_taking_pi(true)), None);
+            assert_eq!(
+                cannot_carry(&asked, &hello_taking_pi(false)),
+                Some("be asked to take pi"),
+                "an end that doesn't say it takes pi is asked none, so its link isn't ended"
+            );
+        }
+        assert_eq!(
+            cannot_carry(&Asked::Take(take_of("harness")), &hello_taking_pi(false)),
+            None,
+            "it is still asked a take of the harness"
         );
     }
 }
