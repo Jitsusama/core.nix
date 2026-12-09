@@ -2,6 +2,10 @@
 //! it: joined again each time SSH drops, ending as the join there ends or
 //! once the node says the session has, and staying, where somebody is at
 //! its terminal, on a session still running whose join ended otherwise.
+//!
+//! Long because each case runs the command whole, on a terminal of its
+//! own with stand-ins for SSH and for the node, and what one window does
+//! at each key and each kind of terminal reads best in one place.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -391,7 +395,7 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
     assert!(
         window.says(
             "\"Harbour work\" is still listed on skiff, and its join ended with 7.\r\n\
-             \rReturn joins it again.\r\n\rCtrl+C closes this window.\r\n"
+             \r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window.\r\n"
         ),
         "the window says which session it was and how its join ended, then what Return \
          and Ctrl+C do, a line each, and stays: {:?}",
@@ -457,7 +461,7 @@ fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
 
     assert!(
         window.says(
-            "its join ended with 7.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window."
+            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window."
         ),
         "the window stays, saying how its join ended: {:?}",
         window.said
@@ -516,7 +520,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     assert!(
         window.says(
             "This machine's node no longer says whether \"Harbour work\" runs on skiff; it may \
-             have ended.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window.\r\n"
+             have ended.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window.\r\n"
         ),
         "it is there still, no key read, and takes back what it said: {:?}",
         window.said
@@ -686,7 +690,7 @@ fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() 
 
     assert!(
         window.says(
-            "its join ended with 7.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window."
+            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window."
         ),
         "the window stays, saying how its join ended: {:?}",
         window.said
@@ -777,8 +781,8 @@ fn a_window_that_stays_on_a_terminal_left_raw_starts_each_line_at_its_left_edge(
     let before = before.expect("the window stays");
     assert!(
         before.ends_with(
-            "\r\"Harbour work\" is still listed on skiff, and its join ended with 7.\n\
-             \rReturn joins it again.\n\r"
+            "\r\u{1b}[K\"Harbour work\" is still listed on skiff, and its join ended with 7.\n\
+             \r\u{1b}[KReturn joins it again.\n\r\u{1b}[K"
         ),
         "each line starts with a return to the left edge: {before:?}"
     );
