@@ -2353,18 +2353,23 @@ async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
     }
 }
 
-/// Has HARBOR's session's last presence say that its harness believes
-/// a failed carry's word at each of `steps`, as a harness says in
-/// every presence it publishes once it says any.
+/// Has skiff's record of HARBOR's carry keep that its session's
+/// harness believes a failed carry's word at each of `steps`, as the
+/// node keeps on a carry's line what the session's presence said of
+/// that while it ran.
 fn harness_believes(skiff: &Shared<Memory>, steps: &[&str]) {
-    let ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none",
-                       "carryFailedSteps": steps});
-    skiff.store.start_here("s-harbour", ended, false);
-    skiff.read_sessions();
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    let mut lines: Vec<Value> = (kept.lines())
+        .map(|line| serde_json::from_str(line).expect("a line of its record"))
+        .collect();
+    lines[0]["carryFailedSteps"] = json!(steps);
+    let written: Vec<String> = lines.iter().map(Value::to_string).collect();
+    fs::write(&skiff.carries, written.join("\n") + "\n").expect("its record is written");
 }
 
-/// Has HARBOR's session's last presence say its harness believes the
-/// step of a start that never left the machine, among the others.
+/// Has skiff's record of HARBOR's carry keep that its session's
+/// harness believes the step of a start that never left the machine,
+/// among the others.
 fn harness_knows_unsent(skiff: &Shared<Memory>) {
     harness_believes(skiff, &["push", "share", "start-unsent"]);
 }
@@ -2452,7 +2457,7 @@ async fn a_carry_whose_every_start_this_node_answered_nowhere_brings_its_session
 // carried away, and the node sees only that its start was held: it
 // would say the session runs again and tell nobody else, with the
 // session closed (a lead's term of 9 December 2026). So it starts
-// one only where the session's last presence says its harness
+// one only where its carry's line keeps that the session's harness
 // believes the step, and tells everyone otherwise why none started.
 // Here its harness names the push and the share alone, as one that
 // says what it believes and doesn't know this step.
@@ -2463,11 +2468,14 @@ async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_
     orchestrated(&mut skiff, dir.path());
     started_by(&skiff, "KESTRL");
     harness_believes(&skiff, &["push", "share"]);
-    // Another session's harness knows it, which says nothing of this one's.
-    let other = json!({"session": "s-quay", "addresses": ["QUAY01"], "fence": "none",
+    // Another session's harness knows it, as its own carry's line
+    // keeps, which says nothing of this one's.
+    let other = json!({"at": jiff::Timestamp::now().to_string(), "by": "QUAY01",
+                       "session": "s-quay", "address": "QUAY01",
+                       "quest": "QEST-20261120-KESTRL", "from": "skiff", "to": "osprey",
+                       "why": "skiff is short of memory", "fence": "none",
                        "carryFailedSteps": ["push", "share", "start-unsent"]});
-    skiff.store.start_here("s-quay", other, false);
-    skiff.read_sessions();
+    ordered::keep(&skiff.carries, &other).expect("its carry is kept");
     let why = arrival_answered(&skiff)
         .await
         .expect_err("skiff knows no tern to start it on");
@@ -2490,10 +2498,17 @@ async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_
     }
     let word = word_left(&skiff, "s-harbour").expect("the word stays for a harness that knows it");
     assert_eq!(word["step"], json!("start-unsent"), "{word}");
+    let records = skiff.carry_records();
+    let failed: Vec<&Value> = (records.values())
+        .filter(|record| record["state"] == json!("failed"))
+        .collect();
+    let [record] = failed[..] else {
+        panic!("its carry alone stands failed: {records:?}");
+    };
     assert_eq!(
-        stands_as(&skiff),
-        (json!("failed"), json!("start-unsent")),
-        "and its carry stands failed at the step nothing left by"
+        record["failed"],
+        json!("start-unsent"),
+        "at the step nothing left by"
     );
 }
 
@@ -2605,4 +2620,40 @@ async fn a_carry_whose_start_went_where_it_was_going_and_was_refused_there_bring
         (json!("failed"), json!("start")),
         "its carry stands failed at its start step"
     );
+}
+
+// The harness says in each presence which steps of a failed carry's
+// word it believes. A hosted conversation's presence is forgotten as
+// it closes, which a carry has it do before its start is asked, so
+// read then it said nothing and its session stayed shut (a harness
+// reader's finding of 9 December 2026). The node keeps what the
+// presence says on the carry's line as it judges the carry, while
+// the session runs, and no word its caller hands stands for it.
+#[tokio::test]
+async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
+    use super::super::worker::tests::presence;
+    use super::carries_itself::{listed, skiff_room};
+    let believed = json!(["push", "share", "start-unsent"]);
+    for says in [Some(&believed), None] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_room(dir.path(), &store);
+        let mut running = presence("01b2", "7WRKR1");
+        if let Some(steps) = says {
+            running["carryFailedSteps"] = steps.clone();
+        }
+        store.start_here("01b2", running, true);
+        room.read_sessions();
+        let target = listed(&room, "01b2");
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
+        let extra = json!({"itself": true, "carryFailedSteps": ["start-unsent", "any"]});
+        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+        let (_, _, kept) = judged.await.expect("the carry is judged");
+        assert_eq!(
+            kept.get("carryFailedSteps").filter(|kept| !kept.is_null()),
+            says,
+            "as its presence says them, and nothing its caller hands: {kept}"
+        );
+    }
 }
