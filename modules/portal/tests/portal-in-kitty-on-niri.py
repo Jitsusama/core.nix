@@ -48,7 +48,9 @@ by its deadline:
   where they are; a search for the word in the second box opens them, z and
   a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
-  Return, the window is titled by that cell and the keys are its own;
+  Return, that cell's name stands over its screen with its letters set
+  apart, the window is titled by the cell and the keys are its own, and
+  then the name is gone with no key pressed;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
@@ -93,6 +95,9 @@ PATIENCE = 10
 SCALE = "1.5"
 # The title the stand-in node gives its one cell that needs Joel.
 NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
+# That cell's name as the portal says it over the cell a window opens on,
+# which is gone a second and a half on and so is waited out, not waited for.
+OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
 # A line the stand-in cell prints, with the end of line a yank of whole
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
@@ -108,6 +113,9 @@ DOES = ("Reading what the build said", "Cutting the next build")
 # the title the stand-in node gives that cell.
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
+# That cell's name as the portal says it over a cell it has just come to
+# show, which stands there a second and a half.
+LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
 # What the portal's line says while three rows of the finder's list are
 # selected and once they're copied, and those rows as they read: the first
 # three cells the stand-in node lists, each with its address.
@@ -363,12 +371,21 @@ def shot(pictures: Path, name: str) -> None:
     (pictures / f"{name}.png").write_bytes(last)
 
 
+def glimpsed(pictures: Path, name: str) -> None:
+    """Write the screen to a picture as it is now, for what stands on it only a moment."""
+    seen = asked("grim", "-")
+    if seen.returncode != 0:
+        sys.exit(f"grim couldn't picture the screen as {name}: {seen.stderr.decode()}")
+    (pictures / f"{name}.png").write_bytes(seen.stdout)
+
+
 def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Type into the portal's window, holding it to each step and picturing each."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     niri("action", "maximize-column")
+    held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     shot(pictures, "1-opened")
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
@@ -396,8 +413,11 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
     press(CHOSEN)
     press("-k", "Return")
+    held(lambda: shows(LARGE), "the cell chosen wasn't named large over its screen")
+    glimpsed(pictures, "28c-a-cell-chosen-is-named")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
     desk.closed()
 
@@ -730,6 +750,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
+    desk.held(lambda: not desk.shows(LARGE), "the name of the cell he left was still over it")
     shot(pictures, "30-bare-again")
     desk.closed()
 

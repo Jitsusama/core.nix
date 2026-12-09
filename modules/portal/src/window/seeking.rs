@@ -29,18 +29,22 @@ impl<Out: Write> Window<Out> {
         self.modes.note = Some(vec![says]);
     }
 
-    /// The colours a match is lit in, as his editor lights one: every
-    /// match raised, and the one the cursor stands on in the accent.
-    /// Where the theme names no ground for one, as a terminal with no
-    /// theme to read has none, the square's own colours are swapped.
-    pub(super) fn lit(&self) -> Lit {
-        let over = |ink: &str, ground: &str| match self.theme.ink(ground) {
+    /// One of the theme's inks over one of its grounds. Where the
+    /// theme names no ground for it, as a terminal with no theme to
+    /// read has none, the square's own colours are swapped.
+    pub(super) fn over(&self, ink: &str, ground: &str) -> Style {
+        match self.theme.ink(ground) {
             Color::Reset => Style::default().looking(Looks::INVERSE),
             ground => Style::inked(self.theme.ink(ink)).on(ground),
-        };
+        }
+    }
+
+    /// The colours a match is lit in, as his editor lights one: every
+    /// match raised, and the one the cursor stands on in the accent.
+    pub(super) fn lit(&self) -> Lit {
         Lit {
-            found: over("strong", "raised"),
-            current: over("on_accent", "accent"),
+            found: self.over("strong", "raised"),
+            current: self.over("on_accent", "accent"),
             selected: self.theme.ink("selection"),
             folded: Style::inked(self.theme.ink("muted")),
         }
