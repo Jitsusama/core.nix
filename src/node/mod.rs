@@ -66587,6 +66587,175 @@ exec sleep 30 >/dev/null 2>&1
         .expect("its log");
     }
 
+    /// When the holds [`last_holds`] tells of began, unless one says
+    /// otherwise: seven seconds before the id it makes says its session
+    /// did, as a holder starts before pi makes its id.
+    const FIRST_HELD: &str = "2024-12-07T15:17:40Z";
+
+    /// The sessions a node is asked to bring back, each by the stem of
+    /// its id, what how its last hold ended says past or in place of
+    /// the usual (none where nothing is kept), whether its holder is
+    /// to be told none ever joined, and why. The usual is a hold that
+    /// began at [`FIRST_HELD`], ended two years on and last ran this
+    /// very session.
+    fn last_holds() -> Vec<(&'static str, Option<Value>, bool, &'static str)> {
+        // An id as pi makes one, which says it began at `began`, and
+        // one that tells no time.
+        let (made, bare) = ("0193a1b2-c3d4-7e5f-8a6b-0123456789", "s-bare-");
+        let (began, late) = ("2024-12-07T15:17:47.604Z", "2024-12-07T15:17:47.605Z");
+        let (old, other) = ("2020-01-01T00:00:00Z", ["pi", "--session", "some-other"]);
+        let none_since = |time: &str| json!({"counted": {"joined": 0, "unjoined_since": time}});
+        let held_from =
+            |time: &str| json!({"counted": {"joined": 0, "unjoined_since": time}, "since": time});
+        let mut first = none_since(FIRST_HELD);
+        first["command"] = json!(["pi"]);
+        let mut over = held_from(old);
+        over["at"] = json!("2024-12-01T00:00:00Z");
+        let mut another = none_since(FIRST_HELD);
+        another["command"] = json!(other);
+        let told_so = || json!({"counted": {"joined": 0}});
+        vec![
+            (made, Some(told_so()), true, "told so itself"),
+            (
+                made,
+                Some(first),
+                true,
+                "none since its first hold began, before it did",
+            ),
+            (bare, Some(told_so()), true, "told so itself"),
+            (
+                made,
+                Some(held_from(began)),
+                true,
+                "its hold began the millisecond it did",
+            ),
+            (
+                made,
+                Some(none_since("2026-12-09T08:00:00Z")),
+                false,
+                "one left it",
+            ),
+            (
+                made,
+                Some(none_since("2024-12-07T15:17:45Z")),
+                false,
+                "one left before its id",
+            ),
+            (
+                made,
+                Some(held_from(late)),
+                false,
+                "its hold began after it, so isn't its first",
+            ),
+            (
+                made,
+                Some(over),
+                false,
+                "its id says it began after its hold was over",
+            ),
+            (
+                made,
+                Some(json!({"counted": {"joined": 0}, "id": "another"})),
+                false,
+                "another's",
+            ),
+            (
+                made,
+                Some(json!({"counted": {"joined": 0}, "command": other})),
+                false,
+                "ran another",
+            ),
+            (
+                made,
+                Some(another),
+                false,
+                "its first hold last ran another session",
+            ),
+            (
+                made,
+                Some(json!({"counted": {"joined": 1}})),
+                false,
+                "one was joined",
+            ),
+            (
+                bare,
+                Some(none_since(FIRST_HELD)),
+                false,
+                "its id tells no time it began",
+            ),
+            (
+                made,
+                Some(none_since("a while")),
+                false,
+                "its time is no time",
+            ),
+            (
+                made,
+                Some(json!({"counted": "none"})),
+                false,
+                "its count is no count",
+            ),
+            (made, Some(json!({})), false, "its hold counted nothing"),
+            (made, None, false, "how its hold ended isn't kept"),
+        ]
+    }
+
+    // Joel, 9 December 2026: two of his sessions closed their windows
+    // and nothing said which. The map lists a session whose record says
+    // none joined since a time later than it began, and every session a
+    // node took up again said so, its new holder's start being that
+    // time, whether or not it ever had a window (KP0L6A e9eb3f5e: that
+    // list must not grow past his own windows). Its holder is told
+    // where the hold it ended in counted none ever joined, and only
+    // there: what the node can't prove is listed, never hidden.
+    #[tokio::test]
+    async fn a_session_taken_up_again_has_its_holder_told_where_none_ever_joined() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let held = dir.path().join("held");
+        fs::create_dir_all(&held).expect("its folder of holds");
+        let (since, at) = (FIRST_HELD, "2026-12-09T08:00:01Z");
+        let mut let_go = LetGo::default();
+        for (case, (id, said, told, why)) in last_holds().into_iter().enumerate() {
+            let (session, last) = (format!("{id}{case:02}"), format!("e0d{case:02}"));
+            if let Some(Value::Object(said)) = said {
+                let mut ended = json!({"id": last, "command": ["pi", "--session", session],
+                                       "since": since, "at": at, "code": 0});
+                for (word, value) in said {
+                    ended[word] = value;
+                }
+                fs::write(hold::outcome::path(&held, &last), ended.to_string())
+                    .expect("how its last hold ended");
+            }
+            let presence = json!({"session": session, "addresses": [format!("GONE{case}")],
+                                  "groups": [], "busy": false, "state": "listening",
+                                  "at": jiff::Timestamp::now().to_string(),
+                                  "cwd": dir.path(), "wake": hold::wake(&held, &last)});
+            skiff.store.start_here(&session, presence, false);
+            skiff.read_sessions();
+            let asked = Start {
+                folder: Some(dir.path().to_owned()),
+                command: ["pi", "--session", &session].map(str::to_owned).to_vec(),
+                ..start_of_skiff()
+            };
+            let starting = skiff.start(asked);
+            tokio::pin!(starting);
+            let given = holder_given(dir.path(), &mut starting).await;
+            let (holder, program) = holds_for_real(&held, given_after(&given, "--id"));
+            let_go.0.extend([holder, program]);
+            tokio::time::timeout(PATIENCE, starting)
+                .await
+                .expect("it answers")
+                .expect("the person's start starts here");
+            assert_eq!(
+                given.iter().any(|word| word == "--never-joined"),
+                told,
+                "{why}, case {case}: {given:?}"
+            );
+            fs::remove_file(dir.path().join("given")).expect("what the holder was given");
+        }
+    }
+
     // A fork answers once its new session is present, naming it, the
     // session it came from and its start, its copy removed and each of
     // its steps timed.
@@ -66602,6 +66771,10 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             Path::new(given_after(&given, "--fork")).is_file(),
             "its copy is there as pi starts"
+        );
+        assert!(
+            given.iter().any(|word| word == "--never-joined"),
+            "a session made as it starts never had a terminal, and its holder is told: {given:?}"
         );
         let held = given_after(&given, "--id").to_owned();
         let mut let_go = LetGo::default();
