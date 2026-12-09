@@ -248,6 +248,111 @@ async fn a_session_held_as_no_id_is_said_in_the_log_once_however_often_it_is_jud
     );
 }
 
+/// A session on heron whose presence, as heron's link carried it,
+/// says the pi host `host` there holds it as `conversation`.
+fn hosted_on_heron(host: &str, conversation: &str) -> Session {
+    let mut session = on_quest("s-far", "LANE01", "heron", "idle", "QEST-20261208-LANE01");
+    session.host = Some(host.to_owned());
+    session.conversation = Some(conversation.to_owned());
+    session
+}
+
+// The reviewer of risk's row on the change that held a hold to an
+// id's shape (8 December): the host and the conversation another
+// machine says a session of its own is in were two more words of the
+// command that joins it from here, ahead of its `--`, whatever they
+// were. So a session elsewhere is given words only where its host is
+// one of this realm's and its conversation is one plain word that
+// begins as no option does; and the log says once which session
+// names what, as it does of a hold, in lines counted apart from the
+// holds', the word cut where it is long. One on this machine is
+// given its words as it was (our round 000016, F10, F11, F12, F14).
+#[tokio::test]
+async fn a_session_elsewhere_in_what_is_no_host_or_conversation_is_given_no_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_linked_to_heron(dir.path()).await;
+    let joined = skiff.attach(&hosted_on_heron("work-attended", "c0ffee-01_a.b"));
+    let built = "mycelium --realm work attach --host work-attended --session c0ffee-01_a.b";
+    let built: Vec<String> = built.split(' ').map(str::to_owned).collect();
+    assert_eq!(
+        joined,
+        Some(built),
+        "one in a host of the realm's is joined"
+    );
+    let (longest, past) = ("c".repeat(128), "c".repeat(129));
+    let joined = skiff.attach(&hosted_on_heron("work-attended", &longest));
+    assert!(joined.is_some(), "as is a conversation of 128 letters");
+    // One line of a hold is said of heron first: were these counted
+    // with the holds' lines, the eighth below would go unsaid.
+    assert_eq!(skiff.attach(&held_on_heron("-h")), None);
+    let odd = [
+        ("--through-here", "c0ffee"),
+        ("play-attended", "c0ffee"),
+        ("work-attended", "--help"),
+        ("work-attended", "c0ffee -- sh"),
+        ("work-attended", "../c0ffee"),
+        ("work-attended", ""),
+        ("work-attended", past.as_str()),
+        ("work-attended", "_c0ffee"),
+        ("work-attended", "caf\u{e9}"),
+    ];
+    for (host, conversation) in odd {
+        for _ in 0..2 {
+            let joined = skiff.attach(&hosted_on_heron(host, conversation));
+            assert_eq!(joined, None, "no words join {conversation:?} in {host:?}");
+        }
+    }
+    let mut long = hosted_on_heron(&format!("work-{}", "x".repeat(700)), "c0ffee");
+    long.machine = "tern".to_owned();
+    assert_eq!(
+        skiff.attach(&long),
+        None,
+        "nor one in a host named at length"
+    );
+    let mut here = hosted_on_heron("play-attended", "--help");
+    here.machine = "skiff".to_owned();
+    let built = "mycelium --realm work attach --host play-attended --session --help";
+    let built: Vec<String> = built.split(' ').map(str::to_owned).collect();
+    assert_eq!(
+        skiff.attach(&here),
+        Some(built),
+        "one on this machine is given its words as it was"
+    );
+    let said = crate::lines::said().into_iter();
+    let said: Vec<String> = said.filter(|line| line.contains("pi host")).collect();
+    assert_eq!(
+        said.len(),
+        odd.len() + 1,
+        "each is said, and once: {said:?}"
+    );
+    assert_eq!(
+        said[8],
+        "more lines than the 8 said of one machine in one hour of such lines name a session \
+         on heron in what is no pi host or conversation of one, so no more of its are said \
+         until that hour, begun at the first such line of any machine, ends",
+        "heron's ninth is said as that no more of its are"
+    );
+    assert!(
+        said[9].ends_with(
+            "x (cut short)\" is no host of realm work, which are work-attended and \
+             work-background, so this node says no words that join it"
+        ),
+        "a host named at length is cut, and what is said of it is whole: {}",
+        said[9]
+    );
+    assert_eq!(
+        said[0],
+        "LANE01 (session s-far) on heron is said to be in a pi host that isn't joined, \
+         \"--through-here\" is no host of realm work, which are work-attended and \
+         work-background, so this node says no words that join it"
+    );
+    assert_eq!(
+        said[2],
+        "LANE01 (session s-far) on heron is said to be in its pi host work-attended as \
+         \"--help\", which is no conversation's id, so this node says no words that join it"
+    );
+}
+
 /// A session on `machine`, the `one`th, held as what is no id.
 fn odd_on(machine: &str, one: usize) -> Session {
     let mut far = held_on_heron("-h");
