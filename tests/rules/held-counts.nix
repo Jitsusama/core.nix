@@ -132,7 +132,10 @@
 # then by 41 that day for emptying going on into a writable subvolume and
 # ending at a read-only snapshot: that an account with no privilege may
 # remove a subvolume it has emptied, which only a booted kernel's Btrfs
-# answers, and the guard's own cases skip where their folder isn't on it.
+# answers, and the guard's own cases skip where their folder isn't on it,
+# then by 6 that day for the machine's guard hearing a trash handed over
+# only from the account's guard's own unit and saying what it emptied:
+# only a booted machine's managers put each guard in its unit.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -149,7 +152,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46728;
+    vm-test-lines = 46734;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

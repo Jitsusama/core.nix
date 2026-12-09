@@ -932,15 +932,47 @@ fn left_with_a_trash(dir: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
     (folder, trash)
 }
 
+/// What /proc says of the control groups of a guard run by the manager
+/// of the account `uid`, as home.nix starts one.
+#[cfg(target_os = "linux")]
+fn guards_groups(uid: u32) -> String {
+    format!(
+        "0::/user.slice/user-{uid}.slice/user@{uid}.service/background.slice/disk-guard.service\n"
+    )
+}
+
 /// A test's account owns all it makes, so what only root may remove is
 /// stood for by what it can: the VM's test hands over root's own.
 #[test]
 #[cfg(target_os = "linux")]
 fn the_system_daemon_empties_the_trashes_left_in_a_folder_handed_to_it() {
+    use std::os::unix::fs::MetadataExt;
     let dir = tempfile::tempdir().unwrap();
     let (folder, trash) = left_with_a_trash(dir.path());
     let socket = dir.path().join("socket");
+    let me = dir.path().join(format!("proc/{}", std::process::id()));
+    fs::create_dir_all(&me).unwrap();
     answering(&socket, &dir.path().join("proc"), Duration::ZERO, None).unwrap();
+    // Any process of the account reaches the socket, one run fenced among
+    // them: only its guard, which alone moved the trash aside, is heard.
+    let uid = fs::metadata(&folder).unwrap().uid();
+    for groups in [
+        None,
+        Some(format!("0::/user.slice/user-{uid}.slice/session-3.scope\n")),
+        Some(guards_groups(uid.wrapping_add(1))),
+    ] {
+        if let Some(groups) = &groups {
+            fs::write(me.join("cgroup"), groups).unwrap();
+        }
+        let unheard = disk_guard::vouch::hand(&socket, &folder);
+        assert_eq!(
+            unheard,
+            Err(disk_guard::socket::NOT_THE_GUARD.to_owned()),
+            "asked from {groups:?}"
+        );
+        assert!(trash.exists(), "emptied for {groups:?}, which is no guard");
+    }
+    fs::write(me.join("cgroup"), guards_groups(uid)).unwrap();
     assert_eq!(disk_guard::vouch::hand(&socket, &folder), Ok(()));
     assert!(!trash.exists(), "the trash handed over is still there");
     assert!(
@@ -949,9 +981,63 @@ fn the_system_daemon_empties_the_trashes_left_in_a_folder_handed_to_it() {
     );
     let refused = disk_guard::vouch::hand(&socket, &folder.join("beside"));
     assert!(
-        refused.is_err(),
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains("os error 20")),
         "a file was taken for a folder: {refused:?}"
     );
+}
+
+/// One trash root can't empty, here one deeper than a removal goes, keeps
+/// none of the others: each is tried, and the failure is still said.
+#[test]
+#[cfg(target_os = "linux")]
+fn a_trash_that_cannot_be_emptied_leaves_the_others_to_go() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = tempfile::tempdir().unwrap();
+    let folder = fs::canonicalize(dir.path()).unwrap().join("scratch");
+    let deep = "d/".repeat(260);
+    // Listed in no promised order, so a deep one is made first and last.
+    fs::create_dir_all(folder.join(".disk-guard-trash-1").join(&deep)).unwrap();
+    for trash in 2..6 {
+        let trash = folder.join(format!(".disk-guard-trash-{trash}"));
+        fs::create_dir_all(trash.join("run")).unwrap();
+        fs::write(trash.join("run/reading"), b"left").unwrap();
+    }
+    fs::create_dir_all(folder.join(".disk-guard-trash-6").join(&deep)).unwrap();
+    let uid = fs::metadata(&folder).unwrap().uid();
+    let emptied = disk_guard::serve::leftovers(&folder, uid);
+    assert!(
+        emptied
+            .as_ref()
+            .is_err_and(|error| error.to_string().contains("too deep")),
+        "{emptied:?}"
+    );
+    let mut left: Vec<_> = fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    left.sort();
+    assert_eq!(left, [".disk-guard-trash-1", ".disk-guard-trash-6"]);
+}
+
+#[test]
+fn only_a_process_in_the_accounts_own_guards_unit_is_its_guard() {
+    use disk_guard::serve::guards;
+    let unit = "user@1000.service/background.slice/disk-guard.service";
+    let held = format!("0::/user.slice/user-1000.slice/{unit}\n");
+    assert!(guards(&held, 1000), "the guard as its manager starts it");
+    assert!(!guards(&held, 1001), "another account's guard");
+    for other in [
+        "0::/user.slice/user-1000.slice/session-3.scope\n",
+        "0::/user.slice/user-1000.slice/user@1000.service/app.slice/disk-guard.service/x\n",
+        "0::/user.slice/user-1000.slice/user@1000.service/app.slice/not-disk-guard.service\n",
+        "0::/system.slice/disk-guard.service\n",
+        "1:name=systemd:/user.slice/user-1000.slice/user@1000.service/disk-guard.service\n",
+        "",
+    ] {
+        assert!(!guards(other, 1000), "{other:?} was taken for the guard");
+    }
 }
 
 #[test]
@@ -977,6 +1063,6 @@ fn leftovers_are_emptied_only_in_the_askers_own_folder_reached_by_no_link() {
         trash.join("run/deep/reading").exists(),
         "a refusal emptied the trash"
     );
-    disk_guard::serve::leftovers(&folder, uid).unwrap();
+    assert_eq!(disk_guard::serve::leftovers(&folder, uid).unwrap(), 1);
     assert!(!trash.exists(), "the owner's own ask left the trash");
 }

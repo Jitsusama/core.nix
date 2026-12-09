@@ -442,7 +442,16 @@ or launchd, and [`home.nix`][2] the account's.
   link on it, one folder at a time: what lies in a folder is its owner's
   to move or rename already, so root removes nothing its asker couldn't
   have put out of reach. On 9 December two finished quests' scratch had
-  been kept so for 304 passes. With no system daemon answering, or on a
+  been kept so for 304 passes. It hears a hand-over only from a process
+  in the account's guard's own unit, by the control group /proc gives
+  for the peer the kernel named (`guards` in `src/serve.rs`): the socket
+  is open to every process of the account, one run fenced among them,
+  which root's reach would let past its fence. It tries each trash, says
+  the first failure, and says in the machine's journal who handed what
+  over, how many trashes went and in how long, or why none did; the
+  account's guard says why a hand-over was refused. A trash an earlier
+  pass left in a build goes with the next that takes the build, as one
+  left in scratch does. With no system daemon answering, or on a
   Mac, it's kept and says why. Each step is in the journal,
   stamped when it was done rather than when its pass began, since a pass
   can run for hours, and a guard starting after a crash empties what was

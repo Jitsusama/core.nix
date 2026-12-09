@@ -470,8 +470,9 @@ def test_roots_files_in_an_idle_target_go_and_emptying_stops_at_a_mount(
     """Root's files in an idle target go by the machine's guard, and emptying stops at a mount.
 
     A command run as root left a folder of its own in one target, which Joel's guard can move
-    aside but not empty, so it hands that trash to the machine's. Root bound Joel's cache into
-    another, where it is /home again by its device: emptying ends there, the cache whole.
+    aside but not empty, so it hands that trash to the machine's, which hears it since it asks
+    from the guard's own unit, and says in its journal what it emptied. Root bound Joel's cache
+    into another, where it is /home again by its device: emptying ends there, the cache whole.
     """
     joel, machine, src = on_test_bands, on_test_bands.machine, "/home/joel/src"
     for name in ("rooted", "bound"):
@@ -488,7 +489,12 @@ def test_roots_files_in_an_idle_target_go_and_emptying_stops_at_a_mount(
         machine.wait_until_fails(
             f"find {src}/rooted/target -name reading | grep -q .", timeout=FOLLOWING
         )
-        joel.run(f"! ls -a {src}/rooted/target | grep -q disk-guard-trash")
+        # The file goes before the trash that held it does.
+        machine.wait_until_fails(
+            f"ls -a {src}/rooted/target | grep -q disk-guard-trash", timeout=FOLLOWING
+        )
+        said = f"emptied 1 of the trashes account [0-9]+'s guard handed over in {src}/rooted/target"
+        machine.succeed(f'journalctl -u disk-guard --no-pager | grep -qE "{said}"')
         machine.wait_until_succeeds(
             f"jq -es 'any(.[]; {failed})' {STATE}/journal.jsonl", timeout=FOLLOWING
         )
