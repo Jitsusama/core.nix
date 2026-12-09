@@ -1108,6 +1108,30 @@ mod tests {
         );
     }
 
+    // A session's own address is the first name its presence says. One
+    // that arrived by a carry and then said a receptor's name first had
+    // that name told as the cell it brought, so the receptor's ties
+    // read as that cell's (our round on #1925, 000056 F1, F14, F19).
+    #[test]
+    fn an_arrived_session_whose_address_is_no_address_names_no_cell() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        sessions[0].address = "slack@skiff".to_owned();
+
+        let kelp = || HashMap::from([("KELP01".to_owned(), "KELP01".to_owned())]);
+        let mut aliases = kelp();
+        arrivals.alias(&sessions, &mut aliases);
+        assert_eq!(
+            aliases,
+            kelp(),
+            "a receptor's name is told as no cell a session brought"
+        );
+    }
+
     #[test]
     fn an_arrived_session_stands_as_its_cell_and_its_address_names_it() {
         let scratch = tempfile::tempdir().expect("a scratch folder");

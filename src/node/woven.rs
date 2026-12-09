@@ -727,6 +727,32 @@ mod tests {
         }
     }
 
+    // A weaving passes over a feeding's tie, and when a network was
+    // heard was still read from every tie, so a network's stamp moved
+    // the moment one of its cells was fed (our round on #1925, 000056
+    // F3, F21).
+    #[test]
+    fn a_network_is_heard_no_later_for_a_feeding_of_one_of_its_cells() {
+        let now = 10 * HOUR;
+        let fed = |_: &Who, _: i64| {
+            let mut ties = two_threes(now - HOUR);
+            ties.extend([
+                tie("D", "SLACK@SKIFF", 9.0, now, 1),
+                tie("E", "MYCELIUM@SKIFF", 9.0, now, 1),
+                tie("F", "receptor:slack", 9.0, now, 1),
+            ]);
+            ties
+        };
+        let weave = Weaving::default().woven(|| now, Who::new, fed);
+        let records = records(&weave, &HashMap::new(), &HashMap::new());
+        let second = records[&daemon::key(KIND, "e")].value();
+        assert_eq!(
+            second["heard"],
+            json!(now - 2 * HOUR),
+            "heard when its cells last talked with a cell: {second}"
+        );
+    }
+
     #[test]
     fn a_network_of_ties_reads_back_as_its_record_says_it() {
         let now = 10 * HOUR;

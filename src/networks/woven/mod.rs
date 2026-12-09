@@ -444,6 +444,19 @@ mod tests {
         );
     }
 
+    // A room's door hands no tie with an end outside ASCII, which
+    // reads as a name only a receptor speaks as, and the weaving had no
+    // such arm, so the two read "an end that is no cell's" apart (our
+    // round on #1925, 000056 F9, F18, F20).
+    #[test]
+    fn a_tie_to_a_name_outside_ascii_weaves_no_cell_to_another() {
+        let fed = [tie("A", "MAÏL", 9.0), tie("MAÏL", "B", 9.0)];
+        assert!(
+            woven(&fed).is_empty(),
+            "two cells tied to one such name are in no network for it"
+        );
+    }
+
     // A source that feeds two cells is no talk between them.
     #[test]
     fn a_tie_to_a_receptor_weaves_no_cell_to_another() {

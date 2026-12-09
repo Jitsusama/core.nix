@@ -178,6 +178,31 @@ fn a_session_going_by_several_addresses_is_one_cell() {
     assert_eq!(records["tie:HNP07B~KP0L6A"]["today"], json!([1, 2]));
 }
 
+// Our round on #1925 (000056 F1, F14, F19): a session's own address is
+// the first name its presence says, which nothing here held to an
+// address's shape. One that said a receptor's name first had its other
+// names folded to that name, and where it arrived by a carry the name
+// was told as the cell it brought, so the receptor's ties read as a
+// cell's.
+#[test]
+fn a_session_whose_own_address_is_no_address_has_no_name_folded_to_it() {
+    let session: Session = serde_json::from_value(json!({
+        "id": "019a0000-0000-7000-8000-00004c3144b7",
+        "address": "slack@skiff",
+        "machine": "kestrel",
+        "groups": [],
+        "state": "busy",
+        "at": "2026-11-17T11:59:00Z",
+        "presence": {"addresses": ["slack@skiff", "HNP07B"]},
+    }))
+    .expect("a session");
+    let fold = aliases([&session]);
+    assert!(
+        fold.is_empty(),
+        "it names no cell, and no name of it does: {fold:?}"
+    );
+}
+
 #[test]
 fn a_name_holding_the_key_separator_is_no_cell() {
     let messages = [
