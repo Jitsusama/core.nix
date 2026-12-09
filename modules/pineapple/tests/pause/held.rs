@@ -164,10 +164,11 @@ fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
     let mut here = machine();
     let mut carrier = Carrier::default();
     let given = carry(&mut carrier, &state, 0, &mut here);
-    assert_eq!(
-        given.first(),
-        Some(&gave(C1, "mac", Gift::Stop)),
-        "the Mac takes the stop: {given:?}"
+    assert!(
+        given.first() == Some(&gave(C1, "mac", Gift::Stop))
+            && !state.join(format!("carried/{C1}.json")).exists(),
+        "the Mac takes the stop, and no note of it is written, so memory alone holds \
+         it: {given:?}"
     );
     // A file where the stops' folder was: the machine can't say what
     // is kept, which isn't that nothing is.
@@ -181,6 +182,15 @@ fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
         unseen.is_empty() && runs_on_mac(&here) == asked,
         "memory holds that the Mac took it, and nothing says its record is gone, so it \
          is left there: {unseen:?}"
+    );
+    fs::remove_file(state.join("stops")).expect("the file goes");
+    fs::create_dir(state.join("stops")).expect("the folder again, with no record in it");
+    let seen = carry(&mut carrier, &state, 10_000, &mut here);
+    assert_eq!(
+        seen,
+        vec![gave(C1, "mac", Gift::Removal)],
+        "and what is owed is kept through it: once the stops can be seen and hold no \
+         record of it, the Mac's copy is taken away"
     );
     let _ = fs::remove_dir_all(&state);
 }
