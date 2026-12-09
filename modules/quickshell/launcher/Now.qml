@@ -1309,11 +1309,11 @@ Provider {
         }
         // One raised as a want has no file to settle: one asking nothing back is answered as
         // seen, which lowers it, and one with choices waits for one of them. One whose
-        // session's machine is out of reach is answered nothing, since no answer reaches
-        // it: it stays to read, and is seen once opened with its machine back.
+        // session's machine is out of reach is seen all the same: he has read it, so it
+        // leaves his list, and its session is told once its machine is back (answerLook).
         if (one.want !== undefined) {
             const seen = LookWants.openAnswers(one);
-            if (seen !== null && one.unreached !== true)
+            if (seen !== null)
                 answerLook(one, { value: seen, label: one.offers[0].label });
             return true;
         }
@@ -1532,6 +1532,45 @@ Provider {
             console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${outside}`);
             return;
         }
+        // One whose session's machine is out of reach has nowhere to send it: what he
+        // gave is kept, the look leaves his list at once, and it's sent as the machine
+        // comes back (looksSeenAway). A choice pressed then went out as any answer and
+        // was said unsent, and one opened stayed to read with nothing he could do to
+        // take it away (2026-12-09). Only that he saw it is kept so: a choice among
+        // several is neither kept nor sent, and its look stays (LookWants.js's saysSeen).
+        if (one.want !== undefined && one.unreached === true) {
+            if (!LookWants.saysSeen(choice)) {
+                console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: its `
+                    + "session's machine is out of reach, and only that he saw it is kept");
+                return;
+            }
+            looksSeenAway = LookWants.readAway(looksSeenAway, one.id, choice);
+            console.info(`Now: look ${Presented.quoted(one.id)} was read while its session's `
+                + "machine is out of reach: off his list, and said so to it once it's back");
+            return;
+        }
+        lookSent(one, choice);
+    }
+    // What Joel gave each look he read while its session's machine was out of reach, by the
+    // look's id, kept in memory alone: a shell started again lists the look anew. Each is
+    // sent as its session is in reach again with the same want still standing; one whose
+    // want was lowered meanwhile is named by no look again, so it's sent nothing.
+    property var looksSeenAway: ({})
+    onWantLooksHeardChanged: looksSeenBack()
+    function looksSeenBack() {
+        const back = wantLooksHeard.waiting.concat(wantLooksHeard.reading)
+            .filter(one => one.unreached !== true && looksSeenAway[one.id] !== undefined);
+        for (const one of back) {
+            const choice = looksSeenAway[one.id];
+            looksSeenAway = LookWants.readAway(looksSeenAway, one.id, null);
+            console.info(`Now: look ${Presented.quoted(one.id)}, read while its session's `
+                + "machine was out of reach, is said so to it now it's back");
+            lookSent(one, choice);
+        }
+    }
+    // Sends `choice` as the answer to look `one`: answerLook's, once it's his own Return's
+    // and its session can be reached, then or since.
+    function lookSent(one, choice) {
         if (Looks.awaiting(one, lookAnswers)) {
             console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
                 + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
@@ -2301,7 +2340,9 @@ Provider {
     // what those sessions ask. Those that only show him something are listed though their
     // session's machine is out of reach (Sessions.qml's shownBeyondReach), each said so, so
     // a link that drops takes no look to read from his list.
-    readonly property var wantLooks: LookWants.looks(wantingHeard.concat(beyondHeard))
+    // One of those he read while its machine was away is listed no longer (looksSeenAway).
+    readonly property var wantLooksHeard: LookWants.looks(wantingHeard.concat(beyondHeard))
+    readonly property var wantLooks: LookWants.unseen(wantLooksHeard, looksSeenAway)
     readonly property var beyondKept: ({ said: null, held: [] })
     readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach)
     // The sessions wanting Joel, the same list while none of them moved

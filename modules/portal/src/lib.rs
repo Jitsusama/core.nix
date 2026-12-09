@@ -14,6 +14,8 @@
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
+//! - `mouse`: what the window's terminal is asked of the mouse, and how
+//!   what it did is spelt for a cell.
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `handed`: a frame's way to the terminal, on a thread of its own.
 //! - `last`: the cell he was in last, kept for the next bare portal.
@@ -45,6 +47,7 @@ pub mod last;
 pub mod line;
 pub mod lines;
 pub mod modes;
+pub mod mouse;
 pub mod node;
 pub mod outline;
 #[cfg(test)]

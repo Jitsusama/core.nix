@@ -74,7 +74,7 @@ QtObject {
         const indexed = Joined.indexes(choices, plainly, plain);
         if (indexed.keyed["window:kitty"] !== choices[3])
             failures.push("a row wasn't found by its key");
-        const named = (indexed.namedAs["kitty terminal"] ?? []).join(" ");
+        const named = Joined.rowsNamed(indexed.namedAs, "kitty terminal").join(" ");
         if (named !== "program:kitty window:kitty")
             failures.push(`"kitty terminal" named "${named}", not both rows in their order`);
         // The names are read by what's typed, which can name a member every
@@ -83,19 +83,44 @@ QtObject {
         // rows so named and threw on once that word was learnt and latched,
         // and a row so named threw as it was joined.
         const members = ["constructor", "__proto__", "toString", "hasOwnProperty"];
-        const unnamed = members.filter(name => indexed.namedAs[name] !== undefined);
+        const unnamed = members.filter(name => indexed.namedAs[name] !== undefined
+            || Joined.rowsNamed(indexed.namedAs, name).length !== 0);
         if (unnamed.length > 0)
             failures.push(`with no row named them, ${unnamed.join(" ")} named something`);
         let membersNamed = "";
         try {
             const rows = members.map(name => ({ key: `program:${name}`, name: name }));
             const names = Joined.indexes(rows, name => name, new Map()).namedAs;
-            membersNamed = members.map(name => (names[name] ?? []).join("+")).join(" ");
+            membersNamed = members.map(name => Joined.rowsNamed(names, name).join("+")).join(" ");
         } catch (error) {
             membersNamed = `threw ${error}`;
         }
         if (membersNamed !== members.map(name => `program:${name}`).join(" "))
             failures.push(`rows named for members every object has named "${membersNamed}"`);
+        // The rows by key and the parts by what they're part of are read the
+        // same way, a key a daemon's to choose and `keyed` read by a thing's
+        // id too: a member's name is no row and has no parts where none is
+        // keyed it, and rows keyed so, parts of one keyed so, are indexed as
+        // any are, the table's own misses still nothing after.
+        for (const table of ["keyed", "partsOfRows"]) {
+            const held = members.filter(name => indexed[table][name] !== undefined);
+            if (held.length > 0)
+                failures.push(`with no row keyed them, ${table} held ${held.join(" ")}`);
+        }
+        let membersKeyed = "";
+        try {
+            const rows = members.map(name => ({ key: name, name: "Whole" })).concat(
+                members.map(name => ({ key: `part:${name}`, name: "Part", of: name })));
+            const made = Joined.indexes(rows, name => name, new Map());
+            membersKeyed = members.map(name => `${made.keyed[name] === rows[members.indexOf(name)]}`
+                + `:${(made.partsOfRows[name] ?? []).map(row => row.key).join("+")}`).join(" ")
+                + ` ${made.keyed["name"]} ${made.partsOfRows["key"]}`;
+        } catch (error) {
+            membersKeyed = `threw ${error}`;
+        }
+        if (membersKeyed !== members.map(name => `true:part:${name}`).join(" ")
+            + " undefined undefined")
+            failures.push(`rows keyed for members every object has were kept as "${membersKeyed}"`);
         const parts = (indexed.partsOfRows["program:kitty"] ?? []).map(row => row.key).join(" ");
         if (parts !== "action:kitty-new action:kitty-tab")
             failures.push(`kitty's parts were "${parts}"`);

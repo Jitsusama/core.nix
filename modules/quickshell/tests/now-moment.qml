@@ -3008,25 +3008,82 @@ ShellRoot {
                 && String(wordedSide).startsWith("asks you"),
             JSON.stringify([readSide, wordedSide]));
         // A machine out of reach takes no look to read from his list: its session is left off
-        // those wanting him, and its look is listed still, said out of reach; opened, nothing
-        // is answered, the answer having nowhere to go, so it stays to read.
+        // those wanting him, and its look is listed still, said out of reach. Opened, he has
+        // read it, so it leaves his list at once; nothing is sent, the answer having nowhere
+        // to go, and nothing from a walk is kept either.
+        const awayRoom = posted({}).map(one => Object.assign({ reachable: false }, one));
+        const wantsRead = () => now.looks.reading.filter(one => one.want !== undefined);
+        const sentFrom = from => agents.answered.slice(from)
+            .map(one => [one.address, one.fields.value]);
         Sessions.wanting = [];
-        Sessions.shownBeyondReach = posted({})
-            .map(one => Object.assign({ reachable: false }, one));
-        const awayLook = now.looks.reading.find(one => one.want !== undefined) ?? null;
+        Sessions.shownBeyondReach = awayRoom;
+        const awayLook = wantsRead()[0] ?? null;
         const awaySide = sideOf(awayLook);
         const answeredAway = agents.answered.length;
+        const walksTold = theLauncher.walkTold;
+        theLauncher.cataloguing = true;
+        now.answerLook(awayLook, { value: "seen", label: "Just See" });
+        theLauncher.cataloguing = false;
+        theLauncher.walkTold = walksTold;
+        const walkedAway = [wantsRead().length, JSON.stringify(now.looksSeenAway)];
         const openedAway = awayLook !== null && now.openLook(awayLook);
-        const awayStill = now.looks.reading.filter(one => one.want !== undefined).length;
-        expect("a look to read whose machine is out of reach stays, says so, and is answered"
-            + " nothing as it's opened",
+        // Its session said again while still away, renamed, sends nothing yet.
+        Sessions.shownBeyondReach = awayRoom
+            .map(one => Object.assign({}, one, { title: "Room C, Renamed" }));
+        expect("a look to read whose machine is out of reach stays and says so, a walk takes"
+            + " nothing of it, and opened it leaves his list with nothing sent",
             String(awaySide).startsWith("out of reach \u00b7 ") && openedAway === true
-                && agents.answered.length === answeredAway && awayStill === 1
+                && JSON.stringify(walkedAway) === '[1,"{}"]'
+                && agents.answered.length === answeredAway && wantsRead().length === 0
                 && now.looks.waiting.every(one => one.want === undefined)
-                && !(awayLook.id in now.lookAnswers),
-            JSON.stringify([awaySide, openedAway, agents.answered.slice(answeredAway),
-                awayStill, now.lookAnswers]));
+                && !(awayLook.id in now.lookAnswers)
+                && JSON.stringify(now.looksSeenAway) === JSON.stringify({ [awayLook.id]:
+                    { value: "seen", label: "Just See" } }),
+            JSON.stringify([awaySide, walkedAway, openedAway, sentFrom(answeredAway),
+                wantsRead().length, now.lookAnswers, now.looksSeenAway]));
+        // Its machine back and its want the same, its session is told it was seen, once.
         Sessions.shownBeyondReach = [];
+        Sessions.wanting = posted({});
+        Sessions.shownBeyondReach = awayRoom;
+        Sessions.shownBeyondReach = [];
+        expect("one read while its machine was away is said seen once it's back, once",
+            JSON.stringify(sentFrom(answeredAway)) === JSON.stringify([["ROOMC1", "seen"]])
+                && JSON.stringify(now.looksSeenAway) === "{}",
+            JSON.stringify([sentFrom(answeredAway), now.looksSeenAway]));
+        // A choice pressed on one out of reach is kept the same way, not sent to be said
+        // unsent, where it says only that he saw it: any other is neither kept nor sent,
+        // and its look stays. One whose want is lowered before its machine is back is sent
+        // nothing, its session's next want a look of its own.
+        now.lookAnswers = {};
+        Sessions.wanting = [];
+        Sessions.shownBeyondReach = awayRoom;
+        const pressedLook = wantsRead()[0] ?? null;
+        const answeredPressed = agents.answered.length;
+        if (pressedLook !== null)
+            now.answerLook(pressedLook, { value: "yes", label: "Yes" });
+        expect("a choice among several pressed on one out of reach is neither kept nor sent",
+            wantsRead().length === 1 && JSON.stringify(now.looksSeenAway) === "{}"
+                && agents.answered.length === answeredPressed
+                && !(pressedLook?.id in now.lookAnswers),
+            JSON.stringify([wantsRead().length, now.looksSeenAway,
+                sentFrom(answeredPressed), now.lookAnswers]));
+        if (pressedLook !== null)
+            now.answerLook(pressedLook, { value: "seen", label: "Just See" });
+        const pressedLeft = [wantsRead().length, agents.answered.length - answeredPressed,
+            pressedLook?.id in now.lookAnswers];
+        Sessions.shownBeyondReach = [];
+        Sessions.wanting = posted({}).map(one => Object.assign({}, one, { presence: {
+            wants: Object.assign({}, one.presence.wants,
+                { since: "2026-11-08T16:00:00.000Z" }) } }));
+        expect("a choice pressed on one out of reach is kept and not sent, and one lowered"
+            + " before its machine is back is sent nothing",
+            JSON.stringify(pressedLeft) === "[0,0,false]"
+                && agents.answered.length === answeredPressed && wantsRead().length === 1
+                && wantsRead()[0].id !== pressedLook.id,
+            JSON.stringify([pressedLeft, sentFrom(answeredPressed),
+                wantsRead().map(one => one.id), now.looksSeenAway]));
+        Sessions.wanting = [];
+        now.looksSeenAway = {};
         now.lookAnswers = {};
         // The cases after count the answers from their own, so these go.
         agents.answered = agents.answered.slice(0, answeredFrom);

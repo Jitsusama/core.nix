@@ -57,7 +57,8 @@ pub fn asked_of_terminal(mode: TermMode) -> KeyboardEnhancementFlags {
 
 /// A key, a paste or a change of focus as the cell's terminal would send
 /// it in the cell's modes; nothing for what the cell didn't ask to hear,
-/// as a key's release, or what a terminal never sends, as a resize.
+/// as a key's release, or what a terminal never sends, as a resize. What
+/// the mouse did is spelt by `mouse`, and is nothing here.
 pub fn typed(event: &Event, mode: TermMode) -> Option<Vec<u8>> {
     match event {
         Event::Key(key) => key_typed(*key, mode),

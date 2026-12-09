@@ -212,7 +212,7 @@ fn a_machine_no_record_could_ask_is_kept_and_asked_once_the_record_is_back_resum
     let record = fs::read(state.join(RECORD)).expect("the stop's record");
     fs::remove_file(state.join(RECORD)).expect("the record taken away");
     let looked = tended(&plan(), &state, 2, &mut here);
-    here.asked.clear();
+    let first = asked_with(&here, "machine=mac");
     let again = tended(&plan(), &state, 2 + 60_000, &mut here);
     let paused = json(&state.join("paused/stop-all-1.json"));
     let kept = paused["machines"].as_array().map_or(0, Vec::len);
@@ -221,23 +221,25 @@ fn a_machine_no_record_could_ask_is_kept_and_asked_once_the_record_is_back_resum
             && held_on(&looked.took[0].1)
             && again.took.len() == 1
             && held_on(&again.took[0].1)
+            && first.is_empty()
             && asked_with(&here, "machine=mac").is_empty()
             && kept == 1
             && paused["undone"].is_null(),
         "a Mac nothing here could ask is kept: the look a minute on reads for the \
          record again, asks it nothing still and says it holds on, the pause not \
-         marked undone: {looked:?} {again:?} {paused} {:?}",
+         marked undone: {looked:?} {again:?} {paused} {first:?} {:?}",
         here.asked
     );
     fs::write(state.join(RECORD), record).expect("the stop's record back");
     resumed(&state, 3 + 60_000);
-    here.asked.clear();
     let looked = tended(&plan(), &state, 2 + 120_000, &mut here);
     let paused = json(&state.join("paused/stop-all-1.json"));
+    let asked = asked_with(&here, "machine=mac");
     assert!(
         looked.took.len() == 1
             && whole(&looked.took[0].1)
-            && !asked_with(&here, "machine=mac").is_empty()
+            && !asked.is_empty()
+            && asked.iter().all(|asked| asked.contains("act='resume'\n"))
             && paused["undone"] == 2 + 120_000,
         "and once the stop's record is back here, resumed, as it was told, the next \
          minute's look asks the Mac to resume and marks the pause undone: {looked:?} \

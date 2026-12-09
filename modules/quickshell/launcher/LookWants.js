@@ -167,6 +167,41 @@ function openAnswers(one) {
     return one.want !== undefined && one.shows === true ? Shows.SEEN : null;
 }
 
+// Whether `choice` says only that he saw it: the one answer kept to send later, at an instant
+// no Return of his stands behind, since "he saw it" is true of what his Return gave whatever
+// the want has become by then, and a choice among several isn't (HBZALA, 2026-12-09).
+function saysSeen(choice) {
+    return choice?.value === Shows.SEEN;
+}
+
+// `held`, what Joel gave each look he read while its session's machine was out of reach, by
+// the look's id (Now.qml's looksSeenAway), with `choice` kept for `id`, or `id` let go where
+// `choice` is null. One whose want was lowered meanwhile is named by no look again and stays
+// held until the shell next starts: a few words for each such look, as often as a machine
+// drops away.
+function readAway(held, id, choice) {
+    const next = Object.assign({}, held);
+    delete next[id];
+    if (choice !== null) {
+        next[id] = { value: choice.value, label: choice.label };
+    }
+    return next;
+}
+
+// `found`, as looks gives them, less those `held` names (readAway): read while their machine
+// was away, they're on his list no longer, though their sessions' wants are looks still.
+function unseen(found, held) {
+    if (Object.keys(held).length === 0) {
+        return found;
+    }
+    const left = one => held[one.id] === undefined;
+    return {
+        waiting: found.waiting.filter(left),
+        reading: found.reading.filter(left),
+        addresses: found.addresses
+    };
+}
+
 // The looks of `split`, Looks.js's, with `wanted`'s beside them (looks), so Joel's answer to
 // one moves it to History as it moves a look from a file (Looks.js's taken).
 function joined(split, wanted) {

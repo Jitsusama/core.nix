@@ -5,8 +5,9 @@
 //!
 //! A critical finding a round left undecided is said first, alone. A
 //! head behind main has main taken in where its tree is `ready`'s to
-//! move, and its run started at the head that makes, which keeps the
-//! line its change counts (`brought.rs`). Elsewhere it is told to take
+//! move and its asker asked for that, and its run started at the head
+//! that makes, which keeps the line its change counts (`brought.rs`).
+//! Elsewhere it is told to take
 //! main in, after why its tree was left where that is said, and
 //! nothing runs or is kept for it: a run there would check it against
 //! its old base. A tree that was moved and isn't as it was is told

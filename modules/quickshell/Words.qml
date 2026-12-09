@@ -40,8 +40,13 @@ Singleton {
     // launcher's head leaves unsaid, since its mark and caret already say
     // "type" (VKCF3Z, 2026-11-06, one calm head).
     readonly property string anyAsk: "which?"
+    // Every thing by its id. It has no prototype, and neither has what `of`
+    // has made, since `of` is asked by a row's key as well as a thing's id,
+    // and a key can be a word every object has a member by: from plain
+    // tables "constructor" read as Object itself, a thing named "Object"
+    // (a council, 2026-12-09).
     readonly property var things: {
-        const out = {};
+        const out = Object.create(null);
         for (const entry of all.things ?? [])
             out[entry.id] = entry;
         return out;
@@ -66,8 +71,8 @@ Singleton {
     readonly property var none: Object.freeze([])
     // What `of` has made, by id and state, emptied when the vocabulary is
     // read again. Written in place, as nothing binds to it.
-    property var made: ({})
-    onThingsChanged: made = {}
+    property var made: Object.create(null)
+    onThingsChanged: made = Object.create(null)
     function make(key, entry, over) {
         const thing = Object.freeze(Object.assign({
             parts: none,
@@ -79,10 +84,13 @@ Singleton {
     }
 
     // Its name, with what's in braces filled in: "Sign in to {network}".
+    // Each is put in by a function, since what fills a name is often what
+    // was typed or what something outside is called, and given to replace
+    // as it is, "$&" in it was read as a pattern and said as the braces.
     function name(id, state, fill) {
         let said = of(id, state).name;
         for (const key of Object.keys(fill ?? {}))
-            said = said.replace(`{${key}}`, fill[key]);
+            said = said.replace(`{${key}}`, () => fill[key]);
         return said;
     }
 

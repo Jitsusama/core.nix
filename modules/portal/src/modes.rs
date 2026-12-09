@@ -37,6 +37,7 @@ use crate::verbs;
 mod command;
 mod rows;
 mod selecting;
+mod wheel;
 
 pub use selecting::Span;
 
@@ -395,14 +396,17 @@ impl Default for Modes {
 }
 
 impl Modes {
-    /// Takes one thing the window's terminal said, a key, a paste or a
-    /// change of focus, and says what it does. `cell` is the modes the
+    /// Takes one thing the window's terminal said, a key, a paste, a
+    /// change of focus or what the mouse did, and says what it does. `cell` is the modes the
     /// cell has its terminal in, by which anything sent to it is spelt.
     pub fn take(&mut self, event: &Event, cell: TermMode, now: Instant) -> Vec<Does> {
         // A finder kept under a command line goes with that line,
         // however the line ended.
         if !matches!(self.mode, Mode::Command(_)) {
             self.over = None;
+        }
+        if let Event::Mouse(pointed) = event {
+            return self.pointed(*pointed, cell);
         }
         let Event::Key(key) = event else {
             // A paste into the finder or onto the command line is
