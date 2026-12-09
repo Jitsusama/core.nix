@@ -330,8 +330,8 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
 
     assert!(
         window.says(
-            "Harbour work still runs on skiff, and its join ended with 7. Return joins it \
-             again, Ctrl+C closes this window."
+            "\"Harbour work\" is still listed running on skiff, and its join ended with 7. \
+             Return joins it again, Ctrl+C closes this window."
         ),
         "the window says which session it was and how its join ended, and stays: {:?}",
         window.said
@@ -348,7 +348,8 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
         window.said
     );
     assert!(
-        window.says("Harbour work still runs on skiff, and its join ended with 3."),
+        window
+            .says("\"Harbour work\" is still listed running on skiff, and its join ended with 3."),
         "it stays again as that join ends, the session running still: {:?}",
         window.said
     );

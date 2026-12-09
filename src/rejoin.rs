@@ -442,6 +442,8 @@ mod tests {
         asked: usize,
         ends_at: Option<usize>,
         unlisted: bool,
+        /// The ask from which the node no longer lists the session.
+        unlisted_from: Option<usize>,
         keys: Option<VecDeque<bool>>,
     }
 
@@ -475,7 +477,9 @@ mod tests {
 
         fn still(&mut self) -> impl Future<Output = Still> {
             self.asked += 1;
-            std::future::ready(if self.unlisted {
+            let unlisted =
+                self.unlisted || self.unlisted_from.is_some_and(|from| self.asked >= from);
+            std::future::ready(if unlisted {
                 Still::Unknown
             } else if Some(self.asked) == self.ends_at {
                 Still::Ended("Harbour work".to_owned())
@@ -625,8 +629,8 @@ mod tests {
 
     /// What a window says as it stays on a session still running whose
     /// join ended with 7.
-    const STAYS: &str = "Harbour work still runs on skiff, and its join ended with 7. Return \
-                         joins it again, Ctrl+C closes this window.";
+    const STAYS: &str = "\"Harbour work\" is still listed running on skiff, and its join \
+                         ended with 7. Return joins it again, Ctrl+C closes this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -708,6 +712,64 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(joining.said, [STAYS], "having said what it stayed for");
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
+    }
+
+    // EBA482F1 (2026-12-09): a home node holds a room's word that its
+    // session ended for twenty seconds before carrying it out, so a
+    // session that truly ended is still listed running as its window
+    // comes to stay, and what the window says of it must not stand.
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_stays_closes_once_the_node_says_its_session_ended() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ends_at: Some(8),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let began = Instant::now();
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
+        assert_eq!(
+            joining.said,
+            [STAYS, "Harbour work has ended."],
+            "what it stayed for is taken back as soon as the node says otherwise"
+        );
+        assert_eq!(
+            began.elapsed().as_secs(),
+            8,
+            "the node asked every two seconds as it stays, its third answer the end"
+        );
+        assert_eq!(joining.tried.len(), 1, "with nothing left to join again");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_stays_outlasts_a_node_that_no_longer_says() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted_from: Some(6),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "only as Ctrl+C is pressed, a minute on"
+        );
+        assert_eq!(
+            joining.said,
+            [STAYS],
+            "a node started again lists no session of another machine until its link \
+             carries it, which closes no window that stays"
+        );
+        assert!(
+            joining.asked > 30,
+            "the node was asked all the while: {} times",
+            joining.asked
+        );
     }
 
     #[tokio::test(start_paused = true)]
