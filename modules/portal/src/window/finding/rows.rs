@@ -30,15 +30,15 @@ impl<Out: Write> Window<Out> {
     /// row that selection began on, the choice going to the row it
     /// ended on, each found by its row and not by where it stood, as
     /// the choice is. A row the list holds no more is found as a
-    /// choice whose row has gone is. With none selected yet the line
-    /// says so and no row is selected.
+    /// choice whose row has gone is: the end here, the beginning as
+    /// the rows are next kept. With none selected yet the line says
+    /// so and no row is selected.
     pub(in crate::window) fn picks_again(&mut self) {
-        let Some((mut from, mut to)) = self.finding.repicks.clone() else {
+        let Some((from, mut to)) = self.finding.repicks.clone() else {
             self.modes.selects_no_rows();
             self.modes.note = Some(vec!["no rows selected here yet".to_owned()]);
             return;
         };
-        from.settle(&self.finding.found);
         to.settle(&self.finding.found);
         let at = self.finding.choice.at();
         self.finding.picked = Some(from);

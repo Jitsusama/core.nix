@@ -7755,27 +7755,24 @@ mod tests {
             opened.rested_on().contains("The Mirror Builds"),
             "not its end"
         );
+        opened.type_in("jj");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        // A cell that comes to need him is listed between them, and
-        // g v selects from the row he began on to the one he ended
-        // on, not the rows where those stood: what lies between two
-        // lines of a buffer is selected with them.
+        // A cell that comes to need him is listed above the gate's
+        // row and the rooms', and g v selects from the row he began
+        // on to the one he ended on, not the rows where those stood.
         let keys = turned("KEYS02", "Keys for Rooms", "needs-you", 11);
         node_says(&mut opened, &[keys]);
-        opened.type_in("Ggv");
-        assert_eq!(lit(&opened), [0, 1, 2]);
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "3 lines"));
-        assert!(
-            opened.rested_on().contains("The Mirror Builds"),
-            "not the row"
-        );
+        opened.type_in("gggv");
+        assert_eq!(lit(&opened), [2, 3]);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert!(opened.rested_on().contains("Rooms Link"), "not the row");
         // Over rows selected the pair is no key, and they stay.
         opened.type_in("gv");
         assert_eq!(
             line_says(&opened),
-            "3 lines \u{b7} g v not here \u{b7} i types \u{b7} :q closes"
+            "2 lines \u{b7} g v not here \u{b7} i types \u{b7} :q closes"
         );
-        assert_eq!(lit(&opened), [0, 1, 2]);
+        assert_eq!(lit(&opened), [2, 3]);
         // The list of the portal's keys is another list, and so is a
         // finder floated again: neither has rows selected before.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);

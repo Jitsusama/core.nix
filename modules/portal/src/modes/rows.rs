@@ -191,6 +191,12 @@ pub(super) mod tests {
         assert_eq!(pressed(&mut modes, &[letter('g')]), []);
         assert_eq!(pressed(&mut modes, &[letter('v')]), [Does::Repick]);
         assert!(modes.selects_rows(), "g v selected no rows");
+        // Only the plain letter makes the pair.
+        let mut held = over_the_list();
+        let other = [letter('g'), key(KeyCode::Char('v'), CONTROL)];
+        assert_eq!(pressed(&mut held, &other), []);
+        assert_eq!(noted(&held), ["g Ctrl+v not here", "i types", ":q closes"]);
+        assert!(!held.selects_rows(), "g and Ctrl+V selected rows");
         // Over rows selected the pair is no key, and they stay so.
         assert_eq!(pressed(&mut modes, &[letter('g'), letter('v')]), []);
         assert_eq!(noted(&modes), ["g v not here", "i types", ":q closes"]);
