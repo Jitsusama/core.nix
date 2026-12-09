@@ -265,7 +265,7 @@ fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_repl
 }
 
 /// The clock now, in milliseconds, as the reader stamps what it hears.
-fn millis() -> u64 {
+pub(super) fn millis() -> u64 {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("after the epoch");
