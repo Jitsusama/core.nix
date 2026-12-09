@@ -4,8 +4,10 @@
 #
 # Run by hand, the driver takes pytest's options from PYTEST_ADDOPTS, so
 # PYTEST_ADDOPTS='-k <words>' runs only the tests whose names hold them, as
-# run-subtests does by the check's name. Everything else given is the
-# NixOS test's own, as runNixOSTest takes it.
+# run-subtests does by the check's name. A test given `only` runs those of
+# its file's tests alone, the same way, and a -k given by hand after it is
+# the one pytest keeps. Everything else given is the NixOS test's own, as
+# runNixOSTest takes it.
 { pkgs }:
 {
   # The file of tests.
@@ -20,6 +22,9 @@
   # the fixtures they hold reach the tests without the tests importing
   # them: what several tests' files share.
   plugins ? [ ],
+  # The tests of the file this test runs, as pytest's -k takes them, or null
+  # for them all: for a file whose tests run as more than one VM test.
+  only ? null,
   ...
 }@test:
 let
@@ -29,9 +34,14 @@ let
   # builds the same script and derivation as before: a change to
   # vm_pytest moves every pytest VM test.
   named = pkgs.lib.concatStringsSep "," plugins;
-  taken = pkgs.lib.optionalString (
-    plugins != [ ]
-  ) ''import os; os.environ["PYTEST_PLUGINS"] = "${named}"; '';
+  taken =
+    pkgs.lib.optionalString (plugins != [ ]) ''import os; os.environ["PYTEST_PLUGINS"] = "${named}"; ''
+    # Before whatever a hand gave, so a -k of the hand's own is the later one,
+    # which pytest keeps. Set only where there's one, as the plugins are.
+    + pkgs.lib.optionalString (only != null) (
+      ''import os; os.environ["PYTEST_ADDOPTS"] = "-k '${only}' " ''
+      + ''+ os.environ.get("PYTEST_ADDOPTS", ""); ''
+    );
   script =
     file:
     if file == null then
@@ -47,6 +57,7 @@ pkgs.testers.runNixOSTest (
     "tests"
     "values"
     "plugins"
+    "only"
   ]
   // {
     extraPythonPackages =

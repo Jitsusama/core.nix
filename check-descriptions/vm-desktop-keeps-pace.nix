@@ -6,9 +6,7 @@
   jobs.slice and build.slice as with that load frozen: half the keys, less the VM's software
   swap and each one's wait for its frame to begin, and nineteen in twenty of the middle turn,
   within twice their frozen times and design.md's budget more, timed in
-  turns in the same machine so the builder's own load slows both alike; and a step into
-  Programs, Chrome's, the reader's, Inkscape's and Neovim's pages, Chrome's Recent and
-  Passwords, each holding what Joel's do, shows within twice its frozen time and 50 ms more;
+  turns in the same machine so the builder's own load slows both alike;
   and the first opening after the shell starts again, People listing 500 as Joel's lists
   hundreds, reaches its frame within twice its frozen time and 50 ms more, and the opening
   after it weighs none of the words file's verbs again; and through 40 windows retitled 100
