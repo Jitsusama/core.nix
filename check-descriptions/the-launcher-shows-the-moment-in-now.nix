@@ -82,5 +82,8 @@
   You, home's row and every count, Agents' row made or not, by Not Now while it holds the
   last boot's too, which puts those off as ever, and by Clear It without them, which puts
   nothing off and goes back on u, and it's back on a session that wasn't there, the same
-  one left by a later boot or carried here again
+  one left by a later boot or carried here again; and a notices daemon that refuses a
+  search is said in the journal once for each spell of refusing, by its code and how many
+  letters its words held, and left unasked for a minute, the spell's end said once too, by
+  the answer or the hello that ended it and how long the refusing stood
 ''

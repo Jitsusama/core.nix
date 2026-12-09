@@ -593,10 +593,36 @@ Provider {
     // place can search once it's back. Unsaid, a daemon refusing every
     // search left no line at all, its refusal ending a key's wait inside
     // the hold with nothing called late, and it was asked again at every
-    // listing (a council, 2026-12-08).
+    // listing (a council, 2026-12-08). The minute, and what a stamp ahead
+    // of the clock means, are ReadyRows' (`refusedLately`). `searchlessFrom`
+    // is when the refusing began, a later refusal going on from it.
     property bool searchless: false
     property double searchlessAt: 0
-    readonly property int searchlessFor: 60000
+    property double searchlessFrom: 0
+    readonly property int searchlessFor: mixed.searchlessFor
+
+    // The daemon is taken as one that can search, since it answered a search
+    // or a daemon said hello: one put in a refusing daemon's place by a
+    // switch went unasked for the rest of the old one's minute, the notices
+    // having nothing of their own to search with meanwhile. Said in the
+    // journal once, as the refusing was, with how long it stood, so its
+    // reader knows the refusing ended and when (a council, 2026-12-09).
+    function searchesAgain(how) {
+        if (!searchless)
+            return;
+        searchless = false;
+        const stood = Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
+        console.warn(`launcher: the notices daemon ${how}, ${stood} s after it first refused`);
+    }
+    Connections {
+        target: mixed.link
+        ignoreUnknownSignals: true
+
+        function onTold(answer) {
+            if (answer?.id === "hello")
+                provider.searchesAgain("said hello");
+        }
+    }
 
     // Asks the daemon what `asked` finds, unless it's being asked already,
     // and says whether an answer is coming: none is from a daemon that
@@ -615,7 +641,7 @@ Provider {
         const link = mixed.link;
         if (!link || link.wire === null)
             return false;
-        if (searchless && Date.now() - searchlessAt <= searchlessFor)
+        if (searchless && mixed.refusedLately(searchlessAt))
             return false;
         answers.asking[asked] = mixed.placings;
         answers.told = null;
@@ -644,14 +670,16 @@ Provider {
         delete answers.asking[asked];
         const came = Array.isArray(answer?.keys);
         if (came) {
-            searchless = false;
+            searchesAgain("answered a search");
             answers.kept = answers.kept.filter(one => one.words !== asked)
                 .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
                     found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
         } else if (answer !== null) {
-            if (!searchless)
+            if (!searchless) {
                 console.warn("launcher: the notices daemon can't search, asked again a minute "
                     + `on: ${ActsSaid.errorShown(answer.error ?? null, Options.reports)}`);
+                searchlessFrom = Date.now();
+            }
             searchless = true;
             searchlessAt = Date.now();
         }

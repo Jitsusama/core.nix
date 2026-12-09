@@ -781,7 +781,45 @@ ShellRoot {
                 JSON.stringify(ends) === '["left","searched"]'
                     && link.asked === awaitedFrom + 26,
                 JSON.stringify([ends, link.asked - awaitedFrom]));
-            borrower.searchless = false;
+            // A daemon that refused is left unasked for a minute from its refusal. A stamp
+            // ahead of the clock, as one is once the clock is set back, reads as the minute
+            // gone: weighed by the stamp alone, the daemon went unasked for the minute and
+            // however far the clock had stepped (a council, 2026-12-09).
+            borrower.search("refused");
+            const heldUnasked = link.asked === awaitedFrom + 26;
+            borrower.searchlessAt = Date.now() + 3600000;
+            borrower.search("refused");
+            Expect.expect("a daemon that refused is left unasked inside its minute, and "
+                + "asked where its stamp is ahead of the clock",
+                heldUnasked && link.asked === awaitedFrom + 27,
+                JSON.stringify([heldUnasked, link.asked - awaitedFrom]));
+            // Refused again past its minute, it's left unasked for another: stamped by the
+            // first refusal alone, one refusing for good was asked at every key from then.
+            const aheadOf = `find-${link.asked}`;
+            link.awaited[aheadOf]({ id: aheadOf, error: no });
+            borrower.search("refusedly");
+            Expect.expect("a refusal past the minute begins another",
+                borrower.searchless && link.asked === awaitedFrom + 27,
+                JSON.stringify([borrower.searchless, link.asked - awaitedFrom]));
+            // A daemon's hello ends the minute: one put in a refusing daemon's place by a
+            // switch was left unasked for the rest of the old one's minute, and for good by
+            // a place that asks nothing while it's searchless. Its hello says the daemon
+            // stands as it did, so no later case finds it changed.
+            const stood = { state: link.state, sources: link.sources, offered: link.offered };
+            const hello = () => link.said(JSON.stringify(
+                { id: "hello", state: stood.state, sources: stood.sources, kinds: stood.offered }));
+            hello();
+            const greetedAsks = !borrower.searchless && link.asked === awaitedFrom + 27;
+            borrower.search("refusedly");
+            Expect.expect("a daemon's hello ends the minute, and the next search asks it",
+                greetedAsks && link.asked === awaitedFrom + 28,
+                JSON.stringify([greetedAsks, borrower.searchless, link.asked - awaitedFrom]));
+            // An answer come ends the refusing too, as one asked past the minute may.
+            borrower.searchless = true;
+            const answeredOf = `find-${link.asked}`;
+            link.awaited[answeredOf]({ id: answeredOf, words: "refusedly", keys: [] });
+            Expect.expect("and so does an answer come", !borrower.searchless,
+                borrower.searchless);
             borrower.searched.disconnect(rowsSaid);
             borrower.typedDropped.disconnect(gone);
             borrower.ended();
@@ -794,7 +832,7 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 26 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 28 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // An ask the link refuses at once, its wire gone, was never out: nobody waits
             // on it, and nothing is said left, or it was said from inside the launcher's
@@ -815,13 +853,8 @@ ShellRoot {
             // One the daemon couldn't answer, gone or not yet there, is
             // asked again once it says hello, since nothing else asks it
             // till the next key, while its rows are drawn; one whose search
-            // ended or whose words were typed over since isn't. Its hello
-            // says the daemon stands as it did, so no later case finds it
-            // changed.
+            // ended or whose words were typed over since isn't.
             borrower.drawn = true;
-            const stood = { state: link.state, sources: link.sources, offered: link.offered };
-            const hello = () => link.said(JSON.stringify(
-                { id: "hello", state: stood.state, sources: stood.sources, kinds: stood.offered }));
             borrower.search("road");
             Expect.expect("asked of no daemon, it's answered with nothing",
                 borrower.asking === "" && borrower.found.words === null,
