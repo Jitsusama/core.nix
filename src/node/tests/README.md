@@ -500,12 +500,22 @@ areas sharing one would hide one from a reader:
   node's own, and a way that waited behind them says so once; twenty
   windows are given five turns at a room and its link keeps two;
   machines the node keeps no way to are paced and counted as one;
-  and a machine asked at again inside ten minutes has its way
-  dialled early once.
+  a machine asked at again inside ten minutes has its way dialled
+  early once; and an ask that hurried no way leaves its machine
+  that early dial.
 - `silent_dials.rs`: what a dial that says nothing may cost the rest.
   It holds its turn three seconds and no longer, so 29 ways that
   answer come up behind 27 that hang inside the time they took the
   day a home's path moved.
+- `addresses_gone.rs`: an address that comes and goes again before
+  it has stood wakes no waiting way, and the one back after it has
+  each dialled once when it has stood.
+- `drawn_waits.rs`: what a drawn wait may be. No wait is drawn from
+  under half of it; and a window that asks its turn in the stretch
+  drawn after a drop has its machine's link dialled at two seconds.
+- `dials_alive.rs`: how many dials are out at once that have said no
+  hello. Of forty ways that hang four minutes each, 32 are dialled
+  and the rest wait until one ends.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

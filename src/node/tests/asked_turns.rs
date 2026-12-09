@@ -208,3 +208,52 @@ async fn a_machine_asked_at_again_inside_ten_minutes_has_its_way_dialled_early_o
         "and an ask ten minutes after the first has it dialled early again: {again:?}"
     );
 }
+
+// The one early dial in ten minutes was spent by a machine's first
+// ask whether or not it hurried anything: a window that asked while
+// its machine's link stood had no way dialled early once the link
+// dropped, and waited out the link's own waits, up to a minute.
+#[tokio::test(start_paused = true)]
+async fn an_ask_that_hurried_no_way_leaves_its_machine_the_early_dial() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = socket_in(dir.path());
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let wren = Reached::at("wren", &dialled);
+    let store = Memory::default();
+    let _node = node(&store, "skiff", vec![wren.clone()], None, &socket);
+    assert!(ask(socket.clone(), Request::Machines).await.is_ok());
+    tokio::time::timeout(PATIENCE, async {
+        while !store.claimed_here().contains("wren") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the link to wren comes up");
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    let asks = json!({"DialTurn": {"machine": "wren"}});
+    let turn = answered(&socket, asks.clone()).await;
+    assert_eq!(
+        turn,
+        json!({"Ok": {"DialTurn": {"In": {"millis": 0}}}}),
+        "a window that asks while wren's link stands is given its turn, and no way waits \
+         to be dialled early for it"
+    );
+    // Wren goes, and its way is dialled into nothing at longer and
+    // longer waits: twenty seconds on it waits eight or more.
+    wren.up.store(false, Ordering::Relaxed);
+    wren.drops();
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    while dials.try_recv().is_ok() {}
+    let asked = tokio::time::Instant::now();
+    assert_eq!(
+        answered(&socket, asks).await,
+        json!({"Ok": {"DialTurn": "NotYet"}})
+    );
+    let early = tokio::time::timeout(SECOND, dials.recv()).await;
+    let early = early.ok().flatten().map(|(_, at)| at - asked);
+    assert!(
+        early.is_some_and(|after| after < SECOND),
+        "the ask after the drop has wren's way dialled early, the one before it having \
+         hurried none: {early:?}"
+    );
+}

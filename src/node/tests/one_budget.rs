@@ -92,13 +92,13 @@ fn at(last: u8) -> Sends {
 /// Skiff's node keeping ways in to rooms that reach nothing.
 pub(super) struct Keeping {
     /// What skiff sends from, as its kernel would say.
-    sends: Arc<Mutex<Sends>>,
+    pub(super) sends: Arc<Mutex<Sends>>,
     /// Which room is dialled and when, each time from here on.
     dials: mpsc::UnboundedReceiver<(usize, tokio::time::Instant)>,
     /// What its ways tell of their dials by, for a way added later.
-    tells: mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
+    pub(super) tells: mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
     refusals: Refusals,
-    store: Memory,
+    pub(super) store: Memory,
     ways: Vec<tokio::task::JoinHandle<Linked>>,
     _watching: Watching,
     dir: tempfile::TempDir,
@@ -114,7 +114,7 @@ impl Drop for Keeping {
 
 impl Keeping {
     /// Keeps the way `dial` beside those kept already.
-    fn keep(&mut self, dial: impl Dial) {
+    pub(super) fn keep(&mut self, dial: impl Dial) {
         let membership = Realm {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
@@ -150,7 +150,7 @@ impl Keeping {
     /// Moves skiff's addresses once `millis` have passed since
     /// `since`: half a second past a whole one, to be counted at the
     /// look half a second on.
-    async fn moves_at(&self, since: tokio::time::Instant, millis: u64) {
+    pub(super) async fn moves_at(&self, since: tokio::time::Instant, millis: u64) {
         tokio::time::sleep_until(since + Duration::from_millis(millis)).await;
         let mut sends = self.sends.lock().expect("what it sends from");
         *sends = if *sends == at(9) { at(5) } else { at(9) };
@@ -370,10 +370,10 @@ async fn a_way_that_fails_waits_the_part_of_each_wait_its_node_draws() {
         .collect();
     assert_eq!(
         dialled,
-        [0, 2, 5, 10, 19, 36, 67, 98],
-        "half of what each wait of 2, 4, 8, 16, 32 and 60 seconds holds past the two \
-         seconds every wait keeps: 2, 3, 5, 9, 17 and 31, the wait after it doubled from \
-         the whole and never from the part"
+        [0, 2, 5, 11, 23, 47, 92],
+        "half of what each wait of 2, 4, 8, 16, 32 and 60 seconds holds past its own \
+         half, or past the two seconds every wait keeps where that is more: 2, 3, 6, \
+         12, 24 and 45, the wait after it doubled from the whole and never from the part"
     );
 }
 

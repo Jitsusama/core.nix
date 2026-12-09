@@ -3720,7 +3720,11 @@ fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
 /// returned is dropped, as the link ends; or the dial has said
 /// nothing for [`refused::SILENT_WITHIN`], so one that hangs holds a
 /// turn that long and no longer, while its link is looked at for
-/// its hello until [`refused::BROUGHT_UP_WITHIN`] as before. It is
+/// its hello on: until then the dial counts as one out unheard
+/// ([`link::budget::ALIVE_MOST`]), for as long as a named machine
+/// has to say hello ([`link::dial::NAMED_HELLO_WITHIN`]) and, of a
+/// way that names no machine, whose link can't be seen to stand
+/// here, for [`refused::BROUGHT_UP_WITHIN`] as before. It is
 /// taken after a way has given way or rested, so one that waits on
 /// another link holds none. Until the change after 9 December 2026
 /// a way over SSH took none, and until the one after that a dial
@@ -3741,16 +3745,24 @@ async fn taking_a_turn(
         .await;
     let (dial, store, silent) = (Arc::clone(dial), store.clone(), bringing.silent());
     HeldTurn(tokio::spawn(async move {
-        let (mut held, _first) = (held, first);
+        let (mut held, mut first) = (held, first);
         let said_hello = || {
             let machine = dial.machine();
             machine.is_some_and(|machine| store.claimed_here().contains(&machine))
         };
         let began = tokio::time::Instant::now();
-        let (silent, until) = (began + silent, began + refused::BROUGHT_UP_WITHIN);
+        let (silent, first_until) = (began + silent, began + refused::BROUGHT_UP_WITHIN);
+        // A way that names no machine can't be seen to stand, so
+        // its dial is counted for what an end that answers at once
+        // is given and no longer.
+        let named = dial.machine().map(|_| link::dial::NAMED_HELLO_WITHIN);
+        let until = began + named.unwrap_or(refused::BROUGHT_UP_WITHIN);
         while !said_hello() && tokio::time::Instant::now() < until {
             if tokio::time::Instant::now() >= silent {
                 held.gives_on();
+            }
+            if tokio::time::Instant::now() >= first_until {
+                drop(first.take());
             }
             tokio::time::sleep(TURN_LOOKED_EVERY).await;
         }
@@ -4092,21 +4104,40 @@ impl Hurried {
     /// being dialled wakes none again and starts no wait over
     /// ([`link::budget::Budget::opens`]). Until the change after 9
     /// December 2026 each move was acted on as it was counted, and
-    /// woke every waiting way of a node in one instant.
+    /// woke every waiting way of a node in one instant. An address
+    /// that leaves again before it has stood is no return: nothing
+    /// is dialled for it, and the next that comes is waited on
+    /// afresh ([`link::moved::Moved::last`]). Until the second
+    /// change after that day a move was acted on once four seconds
+    /// were past whatever the addresses had done since, so one that
+    /// left a second on had every way dialled into no network, and
+    /// the one back for good found those dials running and woke
+    /// none.
     ///
     /// The wait is drawn, where the budget draws
-    /// ([`link::budget::Budget::drawn`]): evenly from
-    /// [`REDIAL_FIRST`], which what the last dial started is always
-    /// given to end, up to `now`; or from half of `now` where that
-    /// is past [`REDIAL_MOST`], as for a machine never reached,
-    /// whose long waits are kept long. `next` is of the whole wait
-    /// and never of the part drawn, so a far end that fails is
-    /// waited on longer each time whatever was drawn. A way to a
-    /// machine a window asks its turn at as the way waits is dialled
-    /// at the least, [`REDIAL_FIRST`] after its wait began, and
-    /// keeps `next`: that spends one of its [`HURRIES_MOST`] as a
-    /// move does, so nothing that asks at the node's socket has a
-    /// far end dialled oftener than a flapping address would.
+    /// ([`link::budget::Budget::drawn`]): evenly from half of `now`,
+    /// or from [`REDIAL_FIRST`] where that is more, which what the
+    /// last dial started is always given to end, up to `now`. Drawn
+    /// so, a machine that stays down is dialled a third oftener than
+    /// its waits say, as a mean; drawn from [`REDIAL_FIRST`], as
+    /// every wait up to [`REDIAL_MOST`] was until that same change,
+    /// one at its longest wait was dialled about twice as often.
+    /// `next` is of the whole wait and never of the part drawn, so a
+    /// far end that fails is waited on longer each time whatever was
+    /// drawn. A way to a machine a window asks its turn at as the
+    /// way waits is dialled at the least, [`REDIAL_FIRST`] after its
+    /// wait began, and keeps `next`: that spends one of its
+    /// [`HURRIES_MOST`] as a move does, so nothing that asks at the
+    /// node's socket has a far end dialled oftener than a flapping
+    /// address would, and no ask has the way dialled early again
+    /// for [`link::budget::WATCHED_FOR`]; an ask that found no way
+    /// waiting hurried none, and leaves the next its early dial
+    /// ([`link::budget::Budget::hurried`]). An ask shortens
+    /// whatever was drawn past [`REDIAL_FIRST`], the stretch drawn after a drop too
+    /// ([`link::budget::FAR_STARTS_A_SECOND`]), which until that
+    /// change it left to run: a move still leaves that stretch be,
+    /// since every way of the node waits one then and the stretch
+    /// is their spread.
     async fn waited(
         &mut self,
         (now, next): (Duration, Duration),
@@ -4115,12 +4146,8 @@ impl Hurried {
     ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
         let to = dialled_as(dial, store);
-        let least = if now > REDIAL_MOST {
-            now / 2
-        } else {
-            REDIAL_FIRST
-        };
-        let waited = tokio::time::sleep(self.budget.drawn(&to, least, now));
+        let drawn = self.budget.drawn(&to, (now / 2).max(REDIAL_FIRST), now);
+        let waited = tokio::time::sleep(drawn);
         tokio::pin!(waited);
         let (mut asks, mut watched) = (self.budget.watches(), self.budget.watched(&to));
         loop {
@@ -4134,13 +4161,14 @@ impl Hurried {
             tokio::select! {
                 () = &mut waited => return next,
                 Ok(()) = self.counted.changed() => {
-                    let counted = self.moved.last().unwrap_or_else(tokio::time::Instant::now);
-                    self.stands = Some(counted + link::budget::STOOD_STILL);
+                    let counted = self.moved.last();
+                    self.stands = counted.map(|counted| counted + link::budget::STOOD_STILL);
                 }
                 () = stood_still => {
                     self.stands = None;
-                    let moves = *self.counted.borrow();
-                    if now <= REDIAL_FIRST || !self.budget.opens(moves) || !self.hurries(dial) {
+                    let (moves, gone) = (*self.counted.borrow(), self.moved.last().is_none());
+                    let stays = gone || now <= REDIAL_FIRST;
+                    if stays || !self.budget.opens(moves) || !self.hurries(dial) {
                         continue;
                     }
                     self.budget.spreads();
@@ -4154,9 +4182,10 @@ impl Hurried {
                 Ok(()) = asks.changed() => {
                     let asked = self.budget.watched(&to);
                     let again = asked.is_some() && std::mem::replace(&mut watched, asked) != asked;
-                    if now <= REDIAL_FIRST || !again || !self.hurries(dial) {
+                    if drawn <= REDIAL_FIRST || !again || !self.hurries(dial) {
                         continue;
                     }
+                    self.budget.hurried(&to);
                     tokio::time::sleep_until(soonest).await;
                     return next;
                 }
@@ -29820,6 +29849,12 @@ mod tests {
     mod asked_turns;
     // And what a dial that says nothing may.
     mod silent_dials;
+    // And an address that goes again before it has stood.
+    mod addresses_gone;
+    // And what a drawn wait may be.
+    mod drawn_waits;
+    // And how many dials are out at once that have said no hello.
+    mod dials_alive;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
