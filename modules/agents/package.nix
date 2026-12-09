@@ -19,6 +19,9 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.lock
       ./src
       ./tests/words.json
+      # The cases its reading of a want that only shows him something shares
+      # with the shell's (joels.rs; ../quickshell/launcher/Shows.js).
+      ./tests/only-shows.json
       # Its tests hold the marks it serves to the theme's (standing.rs).
       ../theme/glyphs.nix
       ../daemon-serve/Cargo.toml

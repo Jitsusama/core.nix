@@ -46,6 +46,7 @@ import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
+import "launcher/Shows.js" as Shows
 
 Singleton {
     id: root
@@ -154,11 +155,11 @@ Singleton {
             && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
     // Those of them that need him: all but one whose want only shows him
-    // something (Waiting.js's onlyShows), a look to read, which For You
+    // something (launcher/Shows.js), a look to read, which For You
     // lists among his looks from `wanting`. The margin's pi and the marks
     // on windows read this, so a thing to read marks nothing as waiting.
     readonly property var needing: wanting
-        .filter(session => !Waiting.onlyShows(session.presence?.wants))
+        .filter(session => !Shows.only(session.presence?.wants))
     // The windows of those that need Joel, as one string, so a session's
     // other changes (working or not, its step) leave it the same and don't
     // remake the windows that read it.
