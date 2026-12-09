@@ -235,6 +235,31 @@ pub struct Ordered {
     pub why: String,
 }
 
+/// The word a carry is kept by where the person asked it. No cell goes
+/// by it: an address is kept in capitals, and an arrival that names
+/// it as its orderer is refused ([`seats_own_arrival`]).
+pub const BY_THE_PERSON: &str = "person";
+
+impl Ordered {
+    /// The person's own carry, as a room's node carries it on: nobody
+    /// ordered it and it has no reason, so it stands by the word such
+    /// a carry is kept by ([`BY_THE_PERSON`]).
+    #[must_use]
+    pub fn by_the_person() -> Self {
+        Self {
+            by: BY_THE_PERSON.to_owned(),
+            why: String::new(),
+        }
+    }
+
+    /// Whether this stands for the person's own carry
+    /// ([`Self::by_the_person`]), whose sessions arrive naming nobody.
+    #[must_use]
+    pub fn is_the_persons(&self) -> bool {
+        self.by == BY_THE_PERSON
+    }
+}
+
 /// What the node answered of a session it told to carry.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Told {
@@ -592,7 +617,10 @@ pub fn carry(
     );
     said.or_failed(Step::Push, bring_cells(hands, &sessions))?;
     let (ordered, carried_on) = said.or_failed(Step::Push, tell(hands, to, asked, &sessions))?;
-    if matches!(asked, Asked::Ordered(_)) && !carried_on.is_empty() {
+    // The person's carry too, where a room's node carries its seat's
+    // on: the start is then the node's to ask, and where nothing
+    // starts there the node runs the seat again where it was.
+    if matches!(asked, Asked::Ordered(_) | Asked::Person) && !carried_on.is_empty() {
         return handed_on(
             hands,
             (quest, here, to),
@@ -604,7 +632,7 @@ pub fn carry(
     if let Asked::Itself { .. } = asked {
         // Its own session can't end while this runs below it, so the
         // node carries on from here, once it has ended.
-        said.line(Step::Push, Stood::Done, handed_said(&names, to));
+        said.line(Step::Push, Stood::Done, handed_said(&names, to, false));
         said.handed = names.iter().map(|&name| name.to_owned()).collect();
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
@@ -642,7 +670,11 @@ fn handed_on<F: FnMut(&Value)>(
     let told: Vec<&str> = theirs.iter().map(|one| one.address.as_str()).collect();
     said.handed = theirs.iter().map(|one| one.address.clone()).collect();
     if ours.is_empty() {
-        said.line(Step::Push, Stood::Done, handed_said(&told, to));
+        said.line(
+            Step::Push,
+            Stood::Done,
+            handed_said(&told, to, ordered.is_none()),
+        );
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
     said.line(
@@ -667,13 +699,19 @@ fn handed_on<F: FnMut(&Value)>(
 /// node, those `told` being the sessions it carries on to `to`: that this
 /// command is done but the carry isn't, how to see it land, and who
 /// hears where it fails. It sent its reader to the node's log alone,
-/// which a session can't read (7 December 2026).
-fn handed_said(told: &[&str], to: &str) -> String {
+/// which a session can't read (7 December 2026). The person's own
+/// carry (`persons`) was ordered by no cell, so it says what the node
+/// does of one that starts nothing there instead of whom it tells.
+fn handed_said(told: &[&str], to: &str, persons: bool) -> String {
+    let failing = if persons {
+        "where nothing starts there, the node runs each again here and asks it to go on"
+    } else {
+        "where it fails, the node tells whoever ordered it the step and why, as a finding"
+    };
     format!(
         "{} told; the carry goes on in this machine's node, not here: once each has \
          carried and ended, the node carries the rest and starts it on {to}. It has \
-         landed when `mycelium sessions` shows it on {to}; where it fails, the node \
-         tells whoever ordered it the step and why, as a finding, and its log says \
+         landed when `mycelium sessions` shows it on {to}; {failing}, and its log says \
          each step, on lines starting with the session's address and `carried by`",
         told.join(", ")
     )
@@ -924,7 +962,11 @@ fn no_further(carry: &str, failed: Option<&(String, String)>) -> String {
 /// end here, and then for it to run on `to`. Only its own work starts
 /// there, and the quest's where it was whole, never what an earlier
 /// carry left. An orchestrator's carry of several of a quest's sessions,
-/// told in a row, is carried on as one, `sessions` holding each.
+/// told in a row, is carried on as one, `sessions` holding each. The
+/// person's own carry of a room's seat, which that room's node carries
+/// on ([`Ordered::is_the_persons`]), starts it naming nobody, as the
+/// person's carry does from a command: the room it goes to lets that
+/// arrival by what the machine that made it told of the carry.
 ///
 /// # Errors
 ///
@@ -937,11 +979,12 @@ pub fn carry_told(
     say: &mut impl FnMut(&Value),
 ) -> Result<Carried, Failed> {
     let mut said = Saying::new(say, hands.clock());
+    let ordered = (!ordered.is_the_persons()).then_some(ordered);
     let arrived = rest(
         hands,
         (quest, here, to),
         (sessions, whole, true),
-        Some(ordered),
+        ordered,
         &mut said,
     )?;
     Ok(said.carried("carried", to, arrived, Vec::new()))

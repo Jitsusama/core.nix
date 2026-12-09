@@ -5355,6 +5355,32 @@ struct ToldCarry {
     carried_on: bool,
 }
 
+/// The person's carry of a room's seat to a room beside it, which the
+/// room's node carries on itself ([`Shared::carries_beside`]).
+struct CarriedBeside {
+    /// The seat told, as it stood then.
+    target: Session,
+    /// The quest its carry is kept in and shared for.
+    quest: String,
+    /// Whether its quest's own trees go with it: where the quests'
+    /// record holds it in that quest.
+    whole: bool,
+    /// The room it goes to.
+    to: String,
+    /// Where this node shares quests.
+    shares: Arc<Places>,
+    /// Who asked, as the node judged them while their ask ran.
+    vouched: Vouched,
+}
+
+impl CarriedBeside {
+    /// The seat and the quest its carry is kept in where no quests'
+    /// record holds it ([`Shared::keep_persons_carry`]).
+    fn claimed(&self) -> (&Session, &str) {
+        (&self.target, self.quest.as_str())
+    }
+}
+
 /// How long a told carry is kept for a later one to name `with`. A
 /// command tells each of a quest's sessions in a row, a few seconds
 /// apart, so this is ample, and a carry asked again later is its own.
@@ -6354,6 +6380,10 @@ struct Shared<S> {
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
     carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The carries a room it asked answered as handed to that room's
+    /// own node, each as it is told for the hour its arrival may be
+    /// let by ([`Self::tell_handed`]).
+    carries_handed: Arc<Mutex<Vec<serde_json::Value>>>,
     /// The asks among them that may have given a machine a seat on the
     /// quest carried, counted by carry ([`Self::asking_seat`]).
     seats_asked: SeatsAsked,
@@ -9566,6 +9596,7 @@ impl<S: Store> Shared<S> {
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             carries_asking: Arc::default(),
+            carries_handed: Arc::default(),
             seats_asked: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
@@ -11717,7 +11748,8 @@ impl<S: Store> Shared<S> {
         let asking = asking
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        let asking = asking.into_iter().filter_map(|line| {
+        let handed = self.handed_yet(jiff::Timestamp::now());
+        let asking = asking.into_iter().chain(handed).filter_map(|line| {
             let at: jiff::Timestamp = line.get("at")?.as_str()?.parse().ok()?;
             (at >= since).then_some((at, line))
         });
@@ -14058,13 +14090,63 @@ impl<S: Store> Shared<S> {
     /// as it is told ([`Self::tell_asking`]), whatever marks its ask
     /// laid.
     fn carries_out(&self) -> std::collections::BTreeSet<String> {
+        let handed = self.handed_yet(jiff::Timestamp::now());
         let asking = self.carries_asking.lock();
         let asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
         let named = |line: &serde_json::Value| {
             let said = |word: &str| line.get(word)?.as_str().map(str::to_owned);
             [said("from"), said("to")]
         };
-        asking.iter().flat_map(named).flatten().collect()
+        (asking.iter().chain(&handed))
+            .flat_map(named)
+            .flatten()
+            .collect()
+    }
+
+    /// Tells, with this node's carries, of the carry of `quest` from
+    /// the room `from` to `to` that `from`'s node answered as handed to
+    /// itself: as the person's, timed now and not left, as the ask of
+    /// it was told ([`Self::tell_asking`]), for as long as an arrival
+    /// may be let by it ([`crate::carry::ORDERED_ARRIVES_WITHIN`]).
+    /// The room carries on once it has answered, and asks the room it
+    /// goes to for its seat's arrival seconds or minutes on; that room
+    /// lets the arrival only by what this machine tells of the carry
+    /// then, and the ask's own line goes as the answer comes. What it
+    /// gives: a carry a room's node carries on can arrive. Kept in
+    /// this node's memory alone, as the asks are: a node started again
+    /// tells none, so that arrival is refused and the leaving room's
+    /// node runs its seat again there.
+    fn tell_handed(&self, (quest, from, to): (&str, &str, &str)) {
+        let line = serde_json::json!({
+            "at": jiff::Timestamp::now().to_string(), "by": crate::carry::BY_THE_PERSON,
+            "quest": quest, "from": from, "to": to, "left": false,
+        });
+        let handed = self.carries_handed.lock();
+        let mut handed = handed.unwrap_or_else(std::sync::PoisonError::into_inner);
+        handed.push(line);
+        drop(handed);
+        said!(
+            "{} answered that its own node carries {} on to {}, so that carry is told \
+             for an hour more, by which {} lets its arrival",
+            from.escape_debug(),
+            quest.escape_debug(),
+            to.escape_debug(),
+            to.escape_debug()
+        );
+    }
+
+    /// The carries told as handed to a room's own node
+    /// ([`Self::tell_handed`]) that an arrival may be let by yet at
+    /// `now`, letting go of the others.
+    fn handed_yet(&self, now: jiff::Timestamp) -> Vec<serde_json::Value> {
+        let handed = self.carries_handed.lock();
+        let mut handed = handed.unwrap_or_else(std::sync::PoisonError::into_inner);
+        handed.retain(|line| {
+            let at = line.get("at").and_then(serde_json::Value::as_str);
+            at.and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                .is_some_and(|at| now.duration_since(at) <= crate::carry::ORDERED_ARRIVES_WITHIN)
+        });
+        handed.clone()
     }
 
     /// [`Self::rests`] as of `now`.
@@ -15172,6 +15254,12 @@ impl<S: Store> Shared<S> {
         answer: &serde_json::Value,
         (quest, from, to): (&str, &str, &str),
     ) {
+        // Before the ask's own line goes, so no telling between them
+        // says nothing of a carry the room's node carries on.
+        if answer.get("step").and_then(serde_json::Value::as_str) == Some("handed") {
+            self.tell_handed((quest, from, to));
+            self.tell_carries();
+        }
         let lines = kept::asked(sessions, answer, (quest, from, to), jiff::Timestamp::now());
         let from = from.escape_debug();
         let named = answer.get("sessions").and_then(serde_json::Value::as_array);
@@ -15456,15 +15544,144 @@ impl<S: Store> Shared<S> {
         if let Some(error) = unopened {
             return Err(format!("its talk didn't open here: {error}"));
         }
-        self.keep_persons_carry(&steer, &sessions)?;
+        // Read before its line is kept, so a failure kept beside that
+        // line is this carry's.
+        let began = jiff::Timestamp::now();
+        let beside = self.carries_beside(&steer, &sessions).await;
+        let claimed = beside.as_ref().map(CarriedBeside::claimed);
+        self.keep_persons_carry(&steer, &sessions, claimed)?;
         self.steer_here(&steer, &sessions)?;
         self.keep_told(&steer, &machine, None, person);
+        let carries_on = beside.is_some();
+        if let Some(beside) = beside {
+            self.carry_beside_on(beside, began);
+        }
         Ok(Response::Steered {
             machine,
             by: None,
-            carries_on: false,
+            carries_on,
             carries_with: false,
         })
+    }
+
+    /// Whether this node carries on itself the carry `steer` tells the
+    /// one of `sessions` standing here, and how: only the person's own
+    /// carry, as this node judged who asks, of a seat on a room, bound
+    /// for a room beside it. Where such a carry's steps run in a
+    /// command, or in this room's end of the link its maker dialled,
+    /// a start the room beside refuses leaves the seat ended and its
+    /// work in the handover; carried on here, the node runs the seat
+    /// again where nothing started ([`Self::carry_failed`]). What it
+    /// gives: a room that refuses leaves the seat running where it
+    /// was (the steward's bar of 9 December 2026).
+    ///
+    /// A room is a machine that keeps a record of the one that made
+    /// it ([`Places::maker`]). A room beside it is one that machine
+    /// named so ([`Places::sibling_named`]), and neither this machine
+    /// nor its maker: a carry home is told and carried as it was. The
+    /// seat is carried in the quest the quests' record holds it in,
+    /// its quest's own trees with it; where no record holds it in
+    /// one, as on a room, whose node serves none, in the quest it
+    /// says it runs, with its own work alone: the carry that tells it
+    /// found it by that same word. A quest with another session
+    /// standing here is left to the carry that tells them, since only
+    /// that carry knows which it told. A seat told again is carried
+    /// on again, as one an orchestrator orders twice is: each carry
+    /// holds the seat's done file while it goes on with it, and a
+    /// tell that counted on an earlier carry would leave the seat
+    /// ended in the handover where that one had failed and run it
+    /// here again. Where it isn't carried on for a room beside, the
+    /// log says why and its steps run where it was asked, as before.
+    async fn carries_beside(&self, steer: &Steer, sessions: &[Session]) -> Option<CarriedBeside> {
+        let said = serde_json::Value::Object(steer.body.clone());
+        let act = steer.body.get("act").and_then(serde_json::Value::as_str);
+        if !steer.checked || act != Some("carry") || !steer::claims_the_person(&said) {
+            return None;
+        }
+        let to = steer.body.get("to").and_then(serde_json::Value::as_str)?;
+        let shares = self.shares.clone()?;
+        let maker = shares.maker().ok().flatten()?;
+        if to == self.machine || to == maker || !matches!(shares.sibling_named(to), Ok(true)) {
+            return None;
+        }
+        let address = &steer.address;
+        let left = |why: &str| {
+            said!(
+                "the person's carry of {address} to {}, a room beside this one, isn't \
+                 carried on by this node, so its steps run where it was asked: {why}",
+                to.escape_debug()
+            );
+            None
+        };
+        let target = match self.alone_here(sessions, address) {
+            Ok(target) => target,
+            Err(why) => return left(&why),
+        };
+        let id = easing::id(target);
+        let (quest, recorded) = match recorded_quest(target, &self.served_quests()) {
+            Some((_, quest)) => (quest, true),
+            None => match target.quest.clone().filter(|quest| plain_quest(quest)) {
+                Some(quest) => (quest, false),
+                None => {
+                    return left(
+                        "no quest's record holds its session, and it says none that is a \
+                         plain name",
+                    );
+                }
+            },
+        };
+        let standing = self.lock().state.sessions();
+        if !carries_whole(true, (&quest, &[id], &self.machine), &standing) {
+            return left(
+                "another session of its quest stands here, and only the carry that tells \
+                 them knows which it told",
+            );
+        }
+        let vouched = match self.vouched_on().await {
+            Ok(Some((_, vouched))) if matches!(vouched.by, By::Person) => vouched,
+            Ok(_) => return left("who asks it isn't judged the person's own login"),
+            Err(why) => return left(&why),
+        };
+        Some(CarriedBeside {
+            target: target.clone(),
+            quest,
+            whole: recorded,
+            to: to.to_owned(),
+            shares,
+            vouched,
+        })
+    }
+
+    /// Carries on, in the background, the person's carry `beside` this
+    /// node told its seat from `began` ([`Self::carries_beside`]), as
+    /// the person's own ([`crate::carry::Ordered::by_the_person`]):
+    /// its seat arrives naming nobody, and how it ended is told to no
+    /// cell, since none ordered it. The log says it carries it on,
+    /// since no command's line does.
+    fn carry_beside_on(&self, beside: CarriedBeside, began: jiff::Timestamp) {
+        let CarriedBeside {
+            target,
+            quest,
+            whole,
+            to,
+            shares,
+            vouched,
+        } = beside;
+        said!(
+            "{} is told the person's carry to {}, a room beside this one, for {}, and \
+             this node carries it on: where nothing starts there, it runs here again",
+            target.address.escape_debug(),
+            to.escape_debug(),
+            quest.escape_debug()
+        );
+        let ordered = crate::carry::Ordered::by_the_person();
+        self.carry_on(
+            (vec![target], whole, began),
+            (quest, to, shares),
+            (ordered, None),
+            vouched,
+            None,
+        );
     }
 
     /// Ends the session held as `held` for good, on the one machine
@@ -16377,16 +16594,28 @@ impl<S: Store> Shared<S> {
     /// ([`Self::carried_in`]), which its arrival then declares whether or
     /// not the session has ended by then. Its quest is the one the
     /// quests' record the node serves holds its session in, as an ordered
-    /// carry's is, never the quest its presence claims. A carry to no
+    /// carry's is, never the quest its presence claims, but for a
+    /// room's seat this node carries on to a room beside it, `claimed`
+    /// with the quest it says it runs: a room's node serves no quests'
+    /// record, a carry it carries on needs its line for a failure to
+    /// stand beside and for the fence its seat comes back in, and
+    /// settling such a line lets go of that seat's own trees alone,
+    /// as it does for a seat's own carry. A carry to no
     /// other machine, or of a session no quest's record holds running
-    /// here, is carried with nothing kept, since nothing settles a carry
+    /// here and none is `claimed`, is carried with nothing kept, since
+    /// nothing settles a carry
     /// without its quest, and the log says why. Where it proved the
     /// person asks, the node remembers the fence of each session told
     /// so all the same, line or none ([`Self::remember_fences`]), so
     /// the start that brings one back declares what the ask before the
     /// carry judged. An asker it couldn't read has nothing remembered,
     /// as it has no line kept, and its arrival is strict once gone.
-    fn keep_persons_carry(&self, steer: &Steer, sessions: &[Session]) -> Result<(), String> {
+    fn keep_persons_carry(
+        &self,
+        steer: &Steer,
+        sessions: &[Session],
+        claimed: Option<(&Session, &str)>,
+    ) -> Result<(), String> {
         let carries = steer.body.get("act").and_then(serde_json::Value::as_str) == Some("carry");
         if !carries {
             return Ok(());
@@ -16416,7 +16645,15 @@ impl<S: Store> Shared<S> {
             return unkept("it names no other machine to go to");
         };
         let quests = self.served_quests();
-        let Some((session, known, quest)) = self.kept_of_a_tell(sessions, &quests) else {
+        let claimed = claimed.and_then(|(session, quest)| {
+            let known = ordered::Known {
+                session: crate::carry::session_id(session)?,
+                address: &session.address,
+            };
+            Some((session, known, quest.to_owned()))
+        });
+        let recorded = self.kept_of_a_tell(sessions, &quests);
+        let Some((session, known, quest)) = recorded.or(claimed) else {
             return unkept("no quest's record holds a session of it running here");
         };
         let fence = self.carried_in(Some(session));
@@ -18583,8 +18820,13 @@ impl<S: Store> Shared<S> {
         // session, and its own name is no address to tell: both are
         // the one word a node's carry is kept by, compared as written.
         // Telling it would only say in the log that it can't be told.
+        // Nor did a session order the person's own carry of a room's
+        // seat ([`Self::carries_beside`]): the word it is kept by is
+        // no cell's, and until 9 December 2026 nothing was carried on
+        // by it.
         let itself = ease::by(&self.machine);
-        let ordered_by = std::iter::once(by).filter(|by| *by != itself);
+        let ordered_by =
+            std::iter::once(by).filter(|by| *by != itself && *by != crate::carry::BY_THE_PERSON);
         for address in ordered_by.chain(asked_as.as_deref()) {
             let among = sessions
                 .iter()
@@ -18708,13 +18950,14 @@ impl<S: Store> Shared<S> {
 
     /// How who ordered a carry, `by`, is said to a cell that didn't:
     /// this machine's node by what it ordered it for, since its own
-    /// name is no address, and any other escaped, as the record
-    /// holds it.
+    /// name is no address, the person as the person, and any other
+    /// escaped, as the record holds it.
     fn ordered_said(&self, by: Option<&str>) -> String {
         match by {
             Some(by) if by == ease::by(&self.machine) => {
                 format!("{}'s node to ease that machine", self.machine)
             }
+            Some(crate::carry::BY_THE_PERSON) => "the person".to_owned(),
             by => by.unwrap_or_default().escape_debug().to_string(),
         }
     }
