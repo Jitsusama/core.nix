@@ -1699,7 +1699,12 @@ Provider {
             (listed => listed.waiting.concat(listed.reading))(
                 looksSeenAway[one.id] === undefined ? looks : wantLooksHeard),
             looksSplit.waiting.concat(looksSplit.reading));
-        if (stale !== "") {
+        // A file's look the stream doesn't tell is off his list only where what it tells
+        // is whole (looksWhole): through a gap, as while the to-do daemon starts again at
+        // a switch, a look it lacks may only not be read yet, so his answer is sent, as it
+        // was before a look told no longer was refused.
+        const unread = stale === "unlisted" && one.want === undefined && !looksWhole;
+        if (stale !== "" && !unread) {
             console.info(`Now: look ${Presented.quoted(one.id)} `
                 + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
                 + ", so it wasn't answered");

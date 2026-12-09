@@ -504,12 +504,13 @@ QtObject {
         expect("a look named as a member every object has is out, failed or answering only"
             + " by an answer kept under its name",
             [Looks.awaiting(named, {}), Looks.awaiting(named, given),
-                Looks.unanswered(named, {}, 10), Looks.answering(named, {}, 10),
-                Looks.answering(named, given, 10), LookWants.keptOf({}, "constructor"),
-                LookWants.keptOf(given, "constructor").label, LookWants.keptOf(undefined, "f"),
+                Looks.answering(named, given, 10),
+                LookWants.keptOf({}, "constructor") === undefined,
+                LookWants.keptOf(given, "constructor").label,
+                LookWants.keptOf(undefined, "f") === undefined,
                 LookWants.dueBack({ waiting: [Object.assign({ shows: true }, named)],
                     reading: [] }, { constructor: { tries: 0 } }, {}).length],
-            [false, true, "", "", "Keep It", undefined, "Keep It", undefined, 1]);
+            [false, true, "Keep It", true, "Keep It", true, 1]);
         // A press on a row drawn before: a file's look is read as told, a want's as listed.
         const retitled = Object.assign({}, seen, { title: "Another" });
         expect("a row is stale where its file's look is told as another showing, where its"

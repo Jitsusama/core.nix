@@ -3519,7 +3519,7 @@ ShellRoot {
                     === "Keep It not answered \u00b7 no session to tell",
             JSON.stringify(now.lookSide(nobody, Date.now(), now.forYouSaid(Date.now()))));
         // A press on a row of an older showing of one with nobody to tell keeps nothing
-        // either: asked after, it was kept as an answer that couldn't go, over what stood.
+        // either, the stale question standing before anyone is looked for.
         const loneOnce = toldLone("v", 1);
         toldLone("v", 2);
         const footLone = theLauncher.said;
@@ -3633,14 +3633,31 @@ ShellRoot {
                 [0, 0]]),
             JSON.stringify([staleOut, staleLater]));
         // A look told no longer, its file resolved or gone since its row was drawn, is off
-        // his list: a press on that row sends nothing, keeps nothing and says so.
+        // his list: a press on that row sends nothing, keeps nothing and says so. Only
+        // where the looks told are whole: through a gap one not told may only be unread,
+        // so his answer is sent, as before.
         now.lookAnswers = {};
         now.lookTexts = textsShown;
+        const streamShown = now.lookStream;
+        const wholeShown = [streamShown.answeredThisWatch, streamShown.sources];
+        streamShown.answeredThisWatch = true;
+        streamShown.sources = { looks: "answering" };
         theLauncher.said = [];
         now.answerLook(drawnFourth, queue);
         const toldNoLonger = [Sessions.steered.length - steersOut, "w" in now.lookAnswers,
             theLauncher.said];
+        streamShown.answeredThisWatch = false;
+        theLauncher.said = [];
+        now.answerLook(drawnFourth, queue);
+        const unreadSent = [now.looksWhole, Sessions.steered.length - steersOut,
+            "w" in now.lookAnswers, JSON.stringify(theLauncher.said).includes("on your list")];
+        streamShown.answeredThisWatch = wholeShown[0];
+        streamShown.sources = wholeShown[1];
         theLauncher.said = footShown;
+        expect("a press on a row whose look isn't told while the looks told aren't whole is"
+            + " sent and kept, as one only unread",
+            JSON.stringify(unreadSent) === JSON.stringify([false, 1, true, false]),
+            JSON.stringify(unreadSent));
         expect("a press on a row whose look is told no longer sends nothing, keeps nothing"
             + " and says it's off his list",
             JSON.stringify(toldNoLonger) === JSON.stringify([0, false,
