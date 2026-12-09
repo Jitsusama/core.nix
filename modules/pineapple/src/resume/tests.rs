@@ -34,6 +34,56 @@ fn missed(unread: &Unread, stem: &str) -> String {
 }
 
 #[test]
+fn a_resume_that_fails_part_way_names_what_it_ended_before_it_failed() {
+    let stops = [
+        stop("first", &["everything"]),
+        stop("second", &["everything"]),
+    ];
+    let resumed = |dir: &Path, file: &str| {
+        let kept = fs::read_to_string(dir.join(file)).expect("the record reads");
+        serde_json::from_str::<Value>(&kept).expect("the record parses")["resumed"]["at"] == 7
+    };
+    let part = folder("part-way", &stops);
+    fs::create_dir(part.join("1.new")).expect("a folder in the second record's way");
+    let why = resume(&part, "all", 7, "joel")
+        .expect_err("the second can't be placed")
+        .to_string();
+    assert!(
+        why.ends_with("; ended before that and left so: first")
+            && resumed(&part, "0.json")
+            && !resumed(&part, "1.json"),
+        "a resume that ended one stop and couldn't end the next says why and, after \
+         it, the stop it ended, which stays ended: {why}"
+    );
+    let none = folder("part-way-none", &stops);
+    fs::create_dir(none.join("0.new")).expect("a folder in the first record's way");
+    let why = resume(&none, "all", 7, "joel")
+        .expect_err("the first can't be placed")
+        .to_string();
+    assert!(
+        !why.contains("ended before that") && !resumed(&none, "0.json"),
+        "and one that failed at its first names none: {why}"
+    );
+    // A folder put in the second record's place once the resume has
+    // listed it, so it is the read of it again that fails.
+    let read = folder("part-way-read", &stops);
+    let done = std::cell::Cell::new(false);
+    let why = resume_only(&read, "all", 7, "joel", |record| {
+        if record["id"] == "second" && !done.replace(true) {
+            fs::remove_file(read.join("1.json")).expect("the second is taken away");
+            fs::create_dir(read.join("1.json")).expect("a folder in its place");
+        }
+        true
+    })
+    .expect_err("the second can't be read again")
+    .to_string();
+    assert!(
+        why.ends_with("; ended before that and left so: first") && resumed(&read, "0.json"),
+        "and one whose read of a record again failed names what it ended as well: {why}"
+    );
+}
+
+#[test]
 fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
     let resumed = json!({ "id": "over", "resumed": { "at": 1, "by": "joel" } });
     let dir = folder("cut-short", &[stop("stands", &["everything"]), resumed]);

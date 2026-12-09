@@ -353,7 +353,8 @@ pub fn ended(stop: &Value) -> bool {
 ///
 /// # Errors
 ///
-/// Why a record couldn't be read or rewritten; those before it stay resumed.
+/// Why a record couldn't be read or rewritten; those before it stay
+/// resumed, and are named after why ([`after`]).
 pub fn resume_only(
     folder: &Path,
     scope: &str,
@@ -362,6 +363,22 @@ pub fn resume_only(
     keep: impl Fn(&Value) -> bool,
 ) -> io::Result<Vec<String>> {
     resume_among(folder, standing(folder), scope, at, by, keep)
+}
+
+/// Why a resume failed, `error`, with the stops it had `ended` by
+/// then named after it, where it had ended any: they stay ended, and
+/// a caller answered only why it failed is otherwise told of none of
+/// them, nor is whoever reads its line. Each id is said as a journal
+/// line says names ([`pause::named`]).
+fn after(error: io::Error, ended: &[String]) -> io::Error {
+    if ended.is_empty() {
+        return error;
+    }
+    let ended = pause::named(ended);
+    io::Error::new(
+        error.kind(),
+        format!("{error}; ended before that and left so: {ended}"),
+    )
 }
 
 /// As [`resume_only`], of the stops `standing` in `folder` as one read
@@ -384,7 +401,8 @@ fn resume_among(
         // where it isn't the stop listed, as one pressed since, or isn't
         // one picked as it reads now.
         let _alone = crate::placed::alone(folder);
-        let Some(mut record) = crate::placed::there(&stop.file)?
+        let there = crate::placed::there(&stop.file).map_err(|error| after(error, &resumed))?;
+        let Some(mut record) = there
             .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"] && keep(now))
         else {
             continue;
@@ -392,7 +410,8 @@ fn resume_among(
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
-        crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)?;
+        crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)
+            .map_err(|error| after(error, &resumed))?;
         resumed.push(stop.id);
     }
     Ok(resumed)
@@ -490,9 +509,10 @@ const QUIET_MOST: usize = 8;
 /// once every reach is weighed: how many they were, the stops they
 /// name that weren't ended, and the first thing one of them couldn't
 /// read; a reader stopped before that line leaves those reaches
-/// untold. None of these lines tells what a reach ended before it
-/// failed ([`told`]), or before a reader was stopped within it. A
-/// reach that failed is told however many ended none, as it ever was.
+/// untold. A reach that failed tells what it ended before it failed
+/// in why it failed ([`told`]); none of these lines tells what a
+/// reach ended before a reader was stopped within it. A reach that
+/// failed is told however many ended none, as it ever was.
 pub fn told_each(
     folder: &Path,
     reaches: &[Target],
@@ -569,8 +589,8 @@ fn beside(left: &[String], unread: Option<&str>) -> String {
 /// words, so it is said on one short line, and so is each stop's id
 /// ([`beside`]). Where the resume failed,
 /// the line names the scope and the resume and says why, on one short
-/// line too, and not what it ended before it failed, which stays
-/// ended.
+/// line too, which names what it ended before it failed, left ended
+/// ([`after`]), cut as any long cause is.
 #[must_use]
 pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
     let scope = one_line(scope, " ");
