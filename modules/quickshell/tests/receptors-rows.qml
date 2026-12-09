@@ -363,7 +363,9 @@ PlaceCase {
     // Beside a realm whose node answers, one never there is still said: at
     // home's right though the other holds a record that names no source, which
     // makes no row; inside, as the sentence for none listed by those answering;
-    // and in the head while the place is entered, whatever the other lists.
+    // and in the head while the place is entered, whatever the other lists and
+    // though it was walked to through Machine: pressing where no realm is
+    // heard, and in part, a find's count ahead of it, beside one that is.
     function someUnheard() {
         same("a node never there beside one answering with none is said at home's right",
             [partly.all.length, partly.homeSays(), atHome(partly)],
@@ -372,10 +374,15 @@ PlaceCase {
             [partly.collection.empty, partly.emptyState, beside.emptyState, unserved.emptyState,
                 listless.emptyState],
             ["No receptor is listed by the nodes answering.", "partial", "partial", "silent", ""]);
+        const head = place => {
+            const from = PlaceRow.entered([{ row: { category: "computer" } },
+                { row: { from: place } }]);
+            return [from.pressing, from.inPart];
+        };
         same("the head says the realms no row speaks for while the place is entered",
-            [partly.pressing, beside.pressing, unserved.pressing, listless.pressing,
-                theReceptors.pressing],
-            ["absent not answering", "absent not answering", "not answering", "", ""]);
+            [head(partly), head(beside), head(unserved), head(listless), head(theReceptors)],
+            [["", "absent not answering"], ["", "absent not answering"], ["not answering", ""],
+                ["", ""], ["", ""]]);
     }
 
     // Answering again, the node's own words are said again, as it serves
