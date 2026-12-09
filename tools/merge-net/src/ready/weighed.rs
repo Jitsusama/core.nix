@@ -19,7 +19,9 @@
 //! away, one in a crate the change's crates are in, read or are read
 //! by, or what judges a list file one of them moved. It is asked one
 //! thing more: whether main moved a lock or the flake's own file,
-//! which every check's derivation is read from. Where main moved none
+//! which every check's derivation is read from, the own lock of one
+//! crate apart, which is that crate's file (`own.rs`). Where main
+//! moved none
 //! of these, only the named checks the weighing didn't build are
 //! built, beside those that judge the whole tree.
 //!
@@ -81,7 +83,8 @@
 //! it is kept (`FRESH_FOR`), where all of that which reaches the
 //! change is files both moved that no build compiles. What is tied
 //! to a build is weighed again whatever its age: a file in a crate
-//! or of Rust or C source, a lock, the flake's own file and what
+//! or of Rust or C source, a lock but a far crate's own, the flake's
+//! own file and what
 //! judges a list file; and so is a file naming a path the other side
 //! took away, a break git shows already. Code that doesn't build
 //! with the change doesn't build at all, and one such crate is the
@@ -100,6 +103,8 @@ use serde_json::{Value, json};
 
 use super::overlap::Here;
 use crate::state::{State, now, short};
+
+mod own;
 
 /// How long a weighing speaks, in seconds: a day. Each main it stands
 /// at steps over more that no file's name shows, and one left longer
@@ -144,7 +149,8 @@ const COMPILED: [&str; 6] = ["rs", "c", "h", "cc", "cpp", "hpp"];
 
 /// What main moved that reaches a change: the `files`, and whether
 /// any is `tied` to a build, or to a break git shows already: one in
-/// a crate or of compiled source, a lock, the flake's own file, what
+/// a crate or of compiled source, a lock but a far crate's own, the
+/// flake's own file, what
 /// judges a list file, or one naming a path the other side took away.
 #[derive(Debug, PartialEq)]
 struct Reached {
@@ -245,8 +251,9 @@ fn forget_old(folder: &Path, now: u64) {
 
 /// The files main moved from `from` to `main`, in the repository
 /// `repo` is in, that reach `commit`'s change as a pass made at `from`
-/// is judged by, each once; with them each lock and the flake's own
-/// file, and whether any of them is in a crate or is one of those. An
+/// is judged by, each once; with them the flake's own file and each
+/// lock but one crate's own (`own.rs`), and whether any of
+/// them is in a crate or is one of those. An
 /// error where git doesn't
 /// say, as of a `from` that `main` doesn't come after, or of crates
 /// it couldn't read.
@@ -294,14 +301,18 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
     // change's isn't in the head's own tree.
     let (own, mains) = (Crates::read(repo, commit)?, Crates::read(repo, main)?);
     let judged = quarantine_list::judged_anew(&files, &since).cloned();
+    let more = own.beside_in_either(&mains, &files, &since);
     // Every check's derivation is read from the flake's own file and
-    // its lock, and a crate's from its lock: no crate's reach says so.
+    // its lock, and a crate's from a lock: no crate's reach says so.
+    // One crate's own lock is that crate's file, and `more` holds it
+    // where the crate is beside the change's (`own.rs`).
+    let manifest = |file: &str| super::text_at(repo, main, file).ok();
     let unheld = since.iter().filter(|file| {
         let kind = Path::new(file).extension();
-        file.as_str() == "flake.nix" || kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"))
+        let lock = kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"));
+        file.as_str() == "flake.nix" || (lock && !own::one_crates(file, &manifest))
     });
     let unheld: Vec<String> = unheld.cloned().collect();
-    let more = own.beside_in_either(&mains, &files, &since);
     // A file both moved that a crate holds is among `more`.
     let compiled = reached.iter().any(|file| {
         let kind = Path::new(file).extension().and_then(|kind| kind.to_str());

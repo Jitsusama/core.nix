@@ -105,7 +105,9 @@ nothing that reaches the change, as any pass is judged, nor a lock or the
 flake's own file, those checks aren't built again,
 only the ones that
 judge the whole tree and any the weighing didn't build
-(`tools/merge-net/src/ready/weighed.rs`).
+(`tools/merge-net/src/ready/weighed.rs`). The own lock of one crate is
+that crate's file, so it counts only where the crate is beside the
+change's; a workspace's lock always counts.
 
 Until ten minutes after it is kept, a weighing stands through what
 main has moved since it began that does reach the change, where all of
@@ -114,7 +116,8 @@ that landed while it ran sends no writer to weigh again behind it, and
 main's own run after the merge reads what the two make together.
 
 What is tied to a build is weighed again whatever the weighing's age: a
-file in a crate or of Rust or C source, a lock, the flake's own file and
+file in a crate or of Rust or C source, a lock but a far crate's own, the
+flake's own file and
 what judges a list file. So is a file naming a path the other side took
 away. Each weighing heard through a landing is kept as a line of
 `through.jsonl` in merge-net's state folder.
