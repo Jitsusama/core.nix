@@ -329,7 +329,7 @@ const TAKEN: &str = "the process that asked can't be told from one that took its
 /// which had gone by then; one that took the number before then is
 /// read as the asker. Where the node reads no start, as on a Mac,
 /// the number is all there is and is taken at its word.
-pub(super) fn still_the_asker(
+pub(in crate::node) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
 ) -> Result<(), String> {
