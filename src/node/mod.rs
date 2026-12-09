@@ -96,6 +96,14 @@ mod network;
 mod nowhere;
 mod once;
 mod recall;
+/// A recall's bounds, as PROTOCOL.md says them in numbers laid by
+/// hand, for a test outside the crate to hold the document to.
+pub mod recall_bounds {
+    pub use super::recall::{
+        ID_LONGEST, LINE_LONGEST, LINES_MOST, SESSIONS_MOST, TEXT_MOST, WAITS_LONGEST,
+        WAITS_UNSAID, WORD_LONGEST, WORDS_MOST,
+    };
+}
 mod rested;
 mod rests;
 mod stood;

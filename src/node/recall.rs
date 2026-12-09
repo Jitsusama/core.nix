@@ -33,36 +33,36 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use super::secret_asks::Group;
 
 /// The most sessions one ask names.
-const SESSIONS_MOST: usize = 64;
+pub const SESSIONS_MOST: usize = 64;
 
 /// The most words one session is searched for, those it must hold
 /// all of and those it may hold any of together.
-const WORDS_MOST: usize = 8;
+pub const WORDS_MOST: usize = 8;
 
 /// The most characters of one word.
-const WORD_LONGEST: usize = 64;
+pub const WORD_LONGEST: usize = 64;
 
 /// The most lines one ask may ask of a session, and how many it asks
 /// where it says none.
-const LINES_MOST: u64 = 20;
+pub const LINES_MOST: u64 = 20;
 
 /// The most characters of one line found.
-const LINE_LONGEST: usize = 400;
+pub const LINE_LONGEST: usize = 400;
 
 /// The longest an ask may wait for a machine's reader, in
 /// milliseconds.
-const WAITS_LONGEST: u64 = 30_000;
+pub const WAITS_LONGEST: u64 = 30_000;
 
 /// How long an ask that says no time waits, in milliseconds.
-const WAITS_UNSAID: u64 = 10_000;
+pub const WAITS_UNSAID: u64 = 10_000;
 
 /// The most bytes of a session's id, or of the id of a log's entry.
-const ID_LONGEST: usize = 96;
+pub const ID_LONGEST: usize = 96;
 
 /// The most bytes of text one machine's answer holds, every line's
 /// together: a session whose lines would pass it is cut there and
 /// said to hold more, and each session after it is unread.
-const TEXT_MOST: usize = 1024 * 1024;
+pub const TEXT_MOST: usize = 1024 * 1024;
 
 /// The most bytes of the one line a reader says. An answer in shape
 /// is shorter: 64 sessions of 20 lines of 400 characters, each
