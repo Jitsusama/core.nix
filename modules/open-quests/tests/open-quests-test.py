@@ -126,6 +126,15 @@ def plan(stage: str, *body: str) -> str:
     return "\n".join(["---", "kind: plan", f"stage: {stage}", "---", "# A Plan", "", *body, ""])
 
 
+def briefly(lines: list[str]) -> list[str]:
+    """Give lines for a failure to name, each word cut to its first six characters.
+
+    A line here holds the shape of a token, joined as the source never holds it, and a
+    failure's words go into a build's log: a word cut short still tells which line it was.
+    """
+    return [" ".join(word[:6] for word in line.split()) for line in lines]
+
+
 def an_open_quests_unticked_lines_are_listed(kept: Kept) -> None:
     kept.quest(
         OPEN,
@@ -363,16 +372,21 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         # no flag's either.
         "deploy --token *-" + "hunter7r" + "*",
         # Past a run of marks that opens with a dash and that a space sets off, which is no
-        # flag, and past a run of seven marks, the longest stepped over.
+        # flag, and past a run of seven marks, the longest stepped over: one that opens with
+        # a dash, which is stepped as far as any other, and one that does not.
         "deploy --token -- " + "hunter7s" * 2,
         "login --password - " + "hunter7t" * 2,
         "deploy --token -> " + "hunter7v" * 2,
+        "deploy --token -*-*-*- " + "hunter5a" * 2,
         "deploy --token *!*!*!* " + "hunter7u" * 2,
         # The same past a lone dash under a flag only the page shows, where the line as
         # written says the dash before the value is escaped and so no flag's.
         "**--password** - \\-" + "hunter7w" * 2,
         # And under a flag found as written, where the dash past the lone one is in marks.
         "deploy --token - *-" + "hunter7x" + "*",
+        # Both again past an arrow, which each of the two patterns has to step over.
+        "**--password** -> \\-" + "hunter7y" * 2,
+        "deploy --token -> *-" + "hunter7z" + "*",
         # Meant, as a cost: a next flag in bold after a flag found as written, and prose
         # about a flag past a dash a space sets off.
         "deploy --password **--dry-run-everywhere**",
@@ -573,13 +587,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     items = said["items"]
     withheld = [sorted(item) for item in items[: len(secrets)]]
     kept_back = [secret for secret, item in zip(secrets, withheld, strict=True) if "text" in item]
-    assert kept_back == []
+    assert kept_back == [], briefly(kept_back)
     assert [item["text"] for item in items[len(secrets) :]] == plain
     assert kept.index()["withheld"] == len(secrets) + 1 + 2
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert named.encode() not in written
     leaked = [secret for secret in secrets if max(secret.split(), key=len).encode() in written]
-    assert leaked == []
+    assert leaked == [], briefly(leaked)
     assert b"hunter" not in written
     assert b"ghp_" not in written
 
