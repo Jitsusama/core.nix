@@ -601,6 +601,14 @@ pub(super) fn yet_to_look(dir: &Path, store: &Memory) -> Shared<Memory> {
     skiff
 }
 
+/// The scratch folder of quests in `dir`, made: a node reads a
+/// handover only under one it can open.
+pub(super) fn scratch_in(dir: &Path) -> PathBuf {
+    let scratch = dir.join("scratch");
+    fs::create_dir_all(&scratch).expect("the scratch folder");
+    scratch
+}
+
 /// Has skiff look every four minutes from `from` minutes ago to
 /// `to` minutes ago, as a node that never stops looking does: one
 /// that looked no more than a few minutes apart watched all the
@@ -624,7 +632,7 @@ async fn an_end_of_a_session_this_node_watched_says_its_leaving_was_watched() {
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     looked_through(&skiff, 60, 24);
     runs_here(&store, "0e7e", &json!({}));
     looked_through(&skiff, 20, 16);
@@ -655,7 +663,7 @@ async fn a_session_seen_running_long_after_a_look_that_couldnt_read_is_watched_a
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     looked_through(&skiff, 90, 62);
     runs_here(&store, "0e8a", &json!({}));
     let blind = dir.path().join("unread");
@@ -690,7 +698,7 @@ async fn an_end_of_a_session_this_node_did_not_watch_says_no_leaving() {
     session(&store, "0e7f", false, 40, &json!({}));
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     looked_through(&skiff, 60, 32);
     runs_here(&store, "0e80", &json!({}));
     looked(&skiff, 28);
@@ -751,7 +759,7 @@ async fn an_end_says_no_leaving_of_a_session_last_seen_running_as_the_node_start
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     runs_here(&store, "0e8b", &json!({}));
     looked_through(&skiff, 20, 16);
     session(&store, "0e8b", false, 15, &json!({}));
@@ -777,7 +785,7 @@ async fn an_end_says_no_leaving_of_a_session_a_look_that_couldnt_read_saw_runnin
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     looked_through(&skiff, 60, 32);
     runs_here(&store, "0e8c", &json!({}));
     looked(&skiff, 28);
@@ -809,7 +817,7 @@ async fn an_end_says_no_leaving_of_a_session_the_node_stopped_looking_at() {
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     looked_through(&skiff, 60, 24);
     runs_here(&store, "0e8e", &json!({}));
     looked_through(&skiff, 20, 16);
@@ -838,7 +846,7 @@ async fn an_end_says_no_leaving_where_a_look_left_a_done_file_or_a_mark_unread()
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    let scratch = dir.path().join("scratch");
+    let scratch = scratch_in(dir.path());
     skiff.scratch = Some(scratch.clone());
     looked_through(&skiff, 60, 24);
     runs_here(&store, "0e88", &json!({"quest": QUEST}));
@@ -1536,4 +1544,129 @@ async fn a_time_past_any_clock_said_of_a_session_stops_no_look() {
         ["0e51"],
         "the look went on, and the one that went on is no end"
     );
+}
+
+// Our round on the word `leaving`
+// (council-20261209T033502624-000038, F24): the command always names
+// a scratch folder of quests, so a node whose folder is absent, as
+// on a machine where no quest was ever loaded, or one it can't open,
+// read every handover as empty and said the word. A look that can't
+// open that folder read no handover: its ends say the two words.
+#[tokio::test]
+async fn a_node_whose_scratch_folder_cant_be_opened_says_no_leaving_of_an_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    skiff.scratch = Some(dir.path().join("no-such-scratch"));
+    looked_through(&skiff, 60, 24);
+    runs_here(&store, "0e98", &json!({}));
+    looked_through(&skiff, 20, 16);
+    session(&store, "0e98", false, 15, &json!({}));
+    looked_through(&skiff, 12, 0);
+    looks(&skiff);
+    let line = kept_line(dir.path(), "0e98").expect("its end is kept");
+    assert_eq!(
+        (&line["why"], &line["by"]),
+        (&json!("ended"), &json!(["own", "seen"])),
+        "ended, by the two words and no more: {line}"
+    );
+}
+
+// The same round (F2): a session's presence may stand and name its
+// quest no more, as one whose process went does, and the quest it
+// named before was read under only once that presence was gone. So
+// a done file there the node couldn't read went unseen, and the end
+// said the word. The quest a presence last named is read under
+// whatever the presence says since.
+#[tokio::test]
+async fn a_done_file_is_looked_for_under_the_quest_a_standing_presence_named_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let scratch = dir.path().join("scratch");
+    skiff.scratch = Some(scratch.clone());
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    looked_through(&skiff, 60, 24);
+    runs_here(&store, "0e99", &json!({"quest": QUEST}));
+    looked_through(&skiff, 20, 16);
+
+    // Its process goes, its presence naming no quest now, and what
+    // stands at its done file's name is a folder.
+    fs::create_dir_all(handover.join("0e99.done.json")).expect("a folder there");
+    session(&store, "0e99", false, 15, &json!({}));
+    looked_through(&skiff, 12, 0);
+    looks(&skiff);
+    let line = kept_line(dir.path(), "0e99").expect("its end is kept");
+    assert_eq!(
+        (&line["why"], &line["by"]),
+        (&json!("ended"), &json!(["own", "seen"])),
+        "ended, by the two words and no more: {line}"
+    );
+}
+
+// Our round on the word `leaving`
+// (council-20261209T033502624-000038, F1 and F10): the word is said
+// of a session that names a quest, whose handover the node reads and
+// finds nothing of that session in, another's done file beside: so a
+// reading that took every handover as unread would be seen.
+#[tokio::test]
+async fn an_end_of_a_watched_session_that_names_a_quest_says_its_leaving_was_watched() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let scratch = scratch_in(dir.path());
+    skiff.scratch = Some(scratch.clone());
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    let done = json!({"session": "0e9b", "at": jiff::Timestamp::now().to_string()});
+    fs::write(handover.join("0e9b.done.json"), done.to_string()).expect("another's done file");
+    looked_through(&skiff, 60, 24);
+    runs_here(&store, "0e9a", &json!({"quest": QUEST}));
+    looked_through(&skiff, 20, 16);
+    session(&store, "0e9a", false, 15, &json!({"quest": QUEST}));
+    looked_through(&skiff, 12, 0);
+    looks(&skiff);
+    let line = kept_line(dir.path(), "0e9a").expect("its end is kept");
+    assert_eq!(
+        (&line["why"], &line["by"]),
+        (&json!("ended"), &json!(["own", "seen", "leaving"])),
+        "its handover read, and nothing of it there: {line}"
+    );
+}
+
+// The same round (F4 and F14): a reading of the presences that came
+// up short says nothing of the sessions it left out, so what is kept
+// of one it left out, when the node last saw it running, is kept.
+#[tokio::test]
+async fn a_short_reading_of_the_presences_lets_go_of_no_session_seen_running() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    runs_here(&store, "0e9c", &json!({}));
+    looked(&skiff, 8);
+    let seen = skiff.ran.spoke("0e9c");
+    assert!(seen.is_some(), "seen running in no hold");
+
+    store.refuse_presences(&["0e9c"]);
+    looked(&skiff, 4);
+    assert_eq!(
+        skiff.ran.spoke("0e9c"),
+        seen,
+        "kept through a short reading"
+    );
+    store.refuse_presences(&[]);
+    store
+        .remove_own_presence("0e9c")
+        .expect("its presence goes");
+    looked(&skiff, 0);
+    assert_eq!(skiff.ran.spoke("0e9c"), None, "and let go by a whole one");
 }

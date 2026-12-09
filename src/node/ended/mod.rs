@@ -392,9 +392,11 @@ struct Sight {
 /// [`every::LEFT_WITHIN`] before the node last saw it running,
 /// since a session writes its done file while it still runs; so
 /// the node's first look, its latest look that couldn't read
-/// ([`blind`](Self::blind)) or came long after the one before it,
-/// and the latest that left that session's own done file or
-/// start's mark unread must each be earlier than that. An end
+/// ([`blind`](Self::blind)), came long after the one before it or
+/// by a clock that had gone back, and the latest that left that
+/// session's own done file or start's mark unread must each be
+/// earlier than that. Those times only move on: a clock set back
+/// moves none of them earlier. An end
 /// judged of one that is says
 /// [`every::LEAVING`], and of any other, one this node never saw
 /// running among them, does not. The quest its presence last named
@@ -405,6 +407,16 @@ struct Sight {
 /// last a hold here ran.
 #[derive(Debug, Default)]
 pub struct Ran(Mutex<Memo>);
+
+/// What a look that came late took away ([`Ran::saw`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Late {
+    /// How long after the look before it this one came: less than
+    /// nothing where the clock went back between the two.
+    pub after: jiff::SignedDuration,
+    /// How many sessions this node watched until then.
+    pub watched: usize,
+}
 
 /// How far apart two looks may be and both still watch: a node looks
 /// each minute, and one that didn't for longer than this, stalled,
@@ -420,7 +432,8 @@ struct Memo {
     began: Option<jiff::Timestamp>,
     /// Its latest look that couldn't read all it needed
     /// ([`Ran::blind`]), where one couldn't, or that came further
-    /// from the look before it than [`LOOKS_APART`].
+    /// from the look before it than [`LOOKS_APART`], or before it
+    /// by a clock that went back: the latest time either look said.
     dark: Option<jiff::Timestamp>,
     /// Its latest look.
     last: Option<jiff::Timestamp>,
@@ -438,7 +451,7 @@ impl Memo {
             return false;
         };
         let read = |dark: Option<jiff::Timestamp>| dark.is_none_or(|dark| dark < from);
-        self.began.is_some_and(|began| began <= from) && read(self.dark) && read(sight.unread)
+        self.began.is_some_and(|began| began < from) && read(self.dark) && read(sight.unread)
     }
 }
 
@@ -453,13 +466,31 @@ impl Ran {
     /// reading of the presences came up short. A look further
     /// from the one before it than [`LOOKS_APART`] is taken as
     /// one that couldn't read ([`blind`](Self::blind)): what said
-    /// a session left may have come and gone in between.
-    pub fn saw<'a>(&self, running: impl Iterator<Item = &'a str>, now: jiff::Timestamp) {
+    /// a session left may have come and gone in between. So is a
+    /// look timed before the one before it, by a clock that went
+    /// back, at the later of the two times: how long the node
+    /// didn't look can't be told, and a sighting the clock dated
+    /// ahead would else outrank every look after it. Such a look
+    /// is handed back, with how many sessions it took the watch
+    /// from, for the node to say.
+    pub fn saw<'a>(
+        &self,
+        running: impl Iterator<Item = &'a str>,
+        now: jiff::Timestamp,
+    ) -> Option<Late> {
         let mut kept = self.lock();
         kept.began.get_or_insert(now);
-        // A node that stopped looking read nothing meanwhile.
-        if (kept.last).is_some_and(|last| now.duration_since(last) > LOOKS_APART) {
-            kept.dark = Some(now);
+        let mut late = None;
+        if let Some(last) = kept.last {
+            let after = now.duration_since(last);
+            // A node that stopped looking read nothing meanwhile.
+            if after.is_negative() || after > LOOKS_APART {
+                let watched = (kept.sights.values())
+                    .filter(|sight| kept.watches(sight))
+                    .count();
+                kept.dark = kept.dark.max(Some(last.max(now)));
+                late = Some(Late { after, watched });
+            }
         }
         kept.last = Some(now);
         for session in running {
@@ -471,6 +502,7 @@ impl Ran {
             };
             kept.sights.entry(session.to_owned()).or_insert(fresh).at = now;
         }
+        late
     }
 
     /// Takes in each of `running` as [`saw`](Self::saw) does, and
@@ -482,23 +514,25 @@ impl Ran {
         running: impl Iterator<Item = &'a str> + Clone,
         kept: &HashSet<&str>,
         now: jiff::Timestamp,
-    ) {
-        self.saw(running.clone(), now);
+    ) -> Option<Late> {
+        let late = self.saw(running.clone(), now);
         let runs: HashSet<&str> = running.collect();
         self.lock().sights.retain(|session, _| {
             runs.contains(session.as_str()) || kept.contains(session.as_str())
         });
+        late
     }
 
     /// Marks the look at `now` as one that couldn't read all it
     /// needed: what said a session left may have come and gone
     /// unseen, so no session is watched that this node last saw
     /// running before this look, at it, or within
-    /// [`every::LEFT_WITHIN`] after it.
+    /// [`every::LEFT_WITHIN`] after it. The latest such look
+    /// stands, whatever a clock that went back says of one since.
     pub fn blind(&self, now: jiff::Timestamp) {
         let mut kept = self.lock();
         kept.began.get_or_insert(now);
-        kept.dark = Some(now);
+        kept.dark = kept.dark.max(Some(now));
     }
 
     /// When this node last saw `session` running here, where a
@@ -562,7 +596,7 @@ impl Ran {
             return;
         };
         if seen.unread {
-            sight.unread = Some(now);
+            sight.unread = sight.unread.max(Some(now));
         }
         let at = sight.at;
         let was = sight.went.take().filter(|went| went.until >= at);

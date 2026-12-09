@@ -1748,6 +1748,11 @@ const ENDS_SETTLE: i64 = 0;
 /// How the log's line opens, said once, where a look can note no end.
 const ENDS_UNNOTED: &str = "no session is noted as ended for good, as ";
 
+/// What the log says, once until it opens, where the scratch folder
+/// of quests can't be opened at a look, before that folder's path.
+const LEAVINGS_UNWATCHED: &str =
+    "no session's leaving is watched, as the scratch folder of quests at ";
+
 /// Since when a carry is shown: a day ago.
 fn shown_since() -> jiff::Timestamp {
     let now = jiff::Timestamp::now();
@@ -9747,16 +9752,44 @@ impl<S: Store> Shared<S> {
                 .collect();
             // A reading of the presences that came up short says
             // nothing of the sessions it left out, so none is let go.
-            if self.ends.short() {
-                self.ran.saw(self.seen_running(sessions), now);
+            self.looked_late(if self.ends.short() {
+                self.ran.saw(self.seen_running(sessions), now)
             } else {
-                self.ran.look(self.seen_running(sessions), &kept, now);
-            }
+                self.ran.look(self.seen_running(sessions), &kept, now)
+            });
             let here = (sessions.iter()).filter(|one| one.machine == self.machine);
             self.ran
                 .works_on(here.filter_map(|one| Some((one.id.as_str(), one.quest.as_deref()?))));
         }
         seen
+    }
+
+    /// Says that a look came late, or by a clock that went back,
+    /// where sessions have no seats ([`ended::Late`]): the node
+    /// watched no leaving meanwhile, so an end it notes of a
+    /// session it had watched says the word no more, and what
+    /// reads the record should know why the count of those fell.
+    fn looked_late(&self, late: Option<ended::Late>) {
+        let Some(ended::Late { after, watched }) = late else {
+            return;
+        };
+        if self.launches_as.is_some() {
+            return;
+        }
+        let how = if after.is_negative() {
+            format!(
+                "this machine's clock went back {} seconds between two looks of this node",
+                after.as_secs().unsigned_abs()
+            )
+        } else {
+            let seconds = after.as_secs();
+            format!("this node looked {seconds} seconds after its look before")
+        };
+        said!(
+            "{how}, so what said a session left may have come and gone unseen: none of the \
+             {watched} it watched is watched now, nor any until it is seen running a quarter \
+             of an hour on"
+        );
     }
 
     /// The sessions the holds `over` ran, each with when the latest
@@ -9815,17 +9848,40 @@ impl<S: Store> Shared<S> {
     /// a hold here last ran that runs here no more. What says such
     /// a one left may be cleared away before that hold ends, so it
     /// is kept from the look that saw it. A node with no scratch
-    /// folders of quests to read a handover in watches none.
-    fn watches(
+    /// folder of quests to read a handover in watches none, nor
+    /// does one that can't open that folder at this look, as where
+    /// it is absent, no folder or closed to this account: every
+    /// handover under it reads as empty then, and the log says so
+    /// once until it opens. One that opens and is not the folder
+    /// the sessions here write under can't be told from one
+    /// nothing was written in. Nothing is taken where sessions
+    /// have seats, whose leavings are kept with their seats.
+    fn takes_leavings(
         &self,
         judged: &[ended::every::Gone],
         left: &dyn Fn(&ended::every::Gone) -> ended::every::Leaving,
         now: jiff::Timestamp,
     ) {
+        if self.launches_as.is_some() {
+            return;
+        }
         // A node that shares no quests reads no handover, so no
         // done file or start's mark: it watches no leaving.
-        if self.scratch.is_none() {
-            self.ran.blind(now);
+        match self
+            .scratch
+            .as_deref()
+            .map(|scratch| (scratch, fs::read_dir(scratch)))
+        {
+            None => self.ran.blind(now),
+            Some((_, Ok(_))) => self.unreadable.read_again(LEAVINGS_UNWATCHED),
+            Some((scratch, Err(error))) => {
+                self.ran.blind(now);
+                let scratch = scratch.display();
+                let why = format!("{LEAVINGS_UNWATCHED}{scratch} can't be opened: {error}");
+                if self.unreadable.first(&why) {
+                    said!("{why}");
+                }
+            }
         }
         for session in self.ran.unjudged(judged) {
             let one = ended::every::Gone {
@@ -9929,7 +9985,7 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
-        self.watches(&gone, &|one| seen(one, None), now);
+        self.takes_leavings(&gone, &|one| seen(one, None), now);
         let rules: &[&str] = if has_seats {
             &every::SEATED
         } else {
@@ -9954,9 +10010,10 @@ impl<S: Store> Shared<S> {
     /// machine, the latest of it: the newest carry this node kept of
     /// it, unless it refused that one; the done file it wrote in its
     /// quest's handover as it left, that quest being the one its
-    /// carry or its presence here names, or the one its presence
-    /// last named where that is gone and sessions have no seats
-    /// ([`ended::Ran::quest`]); the mark there that the machine
+    /// carry or its presence here names, and the one its presence
+    /// last named where sessions have no seats, whatever that
+    /// presence says since ([`ended::Ran::quest`]), each read
+    /// once; the mark there that the machine
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
     /// says.
@@ -10007,13 +10064,15 @@ impl<S: Store> Shared<S> {
             .find(|other| other.id == session && other.machine == self.machine);
         // Read only for a session whose id one file can be named for.
         let named = Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
-        // Once its presence here is gone, the quest that presence
-        // last named, where sessions have no seats.
-        let last = (here.is_none()).then(|| self.ran.quest(session)).flatten();
-        let quests = (carry.map(|carry| carry.said("quest")).into_iter())
+        // The quest its presence here last named, where sessions
+        // have no seats: that presence may be gone, or name none.
+        let last = self.ran.quest(session);
+        let mut quests: Vec<&str> = (carry.map(|carry| carry.said("quest")).into_iter())
             .chain(here.and_then(|here| here.quest.as_deref()))
             .chain(last.as_deref())
-            .filter(|quest| named && forage::is_quest_id(quest));
+            .filter(|quest| named && forage::is_quest_id(quest))
+            .collect();
+        quests.dedup();
         let mut unread = false;
         for quest in quests {
             let Some(scratch) = &self.scratch else {
@@ -10099,7 +10158,7 @@ impl<S: Store> Shared<S> {
             // Which session a hold ran isn't taken in while the
             // carries can't be read; who runs here is seen all the
             // same, and when is kept.
-            self.ran.saw(self.seen_running(sessions), now);
+            self.looked_late(self.ran.saw(self.seen_running(sessions), now));
             return;
         };
         let coming_back = {

@@ -6,7 +6,9 @@
 //! ([`super::every_end`]): ended is answered of no session that
 //! record wouldn't tell as it is asked.
 
-use super::every_end::{began, ended, looked_through, looks, runs_here, session, yet_to_look};
+use super::every_end::{
+    began, ended, looked_through, looks, runs_here, scratch_in, session, yet_to_look,
+};
 use super::told_lost::{ended_here, started};
 use super::*;
 
@@ -133,7 +135,7 @@ async fn an_end_this_node_notes_of_its_own_is_one_the_claims_reader_takes() {
     let store = Memory::default();
     session(&store, "0e5d", false, 0, &json!({}));
     let mut skiff = yet_to_look(dir.path(), &store);
-    skiff.scratch = Some(dir.path().join("scratch"));
+    skiff.scratch = Some(scratch_in(dir.path()));
     looked_through(&skiff, 60, 24);
     runs_here(&store, "0e5c", &json!({}));
     looked_through(&skiff, 20, 16);
