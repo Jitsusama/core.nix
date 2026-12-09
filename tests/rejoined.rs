@@ -1085,3 +1085,73 @@ fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_
         "joined once more, as Return was pressed once"
     );
 }
+
+// Council 000073 on the change before this one: a window that hears
+// keys from the moment its join has ended must still drop what was
+// typed at the join itself, which was meant for the program joined.
+// A Ctrl+C typed there and never read by that program closes no
+// window that then stays.
+#[test]
+fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let go = dir.path().join("go");
+    // The join waits to be told to end, so the key is typed at it.
+    let join = format!(
+        "stty -isig -icanon -echo\nmkfifo {go}\nprintf 'typing'\nread -r end < {go}\nexit 7",
+        go = go.display()
+    );
+    stand_ins_ending(dir.path(), 1, &join);
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(window.says("typing"), "the join runs: {:?}", window.said);
+    window.press("\u{3}");
+    fs::write(&go, "end\n").expect("the join is told to end");
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// What the window does with a spelling it can't read, pinned before
+// any is read: one longer than any key's closes nothing, though its
+// end would spell Ctrl+C, so the window is there still and Return
+// joins again; and a Ctrl+C handed on as a key in the middle of one
+// broken off is read for itself and closes the window.
+#[test]
+fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press(&format!("\u{1b}[{}99;5u", "0".repeat(30)));
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "it is there still, and Return joins it again: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "it stays again as that join ends: {:?}",
+        window.said
+    );
+    window.press("\u{1b}[99");
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+}
