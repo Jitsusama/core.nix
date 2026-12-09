@@ -26,10 +26,22 @@ use crate::record::{Session, State};
 
 /// The fields of a steer the harness reads, which are all that is written:
 /// `now` sends words into the turn under way, rather than after it, and
-/// `by` and `why` say who ordered an orchestrator's carry and for what.
-const FIELDS: [&str; 13] = [
+/// `by` and `why` say who ordered an orchestrator's carry and for what,
+/// and `takes` what the machine it goes to says the program laying its
+/// work down there takes, as the node that tells it read it.
+const FIELDS: [&str; 14] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
+    TAKES,
 ];
+
+/// The field of an ordered carry saying what the machine it goes to
+/// takes: the line that machine declares
+/// ([`crate::declared::Declared::carry_takes`]), or [`TAKES_UNSAID`].
+pub const TAKES: &str = "takes";
+
+/// What an ordered carry's [`TAKES`] says where the machine it goes to
+/// declares no such line, or isn't known.
+pub const TAKES_UNSAID: &str = "unsaid";
 
 /// What the person may do besides talk, as the harness's `STEER_ACTS`
 /// says: close ends a session for good, where stop only interrupts it,
@@ -174,6 +186,14 @@ impl Steer {
             }
         } else if ORDERING.iter().any(|field| body.contains_key(*field)) {
             return Err("only an ordered carry says who ordered it and why".to_owned());
+        }
+        if let Some(takes) = body.get(TAKES)
+            && (act != Some(ordered::ACT) || !takes.is_string())
+        {
+            return Err(
+                "only an ordered carry says what its machine takes, as one line of `takes`"
+                    .to_owned(),
+            );
         }
         // A carry names where to, as a machine names itself, a move one of
         // the places a session moves to, and nothing else names a place.

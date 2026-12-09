@@ -3,7 +3,8 @@
 //! refuses, how many processors it is given where it shows more, or when
 //! it leaves. Only the machine's built configuration declares it, as a
 //! file it writes where every end of a link on the machine finds it;
-//! nothing said at run time changes it. A machine whose configuration says
+//! nothing said at run time changes it, but the one line a file beside
+//! it says ([`CARRY_TAKES`]). A machine whose configuration says
 //! nothing, or says it in a shape this build doesn't read, declares
 //! nothing known, never a guess.
 //!
@@ -237,6 +238,73 @@ pub struct Declared {
         deserialize_with = "trees_or_none"
     )]
     pub trees: Option<Trees>,
+    /// What the program that lays a carried session's work down there
+    /// says it takes, the one line it printed, as whoever laid that
+    /// program wrote it: in a file named [`CARRY_TAKES`] beside the
+    /// configuration, which stands over a word here, so it may be
+    /// written again as that program changes with nothing else touched.
+    /// A node that orders a carry there copies it to the session it
+    /// tells, whose harness judges by it whether its tree is taken
+    /// there before it leaves. None where neither says a line as
+    /// [`carry_takes_read`] reads one, which spoils only it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "carry_takes_or_none"
+    )]
+    pub carry_takes: Option<String>,
+}
+
+/// The name of the file beside a machine's configuration that says
+/// what the program laying a carried session's work down there takes
+/// ([`Declared::carry_takes`]).
+pub const CARRY_TAKES: &str = "takes";
+
+/// The longest line read as what such a program takes, the most the
+/// harness that judges by it reads.
+pub const CARRY_TAKES_LONGEST: usize = 400;
+
+/// `said` as what such a program takes: one line, its ends trimmed,
+/// with something in it, [`CARRY_TAKES_LONGEST`] bytes at most and no
+/// control character; none otherwise.
+#[must_use]
+pub fn carry_takes_read(said: &str) -> Option<String> {
+    let line = said.trim();
+    let fits = (1..=CARRY_TAKES_LONGEST).contains(&line.len());
+    (fits && !line.chars().any(char::is_control)).then(|| line.to_owned())
+}
+
+/// What such a program takes as declared, or none where it is no line
+/// as [`carry_takes_read`] reads one, which spoils only it, never the
+/// rest of what's declared.
+fn carry_takes_or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<String>, D::Error> {
+    Ok(Option::<serde_json::Value>::deserialize(said)?
+        .and_then(|takes| takes.as_str().and_then(carry_takes_read)))
+}
+
+/// What the file named [`CARRY_TAKES`] beside the configuration at
+/// `file` says: none where there is no such file, or it holds no line
+/// as [`carry_takes_read`] reads one. It is opened without following
+/// a link or waiting on a pipe, and read no further than a line of
+/// the most may run, since the node reads it at each measuring.
+fn carry_takes_beside(file: &Path) -> Option<String> {
+    use rustix::fs::{Mode, OFlags};
+    use std::io::Read as _;
+
+    let beside = file.with_file_name(CARRY_TAKES);
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let opened = fs::File::from(rustix::fs::open(&beside, flags, Mode::empty()).ok()?);
+    if !opened.metadata().is_ok_and(|kind| kind.is_file()) {
+        return None;
+    }
+    let mut said = Vec::new();
+    // Its line's end and one byte past the most, so a longer line
+    // reads as too long rather than as its opening.
+    let most = u64::try_from(CARRY_TAKES_LONGEST + 2).unwrap_or(u64::MAX);
+    opened.take(most).read_to_end(&mut said).ok()?;
+    carry_takes_read(std::str::from_utf8(&said).ok()?)
 }
 
 /// How a start cuts a tree of its own here ([`Declared::trees`]).
@@ -1085,6 +1153,12 @@ pub fn read(file: &Path) -> Option<Declared> {
             said!("what {} declares isn't read: {why}", file.display());
         })
         .ok()?;
+    let mut declared = declared;
+    // The file beside it stands over its own word, so whoever lays
+    // the program it speaks of says it anew with nothing else touched.
+    if let Some(takes) = carry_takes_beside(file) {
+        declared.carry_takes = Some(takes);
+    }
     for line in declared
         .kept_lively
         .iter()
@@ -2032,6 +2106,7 @@ mod tests {
                 needs_in: Vec::new(),
                 prefers_in: Vec::new(),
                 trees: None,
+                carry_takes: None,
             }),
             "it reads as declared"
         );
@@ -2173,6 +2248,7 @@ mod tests {
             needs_in: Vec::new(),
             prefers_in: Vec::new(),
             trees: None,
+            carry_takes: None,
         };
         assert!(
             !lasting.is_worker(),
