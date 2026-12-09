@@ -19,7 +19,7 @@ const QUEST: &str = "QEST-20261115-HARBOR";
 /// stands. What it
 /// answers as, the session as the carry held it, and when the carry
 /// began.
-fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff::Timestamp) {
+pub(super) fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff::Timestamp) {
     let mut skiff = forking_skiff(dir, &[("s-harbour", "HARBOR", "skiff")], By::Person);
     skiff.carries = dir.join("carries.jsonl");
     let scratch = dir.join("scratch");
@@ -46,7 +46,7 @@ fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff::Timestamp
 /// What skiff does once the carry of `session` to tern that `by`
 /// ordered, carried on from `began`, failed at `step`, which said
 /// `why`.
-async fn carry_fails(
+pub(super) async fn carry_fails(
     skiff: &Shared<Memory>,
     (session, began): (&Session, jiff::Timestamp),
     by: &str,

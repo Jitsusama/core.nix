@@ -5554,6 +5554,12 @@ struct Shared<S> {
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
     vouched: Option<Arc<Vouched>>,
+    /// The start this node asks to bring back a session whose carry
+    /// it carried on failed, as its command, word for word, with the
+    /// cell that carry's line kept as the session's starter here
+    /// ([`Self::back_here`]); none for every client, and for every
+    /// other ask of the node's own.
+    brings_back: Option<Arc<(Vec<String>, String)>>,
     /// Set once the node stops, so what it carries on in the background
     /// waits no longer.
     stopped: Arc<std::sync::atomic::AtomicBool>,
@@ -8630,6 +8636,7 @@ impl<S: Store> Shared<S> {
             client_started: None,
             client_user: None,
             vouched: None,
+            brings_back: None,
             stopped: Arc::default(),
             served: Arc::new(Served::start(serves)),
             builders: Arc::new(Builders::start(builders)),
@@ -14451,9 +14458,11 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// Whether this node's book names `address` as the cell that asked
-    /// the start held here as `held`: an agent's, since the book names no
-    /// starter of the person's start, and no hold two of `sessions`
+    /// Whether this node's book names `address` the starter of the
+    /// start held here as `held` ([`starts::Starts::starters`]): the
+    /// cell that asked an agent's start, or the cell the session a
+    /// start brings in left with, which is all the book names of a
+    /// start booked as the person's; and of no hold two of `sessions`
     /// claim, since the book can't say which of them it started.
     fn started_here(&self, held: &str, address: &str, sessions: &[Session]) -> bool {
         self.starts
@@ -14874,8 +14883,10 @@ impl<S: Store> Shared<S> {
                 // proved asking here, ends it where it went, and the
                 // machine holding it takes that only where it booked the
                 // start as relayed from here. The book names no starter of
-                // the person's start but, of their carry of a session, the
-                // cell it left with, so no cell ends any other of theirs.
+                // the person's start but the cell a session it brings in
+                // left with, of their carry's arrival or of a session this
+                // node brings back as theirs, so no cell ends any other of
+                // theirs.
                 hold::end::Asker::Session(address)
                     if self.starts.starters().of(machine, held) == Some(address.as_str()) =>
                 {
@@ -18078,7 +18089,10 @@ impl<S: Store> Shared<S> {
             return Err(WORD_GONE.to_owned());
         }
         let start = self.back_start(id);
-        let asking = self.asking_in(start.work.fence);
+        let mut asking = self.asking_in(start.work.fence);
+        asking.brings_back = self
+            .failed_left_started_by(id)
+            .map(|starter| Arc::new((start.command.clone(), starter)));
         let started = match answered(&asking, Ok(Request::Start(start))).await {
             Answer::Ok(Response::Started(started)) => started,
             Answer::Ok(other) => return Err(format!("its start was answered {other:?}")),
@@ -20084,7 +20098,10 @@ impl<S: Store> Shared<S> {
     /// ([`Start::starter`]): whatever the ask said there is taken
     /// off it. Of a start asked at this node's own socket it is this
     /// node's own reading ([`Self::started_what_it_carries`]), said
-    /// so to the machine the start is relayed to. Of one `relayed`
+    /// so to the machine the start is relayed to, or, of the start
+    /// by which this node brings back a session whose carry failed,
+    /// what that carry's line kept
+    /// ([`Self::brought_back_started_by`]). Of one `relayed`
     /// here it is what the relaying node said, kept as
     /// [`Self::starter_relayed`] keeps one, by the proof the relay is
     /// counted beside its machine's alone by
@@ -20099,10 +20116,41 @@ impl<S: Store> Shared<S> {
         let said = asked.starter.take();
         let left = match relayed {
             Some(relay) => Self::starter_relayed(relay, said, asked),
-            None => self.started_what_it_carries(by, asked),
+            None => self
+                .started_what_it_carries(by, asked)
+                .or_else(|| self.brought_back_started_by(asked)),
         };
         asked.starter = left.clone().map(Maker::Cell).and_then(Maker::fit);
         left
+    }
+
+    /// The cell this node's own carry kept as the starter of the
+    /// session `asked` brings back here, where `asked` is the start
+    /// this node itself asks once that carry, which it carried on,
+    /// failed with nothing started where it went
+    /// ([`Self::back_here`]): its command is, word for word, the one
+    /// that ask was made with, on the node's own clone that asks it
+    /// and nothing else. No client's ask is that clone's, so
+    /// whoever reopens a session starts it.
+    fn brought_back_started_by(&self, asked: &Start) -> Option<String> {
+        let back = self.brings_back.as_deref()?;
+        (back.0 == asked.command).then(|| back.1.clone())
+    }
+
+    /// The cell the carry of the session `id` that failed kept as
+    /// its starter here as it left ([`Self::starter_left`]): the
+    /// newest carry this node kept of it from here, the one
+    /// [`Self::failed_unstarted`] brings it back by, where it is
+    /// kept as failed ([`kept::failed_at`]) and its line names a
+    /// cell.
+    fn failed_left_started_by(&self, id: &str) -> Option<String> {
+        let carries = self.carries_looked_at();
+        let newest = carries
+            .iter()
+            .find(|carry| carry.said("session") == id && carry.said("from") == self.machine)?;
+        kept::failed_at(newest)?;
+        let starter = newest.said("starter");
+        forage::is_address(starter).then(|| starter.to_owned())
     }
 
     /// The cell `from`'s node `said` the session `asked` carries left
