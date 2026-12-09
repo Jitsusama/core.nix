@@ -11,15 +11,78 @@
 //! moves the choice. A button is the cell's only while the keys are,
 //! and only if the cell asked.
 
+use alacritty_terminal::term::TermMode;
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+
+use super::{Does, Mode, Modes, Move, Step};
+use crate::{keys, mouse};
+
+/// How many lines one turn of the wheel scrolls a cell's own: his
+/// editor's `mousescroll`, as it comes.
+const LINES: i32 = 3;
+
+impl Modes {
+    /// Takes what the mouse did over the cell, and says what it does.
+    pub(super) fn pointed(&mut self, pointed: MouseEvent, cell: TermMode) -> Vec<Does> {
+        let back = match pointed.kind {
+            MouseEventKind::ScrollUp => true,
+            MouseEventKind::ScrollDown => false,
+            // A button, or the wheel turned sideways, which nothing
+            // of the window's goes by.
+            _ if self.mode == Mode::Cell => return sent(pointed, cell),
+            _ => return Vec::new(),
+        };
+        match self.mode {
+            Mode::Cell | Mode::Normal => self.wheeled(back, pointed, cell),
+            Mode::Find(_) | Mode::Listed(_) => {
+                vec![Does::Choose(Step::By(if back { -1 } else { 1 }))]
+            }
+            Mode::Command(_) | Mode::Search { .. } => Vec::new(),
+        }
+    }
+
+    /// What the wheel does turned over the cell, back or on.
+    fn wheeled(&mut self, back: bool, pointed: MouseEvent, cell: TermMode) -> Vec<Does> {
+        if cell.intersects(TermMode::MOUSE_MODE) {
+            return sent(pointed, cell);
+        }
+        if cell.contains(TermMode::ALT_SCREEN) {
+            // One arrow a turn, as his terminal sends them: it has
+            // counted the lines already.
+            let arrow = if back { KeyCode::Up } else { KeyCode::Down };
+            let arrow = Event::Key(KeyEvent::new(arrow, KeyModifiers::NONE));
+            return keys::typed(&arrow, cell)
+                .filter(|_| cell.contains(TermMode::ALTERNATE_SCROLL))
+                .map(Does::Send)
+                .into_iter()
+                .collect();
+        }
+        // The keys are taken as Shift+Escape takes them: whatever was
+        // held for the cell behind Ctrl+\ is let go unsent.
+        self.held.clear();
+        self.mode = Mode::Normal;
+        vec![Does::Scroll(Move::Lines(if back { LINES } else { -LINES }))]
+    }
+}
+
+/// What the mouse did, sent to a cell that asked to hear it.
+fn sent(pointed: MouseEvent, cell: TermMode) -> Vec<Does> {
+    mouse::spelt(pointed, cell)
+        .map(Does::Send)
+        .into_iter()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Instant;
 
     use alacritty_terminal::term::TermMode;
-    use crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
     use super::super::tests::pi;
     use super::super::{Does, Mode, Modes, Move, Step};
+    use crate::pressed::{CONTROL, NONE, key};
 
     /// The mouse doing `kind` at the fifth column of the third row.
     fn mouse(kind: MouseEventKind) -> Event {
@@ -84,6 +147,25 @@ mod tests {
             "the wheel turned on didn't scroll on by three lines"
         );
         assert_eq!(modes.mode, Mode::Normal, "a wheel gave the keys back");
+    }
+
+    #[test]
+    fn a_wheel_that_takes_the_keys_lets_go_what_was_held_for_the_cell() {
+        let now = Instant::now();
+        let mut modes = Modes::default();
+        let first = key(KeyCode::Char('\\'), CONTROL);
+        assert_eq!(modes.take(&first, TermMode::empty(), now), []);
+        took(&mut modes, MouseEventKind::ScrollUp, TermMode::empty());
+        assert_eq!(modes.mode, Mode::Normal, "the cell kept the keys");
+        let gives = key(KeyCode::Char('i'), NONE);
+        modes.take(&gives, TermMode::empty(), now);
+        assert_eq!(modes.mode, Mode::Cell, "i didn't give the keys back");
+        let typed = key(KeyCode::Char('x'), NONE);
+        assert_eq!(
+            modes.take(&typed, TermMode::empty(), now),
+            vec![Does::Send(b"x".to_vec())],
+            "the cell was sent a key held before the wheel took the keys"
+        );
     }
 
     #[test]
