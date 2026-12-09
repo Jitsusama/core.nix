@@ -3,6 +3,7 @@
 use super::*;
 
 mod beat;
+mod copies_named;
 mod held;
 mod laid;
 mod reached;

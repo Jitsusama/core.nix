@@ -933,3 +933,63 @@ fn the_machine_that_keeps_copies_is_sent_nothing_an_open_view_would_keep() {
         );
     }
 }
+
+// The name is kept where each link of the machine reads it, as the
+// node starts, and a node started without the word takes it away
+// and says so (the security seat's row and the keeper of the store,
+// 9 December 2026): a link that comes in is a process of its own
+// and never hears the node's start line.
+#[test]
+fn a_node_keeps_the_name_it_is_told_for_copies_and_one_started_without_takes_it_away() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let known = keys(home, "known", A_KEY);
+    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
+    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
+
+    let (node, bin) = dialling(
+        home,
+        &["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies", &word],
+    );
+    let _ = asked(home, &bin, "mycelium@192.0.2.7");
+    assert_eq!(
+        fs::read_to_string(&kept).ok().as_deref(),
+        Some("\"tern\""),
+        "the name is kept beside the claims by the time the node dials"
+    );
+    drop(node);
+
+    let (_node, _) = dialling(home, &["--ssh", "mycelium@192.0.2.7"]);
+    let said = says(home, "tern is kept no longer as the name");
+    assert!(
+        said.contains("started without --ssh-keeps-copies"),
+        "it says why the name went: {said}"
+    );
+    assert!(!kept.exists(), "and the name is taken away");
+}
+
+// The name is what a link by another way is refused by, and the
+// store keeps it as it keeps a machine's record: one no record is
+// kept under could be kept nowhere, so it is a wrong start line.
+#[test]
+fn a_word_of_copies_whose_name_no_record_is_kept_under_is_a_wrong_start_line() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let known = keys(home, "known", A_KEY);
+    let long = "n".repeat(201);
+    for name in ["tern.local", long.as_str()] {
+        let word = format!("{name}=mycelium@192.0.2.7={}", known.display());
+        let words = ["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies", &word];
+        let (ended, dialled) = ends(home, &words);
+        let said = String::from_utf8_lossy(&ended.stderr);
+        assert_eq!(
+            (ended.status.code(), dialled),
+            (Some(64), false),
+            "it ends as a wrong ask, having dialled nothing: {said}"
+        );
+        assert!(
+            said.contains("is no name a machine's record is kept under"),
+            "saying what is wrong with the name: {said}"
+        );
+    }
+}
