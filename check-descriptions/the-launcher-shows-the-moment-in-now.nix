@@ -85,5 +85,6 @@
   one left by a later boot or carried here again; and a notices daemon that refuses a
   search is said in the journal once for each spell of refusing, by its code and how many
   letters its words held, and left unasked for a minute, the spell's end said once too, by
-  the answer or the hello that ended it and how long the refusing stood
+  the answer or the hello that ended it and how long the refusing stood; and a refresh
+  listing kept words inside a held key's wait leaves that key's answer said as found
 ''
