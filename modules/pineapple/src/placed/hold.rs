@@ -25,16 +25,17 @@ thread_local! {
 /// dropped, or gone on with unheld.
 #[must_use = "the folder is let go as soon as this is dropped"]
 #[derive(Debug)]
-pub(crate) struct Hold(
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "kept only so the folder is held until this is dropped"
-        )
-    )]
-    Option<File>,
-);
+pub(crate) struct Hold(Option<File>);
+
+impl Drop for Hold {
+    /// Lets the folder go as this is dropped, said outright and not
+    /// left to its file's close alone; where that fails the close does.
+    fn drop(&mut self) {
+        if let Some(held) = &self.0 {
+            let _ = held.unlock();
+        }
+    }
+}
 
 #[cfg(test)]
 impl Hold {
