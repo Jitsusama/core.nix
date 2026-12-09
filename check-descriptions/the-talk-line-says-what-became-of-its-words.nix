@@ -22,8 +22,9 @@
   parts words a space, heard only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
-  word or by a count of none, asks however its mark is set and however long it is with at
-  most two words after the thing it starts and no colon setting a task off, or speaks of a
+  word or by a count of none, asks however its mark is set, in six words in all or
+  however long with at most two words after the thing it starts, no colon on that thing
+  setting a task off, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
   no session for is said over the one cell the node says is joined from the kitty drawing
