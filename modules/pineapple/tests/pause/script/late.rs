@@ -1,8 +1,8 @@
 //! A stop's script that begins on a machine after its resume ran there:
 //! each run of a stop is sent before its resume, so this one came late
-//! and nothing sent after it would undo it. It leaves the record as the
-//! resume left it, refuses no start, and ends as a failure of its own,
-//! saying why.
+//! and nothing sent after it would let go what it refused. It leaves
+//! the record as the resume left it, refuses no start, and ends as a
+//! failure of its own, saying why.
 
 use std::fs;
 use std::path::Path;

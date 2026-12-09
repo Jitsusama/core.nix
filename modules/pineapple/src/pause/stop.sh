@@ -99,10 +99,11 @@ sweep() {
 # leaves its mark all the same where it can, as each resume that ends
 # well does: each run of a stop is sent before its resume, so one that
 # begins after its resume ran here came late, held up on the way, and
-# nothing sent after it would let go what it refused or end the record
-# it put back: a resume sent here again finds this mark and asks
-# nothing. Such a stop does nothing: the record stays as
-# its resume left it, or unwritten, and no start is refused. It ends as
+# nothing sent after it would let go what it refused: a resume sent
+# here again finds this mark and asks nothing, and a record put back
+# is ended again only where one is so sent. Such a stop does nothing:
+# the record stays as its resume left it, or unwritten, and no start
+# is refused. It ends as
 # a failure of its own and says why, so whoever still listens, as where
 # the mark isn't its resume's, is told nothing stopped here. The mark of
 # a resume with nothing to undo is left as it can be: one that can't be
@@ -117,7 +118,7 @@ sweep() {
 # be running still: it ends as a failure of its own before it writes
 # a record or asks anything, and is sent again in a minute, since
 # starts let go under a stop still asking would be refused once that
-# stop was answered, with nothing sent after to let them go, and a
+# stop was answered, with nothing sent after that lets them go, and a
 # record resumed under one not yet written would be put back
 # standing. A stop that finds any mark of its resume's came late, as
 # one that finds that resume's `resumed` mark, and does nothing: its
@@ -145,7 +146,9 @@ sweep() {
 # does from its start, or one whose sender's clock reads the two that
 # far apart, isn't waited for: a resume that crosses it then
 # may let go starts it refuses after, or resume a record it puts back
-# standing, with nothing sent after, as before there were turns. And
+# standing, with nothing sent after that lets those starts go, and the
+# record ended again only where a resume is sent here once more, as
+# before there were turns. And
 # the resume's mark is only where a resume ran: one mycelium says it
 # never ran, after a stop it said it never ran either, isn't sent
 # again, so that stop come late lands as before. One that only went

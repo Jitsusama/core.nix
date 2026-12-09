@@ -243,8 +243,8 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
 /// known here, so the line says only what this resume doesn't do.
 /// The script writes its mark before it asks, so a stop may be named
 /// whose ask the node then failed, which errs toward saying held. One
-/// run of it asks with no mark: a stop's second run on a machine,
-/// over starts its first kept as refused before it, where their list
+/// run of it asks with no mark: a stop's later run on a machine, over
+/// starts an earlier one kept as refused before it, where their list
 /// doesn't say. That stop isn't named here, though its hold may have
 /// landed on starts let go since.
 /// Where the folder can't be listed, or a name in it can't be read,
