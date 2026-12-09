@@ -1324,6 +1324,42 @@ mod tests {
         );
     }
 
+    // A window that stays closes at Ctrl+D as at Ctrl+C, handed over
+    // as a key or as the end of what is typed, and said of Ctrl+C
+    // alone that it closes the window. Ctrl+D is what leaves a shell,
+    // so a person could close a window by a key it never named. Each
+    // line that says what closes it names both, within the 40
+    // columns such a line may take.
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_stays_names_each_key_that_closes_it() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted_from: Some(6),
+            ..Scripted::ending(&[(137, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        rejoin("skiff", &mut joining, Waits::default(), pressed)
+            .await
+            .expect("it ends");
+
+        let closes: Vec<&str> = (joining.said.iter().map(String::as_str))
+            .filter(|line| line.contains("closes this window"))
+            .collect();
+        assert_eq!(
+            closes.len(),
+            2,
+            "said as it stays and as the node no longer says"
+        );
+        for line in closes {
+            assert!(
+                line.contains("Ctrl+C") && line.contains("Ctrl+D"),
+                "each key that closes it is named: {line}"
+            );
+            assert!(line.chars().count() <= 40, "within 40 columns: {line}");
+        }
+    }
+
     // Joel's laptop (2026-12-09): at the 76 columns his windows open
     // at, a window that stayed showed its session's name and none of
     // what Return and Ctrl+C do, which came last in one long line.
