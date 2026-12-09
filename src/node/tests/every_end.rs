@@ -412,6 +412,100 @@ async fn a_holds_end_is_no_word_of_a_session_that_left_it_before() {
     );
 }
 
+// The same hold, of one that ran on here past its carry's hour: the
+// node saw it there after that, so it came back or never left, and
+// the hold's end is its end, as before, by the rules of a machine
+// whose sessions are the node's own.
+#[tokio::test]
+async fn a_holds_end_ends_a_session_seen_in_it_past_its_carrys_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let _let_go = joined_hold(dir.path(), &store, "5e551076", ("0e76", "0e78"));
+    looked(&skiff, 180);
+    carried_away(&skiff, "0e76", 120);
+    looked(&skiff, 30);
+    assert!(ended(&skiff).is_empty(), "none ended while its hold stands");
+
+    store
+        .remove_own_presence("0e76")
+        .expect("its presence goes");
+    hold_ends(dir.path(), "5e551076");
+    looks(&skiff);
+    let kept = ends(&skiff);
+    assert_eq!(
+        kept.keys().collect::<Vec<_>>(),
+        ["0e76"],
+        "one seen running in its hold an hour and more after its carry was ordered \
+         ended with that hold: {kept:?}"
+    );
+    let line = kept_line(dir.path(), "0e76").expect("its end is kept");
+    assert_eq!(
+        line["by"][0], "own",
+        "by the rules of its own account: {line}"
+    );
+}
+
+// Our rounds on the mend (councils 000031 and 000032): a look that
+// can note no end, as one that can't read which sessions are parked
+// or one that can't read the carries, still sees who runs in a hold.
+// When each was last seen running is taken in at those looks too:
+// one that came back from a carry and was seen running only by such
+// looks ended with its hold, as before, and is not kept as having
+// left by a time from before them. Another that ended before them
+// shows the look in the middle noted none.
+#[tokio::test]
+async fn a_look_that_can_note_no_end_still_sees_who_runs_in_a_hold() {
+    for unread in ["the marks of parked sessions", "the carries"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        began(dir.path(), 2);
+        let store = Memory::default();
+        let held = dir.path().join("held");
+        let mut skiff = started(dir.path(), &store);
+        skiff.carries = dir.path().join("carries.jsonl");
+        let (holder, program) = holds_for_real(&held, "5e551077");
+        let _let_go = LetGo(vec![holder, program]);
+        runs_here(&store, "0e77", &json!({"wake": held.join("5e551077.wake")}));
+        looked(&skiff, 180);
+        carried_away(&skiff, "0e77", 120);
+
+        // A file where a folder is read, or a folder where a file
+        // is, from here until the hold has ended.
+        let blind = dir.path().join("unread");
+        let read = if unread == "the carries" {
+            fs::create_dir(&blind).expect("a folder where a file is read");
+            std::mem::replace(&mut skiff.carries, blind)
+        } else {
+            fs::write(&blind, "").expect("a file where a folder is read");
+            std::mem::replace(&mut skiff.parked, blind)
+        };
+        session(&store, "0e79", false, 40, &json!({}));
+        looked(&skiff, 30);
+        assert!(
+            ended(&skiff).is_empty(),
+            "a look that can't read {unread} notes no end"
+        );
+        store
+            .remove_own_presence("0e77")
+            .expect("its presence goes");
+        hold_ends(dir.path(), "5e551077");
+        if unread == "the carries" {
+            skiff.carries = read;
+        } else {
+            skiff.parked = read;
+        }
+        looks(&skiff);
+        assert_eq!(
+            ended(&skiff),
+            ["0e77", "0e79"],
+            "one seen running in its hold after its carry's hour, by a look that \
+             couldn't read {unread}, ended with that hold"
+        );
+    }
+}
+
 // Which session is away on a carry can't be told while the carries
 // can't be read, so none is noted as ended until they read.
 #[tokio::test]

@@ -169,6 +169,45 @@ async fn an_end_noted_with_no_rules_keeps_none_while_its_session_is_seen_gone() 
     }
 }
 
+// Our round on the mend of 8 December (council 000031, F9): an end
+// noted by `own` alone is one a node from before `seen` judged,
+// which read a hold's end as its session's last word. It is kept
+// and answered with `own` alone, look after look, by a node that
+// notes its own by both: what purges by `seen` takes it as no end.
+#[tokio::test]
+async fn an_end_noted_by_own_alone_is_kept_and_answered_by_own_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ago = |hours: i64| {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
+        at.to_string()
+    };
+    let hour = ago(1);
+    let noted = json!({"session": "0e59", "since": hour, "at": hour, "why": "ended",
+                       "by": ["own"]});
+    let said = format!("{}\n{noted}\n", json!({"began": ago(48)}));
+    let file = dir.path().join("ends-work.jsonl");
+    fs::write(&file, said).expect("the file");
+    let store = Memory::default();
+    session(&store, "0e59", false, 0, &json!({"at": hour}));
+    let skiff = started(dir.path(), &store);
+    for look in 1..=2 {
+        looks(&skiff);
+        let kept = fs::read_to_string(&file).expect("the file");
+        let kept: Vec<Value> = (kept.lines())
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .filter(|line: &Value| line["session"] == "0e59")
+            .collect();
+        let noted = std::slice::from_ref(&noted);
+        assert_eq!(kept.as_slice(), noted, "look {look}: kept as it was noted");
+        let stands = stands(&skiff, &["0e59"]);
+        assert_eq!(
+            stands["0e59"],
+            json!({"is": "ended", "since": hour, "by": ["own"]}),
+            "look {look}: and answered by the rule it was noted by alone: {stands}"
+        );
+    }
+}
+
 // The line a person reads of an end says the rules it was judged by,
 // whatever a rule holds said as text, or that its node said none.
 #[test]
