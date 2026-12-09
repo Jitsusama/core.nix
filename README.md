@@ -475,3 +475,12 @@ window before showed last, and Ctrl+^, said by this terminal as
 Ctrl+6, opens it. From the kept check as it stands at that
 commit, run once. Its own README has the table, the keys and
 what the run doesn't show.
+
+## first-and-last-1
+
+Core's branch `jitsusama/portal-first-and-last-buffer` at
+aa300f354516: `]` and capital `B` open the last buffer by number,
+as his editor's own keys do, where the portal's line used to say
+the pair wasn't here. One picture from the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
