@@ -7,6 +7,7 @@
 //! tells is the test's to say.
 
 use super::*;
+use crate::node::nowhere::{Ender, Starts};
 
 /// A start as a listing says one, in UTC and the C locale.
 const STARTED: &str = "Wed Dec 9 10:00:00 2026";
@@ -159,5 +160,66 @@ async fn where_a_listing_tells_processes_a_carry_refused_says_the_step_that_refu
         shared.carries_for("gull").await,
         Ok(()),
         "and the end an ssh login runs carries, as before"
+    );
+}
+
+// A `Listed` end's word of a line held back counted only while a
+// listing showed it. One that tells nothing, as a Mac's under load
+// may, is no word that the end left (VTE40Q's row 70967021 and
+// council 000029): its sender would be told early of a line the
+// link holds.
+#[test]
+fn a_listing_that_tells_nothing_at_a_look_keeps_what_its_end_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, ..] = ends();
+    let shared = listing(dir.path(), &login(), &[end]);
+    fs::remove_file(dir.path().join("tools/bin/ps")).expect("the listing is taken away");
+    assert!(
+        shared.ends_yet(
+            "tern",
+            &Ender::Listed(end, STARTED.to_owned()),
+            &Starts::new()
+        ),
+        "no listing told that the end left"
+    );
+}
+
+// Where a claim is read, a word naming no mesh name finds no claim
+// and is refused. Where a listing tells processes nothing held the
+// name, so the person's process could fill the ends a node keeps
+// with names no link is with (council 000029).
+#[tokio::test]
+async fn where_a_listing_tells_processes_a_word_of_no_mesh_name_is_no_links() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, ..] = ends();
+    let mut shared = listing(dir.path(), &login(), &[end]);
+    shared.client = Some(end);
+    for named in ["tern/../gull".to_owned(), "t".repeat(65)] {
+        let word = crate::wire::Fared {
+            machine: named,
+            ..word()
+        };
+        let refused = shared.fared(word).await.expect_err("no link is with it");
+        assert!(
+            refused.contains("ends no link, since none is with a machine so named"),
+            "a name no mesh gives: {refused}"
+        );
+    }
+}
+
+// Where no person works every asker is an agent's. The step said
+// was a pi above the end, which sent its reader looking for one
+// (council 000029).
+#[tokio::test]
+async fn where_no_person_works_a_word_refused_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, ..] = ends();
+    let mut shared = listing(dir.path(), &login(), &[end]);
+    shared.processes = Arc::new(Processes::Listed(dir.path().join("tools")).unattended());
+    shared.client = Some(end);
+    let refused = shared.fared(word()).await.expect_err("an agent's word");
+    assert!(
+        refused.contains("no person works here, so every asker is an agent's"),
+        "the step that refused: {refused}"
     );
 }
