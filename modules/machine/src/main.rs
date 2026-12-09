@@ -517,6 +517,18 @@ struct Daemon {
     /// alone, where ordering siblings by where they stood sent every one
     /// after it again (FEH1HE, 2026-11-10).
     kept: BTreeMap<&'static str, Kept>,
+    /// The places a watch beginning was read for and doesn't hold yet
+    /// (`read_for`). A watch is read for before it's held, outside the
+    /// lock that holds the watches, and a watch of another place
+    /// beginning or ending between the two let the rows just made go as
+    /// no watch's, so the watch was answered without them, or told they'd
+    /// gone, until the read a second on. A step into Machine begins five
+    /// watches at once: under load the shell heard all seven of Power's
+    /// records gone 13 ms after its watch was answered, and where Machine
+    /// was left within that second they stayed gone, so Battery's Health
+    /// was unfound from the root in 4 of 28 lab runs of the launcher's
+    /// goes-places test (2026-12-09).
+    arriving: BTreeSet<&'static str>,
     /// What the processor's telemetry last told, while it's asked.
     telemetry: telemetry::Heard,
     /// The kinds whose source said they changed, to be asked again now.
@@ -865,6 +877,7 @@ fn shared(root: &Root, words: Option<Words>, served: Arc<Served>) -> Shared {
             disk: disk_rows::Disk::default(),
             acting: firmware_rows::Acting::default(),
             kept: BTreeMap::new(),
+            arriving: BTreeSet::new(),
             telemetry: telemetry::Heard::default(),
             hurried: HashSet::new(),
             slept: Arc::new(Mutex::new(Value::Null)),
@@ -963,11 +976,18 @@ fn reads(daemon: &Daemon) -> HashSet<String> {
 }
 
 /// Lets a place's reads go once nothing watches its rows, so a shut
-/// launcher keeps none, and the next watch starts afresh.
+/// launcher keeps none, and the next watch starts afresh. A place a
+/// watch beginning was read for is kept until that watch is held and
+/// ends (`arriving`); one whose watch never comes to be held, its
+/// connection lost between, is kept until a watch of it next is.
 fn let_go(daemon: &mut Daemon) {
     let held = daemon.held.len();
     for place in PLACES {
         if makes(daemon, place) {
+            daemon.arriving.remove(place.name);
+            continue;
+        }
+        if daemon.arriving.contains(place.name) {
             continue;
         }
         if place == HEAT {
@@ -2162,6 +2182,15 @@ fn plain(value: &zbus::zvariant::Value) -> Value {
 /// isn't fresh or a key isn't held, and a place's rows made where they're
 /// asked for and not yet made, so the answer holds them.
 fn read_for(shared: &Shared, wanted: &Wanted<'_>) {
+    // Said before the rows are made, so nothing lets them go between
+    // their making and the watch being held (`let_go`).
+    if wanted.watching {
+        let places = asked_places(wanted.kinds, wanted.keys, wanted.places);
+        let mut daemon = lock(&shared.daemon);
+        daemon
+            .arriving
+            .extend(places.iter().map(|place| place.name));
+    }
     refresh(shared, wanted.kinds, wanted.keys, wanted.places);
 }
 
@@ -2511,6 +2540,74 @@ mod tests {
             lock(&shared.daemon).acting.going.is_none(),
             "nothing is going"
         );
+    }
+
+    /// Whether Firmware's Install row is held.
+    fn install_held(shared: &Shared) -> bool {
+        lock(&shared.daemon)
+            .held
+            .contains_key("row:firmware:b10:install")
+    }
+
+    // A watch is read for before it's held, and a watch of another place
+    // beginning or ending between the two lets go what no watch holds:
+    // the rows just made for the one arriving are kept through it, and
+    // let go once its own watch has been held and has ended.
+    #[test]
+    fn rows_made_for_a_watch_arriving_are_kept_until_it_is_held_and_ends() {
+        let vocabulary: Value = serde_json::from_str(include_str!("../tests/words.json"))
+            .expect("the launcher's words parse");
+        let root = Root::new(std::env::temp_dir());
+        let shared = alone(&root, Some(Words::new(&vocabulary, ",", ".")));
+        lock(&shared.daemon).firmware = vec![json!({ "key": "firmware:b10",
+            "kind": "firmware", "id": "b10", "name": "System Firmware",
+            "version": "1.12.0", "update": { "version": "1.13.0" } })];
+        let kinds = ["row".to_owned()];
+        let places = ["firmware".to_owned()];
+        let arriving = Wanted {
+            kinds: &kinds,
+            keys: None,
+            places: Some(&places),
+            watching: true,
+        };
+        read_for(&shared, &arriving);
+        assert!(install_held(&shared), "read for, its rows are made");
+        // As another place's watch beginning or ending does.
+        let_go(&mut lock(&shared.daemon));
+        assert!(
+            install_held(&shared),
+            "its rows went before its watch was held"
+        );
+        let (mut stream, mut lines) = connected(&shared, "arriving");
+        writeln!(
+            stream,
+            r#"{{"id":"f","ask":"watch","kind":["row"],"place":"firmware"}}"#
+        )
+        .unwrap();
+        let first = lines.next().expect("the watch is answered").unwrap();
+        assert!(
+            first.contains("row:firmware:b10:install"),
+            "the watch is answered with them: {first}"
+        );
+        let_go(&mut lock(&shared.daemon));
+        assert!(install_held(&shared), "held while its watch is");
+        writeln!(stream, r#"{{"id":"f","ask":"unwatch"}}"#).unwrap();
+        let ended = lines.next().expect("the unwatch is answered").unwrap();
+        assert!(ended.contains("unwatched"), "{ended}");
+        let_go(&mut lock(&shared.daemon));
+        assert!(
+            !install_held(&shared),
+            "its rows stayed once its watch had ended"
+        );
+        // Read for by a list, no watch follows, so nothing keeps them.
+        let listing = Wanted {
+            watching: false,
+            ..arriving
+        };
+        read_for(&shared, &listing);
+        assert!(install_held(&shared), "read for a list, its rows are made");
+        let_go(&mut lock(&shared.daemon));
+        assert!(!install_held(&shared), "a list's rows stayed as a watch's");
     }
 
     fn given(line: &str) -> Vec<String> {
