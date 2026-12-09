@@ -9920,13 +9920,22 @@ It reads a machine's count for a session living on that machine and
 for no other: a count said under an address that a cell of the
 room's own holds, or a cell of a third machine's, is not that
 cell's, which stands by what the room heard or its own machine
-says. A session another machine only tells of, a stub, is kept
-without its time and so reads as no session: it holds no subject and
-no count is read for it. And where sessions of two machines go by
-one address, in whatever case, one of them holds it for the hubs:
-this machine's own, else the first by its machine's name and then by
-its id. So no machine stands a name among a subject's fits that a
-cell of this machine's answers to.
+says. A stub passed on of another machine's session, one that says
+`relayedFrom`, is kept without its time and so reads as no session:
+it holds no subject and no count is read for it. And one holder
+keeps a name, in whatever case, for the hubs, where a holder is a
+session that runs, goes by an address and declares a subject. This
+machine's own comes first: a session living elsewhere stands by no
+name a holder of this machine's lists, its own address or another,
+so no machine stands such a name among a subject's fits with other
+subjects or another count. Of the holders elsewhere that go by one
+address, the one kept is the first by its machine's name and then by
+its id. A session that declares nothing, or has ended, unseats none.
+So lanes of one quest on two machines, which share the quest's code
+as their address, each hold their subjects: where the session here
+declares none, the lane elsewhere stands by the code, counted as its
+own machine says. A need for its subject is then sent to a name a
+session here answers to as well.
 It is the machine's own
 word of its own cells, as all it says of itself is, and moves nothing
 but where a need is sent first: a machine that says a false count
@@ -18093,9 +18102,10 @@ it is listed and reached by its id, and where that id is no
 address, as none the mesh writes is, no name is folded to it and it
 holds no subject's hub. An id is the presence's own word as well,
 which a worker's socket and the store hold to a file's name, an `@`
-among its letters: one that reads as a source's name, by holding an
-`@` or by a letter outside ASCII, is no name to go by, and a session
-left with that alone is none. A make's asker and the orderer of a
+among its letters: one that reads as a source's name, by opening
+`receptor:`, by holding an `@` or by a letter outside ASCII, is no
+name to go by, and a session left with that alone is none. A make's
+asker and the orderer of a
 carry are still told by the first name a presence lists, and only
 where that is an address: a session that lists another first is told
 to a provider as unknown, holds no grant by a later name, and is
