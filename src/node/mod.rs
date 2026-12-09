@@ -4989,6 +4989,9 @@ struct FailedHere {
     /// Whether it started none because a start may have been asked
     /// where the carry went.
     asked: bool,
+    /// The id of each carry it kept as failed, which the record says
+    /// was told of once whoever answers for it was.
+    kept: Vec<String>,
 }
 
 impl FailedHere {
@@ -5006,6 +5009,10 @@ impl FailedHere {
         crate::carry::failed_here_said((here, to), (&self.again, &self.not), self.asked)
     }
 }
+
+/// The most failed carries an earlier run of the node left untold
+/// that one look tells of ([`Shared::tell_failed_untold`]).
+const TOLD_STOPPED_EACH: usize = 16;
 
 /// Why a session whose carry failed before any start isn't started
 /// here once its done file is no longer one nothing has started from.
@@ -5574,6 +5581,10 @@ struct Shared<S> {
     /// The holds carried sessions left parked that are being let go, or
     /// couldn't be, by their ids: a look starts no second end of one.
     letting_go: Arc<Mutex<HashSet<String>>>,
+    /// The carries this run of the node kept as failed, or told of as
+    /// one an earlier run left untold, by their ids: a look tells of
+    /// none of them ([`Self::tell_failed_untold`]).
+    kept_failed: Arc<Mutex<HashSet<String>>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// Where it says what each sprout's seed left out: its stderr, where
@@ -8596,6 +8607,7 @@ impl<S: Store> Shared<S> {
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             letting_go: Arc::default(),
+            kept_failed: Arc::default(),
             starts,
             rejudge: Arc::default(),
             onces: Arc::default(),
@@ -9184,8 +9196,11 @@ impl<S: Store> Shared<S> {
     /// back here.
     /// Where what settling came to can't be read, none is, since it can't
     /// be told which were. It watches where the sessions of the rest run,
-    /// for `settle_moved`.
+    /// for `settle_moved`. Before any of it, it tells of each failed
+    /// carry an earlier run of this node left untold
+    /// ([`Self::tell_failed_untold`]).
     fn settle_carries(&self) {
+        self.tell_failed_untold();
         self.let_go_carried();
         let Some(settler) = &self.settles else {
             return;
@@ -17248,7 +17263,10 @@ impl<S: Store> Shared<S> {
     /// asked to go on, once, and is told nothing more. Where it failed
     /// and a session it carried doesn't run here again, the cell that
     /// orchestrates the quest hears too ([`Self::tell_orchestrator`]),
-    /// unless it was told as one of those. What it keeps
+    /// unless it was told as one of those; and once those are told,
+    /// the record keeps that they were ([`Self::keep_failed_told`]), so
+    /// a node started again tells only of a failure a stop left untold
+    /// ([`Self::tell_failed_untold`]). What it keeps
     /// and writes, it reads and writes as it stands, waiting on no
     /// other task: the carry runs it on its own blocking task.
     async fn carried_on_ended(
@@ -17299,6 +17317,9 @@ impl<S: Store> Shared<S> {
             let told = [Some(by), asked_as.as_deref()];
             let carry = (quest, names.as_str(), to);
             telling.tell_orchestrator(sessions, carry, told, (failed, &here_again));
+            // Whoever answers for it has been told, or nobody does: a
+            // node started again says nothing more of it.
+            self.keep_failed_told(&here_again.kept);
         }
     }
 
@@ -17321,10 +17342,9 @@ impl<S: Store> Shared<S> {
     /// record, so where the quest's orchestrator runs on another
     /// machine, as where the person alone heads it, this node's record
     /// names none: nobody more is told, and the log says so. Told as a
-    /// finding, in the one call a carry fails in, which a node started
-    /// again never makes of a carry it kept: so never twice, and by a
-    /// node stopped between keeping the failure and this, never, the
-    /// failure standing on the carry's line. The log says where it
+    /// finding, in the one call a carry fails in; a node stopped
+    /// between keeping the failure and this tells once it is started
+    /// again ([`Self::tell_failed_untold`]). The log says where it
     /// can't be told.
     fn tell_orchestrator(
         &self,
@@ -17336,6 +17356,26 @@ impl<S: Store> Shared<S> {
         if sessions.iter().all(|one| here_again.told(&one.address)) {
             return;
         }
+        let carried = sessions.iter().map(|one| one.address.as_str());
+        let heard: Vec<&str> = told.into_iter().flatten().chain(carried).collect();
+        let after = here_again.said(&self.machine, to);
+        self.tell_orchestrating((quest, names, to), (told[0], &heard), failed, ("", &after));
+    }
+
+    /// Tells the cell that orchestrates `quest`, by this node's own
+    /// record ([`Self::orchestrator_of`]), that the carry of `names`
+    /// to `to`, which `by` ordered, `failed`, as a finding, between
+    /// the words `before` and `after`; nothing where that cell is
+    /// among `heard`, those told already or carried. Where the record
+    /// names nobody or can't be read, nobody is told and the log says
+    /// so, as it does where the cell can't be told.
+    fn tell_orchestrating(
+        &self,
+        (quest, names, to): (&str, &str, &str),
+        (by, heard): (Option<&str>, &[&str]),
+        failed: Option<&(String, String)>,
+        (before, after): (&str, &str),
+    ) {
         let orchestrator = match self.orchestrator_of(quest) {
             Ok(Some(orchestrator)) => orchestrator,
             Ok(None) => {
@@ -17357,19 +17397,22 @@ impl<S: Store> Shared<S> {
                 return;
             }
         };
-        let carried = sessions.iter().map(|one| one.address.as_str());
-        let mut heard = told.into_iter().flatten().chain(carried);
-        if heard.any(|one| one.eq_ignore_ascii_case(&orchestrator)) {
+        if (heard.iter()).any(|one| one.eq_ignore_ascii_case(&orchestrator)) {
             return;
         }
-        let by = match told[0] {
+        let by = match by {
             Some(by) if by == ease::by(&self.machine) => {
                 format!("{}'s node to ease that machine", self.machine)
             }
             by => by.unwrap_or_default().escape_debug().to_string(),
         };
-        let mut said = crate::carry::orchestrator_said((quest, names, to), &by, failed);
-        said.push_str(&here_again.said(&self.machine, to));
+        let mut said = before.to_owned();
+        said.push_str(&crate::carry::orchestrator_said(
+            (quest, names, to),
+            &by,
+            failed,
+        ));
+        said.push_str(after);
         if let Err(error) = self.tell_found(&orchestrator, said) {
             said!(
                 "{} can't be told that a carry of {}, which it orchestrates, failed: {error}",
@@ -17431,8 +17474,10 @@ impl<S: Store> Shared<S> {
     ) -> FailedHere {
         let (step, why) =
             failed.map_or(("unsaid", ""), |(step, why)| (step.as_str(), why.as_str()));
-        self.keep_failed(sessions, to, began, step);
-        let mut here = FailedHere::default();
+        let mut here = FailedHere {
+            kept: self.keep_failed(sessions, to, began, (step, why)),
+            ..FailedHere::default()
+        };
         if !crate::carry::asked_no_start(step) {
             said!(
                 "a carry to {to} failed at its {step} step, by which a start may have been \
@@ -17685,11 +17730,21 @@ impl<S: Store> Shared<S> {
     /// Keeps beside the line of each carry of `sessions` to `to` ordered
     /// from here since `began`, the oldest of each, which is the one
     /// carried on from then, that it failed at
-    /// `step` ([`kept::failure`]); where one can't be kept, the log says
-    /// so, and that carry stands as it did before.
-    fn keep_failed(&self, sessions: &[Session], to: &str, began: jiff::Timestamp, step: &str) {
+    /// `step`, which said `why` ([`kept::failure`]); where one can't be
+    /// kept, the log says so, and that carry stands as it did before.
+    /// It answers the id of each carry it kept so, having marked each
+    /// as this run's own before its line is written, so no look takes
+    /// it for one an earlier run left untold.
+    fn keep_failed(
+        &self,
+        sessions: &[Session],
+        to: &str,
+        began: jiff::Timestamp,
+        failed: (&str, &str),
+    ) -> Vec<String> {
         let carries = kept::read(&self.carries, began).unwrap_or_default();
         let now = jiff::Timestamp::now();
+        let mut ids = Vec::new();
         for session in sessions {
             let id = easing::id(session);
             let kept = carries
@@ -17704,7 +17759,9 @@ impl<S: Store> Shared<S> {
                 })
                 .ok_or_else(|| "no line of it is kept".to_owned())
                 .and_then(|carry| {
-                    ordered::keep(&self.carries, &kept::failure(&carry.id, step, now))
+                    self.own_failed(&carry.id);
+                    ordered::keep(&self.carries, &kept::failure(&carry.id, failed, now))
+                        .map(|()| ids.push(carry.id.clone()))
                         .map_err(|error| error.to_string())
                 });
             if let Err(error) = kept {
@@ -17716,6 +17773,107 @@ impl<S: Store> Shared<S> {
             }
         }
         self.said.sessions_said();
+        ids
+    }
+
+    /// Marks the failed carry `id` as this run's own to tell of, and
+    /// answers whether it wasn't so marked before.
+    fn own_failed(&self, id: &str) -> bool {
+        let mut own = self
+            .kept_failed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        own.insert(id.to_owned())
+    }
+
+    /// Keeps, beside the line of each of `carries`, which this node
+    /// kept as failed, that it has told whoever answers for it, or
+    /// found nobody to tell ([`kept::told_failed`]). Where that can't
+    /// be kept the log says so, and a node started again tells of that
+    /// carry once more.
+    fn keep_failed_told(&self, carries: &[String]) {
+        let now = jiff::Timestamp::now();
+        for id in carries {
+            if let Err(error) = ordered::keep(&self.carries, &kept::told_failed(id, now)) {
+                said!(
+                    "that the failed carry {} was told of couldn't be kept, so a node \
+                     started again tells of it once more: {error}",
+                    id.escape_debug()
+                );
+            }
+        }
+    }
+
+    /// Tells of each carry from here an earlier run of this node kept
+    /// as failed and never said it told of ([`kept::untold`]), once,
+    /// and keeps that it did. A node tells of a failed carry in the
+    /// one task that carried it on, which a stop of the node ends, a
+    /// take among them: until 9 December 2026 one stopped between
+    /// keeping a failure and telling of it told nobody, ever, so a
+    /// session closed here and started nowhere went unsaid. What it
+    /// gives: whoever answers for the work hears that it stopped,
+    /// across a take too. One this run kept as failed is its own task's
+    /// to tell of, and is passed over; so is one a node kept before it
+    /// kept why, which may have been told of long since. What the
+    /// stopped run did here of the carry isn't kept, so nothing is
+    /// done here of it again: no session is brought back. At most
+    /// [`TOLD_STOPPED_EACH`] are told of at a look, the rest at later
+    /// ones, so a record nobody trimmed can't flood a cell.
+    fn tell_failed_untold(&self) {
+        let now = jiff::Timestamp::now();
+        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
+        let Ok(untold) = kept::untold(&self.carries, since) else {
+            return;
+        };
+        let stopped = (untold.iter())
+            .filter(|one| one.carry.said("from") == self.machine)
+            .filter(|one| self.own_failed(&one.carry.id))
+            .take(TOLD_STOPPED_EACH);
+        for one in stopped {
+            self.tell_stopped(one);
+            self.keep_failed_told(std::slice::from_ref(&one.carry.id));
+        }
+    }
+
+    /// Tells whoever ordered the failed carry `one`, where that is a
+    /// cell other than the session carried, and the cell that
+    /// orchestrates its quest ([`Self::tell_orchestrating`]), each
+    /// once, what the node would have told as the carry failed, behind
+    /// the words that it was stopped before it did and no longer knows
+    /// what it did here of it. What it reads of the record it says
+    /// escaped, since a line there is whatever was written to the file.
+    fn tell_stopped(&self, one: &kept::Untold) {
+        let said = |field: &str| one.carry.said(field).escape_debug().to_string();
+        let (quest, name, to) = (said("quest"), said("address"), said("to"));
+        let by = one.carry.said("by");
+        let step = kept::failed_at(&one.carry).unwrap_or("unsaid");
+        let failed = (step.escape_debug().to_string(), one.why.clone());
+        let before = format!(
+            "This machine's node was stopped before it told of a carry it kept as failed at \
+             {}, so what it did here of it by then isn't known, and {name} may rest closed \
+             here, on {}: `mycelium sessions` shows where it runs. ",
+            one.said.escape_debug(),
+            self.machine
+        );
+        let places = (quest.as_str(), name.as_str(), to.as_str());
+        let ordered = by != "person"
+            && by != ease::by(&self.machine)
+            && !by.eq_ignore_ascii_case(one.carry.said("address"));
+        if ordered {
+            let mut told = before.clone();
+            told.push_str(&crate::carry::ended_said(places, Err(Some(&failed))));
+            self.tell_carried(by, told);
+        }
+        if matches!(self.orchestrator_of(one.carry.said("quest")), Ok(None)) {
+            said!(
+                "no cell that orchestrates {quest} is told of its carry to {to} that failed \
+                 before this node was stopped: this node's record of orchestrations names none"
+            );
+            return;
+        }
+        let heard = [by, one.carry.said("address")];
+        let told = &heard[usize::from(!ordered)..];
+        self.tell_orchestrating(places, (Some(by), told), Some(&failed), (&before, ""));
     }
 
     /// Whether the session `id` runs here, or waits parked to run

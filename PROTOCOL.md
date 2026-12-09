@@ -7778,15 +7778,34 @@ it rests. A node keeps only what an orchestrator's session told it
 over its own connection, and no link carries that record: where the
 quest's orchestrator runs on another machine, as where the person
 alone heads the quest, this node's record names none, nobody more is
-told, and its log says so. It is said as the carry fails and by no
-node started again, so never twice.
+told, and its log says so. It is said as the carry fails; a node
+stopped between keeping the failure and telling of it tells once it
+is started again, as below.
 
 Where such a carry fails, the node keeps beside its line in
 `carries.jsonl` a line of its own, `{"failed": "<session>:<at>",
-"step", "said"}`, naming the carry by its session and when it was
-ordered, the step and when the node said so. It holds no `session`,
+"step", "said", "why"}`, naming the carry by its session and when it
+was ordered, the step, when the node said so and why the step failed,
+as the step said it, its first and last 2000 characters where it is
+longer. It holds no `session`,
 so a reader of any age takes it for no carry. It names the carry
 the node carried on, never one of the same session ordered since.
+
+Once it has told whoever ordered the carry and whoever orchestrates
+its quest, or found nobody to tell, it keeps a second line of its
+own, `{"told": "<session>:<at>", "said"}`. A node tells in the one
+task that carried the carry on, which a stop of the node ends, so one
+stopped between the two lines told nobody. At each look at its
+carries a node tells of each carry from its machine, ordered within
+the week, whose `failed` line holds `why` and has no `told` line,
+unless this run of the node kept that `failed` line itself: whoever
+ordered it, where that is a cell other than the session carried, and
+the quest's orchestrator by its own record, each once, as a finding
+that opens by saying the node was stopped before it told and no
+longer knows what it did here of the carry. Then it keeps the `told`
+line. It brings no session back for it. A `failed` line with no
+`why`, as a node kept before 9 December 2026, is told of by none. At
+most 16 are told of at a look.
 
 At its `push` or `share` step no start was asked on the machine the
 carry went to, so nothing of it runs there, and the node brings its
