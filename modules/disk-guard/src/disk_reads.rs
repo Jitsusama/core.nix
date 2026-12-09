@@ -38,6 +38,8 @@ pub fn so_far() -> Option<u64> {
 pub fn whole_so_far() -> Option<u64> {
     #[cfg(target_os = "linux")]
     {
+        // A count that can't be read is said as none, never as nothing
+        // read: the pass's line then leaves the figure out.
         std::fs::read_to_string("/proc/self/io")
             .ok()
             .and_then(|io| read_bytes(&io))
