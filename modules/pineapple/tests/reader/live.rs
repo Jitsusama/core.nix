@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 
 use super::{
     Answered, PATIENCE, TORN, a_stop, answer, answering, answering_whole, decisions, each, home,
-    joel_resumes, reader_with, resumed, stop_in, stops_of_a_round, the_one_reply, until_a_line,
-    until_decided,
+    joel_resumes, journal, reader_with, resumed, stop_in, stops_of_a_round, the_one_reply, until,
+    until_a_line, until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -26,6 +26,56 @@ fn live(line: &str, now: u64) -> Value {
         return json!({"ok": true, "ts": "1800000000.000001"});
     }
     answer(line, now)
+}
+
+/// As `live`, but with Slack refusing each post.
+fn refusing(line: &str, now: u64) -> Value {
+    if line.starts_with("POST /api/chat.postMessage ") {
+        return json!({"ok": false, "error": "channel_not_found"});
+    }
+    answer(line, now)
+}
+
+#[test]
+fn a_reply_slack_doesnt_take_is_told_with_the_message_it_answered() {
+    let (origin, _) = answering(refusing);
+    let home = home();
+    let mut reading = reader_with(&home, &origin, &["--live"]);
+    let told = "<3>Slack didn't take a reply: ";
+    until("no reply was refused", || {
+        journal(&home).lines().any(|line| line.starts_with(told))
+    });
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let through = |line: &&Value| {
+        let gate = line["gate"].as_str().unwrap_or_default();
+        gate.starts_with("through:")
+    };
+    let links: Vec<&str> = said
+        .iter()
+        .filter(through)
+        .filter_map(|line| line["link"].as_str())
+        .collect();
+    let journal = journal(&home);
+    let refused: Vec<&str> = journal
+        .lines()
+        .filter_map(|line| line.strip_prefix(told))
+        .collect();
+    let names_one = |refused: &&str| {
+        let named = |link: &&str| refused.starts_with(&format!("{link}: "));
+        links.iter().any(named) && refused.contains("channel_not_found")
+    };
+    assert!(
+        !refused.is_empty()
+            && links.iter().all(|link| link.starts_with("https://"))
+            && refused.iter().all(names_one),
+        "each reply let through that Slack refused is told with the message it \
+         answered, so which thread went unanswered can be told from the journal: \
+         {refused:?} {said:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
 /// Sets a line torn inside a character ahead of what the log at `path`

@@ -537,9 +537,10 @@ fn keep_stop(
 
 /// What the journal names a stop by: where it was said, if a second
 /// ask agreed with its message and Slack says where, else the key it's
-/// kept under. An unagreed stop's link could point anywhere; its key
-/// holds only a conversation's id and a stamp of digits, since a
-/// gateway result's stamp is read no further than them (src/gateway.rs).
+/// kept under. An unagreed stop's link could point anywhere; of what
+/// may be typed its key holds only a conversation's id, letters and
+/// digits, and a stamp, digits and points, a gateway result's stamp
+/// being read no further than them (src/gateway.rs).
 fn named<'a>(message: &'a Message, key: &'a str, agreed: bool) -> &'a str {
     if agreed && !message.link.is_empty() {
         &message.link
@@ -609,7 +610,7 @@ fn answer(reader: &Reader, account: Option<&Account>, at: &str, post: Option<&Po
             true
         }
         Err(why) => {
-            eprintln!("<3>Slack didn't take a reply: {why}");
+            eprintln!("<3>Slack didn't take a reply: {at}: {why}");
             false
         }
     }

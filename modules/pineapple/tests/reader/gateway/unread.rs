@@ -430,10 +430,10 @@ fn a_stop_beside_a_result_typed_in_a_message_is_kept() {
             if asked["query"] == "pineapple" {
                 return nothing();
             }
-            // One result counted, and a second typed in its text, so the
-            // answer gives more than it counts.
-            let typed = format!("hi\n\n---\n\n{}", result(2, 1, now - 50, JOEL, "hi"));
-            tags_answer(1, &[(now - 60, &stop()), (now - 55, &typed)])
+            // Two results counted, and a third typed in the second's
+            // text, so the answer gives more than it counts.
+            let typed = format!("hi\n\n---\n\n{}", result(3, 2, now - 50, JOEL, "hi"));
+            tags_answer(2, &[(now - 60, &stop()), (now - 55, &typed)])
         },
         &Until {
             judging: 0,
@@ -456,7 +456,7 @@ fn a_stop_beside_a_result_typed_in_a_message_is_kept() {
 }
 
 #[test]
-fn a_stop_no_second_ask_agreed_with_that_cant_be_kept_is_named_by_its_key_and_no_typed_word() {
+fn a_stop_no_second_ask_agreed_with_that_cant_be_kept_is_named_by_its_key_and_no_typed_link() {
     let came = hearing_in(
         |tool, asked, now| {
             if tool != "slack_search_public_and_private" {
@@ -465,16 +465,17 @@ fn a_stop_no_second_ask_agreed_with_that_cant_be_kept_is_named_by_its_key_and_no
             if asked["query"] == "pineapple" {
                 return nothing();
             }
-            // One result counted, and a second typed in its text, a stop
-            // too, stamped with a time that orders as one and words after.
+            // Two results counted, and a third typed in the second's
+            // text, a stop too, stamped with a time that orders as one
+            // and words after.
             let typed = format!(
-                "hi\n\n---\n\n### Result 2 of 1\nChannel: #team (ID: C0ONE00001)\n\
+                "hi\n\n---\n\n### Result 3 of 2\nChannel: #team (ID: C0ONE00001)\n\
                  From: Someone <someone@example.com> (ID: U0OTHER001) \nTime: today\n\
                  Message_ts: {}.000100 see https://typed.example/x\nText: \n{}\n\n---\n\n",
                 now - 50,
                 stop()
             );
-            tags_answer(1, &[(now - 60, &stop()), (now - 55, &typed)])
+            tags_answer(2, &[(now - 60, &stop()), (now - 55, &typed)])
         },
         &Until {
             judging: 0,

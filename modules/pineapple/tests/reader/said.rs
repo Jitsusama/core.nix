@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::live::{records, until_a_line_and_a_round};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    journal, reader, resumed, stand_in, stop_in, until_decided,
+    journal, reader, resumed, stand_in, stop_in, until, until_decided,
 };
 
 #[test]
@@ -63,6 +63,41 @@ fn joels_own_resume_in_shadow_ends_only_the_shadow_stop_it_names() {
         resumed(&home, "later"),
         Value::Null,
         "a stop said after the resume, though found beside it, still stands"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// What Slack would answer when Joel's resume of a minute ago, as
+/// [`joel_resumes`] has it, comes with no permalink.
+fn joel_resumes_with_no_link(line: &str, now: u64) -> Value {
+    let mut found = joel_resumes(line, now);
+    if let Some(resume) = found.pointer_mut("/messages/matches/0") {
+        resume["permalink"] = Value::Null;
+    }
+    found
+}
+
+#[test]
+fn joels_resume_slack_gives_no_link_for_is_named_by_its_key() {
+    let (origin, _) = answering(joel_resumes_with_no_link);
+    let home = home();
+    a_stop(&home, "named", "everything", true, 120);
+    let mut reading = reader(&home, &origin);
+    until_decided(&home, 1);
+    until("Joel's resume ended nothing", || {
+        !resumed(&home, "named").is_null()
+    });
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let key = said[0]["key"].as_str().expect("the decision's key");
+    let journal = journal(&home);
+    let named = format!("<5>a resume, in shadow, of named: {key}");
+    assert!(
+        key.starts_with("slack:C0ONE00001:") && journal.lines().any(|line| line == named),
+        "a resume of Joel's that Slack says no link for is named by the key its \
+         decision is written under, and not by nothing: {said:?} {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

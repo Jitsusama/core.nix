@@ -199,8 +199,8 @@ fn stamps(each: &[&str]) -> String {
 /// leading digits and points, and none where it opens with neither.
 /// What follows them is no part of a time, and typed, would be said
 /// wherever its message is named by its key. It is dropped rather than
-/// the result refused, so a gateway that ever adds to a stamp loses no
-/// stop for it.
+/// the result refused, so a gateway that ever adds after a stamp loses
+/// no stop for it.
 fn stamp(field: &str) -> Option<&str> {
     let end = field
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
@@ -423,6 +423,22 @@ mod tests {
             !why.contains("secret"),
             "a stamp that's words is never said: {why}"
         );
+        assert!(
+            why.contains("stamped 1795313732.845609:"),
+            "nor anything in its place: {why}"
+        );
+        for none in ["secret words", "+1795313732.845609 words", ""] {
+            let stamped = format!("Message_ts: {none}\n");
+            let unstamped = one_saying("hi").replace("Message_ts: 1795313732.845609\n", &stamped);
+            let why = found(&unstamped).expect_err("a result whose stamp opens with no digit");
+            assert!(
+                unstamped.contains(&stamped)
+                    && why.contains("lacks its conversation, writer or time")
+                    && given(&unstamped).is_empty(),
+                "a stamp that opens with neither a digit nor a point is no time, so its \
+                 result is no message, whatever comes after: {none:?} {why}"
+            );
+        }
         let wordy =
             one_saying("x\n### Result 2 of 2\nMessage_ts: 1795313733.000100 secret\nText: \n");
         let why = found(&wordy).expect_err("a forged result with words after its stamp");
