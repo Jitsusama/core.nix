@@ -2,7 +2,7 @@
 //! systemd said made plain and short, so it can't write lines of its
 //! own, and why a step failed in one line.
 
-use terminal_kit::layout::spaced;
+use terminal_kit::layout::{blanked, spaced};
 
 pub(super) fn and(names: &[&str]) -> String {
     let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
@@ -61,16 +61,22 @@ fn plain(said: &str, gap: &str) -> String {
 }
 
 /// `said` whole on one line, as a path another left among the stops
-/// is told with why it couldn't be read: plain, a blank where anything
-/// that [`breaks`] stood, and then laid out as the terminal kit lays
-/// out words from outside, each run of blanks closed to one and what
-/// the kit keeps from a terminal gone. The list of stops draws its
-/// words through the kit, so a press's warning, a look's and a
-/// resume's line say a path as the list does, to the character, and
-/// none pads a line to where a terminal wraps it into a row of its
-/// own.
+/// is told with why it couldn't be read: a blank where anything that
+/// [`breaks`] stood, a blank too where the terminal kit keeps a
+/// character from a terminal, and then laid out as the kit lays out
+/// words from outside. Each run of blanks, of whatever kind, is closed
+/// to one space, a blank at either end goes, and so does a word
+/// between two blanks that draws nothing. Nothing that stood between
+/// two words joins them, so a name that differs from a record's by a
+/// character the kit keeps from a terminal isn't said as the
+/// record's; a name holding any of these is said near enough to find
+/// it by, not to the letter. The list of stops draws its words
+/// through the kit, which changes nothing of what this answers, so a
+/// press's warning, a look's and a resume's line say a path as the
+/// list does, to the character, and none pads a line to where a
+/// terminal wraps it into a row of its own.
 pub(super) fn closed(said: &str) -> String {
-    spaced(&plain(said, " "))
+    spaced(&blanked(&plain(said, " ")))
 }
 
 /// Whether a character another machine says breaks its words rather than

@@ -127,7 +127,7 @@ fn the_warning_of_a_pause_unread_says_whole_what_went_unread_and_what_ends_it() 
     assert_eq!(
         [
             told(None, &[]),
-            told(None, &["/p/a \n\u{34f} b.json:  torn"]),
+            told(None, &["/p/a\nb \u{34f}  c.json:  torn"]),
             told(
                 None,
                 &["/p/a.json: torn", "/p/b.json: torn", "/p/c.json: torn"]
@@ -135,7 +135,7 @@ fn the_warning_of_a_pause_unread_says_whole_what_went_unread_and_what_ends_it() 
         ],
         [
             None,
-            of_records("/p/a b.json: torn"),
+            of_records("/p/a b c.json: torn"),
             of_records("/p/a.json: torn, and 2 more"),
         ],
         "nothing where each read; one record named alone, made plain with each \

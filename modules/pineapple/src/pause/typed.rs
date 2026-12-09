@@ -78,7 +78,7 @@ fn unpaused(beside: &Beside) -> String {
 
 /// What a typed resume says of `what`, a record of what a stop paused
 /// here or their folder, that couldn't be read, by its path with why,
-/// closed as every path the line says is.
+/// closed as the path of anything that went unread is.
 fn left_paused(what: &str) -> String {
     format!(
         "what a stop paused here couldn't be read ({}), so what it froze, stopped or \
@@ -114,10 +114,12 @@ fn left_paused(what: &str) -> String {
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
 /// plain, each machine's name in it already kept short where the
-/// list is built (`Reached::named`). A thing left, a path and why no
-/// plan was read are closed as they are made plain
-/// ([`closed`](super::words::closed)), so the line says a path as the
-/// list of stops and a press's warning say it. What a stop paused that couldn't
+/// list is built (`Reached::named`). A thing left, the path of what
+/// went unread and why no plan was read are closed as they are made
+/// plain ([`closed`](super::words::closed)), so the line says such a
+/// path as the list of stops and a press's warning say it; where the
+/// resume itself couldn't be kept is the state folder's own path,
+/// said as it comes. What a stop paused that couldn't
 /// be read is named by its folder's path where that didn't list
 /// whole, and else by the first such record's, with why, and counts
 /// as something left. Starts a given stop refused in a realm are let
