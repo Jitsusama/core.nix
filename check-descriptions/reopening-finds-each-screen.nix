@@ -31,5 +31,9 @@
   itself asks for no window, its session then coming back held whatever place was kept, any
   other as the walk reads it, and the line for one begun with none says whose word that was;
   and one whose word is left comes back as the walk reads it, the rest of it kept and the
-  entry given left as it was
+  entry given left as it was; and that word is kept where a realm holds its session and
+  left, saying why, for one parked here or with no realm, none given becoming nothing; and
+  one of a list joining a walk that the walk queued the other way, or began already though
+  handed over to open none, is named with why what it asked is left, one the walk takes or
+  queued the same way never, nor one whose id every object has a name for
 ''
