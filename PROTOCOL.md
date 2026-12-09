@@ -18559,18 +18559,38 @@ hosted session stays joined to does, so a session carried away that
 the node last saw running before what says it left ran out is kept
 as having left though its hold ends hours on; one seen running after
 that is noted ended with its hold, as before. The time is the node's
-own clock at the latest look that saw it so, kept in memory alone
-and taken in at every look, one that notes no end or can't read the
-carries among them. An end that says `own` alone
-was noted by a node older than `seen`, which took the hold's end as
-the session's last word, and is kept and told as it was noted:
-whoever purges by `own` asks for `seen` beside it. An end a node older
-than these noted says no `by`. `{"is": "unknown"}` is everything else:
-an id of no session here, another machine's session, one that left
-with no start marked, one that ended before the record began or less
-than ten minutes ago, and any session ended here where the node's last
-look couldn't read all the `end` kind needs, or while it can't read
-which sessions are parked as this is asked.
+own clock at the latest look that saw it so, kept in memory alone and
+taken in at every look, one that notes no end or can't read the
+carries among them. Such an end says `leaving` after those two only of
+a session the node watched: it saw the session running, and every look
+that could have seen it leave read all the `end` kind needs. What says
+a session left counts from a quarter of an hour before the node last
+saw it running, since a session writes its done file while it still
+runs; so the node's first look, its latest look that couldn't read or
+that came more than five minutes after the one before it, and the
+latest that found a done file or a start's mark of that session it
+couldn't read, must each be earlier than that. Each look that reads
+all of that takes what it sees of the leaving of every session it
+keeps that time of, a done file, the mark of a start elsewhere or
+another machine's word of it, and keeps it in memory with the time,
+for as long as the session runs there, has a presence there or is the
+last a hold there ran, and looks for a done file under the quest the
+session's presence last named once that presence is gone; so one that
+left after its carry's hour is kept as having left though what said so
+is cleared away before its hold ends. An end of any other session, one
+the node never saw running among them, says `own` and `seen` alone,
+judged by what the look that noted it could still read, as does every
+end a node that shares no quests notes, which reads no handover. An
+end that says `own` alone was noted by a node older than `seen`, which
+took the hold's end as the session's last word, and is kept and told
+as it was noted: whoever purges by `own` asks for `seen` and `leaving`
+after it. An end a node older than these noted says no `by`. `{"is":
+"unknown"}` is everything else: an id of no session here, another
+machine's session, one that left with no start marked, one that ended
+before the record began or less than ten minutes ago, and any session
+ended here where the node's last look couldn't read all the `end` kind
+needs, or while it can't read which sessions are parked as this is
+asked.
 
 What stands here is answered before what the record keeps, so a
 session that came back runs or is parked. Whoever purges what was held
@@ -18600,8 +18620,9 @@ claim is `unread`, and last `{"claims", "free", "lesser", "kept",
 "runs", "parked", "carried", "unknown", "grace", "unjudged", "seat",
 "rules", "shared", "unnamed", "unread"}`, each a count of claims. Each
 session a claim names keeps its tree in one
-way or is an end taken: one `ended` with a `by` of exactly `own` then
-`seen`, those two in that order and no other, and a `since` longer ago
+way or is an end taken: one `ended` with a `by` of exactly `own`,
+`seen` then `leaving`, those three in that order and no other, and a
+`since` longer ago
 than `--grace HOURS`, a day unasked and never less than an hour. A tree
 is `free`, its `why` `ended`, only where every session its claim names
 is such an end, no other claim kept in its own
@@ -18610,8 +18631,9 @@ are written, and every claim in FOLDER reads far enough to name its
 tree. It is `lesser`, its `why` `lesser` too, neither kept nor free,
 where all of that holds but that one of those ends, of its own claim or
 of another claim of that tree, of one it is within or of one within it,
-has a `by` of fewer of those rules in their order, `own` alone, and a
-`since` as long ago. The node tells an end only while no other machine
+has a `by` of fewer of those rules in their order, `own` alone or `own`
+then `seen`, and a `since` as long ago.
+The node tells an end only while no other machine
 says anything of its session, so what such an end may still hide is a
 session a carry started elsewhere of which this node has heard nothing
 since. What removes a `lesser` tree first finds no done file and no
@@ -18627,9 +18649,10 @@ of a session it names: `unread`, a claim that isn't a file of JSON of a
 megabyte at most, or names no tree by a path below the root with no `..`
 in it, or a session that is no id of 128 bytes at most; `unnamed`, one
 naming no session; `runs`; `parked`; `carried`; `unknown`, an id the
-answer leaves out among them; `grace`, an end by those two, or by `own`
-alone, younger than that; `unjudged`, an end with no `by`, or one by
-those two or by `own` alone with no `since` that reads; `seat`, an end
+answer leaves out among them; `grace`, an end by those three, or by
+fewer of them in their order, younger than that; `unjudged`, an end with
+no `by`, or one by those three or by fewer of them in their order with
+no `since` that reads; `seat`, an end
 whose `by` says
 `seat`, as a room's does, which frees no tree until a word says the
 node watched that seat's leaving through its whole hold; `rules`, an
@@ -18649,9 +18672,10 @@ is its writer's: what removes a tree names the node's own socket itself,
 holds the tree's path from the harness that cut it, follows that path's
 links before it compares it, and reads its claim again as it does. Of
 a tree said `free` it holds each session's `by` in this answer to
-exactly those two itself and never rests on `is` alone, since a
-`mycelium` older than this rule takes `own` alone and says `free` of
-it. Of one said `lesser` no `by` vouches, and a claim may be so by
+exactly those three itself and never rests on `is` alone, since a
+`mycelium` older than this rule takes `own` alone, or `own` then
+`seen`, and says `free` of it.
+Of one said `lesser` no `by` vouches, and a claim may be so by
 another claim's end, which its line doesn't name: what removes it weighs
 the sessions of every claim of that tree, of one it is within and of one
 within it, whatever this says of that claim. A
@@ -18672,13 +18696,17 @@ as the command's help says. Every end a node noted before it said `seen`
 reads so for as long as the node keeps it, and as no end taken once it
 doesn't, those that flaw never touched among them, so their trees are
 never said free here: each is said `lesser` once nothing else keeps it,
-for what removes trees to weigh as above. An end by `own` then `seen` is
-still wrong of
-one session: where sessions run as the node's own account, one that left
-more than an hour after its carry was ordered, whose hold outlived it,
-is noted ended with that hold, and is told so while no machine's word of
-it has reached this node since. Only the grace stands between that end
-and a tree said free.
+for what removes trees to weigh as above. So is an end by `own` then
+`seen` and no more, which a node noted before it said `leaving`, or
+notes of a session it didn't watch: one it never saw running, as after
+the node started, or couldn't read at a look since. Such an end may be
+wrong of a session that left more than an hour after its carry was
+ordered, whose hold outlived it. An end by all three is still wrong of
+one session: where sessions run as the node's own account, one whose
+leaving came and went between two looks of its node, what said it left
+cleared away before the second, is noted ended, and is told so while no
+machine's word of it has reached this node since. Only the grace stands
+between that end and a tree said free.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

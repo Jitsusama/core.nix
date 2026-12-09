@@ -1745,6 +1745,9 @@ const ENDS_SETTLE: i64 = ended::SETTLED_AFTER;
 #[cfg(test)]
 const ENDS_SETTLE: i64 = 0;
 
+/// How the log's line opens, said once, where a look can note no end.
+const ENDS_UNNOTED: &str = "no session is noted as ended for good, as ";
+
 /// Since when a carry is shown: a day ago.
 fn shown_since() -> jiff::Timestamp {
     let now = jiff::Timestamp::now();
@@ -5762,8 +5765,9 @@ struct Shared<S> {
     /// Which session each hold here is for, where sessions run as
     /// another account than this node ([`ended::seats`]).
     seats: Arc<ended::seats::Seats>,
-    /// When this node last saw each session running in a hold here,
-    /// where sessions have no seats ([`ended::Ran`]).
+    /// When this node last saw each session running here, and what
+    /// its looks since saw of that session's leaving, where sessions
+    /// have no seats ([`ended::Ran`]).
     ran: Arc<ended::Ran>,
     /// The harness's job notes the log was told are unread, so it says
     /// each as it is first found so ([`Shared::waiting_here`]).
@@ -9585,8 +9589,8 @@ impl<S: Store> Shared<S> {
     /// session there, and no word of that session later than it
     /// last spoke in its seat: a hold may outlive its seat. Where
     /// sessions have no seats, none later than this node last saw it
-    /// running in a hold ([`ended::Ran`]): one carried away is gone
-    /// from its hold before that hold ends.
+    /// running here ([`ended::Ran`]): one carried away is gone from
+    /// its hold before that hold ends.
     fn ran_gone(
         &self,
         ran: BTreeMap<String, String>,
@@ -9653,7 +9657,10 @@ impl<S: Store> Shared<S> {
     /// from a carry and runs in no hold says as much here as one in
     /// a hold does, and the hold it once ran in may still name it.
     /// None where they have seats.
-    fn runs_here<'a>(&'a self, sessions: &'a [Session]) -> impl Iterator<Item = &'a str> + Clone {
+    fn seen_running<'a>(
+        &'a self,
+        sessions: &'a [Session],
+    ) -> impl Iterator<Item = &'a str> + Clone {
         let unseated = self.launches_as.is_none();
         (sessions.iter())
             .filter(move |one| unseated && one.machine == self.machine)
@@ -9669,7 +9676,10 @@ impl<S: Store> Shared<S> {
     /// two move together; a look that can't get this far, as one
     /// that can't read the carries, takes in the time alone
     /// ([`Self::tell_lost`]), so no look that sees a session running
-    /// leaves its time behind.
+    /// leaves its time behind. What is kept of a session there is
+    /// kept while it runs here, a hold here last ran it, or it has
+    /// a presence here, however that stands: one whose presence
+    /// says it ended is judged with what was kept of it.
     fn seen_in(
         &self,
         sessions: &[Session],
@@ -9678,8 +9688,20 @@ impl<S: Store> Shared<S> {
     ) -> HashMap<String, (String, String)> {
         let seen = self.lost.seen_in(sessions, &self.machine, over);
         if self.launches_as.is_none() {
-            let last = seen.values().map(|(session, _)| session.as_str()).collect();
-            self.ran.look(self.runs_here(sessions), &last, now);
+            let here = (sessions.iter()).filter(|one| one.machine == self.machine);
+            let kept = (seen.values().map(|(session, _)| session.as_str()))
+                .chain(here.map(|one| one.id.as_str()))
+                .collect();
+            // A reading of the presences that came up short says
+            // nothing of the sessions it left out, so none is let go.
+            if self.ends.short() {
+                self.ran.saw(self.seen_running(sessions), now);
+            } else {
+                self.ran.look(self.seen_running(sessions), &kept, now);
+            }
+            let here = (sessions.iter()).filter(|one| one.machine == self.machine);
+            self.ran
+                .works_on(here.filter_map(|one| Some((one.id.as_str(), one.quest.as_deref()?))));
         }
         seen
     }
@@ -9718,6 +9740,51 @@ impl<S: Store> Shared<S> {
         ran
     }
 
+    /// Says once that no end is noted while `what` holds, and has
+    /// what is kept told no more until a look reads all of it: who
+    /// stands, is parked or is away isn't known meanwhile. Nor did
+    /// the look at `now` take what any session's leaving showed, so
+    /// none is watched until it is seen running long enough after
+    /// ([`ended::Ran::blind`]).
+    fn ends_unread(&self, what: &str, now: jiff::Timestamp) {
+        self.ends.blind();
+        self.ran.blind(now);
+        let why = format!("{ENDS_UNNOTED}{what}");
+        if self.unreadable.first(&why) {
+            said!("{why}");
+        }
+    }
+
+    /// Takes what the look at `now` sees of the leaving, as `left`
+    /// reads it, of each session kept where sessions have no seats
+    /// ([`ended::Ran`]) that is none of `judged`, whose leaving the
+    /// record reads as it judges them: one that runs here, and one
+    /// a hold here last ran that runs here no more. What says such
+    /// a one left may be cleared away before that hold ends, so it
+    /// is kept from the look that saw it. A node with no scratch
+    /// folders of quests to read a handover in watches none.
+    fn watches(
+        &self,
+        judged: &[ended::every::Gone],
+        left: &dyn Fn(&ended::every::Gone) -> ended::every::Leaving,
+        now: jiff::Timestamp,
+    ) {
+        // A node that shares no quests reads no handover, so no
+        // done file or start's mark: it watches no leaving.
+        if self.scratch.is_none() {
+            self.ran.blind(now);
+        }
+        for session in self.ran.unjudged(judged) {
+            let one = ended::every::Gone {
+                session,
+                at: String::new(),
+                spoke: None,
+                why: ended::every::ENDED,
+            };
+            self.ran.took(&one.session, &left(&one), now);
+        }
+    }
+
     /// Notes each session here this node sees ended for good, and
     /// each that left for another machine, in the record of every end
     /// ([`ended::every`]): one whose presence here says its process
@@ -9737,21 +9804,11 @@ impl<S: Store> Shared<S> {
     /// once.
     fn note_ends(&self, sessions: &[Session], now: jiff::Timestamp) {
         use ended::every;
-        const UNNOTED: &str = "no session is noted as ended for good, as ";
-        // What is kept is told no more until a look reads all of it:
-        // who stands, is parked or is away isn't known meanwhile.
-        let unread = |what: String| {
-            self.ends.blind();
-            let why = format!("{UNNOTED}{what}");
-            if self.unreadable.first(&why) {
-                said!("{why}");
-            }
-        };
         // A reading that came up short, or left a presence file
         // out, says nothing of the sessions it missed: each may
         // stand as it did.
         if self.ends.short() {
-            return unread("not every presence here could be read".to_owned());
+            return self.ends_unread("not every presence here could be read", now);
         }
         // Which hold each session is for is taken in at every look
         // that read every presence, whatever else can't be read: a
@@ -9763,15 +9820,17 @@ impl<S: Store> Shared<S> {
             Ok(parked) => parked,
             Err(error) => {
                 let what = "which sessions are parked to be woken can't be read";
-                return unread(format!("{what}: {error}"));
+                return self.ends_unread(&format!("{what}: {error}"), now);
             }
         };
         let carries = match kept::read(&self.carries, jiff::Timestamp::MIN) {
             Ok(carries) => carries,
-            Err(error) => return unread(format!("{}: {error}", self.carries_unread())),
+            Err(error) => {
+                return self.ends_unread(&format!("{}: {error}", self.carries_unread()), now);
+            }
         };
         // All read, so a later outage of any is said again.
-        self.unreadable.read_again(UNNOTED);
+        self.unreadable.read_again(ENDS_UNNOTED);
         let stands = |session: &Session| {
             let here = session.machine == self.machine;
             standing::standing(session, here, &parked, &self.boot)
@@ -9796,7 +9855,9 @@ impl<S: Store> Shared<S> {
             self.keeps_leavings(standing, &|one| seen(one, None), now);
         }
         let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
-            self.seats.with_left(&one.session, seen(one, refused))
+            let seen = self.seats.with_left(&one.session, seen(one, refused));
+            self.ran.took(&one.session, &seen, now);
+            self.ran.with_left(&one.session, seen)
         };
         let ran = self.ran_in(sessions, &over, has_seats, now);
         let leaving = |one: &every::Gone| left(one, self.ends.refused_of(&one.session));
@@ -9815,6 +9876,7 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
+        self.watches(&gone, &|one| seen(one, None), now);
         let rules: &[&str] = if has_seats {
             &every::SEATED
         } else {
@@ -9838,7 +9900,10 @@ impl<S: Store> Shared<S> {
     /// What says `one`, a session seen ended here, left for another
     /// machine, the latest of it: the newest carry this node kept of
     /// it, unless it refused that one; the done file it wrote in its
-    /// quest's handover as it left; the mark there that the machine
+    /// quest's handover as it left, that quest being the one its
+    /// carry or its presence here names, or the one its presence
+    /// last named where that is gone and sessions have no seats
+    /// ([`ended::Ran::quest`]); the mark there that the machine
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
     /// says.
@@ -9889,9 +9954,14 @@ impl<S: Store> Shared<S> {
             .find(|other| other.id == session && other.machine == self.machine);
         // Read only for a session whose id one file can be named for.
         let named = Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
+        // Once its presence here is gone, the quest that presence
+        // last named, where sessions have no seats.
+        let last = (here.is_none()).then(|| self.ran.quest(session)).flatten();
         let quests = (carry.map(|carry| carry.said("quest")).into_iter())
             .chain(here.and_then(|here| here.quest.as_deref()))
+            .chain(last.as_deref())
             .filter(|quest| named && forage::is_quest_id(quest));
+        let mut unread = false;
         for quest in quests {
             let Some(scratch) = &self.scratch else {
                 break;
@@ -9902,12 +9972,16 @@ impl<S: Store> Shared<S> {
                     until: by(at, LEFT_WITHIN),
                     to: None,
                 });
+            } else {
+                unread |= ended::unread_at(&handover, session, through::DONE);
             }
             if let Some((to, at)) = through::started_on(&handover, session) {
                 said.push(Left {
                     until: by(at, LEFT_WITHIN),
                     to,
                 });
+            } else {
+                unread |= ended::unread_at(&handover, session, through::STARTED);
             }
         }
         let latest = |said: &[Left]| {
@@ -9922,6 +9996,8 @@ impl<S: Store> Shared<S> {
             left: latest(&said),
             refused,
             beside,
+            watched: false,
+            unread,
         }
     }
 
@@ -9970,7 +10046,7 @@ impl<S: Store> Shared<S> {
             // Which session a hold ran isn't taken in while the
             // carries can't be read; who runs here is seen all the
             // same, and when is kept.
-            self.ran.saw(self.runs_here(sessions), now);
+            self.ran.saw(self.seen_running(sessions), now);
             return;
         };
         let coming_back = {

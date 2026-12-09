@@ -46,13 +46,16 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 }
 
 /// What a node answers `asked`: each session it knows one way, one
-/// whose id begins `0f` as ended long ago by `own` and `seen`, as
-/// a node that notes a hold's end by when it last saw the session
-/// running says it, `0c5a` by `own` alone, as a node older than
+/// whose id begins `0f` as ended long ago by `own`, `seen` and
+/// `leaving`, as a node says of a session it watched, `0c5a` by
+/// `own` alone, as a node older than
 /// `seen` noted it, `0c5b` by the two the other way about, `0c5c`
 /// to `0c5f` by lists near the two that aren't them, `0c6a` by
 /// `own` alone as this is asked and `0c6b` so with no time that
-/// reads, any other as
+/// reads, `0c70` by `own`, `seen` then `leaving`, as a node says of
+/// a session it watched, `0c71` by `own` then `seen` and no more,
+/// as it says of one it didn't, `0c72` so as this is asked, `0c73`
+/// by `own` then `leaving`, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -73,31 +76,41 @@ fn node(asked: &Value) -> Value {
                 "0c51" => json!({"is": "runs"}),
                 "0c52" => json!({"is": "parked"}),
                 "0c53" => json!({"is": "carried", "to": "kestrel"}),
-                "0c00" | "0c54" | "0c64" | "0cff" => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
+                "0c00" | "0c54" | "0c64" | "0c70" | "0cff" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
                 }
-                "0c48" => json!({"is": "ended", "since": two_days, "by": ["own", "seen"]}),
-                "0c55" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
+                "0c48" => {
+                    json!({"is": "ended", "since": two_days, "by": ["own", "seen", "leaving"]})
+                }
+                "0c55" => json!({"is": "ended", "since": now, "by": ["own", "seen", "leaving"]}),
                 "0c56" => json!({"is": "ended", "since": LONG_AGO}),
                 "0c57" => json!({"is": "ended", "since": LONG_AGO, "by": ["seat", "spoke"]}),
                 "0c58" => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "later"]})
+                    json!({"is": "ended", "since": LONG_AGO,
+                           "by": ["own", "seen", "leaving", "later"]})
                 }
-                "0c59" => json!({"is": "ended", "since": "no time", "by": ["own", "seen"]}),
+                "0c59" => {
+                    json!({"is": "ended", "since": "no time", "by": ["own", "seen", "leaving"]})
+                }
                 "0c5a" => json!({"is": "ended", "since": LONG_AGO, "by": ["own"]}),
                 "0c5b" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen", "own"]}),
                 "0c5c" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen"]}),
                 "0c5d" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "later"]}),
                 "0c5e" => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["later", "own", "seen"]})
+                    json!({"is": "ended", "since": LONG_AGO,
+                           "by": ["later", "own", "seen", "leaving"]})
                 }
                 "0c5f" => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "seen"]})
+                    json!({"is": "ended", "since": LONG_AGO,
+                           "by": ["own", "seen", "leaving", "leaving"]})
                 }
                 "0c6a" => json!({"is": "ended", "since": now, "by": ["own"]}),
                 "0c6b" => json!({"is": "ended", "since": "no time", "by": ["own"]}),
+                "0c71" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]}),
+                "0c72" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
+                "0c73" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "leaving"]}),
                 ended if ended.starts_with("0f") => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
                 }
                 _ => json!({"is": "unknown"}),
             };
@@ -161,6 +174,47 @@ fn lines(printed: &str) -> Vec<Value> {
     (printed.lines())
         .map(|line| serde_json::from_str(line).expect("a line of JSON"))
         .collect()
+}
+
+// The lead's ruling of 9 December 2026: a node says `leaving` after
+// `own` and `seen` only of a session it watched, so the end by those
+// two alone became the unsure one, of a session the node never saw
+// running or couldn't read at a look since. A reader that took the
+// two would keep the watched end by its rules and free the unsure
+// one. It takes all three and no fewer: two words are said apart,
+// neither kept nor free, and free no tree.
+#[test]
+fn a_tree_is_freed_only_by_an_end_its_node_watched() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    claimed(&claims, "a-watched", &["0c70"]);
+    claimed(&claims, "b-unwatched", &["0c71"]);
+    claimed(&claims, "c-unwatched-fresh", &["0c72"]);
+    claimed(&claims, "d-no-seen", &["0c73"]);
+    claimed(&claims, "e-one-unwatched", &["0c70", "0c71"]);
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines = lines(&printed);
+    let said: Vec<(&str, &str)> = (lines.iter())
+        .take(5)
+        .map(|line| {
+            let word = |key: &str| line[key].as_str().expect("a word");
+            (word("is"), word("why"))
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("free", "ended"),
+            ("lesser", "lesser"),
+            ("kept", "grace"),
+            ("kept", "rules"),
+            ("lesser", "lesser"),
+        ],
+        "{printed}"
+    );
 }
 
 // Joel's words of 7 December 2026: "a tree has to be claimed by one
@@ -234,7 +288,8 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
             &json!(tree),
             &json!("/trees/b-both-ended"),
             &json!({"0c51": {"is": "runs"},
-                    "0c54": {"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]}})
+                    "0c54": {"is": "ended", "since": LONG_AGO,
+                             "by": ["own", "seen", "leaving"]}})
         ),
         "each names its tree, and each session as the node said it stands"
     );
@@ -751,7 +806,8 @@ fn each_claim_is_said_in_a_line_and_the_counts_last() {
              ended",
             "/trees/d-own-alone is neither kept nor free: each session that claims it ended \
              here more than 24 hours ago, and one that claims it, a tree it is within or one \
-             within it by fewer rules than are taken here, as an older node noted it: no \
+             within it by fewer rules than are taken here, as an older node noted it or one \
+             that didn't watch that session: no \
              other machine's record of that session is held here, and what removes the tree \
              reads its quest's handover first",
             "4 claims: 1 may go, 1 neither kept nor free, 2 kept (0 run, 0 parked, 1 carried, \

@@ -2,6 +2,9 @@
 //! past the node's own life, so whoever holds something in a session's
 //! name can be told that session is over.
 //!
+//! Long because the rules an end is judged by, the file that keeps
+//! it and what is told of it are one record, read together.
+//!
 //! A tree is cut for a session, and until 8 December 2026 nothing said
 //! when the session that claimed one was gone: the record beside this
 //! one ([`super::ended`]) tells only an end whose quest goes on, names
@@ -106,6 +109,14 @@ pub const SEATED: [&str; 2] = ["seat", "spoke"];
 /// ([`super::Ran`]). An end that says `own` alone took it as one.
 pub const OWN: [&str; 2] = ["own", "seen"];
 
+/// Said after those two of an end judged of a session this node
+/// watched: it saw the session running here, and each look since
+/// read all it needed and kept what it saw of the session's leaving
+/// ([`super::Ran`]), so the end was judged by every such look and
+/// not by the last alone. An end without it was judged by what the
+/// look that noted it could still read.
+pub const LEAVING: &str = "leaving";
+
 /// Why a session counts as ended, as the record beside this one says.
 pub const ENDED: &str = "ended";
 pub const PARKED_UNWAKEABLE: &str = "parked-unwakeable";
@@ -121,8 +132,8 @@ pub struct Gone {
     /// it.
     pub at: String,
     /// What it last said in its seat, as this node last read its
-    /// presence there, or when this node last saw it running in a
-    /// hold where there are no seats ([`super::Ran`]), where a hold's
+    /// presence there, or when this node last saw it running here
+    /// where there are no seats ([`super::Ran`]), where a hold's
     /// end says it went: a hold may outlive the session it ran.
     pub spoke: Option<jiff::Timestamp>,
     /// Why it counts ([`ENDED`], [`PARKED_UNWAKEABLE`]).
@@ -185,6 +196,14 @@ pub struct Leaving {
     /// carries, and a carry refused says no leaving, so what a
     /// refusal takes back is never kept beside it.
     pub beside: Option<Left>,
+    /// Whether this node watched the session, where sessions have
+    /// no seats ([`super::Ran`]): an end judged of it then says
+    /// [`LEAVING`].
+    pub watched: bool,
+    /// Whether something that could say it left went unread at
+    /// this look ([`super::unread_at`]): the look didn't read all
+    /// it needs of that session, which is watched no more.
+    pub unread: bool,
 }
 
 impl Leaving {
@@ -482,7 +501,9 @@ impl Ends {
     /// its leaving and `kept` of it before, or none where nothing is
     /// known of it: it last said anything before the record `began`.
     /// An end noted now is judged by this node's `rules`, which it
-    /// keeps; one kept as it was keeps what it was noted by.
+    /// keeps, and [`LEAVING`] after them where `seen` says the
+    /// session was watched; one kept as it was keeps what it was
+    /// noted by.
     fn judged(
         one: &Gone,
         seen: Leaving,
@@ -490,7 +511,12 @@ impl Ends {
         (began, now): (jiff::Timestamp, jiff::Timestamp),
         rules: &[&str],
     ) -> Option<Line> {
-        let Leaving { left, refused, .. } = seen;
+        let Leaving {
+            left,
+            refused,
+            watched,
+            ..
+        } = seen;
         let went = left.filter(|left| !Line::said_since(one, left.until));
         // Nothing it said here moved since it was kept as having
         // left, so nothing seen now says more than was kept, but
@@ -543,7 +569,10 @@ impl Ends {
             left: None,
             to: None,
             refused,
-            by: rules.iter().map(|rule| (*rule).to_owned()).collect(),
+            by: (rules.iter().copied())
+                .chain(watched.then_some(LEAVING))
+                .map(str::to_owned)
+                .collect(),
         })
     }
 

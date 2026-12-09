@@ -32,7 +32,9 @@
 //! rules taken here, in their order, is said apart, its tree
 //! neither kept nor free: an end by `own` alone was noted by a node
 //! that took a hold's end as its session's last word, which a
-//! session carried away may have spoken past. The node tells an
+//! session carried away may have spoken past, and one by `own`
+//! then `seen` by a node that didn't watch the session's leaving,
+//! as one that never saw it running. The node tells an
 //! end only while no other machine says anything of its session,
 //! so what is left is a session started elsewhere that this node
 //! never heard of again, and what removes a tree weighs that by
@@ -97,10 +99,13 @@ const ANSWER_MOST: u64 = 1 << 20;
 /// The rules an end is taken by, exactly these, in this order, and
 /// no others: `own`, a hold's end is the end of the session last
 /// seen running in it, as a node whose sessions run as its own
-/// account judges, and `seen`, that end is no word of the session
-/// later than the node last saw it running there. `own` alone is
-/// an older node's, and isn't taken.
-const TAKEN: [&str; 2] = ["own", "seen"];
+/// account judges; `seen`, that end is no word of the session
+/// later than the node last saw it running there; and `leaving`,
+/// the node saw the session running and each look since took what
+/// it saw of its leaving. `own` alone is an older node's, and `own`
+/// then `seen` an older node's or an end of a session its node
+/// didn't watch: neither is taken.
+const TAKEN: [&str; 3] = ["own", "seen", "leaving"];
 
 /// The rule a node whose sessions run as another account judges an
 /// end by, which frees no tree yet.
@@ -149,7 +154,8 @@ pub enum Why {
     /// Every session that claims it ended longer ago than the
     /// grace, and one that claims it, a tree it is within or one
     /// within it by fewer of the rules taken here, in their order,
-    /// as an older node noted it: neither kept nor free.
+    /// as an older node noted it or one that didn't watch that
+    /// session: neither kept nor free.
     Lesser,
     /// Every session its claim names ended so, yet another claim,
     /// kept in its own right, names this tree, one it is within
@@ -336,7 +342,8 @@ fn why(stands: &Stands, now: jiff::Timestamp, grace: jiff::SignedDuration) -> Wh
     if by.iter().any(|rule| rule == SEAT) {
         return Why::Seat;
     }
-    // Fewer of the rules taken, in their order: `own` alone.
+    // Fewer of the rules taken, in their order: `own` alone, or
+    // `own` then `seen`.
     let lesser = by.len() < TAKEN.len() && by.iter().zip(TAKEN).all(|(rule, taken)| rule == taken);
     if !lesser && by.iter().map(String::as_str).ne(TAKEN) {
         return Why::Rules;
@@ -502,7 +509,8 @@ impl Judged {
             Why::Lesser => format!(
                 "each session that claims it ended here more than {grace} hours ago, and \
                  one that claims it, a tree it is within or one within it by fewer rules \
-                 than are taken here, as an older node noted it: no other machine's record \
+                 than are taken here, as an older node noted it or one that didn't watch that \
+                 session: no other machine's record \
                  of that session is held here, and what removes the tree reads its quest's \
                  handover first"
             ),
