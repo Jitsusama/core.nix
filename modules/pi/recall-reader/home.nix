@@ -3,9 +3,12 @@
 # what this machine's sessions wrote (../../mycelium/recalls.nix), so the
 # person's portal finds a word in a cell it can't read from its own
 # machine's logs. It is the harness's own reader from the store
-# (package.nix), so the switch warns of nothing. Only on Linux, and only
-# on a machine in a realm: a Mac's node is told none until its own line
-# says so, and a machine in no realm runs no node to tell.
+# (package.nix), so the switch warns of nothing. Only on Linux, only on
+# a machine in a realm, and only where the node is built from the
+# mycelium core's own lock names (mycelium's `takesAReaderByDefault`):
+# a Mac's node is told none until its own line says so, a machine in no
+# realm runs no node to tell, and a node a machine's repository put in
+# the lock's place may not know the flag, so that machine says its own.
 {
   config,
   lib,
@@ -15,7 +18,9 @@
 }:
 let
   reader = pkgs.callPackage ./package.nix { };
-  tells = pkgs.stdenv.hostPlatform.isLinux && config.jitsusama.mycelium.realm != null;
+  inherit (config.jitsusama) mycelium;
+  tells =
+    pkgs.stdenv.hostPlatform.isLinux && mycelium.realm != null && mycelium.takesAReaderByDefault;
 in
 {
   config = lib.optionalAttrs (options ? jitsusama.mycelium.recallsWith) {

@@ -2,11 +2,13 @@
 # machine's sessions wrote (package.nix, home.nix).
 {
   account,
+  bareNixos,
   holds,
   lib,
   macWorkstation,
   onLinux,
   pkgs,
+  self,
   workstation,
   ...
 }:
@@ -23,7 +25,8 @@ onLinux {
   # pi tells mycelium its reader on a Linux machine in a realm, each
   # path by its store path so the switch warns of nothing, and the home
   # realm's node is started with it; a machine's own word wins, none
-  # included; and a machine in no realm and a Mac are told none.
+  # included; and a machine in no realm, a Mac, and a machine whose node
+  # is built from a mycelium other than core's lock's are told none.
   pi-hands-mycelium-its-reader =
     let
       on =
@@ -38,6 +41,30 @@ onLinux {
       };
       inherit ((workstation.pkgs.callPackage ./package.nix { })) words;
       own = [ "${builtins.storeDir}/a-reader/bin/reader" ];
+      # A Linux machine in the realm whose node is built from `input`.
+      from =
+        input: settings:
+        account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone = {
+              disabledModules = [ (toString ../../mycelium/home.nix) ];
+              imports = [
+                (lib.modules.importApply ../../mycelium/home.nix { mycelium = input; })
+              ];
+              jitsusama.mycelium = inRealm // settings;
+            };
+          }
+        ]);
+      # One whose repository put another mycelium in the lock's place:
+      # the same source, so it reads the flag, under a revision the lock
+      # doesn't name.
+      another = from (self.inputs.mycelium // { rev = "another"; });
+      # One at the lock's revision whose source names no such flag, as
+      # no lock of core's is, so each half of the bar is held apart.
+      flagless = from (
+        self.inputs.mycelium // { outPath = ../../mycelium/tests/stale-mycelium/without; }
+      );
       told = on workstation inRealm;
       started = home: toString home.systemd.user.services.mycelium.Service.ExecStart;
       hands = lib.hasInfix " --recalls-with ";
@@ -49,7 +76,7 @@ onLinux {
       reader = home: home.jitsusama.mycelium.recallsWith;
     in
     holds "pi-hands-mycelium-its-reader"
-      "pi doesn't hand a Linux machine's home realm's node the store's own reader of its sessions' logs, the switch warns of it, a machine's own word loses to pi's, or a machine in no realm or a Mac is told one."
+      "pi doesn't hand a Linux machine's home realm's node the store's own reader of its sessions' logs, the switch warns of it, a machine's own word loses to pi's, or a machine in no realm, a Mac or one with a mycelium other than core's lock's is told one."
       (
         reader told == words
         && lib.length words == 3
@@ -62,5 +89,13 @@ onLinux {
         && !(hands (started (on workstation (inRealm // { recallsWith = null; }))))
         && reader (on workstation (inRealm // { recallsWith = own; })) == own
         && reader (on macWorkstation inRealm) == null
+        && reader (another { }) == null
+        && !(hands (started (another { })))
+        && warned (another { }) == [ ]
+        &&
+          reader (another {
+            recallsWith = own;
+          }) == own
+        && reader (flagless { }) == null
       );
 }

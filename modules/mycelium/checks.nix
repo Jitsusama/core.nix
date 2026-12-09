@@ -1489,7 +1489,9 @@ onLinux {
         && warned recalling == [ ]
         && at != null
         && lib.elemAt macWords (at + 1) == words
-        && !(hands linuxNode)
+        # pi tells a Linux workstation in a realm its own reader
+        # (../pi/recall-reader), so one told none is one that says so.
+        && !(hands (nodeTold null))
         && !(hands otherNode)
         && !(lib.elem "--recalls-with" macNode)
         && !refused (linux links)
