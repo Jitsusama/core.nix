@@ -30116,6 +30116,8 @@ mod tests {
     mod lends_beside;
     // And a carry to a lent machine that says it starts one.
     mod lent;
+    // And what a carry's own line lends its arrival.
+    mod lent_line;
     // And who a link's end says asked for a quest.
     mod named;
     // And who a room keeps as having asked a start relayed to it.
