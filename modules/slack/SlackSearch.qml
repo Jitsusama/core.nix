@@ -148,13 +148,16 @@ Provider {
     // A dimmed row holding the first message's place: while Slack is asked
     // a Slack message "searching Slack", and once it couldn't answer, the
     // sentence saying why, over Try Again, or that nothing was found for
-    // `words`. Return on it does nothing.
+    // `words`. Return on it does nothing. The words are put in by a function:
+    // given as they are, replace reads "$&" or "$$" typed among them as a
+    // pattern of its own, and said "{words}" or one "$" for them (a council,
+    // 2026-12-09).
     function waiting(word, words) {
         const asking = word === "searching";
         return provider.thing({
             key: first,
             name: asking ? Words.name("slack:message")
-                : tells(word).replace("{words}", words ?? ""),
+                : tells(word).replace("{words}", () => words ?? ""),
             glyph: Words.glyph("slack:message"),
             hue: "program",
             side: asking ? said(word) : "",
