@@ -201,13 +201,18 @@ PAGED = "^[[5~^[[5;1:3~"
 # the second he opened, is the cell the window started on and no row beside
 # the chosen one in the list of every cell. Then what heads the list of
 # buffers, what it says before the one shown and before the one shown
-# before it, as his editor's `:ls` does, and what the line says once the
-# second is taken off the list.
+# before it, as his editor's `:ls` does, the keys that take the second off
+# the list from its row, and what the line says once they have. Then what
+# the list says, in the next window, before the buffer the first kept and
+# before the cell that window opens on, listed after it.
 BEFORE = "[b"
 BUFFERS = "Buffers"
 SHOWN = "1 %a"
 ALTERNATE = "2 #h"
+UNLISTS = "jdd"
 UNLISTED = "buffer 2 deleted"
+KEPT = "1  h"
+COME_TO = "2 %a"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
@@ -618,9 +623,8 @@ def among_buffers(desk: Desk, pictures: Path, title: str) -> None:
         ":ls hadn't listed the two cells opened as his editor lists two buffers",
     )
     shot(pictures, "29c-ls")
-    press(":bd 2")
-    press("-k", "Return")
-    held(lambda: shows(UNLISTED), ":bd hadn't said the second buffer taken off the list")
+    press(UNLISTS)
+    held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")
     held(lambda: not shows(ALTERNATE), "the buffer taken off the list was listed still")
     shot(pictures, "29d-bd")
     press(":Ex")
@@ -1178,6 +1182,18 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     niri("action", "maximize-column")
     desk.held(lambda: not desk.shows(LARGE), "the name of the cell he left was still over it")
     shot(pictures, "30-bare-again")
+    press(*SHIFT_ESCAPE)
+    desk.held(lambda: desk.opens(NORMAL), "Shift+Escape hadn't taken the keys from the cell")
+    press(":ls")
+    press("-k", "Return")
+    desk.held(
+        lambda: desk.shows(BUFFERS) and desk.shows(KEPT) and desk.shows(COME_TO),
+        ":ls hadn't listed the buffer the window before kept, then the cell this one opened on",
+    )
+    shot(pictures, "30a-buffers-kept")
+    press(":q")
+    press("-k", "Return")
+    desk.held(lambda: not desk.shows(BUFFERS), ":q and Return hadn't put the buffers away")
     desk.closed()
 
 
