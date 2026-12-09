@@ -11238,10 +11238,21 @@ onLinux {
         # `starts_nowhere_back`, `answer_back` and
         # `names_its_own` are the same line for line, and
         # src/share/asked_back.rs and src/share/ledger.rs
-        # are unchanged. src/wire.rs changes, read: the
-        # node answers one ask more at its socket,
-        # `HereMark`, and no frame, start or carry's line
-        # changes. By the lines of src/node/mod.rs read,
+        # are unchanged. src/wire.rs changes in nine
+        # lines added, read: the node answers one ask
+        # more at its socket, `HereMark`, and nothing
+        # else of that file changes. The word itself
+        # crosses a link in what a machine says of itself
+        # (`Machine::here_mark` of src/facts.rs, which
+        # changes in lines added alone, read): left out
+        # where a node says none, and kept as none where
+        # what is heard is no such word, by its comment
+        # never at the cost of the machine's record
+        # (`here_mark_heard`). src/facts.rs at 2679d37e
+        # says `deny_unknown_fields` nowhere, searched as
+        # text; what an end at that lock makes of a
+        # machine that says the word was not run. By the
+        # lines of src/node/mod.rs read,
         # it answers what the store keeps that the
         # machine that made this one said of whether the
         # person is at it, and none where the node reads
@@ -11253,10 +11264,13 @@ onLinux {
         # machine only where it was started with
         # `--here-mark`, which names the file its desktop
         # keeps the word in; how the file is read is
-        # `HereMark::read` of src/facts.rs, not read. No
-        # file of core but this one says `--here-mark`,
-        # searched as text, so by that search no node
-        # core starts says the word, and an end keeps it
+        # `HereMark::read` of src/facts.rs, read: a plain
+        # file alone, sixteen bytes of it at the most,
+        # and no word but `here` or `away`. No file of
+        # core but this one says `--here-mark`, searched
+        # as text, so by that search no node core starts
+        # says the word; a word built from parts would
+        # pass it, and no check holds it. An end keeps it
         # only of the machine that made its own, as the
         # record of who a link lends to says of
         # `keep_machine`. `recall` changes, read: an
@@ -11272,10 +11286,13 @@ onLinux {
         # its comment, the number is taken at its word.
         # A start the node's own read failed at is said
         # in its log, once an hour for each socket and
-        # error (`start_taken`, read). So a recall is
-        # refused where it was and in those two cases
-        # more, on the Linux machines core hands
-        # `--recalls-with`, as said above.
+        # error (`start_taken`, read). So, by the lines
+        # read, a recall is refused where it was and
+        # where either of those two holds, on the
+        # machines core hands `--recalls-with`, as said
+        # above; what `still_the_asker` judges was not
+        # read, and no check of core asks a recall that
+        # is refused so.
         # src/node/recall.rs changes in nine lines, read:
         # each makes a bound public and changes no
         # number. `carry_back`, `opens_on`, `full_now`,
@@ -11298,9 +11315,11 @@ onLinux {
         # changes above its tests, and what those lines
         # call was not. By the lines read: such an
         # arrival takes no session's room where it is
-        # placed (`Counts::Lays`), so a machine holding
-        # the most sessions it may still takes it. It is
-        # counted so in two places alone. One is where
+        # placed (`Counts::Lays`): the refusal a machine
+        # holding the most sessions it may gives a start
+        # is not asked of it (`takes_no_room`), and it is
+        # counted against no machine. It is counted so in
+        # two places alone. One is where
         # this node kept the carry it is of, from here to
         # the one machine it names, and, where the node
         # carries that carry on itself, only once a start
@@ -11310,13 +11329,18 @@ onLinux {
         # person asks. The other is where the machine
         # that relayed it is the one its words say it
         # left, over a link whose key proved that machine
-        # (`lays_trees_from`), and neither that quest's
-        # trees nor the most of any quests' run or begin
-        # here so already (`begins_laying`;
-        # src/node/laying.rs, a new file, not read). It
-        # is weighed otherwise as a start is and recorded
-        # as one, and every other start counts as it
-        # did. A session whose done file another holds is
+        # (`lays_trees_from`), and, by the comment of
+        # `begins_laying`, neither that quest's trees nor
+        # the most of any quests' run or begin here so
+        # already: the run, read, reads those running off
+        # this machine's holds and leaves the judgement
+        # and its number to src/node/laying.rs, a new
+        # file, not read, so the one bound on such
+        # arrivals was not read. It is recorded as a
+        # start asked, and by its comment weighed
+        # otherwise as a start is; no other line read
+        # changes how a start is counted. A session
+        # whose done file another holds is
         # brought back without the hold where the
         # system's list of locks names the holder and it
         # is neither this node, nor a program whose name
@@ -11325,7 +11349,11 @@ onLinux {
         # (`left_to_holder`); where the list names none,
         # or the holder's name can't be read, it is left
         # to its holder as a carry's, as every such file
-        # was at 2679d37e. A session that asks the end of
+        # was at 2679d37e. The name is the holder's own
+        # word, by the run's comment: a process that runs
+        # under mycelium's name holds a session still, as
+        # any holder did before. A session that asks the
+        # end of
         # a hold on another machine, where this node's
         # book names it the starter, is refused where
         # more than one session there claims the hold, by
@@ -11354,17 +11382,24 @@ onLinux {
         # `for_keeper`, `body_stays` and
         # `said_as_it_stands` are the same line for line,
         # and src/node/document/mod.rs and
-        # src/node/link_end.rs are unchanged. No file of
+        # src/node/link_end.rs are unchanged.
+        # mycelium-lends-from-the-store passes at that
+        # lock with its lines as they were. No file of
         # core but this one says `--ssh-keeps-copies` or
         # `--rests-links`, searched again as text, with
         # the limits said above. Not read: the tests;
-        # src/rejoin.rs, src/facts.rs, src/node/laying.rs
-        # and the files of src/node/worker that lock
-        # changes, with the rest no record here names;
-        # what the runs named here call; what a node at
-        # an older lock answers an ask it does not know,
-        # `HereMark` among them; and who may reach a
-        # node's socket to ask it.
+        # src/rejoin.rs, src/node/laying.rs and the
+        # files of src/node/worker that lock changes,
+        # with every other file it changes that the
+        # records of this list do not say was read at
+        # it; what the runs named here call; what a node
+        # at an older lock answers an ask it does not
+        # know, `HereMark` among them; what a node at an
+        # older lock makes of what one at this lock
+        # wrote to its store, where the lock is taken
+        # back; what pi's reader shows where a recall is
+        # refused; and who may reach a node's socket to
+        # ask it.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -11627,12 +11662,11 @@ onLinux {
         # src/link/moved.rs, src/link/moved/minding.rs,
         # src/link/starts.rs and src/link/carried.rs are
         # unchanged, and `pinned` is the same line for
-        # line. The search for an asker more, made again
-        # over both mains for each line above a file's
-        # tests that says the ask's name or calls a
-        # `word`, finds at a6933860 the lines it finds at
-        # 2679d37e, the same by file and text, and no
-        # other. So no asker more came in since 1a6767d9.
+        # line. The search of src for the ask's name,
+        # made again over both mains in each file
+        # outside the tests, whole, finds 189 lines at
+        # each, the same by file and text, and no other.
+        # So no asker more came in since 1a6767d9.
         # What the answer holds was not read.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
