@@ -949,3 +949,45 @@ async fn a_missed_arrival_asked_again_under_its_name_is_said_once() {
         .count();
     assert_eq!(missed, 1, "said of the start whose line is kept");
 }
+
+// The same round's rows, the edges of that reading as it stands
+// that no test held: a carry kept before the week this node looks
+// back is none it kept, so its arrival worded otherwise is its
+// asker's; and the person's start writes no such word, whatever it
+// matches.
+#[tokio::test]
+async fn a_missed_arrival_past_the_week_is_its_askers_and_the_persons_says_no_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let _relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    let (week, now) = (
+        jiff::SignedDuration::from_hours(8 * 24),
+        jiff::SignedDuration::ZERO,
+    );
+    let gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), week);
+    let kelps = carry_line(QUEST, "s-kelp", "tern", ("WCJQSG", WHY), now);
+    fs::write(&skiff.carries, format!("{gulls}\n{kelps}\n")).expect("its carries are kept");
+    let agent = By::Agent(crate::declared::Kind::None);
+    let agent = (agent, Some("s-asker".to_owned()));
+    let mut read = Vec::new();
+    for (by, session) in [(agent, "s-gull"), ((By::Person, None), "s-kelp")] {
+        let start = ordered_start(QUEST, session, ("skiff", "tern"), "another reason");
+        let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers it as started: {asked:?}");
+        };
+        let word = booked_last(dir.path())["arrival_matched_no_carry"].clone();
+        let starters = skiff.starts.starters();
+        read.push((starters.of("tern", &began.held).map(str::to_owned), word));
+    }
+    assert_eq!(
+        read,
+        [
+            (Some("KESTRL1".to_owned()), Value::Null),
+            (None, Value::Null),
+        ],
+        "its asker's past the week, and the person's names none and says no word"
+    );
+}
