@@ -8340,9 +8340,9 @@ session says of itself:
   is refused in the same words, with nothing kept. A room another's
   make booked, named in `agent-rooms`, still takes it in the agent
   fence, as it takes any session carried there; one the session's
-  own make booked sets it no such floor where `agent-rooms` names
-  it too, and takes none of the node's own carries where it
-  doesn't (see A Machine Easing Itself). Where `to`
+  own make booked sets it no such floor, named in `agent-rooms` or
+  not, for the node's own carry as for one that session asks (see
+  A Machine Easing Itself). Where `to`
   doesn't say `attended`, as a node too old to or one whose
   link's end measures alone, it is read as neither and the session
   is refused, as `tern keeps only the fence a carried session's
@@ -9232,8 +9232,17 @@ next; it leaves out every machine for a session whose quest a person
 stopped sharing here, and chooses no carry while the stop of agents'
 starts stands.
 The room a session's own make booked is no such room: the node's
-own carry takes its session there as an asked one does, and the
-start it asks there is placed as that session.
+own carry takes its session there as a carry that session asks
+does, and the start it asks there is placed as that session.
+The look leaves out, for every session, a room its queue lent whole
+to one run, as the room's `lent` says, in the words `tern is lent
+whole to WHO until TIME, so it takes no session carried there
+until then`, said once, and tries the next: the room
+still declares that it takes carries, since that is its image's
+word and the lending its queue's. A node passes a lending on with
+its end held to no clock, so the look holds it to its own: one
+whose end isn't ahead holds the room no longer, and one whose end
+is no time is held as standing, `until a time that can't be read`.
 
 The carry-on lives in the node's memory and waits an hour for the
 session to leave. Where the node is stopped by then, or the session
@@ -10504,8 +10513,10 @@ time, said again as it writes one, and passes on none otherwise; it
 doesn't hold that end to its own clock, since the fact is as old as
 its room's word. A queue that lends its room turns every other run
 away until then and says every core as held in `cores`, so a run
-that names `cores` is placed elsewhere by those and nothing reads
-`lent` to place by: it says whom to ask for the room. Its
+that names `cores` is placed elsewhere by those and no start reads
+`lent` to place by: it says whom to ask for the room. Only the look
+that eases a machine reads it, and leaves the room out until the
+borrowing ends (see A Machine Easing Itself). Its
 `store_main_age` is how old, in seconds, the newest commit of the
 main line is that the room's store of sources holds, read
 from the record's `storeMainAge`: a tree cut from a store long
