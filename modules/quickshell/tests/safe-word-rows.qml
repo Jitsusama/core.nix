@@ -12,7 +12,10 @@ pragma ComponentBehavior: Bound
 // that stopped nothing, draws a drawer too. Every row holds an act d
 // clears it by, where For You shows it: a stop its Resume, asked once
 // first, and an alert its Leave It, at once (Joel, 29 Nov: "no way for
-// me to remove it").
+// me to remove it"). A press the daemon refuses is said in the foot by
+// the words of its code, under the name its act is shown by: a stop whose
+// record couldn't be read is said to stand still, perhaps, whichever act
+// was pressed, and never to have moved on.
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
@@ -265,6 +268,30 @@ ShellRoot {
                 Expect.same(`d on ${key} asks first only where it costs`,
                     Operators.asks([ending], Options.commands ?? {}), asks);
             }
+        }],
+        ["a press refused says why by its code, under the act's own name", () => {
+            // What the foot is told of a refusal the daemon answers by
+            // `code`, its message a path the foot must never say.
+            const told = (verb, code) => {
+                theLauncher.told = [];
+                safeWord.refused({ key: `verb:pineapple:${verb}` },
+                    { code, message: "/state/stops/s1.json: Is a directory" });
+                return theLauncher.told.map(line => line.slice(0, 2));
+            };
+            const unread = "the stop's record couldn't be read, so that stop may still "
+                + "stand as it was";
+            Expect.same("a Resume refused as unread says the stop may still stand",
+                told("resume", "unread"), [["Safe Word", `Resume didn't take: ${unread}`]]);
+            // Widen is shown as Stop Everything, which nothing here did.
+            Expect.same("a widening refused as unread says the same of that stop",
+                told("widen", "unread"),
+                [["Safe Word", `Stop Everything didn't take: ${unread}`]]);
+            Expect.same("a Resume refused as gone says it moved on",
+                told("resume", "gone"),
+                [["Safe Word", "Resume didn't take: it had already moved on"]]);
+            Expect.same("a code with no words of its own is said as a failure",
+                told("resume", "no-such-code"),
+                [["Safe Word", "Resume didn't take: its record couldn't be written"]]);
         }],
         ["another kind's foot is unchanged", () => {
             // A row Return opens, as a program's, and a still one, as the

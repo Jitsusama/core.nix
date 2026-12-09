@@ -1,6 +1,8 @@
 //! What a press that resumes says in the journal of a stop's record
 //! that couldn't be read: no press ends it, and it may stand whatever
-//! the press answers, which the answer alone doesn't say.
+//! the press answers, which the answer of a press that resumed another
+//! stop doesn't say. A press on the unread stop itself is refused,
+//! and its answer says so by a code of its own.
 
 use super::*;
 
@@ -183,7 +185,7 @@ fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
 }
 
 #[test]
-fn a_press_beside_stops_that_couldnt_be_listed_says_a_stop_may_stand_there() {
+fn a_press_beside_stops_that_couldnt_be_listed_is_unread_and_says_a_stop_may_stand() {
     let dir = state("unread-folder");
     asked(&dir, &["everything"]);
     fs::remove_dir(dir.join("stops")).expect("the stops' folder taken away");
@@ -192,25 +194,44 @@ fn a_press_beside_stops_that_couldnt_be_listed_says_a_stop_may_stand_there() {
         "{}: Not a directory (os error 20)",
         dir.join("stops").display()
     );
-    let approved = pressed(&dir, "approve", "pineapple:resume:t");
-    let resume = pressed(&dir, "resume", "pineapple:s1");
     assert_eq!(
-        (approved, resume),
-        (
-            (Ok(json!({"resumed": []})), vec![warned(&folder)]),
-            (not_read("pineapple:s1"), vec![warned(&folder)])
-        ),
+        pressed(&dir, "approve", "pineapple:resume:t"),
+        (Ok(json!({"resumed": []})), vec![warned(&folder)]),
         "an approval is offered whatever the stops' folder does, so where that \
          couldn't be listed it resumes none and its journal says a stop may stand \
-         there, by the folder's path and why; a resume pressed on any stop then \
-         finds no row, is refused as unread, by a message naming the row alone, \
-         and says the same in the journal"
+         there, by the folder's path and why"
     );
+    let presses = [
+        ("resume", "pineapple:s1", Some("resumes")),
+        ("widen", "pineapple:s1", Some("widens")),
+        ("resume", "pineapple:nothing", Some("resumes")),
+        ("dismiss", "pineapple:s1", None),
+        ("approve", "pineapple:s1", None),
+        ("stop", "pineapple:s1", None),
+        ("resume", "pineapples1", None),
+        ("resume", "s1", None),
+    ];
+    for (verb, key, does) in presses {
+        let meant = match does {
+            Some(does) => (not_read(key), vec![warned_it(does, &folder)]),
+            None => (not_offered(key), Vec::new()),
+        };
+        assert_eq!(
+            pressed(&dir, verb, key),
+            meant,
+            "a resume or a widen pressed on any key of a stop's shape then finds no \
+             row and is refused as unread, by a message naming the row alone, with \
+             the journal warned of the folder, whether or not a stop was ever kept \
+             by that key, since any stop's record may be in a folder that didn't \
+             list; every other verb, and a key of no stop's shape, is refused as \
+             gone and warns of nothing: {verb} on {key}"
+        );
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn a_press_on_a_row_gone_warns_only_where_its_own_stops_record_went_unread() {
+fn a_press_on_a_row_gone_is_unread_and_warns_only_where_its_own_record_went_unread() {
     let dir = state("unread-gone");
     stop(&dir, "s1", &["pr:example/shop#12"], false);
     stop(&dir, "s3", &["pr:example/shop#13"], true);

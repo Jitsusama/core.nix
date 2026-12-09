@@ -74,9 +74,10 @@
   # opens something, a web link, and another kind's foot is as the launcher
   # made it; each draws a drawer, only a linked one's offering Open by Return,
   # which opens its link through xdg-open, and the five alerts draw one too;
-  # and every row holds an act d clears it by, asking first where it costs
-  # (modules/quickshell/tests/safe-word-rows.qml), with the launcher and
-  # niri stood in.
+  # and every row holds an act d clears it by, asking first where it costs;
+  # and a press the daemon refuses is said by its code's words, under its
+  # act's name (modules/quickshell/tests/safe-word-rows.qml), with the
+  # launcher and niri stood in.
   a-safe-word-stop-offers-open-only-with-a-link =
     let
       pineapple = pkgs.callPackage ../../pineapple/package.nix { };
