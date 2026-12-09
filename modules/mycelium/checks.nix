@@ -4806,7 +4806,9 @@ onLinux {
 
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
-  # machine names none, so it is never asked there. The owners are joined
+  # machine names none, so it is never asked there; there both words are
+  # unset, so one left in the user manager's environment never reaches
+  # the reader either. The owners are joined
   # by commas into one word, since home-manager writes each item unquoted
   # and systemd splits an unquoted one at whitespace.
   mycelium-changes-reader-asks-gh-for-the-owners-named-alone =
