@@ -277,14 +277,14 @@ async fn a_seat_that_lists_its_holds_starter_and_owner_is_told_of_to_them() {
     assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
 
-// A name no other session answers to is the seat's own on its
-// presence's word alone, and where the book names the seat by such
-// a one the log said nothing of that, so a reader could not tell a
-// list that was true from one made to silence the telling (council
-// 000055). The log counts the cells left out so, and not the
-// seat's other such names, which left nobody out (council 000056).
+// A name no other session answers to was the seat's own on its
+// presence's word alone, so a seat that listed its hold's starter,
+// where no presence of that starter was read, silenced the telling
+// and the log counted it (councils 000055 to 000057). What a
+// presence lists makes no cell of the book the seat's own: the
+// cell is told, at worst the seat of itself by a late address.
 #[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_by_a_name_its_presence_alone_lists_is_counted_in_the_log() {
+async fn a_cell_of_the_book_its_presence_alone_lists_is_still_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -292,16 +292,12 @@ async fn a_seat_the_book_names_by_a_name_its_presence_alone_lists_is_counted_in_
     lists(&shared, &holdings, &["2WRKR6", "2WRKR7"], None);
     later(5).await;
     holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    assert!(said.is_empty(), "nobody is told: {said:?}");
     assert_eq!(
-        says(
-            "the book none but the seat itself as starter or owner of its hold, 1 of \
-             them by a name that is the seat's on its presence's word alone"
-        ),
-        1,
-        "and the log counts the cell its presence's word alone left out"
+        told_to(&shared),
+        ["peer.2wrkr6"],
+        "the starter the book names, which its presence alone calls its own"
     );
+    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
 
 // What a presence named is known only of one that reads as a
