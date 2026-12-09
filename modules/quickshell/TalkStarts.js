@@ -152,6 +152,24 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
+// Where a session works as it stood when read, `{ cwd, repo }` of its
+// `presence`, null for none: kept at his Return, since a session writes its
+// own presence and one that moved between his Return and the ask chose which
+// of his repositories a cell standing as him opened in (a council,
+// 2026-12-09).
+function worked(presence) {
+    return presence === null || presence === undefined ? null
+        : { cwd: String(presence.cwd ?? ""), repo: String(presence.repo ?? "") };
+}
+
+// Whether the foot stands on a places ask that failed (`ahead`, aheadOf's):
+// the line then asks again while it stands, so it says a start once the node
+// answers rather than holding a failure no longer true until he Returns into
+// it (a council, 2026-12-09).
+function failed(ahead) {
+    return String(ahead?.unlisted ?? "") !== "";
+}
+
 // What the foot goes by over a line that begins a start: the `place` placeOf
 // gave, whether it's said `over` a session, and how the places stand, of how
 // many Agents holds (`places`), whether they're being asked for (`asking`) or
@@ -170,24 +188,45 @@ function aheadOf(place, over, { places, asking: stillAsked, asked, unlisted }) {
         none: unheard && !coming, unlisted: why };
 }
 
+// What a start goes by where nothing says how the places stood: no place, and
+// the places never heard, so its why is to say it again.
+const UNSAID = { place: "", over: false, listed: false, coming: true, none: false,
+    unlisted: "" };
+
 // The place Agents is asked to start at, and what says so (`by`), null while
 // the start still waits: the one the foot named as he pressed Return (`kept`,
 // aheadOf's as it stood then, null where the foot said nothing), asked once
 // the cloud's `offers` are heard; where the foot said nothing would start,
 // none, at once, so a Return the foot answered ahead never starts a cell
 // somewhere it didn't name; and where it said the places were coming, the one
-// worked out `now` (aheadOf's again) once those `places` are heard too. Its
-// patience run out, it's asked `anyway`. Worked out again at every ask, a
-// start began somewhere the foot never named (a council, 2026-12-09).
-function askedAt(kept, { offers, places, anyway }, now) {
-    const named = String(kept?.place ?? "");
+// worked out `now` (aheadOf's again) once the places are heard too, which is
+// once `now` says they're no longer coming: the one reading the foot goes by,
+// where a second one kept here told him they weren't heard in time before any
+// time had run. Heard with no place to begin at, it's none at once: nothing
+// the cloud offers would change that, and waiting on it he read "starting"
+// for most of a minute before the no. Its patience run out, it's asked
+// `anyway`. Worked out again at every ask, a start began somewhere the foot
+// never named; and with no record of what the foot said it begins nowhere,
+// where read as places coming it began wherever was worked out later (a
+// council, 2026-12-09).
+function askedAt(kept, { offers, anyway }, now) {
+    if (kept === null || kept === undefined) {
+        return { place: "", by: UNSAID };
+    }
+    const named = String(kept.place ?? "");
     if (named !== "") {
         return offers || anyway ? { place: named, by: kept } : null;
     }
-    if (kept !== null && kept !== undefined && kept.coming !== true) {
+    if (kept.coming !== true) {
         return { place: "", by: kept };
     }
-    return (offers && places) || anyway ? { place: String(now?.place ?? ""), by: now } : null;
+    const by = now ?? UNSAID;
+    const heard = by.coming !== true;
+    const place = String(by.place ?? "");
+    if (heard && place === "") {
+        return { place, by };
+    }
+    return (offers && heard) || anyway ? { place, by } : null;
 }
 
 // What the foot says over a line that begins a start, ahead of his Return, in
@@ -255,6 +294,11 @@ function seedLine(line) {
         String(line ?? "").replace(PARTING, " ")));
 }
 
+// Where a row's words break into lines: a carriage return before the line
+// feed is the break's own, where read as parting two words it left each line
+// of a row written that way ending in a space (a council, 2026-12-09).
+const LINE_BREAK = /\r?\n/u;
+
 // The rows that go into a start's seed with his words, of `rows` as the line
 // shows them (TalkLine.js's shownRows): each as it is but for the words it
 // sends, every line of them read by seedLine, which drops what's never seen. A
@@ -262,15 +306,17 @@ function seedLine(line) {
 // cell that stands as him.
 function seedRows(rows) {
     return (Array.isArray(rows) ? rows : []).map(row => Object.assign({}, row,
-        { sent: String(row.sent ?? row.text ?? "").split("\n").map(seedLine).join("\n") }));
+        { sent: String(row.sent ?? row.text ?? "").split(LINE_BREAK).map(seedLine)
+            .join("\n") }));
 }
 
 // Whether what Agents says on the line's key (`how`, its sproutStood) is of the
 // start the line asked, `held` the hold that one started under and `machine`
 // the machine holding it, each "" until it has. Every start typed here is
-// asked on the one key, so one that ended unanswered and came up late was told as the next line's: its address, under
-// words it wasn't started by, and the next one's own end then told to nobody
-// (a council, 2026-12-09). A session come up, or lost, names the hold it
+// asked on the one key, so one that ended unanswered and came up late was told
+// as the next line's: its address, under words it wasn't started by, and the
+// next one's own end then told to nobody (a council, 2026-12-09). A session
+// come up, or lost, names the hold it
 // started under and is the line's only by that hold, on the `machine` it was
 // held on wherever both name one, as Agents tells its starts apart, since two
 // machines may each give a hold the same name; how the ask itself ended is the

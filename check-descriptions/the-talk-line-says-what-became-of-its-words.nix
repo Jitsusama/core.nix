@@ -12,14 +12,18 @@
   by starting a cell or a session, with only how many and what kind between, is his own
   start, begun where the session it's said over works or where he last started work, asked
   for at the place named as he pressed where one was, waiting on the cloud's offers alone,
-  never started where the foot said nothing would, and worked out once the places are heard
-  only where the foot said they were coming, the words the foot says ahead of
+  never started where the foot said nothing would or where nothing records what it said,
+  and worked out once the places are heard only where the foot said they were coming, for
+  where the session worked as he pressed, by the one reading of heard the foot goes by, and
+  nowhere at once where they're heard with no place to begin at, the foot asking again
+  only while it stands on an ask that failed, the words the foot says ahead of
   Return naming that place or that nothing would start and why, which said over a session
   working in no place listed is that and never to say it over one, and of a node that
   answered with no place is that none is listed and never that they're coming, each state
   said apart in the words shipped, its seed's rows each read
-  by its lines with what's never seen left out and a tab, a separator or a control that
-  parts words a space, heard only by the hold it started under on the machine holding it,
+  by its lines, broken at a line feed with a carriage return before it or not, with what's
+  never seen left out and a tab, a separator or a control that parts words a space, heard
+  only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
   word or by a count of none, asks however its mark is set, in six words in all or
@@ -27,7 +31,9 @@
   setting a task off, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
-  no session for is said over the one cell the node says is joined from the kitty drawing
-  it, where that window is a portal's or its kitty's only one, and over nobody where two
-  could be
+  no session for is said over the cell whose own window it is, pane said or not, else over
+  the one cell the node says is joined from the kitty drawing it, where that window is a
+  portal's as the sessions tell one or its kitty's only one, and over nobody where two
+  could be, the cell named by its address in capitals and only where that is the shape of
+  one
 ''
