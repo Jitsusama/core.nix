@@ -1,7 +1,8 @@
 //! `mycelium rests`: which of the machines this machine's node links
 //! itself it would let its link with rest, asked of the node by a word
 //! of its own and printed as the node answers, or failed where the
-//! node refuses the word or weighs what this build can't read.
+//! node refuses the word, weighs what this build can't read or
+//! weighs less than this build does.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
@@ -126,5 +127,80 @@ fn rests_at_a_node_from_before_the_word_fails_saying_to_restart_it() {
         "it says what to do: {said}"
     );
     assert_eq!(printed, "", "and prints no line a pipe reads as an answer");
+    assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
+}
+
+/// What a node answers that weighs each thing `weighs` names, of the
+/// machines `machines` says.
+fn answer_weighing(weighs: &[&str], machines: &str) -> &'static str {
+    let weighs: Vec<String> = weighs.iter().map(|one| format!("\"{one}\"")).collect();
+    format!(
+        "{{\"Ok\":{{\"Rests\":{{\"says\":\"two\",\"weighs\":[{}],\"machines\":[{machines}]}}}}}}",
+        weighs.join(",")
+    )
+    .leak()
+}
+
+// The answer of a node that weighs all this build does is read back
+// as the node's words are, and printed whole: a machine something
+// keeps, and one whose link would rest, with the word that says so.
+// A row that lost that word on its way through would read as kept.
+#[test]
+fn rests_prints_a_machine_whose_link_would_rest_with_the_word_that_says_so() {
+    let home = tempfile::tempdir().expect("a home");
+    let answer = answer_weighing(
+        &mycelium::wire::Rest::WEIGHS,
+        "{\"machine\":\"tern\",\"keeps\":[\"sessions\"]},\
+         {\"machine\":\"wren\",\"rests\":true,\"named_by\":2}",
+    );
+
+    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
+
+    let (printed, said) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!(ran.status.code(), Some(0), "it ends well: {said}");
+    assert_eq!(
+        asked().trim_end(),
+        "\"Rests\"",
+        "it asks for this alone, by its own word"
+    );
+    assert_eq!(
+        printed.trim_end(),
+        answer,
+        "and prints the node's answer as one line"
+    );
+}
+
+// A node started on the build before this one takes the word and
+// weighs less: it says a machine whose link would rest as a row with
+// nothing that keeps it, where this build says so in a word. Printed
+// through this build's words, no machine of it would read as one to
+// rest while its line counts some: so it prints none and says to
+// restart the node (council 000012).
+#[test]
+fn rests_at_a_node_that_weighs_less_than_this_build_prints_no_machine() {
+    let home = tempfile::tempdir().expect("a home");
+    let answer = answer_weighing(
+        &[
+            "lasting", "sessions", "parked", "unheard", "holds", "unnamed", "ground",
+        ],
+        "{\"machine\":\"tern\",\"keeps\":[\"sessions\"]},\
+         {\"machine\":\"wren\",\"named_by\":2}",
+    );
+
+    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
+
+    let (printed, said) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_ne!(ran.status.code(), Some(0), "it fails: {said}");
+    assert!(
+        said.contains("weighs none of runs, leaving, tells") && said.contains("restart it"),
+        "saying what the node weighs none of, and what to do: {said}"
+    );
+    assert_eq!(printed, "", "and prints no machine");
     assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
 }

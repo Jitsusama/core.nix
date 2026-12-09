@@ -10,8 +10,10 @@ use super::*;
 /// rest, once `settled` holds of it: nothing tells a client when a
 /// machine's word is heard, so it asks again every few milliseconds.
 /// A node that refuses the word fails here at once, saying what it
+/// answered, and one that never settles fails saying what it last
 /// answered.
 async fn rests(skiff: &Home, settled: impl Fn(&Value) -> bool) -> Value {
+    let last = std::cell::RefCell::new(Value::Null);
     let asking = async {
         loop {
             let mut reply = skiff.answers("\"Rests\"").await;
@@ -23,29 +25,93 @@ async fn rests(skiff: &Home, settled: impl Fn(&Value) -> bool) -> Value {
             if settled(&rests) {
                 return rests;
             }
+            last.replace(rests);
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    tokio::time::timeout(PATIENCE, asking)
-        .await
-        .expect("the node says so in time")
+    let Ok(said) = tokio::time::timeout(PATIENCE, asking).await else {
+        panic!("the node never said so; it last said {}", last.borrow());
+    };
+    said
+}
+
+/// What the node answers once it says `whole` of its machines.
+pub(super) async fn machines(skiff: &Home, whole: Value) -> Value {
+    rests(skiff, |said| said["machines"] == whole).await
+}
+
+/// What `said`, a machine's word of itself, says with a room of its
+/// own beside: `free` bytes of memory free for more work, `running`
+/// heavy runs in hand, under each of its limits, and its processors
+/// saturated or not.
+pub(super) fn with_room(
+    said: link::Frame,
+    free: u64,
+    running: u32,
+    saturated: bool,
+) -> link::Frame {
+    let link::Frame::Machine(mut room) = said else {
+        panic!("a machine's word of itself");
+    };
+    room.room = Some(
+        serde_json::from_value(json!({
+            "said_at": room.measured_at, "memory_available": free,
+            "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0},
+            "takes": {"builds": 1, "vm_tests": 0}, "over": [], "saturated": saturated,
+            "in_hand": {"running": running, "waiting": 0, "cores": {"said": 0, "unsaid": 0}},
+        }))
+        .expect("a room said"),
+    );
+    link::Frame::Machine(room)
+}
+
+/// What `said`, a machine's word of itself, says where its machine
+/// declares that it leaves at `at`.
+pub(super) fn leaving(said: link::Frame, at: &str) -> link::Frame {
+    let link::Frame::Machine(mut room) = said else {
+        panic!("a machine's word of itself");
+    };
+    room.declared = Some(
+        serde_json::from_value(json!({
+            "reach": [], "outlives": [], "costs_money": true, "taints": [],
+            "leaves_at": at,
+        }))
+        .expect("a declaration"),
+    );
+    link::Frame::Machine(room)
+}
+
+/// What `said`, a machine's word of itself, says where it says no
+/// room of its own, so none of the runs its harness has in hand.
+pub(super) fn untold(said: link::Frame) -> link::Frame {
+    let link::Frame::Machine(mut room) = said else {
+        panic!("a machine's word of itself");
+    };
+    room.room = None;
+    link::Frame::Machine(room)
 }
 
 /// The machine `name` as it says itself `ago` before now: that its
-/// own link stands with each of `stands`, and that its node holds
-/// `holds` programs running, or says nothing of that.
-fn itself(name: &str, stands: &[&str], holds: Option<u32>, ago: Duration) -> link::Frame {
+/// own link stands with each of `stands`, that its node holds
+/// `holds` programs running, or says nothing of that, and that its
+/// harness has no heavy run in hand.
+pub(super) fn itself(
+    name: &str,
+    stands: &[&str],
+    holds: Option<u32>,
+    ago: Duration,
+) -> link::Frame {
     let mut room = facts::measure(name, &facts::Sources::nowhere());
     room.state = Readiness::Ready;
     room.stands = stands.iter().map(|&one| one.to_owned()).collect();
     room.holds = holds;
     let ago = jiff::SignedDuration::try_from(ago).expect("a short while");
     room.measured_at = (jiff::Timestamp::now() - ago).to_string();
-    link::Frame::Machine(Box::new(room))
+    with_room(link::Frame::Machine(Box::new(room)), 0, 0, false)
 }
 
 /// Each of `names` but `but`.
-fn others<'a>(names: &[&'a str], but: &str) -> Vec<&'a str> {
+pub(super) fn others<'a>(names: &[&'a str], but: &str) -> Vec<&'a str> {
     names.iter().copied().filter(|one| *one != but).collect()
 }
 
