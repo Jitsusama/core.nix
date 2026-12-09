@@ -42,7 +42,11 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 }
 
 /// What a node answers `asked`: each session it knows one way, one
-/// whose id begins `0f` as ended long ago by `own`, any other as
+/// whose id begins `0f` as ended long ago by `own` and `seen`, as
+/// a node that notes a hold's end by when it last saw the session
+/// running says it, `0c5a` by `own` alone, as a node older than
+/// `seen` noted it, `0c5b` by the two the other way about, `0c5c`
+/// to `0c5f` by lists near the two that aren't them, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -64,16 +68,28 @@ fn node(asked: &Value) -> Value {
                 "0c52" => json!({"is": "parked"}),
                 "0c53" => json!({"is": "carried", "to": "kestrel"}),
                 "0c00" | "0c54" | "0c64" | "0cff" => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own"]})
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
                 }
-                "0c48" => json!({"is": "ended", "since": two_days, "by": ["own"]}),
-                "0c55" => json!({"is": "ended", "since": now, "by": ["own"]}),
+                "0c48" => json!({"is": "ended", "since": two_days, "by": ["own", "seen"]}),
+                "0c55" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
                 "0c56" => json!({"is": "ended", "since": LONG_AGO}),
                 "0c57" => json!({"is": "ended", "since": LONG_AGO, "by": ["seat", "spoke"]}),
-                "0c58" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "later"]}),
-                "0c59" => json!({"is": "ended", "since": "no time", "by": ["own"]}),
+                "0c58" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "later"]})
+                }
+                "0c59" => json!({"is": "ended", "since": "no time", "by": ["own", "seen"]}),
+                "0c5a" => json!({"is": "ended", "since": LONG_AGO, "by": ["own"]}),
+                "0c5b" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen", "own"]}),
+                "0c5c" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen"]}),
+                "0c5d" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "later"]}),
+                "0c5e" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["later", "own", "seen"]})
+                }
+                "0c5f" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "seen"]})
+                }
                 ended if ended.starts_with("0f") => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own"]})
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
                 }
                 _ => json!({"is": "unknown"}),
             };
@@ -170,13 +186,15 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
     claimed(&claims, "j-seat", &["0c57"]);
     claimed(&claims, "k-later-rule", &["0c58"]);
     claimed(&claims, "l-no-time", &["0c59"]);
+    claimed(&claims, "m-own-alone", &["0c5a"]);
+    claimed(&claims, "n-other-order", &["0c5b"]);
 
     let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
     let failed = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "{failed}");
     let lines = lines(&printed);
     let said: Vec<(&str, &str, &str)> = (lines.iter())
-        .take(12)
+        .take(14)
         .map(|line| {
             let word = |key: &str| line[key].as_str().expect("a word");
             (word("claim"), word("is"), word("why"))
@@ -197,6 +215,8 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
             ("j-seat.json", "kept", "seat"),
             ("k-later-rule.json", "kept", "rules"),
             ("l-no-time.json", "kept", "unjudged"),
+            ("m-own-alone.json", "kept", "rules"),
+            ("n-other-order.json", "kept", "rules"),
         ],
         "a line each, in the order of the claims' names: {printed}"
     );
@@ -206,20 +226,24 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
             &json!(tree),
             &json!("/trees/b-both-ended"),
             &json!({"0c51": {"is": "runs"},
-                    "0c54": {"is": "ended", "since": LONG_AGO, "by": ["own"]}})
+                    "0c54": {"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]}})
         ),
         "each names its tree, and each session as the node said it stands"
     );
     assert_eq!(
-        lines[12],
-        json!({"claims": 12, "free": 2, "kept": 10, "runs": 1, "parked": 1, "carried": 1,
-               "unknown": 2, "grace": 1, "unjudged": 2, "seat": 1, "rules": 1,
+        lines[14],
+        json!({"claims": 14, "free": 2, "kept": 12, "runs": 1, "parked": 1, "carried": 1,
+               "unknown": 2, "grace": 1, "unjudged": 2, "seat": 1, "rules": 3,
                "shared": 0, "unnamed": 0, "unread": 0}),
         "the count of each last, those kept by unknown and carried among them"
     );
-    assert_eq!(lines.len(), 13, "{printed}");
-    let ids = ["0c51", "0c52", "0c53", "0c54", "0c55", "0c56"];
-    let ids = [ids, ["0c57", "0c58", "0c59", "0c64", "0c99", "0c9a"]].concat();
+    assert_eq!(lines.len(), 15, "{printed}");
+    let ids = ["0c51", "0c52", "0c53", "0c54", "0c55", "0c56", "0c57"];
+    let ids = [
+        ids,
+        ["0c58", "0c59", "0c5a", "0c5b", "0c64", "0c99", "0c9a"],
+    ]
+    .concat();
     assert_eq!(
         *asked.lock().expect("what was asked"),
         [json!({"Stands": ids})],
@@ -232,7 +256,7 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
     );
     assert_eq!(
         std::fs::read_dir(&claims).expect("the claims").count(),
-        12,
+        14,
         "nor is any claim"
     );
 }
@@ -253,6 +277,12 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
         ("0c57", "seat"),
         ("0c58", "rules"),
         ("0c59", "unjudged"),
+        ("0c5a", "rules"),
+        ("0c5b", "rules"),
+        ("0c5c", "rules"),
+        ("0c5d", "rules"),
+        ("0c5e", "rules"),
+        ("0c5f", "rules"),
         ("0c99", "unknown"),
         ("0c9a", "unknown"),
     ];
@@ -274,7 +304,7 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
     let counts = lines.pop().expect("the counts");
     assert_eq!(
         (&counts["claims"], &counts["free"]),
-        (&json!(31), &json!(1))
+        (&json!(49), &json!(1))
     );
     for line in lines {
         let claim = line["claim"].as_str().expect("its claim");
