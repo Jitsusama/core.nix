@@ -399,6 +399,51 @@ ShellRoot {
             [oldestAsk, letGoAsk].forEach(answer => answer());
             Expect.expect("and an answer asked before the end is kept no more than taken",
                 borrower.foundKept.size === 0, [...borrower.foundKept.keys()].join(" "));
+            // A place that never says its search ended, as Programs, Code and Capture don't,
+            // ends it by its rows going undrawn: what it found and kept stood for the shell's
+            // life, and words typed at a later opening were listed from them unasked, a file
+            // deleted since among them (a council, 2026-12-09). An answer asked before the
+            // closing is let go as well, or it stood at the next opening.
+            borrower.drawn = true;
+            ["u1", "u2"].forEach(words => asked(words)());
+            const shutLate = asked("u3");
+            const openWith = borrower.found.words === "u2" && borrower.foundKept.has("u1");
+            borrower.drawn = false;
+            Expect.expect("rows going undrawn let go what was found, kept and asked",
+                openWith && borrower.found.words === null && borrower.foundKept.size === 0
+                    && borrower.asking === "",
+                JSON.stringify([openWith, borrower.found.words, [...borrower.foundKept.keys()],
+                    borrower.asking]));
+            shutLate();
+            Expect.expect("and an answer asked before they did is neither taken nor kept",
+                borrower.found.words === null && borrower.foundKept.size === 0,
+                JSON.stringify([borrower.found.words, [...borrower.foundKept.keys()]]));
+            const reopened = link.asked;
+            borrower.drawn = true;
+            const openedAnew = asked("u1");
+            Expect.expect("so words answered before the closing are asked at the next opening",
+                link.asked === reopened + 1 && borrower.asking === "u1",
+                JSON.stringify([link.asked - reopened, borrower.asking]));
+            borrower.drawn = false;
+            openedAnew();
+            // A daemon's hello lets them go too: one come back that serves the same rows
+            // moves none, so the answers of the daemon before stood, and words typed back to
+            // were listed from them with the new one never asked.
+            ["h1", "h2"].forEach(words => asked(words)());
+            const heldBefore = borrower.found.words === "h2" && borrower.foundKept.has("h1");
+            link.said(JSON.stringify({ id: "hello", state: link.state, sources: link.sources,
+                kinds: link.offered }));
+            Expect.expect("a daemon's hello lets go what the one before it found and kept",
+                heldBefore && borrower.found.words === null && borrower.foundKept.size === 0,
+                JSON.stringify([heldBefore, borrower.found.words,
+                    [...borrower.foundKept.keys()]]));
+            const greetedFrom = link.asked;
+            const askedOfNew = asked("h1");
+            Expect.expect("and words it answered are asked of the one come",
+                link.asked === greetedFrom + 1 && borrower.asking === "h1",
+                JSON.stringify([link.asked - greetedFrom, borrower.asking]));
+            askedOfNew();
+            borrower.ended();
             // What's typed can name a member every object has. Kept in a plain object, such
             // words read as on their way before they were asked, and never were (a council,
             // 2026-12-09).
