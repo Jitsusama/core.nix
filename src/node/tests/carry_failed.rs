@@ -1935,8 +1935,8 @@ fn started_by(skiff: &Shared<Memory>, starter: &str) {
         .map(|line| serde_json::from_str(line).expect("a line of its record"))
         .collect();
     lines[0]["starter"] = json!(starter);
-    let written: String = lines.iter().map(|line| format!("{line}\n")).collect();
-    fs::write(&skiff.carries, written).expect("its record is written");
+    let written: Vec<String> = lines.iter().map(Value::to_string).collect();
+    fs::write(&skiff.carries, written.join("\n") + "\n").expect("its record is written");
 }
 
 // A node's record of orchestrations names no cell that orchestrates
@@ -2053,4 +2053,33 @@ async fn a_starter_told_already_or_no_cell_or_of_a_session_back_here_hears_nothi
         said_to(&skiff, "KESTRL").is_empty(),
         "and its starter is told nothing of a session that runs here again"
     );
+}
+
+// And of a carry a stop left untold: a starter that ordered it, and
+// one that orchestrates its quest here, each hear once from the node
+// started again, as that and not as its starter too.
+#[tokio::test]
+async fn a_starter_told_of_a_carry_left_untold_as_another_hears_once() {
+    for (by, starter, hears) in [
+        ("OSPREY", "OSPREY", "OSPREY"),
+        ("HARBOR", "WCJQSG", "WCJQSG"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, _session, began) = carried_on(dir.path(), by);
+        orchestrated(&mut skiff, dir.path());
+        started_by(&skiff, starter);
+        failed_and_stopped(&skiff, began, Some("it failed"));
+        skiff.settle_carries();
+        let told = said_to(&skiff, hears);
+        assert_eq!(
+            told.len(),
+            1,
+            "{hears}, told as {by} ordered it, hears once: {told:?}"
+        );
+        assert!(
+            !told[0].text.contains("as the cell that started"),
+            "and not as its starter: {}",
+            told[0].text
+        );
+    }
 }
