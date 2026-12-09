@@ -225,3 +225,79 @@ async fn an_ask_of_the_machine_that_keeps_copies_is_answered_here_that_it_is_ask
     far_writing.shutdown().await.expect("the far end closes");
     let _ = skiff_end.await;
 }
+
+// Our council on the change that answered such an ask at this end
+// (000052, F2, F9, F13, F19, F20): the check for an old hello ran
+// ahead of the new refusal, so which refusal an asker heard was
+// that machine's to choose by what its hello said it carries, and
+// the refusal's last words were none this machine's node reads as
+// written at its own end, so a quest's ask counted that machine as
+// asked and refused.
+#[tokio::test]
+async fn an_ask_is_refused_as_of_the_machine_that_keeps_copies_whatever_its_hello_carries() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asks = starts::Asks::default();
+    let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+    let starting = Starting {
+        asking: Some(Asking::Kept(asks.clone(), there)),
+        ..steering(dir.path())
+    };
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let skiff_end = tokio::spawn(async move {
+        let made = held(connection(reading, writing));
+        run(
+            Memory::default(),
+            &realm("skiff"),
+            made,
+            None,
+            Some(starting),
+        )
+        .await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far);
+    let mut hello = realm("kestrel").hello();
+    hello.updates = false;
+    says(&mut far_writing, &[Frame::Hello(hello)]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    let answered = within_patience(asks.update("kestrel")).await;
+    let refused = answered.expect("skiff answers the ask itself, at once");
+    let refused = refused.err().unwrap_or_default();
+    assert!(
+        refused.starts_with("kestrel is the machine that keeps copies")
+            && refused.ends_with(NO_QUEST_ASKED[0]),
+        "the asker is told that machine is asked nothing, in the last words the node \
+         reads as its own link's, though its hello says it takes no such ask: {refused}"
+    );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+}
+
+// The keeper of the link's row on that change, and our council
+// (000052, F3, F10, F14, F21): no presence is read for that machine
+// once its link is open, so the machines this end said it links
+// itself stood as read at the opening for the link's life, said
+// again each minute.
+#[tokio::test]
+async fn the_machine_that_keeps_copies_is_said_no_machine_this_one_links() {
+    let skiff = Memory::default();
+    skiff.mark_worker("wren", true);
+    skiff
+        .mark_admitted("wren", now() - 1_000)
+        .expect("wren's link let in");
+    skiff
+        .put_presence("wren01", "wren", &wrens_seat())
+        .expect("wren's session kept");
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff, held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    assert_eq!(
+        heard.last().and_then(links_said),
+        Some(Vec::new()),
+        "skiff links wren itself and says so to no machine that keeps copies"
+    );
+}
