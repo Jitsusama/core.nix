@@ -445,6 +445,8 @@ impl Shown {
 /// read as told with no notice to close. A name kept from before a
 /// shadow row was named apart reads as a live row's: a row told in
 /// shadow then and live since isn't told anew, till it stops standing.
+/// Only would-tell.jsonl's lines could tell the two apart, and they
+/// aren't read for it, so no start of this knocks for what stood before.
 fn read_told(state: &Path) -> BTreeMap<String, Option<Shown>> {
     let kept = fs::read_to_string(state.join("told.json"))
         .ok()
@@ -1127,12 +1129,10 @@ mod tests {
         )
     }
 
-    #[test]
-    fn a_row_told_in_shadow_is_told_anew_as_it_goes_live_and_let_go_as_it_goes_back() {
-        let state =
-            std::env::temp_dir().join(format!("pineapple-shadow-to-live-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&state);
-        fs::create_dir_all(&state).expect("a state folder");
+    /// Stand-ins in `state` for notify-send, which notes each knock and
+    /// answers that its notice is 42, and for busctl, which names the
+    /// notices server and notes what else it is asked.
+    fn knock_stand_ins(state: &Path) -> (PathBuf, PathBuf) {
         let (notify, busctl) = (state.join("notify-send"), state.join("busctl"));
         let knocks = format!(
             "#!/bin/sh\necho knocked >> {}\necho 42\n",
@@ -1145,16 +1145,91 @@ mod tests {
             state.join("closed").display()
         );
         shell_written::program(&busctl, &names);
+        (notify, busctl)
+    }
+
+    /// A row of one key and saying, in shadow or live.
+    fn one_row(shadow: bool) -> [Value; 1] {
+        [
+            json!({"key": "slack:C7:1.0", "saying": "pineapple override", "shadow": shadow,
+            "title": "Someone stopped agents", "words": "w", "link": "l"}),
+        ]
+    }
+
+    #[test]
+    fn a_name_told_before_shadow_rows_were_named_apart_reads_as_a_live_rows() {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-told-before-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(&state).expect("a state folder");
+        let (notify, busctl) = knock_stand_ins(&state);
         let knocking = Knocking {
             notify: Some(&notify),
             busctl: Some(&busctl),
             again: Duration::from_secs(10),
         };
-        let row = |shadow: bool| {
-            [
-                json!({"key": "slack:C7:1.0", "saying": "pineapple override", "shadow": shadow,
-                "title": "Someone stopped agents", "words": "w", "link": "l"}),
-            ]
+        let (old, apart) = (
+            "slack:C7:1.0@pineapple override".to_owned(),
+            "in shadow, slack:C7:1.0@pineapple override".to_owned(),
+        );
+        // Each look starts from a told.json as it was kept before.
+        let look = |kept: String, live: &[Value], shadow: &[Value]| {
+            fs::write(state.join("told.json"), kept).expect("what was told before");
+            let (mut told, mut unknocked) = (read_told(&state), BTreeMap::new());
+            let now = Instant::now();
+            tell_new(
+                &state,
+                live,
+                shadow,
+                &knocking,
+                &mut told,
+                &mut unknocked,
+                now,
+            );
+            (told, knocked_closed_written(&state))
+        };
+        let listed = json!([old]).to_string();
+        let shadowed = look(listed.clone(), &[], &one_row(true));
+        let live = look(listed, &one_row(false), &[]);
+        let shown = Shown {
+            id: 7,
+            server: ":1.7".to_owned(),
+        };
+        let noticed = json!({old.as_str(): shown.kept()}).to_string();
+        let noticed = look(noticed, &one_row(false), &[]);
+        let nothing_more = (0, String::new(), vec![true]);
+        assert_eq!(
+            shadowed,
+            (BTreeMap::from([(apart, None)]), nothing_more.clone()),
+            "a row in shadow told under the older name is written down once more, in \
+             shadow, and knocks nothing"
+        );
+        assert_eq!(
+            live,
+            (BTreeMap::from([(old.clone(), None)]), nothing_more.clone()),
+            "one told in shadow then and live since reads as told, so nothing is \
+             written down or knocked for it"
+        );
+        assert_eq!(
+            noticed,
+            (BTreeMap::from([(old, Some(shown))]), nothing_more),
+            "and a live row's notice kept from before is neither knocked again nor closed"
+        );
+        fs::remove_dir_all(&state).expect("the state folder goes");
+    }
+
+    #[test]
+    fn a_row_told_in_shadow_is_told_anew_as_it_goes_live_and_let_go_as_it_goes_back() {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-shadow-to-live-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(&state).expect("a state folder");
+        let (notify, busctl) = knock_stand_ins(&state);
+        let row = one_row;
+        let knocking = Knocking {
+            notify: Some(&notify),
+            busctl: Some(&busctl),
+            again: Duration::from_secs(10),
         };
         let (mut told, mut unknocked) = (BTreeMap::new(), BTreeMap::new());
         let now = Instant::now();
@@ -1176,6 +1251,7 @@ mod tests {
         look(&row(false), &[]);
         let live = look(&row(false), &[]);
         let back = look(&[], &row(true));
+        let again = look(&row(false), &[]);
         let (in_shadow, as_live) = (
             vec!["in shadow, slack:C7:1.0@pineapple override".to_owned()],
             vec!["slack:C7:1.0@pineapple override".to_owned()],
@@ -1187,7 +1263,7 @@ mod tests {
         );
         assert_eq!(
             live,
-            (as_live, (1, String::new(), vec![true, false])),
+            (as_live.clone(), (1, String::new(), vec![true, false])),
             "the same key and saying gone live is a row not yet told: written down as \
              live and knocked, once"
         );
@@ -1200,6 +1276,11 @@ mod tests {
             back.1.1.contains("CloseNotification u 42") && back.1.1.lines().count() == 1,
             "so the live row's notice is closed: {:?}",
             back.1.1
+        );
+        assert_eq!(
+            (again.0, again.1.0, again.1.2),
+            (as_live, 2, vec![true, false, true, false]),
+            "and live once more it is a row not yet told, written down and knocked again"
         );
         fs::remove_dir_all(&state).expect("the state folder goes");
     }

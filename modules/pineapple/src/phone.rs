@@ -554,14 +554,14 @@ pub fn done(phoned: &[Value]) -> HashSet<String> {
 /// the name it always had, which told.json holds.
 #[must_use]
 pub fn told_as(line: &Value) -> String {
-    told_in(line["shadow"] != false, line)
+    told_as_in(line["shadow"] != false, line)
 }
 
 /// What the alert of `line` is told as in `shadow` or out of it,
 /// whatever the line says of that: a reader in shadow writes every
 /// alert down as in shadow, a live one included.
 #[must_use]
-pub fn told_in(shadow: bool, line: &Value) -> String {
+pub fn told_as_in(shadow: bool, line: &Value) -> String {
     let named = format!(
         "{}@{}",
         line["key"].as_str().unwrap_or_default(),
@@ -616,8 +616,8 @@ mod tests {
                 told_as(&line(json!(false))),
                 told_as(&line(json!(true))),
                 told_as(&line(Value::Null)),
-                told_in(true, &line(json!(false))),
-                told_in(false, &line(json!(true))),
+                told_as_in(true, &line(json!(false))),
+                told_as_in(false, &line(json!(true))),
             ],
             [
                 "slack:C1:1.0@w",

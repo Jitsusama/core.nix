@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use pineapple::mcp::Gateway;
-use pineapple::phone::{self, Alert, Missed, OwnIm, UNSURE, done, told_as, told_in};
+use pineapple::phone::{self, Alert, Missed, OwnIm, UNSURE, done, told_as, told_as_in};
 use pineapple::record;
 use serde_json::{Value, json};
 use slack_people::{Account, Slack};
@@ -72,6 +72,14 @@ pub fn tell_through(gateway: &mut Gateway, state: &Path) {
     });
 }
 
+/// Whether a reader in shadow or out of it, as `reader` says, takes the
+/// alert of `line` as in shadow: its own shadow stands over the line's,
+/// and a line that doesn't say is in shadow. [`untold`] looks an alert
+/// up by it and [`tell_each`] keeps its line by it, so the two agree.
+fn in_shadow(reader: bool, line: &Value) -> bool {
+    reader || line["shadow"] != false
+}
+
 /// The alerts the launcher's daemon wrote down in the last ten minutes
 /// that Joel's phone wasn't told yet, by a reader in `shadow` or out of
 /// it. One written down in shadow and since written down live is live's
@@ -82,7 +90,7 @@ fn untold(state: &Path, shadow: bool) -> Vec<Value> {
     record::read(&state.join("would-tell.jsonl"))
         .into_iter()
         .filter(|line| {
-            let named = told_in(shadow || line["shadow"] != false, line);
+            let named = told_as_in(in_shadow(shadow, line), line);
             line["at"].as_u64().unwrap_or(0) >= since && !told.contains(&named)
         })
         .collect()
@@ -129,7 +137,10 @@ pub fn let_go_from(state: &Path) -> u64 {
 /// too; only those written before `from`, as [`let_go_from`] gives it,
 /// go unsaid. One whose sends may have gone is said so, those left after
 /// their last such send included. An alert the daemon wrote down twice is
-/// said once.
+/// said once. A line a reader in shadow kept of a live alert doesn't
+/// count it told, as Joel's phone never was: a reader gone live on the
+/// folder a shadow one kept sends such an alert while it's under ten
+/// minutes old, and says it let go after, once.
 fn give_up(state: &Path, im: Option<&str>, from: u64) {
     let phoned = state.join("phoned.jsonl");
     let kept = record::read(&phoned);
@@ -201,8 +212,8 @@ fn tell_each(
     let phoned = state.join("phoned.jsonl");
     let mut tried = HashSet::new();
     for line in new {
-        let shadow = shadow || line["shadow"] != false;
-        if !tried.insert(told_in(shadow, &line)) {
+        let shadow = in_shadow(shadow, &line);
+        if !tried.insert(told_as_in(shadow, &line)) {
             continue;
         }
         let field = |name: &str| line[name].as_str().unwrap_or_default().to_owned();
