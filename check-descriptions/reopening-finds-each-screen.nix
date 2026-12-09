@@ -29,5 +29,7 @@
   the account may run and never a folder, and the journal's line says which pi the sessions
   start, and that one named can't be run; and only a hand-over saying `"window": false`
   itself asks for no window, its session then coming back held whatever place was kept, any
-  other as the walk reads it, and the line for one begun with none says whose word that was
+  other as the walk reads it, and the line for one begun with none says whose word that was;
+  and one whose word is left comes back as the walk reads it, the rest of it kept and the
+  entry given left as it was
 ''

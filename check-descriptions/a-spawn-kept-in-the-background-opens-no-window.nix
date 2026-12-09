@@ -3,7 +3,8 @@
   as text, or a yes or no for one, is only left out, and the rest are taken; a fresh session handed
   over is asked of the harness's spawn decider first: one it keeps in the
   background opens no window, one it keeps out opens told why, one it says nothing of in three seconds is ended and
-  opens, one it fails on opens as before, and a saved one opens at once, never asked; one handed
+  opens, one it fails on opens as before, in its window though it was handed over to open
+  none, a word left for one never saved, and a saved one opens at once, never asked; one handed
   over twice is asked once, as is one handed over again as its decider gives it back, which only
   the walk then begins, one begun moments ago is begun again by neither a row's Reopen, which
   says its window was asked for, nor a resume, of two Reopens within one look only the first

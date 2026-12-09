@@ -251,6 +251,7 @@
         "launcher/ApplicationsPlaying.qml"
         "launcher/ApplicationsRecents.qml"
         "launcher/ApplicationsWindows.qml"
+        "launcher/NoticeAsks.qml"
         "launcher/PastNotices.qml"
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"

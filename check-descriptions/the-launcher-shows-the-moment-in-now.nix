@@ -91,6 +91,8 @@
   listed over an ask leave that ask's answer said as dropped, while a listing that asks has
   its own said as found, each with nothing weighed before it; and a
   notices' ask unanswered past ten seconds is asked again and said in the journal, one made
-  again and unanswered too is left a minute from its making and awaited by no key, and of two
-  asks out for the same words one answer ends the wait once
+  again and unanswered too is left a minute from its making and awaited by no key, its
+  leaving said once in the journal and to the launcher as an ask that never came, of two
+  asks out for the same words one answer ends the wait once, and an ask past its bound
+  silences no other ask's ending, its own answers saying nothing once that ending spoke
 ''

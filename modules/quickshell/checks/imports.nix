@@ -294,6 +294,10 @@
     "launcher/Order.js"
     "launcher/Subnets.js"
   ];
+  "launcher/NoticeAsks.qml" = [
+    "launcher/ActsSaid.js"
+    "launcher/Awaited.js"
+  ];
   "launcher/Now.qml" = [
     "Fuzzy.js"
     "Hearing.js"
@@ -342,8 +346,6 @@
   ];
   "launcher/PastNotices.qml" = [
     "Fuzzy.js"
-    "launcher/ActsSaid.js"
-    "launcher/Awaited.js"
     "launcher/Notice.js"
   ];
   "launcher/Power.qml" = [ "launcher/Seen.js" ];

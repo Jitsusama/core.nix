@@ -2206,6 +2206,14 @@ QtObject {
             [{ windowless: false }, {}, { windowless: "true" }, null]
                 .map(one => SessionStarts.backFor(one, byWalk)),
             [byWalk, byWalk, byWalk, byWalk]);
+        const worded = { id: "s-3", cwd: "/tmp", fresh: true, windowless: true };
+        expect("one whose word is left comes back as the walk reads it, all else of it kept,"
+            + " and the entry given is left as it was",
+            [SessionStarts.backFor(SessionStarts.wordLeft(worded), byWalk),
+                SessionStarts.wordLeft(worded), worded.windowless,
+                SessionStarts.wordLeft({ id: "s-4" }), SessionStarts.wordLeft(undefined)],
+            [byWalk, { id: "s-3", cwd: "/tmp", fresh: true, windowless: false }, true,
+                { id: "s-4", windowless: false }, { windowless: false }]);
         expect("one begun with no window says whose word that was",
             [SessionLines.heldWithout("s-1", true, 80), SessionLines.heldWithout("s-1", false, 80)],
             ["sessions: reopening s-1 without a window, since it was handed over to open none",

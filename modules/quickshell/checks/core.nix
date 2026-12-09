@@ -426,13 +426,16 @@ in
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../Launcher.qml} launcher-view.txt
       cp ${../launcher/Thrown.js} Thrown.js
+      # Laid out before the lint, which reads the folders as they stand when
+      # it runs: laid out after it, this case was the one no linter read (a
+      # council, 2026-12-09).
+      mkdir shell
+      cp ${../tests/thrown-in-the-shell.qml} shell/shell.qml
+      cp ${../launcher/Thrown.js} shell/Thrown.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml thrown.qml
-      mkdir shell
-      cp ${../tests/thrown-in-the-shell.qml} shell/shell.qml
-      cp ${../launcher/Thrown.js} shell/Thrown.js
       export XDG_RUNTIME_DIR=$TMPDIR/runtime
       mkdir -m 700 $XDG_RUNTIME_DIR
       (cd shell && timeout 60 ${qs} -p shell.qml)
