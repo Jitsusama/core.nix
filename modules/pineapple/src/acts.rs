@@ -11,7 +11,8 @@
 //! - `stop` makes an alert's saying a stop of its own, reaching what a
 //!   stop said there would have, as if the safe word had been said.
 //! - `approve` resumes what someone else's resume reaches.
-//! - `dismiss` only hides the row, until something new is said there.
+//! - `dismiss` only hides the row, until something is heard there
+//!   since: said new, or found an alert, or live, by a later weighing.
 //!
 //! Every press is written to acted.jsonl, which hides what it answered.
 

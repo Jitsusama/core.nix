@@ -14,7 +14,8 @@
 //!   reaches, and Dismiss.
 //!
 //! A row stays until it's acted on, its stop resumed, or its alert a
-//! week old; an alert acted on comes back only for a saying heard since.
+//! week old; an alert acted on comes back only for a saying heard
+//! since, as one a later weighing first finds an alert, or live, is.
 //! Each row says whether it's in shadow, which the server never serves
 //! and only writes down (src/serve.rs).
 //!
@@ -324,7 +325,7 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
 }
 
 /// The row `key` of `count` sayings, shown as the `latest` of them and
-/// when it was first heard.
+/// when it was heard as what it now is.
 fn alert_row(key: &str, latest: (&Value, u64), count: usize, words: &Words) -> Value {
     let (latest, since) = latest;
     let (what, word) = alerted(text(latest, "verdict")).unwrap_or_default();

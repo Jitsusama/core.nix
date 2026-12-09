@@ -1,6 +1,6 @@
 //! A saying written down twice, as a round weighed again writes it, is
-//! one saying: shown as last written, and heard when it first was what
-//! that makes of it.
+//! one saying: shown as last written, and heard since its lines last
+//! came to make of it what that does.
 
 use super::*;
 
@@ -90,6 +90,46 @@ fn an_alert_written_down_again_is_heard_when_it_first_was() {
             "back for a joke first heard since, alone: {again:?} {order:?}"
         );
     }
+
+    // Written down again a week on: its week isn't begun again.
+    let key = "slack:C1:2.0";
+    let kept = jokes(&[(key, 20), (key, 20 + OFFERED_FOR)]);
+    let last = rows(&kept, 20 + OFFERED_FOR, &words());
+    let past = rows(&kept, 21 + OFFERED_FOR, &words());
+    assert!(
+        last.len() == 1 && last[0]["since"] == 20 && past.is_empty(),
+        "a joke written down again as its week ends is offered to the end of that \
+         week, and no second one: {last:?} {past:?}"
+    );
+}
+
+#[test]
+fn a_stops_repeats_are_counted_by_its_threads_stop_lines_alone() {
+    let thread = "slack:C1:0.5";
+    let mut kept = Kept {
+        stops: vec![standing("slack:C1:1.0", &["pr:example/shop#12"], false)],
+        decisions: vec![
+            line("slack:C1:1.0", thread, "stop", 10),
+            line("slack:C1:2.0", thread, "stop", 20),
+            line("slack:C1:2.0", thread, "nothing", 27),
+        ],
+        ..Kept::default()
+    };
+    let after = rows(&kept, 30, &words());
+    kept.decisions = vec![
+        line("slack:C1:0.9", thread, "stop", 5),
+        line("slack:C1:1.0", thread, "stop", 10),
+        line("slack:C1:0.9", thread, "nothing", 15),
+        line("slack:C1:0.9", thread, "stop", 25),
+    ];
+    let before = rows(&kept, 30, &words());
+    assert!(
+        after[0]["count"] == 2 && before[0]["count"] == 1,
+        "a stop's repeats are counted by its thread's stop lines alone: one said \
+         after it stays a repeat though a later weighing made nothing of it, and one \
+         said before it is none though a line that isn't a stop's lies between its \
+         two: {after:?} {before:?}"
+    );
 }
 
 #[test]
@@ -110,10 +150,10 @@ fn an_alert_written_down_again_is_shown_as_it_was_last_written() {
         now.len() == 1
             && now[0]["shadow"] == false
             && now[0]["words"] == "pineapple, said another way"
-            && now[0]["since"] == 20,
+            && now[0]["since"] == 38,
         "a saying a reader in shadow wrote down, weighed again by one gone live, is \
          served with the words the later weighing heard, which Joel's press takes, and \
-         is no later than it was: {now:?}"
+         is heard when it was written live, since nothing in shadow is served: {now:?}"
     );
     // The other way about, as a clock set back between them leaves it:
     // the line written last is the one heard first.
@@ -147,23 +187,79 @@ fn an_alert_written_down_again_is_shown_as_it_was_last_written() {
 fn sayings_heard_at_once_keep_the_order_they_were_written_in() {
     let opening = "github:example/shop#12:opening";
     let comment = "github:example/shop#12:comment:5";
-    let mut kept = jokes(&[(opening, 20), (comment, 20)]);
+    let kept = jokes(&[(opening, 20), (comment, 20)]);
     let now = rows(&kept, 40, &words());
     assert!(
         now.len() == 1 && now[0]["count"] == 2 && now[0]["saying"] == comment,
         "of two heard in one millisecond the latest is the one written last, which \
          was said last, whatever their keys: {now:?}"
     );
+}
 
-    // Lines that give no key are none of them the same saying.
-    kept.decisions = vec![
-        with(first_of(&kept), "key", json!("")),
-        with(first_of(&kept), "key", json!("")),
-    ];
+#[test]
+fn a_line_that_gives_no_key_is_a_saying_of_its_own() {
+    let keyed = line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 20);
+    let keyless = with(keyed.clone(), "key", json!(""));
+    let kept = Kept {
+        decisions: vec![keyless.clone(), keyed.clone(), keyed, keyless],
+        ..Kept::default()
+    };
     let now = rows(&kept, 40, &words());
     assert!(
-        now.len() == 1 && now[0]["count"] == 2,
-        "two lines that give no key are two sayings: {now:?}"
+        now.len() == 1 && now[0]["count"] == 3,
+        "two lines that give no key are two sayings, and neither is, or takes the \
+         place of, the one written down twice between them: {now:?}"
+    );
+}
+
+#[test]
+fn a_saying_gone_live_is_heard_when_it_did() {
+    let thread = "slack:C1:0.5";
+    let shadowed = |at| {
+        with(
+            line("slack:C1:2.0", thread, "waved:joke", at),
+            "shadow",
+            json!(true),
+        )
+    };
+    let mut kept = Kept {
+        decisions: vec![shadowed(20), line("slack:C1:3.0", thread, "waved:joke", 30)],
+        ..Kept::default()
+    };
+    let shown = rows(&kept, 34, &words());
+    assert!(
+        shown.len() == 1 && shown[0]["shadow"] == false && shown[0]["saying"] == "slack:C1:3.0",
+        "the live joke is served: {shown:?}"
+    );
+    kept.acted
+        .push(json!({"at": 35, "act": "dismiss", "key": shown[0]["key"]}));
+    kept.decisions
+        .push(line("slack:C1:2.0", thread, "waved:joke", 38));
+    let now = rows(&kept, 40, &words());
+    assert!(
+        now.len() == 1
+            && now[0]["count"] == 1
+            && now[0]["saying"] == "slack:C1:2.0"
+            && now[0]["shadow"] == false
+            && now[0]["since"] == 38,
+        "a joke only ever written in shadow when Joel dismissed its thread's row, \
+         which no row served him, is shown once a reader gone live writes it: {now:?}"
+    );
+
+    // In shadow for more than a week, then live: offered from then.
+    let late = 38 + OFFERED_FOR;
+    kept = Kept {
+        decisions: vec![
+            shadowed(20),
+            line("slack:C1:2.0", thread, "waved:joke", late),
+        ],
+        ..Kept::default()
+    };
+    let now = rows(&kept, late + 1, &words());
+    assert!(
+        now.len() == 1 && now[0]["since"] == late,
+        "one in shadow for more than a week is offered its week from when it was \
+         written live: {now:?}"
     );
 }
 
@@ -222,15 +318,31 @@ fn an_alert_a_later_weighing_found_is_heard_when_it_became_one() {
         ],
         ..Kept::default()
     };
-    let now = rows(&kept, late + 1, &words());
+    let last = rows(&kept, late + OFFERED_FOR, &words());
+    let past = rows(&kept, late + OFFERED_FOR + 1, &words());
     assert!(
-        now.len() == 1 && now[0]["since"] == late,
+        last.len() == 1 && last[0]["since"] == late && past.is_empty(),
         "an ask found in a message first weighed more than a week before is offered \
-         its week from when it was found: {now:?}"
+         its week from when it was found, and no longer: {last:?} {past:?}"
     );
-}
 
-/// The first decision line of `kept`.
-fn first_of(kept: &Kept) -> Value {
-    kept.decisions[0].clone()
+    // Found an ask after one heard since: the latest, by when it was found.
+    kept = Kept {
+        decisions: vec![
+            line("slack:C1:2.0", thread, "nothing", 20),
+            line("slack:C1:3.0", thread, "stop-asked", 30),
+            line("slack:C1:2.0", thread, "stop-asked", 38),
+            line("slack:C1:3.0", thread, "stop-asked", 39),
+        ],
+        ..Kept::default()
+    };
+    let now = rows(&kept, 40, &words());
+    assert!(
+        now.len() == 1
+            && now[0]["count"] == 2
+            && now[0]["saying"] == "slack:C1:2.0"
+            && now[0]["since"] == 38,
+        "of two asks the row names the one found an ask last, though it was written \
+         first and the other's line is the later written: {now:?}"
+    );
 }
