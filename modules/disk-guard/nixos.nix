@@ -28,6 +28,13 @@ let
   # builds one (modules/cargo).
   cargoImage = config.jitsusama.cargo.builds.image or null;
   inHomes = folders: lib.concatMap (home: map (folder: "${home}/${folder}") folders) homes;
+  # A class of what homes hold, on a machine that has a home to hold it.
+  inHome = class: lib.mkIf (homes != [ ]) (lib.mkDefault class);
+  # Whether a home's folders are named one by one: only where the
+  # machine has one ordinary account, whose names are then its own to
+  # read. The count's names are any account's to read, a home is closed
+  # to the others, and two homes' folders of one name would be one item.
+  named = builtins.length homes == 1;
   podman = config.virtualisation.podman;
 
   # Nix's collector takes other programs' temporary roots on a
@@ -91,44 +98,49 @@ in
       # a 1 TB disk stood past its owner's line with 600 work trees and
       # every quest's scratch inside one figure for the home. `each`
       # names every folder straight in a root, so a tree, a quest or a
-      # program's cache that grows is said by its name.
+      # program's cache that grows is said by its name, on a machine
+      # of one ordinary account: with more, each class is counted whole,
+      # since `each` gives every account the names. A machine that keeps
+      # one of these folders elsewhere, or has named it as a class of
+      # its own, replaces the class here by its name or sets it to null:
+      # of two classes on one root, one counts nothing.
       account.classes = {
-        "agents' work trees" = lib.mkDefault {
+        "agents' work trees" = inHome {
           roots = inHomes [ ".local/state/pi/agentic-harness.pi/work/trees" ];
-          each = true;
+          each = named;
           made_by = "agents' sessions, one for a piece of work";
           for = "a checkout a session works in, and what it built there";
         };
-        "quests' scratch" = lib.mkDefault {
+        "quests' scratch" = inHome {
           roots = inHomes [ ".cache/pi/agentic-harness.pi/quest-workspace" ];
-          each = true;
+          each = named;
           made_by = "agents' quests";
           for = "a quest's clones, builds and temporary files, removed when it ends";
         };
-        "agents' packages" = lib.mkDefault {
+        "agents' packages" = inHome {
           roots = inHomes [ ".local/share/pi-packages" ];
-          each = true;
+          each = named;
           made_by = "pi-packages";
-          for = "each release of what the agents run, and the stores it installs from";
+          for = "what the agents run, by the host it was fetched from, and the stores it installs from";
         };
-        "caches" = lib.mkDefault {
+        "caches" = inHome {
           roots = inHomes [ ".cache" ];
-          each = true;
+          each = named;
           made_by = "each program, in a folder of its name";
           for = "what a program can fetch or make again";
         };
-        "sources" = lib.mkDefault {
+        "checkouts" = inHome {
           roots = inHomes [ "src" ];
-          each = true;
+          each = named;
           made_by = "the accounts";
           for = "checkouts of the repositories an account works on";
         };
-        "call transcriber's models" = lib.mkDefault {
+        "call transcriber's models" = inHome {
           roots = inHomes [ ".cache/call-transcripts" ];
           made_by = "the call transcriber";
-          for = "the speech models it compiled, kept so a call's first words aren't missed";
+          for = "the models it compiled, for hearing a call and for summing it up";
         };
-        "package stores" = lib.mkDefault {
+        "package stores" = inHome {
           roots = inHomes [
             "go/pkg/mod"
             ".npm/_cacache"
@@ -146,7 +158,7 @@ in
             for = "every workspace's intermediates, which the guard clears by use";
           }
         );
-        "accounts' containers" = lib.mkDefault {
+        "accounts' containers" = inHome {
           roots = inHomes [ ".local/share/containers" ];
           made_by = "an account's container engine";
           for = "the accounts' images, layers and volumes";

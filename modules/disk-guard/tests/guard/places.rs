@@ -234,6 +234,44 @@ fn a_file_is_of_the_class_whose_root_lies_nearest_above_it() {
 }
 
 #[test]
+fn a_root_within_another_roots_item_takes_what_lies_in_it_and_leaves_the_item_the_rest() {
+    let disk = Disk::new();
+    let mark = |class, each| Mark { class, each };
+    // As a home's caches hold the quests' scratch two folders down, and
+    // a program's folder that is a class of its own.
+    let marks = HashMap::from([
+        ((HOME, ACCOUNT), mark(1, true)),
+        ((HOME, QUEST), mark(3, true)),
+        ((HOME, CACHE), mark(2, false)),
+    ]);
+    let mut placing = Placing::new(&disk, &disk.subvolumes, marks);
+    let beside = placing
+        .of_file(HOME, 905, SCRATCH, "notes".as_ref())
+        .unwrap();
+    assert_eq!(
+        named(&placing, beside),
+        place("home", Some("scratch")),
+        "the item holds what no nearer root takes"
+    );
+    let within = placing.of_file(HOME, 906, DEEP, "log".as_ref()).unwrap();
+    assert_eq!(
+        named(&placing, within),
+        place("scratch", Some("deep")),
+        "the root inside the item names what lies in it"
+    );
+    let again = placing
+        .of_file(HOME, 907, SCRATCH, "more".as_ref())
+        .unwrap();
+    assert_eq!(again, beside, "and the item is the item still");
+    let whole = placing.of_file(HOME, 908, CACHE, "blob".as_ref()).unwrap();
+    assert_eq!(
+        named(&placing, whole),
+        place("trees", None),
+        "a whole root straight in it is no item of it"
+    );
+}
+
+#[test]
 fn what_lies_straight_in_a_root_that_counts_each_apart_is_an_item_by_its_name() {
     let disk = Disk::new();
     let mut placing = Placing::new(&disk, &disk.subvolumes, Disk::marks());
