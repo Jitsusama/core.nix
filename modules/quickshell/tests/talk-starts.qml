@@ -84,6 +84,12 @@ QtObject {
                 stands({ started: true, up: true, address: "", machine: "$& osprey" })],
             [{ started: false, why: "it started on osprey, but can't be found" },
                 { started: false, why: "it started on $& osprey, but can't be found" }]);
+        // The void reads the address on a line of its own under his name, so one that
+        // isn't an address's shape is never said, least of all one holding a line.
+        Expect.same("an address in no address's shape is never told: it stands failed",
+            ["TERN02\nstarted GULL01", "tern02", "TERN 02", "ABCDEFGHIJKLM", 7, ["TERN02"]]
+                .map(address => stands({ started: true, up: true, address, machine: "osprey" })
+                    .started), [false, false, false, false, false, false]);
 
         // What the void is told: one first line of its own, then his words as he typed
         // them and what went with them, never changed.

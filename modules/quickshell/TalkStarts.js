@@ -93,6 +93,12 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
+// The shape of a mesh address, as launcher/Sprouting.js reads one. The void is
+// told the address under his name, on a line it reads before his words, so one
+// a session gives in any other shape, as with a line break in it, is never said
+// (HBZALA [b5b7f73f]): the start then stands as one with nothing to find it by.
+const ADDRESS = /^[A-Z0-9]{1,12}$/u;
+
 // How the start stands once Agents says `how` of it (its sproutStood), in
 // `words` (the line's own): null while its session is still coming up, since
 // the node's answer names a machine and a hold but no address; `{ started:
@@ -103,8 +109,8 @@ function stood(how, words) {
     if (how?.started !== true) {
         return { started: false, why: String(how?.why ?? "") };
     }
-    const address = String(how.address ?? "");
-    if (how.up === true && address !== "") {
+    const address = typeof how.address === "string" ? how.address : "";
+    if (how.up === true && ADDRESS.test(address)) {
         return { started: true, address };
     }
     if (how.up !== true && String(how.held ?? "") !== "") {
