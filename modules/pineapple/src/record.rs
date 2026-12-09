@@ -96,6 +96,7 @@ pub fn ledger(text: &str) -> Vec<Sent> {
                 at: one.get("at").and_then(Value::as_u64)?,
                 thread: one.get("thread").and_then(Value::as_str)?.to_owned(),
                 reply,
+                shadow: one["shadow"] == true,
             })
         })
         .collect()
@@ -296,8 +297,8 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// with nothing synced, though another's sync of it may not be done,
 /// since a stop said again is the same stop; what is there and isn't
 /// a record stands for no stop, so the stop said is kept over it, as
-/// a stop said live is over one a reader in shadow kept and nobody
-/// resumed, which holds nothing. A
+/// a stop said live is, the folder held, over one a reader in shadow
+/// kept and nobody has resumed by then, which holds nothing. A
 /// stop that may not last holds where none would hold nothing, so one
 /// that only couldn't be synced is kept all the same, which is said
 /// on the error output. Where this makes the folder, for the first
@@ -446,7 +447,8 @@ mod tests {
             [Sent {
                 at: 7,
                 thread: "slack:C1:1.0".to_owned(),
-                reply: Reply::WhatStopped
+                reply: Reply::WhatStopped,
+                shadow: true
             }],
             "the whole line is read and the torn one skipped"
         );

@@ -418,12 +418,17 @@ fn let_go_live_a_stop_kept_in_shadow_stands_for_real_unless_joel_resumed_it() {
     // kept as judged, as one started again to be let go live may be.
     let (home, state) = weighed_once(&origin);
     let stops = state.join("stops");
-    // Joel resumed the last of the three while it was in shadow, and
-    // no reply went out yet, as far as the ledger says.
+    // Joel resumed the last of the three while it was in shadow. The
+    // ledger holds the reply the reader in shadow would have sent.
     let (last, mut record, _) = as_said(&stops).swap_remove(2);
     record["resumed"] = json!({"at": millis(), "by": "joel"});
     std::fs::write(&last, record.to_string()).expect("the stop marked resumed");
-    std::fs::remove_file(state.join("replies.jsonl")).expect("the ledger goes");
+    let would: Vec<Value> = std::fs::read_to_string(state.join("replies.jsonl"))
+        .expect("the ledger of a reader in shadow")
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let first = as_said(&stops).swap_remove(1).1["id"].clone();
     let mut reading = reader_with(&home, &origin, &["--live"]);
     until_decided(&home, 8);
     until_a_line_and_a_round(&state.join("replies.jsonl"), &asked, "no reply was said");
@@ -442,11 +447,14 @@ fn let_go_live_a_stop_kept_in_shadow_stands_for_real_unless_joel_resumed_it() {
         .collect();
     assert!(
         kept == [(true, false), (true, false), (false, true)]
+            && would.iter().any(|line| line["key"] == first)
+            && would.iter().all(|line| line["shadow"] == true)
             && threads == [json!("1700000000.000001")],
         "a stop said live is kept over the record a reader in shadow kept of it, which \
-         held nothing, so his agents are stopped as its thread is told; the one Joel \
-         resumed in shadow is left as he left it, and its thread told nothing more: \
-         {kept:?} {threads:?} {:?}",
+         held nothing, so his agents are stopped as its thread is told: the reply a \
+         reader in shadow would have sent there went nowhere, and holds this one \
+         back from nothing; the one Joel resumed in shadow is left as he left it: \
+         {kept:?} {would:?} {threads:?} {:?}",
         decisions(&home)
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
