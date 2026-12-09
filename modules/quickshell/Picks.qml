@@ -31,8 +31,10 @@ Scope {
     property int remember: 500
 
     // query -> { key -> { n: the fading count when last picked, c: every
-    // pick, t: when, in milliseconds } }
-    property var picks: ({})
+    // pick, t: when, in milliseconds } }, in a table with no prototype
+    // (Rank.js's byTyped), as `latches` is: a query is what was typed, which
+    // can name a member every object has.
+    property var picks: Rank.byTyped({})
 
     readonly property real day: 24 * 60 * 60 * 1000
 
@@ -97,7 +99,7 @@ Scope {
     }
 
     // query -> the row its latch was left on, as Rank.js's relatch keeps it.
-    property var latches: ({})
+    property var latches: Rank.byTyped({})
 
     // The thing latched for what's typed, or "". `there(key)` says who can
     // count (Rank.js's foundNow and maybeThere), and `whole` the keys of
@@ -120,12 +122,7 @@ Scope {
         if (!learns || query === "" || !thing)
             return;
         const now = Date.now();
-        const answers = picks[query] ?? {};
-        const entry = answers[thing];
-        answers[thing] = entry
-            ? { n: fade(entry, now) + 1, c: entry.c + 1, t: now }
-            : { n: 1, c: 1, t: now };
-        picks[query] = answers;
+        Fading.pickedFor(picks, query, thing, { now: now, halfLife: halfLife * day });
         const there = known ? Rank.standing(known) : Rank.maybeThere({});
         if (known)
             picks = Rank.forget(picks, known, now, halfLife * day);
@@ -160,18 +157,18 @@ Scope {
     Component.onCompleted: {
         try {
             const kept = JSON.parse(file.text() || "{}");
-            picks = kept && typeof kept === "object" ? kept : {};
+            picks = Rank.byTyped(kept && typeof kept === "object" ? kept : {});
         } catch (e) {
             console.warn(`The launcher's picks couldn't be read, so it starts afresh: ${e}`);
-            picks = {};
+            picks = Rank.byTyped({});
         }
         // None at first: what's latched is worked out from the picks.
         try {
             const kept = JSON.parse(latching.text() || "{}");
-            latches = kept && typeof kept === "object" ? kept : {};
+            latches = Rank.byTyped(kept && typeof kept === "object" ? kept : {});
         } catch (e) {
             console.warn(`The launcher's latches couldn't be read, so they start afresh: ${e}`);
-            latches = {};
+            latches = Rank.byTyped({});
         }
     }
 }

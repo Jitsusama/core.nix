@@ -11,6 +11,19 @@ function fade(entry, now, halfLife) {
     return entry.n * 0.5 ** ((now - entry.t) / halfLife);
 }
 
+// One more pick of `thing` for `query`, made in `picks` itself, a table
+// with no prototype (Rank.js's byTyped), since a query is what was typed:
+// `n` its fading count now plus this one, `c` every pick and `t` when.
+// `when` is { now, halfLife }, as `fade` takes them.
+function pickedFor(picks, query, thing, when) {
+    const answers = picks[query] ?? {};
+    const entry = answers[thing];
+    answers[thing] = entry
+        ? { n: fade(entry, when.now, when.halfLife) + 1, c: entry.c + 1, t: when.now }
+        : { n: 1, c: 1, t: when.now };
+    picks[query] = answers;
+}
+
 // How much each row's been picked lately, whatever for: key -> picks,
 // each faded as `fade` has it. A pick inside a step was of the step's own
 // row too, which is counted for what opened it, as Picks.qml's counts()

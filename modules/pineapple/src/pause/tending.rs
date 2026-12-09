@@ -13,7 +13,9 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of, told_beside};
+use super::standing::{
+    TIMERS, each_look, held_again, outlasts_its_stop, starts_of, told_beside, unlooked,
+};
 use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -209,22 +211,28 @@ impl Tending {
     /// what couldn't be held, with what was told of timers found
     /// running, once none of the last look's stops still
     /// stands, so the same failure after any of those, a new stop's
-    /// among them, is told at once; while one of them stands, another
+    /// among them, is told at once, but for a stop's own record
+    /// unread, which [`outlasts_its_stop`]: its end is said at the
+    /// first look whose read of the stops leaves none unread, whether
+    /// that finds the stop standing or resumed, and never at one that
+    /// only didn't come to it, its pause unread in turn or taken
+    /// away; and its lines of the last hour still count after;
+    /// while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
     /// its end is still said. A stop found standing, as after a look
     /// that took it for resumed, has what was told of its resume ended
     /// as [`Hourly::ended`] ends it: the same words are told when its
     /// resume comes, and its lines of the last hour still count, so the
-    /// resume of a stop whose record reads by turns is told four times
-    /// an hour, not at every other look, and once those are spent one
+    /// resume of a stop whose record is whole and torn by turns is told
+    /// four times an hour, not at every other look, and once those are spent one
     /// that can't finish goes untold, a real one too, until the oldest
     /// is an hour old; one that finishes is told as any is. That
     /// holds for this line alone: the look that took such a stop for
     /// resumed found none standing, so what else is told of it starts
     /// over there as above. What couldn't be held and isn't
     /// among what fails has ended, starts once they are listed and work
-    /// at any look, as each look holds it, though never at a look where
-    /// something it [`rests_on`] fails, which looked at none of it. Its
+    /// at any look, as each look holds it, though never at a look
+    /// [`unlooked`] says looked at none of it. Its
     /// end is said where it was told, as [`held_again`] and
     /// [`Lasting::ends`] word it, since quiet after a warning reads the
     /// same whether the stop holds or the line is rationed: the same
@@ -258,14 +266,18 @@ impl Tending {
         lines.extend(self.looked(at));
         lines.extend(self.failing.ends(TENDED, "its failing", at));
         lines.extend(paused(tended));
-        if !tended.stood.iter().any(|stop| self.stood.contains(stop)) {
-            self.unheld.clear();
+        // A stop whose record went unread may stand, so it keeps what
+        // was told as one standing does, and is taken for one in
+        // nothing else here.
+        let stops = || tended.stood.iter().chain(&tended.unread);
+        if !stops().any(|stop| self.stood.contains(stop)) {
+            self.unheld.retain(|what, _| outlasts_its_stop(what));
             self.undone.clear();
             self.refused.clear();
             self.found_running.clear();
             self.starting = Lasting::default();
         }
-        self.stood.clone_from(&tended.stood);
+        self.stood = stops().cloned().collect();
         // A stop found standing isn't being resumed: what was told of an
         // undo at a look that took it for resumed has ended, as what
         // was minded of that undo has, so its resume is told when it
@@ -279,9 +291,9 @@ impl Tending {
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let (mut over, mut beside) = (Vec::new(), Vec::new());
         self.unheld.retain(|what, told| {
-            let looked_at = (tended.asked_starts || each_look(what))
-                && !rests_on(what).iter().any(|on| fails(on));
-            if !looked_at || fails(what) {
+            let looked_at = (tended.asked_starts || each_look(what)) && !unlooked(what, fails);
+            let unread_still = tended.left_unread && outlasts_its_stop(what);
+            if !looked_at || fails(what) || unread_still {
                 return true;
             }
             let Some(held) = held_again(what, fails) else {
@@ -387,7 +399,7 @@ impl Tending {
         self.found_running
             .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
-        let held = !fails(TIMERS) && !rests_on(TIMERS).iter().any(|on| fails(on));
+        let held = !fails(TIMERS) && !unlooked(TIMERS, fails);
         let on_end = |calm: &Calm| at >= calm.last && at - calm.last <= PASSED_GAP_MS;
         let calm = self.calm.filter(on_end);
         let since = calm

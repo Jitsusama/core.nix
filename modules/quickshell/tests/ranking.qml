@@ -321,6 +321,37 @@ QtObject {
         expect("a latch with no picks left", Rank.relatch({ "time in gmt": "notice:Slack:Gone",
             slac: "program:slack" }, forgotten, "leave", standing), { slac: "program:slack" });
 
+        // What's typed can name a member every object has. Kept in a plain
+        // object, a pick for "__proto__" was written onto the prototype every
+        // object shares, and one for "constructor" onto Object itself, which
+        // no file kept (a council, 2026-12-09). Each is a query as any is, in
+        // the table Picks.qml keeps, through a pick, its file, a forgetting
+        // and a latch.
+        const typedAny = Rank.byTyped({});
+        for (const query of ["__proto__", "__proto__", "constructor", "constructor"])
+            Fading.pickedFor(typedAny, query, "program:members",
+                { now: 5, halfLife: 14 * day });
+        const shared = "program:members" in ({});
+        delete Object.prototype["program:members"];
+        delete Object["program:members"];
+        expect("a pick for a member's name is kept in its table alone, as any is",
+            [shared, Object.keys(typedAny), typedAny.constructor["program:members"]],
+            [false, ["__proto__", "constructor"], { n: 2, c: 2, t: 5 }]);
+        const reread = Rank.byTyped(JSON.parse(JSON.stringify(typedAny)));
+        expect("and read back from its file",
+            [Object.keys(reread), reread["__proto__"]["program:members"]],
+            [["__proto__", "constructor"], { n: 2, c: 2, t: 5 }]);
+        const memberRows = { "program:members": 1 };
+        expect("kept through a forgetting",
+            Object.keys(Rank.forget(reread, memberRows, 6, 14 * day)),
+            ["__proto__", "constructor"]);
+        const relatched = Rank.relatch(Rank.byTyped({ constructor: "program:members" }),
+            reread, "__proto__", Rank.standing(memberRows));
+        expect("latched at its own name, the latch of another member's left where it was",
+            [relatched["__proto__"], relatched.constructor, Object.keys(relatched).length,
+                Rank.heldAt(relatched, "__proto__"), Rank.heldAt(Rank.byTyped({}), "constructor")],
+            ["program:members", "program:members", 10, "program:members", ""]);
+
         // A shorter start counts every word it starts together, so a stray
         // pick for "light" holds neither "light" nor "l", and "l" is what
         // its words were picked for most.
