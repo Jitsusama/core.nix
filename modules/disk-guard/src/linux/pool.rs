@@ -68,6 +68,22 @@ fn pool_of_held(held: &rustix::fd::OwnedFd, path: &Path, ask_subvolume: bool) ->
     Ok(pool_of(statfs_halves(fsid, read.stx_subvol)))
 }
 
+/// The subvolume a file or folder on Btrfs is in and its inode there,
+/// which is how the filesystem's trees name it, read without following
+/// a link or opening it to read. None off Btrfs, or on a kernel before
+/// 6.10, which doesn't say a file's subvolume.
+pub fn named_in_tree(path: &Path) -> io::Result<Option<(u64, u64)>> {
+    use rustix::fs::{AtFlags, Mode, OFlags, StatxFlags};
+    let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let held = rustix::fs::open(path, flags, Mode::empty())?;
+    if !is_btrfs(&rustix::fs::fstatfs(&held)?) {
+        return Ok(None);
+    }
+    let asked = StatxFlags::from_bits_retain(STATX_SUBVOL) | StatxFlags::INO;
+    let read = rustix::fs::statx(&held, "", AtFlags::EMPTY_PATH, asked)?;
+    Ok((read.stx_mask & STATX_SUBVOL != 0).then_some((read.stx_subvol, read.stx_ino)))
+}
+
 /// `STATX_SUBVOL`: asks statx for the Btrfs subvolume a file is in, since
 /// Linux 6.10.
 const STATX_SUBVOL: u32 = 0x8000;

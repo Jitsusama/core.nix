@@ -3,7 +3,7 @@
 //! class has counted said beside them.
 
 use super::{Env, failed};
-use crate::accounting::Account;
+use crate::accounting::{Account, Class};
 use crate::swap::Peaks;
 use crate::units::{float, shown as size};
 use serde_json::{Value, json};
@@ -27,16 +27,35 @@ const CLASSES: [(&str, Align); 4] = [
     ("WHERE", Align::Left),
 ];
 
-/// What no class has counted, as the classes' last line names it.
+/// What no class has counted, as the classes' last line names it, and
+/// what more than one class holds, counted once, as the line before it.
 const UNCOUNTED: &str = "not yet counted";
+const BETWEEN: &str = "shared between classes";
+
+/// The largest things in the classes that count each of theirs apart.
+const ITEMS: [(&str, Align); 3] = [
+    ("THE LARGEST IN EACH", Align::Left),
+    ("OWN", Align::Right),
+    ("SHARED", Align::Right),
+];
+
+/// How many of a class's things the account lists; its JSON holds all.
+const LISTED: usize = 5;
 
 /// `account`'s help.
 pub(super) fn help() -> Help {
     Help::new("account", "where a disk's bytes are, by its own count")
         .example("disk-guard account", "the disk / is on")
-        .example("disk-guard account ~ --json", "as disk-guard.account/1")
+        .example("disk-guard account ~ --json", "as disk-guard.account/2")
+        .example("sudo disk-guard account --count", "count its classes now")
         .argument("[path]", "anything on the disk to account for")
+        .option("--count", "count the classes afresh first, which root can")
         .exit(Exit::NotFound, "the path isn't there")
+        .exit(
+            Exit::Refused,
+            "--count was asked by an account that isn't root",
+        )
+        .exit(Exit::TryAgain, "a count of the disk is already under way")
 }
 
 /// A share of a whole, to a tenth of a percent.
@@ -74,6 +93,106 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
     ))
 }
 
+/// Counts the classes of the disk `path` is on, as the machine's guard
+/// does by night, and keeps what it found where that guard does.
+#[cfg(target_os = "linux")]
+pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
+    // SAFETY: geteuid only reads the process's own credentials.
+    if unsafe { libc::geteuid() } != 0 {
+        return Err(Failure::new(
+            Exit::Refused,
+            "only root can read a disk's trees to count them",
+        )
+        .try_this("sudo disk-guard account --count"));
+    }
+    let config = super::read_config(&env.system_config)?;
+    // A machine that swaps to no file has none to place.
+    let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
+    let swaps: Vec<_> = crate::accounting::swap_files(&listed)
+        .into_iter()
+        .map(|swap| swap.path)
+        .collect();
+    let classes = &config.account.classes;
+    let counted = crate::counting::disk(path, classes, &swaps, &env.system_state, &|| false);
+    let counted = counted.map_err(|error| match error.kind() {
+        std::io::ErrorKind::WouldBlock => {
+            Failure::new(Exit::TryAgain, "a count of this disk is already under way")
+        }
+        std::io::ErrorKind::NotFound => {
+            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
+        }
+        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
+    })?;
+    match counted {
+        Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
+        None => Ok(()),
+    }
+}
+
+/// Anywhere else no disk keeps trees a count could read.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn count(_env: &Env, _path: &Path) -> Result<(), Failure> {
+    Err(Failure::new(
+        Exit::Unavailable,
+        "only a Btrfs disk is counted, and only Linux has one",
+    ))
+}
+
+/// A class's row: its name, what only it holds, what it shares and
+/// where it is.
+fn class_said(class: &Class) -> Vec<String> {
+    let roots: Vec<String> = class
+        .roots
+        .iter()
+        .map(|root| root.display().to_string())
+        .collect();
+    vec![
+        class.name.clone(),
+        size(class.own),
+        size(class.shared),
+        roots.join(layout::ITEMS),
+    ]
+}
+
+/// The largest things of each class that counts its own apart, each
+/// named with its class, and how many more a class holds than are
+/// listed.
+fn items_said(classes: &[Class]) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    for class in classes {
+        for item in class.items.iter().take(LISTED) {
+            let name = format!("{}: {}", class.name, item.name);
+            rows.push(vec![name, size(item.own), size(item.shared)]);
+        }
+        let more = class.items.len().saturating_sub(LISTED);
+        if more > 0 {
+            let rest: u64 = class.items.iter().skip(LISTED).map(|item| item.own).sum();
+            let name = format!("{}: {more} more", class.name);
+            rows.push(vec![name, size(rest), String::new()]);
+        }
+    }
+    rows
+}
+
+/// When the classes were counted, in words, or how they come to be
+/// where the disk is one the machine's guard can count and hasn't.
+fn counted_said(account: &Account) -> Option<String> {
+    let Some(at) = account.counted_at else {
+        return account.pool.is_some().then(|| {
+            "The machine's guard hasn't counted this disk's classes: it counts a Btrfs disk \
+             by night once its machine declares classes, and root can ask with --count."
+                .to_owned()
+        });
+    };
+    // A wall clock's seconds fit; one that doesn't names no time.
+    let at = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);
+    Some(format!(
+        "The classes are as the machine's guard counted them at {}; what the disk stores \
+         is as it is now.",
+        terminal_kit::time::rfc3339(at),
+    ))
+}
+
 /// The account of the disk `path` is on.
 pub(super) fn account(
     env: &Env,
@@ -81,7 +200,8 @@ pub(super) fn account(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let account = Account::read(path, &env.processes.join("swaps")).map_err(|error| {
+    let swaps = env.processes.join("swaps");
+    let account = Account::read(path, &swaps, &env.system_state).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         } else {
@@ -123,23 +243,18 @@ pub(super) fn account(
                     those chunks back.";
         blocks.push(layout::paragraph(free, 0, context.room.for_prose()));
     }
-    let mut classes: Vec<Vec<String>> = account
-        .classes
-        .iter()
-        .map(|class| {
-            let roots: Vec<String> = class
-                .roots
-                .iter()
-                .map(|root| root.display().to_string())
-                .collect();
-            vec![
-                class.name.to_owned(),
-                size(class.own),
-                size(class.shared),
-                roots.join(layout::ITEMS),
-            ]
-        })
-        .collect();
+    let mut held: Vec<&Class> = account.classes.iter().collect();
+    held.sort_by(|one, other| other.own.cmp(&one.own).then(one.name.cmp(&other.name)));
+    let mut classes: Vec<Vec<String>> = held.into_iter().map(class_said).collect();
+    if account.between > 0 {
+        let between = size(account.between);
+        classes.push(vec![
+            BETWEEN.to_owned(),
+            between,
+            String::new(),
+            String::new(),
+        ]);
+    }
     classes.push(vec![
         UNCOUNTED.to_owned(),
         size(account.uncounted()),
@@ -153,6 +268,19 @@ pub(super) fn account(
         context.room,
         &[3],
     ));
+    if let Some(counted) = counted_said(&account) {
+        blocks.push(layout::paragraph(&counted, 0, context.room.for_prose()));
+    }
+    let items = items_said(&account.classes);
+    if !items.is_empty() {
+        blocks.push(layout::table_in(
+            &ITEMS,
+            &items,
+            &context.out,
+            context.room,
+            &[2],
+        ));
+    }
     let swapping: Vec<String> = account
         .swap
         .iter()

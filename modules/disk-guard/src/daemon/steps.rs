@@ -52,8 +52,6 @@ impl Guard {
         let mut answers: Answers = loaded(&answers_path);
         answers.forget_gone();
         let uses_path = state.join("uses.json");
-        let mut uses: Uses = loaded(&uses_path);
-        uses.forget_gone();
         // Started again, it says what held the disks when it last measured
         // until its own first measure ends, rather than nothing for minutes.
         let measured = crate::ledger::last(state, crate::holders::places(&config));
@@ -118,7 +116,7 @@ impl Guard {
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,
-            uses: Arc::new(Mutex::new(uses)),
+            uses: Arc::new(Mutex::new(uses_kept(&uses_path))),
             uses_path,
             opens: None,
             marks: marks_kept(state),
@@ -144,6 +142,8 @@ impl Guard {
             remeasure: false,
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
+            #[cfg(target_os = "linux")]
+            counts: super::counting::Counts::default(),
             unfinished,
         })
     }
@@ -310,7 +310,7 @@ impl Guard {
         // band reads healthy until this step reads it, so the first measure
         // waited out a whole pass, and passes took 20 and 29 minutes on 26
         // October.
-        self.measure_holders(tick.wall);
+        self.read_disks(tick.wall);
         self.watch_roots();
         self.list_garbage(tick.wall, spare_moment, overload, roomy(senses.pressure));
         // Before the garbage's own pass is weighed, which needs no survey
@@ -545,6 +545,14 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
         .take_if(|measure| measure.took <= 0.0)
         .map(|measure| measure.at);
     Ok((memory, damaged, unfinished))
+}
+
+/// Which builds were used and when, as the last guard kept them at
+/// `path`, less those whose folders are gone.
+fn uses_kept(path: &Path) -> Uses {
+    let mut uses: Uses = loaded(path);
+    uses.forget_gone();
+    uses
 }
 
 /// The listing of Nix's garbage the last guard kept at `path`, or none.

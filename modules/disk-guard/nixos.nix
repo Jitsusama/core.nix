@@ -71,6 +71,37 @@ in
       # on 7 November the reader's 329 crate tarballs, collected between two
       # switches, cost the second most of 13 minutes to fetch again.
       garbage.keep = lib.mkDefault "1d";
+      # What a Btrfs disk's account is divided by wherever the guard
+      # runs. A machine adds its own classes beside these, nearer roots
+      # winning, so what it names comes out of the rest of home or of
+      # the system. A root that isn't there marks nothing.
+      account.classes = {
+        "Nix store" = lib.mkDefault {
+          roots = [ "/nix" ];
+          made_by = "Nix";
+          for = "every program, build and generation the machine holds";
+        };
+        "logs and journal" = lib.mkDefault {
+          roots = [ "/var/log" ];
+          made_by = "systemd's journal and the programs that log beside it";
+          for = "what happened, kept to read after";
+        };
+        "containers" = lib.mkDefault {
+          roots = [ "/var/lib/containers" ];
+          made_by = "the machine's container engine";
+          for = "root's images, layers and volumes";
+        };
+        "rest of home" = lib.mkDefault {
+          roots = [ "/home" ];
+          made_by = "the accounts";
+          for = "everything in a home that no other class names";
+        };
+        "rest of system" = lib.mkDefault {
+          roots = [ "/" ];
+          made_by = "the machine";
+          for = "what's kept outside the store and the homes";
+        };
+      };
       sources = {
         coredumps = lib.mkDefault {
           kind = "coredumps";

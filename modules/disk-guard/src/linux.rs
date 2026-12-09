@@ -6,7 +6,8 @@ use crate::band::{BtrfsSpace, Space};
 use crate::pace::Settling;
 use pool::{btrfs_fsid, btrfs_generation};
 pub use pool::{
-    btrfs_sysfs, is_btrfs, pool, subvolume_beneath, subvolume_on_the_mount, subvolume_within,
+    btrfs_sysfs, is_btrfs, named_in_tree, pool, subvolume_beneath, subvolume_on_the_mount,
+    subvolume_within,
 };
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;

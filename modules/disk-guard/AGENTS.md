@@ -1142,9 +1142,48 @@ or launchd, and [`home.nix`][2] the account's.
   room counts as used until a balance hands those chunks back: 56 GB of a
   1 TB disk on 9 December. Then the stored data by class, each in the
   bytes only it holds and those it shares, and what no class has counted
-  as a line of its own, never left out. Swap files are the one class so
-  far, read from `/proc/swaps` with what each holds now. Anyone may ask;
-  nothing is walked.
+  as a line of its own, never left out. Anyone may ask, and asking walks
+  nothing: the classes are as the machine's guard last counted them.
+- **The count.** A file's size says what it holds once read, and on a
+  compressed disk that copies by reference it's several times what the
+  file takes. What a thing takes is the runs of the disk its files name,
+  and a run is held whole while any part of any file names it. So the
+  machine's guard counts a Btrfs disk from its own trees
+  (`BTRFS_IOC_TREE_SEARCH_V2`, which asks for root): every subvolume's
+  files' runs, each placed in the class whose root lies nearest above the
+  file and tallied once. A run only one place names is its own, what
+  deleting it gives back; one another names too is shared. What two
+  classes share is counted once as shared between classes, so the
+  classes' own, that and what isn't counted sum to the data stored. Data
+  kept in the tree itself and holes aren't runs, and files under no root
+  are said as in no class.
+  The machine declares its classes as `account.classes`, each by name
+  with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
+  counts every folder straight in a root apart, as a work tree or a
+  quest's scratch, and the account lists the largest five of each. Swap
+  files are a class though none declares them, since the kernel lists
+  them. A place is found by climbing the filesystem's own names, never a
+  path: a file names its folder, a folder the one above, a subvolume the
+  folder that holds it.
+  A count reads metadata alone, and only of the subvolumes changed since
+  it last read them: the tree of roots says each one's last transaction
+  and where its tree's top block is, which stand still exactly while it
+  does. What was read is kept as files of runs under the state folder's
+  `account/`, root's alone since they name every tree and quest, a
+  million runs to a file so the guard holds 24 MB of them at most, the
+  tally 8 KiB of each file and the climb a quarter of a million folders
+  before it lets them go. A subvolume no root lies in is one place
+  whole and is placed afresh at each count, so a tree moved costs no
+  read; one a root lies in is read again when the classes change. The
+  guard counts once a night within `account.hours` (01:30 to 07:00 unless
+  told, null for any hour), at idle priority on a thread of its own,
+  stands down as a writers' hold begins or the hours end, goes on from
+  the subvolumes it finished, and journals a `walk` line for step
+  `account` with what it read. `sudo disk-guard account --count` counts
+  at once. The result is `account.json` in the machine's state folder,
+  which any account reads. `src/counting.rs` holds the count,
+  `src/places.rs` the climb, `src/runs.rs` the files and the tally,
+  `src/tree_search.rs` the searches.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1447,6 +1486,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
+| `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
+| `src/places.rs`           | the class and item a file's runs are counted in          |
+| `src/runs.rs`             | files of runs, and the tally that counts each run once   |
+| `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
@@ -1454,6 +1497,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
+| `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
