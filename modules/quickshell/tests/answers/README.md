@@ -8,4 +8,7 @@ root's lists.
 
 `common.js` holds what more than one place's cases use: quoting what's typed,
 reading a file the check copies beside the root, and the checker that counts
-each case asked.
+each case asked. It also holds the run of every place in turn, which says a
+place whose cases throw by its file and the line it threw at and runs the
+places after it. `throws.js` is no place of the launcher's: its cases hand
+that run places that throw.
