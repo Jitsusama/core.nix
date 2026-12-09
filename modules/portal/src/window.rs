@@ -327,6 +327,16 @@ enum By {
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
+/// Whether an event is something Joel does, and not what the terminal
+/// says of its focus, which the cell shown may or may not ask for.
+fn his(event: &Event) -> bool {
+    match event {
+        Event::Key(key) => key.kind != KeyEventKind::Release,
+        Event::Paste(_) => true,
+        _ => false,
+    }
+}
+
 fn room(columns: u16, rows: u16, square: (u16, u16)) -> Size {
     Size {
         columns: columns.max(1),
@@ -547,13 +557,7 @@ impl<Out: Write> Window<Out> {
                     return Ok(None);
                 };
                 self.moved_on(&event);
-                // What Joel does, and not what the terminal says of its
-                // focus, which the cell shown may or may not ask for.
-                let his = match &event {
-                    Event::Key(key) => key.kind != KeyEventKind::Release,
-                    Event::Paste(_) => true,
-                    _ => false,
-                };
+                let his = his(&event);
                 let selecting = self.modes.selects().is_some();
                 let does = self.modes.take(&event, self.joined.mode(), at);
                 // Next goes on past a cell that couldn't be opened
@@ -589,6 +593,7 @@ impl<Out: Write> Window<Out> {
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
                         Does::Outline => self.outlines(),
+                        Does::Keys => self.lists_keys(),
                         Does::Part { back, times } => self.joined.part(back, times),
                         Does::Out => self.out(),
                         Does::Back => self.back(),
@@ -2050,7 +2055,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  8 of 8"), "eight lists: {titled}");
+        assert!(titled.ends_with("  9 of 9"), "nine lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -2932,6 +2937,107 @@ mod tests {
     }
 
     #[test]
+    fn help_lists_the_portal_s_keys_under_where_each_works_and_only_reads_them() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let all = crate::help::holds();
+        let whole = format!("  {all} of {all}");
+        // Each way lists every key, the keys the list's from the
+        // first and the choice on the first place keys work in.
+        let lists = |opened: &Opened, by: &str| {
+            let titled = opened.starting("Keys  ");
+            assert!(titled.ends_with(&whole), "{by} lists {titled:?}");
+            let place = opened.rested_on();
+            assert!(
+                place.starts_with("While the cell has the keys  ") && place.ends_with("  3"),
+                "{by} rests on {place:?}"
+            );
+        };
+        opened.press(KeyCode::F(1), KeyModifiers::NONE);
+        lists(&opened, "F1");
+        opened.type_in("ZZ");
+        opened.type_in(" ?");
+        lists(&opened, "Space ?");
+        opened.type_in("ZZ");
+        // The command lists them over a list that floats too, in
+        // that list's place.
+        let went = Instant::now();
+        opened.type_in(":ls");
+        opened.returns(went);
+        let cells = opened.starting("Cells  ");
+        assert!(!cells.is_empty(), "no cells listed: {:#?}", opened.rows());
+        opened.type_in(":help");
+        opened.returns(went + Duration::from_secs(2));
+        lists(&opened, ":help");
+        assert_eq!(opened.starting("Cells  "), "", "the cells are listed still");
+        // A key is a row under its place, and the preview says where
+        // it works and, whole, what it does.
+        opened.type_in("j");
+        let leaves = "Shift+Escape   Take the keys from the cell";
+        assert_eq!(opened.rested_on(), leaves);
+        // The node's word of its cells moves nothing here: the
+        // choice stays on its key.
+        let heard = Told::Node(Heard::Answer(json!({"changed": []})));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(opened.rested_on(), leaves, "the node moved the choice");
+        let place = "while the cell has the keys";
+        assert_eq!(
+            previewed(&opened, "Shift+Escape")[..4],
+            ["Shift+Escape", place, "", "Take the keys from the cell"]
+        );
+        // Return opens nothing and presses no key, which it says,
+        // and the list stays.
+        opened.returns(went + Duration::from_secs(4));
+        let line = &opened.rows()[23];
+        let read = "nothing to open: Shift+Escape is pressed";
+        assert!(line.contains(read), "{line:?}");
+        assert_eq!(opened.rested_on(), leaves, "Return moved the choice");
+        // A key is no cell, so dd closes nothing and says so.
+        opened.type_in("dd");
+        let line = &opened.rows()[23];
+        assert!(line.contains("no cell on this row to close"), "{line:?}");
+        // What's typed finds keys by what they do, each under the
+        // place it works in: the two that close the window.
+        opened.type_in("/leaving the cell running");
+        let titled = opened.starting("Keys  ");
+        assert!(titled.ends_with(&format!("  3 of {all}")), "{titled:?}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let found = opened.rested_on();
+        assert!(
+            found.starts_with("In Normal  ") && found.ends_with("  2"),
+            "{found:?}"
+        );
+        // What follows the command's name is typed over the list.
+        opened.type_in(":h asks whether");
+        opened.returns(went + Duration::from_secs(6));
+        let titled = opened.starting("Keys  ");
+        assert!(titled.ends_with(&format!("  3 of {all}")), "{titled:?}");
+        assert_eq!(opened.starting(">"), "> asks whether");
+        // `-` goes out to the list that names every list, on the row
+        // of the keys, and `:q` closes it, the keys the window's.
+        opened.type_in("-");
+        let named = opened.rested_on();
+        assert!(
+            named.starts_with("Keys  ") && named.ends_with(&format!("  {all}")),
+            "{named:?}"
+        );
+        let holds = "every key here, under where it works";
+        let said = opened.rows().iter().any(|row| row.contains(holds));
+        assert!(
+            said,
+            "the list isn't said to hold them: {:#?}",
+            opened.rows()
+        );
+        opened.type_in(":q");
+        opened.returns(went + Duration::from_secs(8));
+        let rows = opened.rows();
+        let floats = rows.iter().any(|row| row.contains("Portal"));
+        assert!(!floats, "the finder still floats: {rows:#?}");
+        assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
+    }
+
+    #[test]
     fn a_bracket_twice_goes_from_part_to_part_of_the_cell_s_screen() {
         let mut opened = opened_in(TALKED, (60, 24));
         opened.until("ready");
@@ -3715,13 +3821,13 @@ mod tests {
         assert_eq!(narrow.rows()[7], rested, "the line gave way to nothing");
         // The narrower has no room for the cell's name beside them,
         // and the name gives way: the verbs are said whole.
-        for columns in [60, 44] {
+        for columns in [60, 50] {
             let mut opened = opened_in("echo ready; sleep 30", (columns, 8));
             opened.until("ready");
             opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
             let led = Instant::now();
             opened.pressed_at(KeyCode::Char(' '), led);
-            let verbs = "b back \u{b7} f find \u{b7} n next \u{b7} w close";
+            let verbs = "b back \u{b7} f find \u{b7} n next \u{b7} w close \u{b7} ? keys";
             let line = &opened.rows()[7];
             assert!(!line.ends_with(verbs), "the line said them at once");
             opened

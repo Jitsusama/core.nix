@@ -25,6 +25,7 @@ use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
+use crate::help;
 use crate::line::{marked, standing_mark};
 use crate::lines::{self, Line};
 use crate::outline::Part;
@@ -91,12 +92,15 @@ pub enum Lists {
     /// What every cell says of itself, under each cell: what a word
     /// typed is looked for across.
     Search,
+    /// Every key the portal takes, under the place it works in, as
+    /// `:help` answers in his editor.
+    Keys,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 8] = [
+    pub const WITHIN: [Self; 9] = [
         Self::Cells,
         Self::Needing,
         Self::Changed,
@@ -105,6 +109,7 @@ impl Lists {
         Self::Said,
         Self::Outline,
         Self::Search,
+        Self::Keys,
     ];
 
     /// What the float's title calls it, which is its row a level out.
@@ -122,6 +127,7 @@ impl Lists {
             Self::Said => "Said",
             Self::Outline => "Outline",
             Self::Search => "Search",
+            Self::Keys => "Keys",
         }
     }
 
@@ -136,7 +142,8 @@ impl Lists {
             | Self::Receptors
             | Self::Said
             | Self::Outline
-            | Self::Search => Some(Self::All),
+            | Self::Search
+            | Self::Keys => Some(Self::All),
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -154,6 +161,7 @@ impl Lists {
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
             Self::Search => "what each cell says, asks, did, murmured and was told",
+            Self::Keys => "every key here, under where it works",
         }
     }
 
@@ -188,6 +196,7 @@ impl Lists {
             // and that none answers would say some had been read.
             Self::Search if holds == 0 => "no cell's lines have come from the node",
             Self::Search => "no cell says that",
+            Self::Keys => "no key answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -210,6 +219,8 @@ pub enum Found {
     /// Something a cell says of itself, under that cell's row, which
     /// opens the cell.
     Line(Line),
+    /// A place keys work in, or a key under it, which is only read.
+    Help(help::Row),
 }
 
 impl Found {
@@ -218,9 +229,12 @@ impl Found {
         match self {
             Self::Cell(cell) => Some(cell),
             Self::Line(line) => Some(&line.cell),
-            Self::List(..) | Self::Quest(_) | Self::Receptor(_) | Self::Said(_) | Self::Part(_) => {
-                None
-            }
+            Self::List(..)
+            | Self::Quest(_)
+            | Self::Receptor(_)
+            | Self::Said(_)
+            | Self::Part(_)
+            | Self::Help(_) => None,
         }
     }
 }
@@ -254,6 +268,7 @@ impl Keyed for Found {
             Self::Said(talk) => &talk.key,
             Self::Part(part) => &part.key,
             Self::Line(line) => &line.key,
+            Self::Help(row) => &row.key,
         }
     }
 
@@ -927,6 +942,12 @@ fn worded(found: &Found) -> (Option<Standing>, &str, String) {
         Found::Part(Part { says, .. }) | Found::Line(Line { says, .. }) => {
             (None, says, String::new())
         }
+        // A place ends in how many keys are listed under it, as a
+        // list does in how many rows it holds.
+        Found::Help(row) => {
+            let holds = row.pressed.is_none().then(|| counted(row.holds));
+            (None, &row.says, holds.unwrap_or_default())
+        }
     }
 }
 
@@ -1023,6 +1044,14 @@ fn list(
             && let Found::Line(line) = found
         {
             said.hint.clone_from(&line.cell.address);
+        }
+        // And a key there stands under no row of its place's: it
+        // ends in where it works.
+        if at == from
+            && let Found::Help(key) = found
+            && key.pressed.is_some()
+        {
+            said.hint.clone_from(&key.place);
         }
         let mark = said
             .standing
@@ -1139,6 +1168,10 @@ fn preview(
             for (row, (_, line)) in (top..top + PREVIEW).zip(lines) {
                 frame.write(first, row, &cut(line, room), inks.text, across);
             }
+            return;
+        }
+        Some(Found::Help(row)) => {
+            keyed(frame, (first, top), across, row, inks);
             return;
         }
         None => return,
@@ -1263,6 +1296,24 @@ fn spoken(
         &talk.words,
         inks,
     );
+}
+
+/// Draws the preview of a row of the key list. A key is said by its
+/// chord, where it works and, whole, what it does, which its row may
+/// have had room for the start of alone; a place by its words and
+/// how many keys are listed under it.
+fn keyed(frame: &mut Frame, (first, top): (u16, u16), across: u16, row: &help::Row, inks: &Inks) {
+    let room = usize::from(across);
+    let Some((chord, does)) = &row.pressed else {
+        frame.write(first, top, &cut(&row.says, room), inks.strong, across);
+        let keys = if row.holds == 1 { "key" } else { "keys" };
+        let holds = format!("{} {keys}", counted(row.holds));
+        frame.write(first, top + 1, &holds, inks.muted, across);
+        return;
+    };
+    frame.write(first, top, &cut(chord, room), inks.strong, across);
+    frame.write(first, top + 1, &cut(&row.place, room), inks.muted, across);
+    whole(frame, (first, top + 3, top + PREVIEW), across, does, inks);
 }
 
 /// Writes words whole from the square `at` of `row`, on that row and
@@ -2542,6 +2593,7 @@ mod tests {
             Lists::Said => 5,
             Lists::Outline => 6,
             Lists::Search => 9,
+            Lists::Keys => 124,
             _ => 1012,
         };
         let each = [
@@ -2553,13 +2605,14 @@ mod tests {
             Found::List(Lists::Said, 5),
             Found::List(Lists::Outline, 6),
             Found::List(Lists::Search, 9),
+            Found::List(Lists::Keys, 124),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 8,
+            all: 9,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -2569,7 +2622,7 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "8 of 8"));
+        assert_eq!(rows[3].trim(), across("Portal", "9 of 9"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Changed", "7"));
@@ -2582,10 +2635,13 @@ mod tests {
             rows[15].trim(),
             "the cells that wait on you, and what each asks"
         );
-        // A window with room for an eighth row lists the last.
+        // A window with room for a ninth row lists the last two.
         let (tall, _) = drawn(80, 30, &shows);
-        let last = tall.iter().any(|row| row.trim() == across("Search", "9"));
-        assert!(last, "the search isn't the last list named: {tall:#?}");
+        let named = |row: &String| row.trim() == across("Search", "9");
+        let search = tall.iter().position(named);
+        assert!(search.is_some(), "the search isn't named: {tall:#?}");
+        let last = search.map(|at| tall[at + 1].trim());
+        assert_eq!(last, Some(across("Keys", "124").as_str()), "{tall:#?}");
         let none = Shows {
             typed: "lanes",
             found: &[],
@@ -2955,6 +3011,92 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &typed);
         assert_eq!(rows[6].trim(), "no cell answers that");
+    }
+
+    #[test]
+    fn a_key_is_a_row_set_in_under_its_place_and_its_preview_says_it_whole() {
+        let found: Vec<Found> = help::answering("").into_iter().map(Found::Help).collect();
+        let all = found.len();
+        let shows = Shows {
+            lists: Lists::Keys,
+            all,
+            chosen: 1,
+            ..resting(&found, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        assert_eq!(rows[3].trim(), across("Keys", &format!("{all} of {all}")));
+        // A place ends in how many keys are listed under it, and a
+        // key is set in under it: its chord, then what it does, each
+        // row's from one column.
+        assert_eq!(rows[6].trim(), across("While the cell has the keys", "3"));
+        let leaves = "Shift+Escape   Take the keys from the cell";
+        assert_eq!(rows[7].trim(), leaves);
+        let next = "Alt+n          Take the keys and open the next cell that\u{2026}";
+        assert_eq!(
+            rows[9].trim(),
+            next,
+            "a long one is cut at the float's edge"
+        );
+        let inset = |row: &str| row.len() - row.trim_start().len();
+        assert_eq!(inset(&rows[7]), inset(&rows[6]) + 2, "a key isn't set in");
+        assert!(rows[10].trim().starts_with("In Normal  "), "{:?}", rows[10]);
+        // The preview says a key by its chord, where it works and
+        // what it does, and a place by how many keys it lists.
+        let said: Vec<&str> = rows[14..18].iter().map(|row| row.trim()).collect();
+        let place = "while the cell has the keys";
+        assert_eq!(
+            said,
+            ["Shift+Escape", place, "", "Take the keys from the cell"]
+        );
+        let (rows, _) = drawn(80, 24, &Shows { chosen: 0, ..shows });
+        let said: Vec<&str> = rows[14..17].iter().map(|row| row.trim()).collect();
+        assert_eq!(said, ["While the cell has the keys", "3 keys", ""]);
+        // One key under a place is counted as one, and a word no
+        // key holds is said to find none.
+        let one = help::answering("shift+escape");
+        let one: Vec<Found> = one.into_iter().map(Found::Help).collect();
+        let alone = Shows {
+            typed: "shift+escape",
+            found: &one,
+            chosen: 0,
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &alone);
+        assert_eq!(rows[3].trim(), across("Keys", &format!("2 of {all}")));
+        assert_eq!(rows[15].trim(), "1 key");
+        let none = Shows {
+            typed: "no key says this",
+            found: &[],
+            ..alone
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no key answers that");
+        // A key at a page's head stands under no row of its place's,
+        // and ends in where it works; the next row doesn't.
+        let (rows, _) = drawn(80, 24, &Shows { chosen: 8, ..shows });
+        let head = rows[6].trim();
+        assert!(
+            head.starts_with("Return  ") && head.ends_with("  in Normal"),
+            "{head:?}"
+        );
+        assert!(!rows[7].contains("in Normal"), "{:?}", rows[7]);
+        // What a key does is cut on its row and said whole beside it.
+        let long = "stop typing in the finder";
+        let cancels = |found: &Found| matches!(found, Found::Help(row) if row.says.contains(long));
+        let chosen = found.iter().position(cancels).expect("Escape is listed");
+        let (rows, _) = drawn(80, 24, &Shows { chosen, ..shows });
+        let row = rows[6 + chosen % 7].trim();
+        assert!(
+            row.starts_with("Escape  ") && !row.contains(long),
+            "{row:?}"
+        );
+        let said = rows[17..20].iter().map(|row| row.trim());
+        let said = said.collect::<Vec<&str>>().join(" ");
+        assert!(said.trim_end().ends_with(long), "it isn't whole: {said:?}");
     }
 
     #[test]

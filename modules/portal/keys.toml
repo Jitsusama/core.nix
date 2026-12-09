@@ -753,6 +753,25 @@ does = "Name a command: q closes, ls lists the cells, b, bn and bp open one, noh
 act = "command-line"
 group = "commands"
 
+# His editor's key for every key there, and Vim's own for its help: the
+# finder's list of the keys this file lists, each under the place it
+# works in, which the command `:help` lists too (src/help.rs). They sit
+# with the command line's keys, the launcher's groups being in the
+# order this file first names each.
+[[key]]
+chord = "Space ?"
+does = "Show every key here"
+act = "show-keys"
+group = "commands"
+verb = "keys"
+says = "every key here"
+
+[[key]]
+chord = "F1"
+does = "Show every key here"
+act = "show-keys"
+group = "commands"
+
 [[key]]
 chord = "Return"
 does = "Run the command typed"

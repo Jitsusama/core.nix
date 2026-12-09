@@ -265,6 +265,9 @@ pub enum Does {
     /// The finder floats on the outline of the cell shown: the parts
     /// its screen falls into, the choice on the one he stands in.
     Outline,
+    /// The finder floats on the portal's own keys, each under the
+    /// place it works in.
+    Keys,
     /// Normal's cursor goes to the start of the next part of the
     /// cell's screen, or of the part it's in and then the one before,
     /// as many parts on as the count before the key said.
@@ -905,6 +908,16 @@ impl Modes {
         vec![Does::Scroll(Move::Bottom)]
     }
 
+    /// Gives the keys to a list floated from Normal by a key of its
+    /// own, and floats it: the keys are the list's from the first,
+    /// as they are in the window such a key opens in his editor, an
+    /// outline's or a help page's, where nothing is typed until he
+    /// asks to.
+    fn floated(&mut self, floats: Does) -> Vec<Does> {
+        self.mode = Mode::Listed(String::new());
+        vec![floats]
+    }
+
     /// Says that a key which made no pair with the one waiting isn't
     /// here, by both keys; Escape ends a pair and says nothing.
     fn spends(&mut self, pair: char, code: KeyCode, named: &str) {
@@ -953,6 +966,11 @@ impl Modes {
                 self.asked = Some((key.code, now, Pressed::Once));
                 vec![if verb == 'b' { Does::Back } else { Does::Next }]
             }
+            // His editor's key for every key there, and Vim's own
+            // for its help.
+            (Some(' '), KeyCode::Char('?')) | (None, KeyCode::F(1)) if plain => {
+                self.floated(Does::Keys)
+            }
             (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
                 let not_here = format!("Space {} not here", named(code, control, plain));
                 self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
@@ -970,14 +988,8 @@ impl Modes {
                 self.asked = Some((key.code, now, Pressed::Once));
                 vec![Does::Along { back: way == '[' }]
             }
-            // Vim's own key for a page's outline. The keys are the
-            // list's from the first, as they are in the window that
-            // key opens in his editor: nothing is typed there until
-            // he asks to.
-            (Some('g'), KeyCode::Char('O')) if plain => {
-                self.mode = Mode::Listed(String::new());
-                vec![Does::Outline]
-            }
+            // Vim's own key for a page's outline.
+            (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -2121,7 +2133,8 @@ mod tests {
                 "b back",
                 "f find",
                 "n next",
-                "w close"
+                "w close",
+                "? keys"
             ]))
         );
         let mut modes = normal();
@@ -2513,7 +2526,8 @@ mod tests {
                 "b back",
                 "f find",
                 "n next",
-                "w close"
+                "w close",
+                "? keys"
             ]
         );
     }
