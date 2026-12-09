@@ -57,7 +57,9 @@ it to its sshd inside about two seconds.
    a third oftener than its waits say, as a mean. The window a node of
    many ways draws across (rule 10) is laid on the 2 s and never on the
    half: for one change it lay on the half, and a node of 55 ways drew a
-   wait of 8 s up to 15.2 s, past the whole (council 000001). Head 2 drew
+   wait of 8 s up to 15.2 s and one of 16 s up to 19.2 s (council
+   000001). Laid on the 2 s it reaches 13.2 s, so a wait under that is
+   still drawn past its whole, and one of 16 s or more is not. Head 2 drew
    every wait up to a minute from 2 s, so a way at the cap was dialled
    every 31 s as a mean, about twice as often as its waits said (council
    000041). The
@@ -318,12 +320,25 @@ case, and none of it by knowing who asks:
    the worst is 2 GiB. A dozen, reasoned from memory alone, would have
    held 17 of the 29 that answered four minutes. WHERE THAT SHAPE STOPS
    (KP0L6A 6b0f76c7): once more ways hang at once than 32 less the 4 in
-   flight, 28, every way not yet dialled waits behind the hung until one
-   ends, a living one among them, and a machine a window watches only
-   goes first of those that wait. A home of sixty ways whose every dial
-   hangs has 32 out and 28 waiting the four minutes a hung tunnel ran
-   that day, and five minutes at the most (a dial is counted no
-   longer). The margin over that day's 27 is one. WHAT ENDS IT is a
+   flight, 28, fewer than four of the living are dialled at a time, and
+   at 32 hung every way not yet dialled waits until one ends or is
+   counted no longer, a living one among them, and a machine a window
+   watches only goes first of those that wait. A home of sixty ways
+   whose every dial hangs has 32 out and 28 waiting the four minutes a
+   hung tunnel ran that day, and five minutes at the most (a dial is
+   counted no longer). That day's 27 and the 4 in flight leave one to
+   spare. WHAT THE COUNT DOES NOT BOUND: a dial that hangs past its five
+   minutes is counted no longer and its program lives on, a named
+   machine's until its link gives it up at those same five minutes, but
+   one not yet named this run until fifteen (`UNNAMED_HELLO_WITHIN`;
+   9R6RA6 34ab0aa0: past every honest run of its program, reasoned and
+   not measured). So where every tunnel wedges for good on a node just
+   started, the 28 that waited start as the fifth minute ends and all
+   sixty are alive from the sixth minute to the fifteenth, when the
+   first are ended and dialled afresh; until 9 December 2026 such a
+   program had no bound and its machine was never dialled again. The
+   2 GiB is the worst
+   where a hung dial ends inside five minutes. WHAT ENDS IT is a
    bound on the dial itself: a provider's program that gives up a tunnel
    bringing no greeting within 13 s (9R6RA6 9f73010b: twice the slowest
    of 59 dials measured with sixty redialling at once, 6.11 s) has a
@@ -337,7 +352,8 @@ case, and none of it by knowing who asks:
    node just started, so there the 32 held nothing (council 000001). A
    way that keeps no name, as a destination a node is started with, is
    counted 30 s, since the node can't see its link stand, and one of its
-   links that stands is still counted those 30 s. A far end that says
-   hello under another name than its way keeps is counted five minutes.
+   links that stands is still counted those 30 s. A line of a file is
+   counted until its link ends, which is 30 s on where it says no hello,
+   so the five minutes bite for a provider's program alone.
    A turn asked at the socket is not counted, since the node can't see a
    window's program; ending a dial early is a rule of its own, not made.

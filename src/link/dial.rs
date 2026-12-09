@@ -79,10 +79,9 @@ pub struct Connection {
     pub reached: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
-    /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named, or
-    /// none for a way in that ends itself when it can't reach the other
-    /// end, however long it takes to make it, as a provider's program does
-    /// for a machine not yet named.
+    /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named,
+    /// [`UNNAMED_HELLO_WITHIN`] for one not yet named, or none for an
+    /// end that needs no bound, as a link that came in.
     pub hello_within: Option<Duration>,
 }
 
@@ -98,11 +97,26 @@ pub const HELLO_WITHIN: Duration = Duration::from_secs(30);
 /// stopped machine to be started again first.
 pub const NAMED_HELLO_WITHIN: Duration = Duration::from_secs(300);
 
+/// How long a provider's machine not yet named this run of its node
+/// has to say hello once its program runs. Such a machine may be met
+/// for the first time, its program reading the key it is proved by as
+/// it boots, which takes minutes; but every way of a node just started
+/// is unnamed too, and until 9 December 2026 none of them was bounded,
+/// so a program that wedged silently then was waited on for good and
+/// its machine never dialled again. Fifteen minutes is past every
+/// honest run its keeper could derive (9R6RA6 34ab0aa0: about half a
+/// minute, and five to eight more the once a place's key is first
+/// read), a number reasoned and not measured. A program ended at it
+/// loses nothing: the machine stands and a key once read is kept.
+pub const UNNAMED_HELLO_WITHIN: Duration = Duration::from_secs(900);
+
 /// How long a provider's program that reaches `named` has to say hello:
-/// none while nothing is named, as it may first make the machine, and
+/// [`UNNAMED_HELLO_WITHIN`] while nothing is named, and
 /// [`NAMED_HELLO_WITHIN`] once a machine is.
-fn program_hello_within(named: &OnceLock<String>) -> Option<Duration> {
-    named.get().map(|_| NAMED_HELLO_WITHIN)
+fn program_hello_within(named: &OnceLock<String>) -> Duration {
+    named
+        .get()
+        .map_or(UNNAMED_HELLO_WITHIN, |_| NAMED_HELLO_WITHIN)
 }
 
 /// A way to reach another machine's end of a link.
@@ -532,10 +546,10 @@ impl Dial for Program {
     fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
         let mut program = tokio::process::Command::new(&self.program);
         program.args(["link", "--realm", realm, self.place.as_str()]);
-        // As with SSH, the link's first line is the wait, but as long as
-        // the program runs while no machine is named: it may first make
-        // the machine and put the far end there, which takes minutes, and
-        // it ends when it can't. A machine named is bounded all the same.
+        // As with SSH, the link's first line is the wait, but a longer
+        // one while no machine is named: its program may first read the
+        // key a machine just made is proved by, which takes minutes. A
+        // machine named is bounded sooner.
         let from = format!("link to {}", self.place);
         // A way that books a name is pinned to it before any hello: a
         // pin left for a hello to fill would hold whatever the far end
@@ -545,7 +559,7 @@ impl Dial for Program {
             .booked
             .clone()
             .filter(|booked| self.named.get_or_init(|| booked.clone()) == booked);
-        let hello_within = program_hello_within(&self.named);
+        let hello_within = Some(program_hello_within(&self.named));
         std::future::ready(carried(program, from).map(|connection| Connection {
             releases: true,
             worker: self.worker,
@@ -1084,6 +1098,39 @@ mod tests {
         );
     }
 
+    // Councils 000002 and 000003 of 9 December 2026 (F1, F8, F27,
+    // F32, F40, F46): the node counts a dial among those out unheard
+    // by what its way answers here, and nothing read the answer off
+    // a way a node is given, only off a stand-in's.
+    #[test]
+    fn a_way_says_whether_it_keeps_its_machines_name_before_any_link_said_one() {
+        let ssh = |named: Option<Arc<OnceLock<String>>>| Ssh {
+            destination: "mycelium@tern".to_owned(),
+            options: Vec::new(),
+            command: "mycelium".to_owned(),
+            named,
+            held: None,
+        };
+        let program = Program::parse("reach:place-1").expect("a program and a place");
+        assert!(
+            program.names() && program.machine().is_none(),
+            "a provider's program keeps the name its machine says, and has none yet"
+        );
+        assert!(
+            ssh(Some(Arc::default())).names() && ssh(Some(Arc::default())).machine().is_none(),
+            "a line of a file pins the name its machine says, and has none yet"
+        );
+        assert!(
+            !ssh(None).names(),
+            "a destination the node was started with keeps no name"
+        );
+        assert!(
+            Way::Program(program).names() && Way::Ssh(ssh(Some(Arc::default()))).names(),
+            "and a way answers as what it holds does"
+        );
+        assert!(!Way::Ssh(ssh(None)).names(), "for one that keeps none too");
+    }
+
     #[test]
     fn a_word_is_quoted_alike_for_a_posix_shell_and_fish() {
         assert_eq!(quoted("h1"), "h1", "a plain word as it is");
@@ -1264,8 +1311,9 @@ mod tests {
 
         let mut connection = way.dial("work").await.expect("the program starts");
         assert_eq!(
-            connection.hello_within, None,
-            "the link waits on the program as long as it runs, setting the machine up"
+            connection.hello_within,
+            Some(Duration::from_secs(900)),
+            "the link waits fifteen minutes on the program of a machine not yet named"
         );
         connection
             .writing
@@ -1861,8 +1909,13 @@ mod tests {
         );
     }
 
+    // Council 000002 of 9 December 2026 (F16, F23): a program that
+    // had named no machine this run had no bound on its hello, and
+    // every way of a node just started is one, so a tunnel that
+    // wedged silently then was waited on for good: nothing ended its
+    // program and nothing dialled its machine again.
     #[tokio::test]
-    async fn a_program_bounds_the_hello_only_once_its_machine_is_named() {
+    async fn a_program_bounds_the_hello_of_a_machine_not_yet_named_and_sooner_once_it_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let program = Program {
             program: provider(dir.path(), "exec cat\n"),
@@ -1874,8 +1927,10 @@ mod tests {
 
         let making = program.dial("work").await.expect("the program starts");
         assert_eq!(
-            making.hello_within, None,
-            "a machine not yet named may be in the making, so its hello isn't bounded"
+            making.hello_within,
+            Some(Duration::from_secs(900)),
+            "a machine not yet named may be met for the first time, so its hello has \
+             fifteen minutes, and no longer"
         );
         program.named.set("skiff".to_owned()).expect("named once");
         let made = program
