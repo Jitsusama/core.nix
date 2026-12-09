@@ -27,7 +27,12 @@ onLinux {
   # the timer counts it, so it skips the tick systemd makes as a timer
   # stopped over its minute starts: on 7 December two switches each began
   # a test call that way. The timer is held a minute accurate, which the
-  # run's two minutes of leave for a late tick lean on.
+  # run's two minutes of leave for a late tick lean on. The run asks
+  # systemd of its timer and its unit by name, so the names it asks by
+  # are the ones the account has: under another name for the timer it
+  # would be shown no tick, and judge by what systemd told it, an older
+  # one; under another for the unit, no end, and take every tick as its
+  # own, so a start by hand after a late tick would be skipped.
   call-under-load-knows-its-timer-s-minute =
     let
       home = account graphical;
@@ -39,10 +44,17 @@ onLinux {
       accurate = timer.AccuracySec or null;
       # The run reads it by the name the unit gives it under.
       read = lib.hasInfix "\"${lib.removeSuffix "=" named}\"" (builtins.readFile ./src/main.rs);
+      # The run asks of the timer and the unit by the names they have.
+      asks = builtins.readFile ./src/tick.rs;
+      asked =
+        home.systemd.user.timers ? call-under-load
+        && home.systemd.user.services ? call-under-load
+        && lib.hasInfix "\"call-under-load.timer\"" asks
+        && lib.hasInfix "\"call-under-load.service\"" asks;
     in
     holds "call-under-load-knows-its-timer-s-minute"
-      "call-under-load's run isn't told its timer's UTC minute, or the timer isn't held to 1min."
-      (minute != "" && ticks == "*:${minute} UTC" && accurate == "1min" && read);
+      "call-under-load's run isn't told its timer's UTC minute, the timer isn't held to 1min, or the run asks systemd of a timer or unit the account hasn't."
+      (minute != "" && ticks == "*:${minute} UTC" && accurate == "1min" && read && asked);
 
   # Only the test call, whose Chromes must get what his apps get, sits in
   # Joel's apps' slice; every other unit of call-under-load's, which only

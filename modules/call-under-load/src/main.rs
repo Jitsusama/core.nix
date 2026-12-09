@@ -45,6 +45,7 @@ mod history;
 mod hour;
 mod launcher;
 mod managed;
+mod tick;
 mod watch;
 
 use serde_json::{Value, json};
@@ -431,31 +432,37 @@ fn cache() -> PathBuf {
 const MINUTE: &str = "CALL_UNDER_LOAD_MINUTE";
 
 /// Why this run isn't the hour's, if its timer started it off its
-/// minute (`gate::off_the_tick`): the unit names its minute, and the
-/// timer is asked when it last ticked. What systemd tells a run in its
-/// environment isn't that: it's the first tick that started the unit
-/// since the account's manager last read its units, so on 8 December
-/// the 18:35 UTC run was told the 17:44 tick of a timer started late,
-/// and skipped. A run started by hand, in a terminal, is told no
-/// minute, and runs; so does one its unit starts by hand, the timer's
-/// last tick being long before it.
+/// minute (`tick::off_the_tick`): the unit names its minute, and
+/// systemd is asked when the timer last ticked and when the unit's last
+/// run ended. What systemd tells a run in its environment isn't its
+/// tick: it's the first that started the unit since the account's
+/// manager last read its units, so on 8 December the 18:35 UTC run was
+/// told the 17:44 tick of a timer started late, and skipped. A run
+/// started by hand, in a terminal, is told no minute, and runs; so does
+/// one its unit starts by hand, the timer's last tick having had its
+/// run.
 fn off_the_tick() -> Option<String> {
     let minute = std::env::var(MINUTE).ok()?;
     let args = [
         "--user",
         "show",
-        gate::TIMER,
+        tick::TIMER,
+        tick::UNIT,
         "--timestamp=unix",
         "--property=LastTriggerUSec",
+        "--property=InactiveEnterTimestamp",
     ]
     .map(String::from);
-    // A timer that can't be asked, as under the heaviest load, leaves
-    // what systemd told the run: its own tick where it's the first since
-    // the units were read, and an old one otherwise, which skips nothing.
-    let last = camera::shown(&args, gate::ASKING)
-        .and_then(|shown| gate::ticked_last(&shown))
-        .or_else(|| gate::told_tick(std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok().as_deref()));
-    gate::off_the_tick(last, Some(&minute), seconds_now())
+    // systemd unanswering, as under the heaviest load, leaves what it
+    // told the run, which `tick::tick` takes as its own only while young:
+    // a late tick's own run is skipped where it starts within two minutes
+    // of the tick, and runs where its start was held longer; and the run
+    // of a tick on its minute within two minutes of a late one is skipped,
+    // wrongly, an hour lost where both that and no answer fall together.
+    let shown = camera::shown(&args, tick::SHOWING);
+    let told = std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok();
+    let last = tick::tick(shown.as_deref(), told.as_deref(), seconds_now());
+    tick::off_the_tick(last, Some(&minute))
 }
 
 /// The hour's test call, and the figures written for cadence.

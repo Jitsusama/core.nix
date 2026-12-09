@@ -350,6 +350,31 @@ fn heard(world: &World, entry: &mut scratch::Entry) {
     }
 }
 
+/// Whether `entry` was written, or heard opened, within `unwritten` awake
+/// seconds, which the survey's record keeps: found so, it's too young to
+/// offer until that long after, whatever is written to it since.
+fn young(entry: &scratch::Entry, unwritten: f64, world: &World) -> bool {
+    let young = scratch::idle(entry, world.awake, world.now) < unwritten;
+    if young {
+        world.sizes.borrow_mut().young.found(entry, world.now);
+    }
+    young
+}
+
+/// The scratch entry at `path`, dated by its last write and what was
+/// heard of it, once it has gone `unwritten` awake seconds without
+/// either; none while an earlier survey's finding says it can't have,
+/// which costs no read of it, or this one's dating does.
+fn old_enough(path: PathBuf, unwritten: f64, world: &World) -> Option<scratch::Entry> {
+    let known = (world.sizes.borrow_mut().young).still(&path, unwritten, world.awake, world.now);
+    if known {
+        return None;
+    }
+    let mut entry = scratch::dated(path);
+    heard(world, &mut entry);
+    (!young(&entry, unwritten, world)).then_some(entry)
+}
+
 /// The quest workspaces in `path`, judged by their quests' READMEs in
 /// `quests`, and in each one still at work the browser profiles its `tmp/`
 /// holds at rest and what else it left there unwritten, but for what a
@@ -401,10 +426,11 @@ pub(super) fn offer_workspaces(
             scratch::QUEST_UNWRITTEN
         };
         let a_profile = |path: &Path| profiles.iter().any(|profile| profile.path == path);
-        for mut entry in scratch::entries(&tmp) {
-            heard(world, &mut entry);
-            let young = scratch::idle(&entry, world.awake, world.now) < unwritten;
-            if young || a_profile(&entry.path) || worked_in(&entry.path) {
+        for path in scratch::listed(&tmp) {
+            let Some(mut entry) = old_enough(path, unwritten, world) else {
+                continue;
+            };
+            if a_profile(&entry.path) || worked_in(&entry.path) {
                 continue;
             }
             // The shallow date can miss a live session's edit far down, so
@@ -412,7 +438,7 @@ pub(super) fn offer_workspaces(
             let whole = live && !(world.stop)() && scratch::dated_whole(&mut entry, &mut left);
             // Read whole, it's dated by its writes alone again.
             heard(world, &mut entry);
-            if live && (!whole || scratch::idle(&entry, world.awake, world.now) < unwritten) {
+            if live && (!whole || young(&entry, unwritten, world)) {
                 continue;
             }
             let size = || sized(&entry.path, entry.written, world);
@@ -458,11 +484,12 @@ fn offer_beside_tmp(
     let ledger = OnceCell::new();
     let read = || read_noting(&quest_ledgers, world);
     let in_ledger = |name: &OsStr| ledger.get_or_init(read).holds(name);
-    for mut entry in scratch::beside_tmp(workspace) {
-        heard(world, &mut entry);
-        let idle = scratch::idle(&entry, world.awake, world.now);
+    for path in scratch::listed_beside_tmp(workspace) {
+        let Some(entry) = old_enough(path, scratch::QUEST_SCRATCH_UNWRITTEN, world) else {
+            continue;
+        };
         let shared = || entry.path.file_name().is_none_or(in_ledger);
-        if idle < scratch::QUEST_SCRATCH_UNWRITTEN || shared() || worked_in(&entry.path) {
+        if shared() || worked_in(&entry.path) {
             continue;
         }
         let size = || sized(&entry.path, entry.written, world);

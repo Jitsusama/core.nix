@@ -26,10 +26,16 @@ by its deadline:
   the realm's showed before the turn each last took, and no other; after j
   and Return on the one whose session ended the portal's line says it has
   nothing to join, and the list gone in to again holds the other alone;
+  after Return on a quest, / and a word it lists the cell of that quest
+  that was told the word with that row under it, and no cell of another
+  quest that goes by it;
   after -, j, j and Return from what he said it lists what every cell says
-  of itself under each cell, and after / and a word the two cells that say
-  it with the line of each that does, which takes the portal asking the
-  node for every session's lines; and `:q` and Return put the finder away;
+  of itself, did, was told by him and murmured under each cell, and after /
+  and a word the two cells that say it, were told it or murmured it with the
+  rows of each that hold it, which takes the portal asking the node for
+  every session's lines and for what its cells murmured; after / and a word past where a row is
+  cut, Escape and j, the preview beside the list says that row whole; and
+  `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
@@ -125,6 +131,13 @@ SEEN = "ROOMS1 2026-12-08T09:00:00\nOLDONE 2026-12-08T09:00:00\n"
 QUESTS = "each quest with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
+# A word he said to one of that quest's two cells, which neither goes by and
+# a cell of another quest does; the row of what he said; and how the title
+# counts that cell and that row, of the quest's two cells and the eight
+# lines they say.
+LANE = "sandbox"
+LANED = "you said  Run it in the sandbox"
+OF_LANE = " 2 of 10"
 # What the list a level out says of its list of receptors once the choice
 # is on it, what the row of the stand-in node's receptor that fails ends in,
 # and what the portal's line says of that receptor at Return.
@@ -139,17 +152,31 @@ SPOKEN = "occupied"
 # What the list a level out says of its search across what every cell says
 # once the choice is on it; the row of the newest thing one of the stand-in
 # node's cells says it did; a word two of its cells say they
-# do now and no cell is named by; and the end of what one of them does, with
-# how the title counts those two cells and their two lines. Before the
-# word, a word of the fourth thing that cell did, which is older than the
-# latest it lists, and how the title counts the rows shown of those held.
-SEARCH = "what every cell says it landed"
+# do now and no cell is named by; the end of what one of them does; what he
+# said to the other and what that one murmured, which hold the word too;
+# and how the title counts those two cells and their four rows, with the
+# space before it since the count before the word ends as it does, and the
+# row of what a cell murmured last. Before the word, a word of the
+# fourth thing that cell did, which is older than the latest it lists, and
+# how the title counts the rows shown of those held.
+SEARCH = "what each cell says, asks, did, murmured"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
-LISTED = "32 of 33"
+LISTED = "37 of 39"
+# How the title counts the cell he said the long thing to and that row of
+# it, once its last word is typed; and a word of it past where the row is
+# cut, which only the row's preview has room for.
+PAIR = " 2 of 39"
+WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
-FOUR = "4 of 33"
+HEARD = "you said  Cut the keys again"
+SIX = " 6 of 39"
+MURMURED = "murmured  Cut again, and handed to the rooms"
+# The later of the two things the other cell murmured, and a word of the
+# earlier, which is no row until a word of it is typed.
+LATER = "murmured  The first pair is linked"
+EARLIER = "Linking waits"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -583,6 +610,13 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
         "Return on a quest hadn't gone in to the cells that work on it",
     )
     shot(pictures, "14-return")
+    press(f"/{LANE}")
+    held(
+        lambda: shows(LANED) and shows(OF_LANE),
+        "a word typed over a quest's cells hadn't found what one was told, under it alone",
+    )
+    shot(pictures, "14a-slash-a-word")
+    press("-k", "Escape")
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
@@ -626,20 +660,35 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
     press("-k", "Return")
     held(
-        lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY),
-        "Return hadn't gone in to what every cell says and did, under each cell",
+        lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY) and shows(HEARD),
+        "Return hadn't gone in to what every cell says, did and was told, under each cell",
+    )
+    held(lambda: shows(MURMURED), "what a cell murmured last wasn't a row under that cell")
+    held(
+        lambda: shows(LATER) and not shows(EARLIER),
+        "of the two things a cell murmured the later wasn't the one row, nothing typed",
     )
     held(
         lambda: shows(LISTED) and not shows(OLDER),
         "an older thing a cell did wasn't held back, and counted, until a word is typed",
     )
     shot(pictures, "17a-minus-j-j-return")
+    press(f"/{SPOKEN}")
+    held(
+        lambda: shows(PAIR) and not shows(WHOLE),
+        "a word past where a row is cut hadn't kept that row and its cell, the row still cut",
+    )
+    press("-k", "Escape")
+    press("j")
+    held(lambda: shows(WHOLE), "a row cut at the list's width wasn't said whole beside it")
+    shot(pictures, "17b-slash-escape-j")
     press(f"/{AGAIN}")
     held(
-        lambda: shows(SAYS_IT) and shows(FOUR),
-        "a word typed hadn't kept the two cells that say it, each with its line",
+        lambda: shows(SAYS_IT) and shows(HEARD) and shows(SIX) and not shows(LATELY),
+        "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
-    shot(pictures, "17b-slash-a-word")
+    held(lambda: shows(MURMURED), "a word a cell murmured hadn't kept that row under its cell")
+    shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
 
 

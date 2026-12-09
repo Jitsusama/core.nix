@@ -363,6 +363,21 @@ function asksJoel(presence, by) {
     return wants.kind !== SECRET_ASK;
 }
 
+// The one answer a look asking nothing back offers (the harness's look-want.ts SEEN).
+const SEEN = "seen";
+
+// Whether a want only shows Joel something: a look, which a session on a machine whose looks
+// no launcher reads raises as an approval so it reaches his at all (look-want.ts), offering
+// no choice but that it was seen and taking no words of his. It is a thing to read, which For
+// You lists among his looks (launcher/LookWants.js), so it marks no session as needing him
+// (WCJQSG's reading, 2026-12-08, of Joel's word that the top level is for what's important;
+// the agents daemon's joels.rs only_shows, its twin, says the rest).
+function onlyShows(wants) {
+    const choices = wants?.ask?.choices;
+    return wants?.kind === "approval" && Array.isArray(choices) && choices.length === 1
+        && choices[0]?.value === SEEN && wants.ask.allowOther !== true;
+}
+
 // Whether Joel can act on a session's want from here, as Sessions.qml's `running` and
 // `parked` list one, `answers` what the agents daemon serves of it: it runs on this machine;
 // it has a window or kitty here; its node gives words that join it in a window here, as a held

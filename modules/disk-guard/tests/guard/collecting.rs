@@ -1096,7 +1096,7 @@ fn a_nearly_full_store_is_listed_however_memory_stalls() {
 /// A pipe at `path` that nothing writes, which a script opens to write as
 /// well as read, so the open waits for no writer and a read with a timeout
 /// on it pauses for just that long: a pause by a builtin, with no fork.
-fn silent_pipe(path: &Path) {
+pub(crate) fn silent_pipe(path: &Path) {
     let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
     // SAFETY: a plain system call on a name the store owns.
     assert_eq!(

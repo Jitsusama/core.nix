@@ -176,13 +176,26 @@ fn answer(mut stream: UnixStream, stood: &Stood) {
                 let held = sessions(session);
                 let listed: Vec<Value> = held
                     .iter()
-                    .filter_map(|session| cut(session, asked["fields"].as_array()))
+                    .filter(|record| !murmur(record))
+                    .filter_map(|session| cut(session, "session", asked["fields"].as_array()))
                     .collect();
                 if held.iter().any(|session| session["unlisted"] == true) {
                     json!({ "id": id })
                 } else {
                     json!({"id": id, "records": listed})
                 }
+            }
+            // What the cells murmured is listed as its own kind: the
+            // records given whose keys say they are murmurs. A
+            // stand-in given none holds no such kind, as a node from
+            // before it doesn't, and says so below.
+            Some("list") if asked["kind"] == "murmur" && sessions(session).iter().any(murmur) => {
+                let held = sessions(session);
+                let murmurs = held.iter().filter(|record| murmur(record));
+                let listed: Vec<Value> = murmurs
+                    .filter_map(|record| cut(record, "murmur", asked["fields"].as_array()))
+                    .collect();
+                json!({"id": id, "records": listed})
             }
             _ => json!({"id": id, "error": "not here"}),
         };
@@ -211,16 +224,23 @@ fn answer(mut stream: UnixStream, stood: &Stood) {
     }
 }
 
-/// A session's record as a list gives it: with its key and kind
+/// Whether a record given to a stand-in is of something murmured,
+/// which its key says, and not a session.
+fn murmur(record: &Value) -> bool {
+    let key = record["key"].as_str();
+    key.is_some_and(|key| key.starts_with("murmur:"))
+}
+
+/// A record of `kind` as a list gives it: with its key and kind
 /// always, and of the rest only what the paths in `fields` name, each
 /// a path of keys joined by dots, or all of it where no fields are
 /// asked for (mycelium's PROTOCOL.md, The Daemon Interface). None for
 /// one that has no key.
-fn cut(session: &Value, fields: Option<&Vec<Value>>) -> Option<Value> {
-    let mut listed = json!({"key": session.get("key")?, "kind": "session"});
+fn cut(session: &Value, kind: &str, fields: Option<&Vec<Value>>) -> Option<Value> {
+    let mut listed = json!({"key": session.get("key")?, "kind": kind});
     let Some(fields) = fields else {
         let mut whole = session.clone();
-        whole["kind"] = json!("session");
+        whole["kind"] = json!(kind);
         return Some(whole);
     };
     for path in fields.iter().filter_map(Value::as_str) {

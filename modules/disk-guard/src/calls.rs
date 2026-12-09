@@ -397,6 +397,26 @@ mod tests {
     }
 
     #[test]
+    fn every_account_s_file_is_heard_and_not_the_first_alone() {
+        // A machine's guard looks in every account's runtime folder.
+        let now = SystemTime::now();
+        let runtimes = written("off\n", now, Duration::ZERO, false);
+        let folder = runtimes.path().join("1001");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("calls-heard"), "on\n").unwrap();
+        // One with no file, and one whose file says nothing, between.
+        fs::create_dir(runtimes.path().join("0")).unwrap();
+        fs::create_dir(runtimes.path().join("1000-x")).unwrap();
+        fs::write(runtimes.path().join("1000-x/calls-heard"), "maybe\n").unwrap();
+        let file = |account: &str| runtimes.path().join(account).join("calls-heard");
+        assert_eq!(
+            heard(runtimes.path(), now),
+            Heard(vec![(file("1000"), false), (file("1001"), true)]),
+            "two accounts' files weren't both heard, each as it says, in their order"
+        );
+    }
+
+    #[test]
     fn nothing_but_a_plain_file_says_anything() {
         let now = SystemTime::now();
         let runtimes = tempfile::tempdir().unwrap();

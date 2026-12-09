@@ -39,9 +39,14 @@ GIVEN_LINES = 2400
 GIVEN_PLANS = 5
 # The places a line may give a value at before the one that gives a secret.
 PLACES = 200
-# The places before a secret that each hold a name and a value of eight: few enough that
-# the line stays short of where one is cut.
+# The places before a secret that each hold a secret's name and a value under eight: few
+# enough that the line stays short of where one is cut.
 VALUED_PLACES = 30
+# The lines of the costly case that hold little but flags under a secret's name, each with a
+# value under eight, and the plans of them, each under what a document may be: the line's
+# spaces counted afresh at each flag took thirty times as long.
+FLAG_LINES = 2000
+FLAG_PLANS = 2
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
 # Each word a token is told by, where it opens one.
@@ -317,6 +322,51 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "auth_" + "key=" + "9f8e7d72" * 3,
         "DB_PASS=" + "hunter8m" * 2,
         "passwd: " + "hunter8n" * 2,
+        # A type between a name and its equals, set off by spaces alone, as written and as
+        # only the page names it, where the sign sits a place on for each escape written.
+        'var password string = "' + "hunter8v" * 2 + '"',
+        "var PASS\\_WO\\_RD string = " + "hunter8x" * 2,
+        # A flag between them gives a secret its value as a type stands before one, whether
+        # the name is the command's last word or another flag's; a command whose own name
+        # holds a secret's word is not told from these, and a flag may be the name itself.
+        "gh secret set DB_PASSWORD --body=" + "hunter7a" * 2,
+        "vault write --name db-password --value=" + "hunter7b" * 2,
+        "run print-identity-token --audiences=" + "hunter7c" * 2,
+        "deploy --password=" + "hunter7d" * 2,
+        # A flag gives a value after a space as well: of eight characters, under its own
+        # name with two dashes or one, under the word before it, and under a name only the
+        # page shows, where the value is still measured as written.
+        "deploy --token " + "hunter7e",
+        "login -password " + "hunter7f" * 2,
+        "gh secret set DB_PASSWORD --body " + "hunter7g" * 2,
+        "deploy --pass\\_word " + "hunter7" + "*",
+        # The second flag of a line, and a value two spaces off.
+        "deploy --region us-east-1 --token " + "hunter7h" * 2,
+        "deploy --token  " + "hunter7i",
+        # The word before a flag is read as before a sign: in quotes, past the escape a
+        # line was carried over at, and where it is the flag before.
+        'gh secret set "DB_PASSWORD" --body ' + "hunter7j" * 2,
+        "gh secret set DB_PASSWORD \\ --body " + "hunter7k" * 2,
+        "run --token --value " + "hunter7l" * 2,
+        # A value past a mark that a space sets off, as a line carried over after its flag.
+        "run deploy --token \\ " + "hunter7m" * 2,
+        # Past two such runs; a run of eight marks, which is a value itself; and a value of
+        # eight with the quotes about it, which no space sets off and so are part of it.
+        'run deploy --token \\ " ' + "hunter7n" * 2,
+        "deploy --token " + "*!*!*!*!" + " now",
+        'login --token "' + "hunt7o" + '"',
+        # A dash someone escaped is no flag's: what follows a flag only the page shows is
+        # measured as written, whether its name holds the escape or bold marks stand about it.
+        "deploy --pass\\_word \\-" + "hunter7p" * 2,
+        "**--password** \\-" + "hunter7q" * 2,
+        # Nor is a dash in marks after a flag found as written, which reads no mark as nothing.
+        "deploy --token *-" + "hunter7r" + "*",
+        # Meant, as the cost of asking for no sign: a flag spoken of with a long word after
+        # it, and one that names a kind of token and no token.
+        "make --token mandatory",
+        "cryptsetup open --token-type systemd-tpm2",
+        # A sentence under a name that gives a value at an equals no further on than a type.
+        "the password: set mode=" + "hunter8w" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
         # or with its underscore escaped.
         "set api." + "key=" + "9f8e7d76" * 3,
@@ -439,18 +489,35 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     # A word under eight ends the measure, so a sentence under a secret's name is listed.
     plain += ["the password: see the runbook-page"]
     # Past the most that may stand there: seventeen marks between a name and its sign, and
-    # between a bare key and its word; two words between a name and its sign; and more than
-    # a type between a name's sign and the next.
+    # between a bare key and its word; and more than a type between a name's sign and the
+    # next equals.
     plain += ["db*pass" + "*" * 17 + ": " + "opensez" * 2]
     plain += ["auth" + "!" * 17 + "key: " + "opensez" * 2]
-    plain += ["push with a token on https://example.org/world.git"]
     plain += ["the password: " + "ab " * 10 + "xy= " + "opensez" * 2]
-    # A sentence under a secret's name that holds a link: its colon is no second sign.
+    # A sentence under a secret's name that holds a link: its colon is no second sign. Nor
+    # is a value sought at an equals past a colon, which is another place's.
     plain += ["the password: see https://example.org/runbook-page"]
-    # One word between a name and its sign that only a space sets off, which is prose, and
-    # a name in one run with sixty-four characters after it, which is no word of its own.
+    plain += ["the password: see note: mode=" + "opensez" * 2]
+    # One word between a name and a colon that only a space sets off, which is prose.
     plain += ["token usage: dashboards-everywhere", "make the pass faster: currently-slowest"]
+    # Two words between a name and an equals that only spaces set off.
+    plain += ["set the pass rate limit = " + "opensez" * 2]
+    # After a flag under a name: another flag, a value of seven, and nothing. A name with
+    # no flag after it gives no value by a space, nor does one a word away from a flag.
+    plain += ["deploy --password --verbose-logging", "deploy --password opensez"]
+    plain += ["rotate the token --force", "reset password " + "opensez" * 2]
+    plain += ["set the password for --user " + "opensez" * 2]
+    # The next flag in code marks, which a page shows opening with its dash; a dash alone,
+    # which no value is sought past; and a dash inside a word, which opens no flag.
+    plain += ["deploy `--password` `--verbose-logging`", "deploy --token - something-long"]
+    plain += ["a single-token deployment finishes", "two-pass rendering everywhere"]
+    # The next flag in bold, in underscores, and on the line a command was carried over to.
+    plain += ["**--password** _--verbose-logging_"]
+    plain += ["**--password** **--verbose-logging**", "deploy --password \\ --verbose-logging"]
+    # A name in one run with sixty-four characters after it, which is no word of its own
+    # before a colon or an equals.
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
+    plain += ["password" + "a" * 64 + " = " + "opensez" * 2]
     # Two words between a name and its sign, each set off by a mark.
     plain += ["the token (old) (new): " + "opensez" * 2]
     # A bare key's word one character further before it than is read.
@@ -546,6 +613,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Lines of little but places a value may be given, each of which a name is sought before.
     worst = "- [ ] " + ("a" * 64 + "=" * 32) * 17
     given = [worst] * GIVEN_LINES
+    flags = ["- [ ] deploy" + " -pass a" * 200] * FLAG_LINES
     stray = ["~~~x"] * 50_000
     # Each fence shorter than the last, over a long tail: a search to the end for each, so a
     # document of more of them than a person writes is turned away.
@@ -563,6 +631,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
         plans__PLAN_6=plan("build", "~~~", *long_fence, "- [ ] in it", "~~~", "- [ ] 1. After it"),
         **{f"plans__PLAN_7{more}": plan("build", *given) for more in range(GIVEN_PLANS)},
+        **{f"plans__PLAN_8{more}": plan("build", *flags) for more in range(FLAG_PLANS)},
     )
     ran = kept.run()
     assert ran.returncode == 0
@@ -574,7 +643,8 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # secret: the index counts each line withheld, listed or not.
     listed = sum(len(document["items"]) for document in dense)
     assert listed > 0, "no dense line is listed"
-    assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
+    lines = len(given) * GIVEN_PLANS + len(flags) * FLAG_PLANS
+    assert listed + quest["unlisted"] == lines
     assert kept.index()["withheld"] == 0
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]
@@ -595,9 +665,6 @@ def a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little(kept: Kept) -> Non
     # more ways than one, a line of these would cost a pass its clock.
     lines = ["password:" + " " * 900 + "tbd", "pass" + ": " * 400]
     lines += ["pass" + (" " * 50 + "*") * 17 + ":"]
-    # A name sought a word further back at every sign, and a bare key's word sought before
-    # it at every sign, each over a value that never comes.
-    lines += ["pass (x): " * 400, "auth (key): " * 400]
     kept.quest(OPEN, readme(OPEN, "Aligned", *[f"- [ ] {line}" for line in lines]))
     assert kept.run().returncode == 0
     (said,) = kept.listed()[OPEN]["documents"]

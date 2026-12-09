@@ -6,15 +6,17 @@
 //! the rest, and whose it is.
 
 use crate::activity::Use;
-use crate::anchor::Dir;
+use crate::anchor::{Counted, Dir};
 use crate::config::{Config, Source};
 use crate::keeps::{Keep, Keeps, covering};
 use crate::ledger::{Grown, Growth};
+use crate::subvolume::Stamp;
 use crate::units::shown;
 use crate::words::{span, tilde};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// How many holders a status file lists, biggest first.
@@ -223,18 +225,101 @@ fn resolved(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_owned())
 }
 
+/// Where in a guard's state the sizes a measure kept are, across restarts.
+pub const SIZED: &str = "sized.json";
+
+/// What each place that lies in a subvolume took when it was last sized,
+/// by its path, with the stamp its subvolume had just before, and the
+/// boot the stamps were read in, or none before any were.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Sized {
+    pub boot: Option<String>,
+    #[serde(with = "crate::state::paths::keys")]
+    pub places: BTreeMap<PathBuf, (Stamp, u64)>,
+}
+
 /// Each place's size, as it takes the disk: its blocks, with hard links
-/// counted once, read beneath it and never through a link.
-pub fn measure(places: Vec<Place>) -> Vec<(Place, u64)> {
-    places
-        .into_iter()
-        .map(|place| {
-            let bytes = Dir::open(&place.path)
-                .and_then(|dir| dir.size())
-                .unwrap_or(0);
-            (place, bytes)
-        })
-        .collect()
+/// counted once, read beneath it and never through a link, and how many
+/// were spared the walk. A place whose subvolume `stamp` says is as it
+/// was when `kept` sized it takes that size again, nothing beneath it
+/// read; any other is walked, and kept by the stamp read before its walk,
+/// so a change during the walk moves the stamp past the one kept. A place
+/// no stamp is told for, or whose walk failed, is kept no longer, and
+/// neither is one no longer named.
+///
+/// None once `stop` says yes at a folder on the way, as a writers' hold
+/// beginning has it say: the walk ends there, `kept` taking what was
+/// sized before it and keeping what it held of every place not reached,
+/// so the measure that begins again walks only those.
+pub fn measure(
+    places: Vec<Place>,
+    kept: &mut Sized,
+    stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
+    stop: &dyn Fn() -> bool,
+) -> Option<(Vec<(Place, u64)>, usize)> {
+    let mut sized = BTreeMap::new();
+    let mut spared = 0;
+    let mut measured = Vec::with_capacity(places.len());
+    for place in places {
+        let Ok(dir) = Dir::open(&place.path) else {
+            measured.push((place, 0));
+            continue;
+        };
+        let stamped = stamp(&place.path, &dir);
+        let known = kept.places.get(&place.path);
+        let bytes = match stamped.zip(known) {
+            Some((now, &(then, bytes))) if now == then => {
+                spared += 1;
+                Ok(bytes)
+            }
+            _ => dir.size_until(&mut Counted::default(), stop),
+        };
+        if matches!(&bytes, Err(error) if error.kind() == io::ErrorKind::Interrupted) {
+            kept.places.extend(sized);
+            return None;
+        }
+        if let (Some(stamped), Ok(bytes)) = (stamped, &bytes) {
+            sized.insert(place.path.clone(), (stamped, *bytes));
+        }
+        measured.push((place, bytes.unwrap_or(0)));
+    }
+    kept.places = sized;
+    Some((measured, spared))
+}
+
+/// Each place's size and how many were spared the walk, or none once
+/// `stop` cut it short, as `measure` says, by the sizes kept in the state
+/// folder `state`, keeping what this measure sized there. Sizes kept in a
+/// boot other than `boot`, or when the boot can't be told, are let go,
+/// since a machine that went down hard comes back with what was synced
+/// and the stamps of before it.
+pub fn measure_kept(
+    state: &Path,
+    places: Vec<Place>,
+    boot: Option<String>,
+    stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
+    stop: &dyn Fn() -> bool,
+) -> Option<(Vec<(Place, u64)>, usize)> {
+    let file = state.join(SIZED);
+    // Sizes that won't read are sized again, as a guard's first are.
+    let mut kept = crate::state::load::<Sized>(&file)
+        .ok()
+        .flatten()
+        .filter(|kept| boot.is_some() && kept.boot == boot)
+        .unwrap_or_default();
+    kept.boot = boot;
+    let measured = measure(places, &mut kept, stamp, stop);
+    // Sizes that won't save cost the next measure its spares, no more.
+    if let Err(error) = crate::state::save(&file, &kept) {
+        say!("disk-guard: keeping what each holder took: {error}");
+    }
+    measured
+}
+
+/// The stamp of the subvolume the open place `dir` lies in, as Btrfs
+/// tells it, for `measure`.
+pub fn stamped(_place: &Path, dir: &Dir) -> Option<Stamp> {
+    crate::subvolume::stamp(dir.fd())
 }
 
 /// One thing the last survey offered: where, how big, and whether a clear
@@ -261,9 +346,18 @@ pub const MEASURED_AT_LEAST: f64 = 6.0 * 3600.0;
 pub const MOVED: u64 = 1 << 30;
 
 /// How many times its own length a measure waits before the next, so
-/// sizing what holds the disks takes at most a twentieth of one core
-/// however much there is to read.
-pub const SPARED: f64 = 20.0;
+/// sizing what holds the disks takes at most a hundredth of the day
+/// however much there is to read, a quarter of an hour. At a twentieth a
+/// laptop's guard read 98 GB for it in 19.5 hours on 8 December, a third
+/// of all it read, and a measure made cheaper only came round sooner.
+/// What a clear someone asked for left is measured at once whatever
+/// this says.
+pub const SPARED: f64 = 100.0;
+
+/// The longest a measure waits for its own length, in seconds, so the
+/// ledger, which reads a day's growth from a measure within the day, has
+/// one however long a walk of everything takes: the first after a boot.
+pub const MEASURED_AT_MOST: f64 = 12.0 * 3600.0;
 
 /// When what holds the disks was last measured, the bytes used on each
 /// disk then, by device, and how long that measure took, in seconds, or
@@ -294,7 +388,7 @@ pub fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>) -> b
     if since < 0.0 {
         return true;
     }
-    let wait = MEASURED_EVERY.max(last.took * SPARED);
+    let wait = MEASURED_EVERY.max((last.took * SPARED).min(MEASURED_AT_MOST));
     if since < wait {
         return false;
     }

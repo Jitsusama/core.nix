@@ -109,7 +109,12 @@
 # read put back at its end, and one laid on the agents through the call
 # read left there. That day a call's end wrote such a quota to none,
 # and only a VM's systemd, PipeWire and cgroups show a call braking and
-# letting go.
+# letting go, then by 58 that day for the disk guard sizing a holder
+# again only once its Btrfs subvolume changed: that a write stamps its
+# subvolume at once, unsynced, and never the one it is nested in, which
+# only a booted kernel's own Btrfs shows. Its first run failed on what
+# that kernel answers the asking with, 1 where its source reads 0, which
+# would have kept every nested subvolume unstamped on a workstation.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -126,7 +131,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46525;
+    vm-test-lines = 46583;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

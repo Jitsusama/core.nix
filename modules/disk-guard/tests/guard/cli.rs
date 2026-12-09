@@ -1025,8 +1025,28 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
         row.is_some_and(|row| row.contains("holders")
             && row.contains("9.0 GiB")
             && row.contains(&format!("in {}", disk_guard::words::span(95.0)))
+            && !row.contains("spared")
             && !row.contains('?')),
         "a walk should say which, what it read, for how long and no band: {out}"
+    );
+    let sparing = walk.replace(r#""read""#, r#""spared":1183,"read""#);
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        format!("{sparing}\n"),
+    )
+    .unwrap();
+    let (_, out, _) = machine.run("journal");
+    let span = disk_guard::words::span(95.0);
+    assert!(
+        out.contains(&format!("in {span}, 1183 spared")),
+        "a walk that spared any should say how many: {out}"
+    );
+    let cut = walk.replace(r#""read""#, r#""cut_short":true,"read""#);
+    fs::write(machine.env.state.join("journal.jsonl"), format!("{cut}\n")).unwrap();
+    let (_, out, _) = machine.run("journal");
+    assert!(
+        out.contains(&format!("in {span}, cut short by a hold")),
+        "a walk a hold cut short should say so: {out}"
     );
 }
 
@@ -1035,6 +1055,7 @@ fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
     let machine = Machine::new();
     let survey = serde_json::json!({
         "event": "survey", "at": wall() - 60.0, "walked": 3, "spared": 290,
+        "unread": 2, "unread_first": ["/home/me/src/app/closed"],
         "walk_read": 1_073_741_824_u64,
         "reads": { "quests": 6_442_450_944_u64, "cargo": 2_147_483_648_u64 }
     });
@@ -1049,10 +1070,10 @@ fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
     assert!(
         row.is_some_and(|row| row.contains("quests")
             && row.contains("9.0 GiB")
-            && row.contains("3 roots, 290 folders spared")
+            && row.contains("3 roots, 290 folders spared, 2 unread")
             && !row.contains('?')),
-        "a survey should say which source read most, all it read, what it walked and \
-         spared and no band: {out}"
+        "a survey should say which source read most, all it read, what it walked, \
+         spared and couldn't read, and no band: {out}"
     );
 }
 

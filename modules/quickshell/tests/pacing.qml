@@ -564,6 +564,43 @@ QtObject {
                 tail: "; its thread ran 12 ms of the stall" }),
             "opening usable 120 ms from the chord, its longest stall 64 ms, 56 ms in: "
                 + "filling 9, 7 unnamed; its thread ran 12 ms of the stall");
+        // The stall an opening was usable only after is its last late
+        // tick, which the head names only where it's the longest of the
+        // whole watch: his chord openings of 8 Dec 2026 were usable 77 to
+        // 144 ms in, each line naming a drawer's stall 327 to 679 ms in.
+        check(failures, "the stall it was usable only after is said once where the head names it",
+            [JSON.stringify(usable.held), said(usable, { ranInto: "filling 9",
+                heldBy: "filling 9" })].join(" "),
+            `${JSON.stringify({ stall: 64, stallAt: 116 })} opening usable 120 ms from the ask,`
+                + " its longest stall 64 ms, 56 ms in: filling 9");
+        const calmAll = tick(Felt.begun(100), [116, 132, 148, 164, 180, 196, 212]);
+        check(failures, "one no tick of which came late was usable after no stall",
+            [JSON.stringify(calmAll.held), said(calmAll, { heldBy: "filling 9" })].join(" "),
+            "null opening usable 40 ms from the ask, its longest stall 16 ms, 40 ms in: ");
+        check(failures, "a tick on time holds nothing, and one a millisecond later does",
+            [33, 34].map(gap => JSON.stringify(tick(Felt.begun(100), [116, 116 + gap]).held))
+                .join(" "), `null ${JSON.stringify({ stall: 34, stallAt: 116 })}`);
+        // A fill holds the thread from 116 to 216, then a source's waking
+        // from 232 to 272: the longest is the fill, the last the waking.
+        const heldLast = tick(Felt.begun(100),
+            [116, 216, 232, 272, 288, 304, 320, 336, 352, 368, 384]);
+        check(failures, "of two stalls before it's usable, the last is the one it waited out",
+            said(heldLast, { ranInto: "filling 90", heldBy: "on waking 20, 12 unnamed",
+                tail: "; its thread ran 80 ms of the stall" }),
+            "opening usable 212 ms from the ask, its longest stall 100 ms, 56 ms in: "
+                + "filling 90; its thread ran 80 ms of the stall; usable only after a stall"
+                + " of 40 ms begun 172 ms in: on waking 20, 12 unnamed");
+        // Usable at 180, then a drawer holds the thread from 324 to 500:
+        // the head names the drawer's, and the line's end what held it.
+        const stalledLater = tick(usable, [308, 324, 500, 516]);
+        check(failures, "a longer stall once it's usable leaves the one it waited out said",
+            [said(stalledLater, { ranInto: "the drawer 160", heldBy: "filling 9, 7 unnamed" }),
+                said(stalledLater, { ranInto: "the drawer 160" })].join(" | "),
+            "opening usable 120 ms from the ask, its longest stall 176 ms, 264 ms in: "
+                + "the drawer 160; usable only after a stall of 64 ms begun 56 ms in: "
+                + "filling 9, 7 unnamed | opening usable 120 ms from the ask, its longest"
+                + " stall 176 ms, 264 ms in: the drawer 160; usable only after a stall of 64"
+                + " ms begun 56 ms in");
         check(failures, "one shut first says what was its own and when he picked",
             said(his(picked, 300), { now: 300, up: false, ranInto: "the drawer 160",
                 tail: "; its thread ran 150 ms of the stall" }),
@@ -706,9 +743,11 @@ QtObject {
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
                 + " feltWatch = Felt.begun(KeyTimes.now(),",
             "function feltSaid(again, now) { feltTicking.stop();",
+            "const held = feltWatch.held; const heldBy = held === null ? \"\""
+                + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
-                + " again: again === true, ranInto, tail })); }"];
+                + " again: again === true, ranInto, heldBy, tail })); }"];
         check(failures, "the launcher's source hands the watch his pick, the closing and"
             + " each input as it's heard, says an opening asked again, and writes the line"
             + " as these read", wired.filter(line => !view.includes(line)).join(" | "), "");

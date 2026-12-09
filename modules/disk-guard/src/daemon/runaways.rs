@@ -1,14 +1,13 @@
-//! Writers that run away with a disk: measuring who holds it, freezing
-//! a runaway and thawing it once there is room.
+//! Writers that run away with a disk: freezing a runaway and thawing it
+//! once there is room.
 
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::steps::save_memory;
 use super::surveying::{pinned_trees, spent_trees};
-use super::{Guard, WRITING_WINDOW, Watched, held_off};
+use super::{Guard, WRITING_WINDOW, Watched};
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
-use crate::disk_reads::Walk;
 use crate::journal::{Journal, Line};
 use crate::pass::Outcome;
 use crate::pool::pool;
@@ -19,7 +18,6 @@ use crate::writers::{Frozen, Writers};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use std::sync::{Arc, PoisonError};
 
 /// The least a writer must write, in bytes a second, to be what fills a
 /// disk once critically full: anything slower isn't worth stopping.
@@ -383,113 +381,6 @@ fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> O
 pub(super) const OWNERS_EVERY: f64 = 60.0;
 
 impl Guard {
-    /// Starts measuring what holds the disks, when one is below healthy or
-    /// holds more than its budget, and a measure is due, the disks having
-    /// moved since the last or it being hours old, unless one still runs.
-    pub(super) fn measure_holders(&mut self, now: f64) {
-        if self
-            .measuring
-            .as_ref()
-            .is_some_and(|thread| !thread.is_finished())
-        {
-            return;
-        }
-        if let Some(thread) = self.measuring.take()
-            && let Ok(walked) = thread.join()
-        {
-            // Stamped when it began, as every other walk is, so it sorts
-            // beside the pass it ran with rather than at this later step.
-            let at = self.memory.holders_measured.as_mut().map_or(now, |began| {
-                began.took = walked.seconds;
-                began.at
-            });
-            // Saved at this step, since how long it took spaces the next.
-            self.saved_at = None;
-            self.journal_walk(at, "holders", walked, None);
-        }
-        let budget = self.config.budget;
-        let pressed = self.watched.values().any(|watched| {
-            watched.band != Band::Healthy
-                || budget
-                    .zip(watched.space.as_ref())
-                    .is_some_and(|(budget, space)| {
-                        space.total.saturating_sub(space.free) > budget.of(space.total)
-                    })
-        });
-        let used = self
-            .watched
-            .iter()
-            .filter_map(|(disk, watched)| {
-                let space = watched.space.as_ref()?;
-                Some((*disk, space.total.saturating_sub(space.free)))
-            })
-            .collect();
-        let sources: std::collections::BTreeSet<String> =
-            self.config.sources.keys().cloned().collect();
-        let last = self.memory.holders_measured.as_ref();
-        // A source the last measure didn't size shows unsized until one
-        // does. One gone leaves nothing unsized, so it waits; one renamed
-        // is new by its name, which its holders are owned by, so it is sized.
-        let unmeasured = last.is_some_and(|last| {
-            last.sources
-                .as_ref()
-                .is_none_or(|sized| !sources.is_subset(sized))
-        });
-        if !pressed || !(self.remeasure || unmeasured || crate::holders::due(last, now, &used)) {
-            return;
-        }
-        // Asked for or due, it keeps for the hold's end: it sizes every
-        // holder whole, 23 GB read in seventeen minutes on 8 December,
-        // begun three minutes into a call.
-        if held_off(self.writers_held, self.worst_band()) {
-            return;
-        }
-        self.remeasure = false;
-        // Said, since restarts closer together than a measure lasts each
-        // throw one away.
-        if let Some(began) = self.unfinished.take() {
-            say!(
-                "disk-guard: the measure of what holds the disks begun at {began:.0} didn't \
-                 finish, so it begins again"
-            );
-        }
-        self.memory.holders_measured = Some(crate::holders::LastMeasure {
-            at: now,
-            used,
-            took: 0.0,
-            sources: Some(sources),
-        });
-        // Saved at this step, so a guard restarted while it measures finds
-        // it unfinished and says so as it measures again.
-        self.saved_at = None;
-        let places = crate::holders::places(&self.config);
-        let measured = Arc::clone(&self.measured);
-        let state = self.state().to_owned();
-        let started = std::thread::Builder::new()
-            .name("holders".to_owned())
-            .spawn(move || {
-                // At idle priority, so sizing never slows what the person
-                // or a build does. A Mac's only way lowers the whole
-                // process, passes too, so there it runs as it is.
-                #[cfg(target_os = "linux")]
-                crate::commands::idle();
-                let walk = Walk::start();
-                let sized = crate::holders::measure(places);
-                // A ledger that won't write leaves the holders unsaid only
-                // in how much they grew.
-                let grew = crate::ledger::record(&state, now, &sized).unwrap_or_else(|error| {
-                    say!("disk-guard: keeping the ledger: {error}");
-                    crate::ledger::Grown::new()
-                });
-                *measured.lock().unwrap_or_else(PoisonError::into_inner) = Some((now, sized, grew));
-                walk.end()
-            });
-        match started {
-            Ok(thread) => self.measuring = Some(thread),
-            Err(error) => say!("disk-guard: measuring what holds the disks: {error}"),
-        }
-    }
-
     /// Looks at the guard's own scopes for one frozen that nothing
     /// remembers, once a guard is first able to freeze, and again after a
     /// look that failed, telling of a failure once until its reason

@@ -153,20 +153,25 @@ impl Lists {
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
-            Self::Search => "what every cell says it landed, does, waits on, asks and did",
+            Self::Search => "what each cell says, asks, did, murmured and was told",
         }
     }
 
     /// What the float says where nothing is listed: that nothing
     /// answers what's typed, or that the list is empty with nothing
     /// typed, where an empty list says something of itself. The
-    /// search across what the cells say holds `holds` rows in all.
-    fn none(self, typed: &str, holds: usize) -> &'static str {
+    /// search across what the cells say holds `holds` rows in all,
+    /// and `unread` is whether the node has yet to list what they say.
+    fn none(self, typed: &str, holds: usize, unread: bool) -> &'static str {
         match self {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
             Self::Quests if typed.trim().is_empty() => "no cell says its quest",
             Self::Quest if typed.trim().is_empty() => "no cell works on it now",
             Self::Changed if typed.trim().is_empty() => "no cell you were in took a turn since",
+            // A word over a quest's cells is looked for in what they
+            // say too, which isn't known until the node lists it:
+            // that none answers would say it had been read.
+            Self::Quest if unread => "no cell goes by that; no lines have come",
             Self::Cells | Self::Needing | Self::Changed | Self::Quest => "no cell answers that",
             Self::Quests => "no quest answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
@@ -630,6 +635,9 @@ pub struct Shows<'a> {
     /// What each cell that needs him asks, by the cell's address,
     /// where the rows say it: in the list of those that do.
     pub asks: &'a [(String, String)],
+    /// Whether the node has yet to list what the cells say, which a
+    /// word typed over a quest's cells is looked for in.
+    pub unread: bool,
     /// Whether the keys move the choice rather than type: the caret is
     /// then a block at the chosen row, as his editor's is on a line.
     pub moving: bool,
@@ -948,7 +956,7 @@ fn list(
     inks: &Inks,
 ) {
     if shows.found.is_empty() {
-        let none = shows.lists.none(shows.typed, shows.all);
+        let none = shows.lists.none(shows.typed, shows.all, shows.unread);
         frame.write(first, top, none, inks.muted, across);
         return;
     }
@@ -1036,8 +1044,9 @@ fn list(
 /// Draws the chosen cell beside the list or under it: its name, how it
 /// stands and its address, then the three lines it keeps above its
 /// prompt, each where its session says one, or that they aren't read
-/// where the node hasn't said its session. A list a level in is said
-/// by its title and what it holds.
+/// where the node hasn't said its session. A line of a cell's is said
+/// under that cell's name and standing, whole. A list a level in is
+/// said by its title and what it holds.
 fn preview(
     frame: &mut Frame,
     (first, top): (u16, u16),
@@ -1049,7 +1058,7 @@ fn preview(
     let room = usize::from(across);
     let cell = match shows.found.get(shows.chosen) {
         Some(Found::Cell(cell)) => cell,
-        // A line is said by its cell, as the cell's own row is.
+        // A line is said under its cell, as the cell's own row is.
         Some(Found::Line(line)) => &line.cell,
         Some(Found::List(lists, _)) => {
             frame.write(first, top, lists.title(), inks.strong, across);
@@ -1100,6 +1109,18 @@ fn preview(
     let stood = (cell.standing, cell.standing.word(), cell.address.as_str());
     stands(frame, (first, top + 1), across, stood, theme, inks);
     let mut row = top + 3;
+    // A line is said whole, where its row had room for its start
+    // alone: its cell's other lines are the rows beside it.
+    if let Some(Found::Line(line)) = shows.found.get(shows.chosen) {
+        let (called, words) = line.parts();
+        // A name the node gave may be any length: it keeps to half
+        // the preview, so its words have the rest.
+        let called = cut(called, usize::from(across / 2));
+        let at = first + frame.write(first, row, &called, inks.muted, across) + 2;
+        let room = (first + across).saturating_sub(at);
+        whole(frame, (at, row, top + PREVIEW), room, words, inks);
+        return;
+    }
     let Some(said) = shows.seen.map(|seen| &seen["presence"]["strip"]) else {
         frame.write(first, row, &cut(UNSEEN, room), inks.muted, across);
         return;
@@ -1197,13 +1218,36 @@ fn spoken(
         frame.write(first, row, &cut(&talk.why, room), inks.muted, across);
         row += 1;
     }
-    let lines = wrapped(&talk.words, room.max(1));
-    for (row, (nth, line)) in (row..top + PREVIEW).zip(lines.iter().enumerate()) {
+    whole(
+        frame,
+        (first, row, top + PREVIEW),
+        across,
+        &talk.words,
+        inks,
+    );
+}
+
+/// Writes words whole from the square `at` of `row`, on that row and
+/// those under it as far as the one before `end`, each `across`
+/// squares: words longer than those rows are cut at the last's end.
+fn whole(
+    frame: &mut Frame,
+    (at, row, end): (u16, u16, u16),
+    across: u16,
+    words: &str,
+    inks: &Inks,
+) {
+    let room = usize::from(across);
+    let lines = wrapped(words, room.max(1));
+    for (row, (nth, line)) in (row..end).zip(lines.iter().enumerate()) {
         // The last row holds as much of what's left as fits it.
         let rest = lines[nth..].join(" ");
-        let last = row + 1 == top + PREVIEW;
-        let said = if last { cut(&rest, room) } else { line.clone() };
-        frame.write(first, row, &said, inks.text, across);
+        let said = if row + 1 == end {
+            cut(&rest, room)
+        } else {
+            line.clone()
+        };
+        frame.write(at, row, &said, inks.text, across);
     }
 }
 
@@ -1529,6 +1573,7 @@ mod tests {
             chosen: 1,
             seen,
             waited: &[],
+            unread: false,
             moving: false,
         }
     }
@@ -1870,6 +1915,7 @@ mod tests {
             chosen: 0,
             seen: Some(&seen),
             waited: &[],
+            unread: false,
             moving: false,
         };
         let (rows, caret) = drawn(140, 30, &shows);
@@ -2004,6 +2050,7 @@ mod tests {
             chosen: 0,
             seen: None,
             waited: &[],
+            unread: false,
             moving: false,
         };
         let (rows, caret) = drawn(33, 8, &shows);
@@ -2031,6 +2078,7 @@ mod tests {
             chosen: 17,
             seen: None,
             waited: &[],
+            unread: false,
             moving: false,
         };
         // Thirty-four columns by eleven rows of cell hold three of list.
@@ -2066,6 +2114,7 @@ mod tests {
             chosen: 0,
             seen: None,
             waited: &[],
+            unread: false,
             moving: false,
         };
         let (rows, caret) = drawn(34, 9, &shows);
@@ -2080,6 +2129,7 @@ mod tests {
             key: format!("{} {field}", cell.address),
             cell: cell.clone(),
             says: says.to_owned(),
+            start: 12,
             older: false,
         })
     }
@@ -2158,7 +2208,7 @@ mod tests {
     }
 
     #[test]
-    fn what_the_cells_say_is_listed_under_each_cell_and_a_line_previews_its_cell() {
+    fn what_the_cells_say_is_listed_under_each_cell_and_a_line_is_previewed_whole_under_it() {
         let cells = some();
         let found = [
             Found::Cell(cells[0].clone()),
@@ -2190,12 +2240,61 @@ mod tests {
         assert_eq!(row(2), "  now       Nothing: it waits");
         assert_eq!(row(3), across("W The Mirror Builds", "MIRROR"));
         assert_eq!(row(4), "  asks      Which rooms first?");
-        // A line is previewed as the cell that says it.
+        // A line is previewed under the cell that says it, whole.
         let beside: Vec<&str> = rows[14..18].iter().map(|row| row.trim()).collect();
-        let landed = "landed    The hourly build is green";
+        let now = "now  Nothing: it waits";
         assert_eq!(
             beside,
-            ["Gate on a Room", "~ moving \u{b7} GATE01", "", landed]
+            ["Gate on a Room", "~ moving \u{b7} GATE01", "", now]
+        );
+        let said = "  you said  Link the rooms two at a time, and say which pair you start \
+            with before you cut anything, since one of them may still be occupied, and \
+            then tell me which you kept and which you let go of, one line for each";
+        let long = [line(&cells[0], "said t1", said)];
+        // It needs no word of the cell's session: the line is the word.
+        let told = Shows {
+            lists: Lists::Search,
+            all: 1,
+            chosen: 0,
+            ..resting(&long, None)
+        };
+        let (rows, _) = drawn(80, 24, &told);
+        // Its words run on under their own start, past what it's
+        // called, and the last row is cut where three don't hold them.
+        let inset = rows[14].len() - rows[14].trim_start().len();
+        let beside: Vec<&str> = rows[17..20]
+            .iter()
+            .map(|row| &row.trim_end()[inset..])
+            .collect();
+        assert_eq!(
+            beside,
+            [
+                "you said  Link the rooms two at a time, and say which pair",
+                "          you start with before you cut anything, since one",
+                "          of them may still be occupied, and then tell me\u{2026}",
+            ],
+            "a long line whole, set in past its name"
+        );
+        // A name longer than half the preview is cut there, and its
+        // words keep the rest.
+        let says = "  did weighing in the long way round and back again  The gate's hinges";
+        let named = [Found::Line(Line {
+            key: "GATE01 did 1".to_owned(),
+            cell: cells[0].clone(),
+            says: says.to_owned(),
+            start: says.find("The").unwrap_or(0),
+            older: false,
+        })];
+        let told = Shows {
+            found: &named,
+            ..told
+        };
+        let (rows, _) = drawn(80, 24, &told);
+        let cut = "did weighing in the long way\u{2026}  The gate's hinges";
+        assert_eq!(
+            rows[17].trim(),
+            cut,
+            "a long name keeps to half the preview"
         );
         let none = Shows {
             found: &[],
@@ -2361,6 +2460,22 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &none);
         assert_eq!(rows[6].trim(), "no cell works on it now");
+        // A word looked for before the node lists what the cells say
+        // was looked for in what they go by alone, and is said so.
+        let unread = Shows {
+            typed: "log",
+            unread: true,
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &unread);
+        let said = "no cell goes by that; no lines have come";
+        assert_eq!(rows[6].trim(), said, "a word before the lines came");
+        let read = Shows {
+            unread: false,
+            ..unread
+        };
+        let (rows, _) = drawn(80, 24, &read);
+        assert_eq!(rows[6].trim(), "no cell answers that", "the lines read");
         let none = Shows {
             lists: Lists::Quests,
             ..none

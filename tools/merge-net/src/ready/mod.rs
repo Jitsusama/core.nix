@@ -29,7 +29,7 @@ pub mod handed;
 pub mod merged;
 pub mod overlap;
 pub mod own;
-mod partial;
+pub mod partial;
 pub mod passes;
 pub mod stale;
 pub mod stands;
@@ -247,6 +247,34 @@ pub fn gone_in(repo: &Path, base: &str, head: &str) -> Result<Vec<String>, Strin
         .filter_map(|line| line.split('\t').nth(1))
         .map(str::to_owned)
         .collect())
+}
+
+/// What `file` holds at `rev` in the repo at `repo`: nothing where
+/// the commit has no such path, and git's reason where it has one git
+/// couldn't show. Until 8 December both read as an empty file, so a
+/// file whose object a clone lacked named no path the other side took
+/// away, and a pass that move had left stale stood.
+pub fn text_at(repo: &Path, rev: &str, file: &str) -> Result<String, String> {
+    let named = format!("{rev}:{file}");
+    let shown = crate::git_at(repo, &["show", &named]);
+    if shown.is_ok() {
+        return shown;
+    }
+    // The commit's folders are asked for the path by its very name,
+    // which reads no file: where git lists them and names none such,
+    // the commit has none. A folder git can't read on the way is no
+    // path the commit lacks, and nor is a commit git doesn't know.
+    let listed = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(["--literal-pathspecs", "ls-tree", "--full-tree", "-z"])
+        .args(["--end-of-options", rev, "--", file])
+        .output()
+        .map_err(|error| format!("running git: {error}"))?;
+    if listed.status.success() && listed.stdout.is_empty() {
+        return Ok(String::new());
+    }
+    shown
 }
 
 /// One side of a rebase: the files it changed, the paths it renamed or

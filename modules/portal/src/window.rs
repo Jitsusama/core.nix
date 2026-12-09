@@ -2300,6 +2300,128 @@ mod tests {
     }
 
     #[test]
+    fn a_word_typed_over_a_quest_s_cells_is_searched_across_what_they_say() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Each cell works on a quest of its own.
+        let alone = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": cell});
+        node_says(&mut opened, &[alone("GATE01"), alone("MIRROR")]);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        opened.type_in("gat");
+        opened.gathers();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.gathers(), 1, "going in to a quest's cells");
+        // Until the node has listed what the cells say, a word finds
+        // a cell by what it goes by alone, as before.
+        opened.type_in("gate");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "by its name: {titled}");
+        for _ in "gate".chars() {
+            opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "nothing typed: {titled}");
+        // Letters the gate says and doesn't go by keep that line
+        // under it, and the mirror, which says them too, is another
+        // quest's.
+        opened.type_in("ing");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  2 of 3"), "its cell and line: {titled}");
+        let rows = opened.rows();
+        let other = rows[..29].iter().any(|row| row.contains("Mirroring"));
+        assert!(!other, "another quest's cell is searched: {rows:#?}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Reading the room's log");
+        // Return on the line goes to the cell that says it, which is
+        // the one shown: the finder is put away over it.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(4));
+        let asked = opened.asked();
+        let last = asked.last().map(String::as_str);
+        assert_eq!(
+            last,
+            Some("look away"),
+            "Return on a line of the cell shown"
+        );
+        assert!(!opened.window.floats(), "the finder wasn't put away");
+    }
+
+    #[test]
+    fn a_cell_s_name_over_its_quest_unfolds_nothing_and_lines_not_come_are_said_so() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Both cells work on one quest, called what its worst cell is.
+        let works = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": "QEST-ROOMS"});
+        node_says(&mut opened, &[works("GATE01"), works("MIRROR")]);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        opened.gathers();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.gathers(), 1, "going in to a quest's cells");
+        let wipes = |opened: &mut Opened, typed: &str| {
+            for _ in typed.chars() {
+                opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+            }
+        };
+        // A word no cell goes by, looked for before the node lists
+        // what they say, isn't said to be said by none; nor after a
+        // gather that failed.
+        opened.type_in("log");
+        let unread = |opened: &Opened| {
+            let rows = opened.rows();
+            rows.iter().any(|row| row.contains("no lines have come"))
+        };
+        assert!(unread(&opened), "lines not come: {:#?}", opened.rows());
+        let silent = Told::Reach(Answered::Lines(None));
+        opened.window.hear(silent).expect("it hears");
+        assert!(unread(&opened), "a gather failed: {:#?}", opened.rows());
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  2 of 5"), "the gate's line: {titled}");
+        wipes(&mut opened, "log");
+        // A space is nothing typed: the cells alone are counted.
+        opened.type_in(" ");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  2 of 2"), "a space typed: {titled}");
+        wipes(&mut opened, " ");
+        // What a cell goes by finds it and unfolds nothing it says.
+        opened.type_in("gate");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  1 of 5"), "by its name: {titled}");
+        wipes(&mut opened, "gate");
+        // The quest is called what the mirror is, and its name
+        // stands for no other cell of it: the gate's line isn't
+        // found by the quest's name with a word the line holds.
+        opened.type_in("builds log");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  0 of 5"), "the quest's name: {titled}");
+        wipes(&mut opened, "builds log");
+        // A line of the cell that isn't shown: the node's cells
+        // changing under it asks again, and Return joins that cell.
+        opened.type_in("mirroring");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Mirroring the rooms");
+        opened.gathers();
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.gathers(), 1, "the node's cells changed under it");
+        opened.asked();
+        opened.returns(went + Duration::from_secs(4));
+        let asked = opened.asked();
+        let last = asked.last().map(String::as_str);
+        assert_eq!(last, Some("join MIRROR"), "Return on another cell's line");
+    }
+
+    #[test]
     fn a_quest_s_name_searches_its_cells_and_no_lines_are_asked_for_with_no_finder() {
         let mut opened = opened_in("echo ready; sleep 30", (80, 30));
         opened.until("ready");
@@ -2362,6 +2484,28 @@ mod tests {
         node_lists(&mut opened, "Mirroring the rooms");
         let titled = opened.starting("Search  ");
         assert!(titled.ends_with("  2 of 6"), "once listed: {titled}");
+    }
+
+    #[test]
+    fn what_he_said_to_a_cell_is_a_row_of_the_search_as_the_node_says_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/search");
+        opened.returns(Instant::now());
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  5 of 5"), "nothing said yet: {titled}");
+        // The search follows the node while it floats: what he says
+        // to a cell is a row under it, and counted.
+        let changed = json!({"key": "said:t1", "kind": "said", "address": "MIRROR",
+            "text": "Rebuild it", "at": "2026-12-08T11:00:00Z"});
+        let heard = Told::Node(Heard::Said(json!({"changed": [changed]})));
+        opened.window.hear(heard).expect("it hears");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  6 of 6"), "one thing said: {titled}");
+        assert_eq!(opened.starting("you said"), "you said  Rebuild it");
     }
 
     #[test]

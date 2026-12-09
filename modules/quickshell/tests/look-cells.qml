@@ -383,6 +383,35 @@ QtObject {
             [null, null, null, null, null]);
         expect("a carried look saying no kind is read by its target",
             carrying({ title: "Hull", target: "https://github.com/o/r/pull/9" }).kind, "pr");
+        // One that asks nothing back is a thing to read wherever it points: what nothing here
+        // opens leads to its session, where it can be read, and opening it answers it as seen.
+        const showing = (look, ask) => {
+            const one = raised("2026-11-08T13:20:00.000Z");
+            one.presence.wants.ask = Object.assign({ look: look,
+                choices: [{ value: "seen", label: "Just See" }] }, ask);
+            return one;
+        };
+        const shown = (look, ask) => LookWants.look(showing(look, ask));
+        const worded = raised("2026-11-08T13:20:00.000Z");
+        worded.presence.wants.asked = "It is on the room.\nOpen: /home/room/hull.md";
+        const hull = { kind: "file", title: "Hull", target: "/h" };
+        const there = shown({ kind: "file", title: "Hull", target: "/home/room/hull.md" });
+        expect("a room's file that asks nothing back is a look that leads to its session",
+            [there.title, there.kind, there.target, there.cell, there.asks,
+                LookWants.openAnswers(there)],
+            ["Hull", "terminal", "F8BA0979", "F8BA0979", false, "seen"]);
+        expect("as is a page off the web, and one of no look, titled by its words",
+            [shown({ kind: "page", title: "Hull", target: "http://e.com" }).kind,
+                LookWants.look(worded).title, LookWants.look(worded).kind],
+            ["terminal", "Probe 7 Look", "terminal"]);
+        expect("never one taking his words, one with a choice of its own, or one untitled",
+            [shown(hull, { allowOther: true }), shown(hull, { choices: [{ value: "Post It" }] }),
+                shown({ kind: "file", title: " ", target: "/h" })],
+            [null, null, null]);
+        expect("so its session is none that asks, and it is listed to read",
+            [LookWants.asking([showing(hull)]).length,
+                LookWants.looks([showing(hull)]).reading.map(one => one.kind)],
+            [0, ["terminal"]]);
         const older = raised("2026-11-08T12:30:00.000Z");
         older.address = "OLDER1";
         older.presence.wants.ask = chosen.presence.wants.ask;

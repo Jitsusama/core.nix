@@ -111,7 +111,7 @@ Provider {
         Daemon {
             socket: Sessions.nodePath
             kind: "machine"
-            readBy: "quests"
+            readBy: "quests' machines"
             changesDiffer: true
             answersWhole: true
         }
