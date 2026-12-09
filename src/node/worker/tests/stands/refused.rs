@@ -448,3 +448,47 @@ async fn a_finding_told_again_holds_back_no_later_finding_of_its_hold() {
         "the next finding of the hold is told at once: {to:?}"
     );
 }
+
+// What the store refuses of a finding its pace held back, told late
+// as the next finding of its hold comes and not at the node's look,
+// is owed as any (council 000067, F7): no test told one late so and
+// had the store refuse it. It fails where what is owed is dropped
+// because another finding of the hold is held back by then.
+#[tokio::test(start_paused = true)]
+async fn what_the_store_refused_of_one_told_late_as_another_comes_is_told_again() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    later(5).await;
+    shared.store.refuse_messages_to(&["@OWN001"]);
+    third.leave();
+    let _fourth = presents(&shared, &holdings, ("08c9", "4WRKR8", "LEAD04"));
+    let late = || -> Vec<String> {
+        (told(&shared).into_iter())
+            .filter(|(to, text)| to == "peer.own001" && text.contains("2WRKR6 on skiff"))
+            .map(|(_, text)| text)
+            .collect()
+    };
+    assert!(
+        told_to(&shared).contains(&"peer.lead02".to_owned()) && late().is_empty(),
+        "the one held back is told as the next comes, the owner refused"
+    );
+
+    shared.store.refuse_messages_to(&[]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let owner = late();
+    assert_eq!(owner.len(), 1, "the owner is told as the next pace ends");
+    for part in [AGAIN, "This node held this back"] {
+        assert!(owner[0].contains(part), "it says {part:?}: {}", owner[0]);
+    }
+    assert!(
+        told_to(&shared).contains(&"peer.lead03".to_owned()),
+        "beside the one held back since"
+    );
+}

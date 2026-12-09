@@ -656,6 +656,34 @@ mod tests {
 
     use super::Finding;
 
+    /// A finding written at a set time, long before it is told.
+    fn written() -> Finding {
+        Finding {
+            again: false,
+            cells: BTreeSet::new(),
+            text: "A notice.".to_owned(),
+            of: String::new(),
+            at: "2026-12-08T10:15:30Z".parse().expect("a time"),
+        }
+    }
+
+    // A finding told again says when it was written, which the test
+    // of it under a paused timer can't tell from the clock as it is
+    // told (council 000067, F2): this one sets the stamp, as the one
+    // below does of a finding held back.
+    #[test]
+    fn a_finding_told_again_says_the_time_it_was_written_with() {
+        let mut finding = written();
+
+        finding.told_again();
+
+        assert_eq!(
+            finding.text,
+            "A notice.\nThis node tells this again: its store did not take it for this cell \
+             the first time. It wrote it at 2026-12-08T10:15:30Z."
+        );
+    }
+
     // A finding a pace held back said from when by a sum on a timer
     // that stands still while a machine sleeps, and then by the clock
     // as it was told (councils 000053 and 000056). It says the clock
@@ -663,13 +691,7 @@ mod tests {
     // from the clock as it is told: this one sets the stamp.
     #[test]
     fn a_finding_held_back_says_the_time_it_was_written_with() {
-        let mut finding = Finding {
-            again: false,
-            cells: BTreeSet::new(),
-            text: "A notice.".to_owned(),
-            of: String::new(),
-            at: "2026-12-08T10:15:30Z".parse().expect("a time"),
-        };
+        let mut finding = written();
 
         finding.held_back(2);
 
