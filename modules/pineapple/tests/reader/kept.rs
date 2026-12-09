@@ -4,8 +4,8 @@
 //! and a stop said now is still heard. And a round weighed again, its
 //! mark never kept, writes each stop down as heard when its record says
 //! and ages, counts and dates its reply by the reader's own clock; and a
-//! stop with no record in place to read has its reply held, as no
-//! other reply let through is.
+//! stop with no record in place to read has its reply held for want of
+//! one, as a reply that says no stop is not.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use super::live::{millis, records};
 use super::{
     JOEL, answer, answering, decisions, each, holds_a_line, home, journal, reader, stand_in,
-    the_one_reply, until, until_decided, until_marked_anew,
+    stops_of_a_round, the_one_reply, until, until_decided, until_marked_anew,
 };
 
 /// What the journal says of a stop whose record couldn't be read, and
@@ -286,8 +286,51 @@ fn another_asks_him_to_resume(line: &str, now: u64) -> Value {
     }
 }
 
+/// What Slack would answer when the one stop it finds, said a minute
+/// ago, comes with no permalink.
+fn a_stop_slack_gives_no_link_for(line: &str, now: u64) -> Value {
+    if line.contains("/api/search.messages") {
+        let [_, mut stop, _] = stops_of_a_round(now);
+        stop["permalink"] = Value::Null;
+        json!({"ok": true, "messages": {"matches": [stop]}})
+    } else {
+        answer(line, now)
+    }
+}
+
 #[test]
-fn an_ask_of_joel_to_resume_keeps_no_record_and_is_answered_all_the_same() {
+fn a_stop_slack_gives_no_link_for_is_named_by_its_key_where_its_record_cant_be_kept() {
+    let (origin, _) = answering(a_stop_slack_gives_no_link_for);
+    let home = home();
+    a_file(&home.join("state/pineapple/stops"));
+    let mut reader = reader(&home, &origin);
+    until_decided(&home, 1);
+    reader.kill().expect("the reader stops");
+    reader.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let journal = journal(&home);
+    let key = said[0]["key"].as_str().expect("the decision's key");
+    let told = |opens: &str| {
+        journal
+            .lines()
+            .filter(|line| line.starts_with(&format!("{opens}{key}: ")))
+            .count()
+    };
+    assert!(
+        each(&said, "gate") == ["held:not-kept"]
+            && key.starts_with("slack:C0ONE00001:")
+            && told(UNKEPT.trim_end_matches("https://")) == 1
+            && told(UNREAD.trim_end_matches("https://")) == 1,
+        "a stop Slack says no link for is named in both lines by the key its decision \
+         is written under, so the reply held can still be told from the journal: \
+         {said:?} {journal}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn an_ask_of_joel_to_resume_keeps_no_record_and_has_its_reply_let_through_all_the_same() {
     let (origin, _) = answering(another_asks_him_to_resume);
     let home = home();
     let mut reader = reader(&home, &origin);
@@ -307,8 +350,8 @@ fn an_ask_of_joel_to_resume_keeps_no_record_and_is_answered_all_the_same() {
             && reply["key"] == said[0]["key"]
             && !home.join("state/pineapple/stops").exists(),
         "an ask to resume says no stop, so it has no record to read and none is \
-         kept, and its reply isn't held for want of one: the thread is told Joel \
-         was asked: {said:?} {reply}"
+         kept, and its reply isn't held for want of one: the reply that would tell \
+         the thread Joel was asked is let through: {said:?} {reply}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

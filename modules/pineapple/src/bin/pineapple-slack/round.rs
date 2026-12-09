@@ -406,7 +406,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
                 eprintln!(
                     "<3>couldn't read a stop's record, which lets no reply to it through: \
                      {}: {error}",
-                    message.link
+                    named(message, &weighed.key, weighed.agreed)
                 );
                 None
             })
@@ -519,20 +519,18 @@ fn keep_stop(
     match &kept {
         Ok(true) if resume::ended(stop) => eprintln!(
             "<5>a stop{shadow}, said before Joel resumed it, kept as resumed: {}",
-            message.link
+            named(message, key, agreed)
         ),
-        // An unagreed stop is named by the key it's kept under, as its
-        // link could point anywhere.
         Ok(true) => eprintln!(
             "<5>a stop{shadow}{unagreed}: {}",
-            if agreed { message.link.as_str() } else { key }
+            named(message, key, agreed)
         ),
         Ok(false) => {}
         // Named as one kept is, so the stop whose reply is held for
         // want of a record can be told from the journal.
         Err(error) => eprintln!(
             "<3>couldn't keep a stop's record: {}: {error}",
-            if agreed { message.link.as_str() } else { key }
+            named(message, key, agreed)
         ),
     }
     if agreed
@@ -540,6 +538,19 @@ fn keep_stop(
         && let Err(error) = record::forget(records, &unconfirmed(message))
     {
         eprintln!("<3>couldn't take away a stop's unconfirmed copy: {error}");
+    }
+}
+
+/// What the journal names a stop by: where it was said, if a second
+/// ask agreed with its message and Slack says where, else the key it's
+/// kept under. An unagreed stop's link could point anywhere; its key
+/// holds only a conversation's id and a stamp of digits, since a result
+/// stamped with words is no message (src/gateway.rs).
+fn named<'a>(message: &'a Message, key: &'a str, agreed: bool) -> &'a str {
+    if agreed && !message.link.is_empty() {
+        &message.link
+    } else {
+        key
     }
 }
 

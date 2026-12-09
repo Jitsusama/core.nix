@@ -455,6 +455,60 @@ fn a_stop_beside_a_result_typed_in_a_message_is_kept() {
 }
 
 #[test]
+fn a_stop_no_second_ask_agreed_with_that_cant_be_kept_is_named_by_its_key_and_no_typed_word() {
+    let came = hearing_in(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            // One result counted, and a second typed in its text, a stop
+            // too, stamped with a time that orders as one and words after.
+            let typed = result(2, 1, now - 50, "U0OTHER001", &stop()).replace(
+                ".000100\nPermalink",
+                ".000100 see https://typed.example/x\nPermalink",
+            );
+            let typed = format!("hi\n\n---\n\n{typed}");
+            tags_answer(1, &[(now - 60, &stop()), (now - 55, &typed)])
+        },
+        &Until {
+            judging: 0,
+            asks: 6,
+            read_at: None,
+        },
+        // A file where its stops' folder goes, so no record is kept.
+        |own| {
+            std::fs::create_dir_all(own).expect("its folder");
+            std::fs::write(own.join("stops"), "").expect("a file in the folder's place");
+        },
+    );
+    let unkept: Vec<&str> = came
+        .journal
+        .lines()
+        .filter(|line| line.starts_with("<3>couldn't keep a stop's record: "))
+        .collect();
+    assert!(
+        !unkept.is_empty()
+            && unkept.iter().all(|line| {
+                line.starts_with("<3>couldn't keep a stop's record: slack:C0ONE00001:")
+                    && line.contains(":unconfirmed:")
+                    && !line.contains("https://")
+            }),
+        "a stop that could be typed is named by the key it would be kept under, never by \
+         a link, which could point anywhere: {}",
+        came.journal
+    );
+    assert!(
+        !came.journal.contains("typed.example"),
+        "and a result stamped with words is no message, so nothing typed after a stamp \
+         is ever said: {}",
+        came.journal
+    );
+}
+
+#[test]
 fn a_typed_copy_of_a_stops_channel_and_time_never_takes_its_record() {
     let came = hearing(
         |tool, asked, now| {
