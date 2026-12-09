@@ -359,16 +359,24 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         # measured as written, whether its name holds the escape or bold marks stand about it.
         "deploy --pass\\_word \\-" + "hunter7p" * 2,
         "**--password** \\-" + "hunter7q" * 2,
-        # Past a dash or two that a space sets off, which is no flag, and past a run of
-        # seven marks, the longest stepped over.
+        # A dash in marks after a flag found as written, which reads no mark as nothing, is
+        # no flag's either.
+        "deploy --token *-" + "hunter7r" + "*",
+        # Past a run of marks that opens with a dash and that a space sets off, which is no
+        # flag, and past a run of seven marks, the longest stepped over.
         "deploy --token -- " + "hunter7s" * 2,
         "login --password - " + "hunter7t" * 2,
+        "deploy --token -> " + "hunter7v" * 2,
         "deploy --token *!*!*!* " + "hunter7u" * 2,
-        # Meant, as a cost: a next flag in bold after a flag found as written, which reads
-        # no mark as nothing.
+        # The same past a lone dash under a flag only the page shows, where the line as
+        # written says the dash before the value is escaped and so no flag's.
+        "**--password** - \\-" + "hunter7w" * 2,
+        # And under a flag found as written, where the dash past the lone one is in marks.
+        "deploy --token - *-" + "hunter7x" + "*",
+        # Meant, as a cost: a next flag in bold after a flag found as written, and prose
+        # about a flag past a dash a space sets off.
         "deploy --password **--dry-run-everywhere**",
-        # Nor is a dash in marks after a flag found as written, which reads no mark as nothing.
-        "deploy --token *-" + "hunter7r" + "*",
+        "deploy --token - something-long",
         # Meant, as the cost of asking for no sign: a flag spoken of with a long word after
         # it, and one that names a kind of token and no token.
         "make --token mandatory",
