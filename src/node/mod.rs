@@ -30043,6 +30043,8 @@ mod tests {
     mod unread;
     // And a search of what sessions wrote, asked of a machine's reader.
     mod recalled;
+    // And one a link's end asks for the machine that made this one.
+    mod recalled_afar;
     // And a recall whose asker's start was never read.
     mod recall_start;
     // And why a recall leaves a session unread.
