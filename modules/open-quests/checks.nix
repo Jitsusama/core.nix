@@ -64,8 +64,36 @@ onLinux {
         touch $out
       '';
 
+  # A pass told where the harness keeps what the person said to sessions
+  # lists the last three days of it by the clock, and a day ahead, each
+  # with when, its session, address, quest and machine and how it came,
+  # in parts named by the index as the quests' are, under the letter the
+  # last pass didn't use; counts and leaves out one handed to a session
+  # as it started; writes only one said to an open quest listed with its
+  # own, its words cut where they run long, and counts under why, with
+  # nothing of it written, one said to no quest, to one kept home or to
+  # one ended or not listed; withholds words shaped like a secret, one
+  # that straddles the cut or hides behind what shows as nothing among
+  # them; counts what is no record of the harness's, by any field's
+  # shape, and sends nothing of it; sends half a pair of marks as what
+  # can't be read; sends a file's newest two thousand and a pass's
+  # newest six thousand and counts the rest, a day at its most read in
+  # the unit's memory; reads a pass's twelve newest files; counts a day
+  # that is a link, a folder, too large or dated further ahead, and a
+  # file under no day's name, and reads the others; and says that no
+  # record is there yet, following no link to one, without failing
+  # (tests/own-lines-test.py), as the command itself, built.
+  open-quests-lists-what-the-person-said =
+    pkgs.runCommandLocal "open-quests-lists-what-the-person-said"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/own-lines-test.py} ${pkgs.callPackage ./package.nix { }}/bin/open-quests
+        touch $out
+      '';
+
   # A machine Joel writes code on that names a folder writes the list into
-  # it each hour, in the background, under a bound on its memory and its
+  # it each hour, with what he said to sessions there, in the
+  # background, under a bound on its memory and its
   # time, able to write that folder and its own state alone and reaching
   # no network, only where the account keeps quests, catching up on an
   # hour slept through, by a timer that starts with the account's others;
@@ -77,7 +105,7 @@ onLinux {
       line = toString services.open-quests.Service.ExecStart;
     in
     holds "open-quests-are-listed-each-hour"
-      "A workstation's account that names a folder for the list of open quests doesn't write it there each hour from the account's quests, fails each hour where the account keeps none, writes it outside background.slice or with no bound on its memory or its time, can write more of the account's than that folder and its own state, reaches a network, misses an hour slept through, or has a timer nothing starts; or one that names none lays the unit or the timer all the same."
+      "A workstation's account that names a folder for the list of open quests doesn't write it there each hour from the account's quests and what was said to its sessions, fails each hour where the account keeps none, writes it outside background.slice or with no bound on its memory or its time, can write more of the account's than that folder and its own state, reaches a network, misses an hour slept through, or has a timer nothing starts; or one that names none lays the unit or the timer all the same."
       (
         services.open-quests.Service.Slice == "background.slice"
         && services.open-quests.Service.MemoryHigh == "256M"
@@ -95,7 +123,7 @@ onLinux {
         && services.open-quests.Service.StateDirectoryMode == "0700"
         && services.open-quests.Service.PrivateNetwork
         && services.open-quests.Service.PrivateUsers
-        && lib.hasInfix " write --quests ${named.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests --into /kept/ledger --seen %S/open-quests/seen.json" line
+        && lib.hasInfix " write --quests ${named.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests --into /kept/ledger --lines ${named.xdg.stateHome}/pi/agentic-harness.pi/own-lines --seen %S/open-quests/seen.json" line
         && timers.open-quests.Timer.OnCalendar == "*:10"
         && timers.open-quests.Timer.Persistent
         && timers.open-quests.Install.WantedBy == [ "timers.target" ]
