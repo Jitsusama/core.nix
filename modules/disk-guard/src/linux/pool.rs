@@ -178,6 +178,17 @@ pub(super) fn btrfs_fsid(path: &Path) -> io::Result<PathBuf> {
     Ok(PathBuf::from(fsid))
 }
 
+/// The sysfs directory of the Btrfs filesystem `path` is on, or none
+/// where it's on another kind or there's no sysfs to read, as in a build
+/// sandbox.
+pub fn btrfs_sysfs(path: &Path) -> io::Result<Option<PathBuf>> {
+    let sysfs = Path::new(super::BTRFS_SYSFS);
+    if !is_btrfs(&rustix::fs::statfs(path)?) || !sysfs.exists() {
+        return Ok(None);
+    }
+    Ok(Some(sysfs.join(btrfs_fsid(path)?)))
+}
+
 /// A Btrfs filesystem's 16-byte id, the same from every subvolume.
 fn btrfs_id(path: &Path) -> io::Result<[u8; 16]> {
     use rustix::fs::OFlags;
