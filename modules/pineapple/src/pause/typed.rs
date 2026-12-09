@@ -1,12 +1,20 @@
 //! The one line a resume Joel typed ends on: what it resumed, what its
 //! undo left and why, and whether agents carry on. They do within a
-//! minute only where nothing holds them still: a stop on everything
-//! that stands after the resume holds every agent, and a step the undo
-//! couldn't take holds what it names, so the line says of each no more
-//! than is so.
+//! minute only where nothing holds them still. A stop on everything
+//! that stands after the resume holds every agent, whether Joel said
+//! it here, it was said in Slack or widened, or another machine gave
+//! it. A step the undo couldn't take holds what it names, but for the
+//! one that only couldn't write down what was undone. And a stop that
+//! another machine gave this one leaves refused the starts its script
+//! refused here, which no resume typed here lets go. So the line says
+//! of each no more than is so.
 
-use super::words::one_line;
-use super::{Took, said};
+use std::fs;
+use std::path::Path;
+
+use super::words::{and, one_line};
+use super::{Took, file_of, said, undoing};
+use crate::resume;
 
 /// What a resume Joel typed came to, as [`line`] says it.
 pub struct Typed<'a> {
@@ -17,43 +25,72 @@ pub struct Typed<'a> {
     /// What stops resumed still hold, read where nothing was undone
     /// ([`left`](super::left)).
     pub left: &'a [String],
+    /// Whether the plan to undo by was read. Where it wasn't, no undo
+    /// was taken here, and only the daemon tries what is left, where
+    /// it read a plan of its own.
+    pub planned: bool,
+    /// The stops among those resumed whose script refused agents'
+    /// starts here for another machine ([`refused_here`]).
+    pub refused: &'a [String],
     /// The stop on everything that stands after it, by id, if one does
-    /// ([`stands`](super::stands)).
+    /// ([`stop_on_everything`]).
     pub stands: Option<&'a str>,
     /// Why the resume itself couldn't be kept, where it couldn't.
     pub unkept: Option<&'a str>,
 }
 
-/// The line, ended. Where a stop on everything stands still, no undo
-/// was taken and none is tried while it stands, so what is left is
-/// said bare and agents are said to stay stopped until that stop is
-/// resumed too. Otherwise what is left is tried again each minute, as
-/// each step [`said`] names is, and only the agents nothing was left
-/// of are said to carry on.
+/// The line, ended. Where a stop on everything stands still, agents
+/// are said to stay stopped until that stop is resumed too, and what
+/// an undo left or couldn't take is said bare: under Joel's own no
+/// undo is tried while it stands, under another's one is, and the
+/// line says neither. An undo taken under one is said to thaw, since
+/// its sessions stay parked. Otherwise what is left is tried again
+/// each minute, by the daemon alone where no plan was read here, and
+/// only the agents nothing was left of are said to carry on. What a
+/// stop names came from whoever said it, so each id and each thing
+/// left is made plain, as the machines [`said`] names are.
 #[must_use]
 pub fn line(typed: &Typed) -> String {
-    let resumed = typed.resumed.join(", ");
+    let plain = |names: &[String]| -> Vec<String> {
+        names.iter().map(|name| one_line(name, " ")).collect()
+    };
+    let resumed = plain(typed.resumed).join(", ");
     let unkept = typed
         .unkept
         .map_or_else(String::new, |why| format!("; {why}"));
-    let tried = if typed.stands.is_some() {
-        ""
-    } else {
-        ", tried again each minute"
+    let (act, tried) = match (typed.stands, typed.planned) {
+        (Some(_), _) => ("thawing", ""),
+        (None, true) => ("resuming", ", tried again each minute"),
+        (None, false) => (
+            "resuming",
+            ", left to the daemon, as no plan could be read here",
+        ),
     };
     let body = if !typed.undone.is_empty() && typed.resumed.is_empty() {
-        said("resuming", typed.undone, None)
+        said(act, typed.undone, None)
     } else if !typed.undone.is_empty() {
-        format!(
-            "resumed {resumed}; {}",
-            said("resuming", typed.undone, None)
-        )
+        format!("resumed {resumed}; {}", said(act, typed.undone, None))
     } else if typed.left.is_empty() {
         format!("resumed {resumed}")
     } else {
-        format!("resumed {resumed}; still {}{tried}", typed.left.join(", "))
+        format!(
+            "resumed {resumed}; still {}{tried}",
+            plain(typed.left).join(", ")
+        )
     };
-    let some_left = !typed.left.is_empty() || typed.undone.iter().any(|one| !one.failed.is_empty());
+    let refused = if typed.refused.is_empty() {
+        String::new()
+    } else {
+        let stops: Vec<&str> = typed.refused.iter().map(String::as_str).collect();
+        format!(
+            "; agents' starts refused here by {} aren't let go by this resume, only by one \
+             where the stop was said or by mycelium starts resume",
+            and(&stops)
+        )
+    };
+    let holds = |one: &Took| one.failed.iter().any(|step| !undoing::only_unwritten(step));
+    let some_left =
+        !typed.left.is_empty() || !typed.refused.is_empty() || typed.undone.iter().any(holds);
     let close = match typed.stands {
         Some(id) => format!(
             "{} still stands, so agents stay stopped until it is resumed too",
@@ -62,12 +99,72 @@ pub fn line(typed: &Typed) -> String {
         None if some_left => "other agents carry on within a minute".to_owned(),
         None => "agents carry on within a minute".to_owned(),
     };
-    format!("{body}{unkept}; {close}\n")
+    format!("{body}{refused}{unkept}; {close}\n")
+}
+
+/// The stop on everything that stands under `state`, by id, if one
+/// does: Joel's own with its pause here ([`stands`](super::stands)),
+/// and else any live stop whose record reaches everything, as one
+/// said in Slack, one widened, or one another machine gave this one,
+/// which parks every session as his does. One in shadow holds nothing,
+/// and one whose record can't be read isn't seen.
+#[must_use]
+pub fn stop_on_everything(state: &Path) -> Option<String> {
+    super::stands(state).or_else(|| {
+        resume::standing(&state.join("stops"))
+            .into_iter()
+            .find(|stop| {
+                stop.record["shadow"] == false
+                    && resume::reaches(&stop.record).contains(&"everything")
+            })
+            .map(|stop| stop.id)
+    })
+}
+
+/// The stops among `resumed` whose script refused agents' starts on
+/// this machine when another gave it the stop, and that no resume
+/// asked from there has let go since, as the marks beside each record
+/// in `stops` say (src/pause/stop.sh): each by its id, with the realm
+/// its mark names, as a file's, where it names one. A resume typed
+/// here lets none of them go, and whether Joel has by hand isn't
+/// known here, so the line says only what this resume doesn't do.
+#[must_use]
+pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(stops)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    let mut refused = Vec::new();
+    for id in resumed {
+        let file = file_of(id);
+        let stopped = format!("{file}.stopped");
+        for mark in names.iter().filter_map(|name| name.strip_prefix(&stopped)) {
+            // A realm's mark is a dash and its name; mycelium's own is
+            // bare. Anything else is no mark of this stop's.
+            let realm = match mark.strip_prefix('-') {
+                Some(realm) => Some(realm),
+                None if mark.is_empty() => None,
+                None => continue,
+            };
+            if names.contains(&format!("{file}.resumed{mark}")) {
+                continue;
+            }
+            refused.push(realm.map_or_else(|| id.clone(), |realm| format!("{id} (in {realm})")));
+        }
+    }
+    refused
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Took, Typed, line};
+    use std::fs;
+    use std::path::PathBuf;
+
+    use serde_json::json;
+
+    use super::{Took, Typed, line, refused_here, stop_on_everything};
 
     fn took(machine: &str, failed: &[&str]) -> Took {
         Took {
@@ -84,9 +181,20 @@ mod tests {
             resumed,
             undone,
             left,
+            planned: true,
+            refused: &[],
             stands: None,
             unkept: None,
         }
+    }
+
+    /// A state folder of its own for the case `name`, its stops' made.
+    fn state(name: &str) -> PathBuf {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-typed-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(state.join("stops")).expect("a scratch folder is made");
+        state
     }
 
     #[test]
@@ -109,6 +217,18 @@ mod tests {
             "an undo taken whole, one with no record to mark, and one a look took first \
              each end on agents carrying on"
         );
+        let unmarked = [took(
+            "here",
+            &["couldn't write down what was undone: no room"],
+        )];
+        assert_eq!(
+            line(&typed(&ids, &unmarked, &[])),
+            "resumed stop-all-1; resuming every session on here; here couldn't write down \
+             what was undone: no room, tried again each minute; agents carry on within a \
+             minute\n",
+            "an undo taken whole that only couldn't be written down holds no agent, so \
+             none is said left behind"
+        );
     }
 
     #[test]
@@ -118,6 +238,7 @@ mod tests {
         let left = ["work-1.scope frozen".to_owned()];
         let unkept = Typed {
             unkept: Some("couldn't keep the resume: no room"),
+            planned: false,
             ..typed(&ids, &[], &left)
         };
         assert_eq!(
@@ -127,12 +248,25 @@ mod tests {
                  work-1.scope: refused, tried again each minute; other agents carry on \
                  within a minute\n"
                     .to_owned(),
-                "resumed stop-all-1; still work-1.scope frozen, tried again each minute; \
-                 couldn't keep the resume: no room; other agents carry on within a minute\n"
+                "resumed stop-all-1; still work-1.scope frozen, left to the daemon, as no \
+                 plan could be read here; couldn't keep the resume: no room; other agents \
+                 carry on within a minute\n"
                     .to_owned(),
             ),
             "what a step left holds isn't said to carry on, whether this resume's undo \
-             left it or a look's did"
+             left it or no plan was read here to undo it by, which leaves it to the daemon"
+        );
+        let both = [took(
+            "here",
+            &[
+                "couldn't thaw work-1.scope: refused",
+                "couldn't write down what was undone: no room",
+            ],
+        )];
+        assert!(
+            line(&typed(&ids, &both, &[])).ends_with("; other agents carry on within a minute\n"),
+            "a step that holds something does beside the one that only couldn't be \
+             written down"
         );
     }
 
@@ -140,14 +274,14 @@ mod tests {
     fn a_resume_under_a_stop_on_everything_that_stands_says_agents_stay_stopped() {
         let ids = ["stop-all-1".to_owned()];
         let left = ["work-1.scope frozen".to_owned()];
-        let stood = |left: &[String]| {
+        let stood = |undone: &[Took], left: &[String]| {
             line(&Typed {
                 stands: Some("stop-all-2"),
-                ..typed(&ids, &[], left)
+                ..typed(&ids, undone, left)
             })
         };
         assert_eq!(
-            (stood(&left), stood(&[])),
+            (stood(&[], &left), stood(&[], &[])),
             (
                 "resumed stop-all-1; still work-1.scope frozen; stop-all-2 still stands, so \
                  agents stay stopped until it is resumed too\n"
@@ -156,8 +290,133 @@ mod tests {
                  is resumed too\n"
                     .to_owned(),
             ),
-            "no undo is tried while another stop on everything stands, and no agent \
-             carries on, so the line says neither"
+            "no agent carries on while another stop on everything stands, and what is \
+             left is said bare"
+        );
+        let stuck = [
+            took("here", &["couldn't thaw work-1.scope: refused"]),
+            Took {
+                recorded: false,
+                ..took("mac", &["couldn't resume there: refused"])
+            },
+        ];
+        assert_eq!(
+            (stood(&stuck, &[]), stood(&[took("here", &[])], &[])),
+            (
+                "resumed stop-all-1; thawing every session on here; here couldn't thaw \
+                 work-1.scope: refused; mac couldn't resume there: refused; stop-all-2 still \
+                 stands, so agents stay stopped until it is resumed too\n"
+                    .to_owned(),
+                "resumed stop-all-1; thawing every session on here; stop-all-2 still stands, \
+                 so agents stay stopped until it is resumed too\n"
+                    .to_owned(),
+            ),
+            "an undo taken under a stop that stands, as one said elsewhere or said since, \
+             is said to thaw and no more, and each step left is said without a minute's \
+             try, or that agents run on"
+        );
+    }
+
+    #[test]
+    fn a_resume_of_a_stop_another_machine_gave_says_the_starts_it_doesnt_let_go() {
+        let ids = ["stop-all-1".to_owned()];
+        let refused = ["stop-all-1 (in work)".to_owned()];
+        assert_eq!(
+            line(&Typed {
+                refused: &refused,
+                ..typed(&ids, &[], &[])
+            }),
+            "resumed stop-all-1; agents' starts refused here by stop-all-1 (in work) aren't \
+             let go by this resume, only by one where the stop was said or by mycelium \
+             starts resume; other agents carry on within a minute\n",
+            "the starts a given stop's script refused here are said left, and only other \
+             agents to carry on"
+        );
+    }
+
+    #[test]
+    fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
+        let ids = ["stop\u{1b}]52;c;eA==\u{7}-1\r\u{1b}[2K".to_owned()];
+        let left = ["mac\nagents carry on\u{202e} not yet resumed".to_owned()];
+        let said = line(&typed(&ids, &[], &left));
+        assert!(
+            said.ends_with('\n')
+                && !said
+                    .trim_end_matches('\n')
+                    .contains(|one: char| one.is_control() || one == '\u{202e}'),
+            "an id and what is left, which whoever said the stop or named a machine \
+             wrote, reach Joel's terminal on one line with nothing that moves it: {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_stop_on_everything_stands_by_its_record_whoever_said_it() {
+        let state = state("everything");
+        let stops = state.join("stops");
+        let keep = |file: &str, record: serde_json::Value| {
+            fs::write(stops.join(file), record.to_string()).expect("a record is written");
+        };
+        keep(
+            "a.json",
+            json!({"id": "scoped", "shadow": false, "reaches": ["realm:work"], "resumed": null}),
+        );
+        keep(
+            "b.json",
+            json!({"id": "shadowed", "shadow": true, "reaches": ["everything"],
+                "resumed": null}),
+        );
+        keep(
+            "c.json",
+            json!({"id": "ended", "shadow": false, "reaches": ["everything"],
+                "resumed": {"at": 1, "by": "joel"}}),
+        );
+        assert_eq!(
+            stop_on_everything(&state),
+            None,
+            "a stop on less than everything, one in shadow and one resumed hold no \
+             agent on every reach"
+        );
+        keep(
+            "d.json",
+            json!({"id": "slack-C1-2.0", "shadow": false,
+                "reaches": ["pr:example/shop#12", "everything"], "resumed": null}),
+        );
+        assert_eq!(
+            stop_on_everything(&state).as_deref(),
+            Some("slack-C1-2.0"),
+            "a live stop whose record reaches everything stands, though it has no \
+             pause on this machine"
+        );
+    }
+
+    #[test]
+    fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
+        let stops = state("marks").join("stops");
+        for mark in [
+            "stop-all-1.json",
+            "stop-all-1.stopped",
+            "stop-all-1.stopped-home",
+            "stop-all-1.stopped-work",
+            "stop-all-1.resumed-work",
+            "stop-all-1.starts-kept-lab",
+            "stop-all-1.stoppedness",
+            "stop-all-10.stopped",
+            "stop-all-2.stopped",
+            "stop-all-2.resumed",
+        ] {
+            fs::write(stops.join(mark), "").expect("a mark is written");
+        }
+        let resumed = ["stop-all-1", "stop-all-2", "stop-all-3"].map(str::to_owned);
+        assert_eq!(
+            refused_here(&stops, &resumed),
+            ["stop-all-1", "stop-all-1 (in home)"],
+            "a stop is named for each realm its script refused starts in and no resume \
+             has let go: not one let go since, one whose starts were refused before it, \
+             another stop's, or one with no marks"
+        );
+        assert!(
+            refused_here(&stops.join("none"), &resumed).is_empty(),
+            "where the stops' folder can't be listed, nothing is said refused"
         );
     }
 }

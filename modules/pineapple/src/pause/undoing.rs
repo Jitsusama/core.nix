@@ -163,9 +163,20 @@ fn own(read: &io::Result<String>, id: &str) -> Option<Value> {
     Some(said)
 }
 
+/// What an undo couldn't do where all it couldn't was keep its record.
+const UNWRITTEN: &str = "write down what was undone";
+
 /// That a record of what was undone couldn't be written, and `why`.
 fn mark_unwritten(why: &str) -> String {
-    couldnt("write down what was undone", why)
+    couldnt(UNWRITTEN, why)
+}
+
+/// Whether `step`, one an undo is told it couldn't take, is only that
+/// what was undone couldn't be written down: what it undid is undone,
+/// so the step holds no agent.
+pub(super) fn only_unwritten(step: &str) -> bool {
+    step.strip_prefix("couldn't ")
+        .is_some_and(|what| what.starts_with(UNWRITTEN))
 }
 
 /// Takes each step of the undo of what `paused` records, this machine

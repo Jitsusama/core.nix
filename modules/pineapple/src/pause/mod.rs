@@ -451,16 +451,19 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
     machines
 }
 
-/// The one line Joel is told of a stop or its resume, `act` as
-/// "stopping" or "resuming": how many sessions, on which machines, and
-/// each step a machine couldn't take, with why. The machines nothing
+/// The one line Joel is told of a stop or its undo, `act` as
+/// "stopping", or for an undo "resuming", or another word where its
+/// sessions stay stopped: how many sessions, on which machines, and
+/// each step a machine couldn't take, with why, and for "resuming"
+/// that it is tried again each minute. The machines nothing
 /// here is a record to ask with ([`undoing::NO_RECORD`]) are said last
 /// and together, so its words are said once however many they are,
 /// and without the minute's try: the stop's record is read for again
 /// each minute, and those words say themselves what ends the wait.
-/// Each is named once, though two stops with no record reached it,
-/// and its realm is said in brackets by its name, so one named with
-/// a realm isn't read as lending it to those named before it.
+/// Each is named once for each realm it was reached in, though two
+/// stops with no record reached it there, and its realm is said in
+/// brackets by its name, so one named with a realm isn't read as
+/// lending it to those named before it.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     let reached = recorded(took);
@@ -479,25 +482,21 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     } else {
         ""
     };
-    let mut unasked: Vec<String> = Vec::new();
+    let mut unasked: Vec<(&str, Option<&str>)> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
-        let machine = one_line(&one.machine, " ");
-        let realm = one.realm.as_ref().map(|realm| one_line(realm, " "));
         if one.failed == [undoing::NO_RECORD] {
-            let at = match realm {
-                Some(realm) => format!("{machine} (in {realm})"),
-                None => machine,
-            };
+            let at = (one.machine.as_str(), one.realm.as_deref());
             if !unasked.contains(&at) {
                 unasked.push(at);
             }
             continue;
         }
-        let at = match realm {
-            Some(realm) => format!("{machine} in {realm}"),
+        let machine = one_line(&one.machine, " ");
+        let at = match &one.realm {
+            Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let so = if one.recorded || act == "resuming" {
+        let so = if one.recorded || act != "stopping" {
             after
         } else if !one.reached {
             ", so its agents run on"
@@ -507,6 +506,16 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         line = format!("{line}; {at} {}{so}", one.failed.join(", "));
     }
     if !unasked.is_empty() {
+        let unasked: Vec<String> = unasked
+            .iter()
+            .map(|(machine, realm)| {
+                let machine = one_line(machine, " ");
+                match realm {
+                    Some(realm) => format!("{machine} (in {})", one_line(realm, " ")),
+                    None => machine,
+                }
+            })
+            .collect();
         let unasked: Vec<&str> = unasked.iter().map(String::as_str).collect();
         line = format!("{line}; {} {}", and(&unasked), undoing::NO_RECORD);
     }

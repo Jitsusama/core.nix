@@ -480,6 +480,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         Err(failure) if pause::stands(&state()).is_some() => return Err(failure),
         Err(_) => None,
     };
+    let planned = plan.is_some();
     let at = now();
     let resume::Resumed {
         ended: resumed,
@@ -516,19 +517,24 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
     }
     let written = match context.format() {
         Format::Text => {
-            // Where nothing was undone here, serve's tend may have
-            // taken the undo, so what it left is read; or a stop on
-            // everything stands still, under which none is taken.
+            // What stops resumed still hold is read where nothing was
+            // undone here. With a plan read, the undo above tries again
+            // whatever a look's undo left, so that is where no plan
+            // could be read, or where Joel's own stop on everything
+            // stands still, under which no undo is taken.
             let left = if undone.is_empty() {
                 pause::left(&state())
             } else {
                 Vec::new()
             };
-            let stands = pause::stands(&state());
+            let stands = pause::typed::stop_on_everything(&state());
+            let refused = pause::typed::refused_here(&folder(), &resumed);
             context.say(&pause::typed::line(&pause::typed::Typed {
                 resumed: &resumed,
                 undone: &undone,
                 left: &left,
+                planned,
+                refused: &refused,
                 stands: stands.as_deref(),
                 unkept: unkept.as_deref(),
             }))
