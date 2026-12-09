@@ -15835,7 +15835,8 @@ address another session answers to that is none of its own, else to
 the cells the book of starts names as its hold's starter and owner,
 else to nobody, which the log says, and never to the session
 itself: its own are its id and the first address its connection
-took, and no other. Each further name its connection answered to
+took, whatever presence it said there after, and no other. Each
+further name its connection answered to
 or its presence lists is the session's own word, said through the
 node or past it, so one that says its lead, or its hold's starter
 or owner, does not make that cell the seat's own, and the cell is
@@ -15852,7 +15853,8 @@ log where the book names nobody. A reading of the presences that
 came up short says nothing of who answers to a name, and the
 orchestrator it named and the book's cells are both
 told, the finding naming the orchestrator and saying so, or that
-the orchestrator alone is told where the book names nobody else,
+the orchestrator alone is told where the book names no other cell
+to tell,
 and the log saying at each such telling that the reading was
 short. Where the book names none but the seat
 itself the log says that. The finding names

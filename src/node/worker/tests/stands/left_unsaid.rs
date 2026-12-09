@@ -528,6 +528,7 @@ fn connected(holdings: &Holdings, session: &str, address: &str) {
     let holding = Holding {
         session: session.to_owned(),
         names: vec![address.to_owned(), session.to_owned()],
+        first: Some(address.to_owned()),
         quest: None,
         groups: Vec::new(),
     };

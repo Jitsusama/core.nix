@@ -430,7 +430,7 @@ impl Seat<'_> {
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
                  it did not check that a session answers to that orchestrator, whom alone \
-                 this is told: the book of starts names nobody else for its hold."
+                 this is told: the book of starts names no other cell to tell for its hold."
             ),
             (true, By::Book { unanswered: true }) => write!(
                 text,
@@ -607,7 +607,8 @@ impl<S: Store> Present<'_, S> {
     /// reads as a session's, and is none of the seat's own, else its
     /// hold's starter and owner by the book of starts, and never the
     /// seat itself. Its own are its session's id and the first
-    /// address its connection `seat` took, which stand where the
+    /// address its connection `seat` took, whatever presence it
+    /// said there after ([`Holding::after`]), which stand where the
     /// store reads no presence of it, and no other: each further
     /// name its connection answers to or its presence lists is the
     /// session's own word, said through the node or past it, so one
@@ -624,7 +625,7 @@ impl<S: Store> Present<'_, S> {
         held: &str,
     ) -> (BTreeSet<String>, By) {
         let shared = self.shared;
-        let own: BTreeSet<String> = (seat.names.first().into_iter())
+        let own: BTreeSet<String> = (seat.first.iter())
             .chain([&seat.session])
             .filter_map(|name| address(name))
             .collect();
@@ -634,7 +635,7 @@ impl<S: Store> Present<'_, S> {
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address);
         // A further name of the seat's that it names as its lead is
-        // one no other session answers to, and is passed over so.
+        // passed over where no other session answers to it.
         let lead = (said.as_ref())
             .filter(|lead| !own.contains(*lead) && (!whole || others.contains(*lead)));
         if let Some(lead) = lead.filter(|_| whole) {
