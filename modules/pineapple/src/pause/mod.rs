@@ -50,10 +50,10 @@ pub use stopping::{stop, stop_told};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
 pub use told::{recorded, refused_again, said};
-pub use words::{LINE_MOST, SAID_MOST, one_line};
+pub use words::{LINE_MOST, SAID_MOST, named, one_line};
 
 use reach::Reached;
-use words::{couldnt, named};
+use words::couldnt;
 
 use crate::resume;
 
