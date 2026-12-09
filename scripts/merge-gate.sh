@@ -163,9 +163,12 @@ trap '
 #
 # Only what nix-offload's keeper kept as passed counts, since only the
 # keeper writes it: its folder where the machine runs a keeper, else the
-# account's own. MERGE_GATE_PASSED names another folder, for this gate's
-# tests. A Mac's build is said, never asked: where no Mac answered, the
-# merge says so, and a Mac builds it before a Mac takes it (AGENTS.md).
+# account's own. MERGE_GATE_PASSED names another folder: for this gate's
+# tests, and for a pass a run room's keeper wrote that was carried home,
+# the file unchanged and its time kept (`cp -p`), since a pass is dated
+# by its file. A Mac's build is said, never asked: where no Mac answered,
+# the merge says so, and a Mac builds it before a Mac takes it
+# (AGENTS.md).
 
 # How the gate ends is its answer to whatever asked, so an end it
 # didn't choose is never read as one it did: 0 is its yes, 1 and 3 its
@@ -1081,23 +1084,35 @@ parent_of() {
 # it above a gate that goes on. Of a tree or a file that alone
 # begins with it git speaks though asked to be quiet, so what it
 # says of a name it reads as no commit is kept from above the
-# gate's answer; where it fails outright it is asked once more, to
-# be heard.
+# gate's answer. It is asked once, its words taken with its answer:
+# where it fails outright those words are said above the gate's as
+# it said them, and where it names a commit the name is its last
+# line, whatever it warned of first. Asked a second time to be
+# heard, a git that failed the once and answered the next would
+# leave the gate pointing above at nothing.
 meant=""
 read_as=""
 names_commits() {
   local code=0 full all each kind
   meant=""
   read_as=""
-  full=$(git rev-parse --verify --quiet "$1^{commit}" 2> /dev/null) || code=$?
+  all=$(git rev-parse --verify --quiet "$1^{commit}" 2>&1) || code=$?
   if ((code > 1)); then
-    git rev-parse --verify --quiet "$1^{commit}" > /dev/null || true
+    [[ -z ${all} ]] || echo "${all}" >&2
     echo "merge-gate: git couldn't say what commit ${1:0:12} names, which" \
       "${2:0:12} says it takes back and ${3:0:12} brought, ending ${code} as" \
       "it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
   if ((code == 0)); then
+    full=${all##*$'\n'}
+    if [[ ! ${full} =~ ^[0-9a-f]{40}$ ]]; then
+      [[ -z ${all} ]] || echo "${all}" >&2
+      echo "merge-gate: git named no commit by ${1:0:12}, which ${2:0:12} says" \
+        "it takes back and ${3:0:12} brought, though it ended 0, saying what" \
+        "stands above, so the gate judged nothing. Ask once more." >&2
+      exit 4
+    fi
     meant=${full}$'\n'
     read_as=${full}
   fi
