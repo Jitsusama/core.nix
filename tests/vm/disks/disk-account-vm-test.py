@@ -234,7 +234,9 @@ def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
     counted(laid_out)
     status, said = laid_out.execute(f"{GUARD} account --count /run 2>&1")
     assert (status, "isn't on a Btrfs disk" in said) == (UNAVAILABLE, True), said
-    assert laid_out.succeed("ls /var/lib/disk-guard/account | wc -l").strip() == "1"
+    # Beside the guard's own note of its last count, the one folder of the disk counted.
+    folders = "find /var/lib/disk-guard/account -mindepth 1 -maxdepth 1 -type d | wc -l"
+    assert laid_out.succeed(folders).strip() == "1"
 
 
 def moves_stamp(machine: BaseMachine) -> str:

@@ -160,7 +160,7 @@
 # under way, then by 25 that day for a count after a balance that no
 # look met: only the kernel stamps its tree of moves, moves the runs
 # and leaves each subvolume's own stamp for the count to read by, then
-# by 7 that day for what a count can't count as declared: only a mounted
+# by 8 that day for what a count can't count as declared: only a mounted
 # disk has what a link leads to counted where it lies and a file two
 # classes declare counted once, and only the machine's unit keeps its
 # own note of the count it ran to its end.
@@ -180,7 +180,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 47037;
+    vm-test-lines = 47038;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
