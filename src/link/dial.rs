@@ -1264,8 +1264,9 @@ mod tests {
 
         let mut connection = way.dial("work").await.expect("the program starts");
         assert_eq!(
-            connection.hello_within, None,
-            "the link waits on the program as long as it runs, setting the machine up"
+            connection.hello_within,
+            Some(Duration::from_secs(900)),
+            "the link waits fifteen minutes on the program of a machine not yet named"
         );
         connection
             .writing
@@ -1861,8 +1862,13 @@ mod tests {
         );
     }
 
+    // Council 000002 of 9 December 2026 (F16, F23): a program that
+    // had named no machine this run had no bound on its hello, and
+    // every way of a node just started is one, so a tunnel that
+    // wedged silently then was waited on for good: nothing ended its
+    // program and nothing dialled its machine again.
     #[tokio::test]
-    async fn a_program_bounds_the_hello_only_once_its_machine_is_named() {
+    async fn a_program_bounds_the_hello_of_a_machine_not_yet_named_and_sooner_once_it_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let program = Program {
             program: provider(dir.path(), "exec cat\n"),
@@ -1874,8 +1880,10 @@ mod tests {
 
         let making = program.dial("work").await.expect("the program starts");
         assert_eq!(
-            making.hello_within, None,
-            "a machine not yet named may be in the making, so its hello isn't bounded"
+            making.hello_within,
+            Some(Duration::from_secs(900)),
+            "a machine not yet named may be met for the first time, so its hello has \
+             fifteen minutes, and no longer"
         );
         program.named.set("skiff".to_owned()).expect("named once");
         let made = program
