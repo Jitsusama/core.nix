@@ -12,9 +12,9 @@
 #   own     how the script ends a failure of its own
 #   realm   the realm whose starts are asked of, nothing for mycelium's own
 #   record  the stop as it was said
-#   sent    when the stop was said, for a stop, and for a resume when
-#           it was typed or the look that sends it began, in the
-#           sender's clock's seconds
+#   sent    when this run was sent, in the sender's clock's seconds,
+#           and no sooner than its stop was said, or for a resume
+#           than it was typed or the look that sends it began
 #   told    how many bytes of an answer are told
 #   within  how many seconds from its stop's sending a resume takes
 #           that stop to be running still
@@ -99,9 +99,10 @@ sweep() {
 # leaves its mark all the same where it can, as each resume that ends
 # well does: each run of a stop is sent before its resume, so one that
 # begins after its resume ran here came late, held up on the way, and
-# nothing sent after it would let go what it refused: a resume sent
-# here again finds this mark and asks nothing, and a record put back
-# is ended again only where one is so sent. Such a stop does nothing:
+# nothing sent after it would let go what it refused: this realm's
+# resume sent here again finds this mark and asks nothing, and a
+# record put back is ended again only where a resume is sent here
+# after. Such a stop does nothing:
 # the record stays as its resume left it, or unwritten, and no start
 # is refused. It ends as
 # a failure of its own and says why, so whoever still listens, as where
@@ -120,20 +121,31 @@ sweep() {
 # starts let go under a stop still asking would be refused once that
 # stop was answered, with nothing sent after that lets them go, and a
 # record resumed under one not yet written would be put back
-# standing. A stop that finds any mark of its resume's came late, as
-# one that finds that resume's `resumed` mark, and does nothing: its
-# resume was sent, whether or not it has ended.
+# standing. A stop that finds any mark of its resume's does nothing,
+# as one that finds that resume's `resumed` mark: its resume was
+# sent, whether it has ended, still runs or only waits its turn, its
+# mark there for the moment it takes to say so. It looks twice: as
+# it begins, before it notes its realms or writes its record, and
+# once its starts are listed, before it reads whether any is
+# refused, since a list may take as long as an ask does. Found at
+# the second look, its resume leaves the stop refusing no start and
+# keeping none. The record the stop wrote is written over by a
+# resume that writes its own after it, then or when it is sent
+# again; where its own came first, or it found none, the stop's is
+# the record put back standing, said below.
 #
 # A mark is told by when its run was sent and by nothing of the shell
 # that left it, since a run fenced into process numbers of its own
 # could ask nothing of another's; the shell's number in its name only
 # keeps two runs sent in one second from sharing a mark, and that
 # only where their shells' numbers differ. So a stop's
-# mark holds its turn until `within` seconds after its stop was said
+# mark holds its turn until `within` seconds after that run was sent
 # and no longer, whether its stop still asks or its killed shell left
-# it: a resume waits that long, which for a stop said before it is
-# until it is sent again at most, and then goes ahead as each did
-# before there were turns. A resume that ends well takes away
+# it: a resume waits that long, which for a stop sent before it is
+# until its sender sends it again a minute on, and then goes ahead
+# as each did before there were turns; one sent again sooner, as one
+# typed twice or one whose sender couldn't keep when it is due,
+# waits once more. A resume that ends well takes away
 # what marks of either are left, as a stop come after it does nothing
 # and a resume after it lets nothing go. A mark that can't be written
 # fails no run, which then takes its turn unseen. The times are the
@@ -142,13 +154,17 @@ sweep() {
 # later, and is waited out as far the other way.
 #
 # Two things are left open. A stop that still asks `within` seconds
-# after it was said, as one held up on the way and begun that late
+# after it was sent, as one held up on the way and begun that late
 # does from its start, or one whose sender's clock reads the two that
-# far apart, isn't waited for: a resume that crosses it then
-# may let go starts it refuses after, or resume a record it puts back
-# standing, with nothing sent after that lets those starts go, and the
-# record ended again only where a resume is sent here once more, as
-# before there were turns. And
+# far apart, isn't waited for. A resume that then runs whole while it
+# lists agents' starts is found at its second look. One that runs
+# after that look and before its hold is answered has the starts it
+# let go refused after it, and one that ends well having written its
+# record, or found none, between the stop's first look and its
+# record's landing has the stop's put back standing after it: nothing
+# sent after lets those starts go, and the record is
+# ended again only where a resume is sent here once more, as before
+# there were turns. And
 # the resume's mark is only where a resume ran: one mycelium says it
 # never ran, after a stop it said it never ran either, isn't sent
 # again, so that stop come late lands as before. One that only went
@@ -417,6 +433,23 @@ resume)
 	# instead let a refusal of Joel's go wherever a second list failed.
 	found
 	l=$("$m" starts list "$@" 2>/dev/null) || l=
+	# The second look for its resume, once the list has answered and
+	# before what it said is read. Its turn's mark is looked for
+	# first, as at the first look: a resume that ends well leaves
+	# `resumed` before it takes its turn's mark away, so one that
+	# ends between the two is found by the second, where the other
+	# way round neither would find it.
+	nearest "$other"
+	if [ -e "$resumed" ]; then
+		echo "the stop's resume ran here while the stop did," \
+			"so it refuses none here" >&2
+		exit "${own:?}"
+	fi
+	if [ -n "$near" ]; then
+		echo "the stop's resume began here while the stop ran," \
+			"so it refuses none here" >&2
+		exit "${own:?}"
+	fi
 	earlier=no
 	if [ -e "$stopped" ]; then
 		earlier=yes
