@@ -3278,39 +3278,6 @@ mod tests {
         }
     }
 
-    // PROTOCOL.md quotes the fixed words a desk's cell is fed, a copy
-    // kept by hand beside the code's, which nothing held to them: the
-    // two could part with every test passing.
-    #[test]
-    fn what_is_written_of_a_desks_words_is_what_the_node_says() {
-        let said = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let protocol = said(include_str!("../PROTOCOL.md"));
-        let own = format!("{}. ", item("jsama/tern", 12).words(Source::Github));
-        let fixed = |quest| {
-            let words = desked(quest).words(Source::Github);
-            let after = words
-                .strip_prefix(&own)
-                .expect("the item's own words first");
-            after.to_owned()
-        };
-        let unclaimed = fixed(None);
-        let (both, _) = unclaimed
-            .split_once(" No answer is owed")
-            .expect("what is owed is said last");
-        let claimed = fixed(Some("ID"));
-        let quoted = [
-            both,
-            unclaimed[both.len()..].trim_start(),
-            claimed[both.len()..].trim_start(),
-        ];
-        for words in quoted {
-            assert!(
-                protocol.contains(&format!("`{words}`")),
-                "PROTOCOL.md quotes: {words}"
-            );
-        }
-    }
-
     // A room's door tells a desk's feeding the node said as itself
     // from the node's other words by what it says of feeding a desk,
     // so every desk's words must hold these, whichever way they end

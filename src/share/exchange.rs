@@ -2771,17 +2771,18 @@ const TAKEN_BACK: &str = "taken-back";
 const GIVEN_SINCE: &str = "given-since";
 
 /// The most files a scratch folder named for sharing may hold, so a
-/// folder of bulk data isn't named by mistake.
-const MOST_FILES: u64 = 10_000;
+/// folder of bulk data isn't named by mistake. PROTOCOL.md says this
+/// and the three limits below, read against them in tests/written.rs.
+pub const MOST_FILES: u64 = 10_000;
 /// The most bytes a scratch folder named for sharing may hold: room for a
 /// carry's handover of several long sessions at once.
-const MOST_BYTES: u64 = 4 << 30;
+pub const MOST_BYTES: u64 = 4 << 30;
 /// The largest file a scratch folder named for sharing may hold: a file
 /// crosses in pieces, but is held whole once it lands, to be settled.
 /// A session that has run for days writes a file of hundreds of
 /// megabytes, and its quest can't move without it, so this is past the
 /// largest seen (360 MB, on 23 November) with room to grow.
-const LARGEST_FILE: u64 = 512 << 20;
+pub const LARGEST_FILE: u64 = 512 << 20;
 
 /// How many quests deep a quest may sit under others.
 const MOST_NESTED: usize = 16;
@@ -3036,7 +3037,7 @@ const BEGUN_STANDS: Duration = Duration::from_secs(24 * 60 * 60);
 /// bytes: a quest's record is words, and a worker is held to what this
 /// machine asks of it. No scratch file larger is sent to a worker
 /// either, but one a carry names ([`too_large_for_worker`]).
-pub(super) const WORKER_LARGEST: u64 = 16 << 20;
+pub const WORKER_LARGEST: u64 = 16 << 20;
 
 /// The largest file sent whole, in its own bytes: one sent whole is one
 /// line on the link, read, hashed and encoded before it goes, so a
@@ -22461,21 +22462,6 @@ mod tests {
         );
     }
 
-    // PROTOCOL.md said a named folder past 1 GiB or a file past 64 MiB is
-    // refused, while the node refuses past 4 GiB and 512 MiB: whoever
-    // sized a carry by what was written went by a quarter and an eighth
-    // of what crosses. It says what the node holds, read here against it.
-    #[test]
-    fn what_is_written_of_a_named_folders_limits_is_what_the_node_holds() {
-        let said = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-        assert_eq!(MOST_FILES, 10_000, "written as 10,000");
-        let folder = format!("more than 10,000 files or {} GiB", MOST_BYTES >> 30);
-        let file = format!("a file over {} MiB", LARGEST_FILE >> 20);
-        let protocol = said(include_str!("../../PROTOCOL.md"));
-        let written = format!("A folder holding {folder}, or {file}, is refused when named");
-        assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
-    }
-
     /// The files of [`QUEST`] that `near` says it holds at its next look.
     fn holds_said(near: &mut Exchange) -> BTreeSet<String> {
         near.watch.hear_anything();
@@ -25406,17 +25392,6 @@ mod tests {
         };
         assert_ne!(as_of(1, 2), as_of(2, 1), "each at the other's time");
         assert_eq!(as_of(1, 2), as_of(1, 2), "and the same carries as the same");
-    }
-
-    #[test]
-    fn what_is_written_of_a_workers_largest_scratch_file_is_what_the_node_holds() {
-        let protocol = include_str!("../../PROTOCOL.md");
-        let protocol = protocol.split_whitespace().collect::<Vec<_>>().join(" ");
-        let written = format!(
-            "A worker is sent no scratch file over {} MiB",
-            WORKER_LARGEST >> 20
-        );
-        assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
     }
 
     #[test]

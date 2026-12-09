@@ -60048,11 +60048,6 @@ exec sleep 30 >/dev/null 2>&1
             run.work.needs.push(cores_free(asked));
             refused_by(&tern, run).await
         };
-        assert!(
-            include_str!("../../PROTOCOL.md")
-                .contains(&format!("`{}`", CORES_TAKEN_NOW.trim_end())),
-            "PROTOCOL.md says the words as the node does"
-        );
         let why = refused(7).await;
         let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
         assert!(

@@ -1,0 +1,117 @@
+//! What PROTOCOL.md says of the node's own words and limits, read
+//! against what the crate holds.
+//!
+//! A test that reads PROTOCOL.md against the crate lives here: it
+//! calls only what the crate makes public, so it builds on the library
+//! the command's tests already need and adds seconds beside them, and
+//! the checks a merge waits for run this file with those tests
+//! (nix/checks.nix), where the library's own tests are left for main.
+//! Until 9 December 2026 these were tests of the library's, so a head
+//! that changed the document or the value alone merged green and
+//! stood red at main.
+
+use mycelium::feed::{Desked, Fed, Item, Named, Reason};
+use mycelium::node::CORES_TAKEN_NOW;
+use mycelium::receptor::Source;
+use mycelium::share::exchange::{LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST};
+
+/// PROTOCOL.md as it reads: the document wraps its lines, so a run of
+/// spaces of any kind counts as one.
+fn protocol() -> String {
+    include_str!("../PROTOCOL.md")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A change a receptor says asks its person's review.
+fn item() -> Item {
+    let since = "2026-11-18T06:00:00Z".parse().expect("a time");
+    Item::new(
+        Named::Change("jsama/tern".to_owned(), 12),
+        Reason::ReviewAsked,
+        since,
+    )
+}
+
+/// A desk's cell fed [`item`], which `quest` claims where one is named.
+fn desked(quest: Option<&str>) -> Desked {
+    let fed = Fed {
+        cell: "KESTRL".to_owned(),
+        item: item(),
+        at: "2026-11-18T06:00:00Z".parse().expect("a time"),
+    };
+    Desked {
+        fed,
+        session: "s-kestrl".to_owned(),
+        claimed_by: quest.map(str::to_owned),
+        starts: true,
+    }
+}
+
+// PROTOCOL.md quotes the fixed words a desk's cell is fed, a copy
+// kept by hand beside the code's, which nothing held to them: the
+// two could part with every test passing.
+#[test]
+fn what_is_written_of_a_desks_words_is_what_the_node_says() {
+    let protocol = protocol();
+    let own = format!("{}. ", item().words(Source::Github));
+    let fixed = |quest| {
+        let words = desked(quest).words(Source::Github);
+        let after = words
+            .strip_prefix(&own)
+            .expect("the item's own words first");
+        after.to_owned()
+    };
+    let unclaimed = fixed(None);
+    let (both, _) = unclaimed
+        .split_once(" No answer is owed")
+        .expect("what is owed is said last");
+    let claimed = fixed(Some("ID"));
+    let quoted = [
+        both,
+        unclaimed[both.len()..].trim_start(),
+        claimed[both.len()..].trim_start(),
+    ];
+    for words in quoted {
+        assert!(
+            protocol.contains(&format!("`{words}`")),
+            "PROTOCOL.md quotes: {words}"
+        );
+    }
+}
+
+// PROTOCOL.md said a named folder past 1 GiB or a file past 64 MiB is
+// refused, while the node refuses past 4 GiB and 512 MiB: whoever
+// sized a carry by what was written went by a quarter and an eighth
+// of what crosses. It says what the node holds, read here against it.
+#[test]
+fn what_is_written_of_a_named_folders_limits_is_what_the_node_holds() {
+    assert_eq!(MOST_FILES, 10_000, "written as 10,000");
+    let folder = format!("more than 10,000 files or {} GiB", MOST_BYTES >> 30);
+    let file = format!("a file over {} MiB", LARGEST_FILE >> 20);
+    let written = format!("A folder holding {folder}, or {file}, is refused when named");
+    assert!(protocol().contains(&written), "PROTOCOL.md says: {written}");
+}
+
+#[test]
+fn what_is_written_of_a_workers_largest_scratch_file_is_what_the_node_holds() {
+    let written = format!(
+        "A worker is sent no scratch file over {} MiB",
+        WORKER_LARGEST >> 20
+    );
+    assert!(protocol().contains(&written), "PROTOCOL.md says: {written}");
+}
+
+// The words open a run's refusal where the node sent it nowhere for
+// cores taken now, and their asker reads them there and nowhere else,
+// so the document quotes them as the node says them, the space that
+// ends them apart. That they open the refusal is the node's own test.
+#[test]
+fn what_is_written_of_a_refusal_for_cores_taken_now_is_what_the_node_says() {
+    let words = CORES_TAKEN_NOW.trim_end();
+    assert!(
+        protocol().contains(&format!("`{words}`")),
+        "PROTOCOL.md quotes: {words}"
+    );
+}

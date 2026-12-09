@@ -261,6 +261,48 @@ fn a_line_that_reads_the_source_is_told_from_one_that_reads_what_is_written() {
     assert!(!reads_the_source("let source = read(\"clones.rs\");"));
 }
 
+/// Each line under src that takes PROTOCOL.md in as text: the file
+/// under src, then the line. The spellings [`reads_the_source`] sees
+/// of a taking-in, each on one line, and no other.
+fn takings_in_of_what_is_written() -> Vec<String> {
+    let src = src();
+    let mut found = Vec::new();
+    walk(&src, &[], &mut found);
+    found.sort();
+    let takes_in = ["include_str!(", "include_bytes!("];
+    found
+        .iter()
+        .flat_map(|path| {
+            let text = std::fs::read_to_string(path).expect("a source");
+            let file = path.strip_prefix(&src).expect("a file under src");
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.starts_with("//"))
+                .filter(|line| takes_in.iter().any(|taking| line.contains(taking)))
+                .filter(|line| line.contains("PROTOCOL.md\""))
+                .map(|line| format!("{}: {line}", file.display()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+// 9 December 2026: five tests of the library's read PROTOCOL.md
+// against the crate's own values, and the checks a merge waits for
+// build no test of the library's, so the document and a value could
+// part at a merge whose checks were green. Four are tests of
+// tests/written.rs now, which those checks run. The link's stays:
+// the two refusals it reads are worded inside the link, where no
+// test outside the crate reaches them.
+#[test]
+fn no_test_under_src_reads_what_is_written_but_the_links() {
+    assert_eq!(
+        takings_in_of_what_is_written(),
+        ["link/mod.rs: let written = include_str!(\"../../PROTOCOL.md\")"],
+        "a test that reads PROTOCOL.md against the crate lives in \
+         tests/written.rs, which the checks a merge waits for run"
+    );
+}
+
 /// Each line of the crate's code, its tests apart, that says who
 /// keeps copies on a link otherwise than by naming nobody or by
 /// declaring the field: the file under src, then the line.
