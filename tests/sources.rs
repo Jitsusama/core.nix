@@ -44,13 +44,29 @@ fn before_its_tests(text: &str) -> String {
 }
 
 /// `code` without the lines that are a comment alone, so what a
-/// test counts there is what the program runs.
+/// test counts there is what the program runs. A comment after code
+/// on its line, and one between `/*` and `*/`, is read as code
+/// still: the source these tests read writes neither.
 fn uncommented(code: &str) -> String {
     let runs: Vec<&str> = code
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))
         .collect();
     runs.join("\n")
+}
+
+// Our council on that helper (000094, F3, F7, F13 and F22) and the
+// keeper of this file: nothing failed were it to strike nothing, and
+// it reads a comment after code, or one in a block, as code. Held as
+// it is, so a change to either is seen.
+#[test]
+fn only_a_line_that_is_a_comment_alone_is_struck_from_what_runs() {
+    let code = "a();\n    // b();\nc(); // d();\n/* e(); */\n/// f\ng();";
+    assert_eq!(
+        uncommented(code),
+        "a();\nc(); // d();\n/* e(); */\ng();",
+        "a comment on a line of its own is struck, a doc comment too, and no other"
+    );
 }
 
 // #711's round (B): a test module nested in code ended the read, so
@@ -469,7 +485,12 @@ fn each_place_that_says_a_hold_was_not_read_says_it_by_the_one_constant() {
          says it otherwise, is to be held here too"
     );
     for says in ["fn held_roomed(", "own_hold_unasked(named.is_some(), held)"] {
-        let (_, after) = code.split_once(says).expect("the place is there");
+        let (_, after) = code.split_once(says).unwrap_or_else(|| {
+            panic!(
+                "main.rs holds {says} no more: name here, in its place, where a hold \
+                 unread is now said"
+            )
+        });
         let near: String = after.lines().take(6).collect();
         assert!(
             near.contains("{HOLD_UNREAD}"),

@@ -350,7 +350,8 @@ fn a_hold_unread_off_its_node_is_said_with_which_of_three_causes_left_it_unasked
 
     let unread = |told: &str, args: &[&str], why: &str| {
         let listed = asking(home.path(), &worker, told, None, args);
-        assert!(listed.status.success(), "{why}: it ends well");
+        let told_of = said(&listed.stderr);
+        assert!(listed.status.success(), "{why}: it ends well: {told_of}");
         assert_eq!(said(&listed.stderr), unread_for(why), "said alone");
         assert_eq!(said(&listed.stdout).lines().count(), 1, "{why}: one line");
         assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "{why}: as before");
@@ -512,15 +513,20 @@ fn a_process_named_no_worker_socket_is_told_nothing_of_one_hold_or_with_no_realm
 }
 
 // The same rows: a socket named with `--socket` is the cause said
-// in the realm the process is told too, where no socket need stand
-// at the node's place for its worker socket to go unasked.
+// in the realm the process is told too. Our council on this pin
+// (000094, F1, F6, F12 and F18): it ran what the test of the three
+// causes runs, input for input, and the pair it was written for was
+// run by nothing: a socket named where one stands at the node's
+// place as well, so two causes hold and the first judged is said.
 #[test]
-fn a_socket_named_is_the_cause_said_in_the_realm_the_process_is_told_too() {
+fn a_socket_named_is_the_cause_said_where_one_stands_at_the_nodes_place_too() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
     let elsewhere = home.path().join("elsewhere.sock");
     let named = ["--socket", elsewhere.to_str().expect("a path"), "holds"];
+    let stands = home.path().join("mycelium").join("work.sock");
+    fs::write(stands, b"").expect("a socket's place");
 
     let listed = asking(home.path(), &worker, "work", None, &named);
     assert!(
@@ -559,6 +565,62 @@ fn a_worker_socket_named_as_nothing_is_one_named_all_the_same() {
         said(&listed.stderr),
         unread_for("MYCELIUM_REALM doesn't name the realm asked"),
         "told as one named a socket is"
+    );
+    assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "and the list as before");
+}
+
+// Our council on the three pins above (000094, F2, F14 and F19): a
+// process told no realm was run only where no worker socket is
+// named, the one place the realm told changes nothing said. Named
+// one, it is told its hold wasn't read, for the realm: no realm
+// told names the realm asked no more than another's does.
+#[test]
+fn a_process_named_a_worker_socket_and_told_no_realm_is_told_its_hold_was_not_read() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+
+    let listed = unnamed(home.path(), "play", None, &["holds"])
+        .env("MYCELIUM_WORKER_SOCKET", &worker)
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("mycelium runs");
+    assert!(
+        listed.status.success(),
+        "it ends well: {}",
+        said(&listed.stderr)
+    );
+    assert_eq!(
+        said(&listed.stderr),
+        unread_for("MYCELIUM_REALM doesn't name the realm asked"),
+        "told for the realm, as one told another realm is"
+    );
+    assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "and the list as before");
+    assert!(asked.lock().expect("heard").is_empty(), "its node unasked");
+}
+
+// The same council (F8, F15 and F20): a worker socket named as
+// nothing was run only in a realm the process is not told, where
+// that socket is never opened. In the realm told it is asked, as
+// any named is, and answers nothing: the line is said with why the
+// ask failed, in the system's own words, and the folder is listed
+// as before. Pinned as it is.
+#[test]
+fn a_worker_socket_named_as_nothing_is_asked_in_the_realm_told_and_said_unread() {
+    let home = tempfile::tempdir().expect("a home");
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+
+    let listed = unnamed(home.path(), "work", None, &["holds"])
+        .env("MYCELIUM_WORKER_SOCKET", "")
+        .output()
+        .expect("mycelium runs");
+    let why = said(&listed.stderr);
+    assert!(listed.status.success(), "it ends well: {why}");
+    assert!(
+        why.starts_with("mycelium: the hold this runs in wasn't read of its node: ")
+            && why.lines().count() == 1
+            && !why.contains("wasn't asked"),
+        "the line alone, with why the ask of that socket failed: {why}"
     );
     assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "and the list as before");
 }
