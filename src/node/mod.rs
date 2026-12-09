@@ -15961,9 +15961,9 @@ impl<S: Store> Shared<S> {
     /// fence at the least too, whatever it ran in: one that ran
     /// unfenced comes back fenced. Bringing it back is an agent's
     /// start, so while the person's stop of agents' starts stands, and
-    /// on a machine that holds no agent's start in a fence, as a Mac
-    /// whose node fences no held start, it isn't started again at all,
-    /// which the log alone says. One it failed at its start or after
+    /// on a machine that holds no agent's start in a fence, it isn't
+    /// started again at all, which the log alone says. One it failed
+    /// at its start or after
     /// is brought back by nobody, since a start asked may have landed.
     /// It carries on from this node's memory, for as long as any carry
     /// carried on waits ([`CARRIED_ON_WITHIN`]): a node stopped before

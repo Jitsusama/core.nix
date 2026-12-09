@@ -8194,7 +8194,9 @@ session says of itself:
   is refused in the same words, with nothing kept. A room another's
   make booked, named in `agent-rooms`, still takes it in the agent
   fence, as it takes any session carried there; one the session's
-  own make booked sets it no such floor. Where `to`
+  own make booked sets it no such floor where `agent-rooms` names
+  it too, and takes none of the node's own carries where it
+  doesn't (see A Machine Easing Itself). Where `to`
   doesn't say `attended`, as a node too old to or one whose
   link's end measures alone, it is read as neither and the session
   is refused, as `tern keeps only the fence a carried session's
@@ -9098,8 +9100,8 @@ here by the same node and asked to go on, where any carried-on
 carry's would be: in the agent fence at the least, whatever it ran
 in. Bringing it back is an agent's start too, so it isn't brought
 back while the person's stop of agents' starts stands, nor on a
-machine that holds no agent's start in a fence, as a Mac whose node
-fences no held start; the log alone says so. One whose carry failed
+machine that holds no agent's start in a fence; the log alone says
+so. One whose carry failed
 at its start or after is brought back by nobody, since a start asked
 may have landed: a stop made once the carry was kept fails it there,
 as does a start `to` refuses.
@@ -14650,10 +14652,11 @@ record read only from the harness's own state. Anything that can't be
 read refuses, as on a Mac itself, and each start let through is told
 in the node's log with who asked, their quests, what it declared, its
 folder and its program. A carry to a Mac whose node doesn't say
-`fences_held`, ordered or made by a node easing itself, is refused
-before any session ends unless the session claims and has shown no
-fence and was never seen stricter, and the
-Mac's `none` fence is still judged as firm as here. The person's start is
+`fences_held` is refused before any session ends: one ordered,
+unless the session claims and has shown no fence and was never seen
+stricter, and the Mac's `none` fence is still judged as firm as
+here; one a node makes to ease itself, always, since the node asks
+its start in the agent fence at the least. The person's start is
 relayed as theirs, but a machine no person works at, or one where the
 link's end can't be named, judges it an agent's, unless that machine is
 a worker that keeps which one made it and its link's end says that one
