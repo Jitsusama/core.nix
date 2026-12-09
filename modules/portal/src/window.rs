@@ -59,7 +59,7 @@ use crate::mouse;
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::seen::Seen;
-use crate::shell::Back;
+use crate::shell::{self, Back};
 use crate::theme::Theme;
 use crate::verbs;
 use crate::wrote::Written;
@@ -216,6 +216,9 @@ pub struct Window<Out: Write> {
     pointer: mouse::Asked,
     /// The code the join's program ended with.
     went: Option<i32>,
+    /// How that end is said to the shell, where it wasn't a good one
+    /// (shell.rs, `cut`).
+    cut: Option<i32>,
     /// Which join this is of the window's, counted from its first, so
     /// what a join left behind says is told from what this one does.
     join: u64,
@@ -398,6 +401,7 @@ impl<Out: Write> Window<Out> {
             asked: keys::asked_of_terminal(alacritty_terminal::term::TermMode::empty()),
             pointer: mouse::Asked::Nothing,
             went: None,
+            cut: None,
             join: 0,
             tell,
             asks,
@@ -683,7 +687,10 @@ impl<Out: Write> Window<Out> {
             Said::ClipboardStore(ClipboardType::Selection, text) => {
                 queue!(self.aside, CopyToClipboard::to_primary_from(text))?;
             }
-            Said::ChildExit(status) => self.went = status.code(),
+            Said::ChildExit(status) => {
+                self.went = status.code();
+                self.cut = shell::cut(status);
+            }
             Said::Exit => {
                 return Ok(Some(Ended::Went {
                     code: self.went,
@@ -1200,6 +1207,7 @@ fn hold(
         let _ = takes.send(Told::Took(wrote));
     });
     let outs = (hands.frames, hands.asides);
+    let reach = opens.reach.clone();
     let mut window = Window::open(outs, opens, size, square(), tell.clone())?;
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
@@ -1211,6 +1219,15 @@ fn hold(
     // returns: what he copied last is written, and no more of a frame
     // than the part the terminal is taking.
     hands.closes.close();
+    if let (Ok(Ended::Went { .. }), Some(how)) = (&ended, window.cut) {
+        // A join that ended badly by itself is said to the shell,
+        // which offers the cell again where its way was cut under a
+        // session another machine runs on. The cell's last screen
+        // stays up meanwhile: the terminal goes back as this returns.
+        let session = reach.session(&window.cell).ok();
+        let named = std::env::var(shell::NAMED).unwrap_or_default();
+        shell::join_ended(&window.cell, session.as_ref(), how, &named);
+    }
     ended
 }
 
