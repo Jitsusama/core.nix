@@ -295,7 +295,8 @@ impl<Out: Write> Window<Out> {
     /// says that the node holds that cell no more. On a part of the
     /// cell's screen, Return puts the list away and takes the
     /// window's own cursor to that part, the keys the window's still,
-    /// and lists the parts anew where that one is there no more.
+    /// and lists the parts anew where that one is there no more. A
+    /// row of the key list is only read, which Return on one says.
     pub(super) fn open_chosen(&mut self) {
         if self.finding.lists == Lists::Outline {
             // A cell goes on writing under its outline, and a screen
@@ -347,6 +348,10 @@ impl<Out: Write> Window<Out> {
                 self.joined.goes_to(row);
                 return;
             }
+            Some(Found::Help(row)) => {
+                self.modes.note = Some(vec![row.only_read()]);
+                return;
+            }
             None => return,
         };
         let listed = matches!(self.modes.mode, Mode::Listed(_));
@@ -363,16 +368,6 @@ impl<Out: Write> Window<Out> {
             return;
         }
         self.ask_to_open(cell, By::Return);
-    }
-
-    /// Floats the finder on the outline of the cell shown, as `gO`
-    /// lists a page's headings in his editor: the choice rests on the
-    /// part the window's own cursor stands in, so the list opens on
-    /// where he is, and on the first part where he stands over it.
-    pub(super) fn outlines(&mut self) {
-        self.finding.lists = Lists::Outline;
-        self.choose(Step::First);
-        self.rests_where_he_stands();
     }
 
     /// Opens the cell this window showed before the one it shows now,

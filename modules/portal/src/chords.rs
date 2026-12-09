@@ -70,6 +70,16 @@ pub fn verbs() -> &'static [Verb] {
     VERBS.get_or_init(|| read(KEYS))
 }
 
+/// Every key the file lists, in its order: its chord, what it does
+/// and where it works, which the file leaves unsaid of Normal.
+pub fn every() -> Vec<[String; 3]> {
+    let owned = |key: &toml::Value, field| said(key, field).unwrap_or_default().to_owned();
+    listed(KEYS)
+        .iter()
+        .map(|key| ["chord", "does", "when"].map(|field| owned(key, field)))
+        .collect()
+}
+
 /// Where a key works that is taken from the cell, as the file says it.
 const CELL: &str = "while the cell has the keys";
 
@@ -176,6 +186,7 @@ mod tests {
             ("Page_Down", ..) => key(KeyCode::PageDown, held),
             ("Up", ..) => key(KeyCode::Up, held),
             ("Down", ..) => key(KeyCode::Down, held),
+            ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
             }
@@ -545,6 +556,7 @@ mod tests {
             "copy-selection" => (vec![Does::Yank], Mode::Normal),
             "open" => (vec![Does::Open], from.clone()),
             "outline" => (vec![Does::Outline], Mode::Listed(String::new())),
+            "show-keys" => (vec![Does::Keys], Mode::Listed(String::new())),
             "heading-on" => (vec![parted(false)], Mode::Normal),
             "heading-back" => (vec![parted(true)], Mode::Normal),
             "next-row" => chose(1),
@@ -611,6 +623,7 @@ mod tests {
             "next" => (vec![Does::Next], Mode::Normal),
             "find" => (vec![Does::Choose(Step::First)], Mode::Find(String::new())),
             "close" => (vec![Does::Leave], Mode::Normal),
+            "keys" => (vec![Does::Keys], Mode::Listed(String::new())),
             other => panic!("the file names the verb {other}, which the tests can't judge"),
         }
     }

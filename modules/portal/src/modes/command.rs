@@ -32,6 +32,9 @@ enum Runs {
     /// Opens the next cell as the finder lists them, or the one
     /// before, as `:bn` and `:bp` go round his buffers.
     Steps { back: bool },
+    /// Lists the portal's own keys, as `:help` opens his editor's
+    /// help: the finder's list of them, the keys its own.
+    Helps,
 }
 
 /// A command the line knows.
@@ -77,7 +80,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 9] = [
+const COMMANDS: [Known; 10] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -87,6 +90,7 @@ const COMMANDS: [Known; 9] = [
     known("bNext", "bN", "before", Runs::Steps { back: true }),
     known("buffers", "buffers", "lists", Runs::Lists),
     known("files", "files", "lists", Runs::Lists),
+    known("help", "h", "lists keys", Runs::Helps),
 ];
 
 /// What the menu's keys are going through on the command line, as his
@@ -338,6 +342,13 @@ impl Modes {
                     Does::Named(after.to_owned())
                 }]
             }
+            // What follows it is typed over the list, so `:h close`
+            // lists the keys that close; over a list too, which the
+            // keys' own takes the place of.
+            Some(Runs::Helps) => {
+                self.mode = Mode::Listed(after.to_owned());
+                vec![Does::Keys]
+            }
             Some(_) if !after.is_empty() => {
                 // Vim's own words for it, E488.
                 self.note = Some(vec![format!("trailing characters: {after}")]);
@@ -580,7 +591,8 @@ mod tests {
                 "ls lists",
                 "b opens",
                 "bn next",
-                "bp before"
+                "bp before",
+                "h lists keys"
             ]
         );
         pressed(&mut modes, &[letter('q'), letter('u')]);
@@ -638,11 +650,11 @@ mod tests {
             let mut modes = typed_on("");
             // Back from the line as typed is the menu's last.
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "bprevious", "{before:?} from nothing");
+            assert_eq!(line(&modes), "help", "{before:?} from nothing");
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "bnext", "{before:?} again");
+            assert_eq!(line(&modes), "bprevious", "{before:?} again");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "bprevious", "Tab after");
+            assert_eq!(line(&modes), "help", "Tab after");
             pressed(&mut modes, from_ref(&next));
             assert_eq!(line(&modes), "quit", "Tab past the last");
         }

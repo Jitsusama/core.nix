@@ -113,6 +113,23 @@ does = "Close the window, leaving the cell running"
 act = "close"
 group = "cells"
 
+# His editor's key for every key there, and Vim's own for its help: the
+# finder's list of the keys this file lists, each under the place it
+# works in, which the command `:help` lists too (src/help.rs).
+[[key]]
+chord = "Space ?"
+does = "Show every key here"
+act = "show-keys"
+group = "commands"
+verb = "keys"
+says = "every key here"
+
+[[key]]
+chord = "F1"
+does = "Show every key here"
+act = "show-keys"
+group = "commands"
+
 [[key]]
 chord = "Escape"
 does = "Cancel a waiting key, a cell being opened, a command or a search; stop typing in the finder"

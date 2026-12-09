@@ -7,6 +7,7 @@ use std::io::Write;
 use super::super::Window;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
+use crate::help;
 use crate::lines::{self, Under};
 use crate::modes::Step;
 use crate::outline;
@@ -120,6 +121,7 @@ impl<Out: Write> Window<Out> {
             // doesn't list: a word then never finds more than the
             // list is said to hold.
             Lists::Search => every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &read)),
+            Lists::Keys => help::holds(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -162,6 +164,10 @@ impl<Out: Write> Window<Out> {
                 answering.map(Found::Part).collect()
             }
             Lists::Search => said(&grouped()).into_iter().flat_map(rows).collect(),
+            Lists::Keys => help::answering(typed)
+                .into_iter()
+                .map(Found::Help)
+                .collect(),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.
@@ -236,6 +242,26 @@ impl<Out: Write> Window<Out> {
         if lists == Lists::Outline {
             self.rests_where_he_stands();
         }
+    }
+
+    /// Floats the finder on the outline of the cell shown, as `gO`
+    /// lists a page's headings in his editor: the choice rests on the
+    /// part the window's own cursor stands in, so the list opens on
+    /// where he is, and on the first part where he stands over it.
+    pub(in crate::window) fn outlines(&mut self) {
+        self.finding.lists = Lists::Outline;
+        self.choose(Step::First);
+        self.rests_where_he_stands();
+    }
+
+    /// Floats the finder on the portal's own keys, as `:help` opens
+    /// a page in his editor: over whatever list was floating, which
+    /// is forgotten, the choice on the first place keys work in and
+    /// the keys the list's from the first.
+    pub(in crate::window) fn lists_keys(&mut self) {
+        self.forgets();
+        self.finding.lists = Lists::Keys;
+        self.choose(Step::First);
     }
 
     /// Rests the outline's choice on the part the window's own cursor
