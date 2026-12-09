@@ -163,31 +163,51 @@ QtObject {
             Awaited.answerTakes(heldGr, null, slow), { late: null, lateLeft: null,
                 waiting: null });
 
-        // What an answer not taken does about them: dropped as it came,
-        // it's late to the marked key and leaves a held one be; never come,
-        // it's late for nothing, the marked key's ask is left, and a held
-        // key waits on that source no longer.
-        Expect.same("an answer dropped as it came is late to the marked key, a held one left be",
-            Awaited.droppedTakes(heldGr, lateG, emoji, true), { late: { text: "g", began: 100 },
-                left: null, lateLeft: null, waiting: null });
+        // What the end of an ask let go does about the marked key: dropped
+        // as it came, it's late to it; never come, its daemon gone or
+        // refusing it, it's late for nothing and the key's ask is left.
+        Expect.same("an answer dropped as it came is late to the marked key",
+            Awaited.droppedTakes(lateG, emoji, true), { late: { text: "g", began: 100 },
+                left: null, lateLeft: null });
         Expect.same("one of two late sources' answers dropped as it came leaves the other late",
-            Awaited.droppedTakes(null, lateTwo, slow, true), { late: { text: "fo", began: 7 },
-                left: null, lateLeft: { text: "fo", sources: [emoji], began: 7 }, waiting: null });
-        Expect.same("one that never came is late for nothing: its ask is left, the held key let go",
-            Awaited.droppedTakes(heldGr, lateG, emoji, false), { late: null,
-                left: { text: "g", began: 100 }, lateLeft: null, waiting: [] });
-        Expect.same("one that never came with no key marked or held does nothing",
-            Awaited.droppedTakes(null, null, emoji, false), { late: null, left: null,
-                lateLeft: null, waiting: null });
+            Awaited.droppedTakes(lateTwo, slow, true), { late: { text: "fo", began: 7 },
+                left: null, lateLeft: { text: "fo", sources: [emoji], began: 7 } });
+        Expect.same("one let go that never came is late for nothing: the marked key's is left",
+            Awaited.droppedTakes(lateG, emoji, false), { late: null,
+                left: { text: "g", began: 100 }, lateLeft: null });
+        Expect.same("one of two late sources' asks let go that never came leaves the other late",
+            Awaited.droppedTakes(lateTwo, slow, false), { late: null,
+                left: { text: "fo", began: 7 },
+                lateLeft: { text: "fo", sources: [emoji], began: 7 } });
+        Expect.same("one let go that never came with no key marked does nothing",
+            Awaited.droppedTakes(null, emoji, false), { late: null, left: null,
+                lateLeft: null });
+        // A key held waits on its own ask, never on one let go, so neither
+        // end of one says what it waits on: said, a refusal of an older ask
+        // listed a key whose own answer was still coming.
+        Expect.same("an ask let go, come or not, says nothing of what a held key waits on",
+            [true, false].map(came => "waiting" in Awaited.droppedTakes(lateG, emoji, came)),
+            [false, false]);
+
+        // What an ask left unanswered does about them, its daemon gone or
+        // refusing with the ask for what's typed awaited: it's late for
+        // nothing, the marked key's ask is left, and a held key waits on
+        // that source no longer.
+        Expect.same("an ask left is late for nothing: the marked key's is left, the held key let go",
+            Awaited.leftTakes(heldGr, lateG, emoji), { left: { text: "g", began: 100 },
+                lateLeft: null, waiting: [] });
+        Expect.same("one left with no key marked or held does nothing",
+            Awaited.leftTakes(null, null, emoji), { left: null, lateLeft: null,
+                waiting: null });
         Expect.same("another source's going leaves the mark standing and the held key waiting",
-            [Awaited.droppedTakes(heldGr, lateG, slow, false).lateLeft === lateG,
-                Awaited.droppedTakes(heldGr, lateG, slow, false).waiting], [true, null]);
+            [Awaited.leftTakes(heldGr, lateG, slow).lateLeft === lateG,
+                Awaited.leftTakes(heldGr, lateG, slow).waiting], [true, null]);
         // A daemon gone inside a key's hold finds no mark yet: the key is let go of
         // that source there, or its bound ran out, marked it late for a source with
         // nothing on its way, and the hello's answer was said late by the restart.
         Expect.same("a key held for two sources, one gone unmarked, waits on the other alone",
-            Awaited.droppedTakes({ text: "fo", sources: [slow, emoji] }, null, emoji, false),
-            { late: null, left: null, lateLeft: null, waiting: [slow] });
+            Awaited.leftTakes({ text: "fo", sources: [slow, emoji] }, null, emoji),
+            { left: null, lateLeft: null, waiting: [slow] });
 
         // What the end of one of a source's asks says, several being out at once and
         // only the words searched last wanted: one wait is ended once.
