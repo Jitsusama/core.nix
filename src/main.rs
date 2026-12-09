@@ -1446,12 +1446,12 @@ struct Node {
     /// reads and how its agents run, so the journal shows it too.
     #[arg(long)]
     declared: Option<PathBuf>,
-    /// No person works on this machine, as in a cell lent from a basin,
-    /// where the person reaches it only over a link: the node takes
-    /// whoever asks it for an agent, a link's end too, since there it
-    /// runs as fenced as the agents beside it and nothing else would tell
-    /// them from the person. Given on the node's own command line, as a
-    /// file could be rewritten or fail to be read.
+    /// No person works on this machine: the person reaches it only
+    /// over a link. The node takes whoever asks it for an agent, a
+    /// link's end too, since there it runs as fenced as the agents
+    /// beside it and nothing else would tell them from the person.
+    /// Given on the node's own command line, as a file could be
+    /// rewritten or fail to be read.
     #[arg(long)]
     unattended: bool,
     /// The person's table of which receptors' climbs the node says on
@@ -12527,6 +12527,32 @@ mod tests {
             !processes_here(false).is_unattended(),
             "without it the machine's processes are read as they are"
         );
+    }
+
+    // A council on #2155: the flag's help gave a cell lent from a basin
+    // as a machine no person works on, which read as if such a cell's
+    // node is started so. PROTOCOL.md says none is yet, a room's among
+    // them, so the help names no machine as one.
+    #[test]
+    fn a_node_s_help_names_no_machine_as_one_started_unattended() {
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node
+            .get_arguments()
+            .find(|flag| flag.get_id() == "unattended");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            help.contains("No person works on this machine"),
+            "the flag's help says what it tells the node: {help:?}"
+        );
+        for unsaid in ["basin", "a cell lent", "a room"] {
+            assert!(
+                !help.contains(unsaid),
+                "the flag's help gives no {unsaid} as a machine run so: {help:?}"
+            );
+        }
     }
 
     // A stop whose own error was a broken pipe, as a node hanging up
