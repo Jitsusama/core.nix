@@ -456,3 +456,21 @@ async fn a_record_an_earlier_link_left_of_the_machine_that_keeps_copies_stands_a
         "and nothing this link hears of its machine is written over it"
     );
 }
+
+// Beside the two above, so they are seen to say a machine an end
+// keeps: the same words over a link that is no held dial's.
+#[tokio::test]
+async fn what_any_other_machine_says_of_its_machine_is_kept_as_ever() {
+    let skiff = Memory::default();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |made| made, None);
+    let hello = Frame::Hello(realm("kestrel").hello());
+    says(&mut far_writing, &[hello, kestrels_machine()]).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    drop(far_reading);
+    let kept = machines_kept(&skiff);
+    assert!(
+        kept.iter().any(|name| name == "kestrel"),
+        "a record of it is kept, as of any machine that links: {kept:?}"
+    );
+}
