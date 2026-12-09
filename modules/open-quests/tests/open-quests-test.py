@@ -645,12 +645,16 @@ def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
     lines = ["- [ ] 1.\tA\u200b line\x07", behind, coloured, "- [ ] 4. \x1b[1mBold\x1b[0m words"]
     # More orders than a word in a colour takes, and a line is withheld as holding them.
     lines += [eaten, "- [ ] 6. \x1b[1mone\x1b[0m and \x1b[4mtwo"]
+    # A heading of a word in a colour goes over its lines, and one of more is left blank.
+    lines += ["## \x1b[1mBold\x1b[0m", "- [ ] 7. Under it"]
+    lines += ["## \x1b[1mOne\x1b[0m and \x1b[4mtwo", "- [ ] 8. Under none"]
     kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
     kept.quest(HOME, readme(HOME, "\x1b[1mA\x1b[0m \x1b[4mtitle", "- [ ] 1. Open"))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
     assert quest["title"] == "Title"
-    first, second, third, fourth, fifth, sixth = quest["documents"][0]["items"]
+    first, second, third, fourth, fifth, sixth, *under = quest["documents"][0]["items"]
+    assert [item["heading"] for item in under] == ["Bold", ""]
     assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
     for withheld in (second, third, fifth):
         assert "text" not in withheld, "a line holding a token went out"

@@ -60,6 +60,7 @@ each for what it keeps:
 - A title or line goes out without the characters that show as nothing or steer a terminal,
   and one holding more of a terminal's orders than a word in a colour takes is withheld: what
   reads as an order may be words to what shows it, and a line is weighed in each such reading.
+  A heading of as many is left blank. What is withheld says why, and is counted as one.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
 The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
@@ -85,7 +86,8 @@ import unicodedata
 from typing import Any
 
 Json = dict[str, Any]
-# Names found in a folder, how many of them are dated ahead, and why the finding stopped.
+# Names found in a folder, how many of them are dated ahead, how many go under no day's
+# name, and why the finding stopped.
 Named = tuple[list[str], int, int, str]
 
 ENDED = {"concluded", "retired"}
@@ -526,8 +528,12 @@ def in_parts(words: str, most: int) -> tuple[list[tuple[str, bool]], str]:
 
 
 def unsteered(marks: str) -> str:
-    """Give an order's marks as a page shows them: those that show as nothing gone."""
-    return "".join(mark for mark in marks if unicodedata.category(mark) not in {"Cc", "Cf"})
+    """Give an order's marks as a page shows them: a tab a space, what shows as nothing gone."""
+    return "".join(
+        " " if mark == "\t" else mark
+        for mark in marks
+        if mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
+    )
 
 
 def weighed(words: str, most: int) -> tuple[str, str]:

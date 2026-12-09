@@ -230,7 +230,8 @@ in
       quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
       the quests that have ended. A quest marked `documents: home` gets
       its id and a count alone, and a line holding something shaped like
-      a secret is counted and its words withheld. With them go
+      a secret, or more of a terminal's codes than are weighed, is
+      counted and its words withheld, with why. With them go
       `open-quests-lines-a-00.json` and on, named by the index's
       `lines`: what the person said to sessions on this machine these
       last three days, as the harness records it, each with when, its

@@ -254,10 +254,12 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
         line(f"use \x1b[{token[:12]}\x1b[0m{token[12:]} for it"),
         # An order's own marks are read as a page shows them, less what shows as nothing.
         line(f"a title \x1b]{token[:9]}{unseen}{token[9:]}\x07 and words"),
+        # And a tab in them as the space it shows as, which sets a token off as one.
+        line(f"use \x1b]0;a\t{token[0]}\x07{token[1:]} for it"),
         line(f"{green} words"),
         line(f"{linked} words"),
         # A line of more orders than a word in a colour takes is withheld as that, however
-        # many: each more doubles its readings, and a line of nothing else costs no more.
+        # many, since each more doubles its readings: a line of nothing else among them.
         line(f"{green} and {linked} words"),
         line(f"{green} and \x1b[1mbold"),
         line(("\x1b]" + "a=" * 126 + "\x07") * 250),
@@ -271,19 +273,18 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
     )
     assert said.run().returncode == 0
     token_said, split, cut, straddles, behind, coloured, recoloured, *rest = said.lines()
-    reset, eaten, unsigned, astride, head_eaten, rest_hidden, titled, *rest = rest
+    reset, eaten, unsigned, astride, head_eaten, rest_hidden, titled, tabbed, *rest = rest
     in_green, in_a_link, both, three, all_orders, long_order, far, *rest = rest
     whole, over, whole_as_shown = rest
     secrets = [token_said, split, straddles, behind, coloured, recoloured]
-    secrets += [reset, eaten, unsigned, head_eaten, rest_hidden, titled]
-    reasons = dict.fromkeys(map(id, secrets), "it holds something shaped like a secret")
+    secrets += [reset, eaten, unsigned, head_eaten, rest_hidden, titled, tabbed]
     ordered = "it holds more of a terminal's orders than the 2 a line is weighed with"
-    reasons |= dict.fromkeys(map(id, (both, three, all_orders)), ordered)
-    unseen = "it shows as nothing for longer than a line is gone through"
-    reasons |= dict.fromkeys(map(id, (astride, far)), unseen)
-    withheld = [*secrets, both, three, all_orders, astride, far]
-    for one in withheld:
-        assert (one.get("withheld"), one.get("text")) == (reasons[id(one)], None), one
+    too_far = "it shows as nothing for longer than a line is gone through"
+    withheld = [(one, "it holds something shaped like a secret") for one in secrets]
+    withheld += [(one, ordered) for one in (both, three, all_orders)]
+    withheld += [(one, too_far) for one in (astride, far)]
+    for one, reason in withheld:
+        assert (one.get("withheld"), one.get("text")) == (reason, None), one
     assert (in_green["text"], in_a_link["text"]) == ("green words", "linked words")
     assert long_order["text"] == f"{'w' * 300} after"
     assert (cut["text"], cut["cut"]) == (long[:MOST], True)
