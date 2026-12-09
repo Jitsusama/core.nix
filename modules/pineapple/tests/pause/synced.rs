@@ -49,9 +49,9 @@ fn open(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("the folder's mode");
 }
 
-/// Opens a folder to reading again as it goes, so a tend that panics
+/// Opens a folder to reading again as it goes, so a case that panics
 /// under a shut one leaves nothing a later run can't clear away.
-struct Reopens(PathBuf);
+pub(super) struct Reopens(pub(super) PathBuf);
 
 impl Drop for Reopens {
     fn drop(&mut self) {

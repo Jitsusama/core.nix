@@ -41,6 +41,9 @@ pub const NO_ANSWER_IN_TIME: &str = "GitHub didn't answer in the reading's time"
 /// token to ask it with.
 pub const NO_TOKEN_IN_TIME: &str = "the GitHub broker gave no token in the reading's time";
 
+/// Why a query has no answer where gh hadn't yet given its token.
+pub const NO_GH_TOKEN_IN_TIME: &str = "gh gave no token in the reading's time";
+
 /// What gives a token, as the machine's broker does.
 type Mint = Arc<dyn Fn() -> Result<Token, NoToken> + Send + Sync>;
 
@@ -58,6 +61,8 @@ pub struct Asker {
     began: Instant,
     time: Duration,
     least: Duration,
+    /// Why a query has no answer where no token was given in time.
+    untokened: &'static str,
 }
 
 impl Asker {
@@ -89,7 +94,16 @@ impl Asker {
             began: Instant::now(),
             time,
             least,
+            untokened: NO_TOKEN_IN_TIME,
         }
+    }
+
+    /// This asking, saying `why` where what gives its token gave none in
+    /// time, as where it isn't the broker.
+    #[must_use]
+    pub fn untokened(mut self, why: &'static str) -> Self {
+        self.untokened = why;
+        self
     }
 
     /// Whether the broker has given a token, so what failed since is
@@ -124,7 +138,7 @@ impl Asker {
             if self.reached() {
                 NO_ANSWER_IN_TIME
             } else {
-                NO_TOKEN_IN_TIME
+                self.untokened
             }
         };
         answered.ok_or_else(slow)?
@@ -241,6 +255,30 @@ mod tests {
             Err(NO_ANSWER_IN_TIME.to_owned())
         );
         assert!(asker.reached(), "the broker did give its token");
+    }
+
+    #[test]
+    fn a_token_slow_from_elsewhere_is_said_in_its_own_words() {
+        // What gives the token waits for a word the test never sends.
+        let (word, waited) = mpsc::channel::<()>();
+        let waited = std::sync::Mutex::new(waited);
+        let mint = move || {
+            let _ = waited.lock().expect("one asking").recv();
+            Err(NoToken::elsewhere("no word".to_owned()))
+        };
+        let mut asker = Asker::through(
+            mint,
+            |_, _| Ok(json!({})),
+            Duration::from_secs(2),
+            LEAST / 5,
+        )
+        .untokened(NO_GH_TOKEN_IN_TIME);
+
+        assert_eq!(
+            asker.ask("query { viewer { login } }"),
+            Err(NO_GH_TOKEN_IN_TIME.to_owned())
+        );
+        drop(word);
     }
 
     #[test]

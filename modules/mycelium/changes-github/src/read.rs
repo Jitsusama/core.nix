@@ -75,6 +75,21 @@ impl Reading {
         }
     }
 
+    /// This reading and `other`, of other units, as one: the lines of
+    /// each in turn, and why each that couldn't ask GitHub couldn't, so a
+    /// failure mended never hides another.
+    #[must_use]
+    pub fn and(mut self, other: Self) -> Self {
+        self.lines.extend(other.lines);
+        self.answered += other.answered;
+        self.refused += other.refused;
+        self.unasked = match (self.unasked, other.unasked) {
+            (Some(first), Some(then)) => Some(format!("{first}; {then}")),
+            (first, then) => first.or(then),
+        };
+        self
+    }
+
     fn holds(&mut self, unit: &Unit, change: &Change) {
         self.lines.push(json!({
             "unit": unit.as_str(), "fields": change.fields, "ends": change.ended,

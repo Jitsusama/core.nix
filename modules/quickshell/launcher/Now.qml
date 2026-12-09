@@ -1548,8 +1548,18 @@ Provider {
                     + "session's machine is out of reach, and only that he saw it is kept");
                 return;
             }
+            // What he read is what the row showed: where the look heard now under its id
+            // reads otherwise, its session raised another over it, and kept as that one's,
+            // his read took a look he never saw off his list (#9138's round). Nothing is
+            // kept then, and the look as it now reads stays his to open.
+            const says = LookWants.saysOf(one);
+            if (LookWants.saysOf(heardNow) !== says) {
+                console.info(`Now: look ${Presented.quoted(one.id)} wasn't kept as read: `
+                    + "its session raised another under its id since its row was made");
+                return;
+            }
             looksSeenAway = LookWants.readAway(looksSeenAway, one.id,
-                Object.assign({ says: LookWants.saysOf(heardNow) }, choice));
+                Object.assign({ says: says }, choice));
             console.info(`Now: look ${Presented.quoted(one.id)} was read while its session's `
                 + "machine is out of reach: off his list, and said so to it once it's back");
             return;
@@ -2699,8 +2709,12 @@ Provider {
         const asked = String(session.presence?.wants?.said || session.title);
         const resting = Sessions.parkedAs(session.address);
         // Its answers as the agents daemon serves them (wants.rs), the one
-        // it recommends first, or none.
-        const answers = source("agents")?.wantOf(session.address)?.answers ?? null;
+        // it recommends first, or none; with them what the want says as the row is made
+        // (TalkAnswers.asksOf), so a Return on a row made for one ask never answers the
+        // session's next, said under the same id (Agents.qml's answerKept).
+        const want = source("agents")?.wantOf(session.address) ?? null;
+        const answers = (want?.answers ?? null) === null ? null
+            : Object.assign({}, want.answers, { says: TalkAnswers.asksOf(want) });
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
@@ -2857,7 +2871,7 @@ Provider {
                         { name: session().title ?? address }), ""]]);
             };
             if (agents)
-                agents.answerKept(address, Object.assign({ want: answers.want }, fields),
+                agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
                     { label, typed: label, answers }, answered);
         };
         const named = id => ({

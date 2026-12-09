@@ -6,5 +6,8 @@
   first, only those to what it asks while it asks, with any not delivered in the last quarter
   hour, and all of that quarter hour once it asks nothing; one asking what Talk can't answer
   shows only those not delivered; and an answer he gave holds a second to the ask it
-  answered, never to another ask its session says under the same id
+  answered, never to another ask its session says under the same id, shows under that
+  other ask no longer, and goes nowhere once its session asks otherwise than he was shown;
+  and where its session counts each raising, the count alone tells its asks apart and his
+  answer names the one drawn
 ''

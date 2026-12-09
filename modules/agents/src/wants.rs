@@ -294,6 +294,14 @@ fn known(address: &str, wants: &Value) -> String {
 /// rest in its order, each `{ value, label, description, recommended }`,
 /// and whether it takes Joel's own words. A session elsewhere with them is
 /// one Joel can answer from here (`Session::actionable`).
+///
+/// With them the count of its raising, `raised`, where its session names
+/// one (the harness's `ask.raised`): the id is its kind's, kept through
+/// every ask of the kind raised while another stands, so only the count
+/// tells one ask from the next, two alike among them. A session that
+/// names none, as one started before its harness counted, has none here.
+///
+/// [`raising`] reads the count.
 pub(crate) fn answers(wants: &Value) -> Value {
     let ask = &wants["ask"];
     let (Some(given), Some(since)) = (ask["choices"].as_array(), clock::ms_of(&wants["since"]))
@@ -323,11 +331,28 @@ pub(crate) fn answers(wants: &Value) -> Value {
     let (first, rest): (Vec<Value>, Vec<Value>) = choices
         .into_iter()
         .partition(|one| one["recommended"] == true);
-    json!({
+    let mut offered = json!({
         "want": format!("{}@{}", wants["kind"].as_str().unwrap_or(""), clock::text_of(since)),
         "choices": first.into_iter().chain(rest).collect::<Vec<_>>(),
         "own": ask["allowOther"] == true,
-    })
+    });
+    if let Some(raised) = raising(&ask["raised"]) {
+        offered["raised"] = json!(raised);
+    }
+    offered
+}
+
+/// The most a raising counts to: the harness counts in JavaScript, whose
+/// whole numbers are exact only this far.
+const RAISED_MOST: u64 = (1 << 53) - 1;
+
+/// The count of a raising, as the harness says one: a whole number from
+/// one up. Anything else names none, and is left out rather than passed
+/// on: the session reads a `raised` that's present and no count as an
+/// answer to no ask it holds, and refuses it.
+fn raising(said: &Value) -> Option<u64> {
+    said.as_u64()
+        .filter(|count| (1..=RAISED_MOST).contains(count))
 }
 
 /// The node's ask that answers a session's want, as `acts::done` takes
@@ -341,23 +366,40 @@ pub(crate) fn answers(wants: &Value) -> Value {
 /// and says nothing of a refusal. Every shell since names one, so this
 /// goes once they all have (42P0R4, by Thu 3 Dec). None for any other
 /// ask.
+///
+/// One naming the raising he was shown, `raised`, is refused the same way
+/// where its session's ask now counts another, and is steered with the
+/// count it named, which the session checks against the one standing as
+/// the answer arrives: the id alone held his answer to a session's first
+/// ask to be one to its next. One naming none says none, and is read as
+/// before.
 pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<Value, String>> {
     if said["ask"] != "answer" {
         return None;
     }
     let address = said["address"].as_str().unwrap_or("").to_uppercase();
-    let Some(want) = wants
+    let Some(offered) = wants
         .iter()
         .find(|one| one["address"].as_str().unwrap_or("").to_uppercase() == address)
-        .and_then(|one| one["answers"]["want"].as_str())
+        .map(|one| &one["answers"])
     else {
         return Some(Err(format!(
             "{address} asks Joel nothing he can answer here"
         )));
     };
-    if let Some(named) = said["want"].as_str().filter(|named| !named.is_empty())
-        && named != want
-    {
+    let Some(want) = offered["want"].as_str() else {
+        return Some(Err(format!(
+            "{address} asks Joel nothing he can answer here"
+        )));
+    };
+    let raised = raising(&said["raised"]);
+    let other_want = said["want"]
+        .as_str()
+        .is_some_and(|named| !named.is_empty() && named != want);
+    let other_raising = raised
+        .zip(raising(&offered["raised"]))
+        .is_some_and(|(named, now)| named != now);
+    if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
     }
     let mut steer = json!({
@@ -366,6 +408,9 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         "from": "joel",
         "at": clock::text_of(i64::try_from(now_ms).unwrap_or(0)),
     });
+    if let Some(raised) = raised {
+        steer["raised"] = json!(raised);
+    }
     if let Some(value) = said["value"].as_str().filter(|value| !value.is_empty()) {
         steer["value"] = json!(value);
     } else if let Some(other) = said["other"]
@@ -899,6 +944,71 @@ mod tests {
             ),
             Some(Err("SKIFF asks something else now".to_owned())),
             "one naming a want it no longer asks is refused"
+        );
+    }
+
+    /// SKIFF asking as `skiff_asks` has it, its ask the raising counted `raised`.
+    fn skiff_raised(raised: &Value) -> Vec<Value> {
+        served(&[asking(
+            "SKIFF",
+            "running",
+            &json!({"kind": "question", "since": "2026-11-13T05:00:00Z",
+                "ask": {"choices": [{"value": "high"}], "raised": raised}}),
+        )])
+    }
+
+    #[test]
+    fn an_answer_names_the_raising_he_was_shown() {
+        let named = |raised: Value| {
+            json!({"ask": "answer", "address": "SKIFF", "value": "high",
+                "want": "question@2026-11-13T05:00:00.000Z", "raised": raised})
+        };
+        let counted = skiff_raised(&json!(1_796_800_000_007_u64));
+        assert_eq!(
+            counted[0]["answers"]["raised"],
+            json!(1_796_800_000_007_u64),
+            "a want says the count of its raising with its answers"
+        );
+        let uncounted = [
+            json!(null),
+            json!("7"),
+            json!(-1),
+            json!(1.5),
+            json!(0),
+            json!(RAISED_MOST + 1),
+        ];
+        for none in uncounted {
+            assert_eq!(
+                skiff_raised(&none)[0]["answers"].get("raised"),
+                None,
+                "a raising of {none} is none, so its answers say none"
+            );
+            assert_eq!(
+                answer_of(&named(none.clone()), &counted, 0)
+                    .and_then(Result::ok)
+                    .map(|ask| ask["steer"].get("raised").cloned()),
+                Some(None),
+                "an answer naming {none} names none, and is steered with none"
+            );
+        }
+        assert_eq!(
+            answer_of(&named(json!(1_796_800_000_007_u64)), &counted, 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"]["raised"].clone()),
+            Some(json!(1_796_800_000_007_u64)),
+            "one naming the raising it asks is steered with it"
+        );
+        assert_eq!(
+            answer_of(&named(json!(1_796_800_000_006_u64)), &counted, 0),
+            Some(Err("SKIFF asks something else now".to_owned())),
+            "one naming a raising since replaced under the same id is refused"
+        );
+        assert_eq!(
+            answer_of(&named(json!(7)), &skiff_asks(), 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"]["raised"].clone()),
+            Some(json!(7)),
+            "one naming a raising its want no longer counts is the session's to refuse"
         );
     }
 }

@@ -16,7 +16,7 @@ use super::super::{json as kept, scratch};
 const LATE: &str = "the stop's resume ran here before it, so it stops nothing here";
 
 /// The stop said, and the same stop resumed.
-fn said_and_resumed() -> (Value, Value) {
+pub(super) fn said_and_resumed() -> (Value, Value) {
     let said = pause::record("stop-all-1", "here", 1);
     let mut resumed = said.clone();
     resumed["resumed"] = json!({"at": 2, "by": "joel"});
@@ -24,7 +24,7 @@ fn said_and_resumed() -> (Value, Value) {
 }
 
 /// Where the stops of the machine whose home is `home` are kept.
-fn stops(home: &Path) -> std::path::PathBuf {
+pub(super) fn stops(home: &Path) -> std::path::PathBuf {
     home.join(".local/state/pineapple/stops")
 }
 

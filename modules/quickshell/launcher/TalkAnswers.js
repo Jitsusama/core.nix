@@ -22,13 +22,33 @@ const SENT_STANDS_MS = 30000;
 // What a session asks that Joel's words to it answer: its want's answers as the agents
 // daemon serves them (modules/agents/src/wants.rs), while it runs `asking` him. Null for a
 // want he can't answer here, one with no choices or no id, or a session not asking, parked
-// among them, whose words go as a talk.
+// among them, whose words go as a talk. With them, what the want says as it's read
+// (`says`, asksOf's): whoever draws them keeps it, so his Return is held to the ask he was
+// shown, which the want's id doesn't tell from the session's next.
 function asked(want, asking) {
     const answers = want?.answers ?? null;
     const answerable = answers !== null && typeof answers === "object"
         && typeof answers.want === "string" && answers.want !== ""
         && Array.isArray(answers.choices) && answers.choices.length > 0;
-    return asking === true && answerable ? answers : null;
+    return asking === true && answerable
+        ? Object.assign({}, answers, { says: asksOf(want) }) : null;
+}
+
+// What an answer to `answers` (asked's, or a row's) names to the agents daemon: the want's
+// id, and the count of its raising where its session says one, which the daemon passes to
+// the session, so one to an ask since raised anew under the id is refused there, by the
+// session itself, rather than read as his answer to the newer ask.
+function naming(answers) {
+    const raised = raising(answers);
+    return Object.assign({ want: answers.want }, raised === null ? {} : { raised });
+}
+
+// The count of the raising `answers` are of, as the harness says one: a whole number from
+// one up. Null for anything else, which names none: sent on, the session reads a `raised`
+// that's no count as an answer to no ask it holds, and refuses it.
+function raising(answers) {
+    const count = answers?.raised;
+    return Number.isSafeInteger(count) && count > 0 ? count : null;
 }
 
 // How `text` answers `answers`: the choice it names by its label, else by its value, in any
@@ -91,10 +111,19 @@ function whole(want) {
 // from another said under the same id: the harness keeps one id, its kind and when that kind
 // first stood, for every ask of a kind raised while another stands (its wants.ts), so a
 // second look, a gate over a look, or the one beneath once the topmost is answered is said
-// under the id of the first. Its line, its whole and the values it offers; "" for no want.
+// under the id of the first. Its line, its whole and the values it offers; undefined for no
+// want, which says nothing of what's asked: read as an ask of its own, a second Return while
+// the want's record wasn't held was let through (#9138's round). Where its session counts
+// each raising (`answers.raised`, the harness's `ask.raised` as wants.rs passes it on), the
+// count alone says it: two asks alike in every word are then two, and one the session only
+// worded again is the same, which its words told wrongly both ways.
 function asksOf(want) {
     if (want === null || want === undefined) {
-        return "";
+        return undefined;
+    }
+    const raised = raising(want.answers);
+    if (raised !== null) {
+        return JSON.stringify({ raised });
     }
     const choices = Array.isArray(want.answers?.choices) ? want.answers.choices : [];
     return JSON.stringify([String(want.said ?? ""), whole(want),
@@ -149,17 +178,27 @@ function kept(list, one) {
     return one.stage === "sent" ? [one].concat(all).slice(0, KEPT) : all;
 }
 
+// Whether the answer `one` was given to the ask `want` names that says `says` (asksOf's): to
+// that id, and to what it asks now where both it and the answer say. An id is its kind's,
+// kept through every ask of the kind raised while another stands, so one given to the id
+// while it asked something else was given to an ask since replaced.
+function sameAsk(one, want, says) {
+    return one.want === want
+        && (says === undefined || one.says === undefined || one.says === says);
+}
+
 // Which of a session's answers its Talk shows at `nowMs`: those to the want it asks, `want`,
-// while it asks one; else, once it asks nothing (""), those said in the last SHOWN_AFTER_MS,
-// so one long done, or to an ask since replaced, never leads a later Talk. One not delivered,
-// or not known to be, in that time shows under any ask, a null `want` (one he can't answer
-// here) among them, since the node refuses an answer to an ask since replaced, and the
-// refusal is shown under the ask that replaced it.
-function standing(list, want, nowMs) {
+// as it asks it (`says`), while it asks one; else, once it asks nothing (""), those said in
+// the last SHOWN_AFTER_MS, so one long done, or to an ask since replaced, never leads a later
+// Talk: his answer to a session's first ask read answered under its next (#9138's round). One
+// not delivered, or not known to be, in that time shows under any ask, a null `want` (one he
+// can't answer here) among them, since the node refuses an answer to an ask since replaced,
+// and the refusal is shown under the ask that replaced it.
+function standing(list, want, nowMs, says) {
     const recent = one => nowMs - Date.parse(one.at) < SHOWN_AFTER_MS;
     const unput = one => one.stage === "failed" || one.stage === "unheard";
     return (list ?? []).filter(one => (want === "" ? recent(one)
-        : one.want === want || (unput(one) && recent(one))));
+        : sameAsk(one, want, says) || (unput(one) && recent(one))));
 }
 
 // The `want` standing takes for a Talk drawing `answers` (asked's) of what a session asks
@@ -202,36 +241,44 @@ function onReturn(answers, fromJoel) {
 function answeredAlready(list, want, nowMs, says) {
     const standsSent = one => (one.stage === "sent" || one.stage === "unheard")
         && !(nowMs - Date.parse(one.at) >= SENT_STANDS_MS);
-    const sameAsk = one => one.want === String(want ?? "")
-        && (says === undefined || one.says === undefined || one.says === says);
-    return (list ?? []).some(one => sameAsk(one)
+    return (list ?? []).some(one => sameAsk(one, String(want ?? ""), says)
         && (standsSent(one) || one.stage === "answered"));
+}
+
+// Whether what he was shown (`drawn`, asked's as a Talk or a row drew it) is no longer what
+// its session asks (`asksNow`, asksOf's of its want as held at his Return): its next ask of
+// the kind, said under the same id, which the daemon would hand his answer to. Not known
+// where either says nothing, and then the id alone tells, as the daemon reads it.
+function askMoved(drawn, asksNow) {
+    return drawn?.says !== undefined && asksNow !== undefined && drawn.says !== asksNow;
 }
 
 // Whether his words to `answers` stay to be given back once the node has said of them: only
 // where they didn't go (`went`, false for one put or not known to have arrived, which may
 // have gone, so given back they'd invite a second answer) and the session still asks what
-// they answer (`now`, asked's), so given back they never answer a newer ask.
+// they answer (`now`, asked's), by its id and what it says, so given back they never answer
+// a newer ask.
 function keepsWords(went, now, answers) {
-    return went !== true && now !== null && now !== undefined && now.want === answers?.want;
+    return went !== true && now !== null && now !== undefined && now.want === answers?.want
+        && !askMoved(answers, now.says);
 }
 
 // The words of a session's answers (`list`) kept to be given back that no longer answer what
-// it asks, `want` as standing takes it: those not delivered, or not known to be, to another
-// want, and not let go already (letGo's). A refusal can come before the want that replaced
-// its ask, so they're let go once that want is drawn, or given back they'd answer it. Each
-// is the words he typed, as his field keeps them.
-function stale(list, want) {
+// it asks, `want` as standing takes it and `says` what it asks: those not delivered, or not
+// known to be, to another ask, and not let go already (letGo's). A refusal can come before
+// the want that replaced its ask, so they're let go once that want is drawn, or given back
+// they'd answer it. Each is the words he typed, as his field keeps them.
+function stale(list, want, says) {
     const isStale = one => (one.stage === "failed" || one.stage === "unheard")
-        && one.want !== want && one.letGo !== true;
+        && !sameAsk(one, want, says) && one.letGo !== true;
     return (list ?? []).filter(isStale).map(one => String(one.typed ?? one.words));
 }
 
 // A session's answers (`list`) once stale's are let go, each marked so, so a later draw
 // settles none of them again and a later talk in the same words is kept.
-function letGo(list, want) {
+function letGo(list, want, says) {
     const isStale = one => (one.stage === "failed" || one.stage === "unheard")
-        && one.want !== want;
+        && !sameAsk(one, want, says);
     return (list ?? []).map(one => (isStale(one) ? Object.assign({}, one, { letGo: true }) : one));
 }
 
@@ -253,12 +300,17 @@ function walkRefused(fromJoel, template, name) {
 // (verb:agent:talk's said) filled with the session's `name`, or null where it goes: a walk
 // from outside (`fromJoel` not true) is refused, as an answer goes as Joel's, and one to an
 // ask he answered already (`answer.list`, the session's answers, at `answer.nowMs`, the ask
-// being what `answer.says` says) goes nowhere, as the session takes only his first. Asked
-// before his answer is kept, so neither shows in its Talk as his.
+// being what `answer.says` says) goes nowhere, as the session takes only his first; and one
+// to an ask he was shown (`answer.drawn`) that its session asks no longer
+// (`answer.asksNow`) goes nowhere either, as it would answer one he never saw. Asked before
+// his answer is kept, so none shows in its Talk as his.
 function answerRefused(fromJoel, answer, refusals, name) {
     const walked = walkRefused(fromJoel, refusals?.answerWalked ?? "", name);
     if (walked !== null) {
         return walked;
+    }
+    if (askMoved(answer?.drawn, answer?.asksNow)) {
+        return filled(refusals?.answerMoved ?? "", { name });
     }
     return answeredAlready(answer?.list, answer?.want, answer?.nowMs, answer?.says)
         ? filled(refusals?.answeredAlready ?? "", { name }) : null;

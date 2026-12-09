@@ -200,8 +200,9 @@ ShellRoot {
                 then(false, refuses !== "" ? refuses : "answered already", false, true);
                 return;
             }
-            answered = answered.concat([{ address: address, fields: fields,
-                label: chose.label, want: chose.answers.want }]);
+            answered = answered.concat([Object.assign({ address: address, fields: fields,
+                label: chose.label, want: chose.answers.want },
+            chose.answers.says === undefined ? {} : { says: chose.answers.says })]);
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             then(puts, "", !puts && unheard);
@@ -2144,6 +2145,18 @@ ShellRoot {
                 && reads().some(one => one.id === heldFirst.id && one.title === "Read R6"),
             JSON.stringify([sends(fromHeld), now.looksSeenAway,
                 reads().map(one => one.title)]));
+        // The first's row, made while its machine was away and held still on screen, pressed
+        // once another is heard under its id: what he read is the first, not that one.
+        fresh();
+        Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C"))];
+        const awayFirst = reads()[0];
+        Sessions.shownBeyondReach = [away(second)];
+        now.answerLook(awayFirst, seen);
+        expect("a row made for one look, pressed while away once another is heard under its id,"
+            + " keeps no read of the other, which stays his to read",
+            JSON.stringify(now.looksSeenAway) === "{}"
+                && reads().some(one => one.id === awayFirst.id && one.title === "Read R6"),
+            JSON.stringify([now.looksSeenAway, reads().map(one => one.title)]));
         fresh();
     }
 
@@ -4578,6 +4591,12 @@ ShellRoot {
             answered.label === "Yes, push it"
                 && answered.want === "question@2026-11-12T07:00:00.000Z",
             JSON.stringify(answered));
+        // With what its want said as the row was made (TalkAnswers.js's asksOf: its line, its
+        // whole, the values it offers), so Agents refuses it once the session asks its next
+        // under the same id, which a row held still on screen never showed him.
+        expect("and hands Agents what its want said as the row was made",
+            answered.says === JSON.stringify(["", "", ["push", "wait"]]),
+            JSON.stringify(answered.says ?? null));
         expect("the shell steers nothing itself", Sessions.steered.length === 0,
             JSON.stringify(Sessions.steered));
         inside[3].given("after lunch");
@@ -4641,6 +4660,18 @@ ShellRoot {
                 && JSON.stringify(agents.answered[3]?.fields) === JSON.stringify({
                     want: "approval@2026-11-12T07:00:00.000Z", value: "yes" }),
             JSON.stringify(agents.answered[3]));
+        // Its session counting each raising (the harness's `ask.raised`, passed on by
+        // wants.rs), the answer names the one its row was made from, for the session to
+        // hold against the one standing as it arrives.
+        agents.wants = { WANTF: { answers: Object.assign({}, agents.wants.WANTF.answers,
+            { raised: 1796800000007 }) } };
+        (forYou().find(one => one.key === "on:waiting:want:WANTF")?.verbs() ?? [])[0]?.run();
+        expect("an answer to a want whose session counts its raisings names the one shown",
+            JSON.stringify(agents.answered[4]?.fields) === JSON.stringify({
+                want: "approval@2026-11-12T07:00:00.000Z", raised: 1796800000007,
+                value: "yes" })
+                && agents.answered[4]?.says === '{"raised":1796800000007}',
+            JSON.stringify(agents.answered[4]));
         agents.answered = [];
         agents.wants = {};
         theLauncher.said = [];

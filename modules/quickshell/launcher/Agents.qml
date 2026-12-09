@@ -180,8 +180,10 @@ Provider {
     // Whether warming has reached Agents since the shell started, and whether
     // the top level's rows may be made ahead: once it has, the daemon serves
     // them, and the node's sessions are heard. A session's row made before
-    // its session was heard kept the daemon's Go To for its Return, which
-    // does nothing (topGoTo), until the daemon told the row again; and the
+    // its session was heard took its acts, a step inside, with no session
+    // known, its Go To the daemon's own, which does nothing, until the
+    // daemon told the row again (its Go To has found its session as it's
+    // pressed since, topGoTo; its Talk still reads it as made); and the
     // daemon later than a count of turns left them all to the first opening
     // with nothing said (the round on #9114). Whichever comes last begins it.
     property bool topWarmed: false
@@ -194,11 +196,14 @@ Provider {
         topWarming.start();
     }
     // A row an opening made before the sessions were heard, in the shell's first
-    // moments or while the node was down, kept that Go To as well, and nothing made
-    // it again: Go To on a session's row said "not done" until the daemon next told the
-    // row (the round on #9124; older than the rows made ahead). As the sessions are
+    // moments or while the node was down, took its acts so as well, and nothing made
+    // it again: its Go To, a step inside, said "not done" until the daemon next told
+    // the row (the round on #9124; older than the rows made ahead). As the sessions are
     // first heard, the rows made by then are let go, so each is made again with its
-    // session known, ahead by the timer below or as it's next drawn.
+    // session known, ahead by the timer below or as it's next drawn: its Talk then
+    // answers what its session asks (topTalk). Its Go To needs none of this now, finding
+    // its session as it's pressed (topGoTo), which a row he had stepped into by then,
+    // or one whose session was heard after the rest, wanted too.
     Connections {
         target: Sessions
 
@@ -481,10 +486,24 @@ Provider {
     // of the daemon, it answered nothing and said it couldn't
     // (moves-keep-their-window, 2026-11-13). Close is the daemon's, served
     // saying what stays (ReadyRows.js's asking). Null for any other act, or
-    // a session not here.
+    // one naming no session.
+    //
+    // A session not heard as the row is made has the shell's Go To all the
+    // same, which finds its session as it's pressed (sessionAct's current):
+    // left the daemon's, it did nothing for as long as the row stood, and a
+    // row is made once and kept, ahead of any opening or by one in the
+    // shell's first moments. Letting every row go as the sessions were first
+    // heard (onHeardChanged) made those again, but not the acts of a row he
+    // had stepped into by then, which stayed dead until he stepped out and
+    // in, nor a row made for a session heard later than the rest (the round
+    // on #9133; the first measured in the lab, 2026-12-09).
     function topGoTo(one) {
-        const session = one.key === "verb:agent:switch" ? sessionAt(one.ask?.address) : null;
-        return session ? sessionAct(session, "switch") : null;
+        if (one.key !== "verb:agent:switch")
+            return null;
+        const address = String(one.ask?.address ?? "");
+        if (address === "")
+            return null;
+        return sessionAct(sessionAt(address) ?? { address: address, unheard: true }, "switch");
     }
 
     // A served row naming its session's drawer, "drawer:agents-top:<address>",
@@ -1673,16 +1692,16 @@ Provider {
         // asks isn't known, so none go.
         const standsFor = answers?.want ?? "";
         const stale = now.asking === true && answers === null ? []
-            : TalkAnswers.stale(answeredTo[to], standsFor);
+            : TalkAnswers.stale(answeredTo[to], standsFor, answers?.says);
         if (stale.length > 0)
             Qt.callLater(() => {
                 launcher?.drafts?.settle({ [to]: stale
                     .map(typed => ({ words: typed, stage: "answered" })) });
                 answeredTo = Object.assign({}, answeredTo,
-                    { [to]: TalkAnswers.letGo(answeredTo[to], standsFor) });
+                    { [to]: TalkAnswers.letGo(answeredTo[to], standsFor, answers?.says) });
             });
         return (asked === null ? [] : [asked]).concat(TalkAnswers
-            .standing(answeredTo[to] ?? [], want, Date.now())
+            .standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
             .map(one => TalkAnswers.shown(one, working, words, dayOf)));
     }
 
@@ -1708,7 +1727,7 @@ Provider {
         }
         told = TalkAnswers.filled((Words.of("orchestrators").said ?? {}).sent ?? "",
             { name: session.title });
-        const fields = Object.assign({ want: answers.want }, answer.value !== undefined
+        const fields = Object.assign(TalkAnswers.naming(answers), answer.value !== undefined
             ? { value: answer.value } : { other: answer.other });
         const chose = { label: answer.label, typed: text, answers };
         answerKept(session.address, fields, chose, (put, why, unheard, refused) => {
@@ -2167,10 +2186,19 @@ Provider {
             });
         };
         const made = {
-            // Going to the session is reading its answer there.
+            // Going to the session is reading its answer there. One made
+            // for a session not heard yet (topGoTo) and still not heard as
+            // it's pressed has nowhere to go, and says so on Agents as a
+            // notice's Go To does for a session no longer here, the
+            // launcher having shut for it by then.
             switch: () => act("switch", { later: true, run: () => {
+                const going = current();
+                if (going.unheard === true) {
+                    provider.launcher?.toldGone?.();
+                    return;
+                }
                 provider.heard(session.address);
-                Sessions.goTo(current());
+                Sessions.goTo(going);
             } }),
             // The void is talked to on Super+S's line, its one place (lineOpened).
             talk: () => provider.isVoid(session.address) ? lineOpened("verb:agent:talk")
@@ -3594,10 +3622,15 @@ Provider {
         // nothing is kept, so its Talk shows no words he didn't send; a walk is told why
         // (Launcher.qml's walkedRun), and `then` hears it refused, its row saying why. His
         // first to an ask, not to its id: a session's next ask of a kind is said under the
-        // id of the last while that one stands, so what it asks is kept beside the id.
-        const says = TalkAnswers.asksOf(wantOf(to));
+        // id of the last while that one stands, so what it asks is kept beside the id. And
+        // to the ask he was shown: what the Talk or row drew (`chose.answers.says`) is what
+        // the answer is kept as answering, and where the want held now says otherwise it's
+        // refused, as the daemon, reading the id alone, would hand it to an ask he never saw
+        // (#9138's round). A row that says nothing of what it drew is held to the want now.
+        const asksNow = TalkAnswers.asksOf(wantOf(to));
+        const says = chose.answers.says ?? asksNow;
         const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
-            says: says };
+            says: says, drawn: chose.answers, asksNow: asksNow };
         const refused = TalkAnswers.answerRefused(Sprouting.fromJoel(launcher), asked,
             Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
         if (refused !== null) {
