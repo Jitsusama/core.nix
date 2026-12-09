@@ -330,16 +330,17 @@ fi
 if [[ ${passed} != /* ]]; then
   passed=${PWD}/${passed}
 fi
-# The folder as the gate says it: on one line, a space or a line's end
-# in its name marked, so no part of a name passes for the gate's words.
+# The folder as the gate says it: on one line, a space, a line's end or
+# a control byte in its name marked, so none of those passes for the
+# gate's words. A letter that only looks like a space is said as it is.
 printf -v kept_in '%q' "${passed}"
 # A folder named is said to be named, whatever the gate goes on to say:
 # one left named from an earlier carry is read as any other, and a
-# refusal it brings is mended by no build.
+# refusal it brings is mended by no build. Where stderr takes no line
+# the gate judges all the same, since this line judges nothing.
 if [[ -n ${told} ]]; then
   echo "merge-gate: MERGE_GATE_PASSED names ${kept_in}, so every pass is read" \
-    "there and none from this machine's own folder. Unset it where no pass" \
-    "was carried." >&2
+    "there and nowhere else. Unset it where no pass was carried." >&2 || :
 fi
 
 # From the checkout's top, since git reads a path given to it, and checks
