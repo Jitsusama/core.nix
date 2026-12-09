@@ -1895,7 +1895,7 @@ The lines are:
    again whenever any of it changed. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
-   book of starts says asked for that hold, which the other end writes
+   book of starts names as that hold's starter, which the other end writes
    into the presence as `startedByAs`, only where it is an address, the
    presence names a `held` id, and the sending end is no worker, whose
    node is whoever runs on the machine lent. Either field a presence
@@ -2722,7 +2722,7 @@ The lines are:
     `Ended`. `by` is who this end's node judged asks: `"Person"` for the
     person's own login, `{"Session": address}` for the session asking,
     or `{"Starter": address}` for the cell this end's book of starts
-    names as having asked that start, proved to be asking, or
+    names as that start's starter, proved to be asking, or
     `{"Orphaned": {"starter", "ender", "hypha", "tree"}}` for that
     starter's orchestrator `ender`, once the starter has ended, with the
     quest its work returns to and what the ender says of its tree
@@ -2740,8 +2740,8 @@ The lines are:
     An orphan's end is sent only where both hellos say `ends_orphans`,
     and its link hands it to its node as `EndOrphan`, which a node too
     old to bar it refuses. It is ended as a starter's, the asking node's
-    word naming `starter`, since that node's book booked the start's
-    asker and this one booked only the link's end; but it is refused
+    word naming `starter`, since that node's book names the start's
+    starter and this one booked the link's end; but it is refused
     while `starter` stands on this machine, while no presence here shows
     the hold, and while the session held is at work or steers wait
     unread for it, as `holds <id> end` below says.
@@ -4562,7 +4562,7 @@ Three seams shape a link:
   a worker by its way in alone. So no room steers or updates
   anything on another room, follows its talks, holds its
   sessions, or speaks as a session it holds no presence for there.
-  A start, the end of one for the cell that asked it, a run and a
+  A start, the end of one for its starter, a run and a
   quest it was given (frame 22) are all a room is asked by a
   sibling. Two
   starts are taken. One, once each machine has said it declares itself a
@@ -8600,7 +8600,11 @@ node never takes one a link carries. As the person's own steers, this
 keeps an agent from ordering a carry by habit or mistake, not one set
 on it: every record here is a file the person's account writes, so it
 holds against a fenced session only where the fence keeps it
-read-only.
+read-only. Beside the words above, the line keeps
+`carryFailedSteps`, which its session's presence said and the node
+cut to the steps it knows, and what the node itself judged, each
+said where it is read: `fence` and `ran`, and `held` and `starter`
+where the passages on those say each is kept.
 
 `mycelium carry QEST-... --to <machine> --why <reason>`, run from the
 orchestrator's own session, takes the steps above with the steer
@@ -18863,8 +18867,9 @@ node it landed on say it, each while its book holds the start's
 line, so one left out says only that this node's record names none,
 not that nobody asked; it comes to a living cell and leaves one as
 `started_by` and `started_by_from` do, each on its own: a person's
-start names a maker and no starter, their carry of a session alone
-naming the one that session left with, and a starter another machine's
+start names a maker and no starter, but for one that brings a
+carried session in or back, which names the one that session left
+with, and a starter another machine's
 book told stays where this book's maker has gone; so the three are
 among the fields that change while a cell lives), `asked_by` (who its
 session's record says the node that counted its start found asking
@@ -21362,7 +21367,7 @@ does.
 | `status` | the quest's status, such as `active` |
 | `documents` | each of its documents: `id`, `kind`, `title`, `stage`, and how many steps are `ticked` and `open` |
 | `waits` | only when there are any, what the quest waits on its person for: `id`, `title`, `why`, `minutes`, `when`, whether it's `ready`, and when it was `raised` |
-| `lineage` | `started_by`, the cell that asked this node to start it, else the orchestrator its presence names; beside one, `started_by_from`, `book` when this node's book of starts holds that start, else `presence`; `split_from`, the cell its presence says it split from, kept only as an address; only when there are any, `split_into`, the cells its presence says it split into; and `parent`, the quest its own sits under |
+| `lineage` | `started_by`, the cell this node's book of starts names as its hold's starter, else the orchestrator its presence names; beside one, `started_by_from`, `book` when this node's book of starts holds that start, else `presence`; `split_from`, the cell its presence says it split from, kept only as an address; only when there are any, `split_into`, the cells its presence says it split into; and `parent`, the quest its own sits under |
 | `serves`, `relies` | only when there are any, the needs its presence says it took from other cells, and handed them: each `cell`, by address, `need`, what it was about, and `since`, an ISO time. A `need` is drawn on one line and cleaned as `for` is, its joiners capped at three in a run alike, though it keeps any noncharacter and is trimmed only of whitespace, then cut to its first 280 characters and cleaned and trimmed again, so it ends in no space, no joiner or non-joiner left joining nothing and no Khmer coeng with no letter to subscript, cut or not; a need left with nothing then passes its join over |
 
 The node works out `started_by` and `started_by_from` itself and never
@@ -22393,12 +22398,16 @@ shows it below. Told no worker socket, as in a hold on the person's
 own machine, that command asks this node `End` of the hold its holder
 named it in `MYCELIUM_HELD`, which is judged as any `End` is; in no
 hold at all it asks nothing and says so. The cell this node's book
-of starts names as having
-asked a start held here ends it as its starter, orchestrating
+of starts names as the starter
+of a start held here ends it as its starter, orchestrating
 nothing, and the log says whose start it was: a hold whose program
 parked before any session ran has no session and no quest, so no
-orchestrator could be proved of it. The book names no starter of the
-person's start, and none is taken of a hold two sessions claim, so no
+orchestrator could be proved of it. But for the starts below that
+bring a carried session in or back, or are shaped as one that
+does, the book names as the starter of an agent's start the cell
+it booked as starting it, where it booked one, and names none of
+the person's start; none is taken of a hold here that two sessions
+claim, so no
 cell ends those so. A carry moves a session and starts none. As a
 node keeps a carry of a session from its machine, the person's or
 one ordered, it keeps on the carry's line, as `starter`, the cell its
@@ -22458,7 +22467,7 @@ the book names no starter of this hold, whichever cell the start
 counts toward: that cell gains no end by the bringing back, and is
 told nothing of the hold as its starter.
 The cell the book
-names as having asked a start that landed on another machine,
+names as the starter of a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends
 it as such, and that machine's node ends it only where its own book
 took that start as relayed from this machine, logging the hold, the
@@ -22467,8 +22476,9 @@ person's where a link its key proved relayed it, since where the
 person works a link's end relays as the person, so an agent's start
 sent from afar lands there as theirs. The asking node sends the end
 only for a start its own book names that cell the starter of, so no
-cell ends one its node booked as the person's but their carry of a
-session that cell started here. What that machine
+cell ends one its node booked as the person's but a start that
+brings a carried session in or back, whose carry's line names that
+cell its starter. What that machine
 answers is its own word, so a session is answered of the machine and
 the hold this node asked, and refused, naming the hold asked alone,
 where the answer is of another hold; why that machine refused is
