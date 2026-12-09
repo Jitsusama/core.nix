@@ -24,6 +24,8 @@ Singleton {
     property var running: []
     property var parked: []
     property var wanting: []
+    // Those whose want only shows him something on a machine out of reach.
+    property var shownBeyondReach: []
     property var toReopen: []
     property var lastBoot: []
     property var apart: []

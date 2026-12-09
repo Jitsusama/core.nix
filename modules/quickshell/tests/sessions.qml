@@ -202,7 +202,8 @@ ShellRoot {
     // drawing two windows found by its window's app id.
     function listed() {
         const other = find("OTHER2");
-        if (addresses() !== "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH" || !other || !other.window
+        if (addresses() !== "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH OUTSHW" || !other
+            || !other.window
             || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined)
             return;
         const live = find("LIVE01");
@@ -226,8 +227,15 @@ ShellRoot {
             Sessions.asks(find("OUTRCH"))
                 && !Sessions.wanting.some(session => session.address === "OUTRCH"),
             JSON.stringify(Sessions.wanting.map(session => session.address)));
-        expect("the want left off is named for the journal", Sessions.unreached === "OUTRCH",
-            Sessions.unreached);
+        expect("each want left off is named for the journal",
+            Sessions.unreached === "OUTRCH OUTSHW", Sessions.unreached);
+        // One of them only shows him something: his to read still, so For You is given it
+        // to list as out of reach, and not the one that asks, which he couldn't answer.
+        expect("a want out of reach that only shows Joel something is still his to read",
+            Sessions.shownBeyondReach.map(session => session.address).join(" ") === "OUTSHW"
+                && !Sessions.wanting.some(session => session.address === "OUTSHW"),
+            JSON.stringify([Sessions.shownBeyondReach.map(session => session.address),
+                Sessions.wanting.map(session => session.address)]));
         // One whose want only shows him something is his to read, so For You hears it
         // (`wanting`), and it needs him for nothing: no mark on its window, none in the margin.
         expect("a want that only shows Joel something is heard and needs him for nothing",
@@ -334,7 +342,8 @@ ShellRoot {
             JSON.stringify(other.kitty) === '{"socket":"unix:@kitty-600","window":4}',
             JSON.stringify(other.kitty));
         expect("one the node says has ended, and one it passes over elsewhere, aren't there",
-            Object.keys(Sessions.present).sort().join(" ") === "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH",
+            Object.keys(Sessions.present).sort().join(" ")
+                === "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH OUTSHW",
             Object.keys(Sessions.present).sort().join(" "));
         // LIVE01 here, and both elsewhere.
         expect("working, as each record says", Sessions.working === 3, Sessions.working);
@@ -1514,7 +1523,7 @@ ShellRoot {
 
     // One the node says is gone goes.
     function forgotten() {
-        if (addresses() !== "FARAWY NOWIN6 OTHER2 OUTRCH")
+        if (addresses() !== "FARAWY NOWIN6 OTHER2 OUTRCH OUTSHW")
             return;
         // The daemon's records moved again while the ask he put off stood,
         // and by now it has heard whatever each move asked of it; and with
@@ -1652,7 +1661,7 @@ ShellRoot {
 
     // One the node says has ended goes, though its record stays.
     function ended() {
-        if (addresses() !== "FARAWY NOWIN6 OUTRCH")
+        if (addresses() !== "FARAWY NOWIN6 OUTRCH OUTSHW")
             return;
         const sorts = [PiSource.sorts.heard - sortsBefore.heard,
             PiSource.sorts.taken - sortsBefore.taken];
@@ -1690,7 +1699,7 @@ ShellRoot {
 
     // A node lost leaves what it said shown, never a moment with none.
     function lost() {
-        expect("a node lost leaves what it said", addresses() === "FARAWY NOWIN6 OUTRCH",
+        expect("a node lost leaves what it said", addresses() === "FARAWY NOWIN6 OUTRCH OUTSHW",
             addresses());
         const shut = joinsAsked.slice(shutBefore).map(one => `${one.ask} ${one.address}`);
         if (Sessions.node?.state !== "not answering" || drawnAsked
@@ -4033,6 +4042,10 @@ ShellRoot {
             // Out of reach, so with no words to join it, asking Joel for a yes.
             far("r-out", "OUTRCH", "unreachable", now, null, "running",
                 { wants: { kind: "approval", said: "Push it?", since: now } }),
+            // Out of reach too and at rest, its want only showing Joel something to read.
+            far("r-shw", "OUTSHW", "unreachable", now, null, "running",
+                { busy: false, wants: { kind: "approval", said: "Look: Read It", since: now,
+                    ask: { choices: [{ value: "seen", label: "Just See" }] } } }),
             // Last heard of before this boot, so the node says nothing of
             // how it stands.
             far("r-old", "OLDONE", "busy", "2000-01-01T00:00:00Z", "mycelium attach r-old")
