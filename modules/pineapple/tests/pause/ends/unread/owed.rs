@@ -420,7 +420,7 @@ fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothin
 }
 
 #[test]
-fn two_stops_whose_records_are_gone_are_counted_on_the_line_a_typed_resume_says() {
+fn two_stops_whose_records_are_gone_are_each_named_on_the_line_a_typed_resume_says() {
     let (state, mut here) = stopped("owed-two-gone");
     pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
     for record in [RECORD, "stops/stop-all-2.json"] {
