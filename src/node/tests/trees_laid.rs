@@ -38,6 +38,62 @@ fn a_room_filled(dir: &Path) -> (Shared<Memory>, Start, jiff::Timestamp) {
     (link, fenced, placed)
 }
 
+// The order of the work (9 December 2026), a bar of the node easing
+// itself: a whole carry asks two starts of the machine it goes to,
+// its session's and its quest's own trees', and a room with one
+// place left took the first and refused the second as full, so the
+// session stood there without the trees no session held. The trees'
+// arrival opens no session, so the room starts it holding all it
+// may, where the end of its link with the machine those words name
+// relayed it over a link a key proved, and counts no start for it:
+// with the first start's place given back, a session still begins.
+#[tokio::test]
+async fn a_room_holding_all_it_may_starts_the_quests_own_trees_a_proved_end_relays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced, placed) = a_room_filled(dir.path());
+    ends_link_with(&mut link, dir.path(), MAKER);
+    ends_link_with(&mut link, dir.path(), BESIDE);
+    let heron = arriving(&fenced, "s-heron", MAKER, Some("WCJQSG"));
+    let refused = relayed_as(&link, dir.path(), (MAKER, true, true), heron.clone())
+        .await
+        .expect_err("a session's arrival is refused a room holding all it may");
+    assert!(
+        refused.contains(FULL),
+        "in the full room's words: {refused}"
+    );
+    for (what, marked, by) in [
+        ("its maker's order", (MAKER, true, true), Some("WCJQSG")),
+        ("its maker's person", (MAKER, true, true), None),
+        (
+            "a room beside's order",
+            (BESIDE, true, false),
+            Some("WCJQSG"),
+        ),
+        ("a room beside's person", (BESIDE, true, false), None),
+    ] {
+        let trees = arriving(&fenced, QUEST, marked.0, by);
+        let began = relayed_as(&link, dir.path(), marked, trees).await;
+        assert!(
+            began.is_ok(),
+            "the trees of {what} begin in a room holding all it may: {began:?}"
+        );
+    }
+    let refused = relayed_as(&link, dir.path(), (MAKER, true, true), heron.clone())
+        .await
+        .expect_err("a session's arrival is refused it still");
+    assert!(
+        refused.contains(FULL),
+        "in the full room's words: {refused}"
+    );
+    link.lock().starts.unplaced("skiff", placed);
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), heron).await;
+    assert!(
+        began.is_ok(),
+        "the trees' starts counted none, so with the first's place given back a session \
+         begins: {began:?}"
+    );
+}
+
 // The same order: the words of a start prove nothing of who carried
 // it, so a room holding all it may starts no trees but those the
 // machine their words name relayed, by the end holding this node's
@@ -106,6 +162,45 @@ async fn carrying_to_tern_filled(
 /// asked.
 fn starts_counted(skiff: &Shared<Memory>) -> Arc<CarryStarts> {
     skiff.carry_starts.clone().expect("it counts its starts")
+}
+
+// The same order, at the node a carry leaves: its placement refused
+// the trees' start a machine its own count read as full, before any
+// link was asked. Where this node kept the carry those trees are
+// of, their start is placed on a machine holding all it may and
+// asked of it, once a start of that carrying went to a link or
+// started, and counts no start there beside that one. In the room
+// its session's own make booked, and in one agent-rooms names
+// besides.
+#[tokio::test]
+async fn the_trees_of_a_carry_kept_here_are_asked_of_a_machine_holding_all_it_may() {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    for (shared_room, began) in [(false, true), (true, true), (true, false)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _tern) = carrying_to_tern_filled(dir.path(), shared_room).await;
+        let _stops = Stops(shared.stopped.clone());
+        keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+        // Its session's start began there, as one joining a start
+        // that landed does; or went to tern's link, which answered
+        // nothing.
+        let starts = starts_counted(&shared);
+        starts.asking();
+        if !began {
+            starts.sent();
+        }
+        starts.answered(began);
+        let answer =
+            harbours_arrival_answered(&shared, agent, Some("HARBOR"), HARBOURS_QUEST).await;
+        assert!(
+            answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+            "the trees' start is asked of tern, which holds all it may: {answer}"
+        );
+        assert_eq!(
+            placed_on(&shared, "tern"),
+            1,
+            "the trees' start counts none placed on tern beside the first"
+        );
+    }
 }
 
 // Found as our council's reading of the full room's words was
