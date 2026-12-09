@@ -10012,7 +10012,14 @@ left there reads as the window's. It runs `WORDS` again at Return,
 exits 130 at Ctrl+C, whether
 the terminal hands it over as a signal or as a key and whatever the
 join ended with, since closing the window is the person's own
-choice and no failure of the join, and exits with the code the join
+choice and no failure of the join. Ctrl+C as a key is the one byte
+3, or the key spelt out where the join left the terminal spelling
+keys out, as `ESC [ 99 ; MODIFIERS u` or `ESC [ 27 ; MODIFIERS ; 99
+~`, the modifiers saying Control held and no other key, a lock on or
+not, and the key pressed and not let go. It hears keys from the
+moment the join has ended, dropping what was typed before, so
+Ctrl+C closes it in the 2 seconds before it says it stays too; a
+Return typed then joins nothing. It exits with the code the join
 ended with once its terminal answers no more, unless the hang-up
 signal a terminal sends as it goes ends it first, which then is what
 its starter reads; a terminal the join left answering a read at

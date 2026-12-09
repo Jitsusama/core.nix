@@ -21,6 +21,8 @@
 use std::io;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -232,12 +234,19 @@ pub trait Joining {
     /// ended with `code`, which no dropped way ends with.
     fn stays(&self, code: i32) -> bool;
 
-    /// Says `line` to the person and answers what hears their next
-    /// key that says anything ([`Key`]): Return, which joins again,
-    /// Ctrl+C where the terminal hands it over as a key, or that the
-    /// terminal has gone, as an answer that never comes is read too.
-    /// It borrows nothing, so the node is asked on while it waits.
-    fn asks(&mut self, line: &str) -> oneshot::Receiver<Key>;
+    /// Drops what was typed at the try that ended, which was meant for
+    /// the program joined, and answers what hears the person's next
+    /// key that says anything ([`Key`]): Ctrl+C where the terminal
+    /// hands it over as a key, that the terminal has gone, as an
+    /// answer that never comes is read too, or Return, which joins
+    /// again, but only once `returns` says the person was asked: a
+    /// Return typed before answers nothing. It borrows nothing, so
+    /// the node is asked on while it waits.
+    fn hears(&mut self, returns: Arc<AtomicBool>) -> oneshot::Receiver<Key>;
+
+    /// Says `line` to the person, dropping first what was typed and
+    /// not yet heard, which answers nothing asked since.
+    fn asks(&mut self, line: &str);
 }
 
 /// What the person's next key that says anything was, at a window
@@ -256,8 +265,86 @@ pub enum Key {
 /// keys on as they are typed, rather than as a signal.
 const CTRL_C: u8 = 3;
 
+/// The byte that opens a key spelt out as a control sequence.
+const ESCAPE: u8 = 0x1b;
+
+/// The most bytes of a key spelt out that are kept: a longer one
+/// spells no key this window knows.
+const SPELT_WITHIN: usize = 24;
+
+/// What `byte` says, read as it is: Return, Ctrl+C handed over as a
+/// key, or nothing.
+fn plain(byte: u8) -> Option<Key> {
+    match byte {
+        b'\r' | b'\n' => Some(Key::Return),
+        CTRL_C => Some(Key::CtrlC),
+        _ => None,
+    }
+}
+
+/// Whether `spelling`, what a terminal sent after an escape and a
+/// bracket up to the byte that ends it, is Ctrl+C pressed: a program
+/// joined may leave the terminal spelling each key out, by either of
+/// two protocols, and what puts the terminal back takes back only
+/// the first, and only once the window stays. One gives the key's
+/// code, then its modifiers and, after a colon, whether it was
+/// pressed or let go, and ends with `u`; the other gives 27, the
+/// modifiers and then the code, and ends with `~`. The modifiers are
+/// one more than the keys held, Control being 4, and count Caps Lock
+/// and Num Lock from 64 up, which are no key held. A key let go, and
+/// Ctrl+C with another key held, close nothing.
+fn spells_ctrl_c(spelling: &[u8]) -> bool {
+    let Some((last, fields)) = spelling.split_last() else {
+        return false;
+    };
+    let Ok(fields) = std::str::from_utf8(fields) else {
+        return false;
+    };
+    // The first two numbers of each field.
+    let mut fields = fields.split(';').map(|field| {
+        let mut numbers = field.split(':').map(|number| number.parse::<u32>().ok());
+        (numbers.next().flatten(), numbers.next().flatten())
+    });
+    let first = fields.next().and_then(|(number, _)| number);
+    let (modifiers, event) = fields.next().unwrap_or((None, None));
+    let code = match last {
+        b'u' => first,
+        b'~' if first == Some(27) => fields.next().and_then(|(number, _)| number),
+        _ => None,
+    };
+    let held = modifiers.unwrap_or(1).saturating_sub(1) & 0b1111;
+    code == Some(u32::from(b'c')) && held == 4 && event != Some(3)
+}
+
+/// What `byte`, the next read at a terminal, says with what came
+/// before it of a key spelt out, kept in `spelling`. A control byte,
+/// or anything but a bracket after the escape, ends a spelling
+/// unfinished and is read for itself.
+fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
+    let Some(mut so_far) = spelling.take() else {
+        if byte == ESCAPE {
+            *spelling = Some(Vec::new());
+            return None;
+        }
+        return plain(byte);
+    };
+    if byte < b' ' || (so_far.is_empty() && byte != b'[') {
+        return heard(spelling, byte);
+    }
+    so_far.push(byte);
+    if so_far.len() > 1 && (b'@'..=b'~').contains(&byte) {
+        return spells_ctrl_c(&so_far[1..]).then_some(Key::CtrlC);
+    }
+    if so_far.len() < SPELT_WITHIN {
+        *spelling = Some(so_far);
+    }
+    None
+}
+
 /// The next key typed at this terminal that says anything, each other
-/// passed over: Return, Ctrl+C handed over as a key, or none where
+/// passed over: Return once `returns` says the person was asked,
+/// Ctrl+C handed over as a key, as one byte or spelt out
+/// ([`spells_ctrl_c`]), or none where
 /// the terminal has gone or what is typed there has ended. The
 /// terminal is waited on until it says it has something to read, and
 /// only then read: a join's program shares it, and may leave it
@@ -268,12 +355,13 @@ const CTRL_C: u8 = 3;
 /// said it had something is the end of what is typed: Ctrl+D on a
 /// terminal read by the line, or a terminal gone that says so in no
 /// other way, which read again would answer the same without end.
-fn typed() -> Key {
+fn typed(returns: &AtomicBool) -> Key {
     use rustix::event::{PollFd, PollFlags, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
     let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
     let mut key = [0_u8; 1];
+    let mut spelling = None;
     loop {
         let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
         match poll(&mut typed, None) {
@@ -282,11 +370,14 @@ fn typed() -> Key {
             Err(Errno::INTR) => continue,
             Err(_) => return Key::Gone,
         }
+        // Read before the key is: a Return typed before the person
+        // was asked is then never taken for one typed after.
+        let asked = returns.load(Ordering::Acquire);
         match rustix::io::read(terminal, &mut key[..]) {
-            Ok(1) => match key[0] {
-                b'\r' | b'\n' => return Key::Return,
-                CTRL_C => return Key::CtrlC,
-                _ => {}
+            Ok(1) => match heard(&mut spelling, key[0]) {
+                Some(Key::Return) if !asked => {}
+                Some(key) => return key,
+                None => {}
             },
             // Another reader of the terminal took it first, or a
             // signal came: it is waited on again.
@@ -427,22 +518,31 @@ impl Joining for Over {
             && crate::lines::read_at_a_terminal()
     }
 
-    fn asks(&mut self, line: &str) -> oneshot::Receiver<Key> {
-        // What was typed at a join that has ended answers nothing asked
-        // since. Where it can't be dropped it is read, and a Return
-        // among it joins again unasked.
+    fn hears(&mut self, returns: Arc<AtomicBool>) -> oneshot::Receiver<Key> {
+        // What was typed at a join that has ended was meant for the
+        // program joined: a Ctrl+C among it closes no window.
+        let _ = rustix::termios::tcflush(
+            rustix::stdio::stdin(),
+            rustix::termios::QueueSelector::IFlush,
+        );
+        let (answer, answered) = oneshot::channel();
+        // Read on a thread of its own that nothing waits for, so Ctrl+C
+        // or the session's end closes the window while it still reads.
+        std::thread::spawn(move || {
+            let _ = answer.send(typed(&returns));
+        });
+        answered
+    }
+
+    fn asks(&mut self, line: &str) {
+        // What was typed before the line is said answers nothing it
+        // asks. What is heard before is passed over as it is read;
+        // what still waits to be read is dropped here.
         let _ = rustix::termios::tcflush(
             rustix::stdio::stdin(),
             rustix::termios::QueueSelector::IFlush,
         );
         self.say(line);
-        let (answer, answered) = oneshot::channel();
-        // Read on a thread of its own that nothing waits for, so Ctrl+C
-        // or the session's end closes the window while it still reads.
-        std::thread::spawn(move || {
-            let _ = answer.send(typed());
-        });
-        answered
     }
 }
 
@@ -477,10 +577,13 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// join's failure. A terminal that has gone ends it with the code,
 /// where the hang-up signal it sends as it goes has not ended the
 /// command first, and so does the end of what is typed there, as
-/// Ctrl+D is on a terminal read by the line. A key is heard while
-/// the node is asked as between asks, before the node's answer
-/// where both come together, and an ask still unanswered then is
-/// left behind and not waited out. While it stays it
+/// Ctrl+D is on a terminal read by the line. A key is heard from
+/// the moment the try has ended, so Ctrl+C closes the window while
+/// it still finds out whether the session runs, though a Return
+/// typed then joins nothing; it is heard while the node is asked
+/// as between asks, before the node's answer where both come
+/// together, and an ask still unanswered then is left behind and
+/// not waited out. While it stays it
 /// asks the node again every `waits.settles`, and ends with the code,
 /// saying so, once the node says the session ended: a home node holds
 /// a room's word of an end before carrying it out, so a session that
@@ -502,15 +605,22 @@ async fn ends_with(
     if code == 0 || code == i32::from(INTERRUPTED) || !joining.stays(code) {
         return Some(ended);
     }
+    // Heard from here, before the window says whether it stays: a
+    // person who closes it while it finds out has closed it.
+    let returns = Arc::new(AtomicBool::new(false));
+    let mut pressed = joining.hears(Arc::clone(&returns));
     let runs = tokio::select! {
-        name = outlives(&mut *joining, waits.settles) => name,
+        biased;
+        key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
         () = &mut *interrupted => return Some(INTERRUPTED),
+        name = outlives(&mut *joining, waits.settles) => name,
     };
     let Some(mut name) = runs else {
         return Some(ended);
     };
     joining.reset();
-    let mut pressed = joining.asks(&staying(&name, on, code));
+    joining.asks(&staying(&name, on, code));
+    returns.store(true, Ordering::Release);
     acts(&mut *joining);
     // Whether the last line said is that the node lists it.
     let mut listed = true;
@@ -714,14 +824,18 @@ mod tests {
             self.keys.is_some()
         }
 
-        fn asks(&mut self, line: &str) -> oneshot::Receiver<Key> {
-            self.say(line);
+        fn hears(&mut self, _returns: Arc<AtomicBool>) -> oneshot::Receiver<Key> {
             let (answer, answered) = oneshot::channel();
-            match self.keys.as_mut().and_then(VecDeque::pop_front) {
-                Some(key) => answer.send(key).expect("its answer is waited for"),
-                None => self.unpressed = Some(answer),
-            }
+            self.unpressed = Some(answer);
             answered
+        }
+
+        fn asks(&mut self, line: &str) {
+            self.say(line);
+            if let Some(key) = self.keys.as_mut().and_then(VecDeque::pop_front) {
+                let unpressed = self.unpressed.take().expect("a key is waited for");
+                unpressed.send(key).expect("its answer is waited for");
+            }
         }
     }
 
