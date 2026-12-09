@@ -432,7 +432,9 @@ areas sharing one would hide one from a reader:
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is
   answered; a read of the node's own that failed is said in its log
-  once, with its process and the error.
+  once an hour for each socket and error, with its process, the
+  error and what holds at that socket, and the clock says how many
+  more went unsaid, with the last four of them.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that

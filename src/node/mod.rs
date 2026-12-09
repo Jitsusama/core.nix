@@ -118,6 +118,8 @@ mod signals;
 mod spares;
 pub use spares::Trees;
 pub(crate) mod standing;
+mod start_unread;
+use start_unread::start_taken;
 mod starts;
 mod team;
 mod tie;
@@ -2328,64 +2330,6 @@ fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
         (Some(pid), Processes::Folder(procs)) => asker::started(procs, pid),
         _ => None,
     }
-}
-
-/// How often a node says in its log that its own read of when a
-/// process it took up began failed, for each socket and each error.
-const START_UNREAD_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
-
-/// When each node in this process last said so, with how many more
-/// it has left unsaid since: by the folder it reads processes from,
-/// which socket took the connection up and the kernel's number for
-/// the error, where it gave one.
-type StartUnreadSaid = BTreeMap<(PathBuf, &'static str, Option<i32>), (tokio::time::Instant, u64)>;
-
-/// [`StartUnreadSaid`] of this process. Whoever connects chooses how
-/// often, and a node short of files fails each read the same way, so
-/// the log says one line in [`START_UNREAD_SAID_EVERY`] for each
-/// socket and error, however many there are, and the next says how
-/// many went unsaid.
-static START_UNREAD_SAID: Mutex<StartUnreadSaid> = Mutex::new(BTreeMap::new());
-
-/// [`started_at`] of the process at the other end of a connection
-/// as it is taken up, `taken` saying which socket's: a start the
-/// node's own read failed at is said in its log with the error,
-/// once in [`START_UNREAD_SAID_EVERY`] for each socket and error,
-/// since on that connection each ask that is held to its process is
-/// then refused, or weighed as no link's end, and nothing else tells
-/// a node short of files from a process that had gone. One that had
-/// gone is no fault and is not said. The line says nothing mends
-/// it: a node still short of files reads the next connection no
-/// better.
-fn start_taken(pid: i32, processes: &Processes, taken: &'static str) -> Option<u64> {
-    let Processes::Folder(procs) = processes.kernel() else {
-        return None;
-    };
-    let error = match asker::start(procs, pid) {
-        Ok(started) => return started,
-        Err(error) => error,
-    };
-    let now = tokio::time::Instant::now();
-    let key = (procs.clone(), taken, error.raw_os_error());
-    let mut lately = START_UNREAD_SAID
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let unsaid = match lately.get_mut(&key) {
-        Some((at, unsaid)) if now.saturating_duration_since(*at) < START_UNREAD_SAID_EVERY => {
-            *unsaid = unsaid.saturating_add(1);
-            return None;
-        }
-        Some((_, unsaid)) => *unsaid,
-        None => 0,
-    };
-    lately.insert(key, (now, 0));
-    drop(lately);
-    said!(
-        "when process {pid}, a {taken} just taken up, began wasn't read, so on this connection \
-         what is held to its process is refused or weighed as no link's end: {error}; said \
-         once an hour for each such error, {unsaid} more unsaid since the last"
-    );
-    None
 }
 
 /// The word an end passed from a starter that has ended opens its

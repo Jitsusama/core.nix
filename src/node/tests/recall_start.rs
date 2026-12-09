@@ -19,16 +19,59 @@ fn unread_opens() -> String {
     format!("when process {pid}, a client just taken up, began wasn't read, so ")
 }
 
-/// That line whole, with the error a read of `stat` ends in and
-/// `unsaid` more left unsaid since the last.
-fn unread_line(stat: &Path, unsaid: u64) -> String {
+/// That line whole, with the error a read of `stat` ends in.
+fn unread_line(stat: &Path) -> String {
     let error = fs::read(stat).expect_err("no read reads it");
     format!(
         "{}on this connection what is held to its process is refused or weighed as no \
-         link's end: {error}; said once an hour for each such error, {unsaid} more unsaid \
-         since the last",
+         link's end, and the person's places and sprout are judged on this node's disk: \
+         {error}; said once an hour for each socket and error",
         unread_opens()
     )
+}
+
+/// What the log says of `unsaid` more starts unread as process
+/// `pid`'s was, each a `taken` taken up, the last of them `last`.
+fn owed_line(unsaid: u64, taken: &str, pid: u32, last: &[u32]) -> String {
+    let last: Vec<String> = last.iter().map(ToString::to_string).collect();
+    format!(
+        "{unsaid} more, each a {taken} just taken up, began unread as process {pid} did, in \
+         the hour after that was said, and went unsaid; the last of them by process: {}",
+        last.join(", ")
+    )
+}
+
+/// The lines of `said` that tell of a start unread, a first or a
+/// count.
+fn unread_told(said: &[String]) -> Vec<&String> {
+    (said.iter())
+        .filter(|line| line.contains("began wasn't read") || line.contains("began unread"))
+        .collect()
+}
+
+/// A stand-in for /proc in `dir`, as a node reads its processes.
+fn procs_in(dir: &Path) -> Processes {
+    let procs = dir.join("proc");
+    fs::create_dir_all(&procs).expect("a folder of processes");
+    Processes::Folder(procs)
+}
+
+/// Process `pid` of `processes` with a stat that is a folder, which
+/// no read reads, and its path.
+fn unread_stat(processes: &Processes, pid: u32) -> PathBuf {
+    let Processes::Folder(procs) = processes else {
+        panic!("a folder of processes");
+    };
+    let stat = procs.join(pid.to_string()).join("stat");
+    fs::create_dir_all(&stat).expect("a stat that is a folder");
+    stat
+}
+
+/// Lets what the clock woke run.
+async fn settled() {
+    for _ in 0..8 {
+        tokio::task::yield_now().await;
+    }
 }
 
 /// The lines of `said` that open as a start the node's own read
@@ -111,7 +154,7 @@ async fn a_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
     let said = crate::lines::said().split_off(before);
     assert_eq!(
         unread_in(&said),
-        [&unread_line(&stat, 0)],
+        [&unread_line(&stat)],
         "said once as the connection is taken up, naming its process and the error its \
          read ended in: {said:?}"
     );
@@ -149,9 +192,9 @@ async fn a_start_unread_again_is_left_unsaid_for_an_hour_and_counted() {
     let _second = Speaking::greeted(&socket).await;
     let _third = Speaking::greeted(&socket).await;
     let said = crate::lines::said().split_off(before);
-    let first = unread_line(&stat, 0);
+    let first = unread_line(&stat);
     assert_eq!(
-        unread_in(&said),
+        unread_told(&said),
         [&first],
         "three connections inside the hour are one line: {said:?}"
     );
@@ -161,10 +204,159 @@ async fn a_start_unread_again_is_left_unsaid_for_an_hour_and_counted() {
     tokio::time::resume();
     let _fourth = Speaking::greeted(&socket).await;
     let said = crate::lines::said().split_off(before);
+    let pid = std::process::id();
     assert_eq!(
-        unread_in(&said),
-        [&first, &unread_line(&stat, 2)],
-        "an hour on it is said again, with the two left unsaid: {said:?}"
+        unread_told(&said),
+        [&first, &owed_line(2, "client", pid, &[pid, pid]), &first],
+        "an hour on the two left unsaid are counted, and the next is said whole: {said:?}"
+    );
+}
+
+// The line said what holds on the connection in one sentence for
+// both sockets, which was true of neither whole: at the node's own
+// the person's places and sprout are judged on the node's disk and
+// nothing is refused, and at the worker's none is a link's end
+// either way and a presence then stands for no hold. And its tail
+// counted nought since a last line there never was (our council on
+// the pace, 9 December 2026).
+#[test]
+fn a_start_unread_is_said_with_what_holds_at_its_socket_and_no_count_of_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    let stat = unread_stat(&processes, 41);
+    let error = fs::read(&stat).expect_err("no read reads it");
+
+    let before = crate::lines::said().len();
+    assert_eq!(start_taken(41, &processes, "client"), None);
+    assert_eq!(start_taken(41, &processes, "worker"), None);
+    let said = crate::lines::said().split_off(before);
+    let client = format!(
+        "when process 41, a client just taken up, began wasn't read, so on this connection \
+         what is held to its process is refused or weighed as no link's end, and the \
+         person's places and sprout are judged on this node's disk: {error}; said once an \
+         hour for each socket and error"
+    );
+    let worker = format!(
+        "when process 41, a worker just taken up, began wasn't read, so on this connection \
+         what is held to its process is refused, and its presence stands for no hold: \
+         {error}; said once an hour for each socket and error"
+    );
+    assert_eq!(unread_told(&said), [&client, &worker], "{said:?}");
+}
+
+// The count of those left unsaid was said only by the next failure
+// past the hour, so a burst that stopped was never counted, or was
+// counted on a line days later, and none of its processes was
+// named: whoever was refused inside the hour found no line of
+// theirs (the same council). The clock says the count once the
+// hour is up, with the last four of them.
+#[tokio::test(start_paused = true)]
+async fn starts_left_unsaid_are_counted_by_the_clock_with_the_last_of_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    let before = crate::lines::said().len();
+    for pid in 41..=47 {
+        unread_stat(&processes, pid);
+        let pid = i32::try_from(pid).expect("a process id");
+        assert_eq!(start_taken(pid, &processes, "client"), None);
+    }
+    tokio::time::advance(Duration::from_secs(60 * 60 - 1)).await;
+    settled().await;
+    let said = crate::lines::said().split_off(before);
+    assert_eq!(
+        unread_told(&said).len(),
+        1,
+        "a second short of the hour the six are unsaid still: {said:?}"
+    );
+
+    tokio::time::advance(Duration::from_secs(1)).await;
+    settled().await;
+    let said = crate::lines::said().split_off(before);
+    let owed = owed_line(6, "client", 41, &[44, 45, 46, 47]);
+    assert_eq!(
+        unread_told(&said).get(1).copied(),
+        Some(&owed),
+        "at the hour the clock says the six, and the last four of them: {said:?}"
+    );
+
+    unread_stat(&processes, 48);
+    assert_eq!(start_taken(48, &processes, "client"), None);
+    let said = crate::lines::said().split_off(before);
+    let told = unread_told(&said);
+    assert_eq!(told.len(), 3, "the next is said whole: {said:?}");
+    assert!(
+        told[2].starts_with("when process 48, a client just taken up, began wasn't read"),
+        "and counts none again: {said:?}"
+    );
+}
+
+// Mutants of the pace that lived on its first tests (the same
+// council): a pace of a second, a key with no socket in it, and a
+// key with no error in it each passed them.
+#[tokio::test(start_paused = true)]
+async fn a_start_unread_a_second_short_of_the_hour_is_unsaid_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    unread_stat(&processes, 41);
+    let before = crate::lines::said().len();
+    assert_eq!(start_taken(41, &processes, "client"), None);
+    tokio::time::advance(Duration::from_secs(60 * 60 - 1)).await;
+    assert_eq!(start_taken(41, &processes, "client"), None);
+    let said = crate::lines::said().split_off(before);
+    let opens: Vec<&String> = (said.iter())
+        .filter(|line| line.starts_with("when process 41, a client just taken up"))
+        .collect();
+    assert_eq!(opens.len(), 1, "one line in the hour: {said:?}");
+}
+
+#[test]
+fn a_start_unread_is_paced_for_each_socket_and_each_error_apart() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    unread_stat(&processes, 41);
+    let Processes::Folder(procs) = &processes else {
+        panic!("a folder of processes");
+    };
+    // One whose stat is cut short: a read that ends in no number
+    // of the kernel's.
+    fs::create_dir_all(procs.join("42")).expect("a process");
+    fs::write(procs.join("42").join("stat"), "42 (cut) S 1").expect("a stat cut short");
+
+    let before = crate::lines::said().len();
+    for _ in 0..2 {
+        assert_eq!(start_taken(41, &processes, "client"), None);
+        assert_eq!(start_taken(41, &processes, "worker"), None);
+        assert_eq!(start_taken(42, &processes, "client"), None);
+    }
+    let said = crate::lines::said().split_off(before);
+    let opens = |opening: &str| {
+        (said.iter())
+            .filter(|line| line.starts_with(opening))
+            .count()
+    };
+    assert_eq!(
+        [
+            opens("when process 41, a client just taken up"),
+            opens("when process 41, a worker just taken up"),
+            opens("when process 42, a client just taken up"),
+        ],
+        [1, 1, 1],
+        "each socket and each error says its own line, once: {said:?}"
+    );
+}
+
+// A worker that had gone as it was taken up is no failed read, at
+// the worker's socket as at the node's own.
+#[test]
+fn a_workers_start_gone_as_it_is_taken_up_is_not_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    let before = crate::lines::said().len();
+    assert_eq!(start_taken(41, &processes, "worker"), None);
+    let said = crate::lines::said().split_off(before);
+    assert!(
+        unread_told(&said).is_empty(),
+        "a start there was none of to read is no failed read: {said:?}"
     );
 }
 
