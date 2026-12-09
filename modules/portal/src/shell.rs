@@ -633,6 +633,16 @@ mod tests {
             "a shell that never answered was waited on: it {}",
             started.said(soon)
         );
+        // And it is ended, so none is left behind to do later what
+        // it was given up on for.
+        let left = format!("portal-shell-left-behind-{}", std::process::id());
+        let left = std::env::temp_dir().join(left);
+        let late = format!("sleep 0.3; : > '{}'", left.display());
+        assert_eq!(made(stand_in(&late), &words, moment), Made::Stalled);
+        thread::sleep(Duration::from_millis(900));
+        let stayed = left.exists();
+        let _ = std::fs::remove_file(&left);
+        assert!(!stayed, "a shell given up on was left running");
     }
 
     #[test]

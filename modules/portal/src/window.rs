@@ -1219,7 +1219,7 @@ fn hold(
     // returns: what he copied last is written, and no more of a frame
     // than the part the terminal is taking.
     hands.closes.close();
-    if let (Ok(Ended::Went { .. }), Some(how)) = (&ended, window.cut) {
+    if let Some(how) = window.cut {
         // A join that ended badly by itself is said to the shell,
         // which offers the cell again where its way was cut under a
         // session another machine runs on. The cell's last screen
