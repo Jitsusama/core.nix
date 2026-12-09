@@ -38775,6 +38775,61 @@ esac
         );
     }
 
+    // Our council on the lift (9 December 2026), the row the node
+    // owner weighs hardest: nothing between the look and the start
+    // asked whether a room holds as many sessions as it may, which
+    // only placement reads, as the start is asked. A session's own
+    // room, full by the count its make promised, was chosen and its
+    // carry kept and told; the start was then refused, with the
+    // session ended here and brought back by nobody. The look leaves
+    // such a room out, and the node's own carry refuses it before it
+    // is kept, both in placement's words; with room for one more it
+    // is chosen.
+    #[tokio::test]
+    async fn a_node_easing_itself_carries_none_to_a_room_holding_all_the_sessions_it_may() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        over_its_processor(&socket);
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("HARBOR".to_owned());
+        made.sessions_at_most = Some(1);
+        shared.book_for(&made);
+        let holding = |held: u32| {
+            move |tern: &mut facts::Machine| {
+                let said = tern.declared.as_mut().expect("declared");
+                said.costs_money = true;
+                said.takes_carries = true;
+                said.starts_carried = crate::declared::StartsCarried::Yes;
+                tern.holds = Some(held);
+            }
+        };
+        let why = "tern holds the 1 sessions it holds at most, so HARBOR isn't carried there";
+        let none = last_look_beside(&shared, &[], holding(1)).await;
+        let left_out = format!("harbor: \"{why}\"");
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"]
+                    .as_str()
+                    .is_some_and(|said| said.starts_with(&left_out)),
+            "{none}"
+        );
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (&json!(why), &json!(false)),
+            "refused before anything is kept: {acted}"
+        );
+        assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+        let chose = last_look_beside(&shared, &[], holding(0)).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "with room for one more, it is chosen: {chose}"
+        );
+    }
+
     // The node asks the start of a carry it made itself, and shows no
     // session unfenced, so that start is placed in the agent fence at
     // least. An unfenced session bound where that start would be
