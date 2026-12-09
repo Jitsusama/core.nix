@@ -13,6 +13,11 @@ use alacritty_terminal::term::TermMode;
 use crossterm::Command;
 use crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
+/// What begins each thing said to a terminal here, the bracket after
+/// it: a request of the terminal or a report to a cell, and no ink,
+/// which is the kit's pen's to draw.
+const ESCAPE: char = '\u{1b}';
+
 /// How much of the mouse the window's terminal is asked to say.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Asked {
@@ -47,11 +52,16 @@ impl Command for Asked {
     /// asked for no longer is unasked first. Each is spelt xterm's
     /// newer way, which crossterm reads at any column.
     fn write_ansi(&self, written: &mut impl fmt::Write) -> fmt::Result {
-        written.write_str(match self {
-            Self::Nothing => "\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?1006l",
-            Self::Buttons => "\x1b[?1003l\x1b[?1002l\x1b[?1000h\x1b[?1006h",
-            Self::Drags => "\x1b[?1003l\x1b[?1002h\x1b[?1006h",
-            Self::Moves => "\x1b[?1003h\x1b[?1006h",
+        // Each of xterm's private modes said, and whether it's set.
+        let says: &[(u16, bool)] = match self {
+            Self::Nothing => &[(1003, false), (1002, false), (1000, false), (1006, false)],
+            Self::Buttons => &[(1003, false), (1002, false), (1000, true), (1006, true)],
+            Self::Drags => &[(1003, false), (1002, true), (1006, true)],
+            Self::Moves => &[(1003, true), (1006, true)],
+        };
+        says.iter().try_for_each(|(mode, set)| {
+            let ends = if *set { 'h' } else { 'l' };
+            write!(written, "{ESCAPE}[?{mode}{ends}")
         })
     }
 }
@@ -126,13 +136,21 @@ pub fn spelt(mouse: MouseEvent, mode: TermMode) -> Option<Vec<u8>> {
     if mode.contains(TermMode::SGR_MOUSE) {
         let ends = if pressed { 'M' } else { 'm' };
         let code = did + held;
-        return Some(format!("\x1b[<{code};{column};{row}{ends}").into_bytes());
+        return Some(format!("{ESCAPE}[<{code};{column};{row}{ends}").into_bytes());
     }
     // The older spelling is a byte each, 32 added to keep it out of
     // the control codes, and says a button let go as no button.
     let code = held + if pressed { did } else { 3 };
     let byte = |place: u16| u8::try_from(place + 32).ok();
-    Some(vec![0x1b, b'[', b'M', code + 32, byte(column)?, byte(row)?])
+    let begins = u8::try_from(ESCAPE).ok()?;
+    Some(vec![
+        begins,
+        b'[',
+        b'M',
+        code + 32,
+        byte(column)?,
+        byte(row)?,
+    ])
 }
 
 #[cfg(test)]
