@@ -6100,8 +6100,12 @@ class StandIn:
             threading.Thread(target=self.serve, args=(client,), daemon=True).start()
 
     def serve(self, client: socket.socket) -> None:
-        """Answer one client, a line for each ask, until it goes."""
-        with client.makefile("r") as lines:
+        """Answer one client, a line for each ask, until it goes.
+
+        One that goes mid-ask, as the shell a restart ends does, is gone like any other:
+        left to raise, its thread's error was a warning on whichever case ran then.
+        """
+        with contextlib.suppress(OSError), client.makefile("r") as lines:
             for line in lines:
                 asked = json.loads(line)
                 if asked.get("ask") == "hello":
