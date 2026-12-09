@@ -9960,7 +9960,11 @@ one line is not said again. No rest is asked of it in that minute
 either, and its row counts toward one only from the minute's end:
 its link comes up before its next word is read, and until then its
 row says what it said before the rest, which a look between the two
-took for a row that rests. So a session a machine at rest gains by a
+took for a row that rests. The minute runs from the dial being asked
+and not from the link standing, so a dial that waits its turn leaves
+less of it over the link; ten minutes of looks cover that, where a
+pace that rests a row at one look would not. So a session a machine
+at rest gains by a
 road that is not the
 node's, as a carry between two rooms brings one, is heard within a
 minute of a room beside telling of it, and a run there, which no room

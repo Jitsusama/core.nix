@@ -200,10 +200,16 @@ impl<S: Store> Shared<S> {
 /// `due` keeps, and says of one that was on its way to a rest and is
 /// kept now what keeps it. A machine dialled out of its rest is
 /// counted from when whatever names it awaits it no longer
-/// ([`AtRest::awaited`]): its link comes up before its word is read,
-/// and until then its row says what it said before the rest, so a
-/// look between the two let the link rest again under what had it
-/// dialled, where the pace lets a row rest that soon.
+/// ([`AtRest::awaited`]), what it was counted from before let go:
+/// its link comes up before its word is read, and until then its
+/// row says what it said before the rest, so a look between the
+/// two let the link rest again under what had it dialled, where
+/// the pace lets a row rest that soon. It is awaited from when its
+/// dial is asked, not from when its link stands, so a dial that
+/// waits its turn most of [`crate::link::at_rest::DIALLED_FOR`]
+/// leaves less of it over the link: a pace that rests a row at one
+/// look, as a test's does, may then rest it under what dialled it,
+/// where the node's own, ten minutes of looks, can't.
 fn rest_due(at_rest: &AtRest, said: &Rests, due: &mut Due, pace: Pace, now: jiff::Timestamp) {
     due.retain(|machine, _| said.machines.iter().any(|one| one.machine == *machine));
     for one in &said.machines {
@@ -218,6 +224,7 @@ fn rest_due(at_rest: &AtRest, said: &Rests, due: &mut Due, pace: Pace, now: jiff
             continue;
         }
         if at_rest.awaited(&one.machine) {
+            due.remove(&one.machine);
             continue;
         }
         let since = *due.entry(one.machine.clone()).or_insert(now);
