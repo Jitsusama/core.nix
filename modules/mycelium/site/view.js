@@ -1070,6 +1070,8 @@ import {
     // and those of them the canvas strokes in dashes, by its own ink.
     foundAsking: groundLayers.flat().filter((l) => l.cls.includes("m-found")).length,
     foundDashed: groundLayers.flat().filter((l) => l.cls.includes("m-found") && inkOf(l.tag, l.cls, l.parent).dash.length > 0).length,
+    // And those a choice lights: one of the line's two cells is chosen.
+    foundLit: groundLayers.flat().filter((l) => l.cls.includes("m-found") && l.cls.includes(" lit")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1631,7 +1633,7 @@ import {
     for (const [cell, by] of BY_QUESTS ? [] : joinedOf(m.foundAsking, (address) => m.byAddress.get(address)?.stem, marked)) {
       const s = m.byAddress.get(cell);
       const [p, q] = [pos.get(m.byAddress.get(by).id), pos.get(s.id)];
-      hyphae.push({ tag: "path", ...inked("m-hypha m-found", () => near.found.has(s.id), "", true, true), line: [p, control(p, q, 0.14), q] });
+      hyphae.push({ tag: "path", ...inked("m-hypha m-found", () => near.asking.has(s.id), "", true, true), line: [p, control(p, q, 0.14), q] });
     }
     // Cross-hyphae: the cells of each shared network, joined by the
     // shortest tree, from its knot where it has one, and a cell on a
@@ -2510,6 +2512,12 @@ import {
     const keep = new Set();
     if (chosen?.kind === "net") keep.add(chosen.id);
     if (chosen?.kind === "cell") keep.add(homeOf(m.byAddress.get(chosen.id)));
+    // And the ground of the cell its node found asking for it, so the
+    // line in to a chosen cell has a mark to start from. The lines out
+    // of it run only to grounds already open: a cell found asking for
+    // hundreds opens none of theirs.
+    const asker = chosen?.kind === "cell" && !BY_QUESTS && m.byAddress.get(m.foundAsking.get(chosen.id));
+    if (asker && (asker.hub || asker.loose)) keep.add(homeOf(asker));
     // A talk open keeps both its ends' networks open, so its line has cells to join.
     if (chosen?.kind === "talk") for (const end of chosen.id.split("|")) if (end.startsWith("c:")) keep.add(homeOf(m.byAddress.get(end.slice(2))));
     if (pointed?.startsWith("c:")) keep.add(homeOf(m.byAddress.get(pointed.slice(2))));
@@ -3003,7 +3011,7 @@ import {
     const hubs = new Set();
     const hyphae = new Set();
     // The cells whose line from the one found asking for them is lit.
-    const found = new Set();
+    const asking = new Set();
     const shared = new Set();
     let root = false;
     const machines = new Set();
@@ -3047,19 +3055,18 @@ import {
         talkedWith([s], ids, hubs);
         // The line in to it from the cell its node found asking for
         // it, and each out to a cell it was found asking for, are its
-        // own, and the cell at each one's far end is touched.
+        // own, and the cell at each one's far end is touched with its
+        // ground, as what it hangs from is.
         const asker = m.byAddress.get(m.foundAsking.get(s.address));
-        if (asker) {
-          found.add(s.id);
-          ids.add(asker.id);
-        }
-        for (const [cell, by] of m.foundAsking) {
-          const o = by === s.address && m.byAddress.get(cell);
+        if (asker) asking.add(s.id);
+        for (const [cell, by] of m.foundAsking) if (by === s.address && m.byAddress.has(cell)) asking.add(m.byAddress.get(cell).id);
+        for (const o of [asker, ...m.cells.filter((x) => asking.has(x.id) && x !== s)]) {
           if (!o) continue;
-          found.add(o.id);
           ids.add(o.id);
+          const at = o.hub || o.loose;
+          if (at) hubs.add(at.key);
         }
-        return { ids, hubs, hyphae, found, shared, root, machines, builders };
+        return { ids, hubs, hyphae, asking, shared, root, machines, builders };
       }
       for (const h of s.also) hubs.add(h.key);
       for (const n of m.shared) {
@@ -3117,7 +3124,7 @@ import {
         }
       }
     }
-    return { ids, hubs, hyphae, found, shared, root, machines, builders };
+    return { ids, hubs, hyphae, asking, shared, root, machines, builders };
   };
 
   // Bring the chosen thing to the middle of the map: a cell close up, a
@@ -3852,7 +3859,8 @@ import {
       ["Asked for by", m.askedBy.has(s.address) ? `${m.byAddress.get(m.askedBy.get(s.address))?.short || m.askedBy.get(s.address)}, as its start said` : ""],
       // Who its node found asking for it, read off that node's own book:
       // a node's reading, said beside the start's word, never in its place.
-      ["Found asking", m.foundPerson.has(s.address) ? "you, by its node's book" : m.foundAsking.has(s.address) ? `${m.byAddress.get(m.foundAsking.get(s.address))?.short || `${m.foundAsking.get(s.address)}, a cell not on the map`}, by its node's book` : ""],
+      // A cell is said as one, so none titled as the person reads as him.
+      ["Found asking", m.foundPerson.has(s.address) ? "you, by its node's book" : m.foundAsking.has(s.address) ? `the cell ${m.byAddress.get(m.foundAsking.get(s.address))?.short || `${m.foundAsking.get(s.address)}, not on the map`}, by its node's book` : ""],
       // What its purpose split from, as its forage says, where it names a
       // cell its start doesn't or says it once the start is let go: a split
       // from the cell that started it or asked for it is said once, as that.

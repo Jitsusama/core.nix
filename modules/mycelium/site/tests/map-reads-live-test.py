@@ -5353,11 +5353,18 @@ def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
             f"(p => p.foundAsking === 1 && p.foundDashed === 1)({PAINTED})", timeout=PACE_MS
         )
         assert seats(page, talk=len(TALKING)) == before, "who a node found asking moved a cell"
+        assert page.evaluate(f"{PAINTED}.foundLit") == 0, "a line was lit with no cell chosen"
         page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
         the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        # Chosen, the cell lights its line, which keeps its dashes.
+        page.wait_for_function(
+            f"(p => p.foundLit === 1 && p.foundDashed === 1)({PAINTED})", timeout=PACE_MS
+        )
         said = body.locator("dl.facts > div", has=page.locator("dt", has_text="Found asking"))
         expect(said, "a cell didn't say which cell its node found asking").to_contain_text(
-            re.compile(re.escape(HEADED["HERON1"]) + ", by its node's book", re.IGNORECASE)
+            re.compile(
+                "the cell " + re.escape(HEADED["HERON1"]) + ", by its node's book", re.IGNORECASE
+            )
         )
         expect(body, "a node's reading was said as the start's word").not_to_contain_text(
             "as its start said"
