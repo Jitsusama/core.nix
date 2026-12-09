@@ -101,6 +101,18 @@ does = "Open the buffer before by number, as :bp does"
 act = "previous-file"
 group = "cells/going"
 
+# Neovim's own keys for `:blast` and `:bfirst`, which it maps beside the
+# two above.
+[[key]]
+chord = "] B"
+does = "Open the last buffer by number, as :blast does"
+group = "cells/going"
+
+[[key]]
+chord = "[ B"
+does = "Open the first buffer by number, as :bfirst does"
+group = "cells/going"
+
 # Vim's own key for the buffer he was in before, which a terminal says
 # as Ctrl+^ or as Ctrl+6. After a count it opens the buffer of that
 # number, as it does there.

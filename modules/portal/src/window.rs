@@ -4416,6 +4416,11 @@ mod tests {
         asked_for_and_shown(&mut opened, "MIRROR");
         runs(&mut opened, "brewind");
         asked_for_and_shown(&mut opened, "GATE01");
+        // His editor's own keys for the two go the same way.
+        opened.type_in("]B");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        opened.type_in("[B");
+        asked_for_and_shown(&mut opened, "GATE01");
     }
 
     #[test]
