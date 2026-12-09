@@ -15,6 +15,9 @@
   going at a closing with them; and at a hello with its rows drawn the words found, for as
   many rows as they were asked for, and the words answered inside a row are asked of the
   daemon come, never over an ask still out, their rows standing till it answers; and a
-  daemon that refused a search is left unasked for a minute from its last refusal, asked
-  where that is stamped ahead of the clock, and asked once a daemon says hello or answers
+  daemon that refused a search is left unasked for a minute from its last refusal, a second
+  short of it still and asked a moment past it, asked where that is stamped ahead of the
+  clock, and asked once a daemon says hello or answers, the journal saying each refusing
+  once and each end by how long the refusing stood from its first refusal; and an ask left
+  is left still a second short of its minute
 ''
