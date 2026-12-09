@@ -215,17 +215,44 @@ Scope {
         if (!asked)
             return;
         session = null;
+        unnamedOver = false;
         agents()?.sessionIn(focused?.id ?? null, found => {
-            if (root.up && (root.window?.id ?? null) === (focused?.id ?? null))
-                root.session = found ?? root.shownIn(focused);
+            if (!root.up || (root.window?.id ?? null) !== (focused?.id ?? null))
+                return;
+            root.unnamedOver = (found ?? null) === null;
+            root.session = found ?? root.shownIn(focused);
         });
     }
     // The session `window` shows where the daemon names none for it, as it names none
-    // for the portal's once he has moved to another cell inside (TalkOver.js): the one
-    // the node says is joined from that window's kitty, or null.
+    // for a cell on another machine or for the portal's once he has moved to another
+    // cell inside (TalkOver.js): the one whose own window it is, else the one the node
+    // says is joined from that window's kitty, or null. Nobody until the node's sessions
+    // are heard, since a list not whole yet could leave one where two would stand.
     function shownIn(window) {
+        if (!Sessions.heard)
+            return null;
         return Over.named(Over.shownIn(window, { sessions: Sessions.running,
-            windows: Object.values(Niri.windows), pidOf: socket => Sessions.kittyPid(socket) }));
+            windows: Object.values(Niri.windows), pidOf: socket => Sessions.kittyPid(socket),
+            isPortal: named => Sessions.aPortalsName(named) }));
+    }
+    // Whether the daemon named none for the window the line is over, so its session is
+    // the shell's own reading: read once, as the daemon answered, a line brought up
+    // before the node said a join, or as the portal moved, stayed nobody's or the cell
+    // just left's for as long as it was up (a council, 2026-12-09). It's read again as
+    // the sessions, their first hearing or niri's windows move.
+    property bool unnamedOver: false
+    function readAgain() {
+        if (up && unnamedOver && window !== null)
+            session = shownIn(window);
+    }
+    Connections {
+        target: root.up ? Sessions : null
+        function onRunningChanged() {
+            root.readAgain();
+        }
+        function onHeardChanged() {
+            root.readAgain();
+        }
     }
     property string looked: ""
     function lookedAs(window) {
@@ -243,6 +270,7 @@ Scope {
         }
         function onWindowsChanged() {
             root.look();
+            root.readAgain();
         }
     }
 
@@ -360,15 +388,19 @@ Scope {
         agents()?.askOffers();
         agents()?.askPlaces(true);
     }
-    // The place a start said over `over` (a line's session, or null) begins at, "" for
-    // none (TalkStarts.js's placeOf): where that session works, else where he last
-    // started work from Start New Work.
-    function placeFor(over) {
+    // Where the session a line is said over (`over`, or null) works as it says now,
+    // null for none (TalkStarts.js's worked): read for the foot, and kept at his Return.
+    function worksAt(over) {
+        return Starts.worked(over === null ? null : agents()?.heldAt(over.to)?.presence);
+    }
+    // The place a start said over a session working at `worked` (worksAt's, or null)
+    // begins at, "" for none (TalkStarts.js's placeOf): where that session works, else
+    // where he last started work from Start New Work.
+    function placeFor(worked) {
         const door = agents();
         if (door === null)
             return "";
-        const session = over === null ? null : door.heldAt(over.to)?.presence ?? null;
-        return Starts.placeOf(session, door.sproutsMade,
+        return Starts.placeOf(worked, door.sproutsMade,
             Cloud.wheres(door.startWheres(), door.startPlaces));
     }
     // What the foot says over a line that begins a start: that Return starts it and
@@ -381,20 +413,53 @@ Scope {
     // so the start asked is the one the foot said.
     readonly property string startsSaid: startAhead === null ? ""
         : Starts.saidAhead(startAhead.place, startAhead, said)
-    readonly property var startAhead: starts && agents() !== null ? aheadFor(session) : null
-    // What the foot goes by for a start said over `over` (TalkStarts.js's aheadOf): its
-    // place and how the places stand as Agents holds them now.
-    function aheadFor(over) {
+    readonly property var startAhead: starts && agents() !== null
+        ? aheadFor(session, worksAt(session)) : null
+    // What the foot goes by for a start said over `over`, a session working at `worked`
+    // (TalkStarts.js's aheadOf): its place and how the places stand as Agents holds them
+    // now. They count as asked once the line has heard an ask of them answered
+    // (placesAnswered), and as asked for only where the ask isn't the foot's own again
+    // over a failure (placesRetried).
+    function aheadFor(over, worked) {
         const door = agents();
-        return Starts.aheadOf(placeFor(over), over !== null, {
-            places: door.startPlaces.length, asking: door.startPlacesAsking,
-            asked: door.startPlacesAsked, unlisted: door.startPlacesUnlisted });
+        return Starts.aheadOf(placeFor(worked), over !== null, {
+            places: door.startPlaces.length,
+            asking: door.startPlacesAsking && !placesRetried,
+            asked: door.startPlacesAsked || placesAnswered,
+            unlisted: door.startPlacesUnlisted });
+    }
+    // Whether the line heard an ask of the places answered. Agents' own word that they
+    // were asked is its rows' and is cleared at every launcher opening, asking nothing:
+    // read alone, a list answered empty then stood as coming for good, and its start
+    // was told the places weren't heard in time (a council, 2026-12-09).
+    property bool placesAnswered: false
+    // Whether the ask of the places now out is the foot's own again over a failure
+    // (placesAgain): the failure stays said through it, where counted as coming the foot
+    // blinked a start every few seconds over a node that still wasn't answering.
+    property bool placesRetried: false
+    // The foot standing on a places ask that failed asks again every few seconds, so it
+    // says a start once the node answers rather than holding a failure no longer true
+    // until he Returns into it (TalkStarts.js's failed). One ask out at a time.
+    Timer {
+        id: placesAgain
+        interval: 3000
+        repeat: true
+        running: root.starts && Starts.failed(root.startAhead)
+        onTriggered: {
+            const door = root.agents();
+            if (door === null || door.startPlacesAsking)
+                return;
+            root.placesRetried = true;
+            door.askPlaces(true);
+            root.placesRetried = door.startPlacesAsking;
+        }
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
-    // sent, seed, over, ahead, asked, held, machine }`, whom it's told, when he said it,
-    // his words with what went with them as the void is told them and as the cell is
-    // seeded with them, the pi session he said it over, what the foot went by as he
-    // pressed (startAhead), whether Agents was asked yet, and the hold it started under
+    // sent, seed, over, worked, ahead, asked, held, machine }`, whom it's told, when he
+    // said it, his words with what went with them as the void is told them and as the
+    // cell is seeded with them, the pi session he said it over and where that worked as
+    // he pressed (worksAt), what the foot went by then (startAhead), whether Agents was
+    // asked yet, and the hold it started under
     // and the machine that holds it, "" until it has; null while none is. One at a time,
     // as Agents starts one at a time.
     property var start: null
@@ -417,8 +482,8 @@ Scope {
         // link's offered words are read. The void is still told every row, as it was
         // sent them (a council, 2026-12-09).
         const seed = Said.said(text, Starts.seedRows(shownRows));
-        start = { to: hears, since, sent, seed, over: session, ahead: startAhead,
-            asked: false, held: "", machine: "" };
+        start = { to: hears, since, sent, seed, over: session, worked: worksAt(session),
+            ahead: startAhead, asked: false, held: "", machine: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
         registers = [];
@@ -435,8 +500,10 @@ Scope {
     // the shell's first moments was refused for offers still on their way, his words
     // already gone from the line. It starts at the place the foot named as he pressed,
     // waiting on no list it won't read; where the foot named none while the places were
-    // coming, at the one TalkStarts.js's placeOf names now; and where the foot said
-    // nothing would start, nothing is asked (TalkStarts.js's askedAt). With no place it
+    // coming, at the one TalkStarts.js's placeOf names once they're heard, for where the
+    // session worked as he pressed, and told at once where that is nowhere; and where the
+    // foot said nothing would start, nothing is asked (TalkStarts.js's askedAt). With no
+    // place it
     // says why: Agents' own why where the places weren't listed, which said over a
     // session's window was told as "say which repository: over a session's window", and
     // said over a session working in no place listed, that (TalkStarts.js's whyNowhere).
@@ -448,7 +515,7 @@ Scope {
             return;
         const at = Starts.askedAt(start.ahead, {
             offers: door.cloudOffersAt > 0 || door.cloudUnoffered !== "",
-            places: !door.startPlacesAsking, anyway: anyway === true }, aheadFor(start.over));
+            anyway: anyway === true }, aheadFor(start.over, start.worked));
         if (at === null)
             return;
         startPatience.stop();
@@ -479,6 +546,10 @@ Scope {
             Qt.callLater(root.askStart);
         }
         function onStartPlacesAskingChanged() {
+            if (root.agents()?.startPlacesAsking === false) {
+                root.placesAnswered = true;
+                root.placesRetried = false;
+            }
             Qt.callLater(root.askStart);
         }
         function onSproutStood(key, how) {
@@ -1063,8 +1134,10 @@ Scope {
                     textFormat: Text.PlainText
                     // A start's place ends its words and is what he reads them for, so
                     // cut for room they lose their middle, never the place's end, which
-                    // tells it from its neighbours.
-                    elide: root.refused === "" && root.starts ? Text.ElideMiddle
+                    // tells it from its neighbours. Only where a place is named: the
+                    // feet that start nothing end alike and differ in their middles.
+                    elide: root.refused === "" && root.starts
+                        && (root.startAhead?.place ?? "") !== "" ? Text.ElideMiddle
                         : Text.ElideRight
                     color: root.refused !== "" ? Theme.alert : Theme.muted
                     font.family: Theme.level.note.family

@@ -139,28 +139,68 @@ QtObject {
         const coming = { place: "", coming: true };
         const nothing = { place: "", coming: false, none: true };
         const now = { place: "tidepool", coming: false };
-        const all = { offers: true, places: true, anyway: false };
-        const offered = { offers: true, places: false, anyway: false };
-        const listed = { offers: false, places: true, anyway: false };
-        const late = { offers: false, places: false, anyway: true };
+        const still = { place: "tidepool", coming: true };
+        const unheard = { place: "", coming: true };
+        const all = { offers: true, anyway: false };
+        const unoffered = { offers: false, anyway: false };
+        const late = { offers: false, anyway: true };
         const asked = (kept, heard, by) => Starts.askedAt(kept, heard, by);
+        const whyOf = at => Starts.whyNowhere(at.by, { startUnheard: "not heard in time" });
         Expect.same("a start begins where the foot said it would, whatever is worked out later",
-            [asked(named, all, now), asked(named, offered, now), asked(named, late, now),
+            [asked(named, all, now), asked(named, all, still), asked(named, late, now),
                 asked(named, all, { place: "" })].map(at => [at.place, at.by === named]),
             [["core.nix", true], ["core.nix", true], ["core.nix", true], ["core.nix", true]]);
-        Expect.same("and waits only on what the cloud offers", asked(named, listed, now), null);
+        Expect.same("and waits only on what the cloud offers",
+            [asked(named, unoffered, now), asked(named, unoffered, still)], [null, null]);
         Expect.same("a start the foot said starts nothing starts nothing, and waits on none",
-            [asked(nothing, all, now), asked(nothing, { offers: false, places: false }, now)]
+            [asked(nothing, all, now), asked(nothing, unoffered, still)]
                 .map(at => [at.place, at.by === nothing]), [["", true], ["", true]]);
         Expect.same("one said while the places were coming waits on them and the offers",
-            [asked(coming, offered, now), asked(coming, listed, now), asked(null, offered, now),
-                asked(undefined, listed, now)], [null, null, null, null]);
-        Expect.same("and then begins where it's worked out, or nowhere, by what stands then",
-            [asked(coming, all, now), asked(coming, late, now), asked(null, all, now),
-                asked(coming, all, nothing), asked(coming, late, undefined)]
-                .map(at => [at.place, at.by === now, at.by === nothing]),
-            [["tidepool", true, false], ["tidepool", true, false], ["tidepool", true, false],
-                ["", false, true], ["", false, false]]);
+            [asked(coming, all, still), asked(coming, unoffered, now),
+                asked(coming, unoffered, still)], [null, null, null]);
+        Expect.same("and then begins where it's worked out by what stands then",
+            [asked(coming, all, now), asked(coming, late, now), asked(coming, late, still)]
+                .map(at => [at.place, at.by === now, at.by === still]),
+            [["tidepool", true, false], ["tidepool", true, false], ["tidepool", false, true]]);
+        // Nothing the cloud offers would give it a place, and waiting on that he read
+        // "starting" for most of a minute before the no.
+        Expect.same("heard with no place to begin at, it's nowhere at once, waiting on no offers",
+            [asked(coming, unoffered, nothing), asked(coming, all, nothing)]
+                .map(at => [at.place, at.by === nothing]), [["", true], ["", true]]);
+        // One reading says whether the places are heard, the one the foot goes by: with
+        // none asked for and none ever answered, a second one kept here let the start
+        // go, to be told they weren't heard in time before any time had run.
+        Expect.same("the places still unheard, it waits its patience out before it says so",
+            [asked(coming, all, unheard), asked(coming, unoffered, unheard)], [null, null]);
+        Expect.same("and then begins nowhere, the places not heard in time",
+            [asked(coming, late, unheard)].map(at => [at.place, at.by === unheard, whyOf(at)]),
+            [["", true, "not heard in time"]]);
+        // The record is what holds a start to what the foot said, so one with none
+        // starts nothing: read as places coming, it began wherever was worked out later.
+        Expect.same("a start with no record of what the foot said begins nowhere, to be said again",
+            [asked(null, all, now), asked(undefined, late, now), asked(null, unoffered, still),
+                asked(coming, late, undefined), asked(coming, late, null)]
+                .map(at => [at.place, whyOf(at)]),
+            [["", "not heard in time"], ["", "not heard in time"], ["", "not heard in time"],
+                ["", "not heard in time"], ["", "not heard in time"]]);
+
+        // Where the session works is kept as it stood at his Return, a copy and never
+        // the record the session goes on writing.
+        const presence = { cwd: "/home/j/src/core.nix", repo: "core.nix", title: "logs" };
+        const asItStood = Starts.worked(presence);
+        presence.cwd = "/home/j/world";
+        Expect.same("where a session works is kept as it stood, whatever it says after",
+            [asItStood, Starts.worked({ repo: 7 }), Starts.worked(null), Starts.worked(undefined)],
+            [{ cwd: "/home/j/src/core.nix", repo: "core.nix" }, { cwd: "", repo: "7" }, null,
+                null]);
+        // The foot asks the places again only while it stands on an ask that failed.
+        const foot = (places, asking, unlisted) => Starts.failed(
+            Starts.aheadOf("", false, { places, asking, asked: true, unlisted }));
+        Expect.same("the foot stands on a failed ask only while it says why and no list is held",
+            [foot(0, false, "the node is gone"), foot(0, true, "the node is gone"),
+                foot(3, false, "the node is gone"), foot(0, false, ""), foot(0, true, ""),
+                Starts.failed(null), Starts.failed(undefined)],
+            [true, true, false, false, false, false, false]);
 
         // Every start typed on the line is asked on one key, so what Agents says on it is
         // the line's only where it's of the start asked: how the ask ended while the line
@@ -217,6 +257,11 @@ QtObject {
         Expect.same("and across a carriage return, a vertical tab and a form feed",
             ["gate\rred", "gate\vred", "gate\fred", "gate\u0007red"].map(Starts.seedLine),
             ["gate red", "gate red", "gate red", "gatered"]);
+        // A carriage return before a line feed is the break's own: read as parting two
+        // words, it left each line of a row written that way ending in a space.
+        Expect.same("a row's lines break at a line feed, a carriage return before it or not",
+            Starts.seedRows([{ kind: "selection", sent: "gate\r\nred\r\n\r\n  now\nthen" }])
+                .map(row => row.sent), ["gate\nred\n\n  now\nthen"]);
         Expect.same("a line that's no words is read as none",
             [Starts.seedLine(undefined), Starts.seedLine(null), Starts.seedLine(""),
                 Starts.seedLine("\u0007\u200b")], ["", "", "", ""]);
