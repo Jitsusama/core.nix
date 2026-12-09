@@ -5,5 +5,6 @@
   works on another quest now says it moved on, a served look settles only once it opened, and a
   look a session raised as its want is read back as a look leading to that session, an answer
   or a read kept for one being named to let go once another look is heard under its id, and
-  a read sent back with nothing heard of it too soon to try again until a second answer goes
+  a read sent back with nothing heard of it too soon to try again until a second answer goes,
+  though never one dated after now, as a clock set back leaves it
 ''

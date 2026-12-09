@@ -410,13 +410,15 @@ QtObject {
         const soon = ago => LookWants.tooSoon({ failed: "dropped", at: 100000 - ago },
             100000, 30000);
         expect("a send that went unheard is too soon to try again until the launcher would take"
-            + " a second answer, and one refused, unsent or taken never is, nor none",
-            [soon(10000), soon(29999), soon(30000),
+            + " a second answer, never one dated after now or with no time, and one refused,"
+            + " unsent or taken never is, nor none",
+            [soon(10000), soon(29999), soon(30000), soon(0), soon(-1), soon(-3600000),
+                LookWants.tooSoon({ failed: "dropped" }, 100000, 30000),
                 LookWants.tooSoon({ failed: "untaken", at: 99999 }, 100000, 30000),
                 LookWants.tooSoon({ failed: "unsent", at: 99999 }, 100000, 30000),
                 LookWants.tooSoon({ taken: true, at: 99999 }, 100000, 30000),
                 LookWants.tooSoon(undefined, 100000, 30000)],
-            [true, true, false, false, false, false, false]);
+            [true, true, false, true, false, false, false, false, false, false, false]);
         const tookSeen = { [seen.id]: { taken: true }, [other.id]: { sent: 2 } };
         expect("and is let go once the node took its answer and its want is heard no more, no"
             + " sooner",

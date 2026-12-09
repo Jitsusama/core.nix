@@ -186,16 +186,24 @@ ShellRoot {
         // Why answerKept refuses an answer (a walk's, or a second to an ask), keeping nothing,
         // or "" where it takes it.
         property string refuses: ""
+        // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
+        // once one went there unheard, refusing it as answered already; and when each went.
+        property bool holds: false
+        readonly property int heldFor: 30000
+        property var unheardAt: ({})
 
         // As Agents' answerKept, which keeps the answer among the session's before it goes,
         // or refuses it, keeping and sending nothing.
         function answerKept(address, fields, chose, then) {
-            if (refuses !== "") {
-                then(false, refuses, false, true);
+            const went = unheardAt[address];
+            if (refuses !== "" || (holds && went !== undefined && Date.now() - went < heldFor)) {
+                then(false, refuses !== "" ? refuses : "answered already", false, true);
                 return;
             }
             answered = answered.concat([{ address: address, fields: fields,
                 label: chose.label, want: chose.answers.want }]);
+            if (!puts && unheard)
+                unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             then(puts, "", !puts && unheard);
         }
 
@@ -1875,6 +1883,9 @@ ShellRoot {
             now.lookAnswers = {};
             agents.puts = true;
             agents.refuses = "";
+            agents.unheard = false;
+            agents.holds = false;
+            agents.unheardAt = {};
         };
         const readAway = () => {
             fresh();
@@ -1958,24 +1969,32 @@ ShellRoot {
             JSON.stringify([owed, sends(fromQuiet), now.looksBackOwed]));
 
         // Sent with nothing heard of it, it may have arrived, so Agents takes no second
-        // answer for a while (answerKept): a try inside that sent nothing and was counted.
-        // The while is set by the answer's own time, an hour ahead and then long past.
+        // answer for a while (answerKept), as its stand-in here does: a try inside that sent
+        // nothing and was counted. The send's time is the one lookSent kept, and the while
+        // is ended by dating it, and the stand-in's, as long ago as the while is.
+        const whileOver = (id, address) => {
+            const dated = Object.assign({}, now.lookAnswers[id],
+                { at: now.lookAnswers[id].at - agents.heldFor });
+            now.lookAnswers = Object.assign({}, now.lookAnswers, { [id]: dated });
+            const went = Object.assign({}, agents.unheardAt);
+            delete went[address];
+            agents.unheardAt = went;
+        };
+        const goesUnheard = () => {
+            agents.holds = true;
+            agents.puts = false;
+            agents.unheard = true;
+        };
         const unheardOf = readAway();
-        agents.puts = false;
-        agents.unheard = true;
+        goesUnheard();
         const fromUnheard = agents.answered.length;
         Sessions.wanting = [room("ROOMC1", "Room C")];
-        const sentAt = when => {
-            now.lookAnswers = Object.assign({}, now.lookAnswers, { [unheardOf.id]:
-                Object.assign({}, now.lookAnswers[unheardOf.id], { at: when }) });
-        };
-        sentAt(Date.now() + 3600000);
         now.looksSeenBack();
         const held = [sends(fromUnheard).length, tries(), now.looksBackOwed,
             now.lookAnswers[unheardOf.id]?.failed ?? null];
         agents.unheard = false;
         agents.puts = true;
-        sentAt(0);
+        whileOver(unheardOf.id, "ROOMC1");
         now.looksSeenBack();
         expect("one sent back with nothing heard of it is tried again only once a second"
             + " answer would go, no try counted before, and goes then",
@@ -1983,6 +2002,45 @@ ShellRoot {
                 && sends(fromUnheard).length === 2 && JSON.stringify(tries()) === "[2]"
                 && now.looksBackOwed === false,
             JSON.stringify([held, sends(fromUnheard), tries(), now.looksBackOwed]));
+
+        // Its third send unheard too, it isn't given up on while that one may yet arrive.
+        const thrice = readAway();
+        goesUnheard();
+        const fromThrice = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        [2, 3].forEach(() => {
+            whileOver(thrice.id, "ROOMC1");
+            now.looksSeenBack();
+        });
+        now.looksSeenBack();
+        const thirdHeld = [sends(fromThrice).length, tries(), reads().length];
+        whileOver(thrice.id, "ROOMC1");
+        now.looksSeenBack();
+        expect("three sent back unheard are three sends, the third waited out before it's"
+            + " his to read again",
+            JSON.stringify(thirdHeld) === "[3,[3],0]" && sends(fromThrice).length === 3
+                && JSON.stringify(now.looksSeenAway) === "{}" && reads().length === 1,
+            JSON.stringify([thirdHeld, sends(fromThrice), now.looksSeenAway, reads().length]));
+
+        // One held so doesn't keep the next from its try.
+        fresh();
+        Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C")),
+            away(room("ROOMD1", "Room D"))];
+        reads().forEach(each => now.answerLook(each, seen));
+        Sessions.shownBeyondReach = [];
+        goesUnheard();
+        const fromPair = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C"), room("ROOMD1", "Room D")];
+        const pairHeld = [sends(fromPair).length, tries()];
+        agents.unheard = false;
+        agents.puts = true;
+        whileOver(Object.keys(now.lookAnswers).find(id => id.includes("ROOMD1")), "ROOMD1");
+        now.looksSeenBack();
+        expect("of two sent back unheard, the one whose while is over goes, the other held",
+            JSON.stringify(pairHeld) === "[2,[1,1]]"
+                && JSON.stringify(sends(fromPair).slice(2)) === '[["ROOMD1","seen"]]'
+                && JSON.stringify(tries()) === "[1,2]",
+            JSON.stringify([pairHeld, sends(fromPair), tries()]));
 
         const failing = readAway();
         agents.puts = false;

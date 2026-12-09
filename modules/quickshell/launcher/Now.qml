@@ -1604,6 +1604,10 @@ Provider {
         }
         for (const one of LookWants.dueBack(wantLooksHeard, looksSeenAway, lookAnswers)) {
             const kept = looksSeenAway[one.id];
+            // Left for the next time this runs, with no try counted, and not given up on
+            // either: its last send may yet have arrived (#9146's round).
+            if (LookWants.tooSoon(lookAnswers[one.id], Date.now(), TalkAnswers.SENT_STANDS_MS))
+                continue;
             if (kept.tries >= LookWants.AWAY_TRIES) {
                 looksSeenAway = LookWants.readAway(looksSeenAway, one.id, null);
                 console.warn(`Now: look ${Presented.quoted(one.id)}, read while its session's `
@@ -1611,9 +1615,6 @@ Provider {
                     + "his list again");
                 continue;
             }
-            // Left for the next time this runs, with no try counted.
-            if (LookWants.tooSoon(lookAnswers[one.id], Date.now(), TalkAnswers.SENT_STANDS_MS))
-                continue;
             looksSeenAway = LookWants.tried(looksSeenAway, one.id);
             console.info(`Now: look ${Presented.quoted(one.id)}, read while its session's `
                 + "machine was out of reach, is said so to it now it's back");
@@ -1623,12 +1624,13 @@ Provider {
     // One whose send back didn't go is said again a while on too, whether or not its
     // sessions are heard anew: on a quiet realm nothing changed what's heard, so it stayed
     // off his list and unsaid with no bound in time (#9099's round). It runs only while
-    // one is due, and longer apart than a send that went unheard is held (tooSoon), so
-    // each turn of it is a try that can go and three end it in about two minutes.
+    // one is due. A turn inside the hold of a send that went unheard (tooSoon) costs
+    // nothing, so it turns as often as a send the node refused can go again: three of
+    // those end in a minute, three unheard in two.
     Timer {
         id: seenBackAgain
 
-        interval: TalkAnswers.SENT_STANDS_MS + 5000
+        interval: 20000
         repeat: true
         running: LookWants.dueBack(provider.wantLooksHeard, provider.looksSeenAway,
             provider.lookAnswers).length > 0
