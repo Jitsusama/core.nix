@@ -81,7 +81,9 @@ pub fn standing(folder: &Path) -> Vec<Standing> {
 /// unread, something in a record's place that will never read among
 /// them, a folder or a link that loops: no kind of error tells that
 /// from a disk failing, and it is left as it is until someone takes
-/// it away, as a stop kept again under its name leaves it.
+/// it away, as a stop kept again under its name leaves it. What gives
+/// no error and no end, a pipe in a record's place, isn't read or
+/// unread: it holds up whoever reads, as it ever did.
 #[derive(Debug, Default)]
 pub struct Unread {
     folder: Option<io::Error>,
@@ -116,6 +118,22 @@ impl Unread {
         own.map(|(_, why)| Missed::Record(why))
             .or_else(|| folder().map(Missed::Folder))
     }
+
+    /// Whether anything went unread, a record or the folder's listing.
+    #[must_use]
+    pub fn any(&self) -> bool {
+        self.folder.is_some() || !self.records.is_empty()
+    }
+}
+
+/// Whether `why`, which a record's read gave, says what is there is no
+/// record, gone or bytes that are no text as one torn is, and not
+/// that the machine failed to read it.
+pub(crate) fn reads_as_none(why: &io::Error) -> bool {
+    matches!(
+        why.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::InvalidData
+    )
 }
 
 /// Every stop standing in `folder`, as [`standing`] answers them, and
@@ -123,19 +141,23 @@ impl Unread {
 /// take a stop left out for one resumed.
 #[must_use]
 pub fn read(folder: &Path) -> (Vec<Standing>, Unread) {
+    match fs::read_dir(folder) {
+        Ok(entries) => listed(entries.map(|entry| entry.map(|entry| entry.path()))),
+        // No folder holds no stop: it was read, and none stands.
+        Err(why) if why.kind() == io::ErrorKind::NotFound => listed(std::iter::empty()),
+        Err(why) => listed(std::iter::once(Err(why))),
+    }
+}
+
+/// What [`read`] answers of a folder whose listing gave `entries`: one
+/// that is an error is the listing cut short there, which leaves the
+/// folder unread for each record it didn't reach.
+fn listed(entries: impl Iterator<Item = io::Result<PathBuf>>) -> (Vec<Standing>, Unread) {
     let mut unread = Unread::default();
-    let gone = |why: &io::Error| why.kind() == io::ErrorKind::NotFound;
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(why) => {
-            unread.folder = Some(why).filter(|why| !gone(why));
-            return (Vec::new(), unread);
-        }
-    };
     let mut files = Vec::new();
     for entry in entries {
         match entry {
-            Ok(entry) => files.push(entry.path()),
+            Ok(file) => files.push(file),
             Err(why) => unread.folder = Some(why),
         }
     }
@@ -151,9 +173,7 @@ pub fn read(folder: &Path) -> (Vec<Standing>, Unread) {
         };
         let text = match fs::read_to_string(&file) {
             Ok(text) => text,
-            // Bytes that are no text are what is there, as one torn
-            // is, and not the machine failing to read it.
-            Err(why) if gone(&why) || why.kind() == io::ErrorKind::InvalidData => {
+            Err(why) if reads_as_none(&why) => {
                 unread.read.push(stem);
                 continue;
             }
@@ -457,7 +477,7 @@ mod tests {
         fs::write(dir.join("no-text.json"), [0xff, 0xfe, 0x00]).expect("one of no text");
         std::os::unix::fs::symlink("nowhere", dir.join("dangling.json")).expect("a link");
         fs::create_dir(dir.join("folder.json")).expect("a folder in a record's place");
-        let (standing, mut unread) = read(&dir);
+        let (standing, unread) = read(&dir);
         let stood: Vec<&str> = standing.iter().map(|stop| stop.id.as_str()).collect();
         let whole = ["0", "1", "torn", "no-text", "dangling", "unreached"]
             .map(|stem| missed(&unread, stem));
@@ -468,12 +488,25 @@ mod tests {
             "a folder listed whole leaves unread only what is there and can't be read, \
              here a folder in a record's place: {stood:?} {whole:?} {unread:?}"
         );
-        // As a listing that failed part way leaves it: no folder here
-        // can be made to list in part.
-        unread.folder = Some(io::Error::other("the listing was cut short"));
+        // A listing that fails part way, as no folder here can be made
+        // to: each entry it gave but a stop's that stands, and its error.
+        let unreached = stop("unreached", &["everything"]).to_string();
+        fs::write(dir.join("unreached.json"), unreached).expect("one not reached");
+        let cut = fs::read_dir(&dir)
+            .expect("the folder lists")
+            .map(|entry| entry.map(|entry| entry.path()))
+            .filter(|entry| {
+                !entry
+                    .as_ref()
+                    .is_ok_and(|file| file.ends_with("unreached.json"))
+            })
+            .chain([Err(io::Error::other("the listing was cut short"))]);
+        let (standing, unread) = listed(cut);
+        let stood: Vec<&str> = standing.iter().map(|stop| stop.id.as_str()).collect();
         let reached = ["0", "1", "torn", "no-text", "dangling"].map(|stem| missed(&unread, stem));
         assert!(
-            reached.iter().all(|missed| missed == "nothing")
+            stood == ["stands"]
+                && reached.iter().all(|missed| missed == "nothing")
                 && missed(&unread, "folder").starts_with("its record: ")
                 && missed(&unread, "unreached") == "its folder: the listing was cut short",
             "each record the listing reached was read, standing, resumed, torn, no text \

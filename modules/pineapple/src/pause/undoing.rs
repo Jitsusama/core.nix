@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::words::{couldnt, named};
 use super::{Plan, RETRY_MS, Runs, Took, file_of, names, units, write_paused};
+use crate::resume;
 
 /// Undoes what the stop `paused` records paused here and on each
 /// machine it reached, once its record is resumed, and marks what it
@@ -132,6 +133,12 @@ fn mark_unwritten(why: &str) -> String {
 /// Takes each step of the undo of what `paused` records, this machine
 /// first, and leaves in `paused` what its record is to say: that all
 /// was undone at `at`, or what is left and when it is tried again.
+/// It is never all undone while the stop's own record, read here by
+/// its name, can't be read or reads as standing, as it does where
+/// whoever asked couldn't list it: the stop may stand, and a pause
+/// marked undone is held by no look again. That is one more step this
+/// machine couldn't take, so the look that reads the record holds
+/// again where it stands, and finishes the undo where it is resumed.
 fn steps(
     plan: &Plan,
     state: &Path,
@@ -165,12 +172,26 @@ fn steps(
         left
     });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
-    let mut took = vec![here(host, failed)];
     // A record here that can't be read is said of each machine below,
     // which can't be asked without it, and each is kept to try again.
-    let said = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))))
+    let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))));
+    let said = read
+        .as_ref()
         .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        .and_then(|text| serde_json::from_str::<Value>(text).ok());
+    match &read {
+        Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(
+            "read its stop's record, which holds again if it reads as standing",
+            &why.to_string(),
+        )),
+        _ if said.as_ref().is_some_and(|said| !resume::ended(said)) => failed.push(
+            "its stop's record wasn't listed and reads as standing, so it holds again \
+             once listed"
+                .to_owned(),
+        ),
+        _ => {}
+    }
+    let mut took = vec![here(host, failed)];
     let mut machines_left = Vec::new();
     for machine in &machines {
         let one = match &said {

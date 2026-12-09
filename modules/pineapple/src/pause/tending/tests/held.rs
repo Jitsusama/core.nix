@@ -5,7 +5,7 @@ use super::*;
 use crate::pause::standing::{Asked, Gathered};
 
 /// What a tend couldn't hold of `what`.
-fn fails(what: &str) -> Unheld {
+pub(super) fn fails(what: &str) -> Unheld {
     Unheld {
         what: what.to_owned(),
         why: format!("couldn't hold {what}"),
@@ -14,7 +14,7 @@ fn fails(what: &str) -> Unheld {
 
 /// A tend that listed agents' starts while `stop-all-1` stood and
 /// couldn't hold each of `whats`.
-fn failing(whats: &[&str]) -> Tended {
+pub(super) fn failing(whats: &[&str]) -> Tended {
     Tended {
         unheld: whats.iter().map(|what| fails(what)).collect(),
         ..asked("stop-all-1", &[])
@@ -22,7 +22,7 @@ fn failing(whats: &[&str]) -> Tended {
 }
 
 /// The line told of `what` that couldn't be held, as the hour's `nth`.
-fn told_of(what: &str, nth: usize) -> String {
+pub(super) fn told_of(what: &str, nth: usize) -> String {
     rationed(&format!("<4>couldn't hold {what}"), nth)
 }
 
@@ -737,20 +737,4 @@ fn starts_refused_where_the_warning_is_held_back_still_end_what_was_told_of_them
              {told:?}"
         );
     }
-}
-
-#[test]
-fn a_stops_record_unread_is_told_on_one_line_whatever_its_stop_is_called() {
-    let why = std::io::Error::other("no");
-    let unread = crate::pause::standing::unread(
-        "stop-all-1\n<0>agents may start",
-        crate::resume::Missed::Record(&why),
-    );
-    assert!(
-        unread.why.starts_with(
-            "couldn't read the record of the stop stop-all-1 <0>agents may start: no;"
-        ) && !unread.why.contains('\n'),
-        "a stop's name, as its record here gives it, writes no journal line of its \
-         own in what is told of it: {unread:?}"
-    );
 }

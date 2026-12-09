@@ -18,8 +18,8 @@ use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
 
 use super::system::unanswered;
 use super::{
-    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, one_line, place_paused, reach,
-    units, write_paused,
+    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, file_of, named, names, one_line, place_paused,
+    reach, units, write_paused,
 };
 use crate::resume::Missed;
 
@@ -553,20 +553,20 @@ const UNREAD: &str = "stop's record";
 
 /// The stop `id`, of whose own record a look `missed` the record or
 /// the folder's listing, as what that look couldn't hold: which of
-/// the two it was, so whoever reads it looks at the right one, and
-/// what a resume typed meanwhile does and doesn't do, as [`settle`]
-/// has it.
+/// the two, where it is kept, and what a resume typed meanwhile does
+/// and doesn't do, as [`settle`] has it.
 ///
 /// [`settle`]: super::settle
 pub(super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
+    let kept = format!("stops/{}.json in pineapple's state folder", file_of(id));
     let id = one_line(id, " ");
     let told = match missed {
         Missed::Record(why) => couldnt(
-            &format!("read the record of the stop {id}"),
+            &format!("read the record of the stop {id}, {kept}"),
             &why.to_string(),
         ),
         Missed::Folder(why) => couldnt(
-            &format!("list the folder the record of the stop {id} is kept in"),
+            &format!("list the folder the record of the stop {id} is kept in, as {kept}"),
             &why.to_string(),
         ),
     };
@@ -575,10 +575,11 @@ pub(super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
         why: format!(
             "{told}; whether it stands is not known, so what it paused is left as it is: \
              nothing agents start meanwhile is paused for it, and nothing a stop paused \
-             is undone, until a look reads it; meanwhile a pineapple resume typed here, \
-             whatever it names, undoes what this stop paused on this machine unless \
-             another stands, and ends no stop it can't read: one that then reads as \
-             standing holds again until resumed"
+             is undone, until a look reads it, or finds it taken away as one that will \
+             never read has to be; meanwhile a pineapple resume typed here, whatever it \
+             names, undoes what this stop paused on this machine unless another stands, \
+             and ends no stop it can't read: one that then reads as standing holds again \
+             until resumed"
         ),
     }
 }

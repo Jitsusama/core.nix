@@ -213,8 +213,10 @@ impl Tending {
     /// stands, so the same failure after any of those, a new stop's
     /// among them, is told at once, but for a stop's own record
     /// unread, which [`outlasts_its_stop`]: its end is said at the
-    /// look that reads it, whether that finds the stop standing or
-    /// resumed, and its lines of the last hour still count after;
+    /// first look whose read of the stops leaves none unread, whether
+    /// that finds the stop standing or resumed, and never at one that
+    /// only didn't come to it, its pause unread in turn or taken
+    /// away; and its lines of the last hour still count after;
     /// while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
     /// its end is still said. A stop found standing, as after a look
@@ -264,14 +266,18 @@ impl Tending {
         lines.extend(self.looked(at));
         lines.extend(self.failing.ends(TENDED, "its failing", at));
         lines.extend(paused(tended));
-        if !tended.stood.iter().any(|stop| self.stood.contains(stop)) {
+        // A stop whose record went unread may stand, so it keeps what
+        // was told as one standing does, and is taken for one in
+        // nothing else here.
+        let stops = || tended.stood.iter().chain(&tended.unread);
+        if !stops().any(|stop| self.stood.contains(stop)) {
             self.unheld.retain(|what, _| outlasts_its_stop(what));
             self.undone.clear();
             self.refused.clear();
             self.found_running.clear();
             self.starting = Lasting::default();
         }
-        self.stood.clone_from(&tended.stood);
+        self.stood = stops().cloned().collect();
         // A stop found standing isn't being resumed: what was told of an
         // undo at a look that took it for resumed has ended, as what
         // was minded of that undo has, so its resume is told when it
@@ -286,7 +292,8 @@ impl Tending {
         let (mut over, mut beside) = (Vec::new(), Vec::new());
         self.unheld.retain(|what, told| {
             let looked_at = (tended.asked_starts || each_look(what)) && !unlooked(what, fails);
-            if !looked_at || fails(what) {
+            let unread_still = tended.left_unread && outlasts_its_stop(what);
+            if !looked_at || fails(what) || unread_still {
                 return true;
             }
             let Some(held) = held_again(what, fails) else {
