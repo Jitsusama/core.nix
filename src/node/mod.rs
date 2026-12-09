@@ -12919,13 +12919,36 @@ impl<S: Store> Shared<S> {
     /// the store's claims, the sessions held and the starts placed,
     /// each machine's mark as a worker, the rows each tells of rooms
     /// beside it, the runs handed on to it, the marks of the carries
-    /// asked and each one's record as this run heard it
-    /// ([`Self::others`]), so asking it moves nothing, and no link
-    /// rests by it. Read one after another, as [`Self::business`]
-    /// reads its own.
+    /// asked, the carries it asks and has no answer to
+    /// ([`Self::carries_out`]) and each one's record as this run
+    /// heard it ([`Self::others`]), so asking it moves nothing, and
+    /// no link rests by it. Read one after another, as
+    /// [`Self::business`] reads its own.
     fn rests(&self) -> crate::wire::Rests {
-        let now = jiff::Timestamp::now();
+        self.rests_at(jiff::Timestamp::now())
+    }
+
+    /// The machines the carries this node asks of other nodes, and
+    /// has no answer to, name: each one's room carried from and to,
+    /// as it is told ([`Self::tell_asking`]), whatever marks its ask
+    /// laid.
+    fn carries_out(&self) -> std::collections::BTreeSet<String> {
+        let asking = self.carries_asking.lock();
+        let asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let named = |line: &serde_json::Value| {
+            let said = |word: &str| line.get(word)?.as_str().map(str::to_owned);
+            [said("from"), said("to")]
+        };
+        asking.iter().flat_map(named).flatten().collect()
+    }
+
+    /// [`Self::rests`] as of `now`.
+    fn rests_at(&self, now: jiff::Timestamp) -> crate::wire::Rests {
         let claimed = self.store.claimed_here();
+        let (out, marks) = (
+            self.carries_out(),
+            rests::Marks::read(self.shares.as_deref()),
+        );
         let (held, starting) = {
             let inner = self.lock();
             let placed = |machine: &&String| inner.starts.placed_on(machine, now);
@@ -12939,7 +12962,7 @@ impl<S: Store> Shared<S> {
                 tells: self.shown.told_by(machine, &claimed),
                 starting: starting.contains(&machine),
                 handed: self.demand.runs_on(machine),
-                carried: rests::carried(self.shares.as_deref(), machine),
+                carried: out.contains(machine) || marks.name(machine),
             };
             (machine.clone(), seen)
         };
@@ -23944,6 +23967,10 @@ impl<S: Store> Shared<S> {
             Ok(placed) => placed,
             Err(nowhere) => return Err(self.sent_nowhere(&nowhere, recast, (&asked, by))),
         };
+        // Counted as handed on from its placing, before its room
+        // answers, so a room it is on its way to isn't let go, nor
+        // said to be one whose link would rest.
+        let handed = self.demand.running_on(&machine);
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
         let id = format!(
             "{}.{}",
@@ -24038,7 +24065,7 @@ impl<S: Store> Shared<S> {
         } else {
             said
         };
-        let said = while_it_runs(said, Some(counted));
+        let said = while_it_runs(said, (counted, handed));
         Ok((machine, run::journaled(self.runs.journal.clone(), id, said)))
     }
 
@@ -25846,10 +25873,15 @@ impl Drop for GoingBeside {
     }
 }
 
-/// Hands on what a run says, from `said`, holding `counted` until the
-/// run says how it ended, says no more, or its reader lets go, which
-/// lets `said` go in turn, as a run's asker that stops waiting does.
-fn while_it_runs(mut said: mpsc::Receiver<Ran>, counted: Option<Counted>) -> mpsc::Receiver<Ran> {
+/// Hands on what a run says, from `said`, holding `counted`, its
+/// count against its machine and as one handed on to a room, until
+/// the run says how it ended, says no more, or its reader lets go,
+/// which lets `said` go in turn, as a run's asker that stops waiting
+/// does.
+fn while_it_runs(
+    mut said: mpsc::Receiver<Ran>,
+    counted: (Counted, demand::Running),
+) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(run::BACKLOG);
     tokio::spawn(async move {
         let _counted = counted;
@@ -25939,8 +25971,6 @@ async fn hand_on_run<S: Store>(
             return;
         }
     };
-    // Counted till it ends here, so a room it runs on isn't let go.
-    let _running = shared.demand.running_on(&machine);
     if write(&mut writing, &Reply::Ok(Response::Running { machine }))
         .await
         .is_err()

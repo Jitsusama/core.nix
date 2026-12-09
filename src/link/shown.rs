@@ -16,8 +16,9 @@
 //! which links it would let rest ([`Shown::told_by`]), and a room
 //! that tells of one is kept linked, since its rows go with its
 //! link. A false row so keeps its teller's own link, which the
-//! teller could as well keep by saying it holds a program, and rests
-//! none.
+//! teller could as well keep by saying it holds a program; and a
+//! room whose link is kept names the rooms its own link stands
+//! with, as it would kept by anything else.
 //!
 //! A row is taken only from a link reached as a worker's, of a machine
 //! that worker said it links itself, that is neither the worker nor

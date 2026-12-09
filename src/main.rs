@@ -7128,8 +7128,7 @@ fn print_rests(socket: &Path) -> io::Result<()> {
         Ok(Response::Rests(said)) if !unweighed(&said).is_empty() => {
             Err(io::Error::other(format!(
                 "the node here weighs none of {}, which this build of mycelium does, so it \
-                 says no machine's link would rest in words this build reads: restart it on \
-                 this build",
+                 may say a rest of a machine this build would keep: restart it on this build",
                 unweighed(&said).join(", ")
             )))
         }
