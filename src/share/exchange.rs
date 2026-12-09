@@ -22896,6 +22896,14 @@ mod tests {
             wanted(&mut near, AGAIN, None).is_empty(),
             "and one deleted and written again is judged as it is asked for"
         );
+        // Our council on that change (000045, F14): and it is the
+        // judging that keeps each, since one a view says is sent.
+        kestrel.write("plans/PLAN-20261119-PLAIN1.md", "# A plan\n");
+        assert_eq!(
+            wanted(&mut near, "record/plans/PLAN-20261119-PLAIN1.md", None).len(),
+            1,
+            "where one written since the last look that a view says is sent"
+        );
     }
 
     // Our council on #1997 (000043, F2, F12, F24, F30): what stayed
@@ -23058,10 +23066,13 @@ mod tests {
             wren.read("plans/PLAN-20261117-ATEDGE.md")
                 .map(|text| text.len()),
             Some(most),
-            "a document of the longest a view says reaches it, though it is four pieces"
+            "a document of the longest a view says reaches it, though longer than a piece"
         );
+        // Our council on that change (000045, F9): read as text, a
+        // journey that is no text reads as none wherever it stands.
         for kept in ["JOURNEY.md", "plans/PLAN-20261118-PASTIT.md"] {
-            assert_eq!(wren.read(kept), None, "{kept} stays home");
+            let there = wren.places.quests.join(QUEST).join(kept);
+            assert!(!there.exists(), "{kept} stays home");
         }
         kestrel.write(
             "README.md",
