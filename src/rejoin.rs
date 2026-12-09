@@ -240,20 +240,58 @@ const CTRL_C: u8 = 3;
 
 /// Whether the next key typed at this terminal that says anything is
 /// Return, each other passed over: not so for Ctrl+C handed over as a
-/// key, or a terminal that has gone.
+/// key, or a terminal that has gone. A terminal that answers a read at
+/// once though nothing is typed is waited on for its key: a join's
+/// program shares it, and may leave it so.
 fn returned() -> bool {
+    use rustix::event::{PollFd, PollFlags, poll};
+    use rustix::io::Errno;
+    let terminal = rustix::stdio::stdin();
     let mut key = [0_u8; 1];
     loop {
-        match rustix::io::read(rustix::stdio::stdin(), &mut key[..]) {
+        match rustix::io::read(terminal, &mut key[..]) {
             Ok(1) => match key[0] {
                 b'\r' | b'\n' => return true,
                 CTRL_C => return false,
                 _ => {}
             },
-            Err(rustix::io::Errno::INTR) => {}
+            Err(Errno::INTR) => {}
+            Err(Errno::AGAIN) => {
+                let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
+                if !matches!(poll(&mut typed, None), Ok(_) | Err(Errno::INTR)) {
+                    return false;
+                }
+            }
             Ok(_) | Err(_) => return false,
         }
     }
+}
+
+/// `title` between quotes, each quote and backslash of its own behind
+/// a backslash: it is the session's own word, so none of it may read
+/// as this window's (HBZALA dd4ad858).
+fn quoted(title: &str) -> String {
+    let mut quoted = String::from('"');
+    for letter in title.chars() {
+        if matches!(letter, '"' | '\\') {
+            quoted.push('\\');
+        }
+        quoted.push(letter);
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// What a window says as it stays on the session `title` on `on`
+/// whose join ended with `code`. It says listed and not running: a
+/// session whose machine is out of reach, or parked for its holder to
+/// start again, is listed too.
+fn staying(title: &str, on: &str, code: i32) -> String {
+    format!(
+        "{} is still listed on {on}, and its join ended with {code}. Return joins it again, \
+         Ctrl+C closes this window.",
+        quoted(title)
+    )
 }
 
 /// A join run from this terminal by `words`, asking the node at `node`
@@ -372,7 +410,11 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// a room's word of an end before carrying it out, so a session that
 /// truly ended is still listed as the window comes to stay. A node
 /// that no longer says closes nothing: one started again lists no
-/// session of another machine until its link carries it.
+/// session of another machine until its link carries it. But the
+/// window says so, once, and says the session listed again if it is:
+/// a node lists another machine's session until it carries out its
+/// end and then no more, never as ended, so a session listed no
+/// longer has most likely ended.
 async fn ends_with(
     on: &str,
     joining: &mut impl Joining,
@@ -388,16 +430,13 @@ async fn ends_with(
         name = outlives(&mut *joining, waits.settles) => name,
         () = &mut *interrupted => return Some(INTERRUPTED),
     };
-    let Some(name) = runs else {
+    let Some(mut name) = runs else {
         return Some(ended);
     };
     joining.reset();
-    // The title is the session's own word, so it is said between
-    // quotes, as no word of this window's (HBZALA dd4ad858).
-    let mut pressed = joining.asks(&format!(
-        "\"{name}\" is still listed running on {on}, and its join ended with {code}. Return \
-         joins it again, Ctrl+C closes this window."
-    ));
+    let mut pressed = joining.asks(&staying(&name, on, code));
+    // Whether the last line said is that the node lists it.
+    let mut listed = true;
     loop {
         tokio::select! {
             again = &mut pressed => return (!again.unwrap_or(false)).then_some(ended),
@@ -408,9 +447,25 @@ async fn ends_with(
             still = joining.still() => still,
             () = &mut *interrupted => return Some(INTERRUPTED),
         };
-        if let Still::Ended(name) = still {
-            joining.say(&format!("{name} has ended."));
-            return Some(ended);
+        match still {
+            Still::Ended(name) => {
+                joining.say(&format!("{name} has ended."));
+                return Some(ended);
+            }
+            Still::Unknown if listed => {
+                listed = false;
+                joining.say(&format!(
+                    "This machine's node no longer says whether {} runs on {on}; it may have \
+                     ended. Return joins it again, Ctrl+C closes this window.",
+                    quoted(&name)
+                ));
+            }
+            Still::Runs(runs) if !listed => {
+                listed = true;
+                name = runs;
+                joining.say(&staying(&name, on, code));
+            }
+            Still::Unknown | Still::Runs(_) => {}
         }
     }
 }
