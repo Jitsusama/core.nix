@@ -229,10 +229,13 @@ fn agents_run_this(case: &str) -> bool {
 fn a_case_cut_short_says_so_where_the_case_passes() {
     // The case that never starts the command, run again by this binary
     // with pi's mark set: cut short wherever this runs, and passing.
+    // Its harness keeps a passing case's prints back whatever this run
+    // was told of its own.
     const CASE: &str = "a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end";
     let ran = Command::new(std::env::current_exe().expect("this binary's own path"))
         .args(["--exact", CASE])
         .env("PI_SESSION_ID", "a-session")
+        .env_remove("RUST_TEST_NOCAPTURE")
         .output()
         .expect("the case runs again");
     let passed = String::from_utf8_lossy(&ran.stdout).contains("test result: ok. 1 passed");
