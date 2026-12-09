@@ -16,7 +16,10 @@
 //! `"left_with_no_starter"` with a session's id when the start is
 //! the arrival of a carry the node kept of it, or the node's own
 //! bringing back of it once its carry failed, and that carry's line
-//! kept no starter of it, then where it
+//! kept no starter of it, `"arrival_matched_no_carry"` with a
+//! session's id when an agent's start has the shape of the arrival
+//! of a session the node kept a carry of and is the arrival of none
+//! it kept, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
 //! why it was refused (`"refused"`). The person's stop is the file
 //! `starts.stopped` beside it, there for as long as starts are stopped.
@@ -242,6 +245,24 @@ pub struct Kept {
     /// it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_with_no_starter: Option<String>,
+    /// The session an agent's start is shaped as the arrival of
+    /// (`carry::arrives`), where this node kept a carry of that
+    /// session from its machine, as far back as it looks at its
+    /// carries, and the start is, by its words, its time or who
+    /// asks it, the arrival of no carry it kept. Its asker chose
+    /// its words, so the node can say neither that the hold this
+    /// start makes is that session's nor that it is new work: the
+    /// book names no starter of a line that says this, as of one
+    /// that says its session left with none
+    /// ([`Kept::left_with_no_starter`]): not the cell that asked
+    /// it, which a changed word would else make the starter of a
+    /// session it only moved, nor the starter of a carry's line
+    /// the start did not match. It says nothing of who started
+    /// that session. Written only of an agent's start no link
+    /// relayed here, and only by a build that keeps it: a line
+    /// without it reads as it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrival_matched_no_carry: Option<String>,
     /// Whether its command had the shape of a carried session's
     /// arrival, as this node read its words (`carry::arrives`),
     /// whoever asked it and however it counted. An arrival moves a
@@ -391,6 +412,7 @@ impl Kept {
             carried: None,
             left_started_by: None,
             left_with_no_starter: None,
+            arrival_matched_no_carry: None,
             arrives: crate::carry::arrives(&asked.command).is_some(),
             machine: None,
             held: None,
@@ -438,7 +460,9 @@ impl Kept {
     /// last, or [`Kept::left_with_no_starter`] where that carry
     /// kept no starter, also marks this node's own bringing back of
     /// a session whose carry failed, whatever agent it was asked
-    /// with. It
+    /// with; and none of a line that names no starter for its
+    /// words matching no carry ([`Kept::arrival_matched_no_carry`]).
+    /// It
     /// reads the line's marks and no more, and they err both ways:
     /// a session brought back by words the node knows as no bringing
     /// back ([`brings_back`]) is booked as new work and names its
@@ -453,13 +477,22 @@ impl Kept {
     fn asked_by(&self) -> Option<crate::wire::Maker> {
         let back = self.resumes.is_some() || self.reopens.is_some();
         let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
-        if back || moved || self.left_with_no_starter.is_some() {
+        if back || moved || self.says_no_starter() {
             return None;
         }
         match self.relayed_from {
             Some(_) => self.asked.as_ref().map(|asked| asked.by.clone()),
             None => found_asking(self.by, self.started_by.as_deref()),
         }
+    }
+
+    /// Whether its line says the book names no starter of it,
+    /// whichever cell it counts toward: its session left with none
+    /// ([`Kept::left_with_no_starter`]), or it is shaped as the
+    /// arrival of a session this node carried and matched no carry
+    /// it kept ([`Kept::arrival_matched_no_carry`]).
+    fn says_no_starter(&self) -> bool {
+        self.left_with_no_starter.is_some() || self.arrival_matched_no_carry.is_some()
     }
 
     /// Whether it counts toward its cell's number and agents' number
@@ -1364,13 +1397,15 @@ impl Starts {
             // carry's line keeps none, either start's line says so
             // and names nobody, whichever cell it counts toward,
             // and so takes away what an older line named for the
-            // same machine and hold.
+            // same machine and hold. So does the line of an agent's
+            // start shaped as the arrival of a session this node
+            // carried that matched no carry it kept.
             let left = one.left_started_by.as_ref();
             let starter = match one.by {
                 By::Agent(_) => left.or(one.started_by.as_ref()),
                 By::Person => left,
             };
-            let starter = starter.filter(|_| one.left_with_no_starter.is_none());
+            let starter = starter.filter(|_| !one.says_no_starter());
             match starter {
                 Some(by) => starters.insert(landed, by.clone()),
                 None => starters.remove(&landed),
@@ -1393,10 +1428,11 @@ impl Starts {
             // The quest a line keeps is the asking cell's, which a
             // carry's arrival names the starter only where it is the
             // cell its session left with, and which a line that says
-            // its session left with no starter names nobody's.
+            // its session left with no starter, or that its arrival
+            // matched no carry, names nobody's.
             let left = one.left_started_by.as_ref();
             let asked = left.is_none_or(|left| Some(left) == one.started_by.as_ref())
-                && one.left_with_no_starter.is_none();
+                && !one.says_no_starter();
             let naming = Naming {
                 title: one.title.clone(),
                 owner: one.owner.clone(),
@@ -1959,6 +1995,7 @@ mod tests {
             carried: None,
             left_started_by: None,
             left_with_no_starter: None,
+            arrival_matched_no_carry: None,
             arrives: false,
             machine: None,
             held: None,

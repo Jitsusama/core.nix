@@ -732,9 +732,18 @@ async fn an_arrival_asked_in_its_carrys_second_hour_reads_its_line_all_the_same(
         [
             (named("OSPREY"), Value::Null),
             (None, json!("s-kelp")),
-            (named("KESTRL1"), Value::Null),
+            (None, Value::Null),
         ],
         "each hold's starter by the book, and the session its line says left with none"
+    );
+    // Past the two hours the line is read no more, and the arrival
+    // of a session this node carried that matches no carry names
+    // nobody, by a word of its own.
+    let last = booked_last(dir.path());
+    assert_eq!(
+        (&last["started_by"], &last["arrival_matched_no_carry"]),
+        (&json!("KESTRL1"), &json!("s-gull")),
+        "it counts toward its asker and says it matched no carry: {last}"
     );
 }
 

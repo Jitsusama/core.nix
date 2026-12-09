@@ -20669,7 +20669,7 @@ impl<S: Store> Shared<S> {
             .then(|| (quest.clone(), cut::waits_for(&asked, SPROUT_PRESENT_WITHIN)));
         let at = jiff::Timestamp::now().as_millisecond();
         asked.asked = said_asking((by, started_by.as_deref()), at, &asked.command, relayed);
-        let (left_started_by, unstarted) = self.starter_carried(by, &mut asked, relayed);
+        let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
         let once = asked.once.take();
         let (mut lead, again) = match &once {
             Some(said) => {
@@ -20696,6 +20696,7 @@ impl<S: Store> Shared<S> {
             carried,
             left_started_by,
             left_with_no_starter: unstarted,
+            arrival_matched_no_carry: unmatched,
             once,
             again: again.is_some(),
             relayed_from: relayed.map(|(from, _)| from.to_owned()),
@@ -21205,28 +21206,68 @@ impl<S: Store> Shared<S> {
     /// start brings in or back where it is the arrival of a carry
     /// this node kept, or this node's own bringing back, and that
     /// carry's line kept no starter, which the line says in place
-    /// of one ([`starts::Kept::left_with_no_starter`]).
+    /// of one ([`starts::Kept::left_with_no_starter`]). And last,
+    /// the session an agent's start asked here is shaped as the
+    /// arrival of, where it is neither and this node kept a carry
+    /// of that session ([`Self::arrives_matching_no_carry`]), which
+    /// the line says too and names nobody by
+    /// ([`starts::Kept::arrival_matched_no_carry`]).
     fn starter_carried(
         &self,
         by: By,
         asked: &mut Start,
         relayed: Option<(&str, bool)>,
-    ) -> (Option<String>, Option<String>) {
+    ) -> (Option<String>, Option<String>, Option<String>) {
         use crate::wire::Maker;
         let said = asked.starter.take();
-        let (left, unstarted) = if let Some(relay) = relayed {
-            (Self::starter_relayed(relay, said, asked), None)
+        let (left, unstarted, unmatched) = if let Some(relay) = relayed {
+            (Self::starter_relayed(relay, said, asked), None, None)
         } else {
             let back = self.brought_back(asked);
             let back = || back.map(|back| (back.session.clone(), back.starter.clone()));
             match self.started_what_it_carries(by, asked).or_else(back) {
-                Some((session, None)) => (None, Some(session)),
-                Some((_, starter)) => (starter, None),
-                None => (None, None),
+                Some((session, None)) => (None, Some(session), None),
+                Some((_, starter)) => (starter, None, None),
+                None => (None, None, self.arrives_matching_no_carry(by, asked)),
             }
         };
         asked.starter = left.clone().map(Maker::Cell).and_then(Maker::fit);
-        (left, unstarted)
+        (left, unstarted, unmatched)
+    }
+
+    /// The session `asked`, an agent's start that is the arrival of
+    /// no carry this node kept ([`Self::started_what_it_carries`])
+    /// nor its own bringing back, is shaped as the arrival of
+    /// (`carry::arrives`), where this node kept a carry of that
+    /// session from its machine, as far back as it looks at its
+    /// carries (`settle::LOOKED_FOR`): its words differ from that
+    /// carry's, it comes too late for it, or an agent asks what
+    /// only the person's asking makes the person's carry's. Whoever
+    /// asks a start chooses its words, so the book names nobody the
+    /// starter of such a start: its asker would else gain an end of
+    /// a session it only moved, by a word changed or one more said,
+    /// and the node can't say the hold is the session of a line it
+    /// did not match. The log says each. None of the person's
+    /// start, which names no starter, nor of the quest's own trees'
+    /// arrival, which is no session's (`carry::arrives`).
+    fn arrives_matching_no_carry(&self, by: By, asked: &Start) -> Option<String> {
+        if by == By::Person {
+            return None;
+        }
+        let arrives = crate::carry::arrives(&asked.command)?;
+        let carried = self.carries_looked_at().iter().any(|carry| {
+            carry.said("session") == arrives.session && carry.said("from") == self.machine
+        });
+        if !carried {
+            return None;
+        }
+        said!(
+            "a start an agent asked is shaped as the arrival of {:?}, which this node kept a \
+             carry of, and is the arrival of no carry it kept by its words, its time and who \
+             asked it, so the book names no starter of it",
+            arrives.session
+        );
+        Some(arrives.session.to_owned())
     }
 
     /// What this node's own carry kept of who started the session
