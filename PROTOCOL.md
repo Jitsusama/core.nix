@@ -3870,9 +3870,13 @@ Three seams shape a link:
   line starting `Your account has expired`, where no link came up,
   says the account this machine logs in by has run out there, which
   nothing here can mend or see mended: its way is dialled again an
-  hour on and not ten minutes, or at once where what names its
-  machine names it afresh, and the log says so once for as long as
-  the way goes on saying it. A line
+  hour on and not ten minutes, or where what names its machine names
+  it afresh, at once the first time and then no sooner than ten
+  minutes after the last dial made so, since a file is written
+  afresh as any machine it names comes or goes. The log says so once
+  for as long as the way goes on saying it, with what would dial it
+  sooner. Beside a hold the line says nothing: the far end's own
+  program says a hold, so the login went through. A line
   starting `mycelium-gone:`, from a program whose
   far end closed without saying hello, whether or not it had taken
   ours, says the machine no longer exists, as one its provider took
@@ -4327,14 +4331,17 @@ Three seams shape a link:
   back each word it is told, and a line for each was 1,038 in six
   minutes on one home. Other words under an id held as another's
   word, said on another worker or by no worker, are a try at writing
-  over that word, and its line in the log is its only trace: the
-  first sixteen a link hears in ten minutes are each named as they
-  come, with whose word each is kept as, and those past them are
-  counted. That count is said with the next such line named, at a
-  keep of the link's once the ten minutes are up, or as the link
-  ends. Three rooms older than that rule read a sibling's day back
-  bare of its label, 427 lines on one home. So is a word that comes
-  back to a lasting machine labelled as said on it: no end keeps a
+  over that word, and its line in the log is its only trace: each is
+  named in the log as it comes, with whose word it is kept as, and
+  none is counted but a worker's word said as it is kept with only
+  its label gone, which aims at nothing. Three rooms older than that
+  rule read a sibling's day back so, 427 lines on one home: of those
+  the first sixteen a link hears in ten minutes, counted from the
+  first, are each named, and those past them are counted. That count
+  is said with the next such line named, at a keep of the link's
+  once the ten minutes are up, or as the link ends. A word that
+  comes back to a lasting machine labelled as said on it is named
+  each time too: no end keeps a
   lasting machine's word as a worker's, and such a machine marks
   nothing it hears, so it can't tell a word it heard from one said
   on it. A worker a label names is

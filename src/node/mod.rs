@@ -3726,17 +3726,25 @@ async fn handed_over(dial: &Arc<impl Dial>, whose: &Whose) -> Option<Linked> {
 
 /// Whether one way said, as its last dial ended, that the account
 /// this machine logs in by has run out where it reaches, so the log
-/// is told once for as long as it goes on saying so.
+/// is told once for as long as it goes on saying so, and when its
+/// machine named afresh last had it dialled before its hour was up.
 #[derive(Default)]
 struct RanOut {
     told: bool,
+    sooner: Option<tokio::time::Instant>,
 }
 
 impl RanOut {
     /// Waits, where the way in `dial` `said` so with no link up,
     /// `unheard`, before it is dialled again: [`RAN_OUT_REDIAL`], or
     /// until what names its machine, as `whose` says, names it afresh
-    /// since `write`. Answers whether it waited so. A way that said
+    /// since `write`: at once the first time, so a person who mended
+    /// the account and wrote the file sees it dialled, and then no
+    /// sooner than [`REDIAL_UNHEARD_MOST`] after the last dial made
+    /// so. A file names many machines and is written afresh as any
+    /// of them comes or goes, and each writing dialled every way
+    /// saying this at once, oftener than before it was said seldom
+    /// (council 000020: F15). Answers whether it waited so. A way that said
     /// so was dialled every ten minutes for good, six lines a dial:
     /// one home's said it of seven rooms over four days, of which one
     /// linked again, sixteen hours after it last said so. Once a link
@@ -3760,11 +3768,12 @@ impl RanOut {
             }
         };
         if !std::mem::replace(&mut self.told, true) {
+            // What a person does to have it dialled now, said for
+            // each way that has such a thing: the line is said once,
+            // and is hours back by the time the account is mended.
             let sooner = match whose {
-                Whose::Given(named) if named.by_a_file() => {
-                    format!(", or sooner once {}", named.afresh_by())
-                }
-                _ => String::new(),
+                Whose::Given(named) => format!(", or sooner once {}", named.afresh_by()),
+                Whose::Made => String::new(),
             };
             said!(
                 "{} says the account this machine logs in by has run out there ({why}), so \
@@ -3776,9 +3785,16 @@ impl RanOut {
         // A machine that says so answered, so nothing says it is
         // stopped now.
         said_otherwise(dial, store);
+        let floor = self.sooner.map(|last| last + REDIAL_UNHEARD_MOST);
+        let afresh = async {
+            afresh.await;
+            if let Some(floor) = floor {
+                tokio::time::sleep_until(floor).await;
+            }
+        };
         tokio::select! {
             () = tokio::time::sleep(RAN_OUT_REDIAL) => {}
-            () = afresh => {}
+            () = afresh => self.sooner = Some(tokio::time::Instant::now()),
         }
         true
     }
