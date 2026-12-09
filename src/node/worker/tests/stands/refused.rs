@@ -4,8 +4,8 @@
 //! cell the store took it for.
 
 use super::super::presence;
-use super::connects;
 use super::unsaid::{booked, hangs_up, later, presents, told, told_to};
+use super::{connects, says};
 use crate::node::worker::Holdings;
 
 /// What a finding told again says of why.
@@ -260,5 +260,191 @@ async fn an_orchestrator_the_store_refused_alone_is_told_again_and_the_book_once
     assert!(
         !text.contains("This node held this back"),
         "no pace held it back: {text}"
+    );
+}
+
+// A later finding of the hold, held back inside the pace, took the
+// place of what the store had refused of the one told, and the cell
+// it refused was never told it (council 000065, F1). What is owed
+// again is kept apart from what a pace holds back, and both are told
+// as the pace ends.
+#[tokio::test(start_paused = true)]
+async fn a_later_finding_of_the_hold_keeps_what_the_store_refused_owed() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, None);
+    shared.store.refuse_messages_to(&["@OWN001"]);
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    assert_eq!(told_to(&shared), ["peer.oar001"], "the starter alone");
+    shared.store.refuse_messages_to(&[]);
+    second.leave();
+    let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    assert_eq!(told_to(&shared), ["peer.oar001"], "the next is held back");
+
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let owner: Vec<&str> = (said.iter())
+        .filter(|(to, _)| to == "peer.own001")
+        .map(|(_, text)| text.as_str())
+        .collect();
+    assert_eq!(owner.len(), 2, "the owner is told both: {said:?}");
+    let again = owner.iter().find(|text| text.contains("3WRKR5 on skiff"));
+    assert!(
+        again.is_some_and(|text| text.contains(AGAIN)),
+        "the one the store refused it, again: {owner:?}"
+    );
+    let held = owner.iter().find(|text| text.contains("2WRKR6 on skiff"));
+    let Some(held) = held else {
+        panic!("and the one its pace held back: {owner:?}");
+    };
+    assert!(
+        held.contains("This node held this back") && !held.contains("more of that hold"),
+        "which counts none told to nobody: {held}"
+    );
+}
+
+// What the store refused of a finding its pace held back, told as
+// the pace ended, was in the log alone, though the words of the
+// protocol read as if it were owed (council 000065, F3). It is owed
+// as any, and told again as the next pace ends, once.
+#[tokio::test(start_paused = true)]
+async fn what_the_store_refused_of_a_finding_told_late_is_told_again() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    shared.store.refuse_messages_to(&["@OWN001"]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let late = || -> Vec<String> {
+        (told(&shared).into_iter())
+            .filter(|(to, text)| to == "peer.own001" && text.contains("2WRKR6 on skiff"))
+            .map(|(_, text)| text)
+            .collect()
+    };
+    assert!(late().is_empty(), "the store refuses the owner");
+
+    shared.store.refuse_messages_to(&[]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let owner = late();
+    assert_eq!(owner.len(), 1, "the owner is told as the next pace ends");
+    for part in [AGAIN, "This node held this back"] {
+        assert!(owner[0].contains(part), "it says {part:?}: {}", owner[0]);
+    }
+
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(late().len(), 1, "and once");
+}
+
+// A finding told again said no time, so a cell that read it five
+// minutes or more after it was written could not tell from when it
+// was (council 000065, F6). It says when it was written, by the
+// clock as it stood then.
+#[tokio::test(start_paused = true)]
+async fn a_finding_told_again_says_when_it_was_written() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, None);
+    shared.store.refuse_messages_to(&["@OWN001"]);
+    later(5).await;
+    let before = jiff::Timestamp::now();
+    holdings.let_go_ended(&shared);
+    shared.store.refuse_messages_to(&[]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+
+    let said = told(&shared);
+    let owner = said.iter().find(|(to, _)| to == "peer.own001");
+    let Some((_, text)) = owner else {
+        panic!("the owner is told again: {said:?}");
+    };
+    let from = text.split_once("the first time. It wrote it at ");
+    let at = from.and_then(|(_, rest)| rest.get(..20));
+    let at = at.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+    let Some(at) = at else {
+        panic!("it says when it was written, to the second: {text}");
+    };
+    let late = at.as_second() - before.as_second();
+    assert!(
+        (-1..=60).contains(&late),
+        "the clock as it was written, {late} s on: {text}"
+    );
+}
+
+// The log said a cell could not be told and not whether the node
+// would try again, so a reader of it could not tell a finding owed
+// from one lost (council 000065, F24). It says which.
+#[tokio::test(start_paused = true)]
+async fn the_log_says_whether_what_the_store_refused_is_tried_again() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, None);
+    shared.store.refuse_messages_to(&["@OWN001"]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        (
+            says("This node tries it again in 5 min."),
+            says("This node tried it twice and tries it no more.")
+        ),
+        (1, 0),
+        "the first refusal is tried again"
+    );
+
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        (
+            says("This node tries it again in 5 min."),
+            says("This node tried it twice and tries it no more.")
+        ),
+        (1, 1),
+        "and the second is not"
+    );
+}
+
+// A finding told again took its hold's pace anew, though it was the
+// turn of one told five minutes before, so the next finding of that
+// hold was held back five minutes more (council 000065, F5). One
+// told again takes none of the pace.
+#[tokio::test(start_paused = true)]
+async fn a_finding_told_again_holds_back_no_later_finding_of_its_hold() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, None);
+    shared.store.refuse_messages_to(&["@OWN001"]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    shared.store.refuse_messages_to(&[]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.oar001", "peer.own001"],
+        "the owner is told again"
+    );
+
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    let to = told_to(&shared);
+    assert!(
+        to.contains(&"peer.lead02".to_owned()),
+        "the next finding of the hold is told at once: {to:?}"
     );
 }
