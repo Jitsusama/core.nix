@@ -109,8 +109,9 @@ fn a_stop_run_again_after_its_resume_leaves_the_record_resumed_and_starts_open()
 }
 
 #[test]
-fn a_realms_resume_that_found_nothing_to_let_go_has_its_late_stop_do_nothing() {
-    // A machine in two realms is sent a stop for each. Neither came.
+fn a_realms_resume_that_found_no_record_has_its_late_stop_do_nothing() {
+    // A machine asked in a realm, as each is where the plan names
+    // realms: its stop didn't come before its resume.
     let home = scratch("script-late-realm");
     let (said, resumed) = said_and_resumed();
     let unlanded = script_in(&home, &resumed, "resume", Some("work"), false, 0);
@@ -129,9 +130,16 @@ fn a_realms_resume_that_found_nothing_to_let_go_has_its_late_stop_do_nothing() {
         "a realm's resume that finds no record leaves that realm's mark, and its \
          stop come after does nothing"
     );
-    // The other realm's stop lands, so its resume finds a record and
-    // nothing of its own to let go, as its starts were never refused.
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_realms_resume_that_found_nothing_to_let_go_has_its_late_stop_do_nothing() {
+    // A machine in two realms is sent a stop for each. One realm's
+    // lands, so the other's resume finds a record and nothing of its
+    // own to let go, as its starts were never refused.
     let home = scratch("script-late-other-realm");
+    let (said, resumed) = said_and_resumed();
     let lands = script_in(&home, &said, "stop", Some("work"), false, 0);
     let nothing = script_in(&home, &resumed, "resume", Some("home"), false, 0);
     let late = script_in(&home, &said, "stop", Some("home"), false, 0);

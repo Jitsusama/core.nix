@@ -50,11 +50,13 @@ nl='
 # mark and its record's write, a few lines on, leaves the record
 # standing with the resume's mark beside it, which a resume typed here
 # reads as that stop's starts let go. And the mark is only where a
-# resume ran: one whose asker heard nothing of it beginning, after a
-# stop it heard nothing of either, isn't sent again, so that stop come
-# late lands as before. A stop notes that it names its realms before its record
-# lands, so no stop cut off between them reads as one made before stops
-# noted theirs.
+# resume ran: one mycelium says it never ran, after a stop it said it
+# never ran either, isn't sent again, so that stop come late lands as
+# before. One that only went unanswered is sent again each minute.
+#
+# A stop notes that it names its realms before its record lands, so no
+# stop cut off between them reads as one made before stops noted
+# theirs.
 case ${act:?} in
 resume)
 	if [ ! -e "$d/$file.json" ]; then
