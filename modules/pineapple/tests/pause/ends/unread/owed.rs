@@ -723,6 +723,46 @@ fn the_first_machine_owed_gives_way_only_to_stops_the_rest_alone_are_owed() {
 }
 
 #[test]
+fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_however_many() {
+    let forty = |of: &str| format!("{of}{}", "s".repeat(40 - of.len()));
+    let ids =
+        |of: &str| -> Vec<String> { (1000..2100).map(|at| forty(&format!("{of}{at}"))).collect() };
+    let owed = |machine: &str, ids: &[String]| -> Vec<Took> {
+        let one = |id: &String| Took {
+            realm: Some(forty("realm")),
+            ..row(&forty(machine), HOLDS_ON.to_owned(), id)
+        };
+        ids.iter().map(one).collect()
+    };
+    let (ours, theirs, others) = (ids("a"), ids("b"), ids("c"));
+    let mut took = [owed("1", &ours), owed("2", &theirs)].concat();
+    for (machine, other) in others.iter().enumerate().take(999) {
+        took.extend(owed(
+            &(machine + 3).to_string(),
+            std::slice::from_ref(other),
+        ));
+    }
+    let line = said(2 * pause::LINE_MOST, &took);
+    assert!(
+        line.chars().count() == pause::LINE_MOST - 88
+            && line.ends_with(&format!(
+                "; {} (in {}, for {} and 1060 more) and 1000 more machines (also for {} and \
+                 2059 more) {HOLDS_ON}",
+                forty("1"),
+                forty("realm"),
+                ours[..40].join(", "),
+                theirs[..40].join(", ")
+            )),
+        "a first machine whose name, realm and stops' ids are forty characters each \
+         keeps its name on a line long before it, where no second machine fits \
+         beside it and a thousand are counted with stops only they are owed, though \
+         it and they are owed more stops than a line names and each count runs to \
+         four figures; 88 characters are left of what the line may hold: {}",
+        line.chars().count()
+    );
+}
+
+#[test]
 fn a_stop_whose_id_says_nothing_is_said_as_one_beside_its_machine() {
     let took = [
         row("mac", HOLDS_ON.to_owned(), ""),

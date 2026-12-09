@@ -91,7 +91,7 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// the words that say what they are owed ([`owing`]). The bound is of
 /// what this answers: a line with no such machine that is cut keeps
 /// the cut's mark past it, and whoever says the line, a resume typed
-/// or the daemon telling it again, says its own words after it, which
+/// or the daemon telling it again, says its own words around it, which
 /// nothing cuts.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
@@ -176,15 +176,18 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
 /// and never under half the line, and then the machines, named as far
 /// as fit with the rest counted ([`fitted`]), so the line keeps its
 /// bound, a cut falls among the steps alone, and the words that say a
-/// record is owed and what ends the wait are said whole. Half a line
-/// has room for the first machine owed, with its stops and a bare
-/// count of the rest, however long its name, its realm and its stops'
-/// ids are said. It gives way, and every machine is counted, only
-/// where the stops the rest alone are owed, said beside their count,
-/// leave it no room, as names and ids of forty characters or fewer
-/// never do, however many the stops. Half a line always has
-/// room for every machine counted with their stops, since those are
-/// told in a quarter of a line at most (`NAMES_MOST`).
+/// record is owed and what ends the wait are said whole. What half a
+/// line leaves beside those words has room for the first machine
+/// owed, with its stops and a bare count of the rest, however long
+/// its name, its realm and its stops' ids are said. It gives way, and
+/// every machine is counted, only where the stops the rest alone are
+/// owed, said beside their count, leave it no room, as a name, a
+/// realm and ids of forty characters or fewer each never do, however
+/// many the stops: by under a hundred characters while those words
+/// are as long as they are, which a case holds. There is always room
+/// for every machine counted with their stops, since those are told
+/// in a quarter of a line (`NAMES_MOST`) and a count of the rest at
+/// most.
 fn owing(line: String, owed: &[Owed]) -> String {
     let names: Vec<String> = owed.iter().map(Owed::said).collect();
     let count = |said: &str| said.chars().count();
@@ -205,7 +208,7 @@ fn owing(line: String, owed: &[Owed]) -> String {
     let machines = fitted(owed, &names, room);
     debug_assert!(
         count(&machines) <= room,
-        "half a line has room for every machine counted with their stops: {room}"
+        "what half a line leaves has room for every machine counted with their stops: {room}"
     );
     format!("{line}; {machines} {}", undoing::NO_RECORD)
 }
