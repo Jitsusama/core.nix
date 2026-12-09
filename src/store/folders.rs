@@ -2995,6 +2995,26 @@ impl Store for Folders {
         written
     }
 
+    fn remove_machine(&self, machine: &str) -> io::Result<bool> {
+        // A name no record is kept by is no machine's, as
+        // `machine_said` answers it.
+        let Ok(name) = safe(machine) else {
+            return Ok(false);
+        };
+        let record = self.claims.join(format!("{name}{SAID}"));
+        match fs::remove_file(&record) {
+            // Told by the watch of the claims folder, which sees the
+            // file go and so tells it only once it is gone; the marks
+            // in memory stand, and nothing of them moved to tell.
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", record.display()),
+            )),
+        }
+    }
+
     fn mark_worker(&self, machine: &str, worker: bool) {
         // The mark is in memory alone, so no file's watch tells it, and a
         // worker admitted whose far end says nothing of itself changes only

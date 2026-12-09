@@ -18,10 +18,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// Takes `machine`'s record away from `store`, as the store's verb
 /// does, answering whether one went.
 fn taken_away(store: &impl Store, machine: &str) -> io::Result<bool> {
-    // The verb comes with the change these tests were written
-    // ahead of; until it does, no record goes.
-    let _ = (store.machines(), machine);
-    Ok(false)
+    store.remove_machine(machine)
 }
 
 /// A store over folders of its own, and its claims folder.
