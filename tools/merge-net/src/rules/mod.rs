@@ -430,7 +430,12 @@ mod tests {
         // test, merged on a green gate, and took stepping into Programs
         // under load from 90 ms to 225: the net said so an hour on, fifty
         // minutes before a switch would have carried it.
-        let known = words("vm-boot-asks-in-the-theme vm-desktop-keeps-pace vm-desktop-looks");
+        // The area's cases run as two tests, on two machines, and both
+        // are named: either alone leaves cases of it unrun.
+        let pace = "vm-desktop-keeps-pace vm-desktop-keeps-pace-in-places";
+        let known = words(&format!(
+            "vm-boot-asks-in-the-theme {pace} vm-desktop-looks"
+        ));
         // The shell's own files, what isn't a view among them; a page of
         // each module the test steps into or lists by the hundred, and
         // the `.js` it works its rows out in; the files that set the
@@ -467,7 +472,7 @@ mod tests {
             "tests/desktop/stand-ins/window-storm.py",
         ] {
             let needs = needs(&areas(), &words(file), Some(&known));
-            assert_eq!(needs.tests, words("vm-desktop-keeps-pace"), "{file}");
+            assert_eq!(needs.tests, words(pace), "{file}");
         }
         // What is neither a page of those modules nor its `.js`, what
         // sorts work into the slices rather than weighs them, the test

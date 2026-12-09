@@ -246,10 +246,12 @@ Scope {
     // Whether an answer to its search of these letters is still on its
     // way, for a terminal's `launcher find`, which asks again while one
     // is rather than tell what stood before it (Launcher.qml's foundFor):
-    // a search it awaits, or one through its ReadyRows still asked. One
-    // that asks a daemon another way says so itself, as People does.
+    // a search it awaits, or one through its ReadyRows whose answer is
+    // coming (ReadyRows.qml's searchComing), which an ask left unanswered
+    // past its bound isn't. One that asks a daemon another way says so
+    // itself, as People does.
     function findingStill(letters) {
-        return awaits(letters) === true || (searchedThrough?.asking ?? "") !== "";
+        return awaits(letters) === true || (searchedThrough?.searchComing() ?? false);
     }
     // The name a find says its answer is coming by, for a source that is
     // no collection and so has no title: the collection its answer adds
