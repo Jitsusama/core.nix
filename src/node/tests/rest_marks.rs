@@ -367,3 +367,42 @@ fn a_way_whose_claim_fails_keeps_no_rest_of_a_machine_no_record_is_read_of() {
         "no record read shows another way marked it"
     );
 }
+
+// Council 000031 (F3, F8, F18, F22): the test of the hour above
+// asks again within a minute and then past the hour, so it passed
+// with any hold longer than a moment: main's loop came back at five
+// minutes with every test green. Here the rest is refused a minute
+// short of the hour and asked a minute past it.
+#[tokio::test(start_paused = true)]
+async fn a_rest_that_couldnt_be_marked_is_asked_no_more_until_the_hour_is_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (one, refusals) = Ways::over(dir.path(), &["the way"]);
+    let mut one = one.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    assert_eq!(one.dialled_within(minute).await, ["the way"]);
+
+    one.near.fail_claims(true);
+    assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+    let dialled = one.dialled_within(minute).await;
+    assert!(dialled.contains(&"the way"), "and taken back: {dialled:?}");
+    tokio::time::advance(minute * 58).await;
+    assert!(
+        !one.at_rest.ask("wren", WHY),
+        "no rest is asked of it a minute short of the hour"
+    );
+    tokio::time::advance(minute * 2).await;
+    assert!(one.at_rest.ask("wren", WHY), "and one is, a minute past it");
+}
+
+// Council 000031 (F6): a machine that said nothing of itself here
+// reads as no ready machine to any reader, so the way that holds
+// its claim counts it marked. Nothing held that.
+#[test]
+fn a_machine_that_said_nothing_of_itself_here_counts_as_marked() {
+    let store = Memory::default();
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        "it reads out of reach, with no ending counted",
+        "nothing reads of it"
+    );
+}
