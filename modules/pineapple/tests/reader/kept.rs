@@ -299,34 +299,57 @@ fn a_stop_slack_gives_no_link_for(line: &str, now: u64) -> Value {
 }
 
 #[test]
-fn a_stop_slack_gives_no_link_for_is_named_by_its_key_where_its_record_cant_be_kept() {
+fn a_stop_slack_gives_no_link_for_is_named_by_its_key_whether_its_record_is_kept_or_cant_be() {
     let (origin, _) = answering(a_stop_slack_gives_no_link_for);
-    let home = home();
-    a_file(&home.join("state/pineapple/stops"));
-    let mut reader = reader(&home, &origin);
-    until_decided(&home, 1);
-    reader.kill().expect("the reader stops");
-    reader.wait().expect("the reader is gone");
+    for barred in [true, false] {
+        let home = home();
+        if barred {
+            a_file(&home.join("state/pineapple/stops"));
+        }
+        let mut reader = reader(&home, &origin);
+        until_decided(&home, 1);
+        if !barred {
+            until("no reply to the stop was kept", || {
+                holds_a_line(&home.join("state/pineapple/replies.jsonl"))
+            });
+        }
+        reader.kill().expect("the reader stops");
+        reader.wait().expect("the reader is gone");
 
-    let said = decisions(&home);
-    let journal = journal(&home);
-    let key = said[0]["key"].as_str().expect("the decision's key");
-    let told = |opens: &str| {
-        journal
-            .lines()
-            .filter(|line| line.starts_with(&format!("{opens}{key}: ")))
-            .count()
-    };
-    assert!(
-        each(&said, "gate") == ["held:not-kept"]
-            && key.starts_with("slack:C0ONE00001:")
-            && told(UNKEPT.trim_end_matches("https://")) == 1
-            && told(UNREAD.trim_end_matches("https://")) == 1,
-        "a stop Slack says no link for is named in both lines by the key its decision \
-         is written under, so the reply held can still be told from the journal: \
-         {said:?} {journal}"
-    );
-    std::fs::remove_dir_all(&home).expect("the case's home goes");
+        let said = decisions(&home);
+        let journal = journal(&home);
+        let key = said[0]["key"].as_str().expect("the decision's key");
+        // How many lines open so and then name the key, a failure's
+        // reason after it where the line gives one.
+        let told = |opens: &str| {
+            journal
+                .lines()
+                .filter_map(|line| line.strip_prefix(opens)?.strip_prefix(key))
+                .filter(|rest| rest.is_empty() || rest.starts_with(": "))
+                .count()
+        };
+        let lines = if barred {
+            [
+                told(UNKEPT.trim_end_matches("https://")),
+                told(UNREAD.trim_end_matches("https://")),
+            ]
+        } else {
+            [
+                told("<5>a stop, in shadow: "),
+                told("<5>a reply, in shadow: "),
+            ]
+        };
+        assert!(
+            key.starts_with("slack:C0ONE00001:")
+                && lines == [1, 1]
+                && (each(&said, "gate") == ["held:not-kept"]) == barred,
+            "a stop Slack says no link for is named by the key its decision is written \
+             under, in the lines for a record that can't be kept or read where it is \
+             barred ({barred}), and in those for a stop kept and its reply where it \
+             isn't, so each can still be told from the journal: {said:?} {journal}"
+        );
+        std::fs::remove_dir_all(&home).expect("the case's home goes");
+    }
 }
 
 #[test]

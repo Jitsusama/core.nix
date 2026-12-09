@@ -392,6 +392,7 @@ fn keep(reader: &Reader, state: &Path, weighed: &Weighed<'_>) {
 /// its reply would say.
 fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &Weighed<'_>) {
     let (message, decision) = (weighed.message, &weighed.decision);
+    let at = named(message, &weighed.key, weighed.agreed);
     // The stop this says, as its record in place has it: as this
     // weighing kept it, or as an earlier one did where the round is
     // weighed again, a reader having stopped before it was kept as
@@ -405,8 +406,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
             read.unwrap_or_else(|error| {
                 eprintln!(
                     "<3>couldn't read a stop's record, which lets no reply to it through: \
-                     {}: {error}",
-                    named(message, &weighed.key, weighed.agreed)
+                     {at}: {error}"
                 );
                 None
             })
@@ -462,7 +462,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
     if gated.goes() {
         let named: Vec<String> = decision.reaches.iter().map(ToString::to_string).collect();
         let post = reply::post(message, decision.reply, &named, &reader.words);
-        if answer(reader, account, message, post.as_ref()) {
+        if answer(reader, account, at, post.as_ref()) {
             let one = record::sent(
                 &source,
                 decision.reply,
@@ -481,7 +481,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
             &state.join("stops"),
             &decision.reaches,
             (now, said),
-            &message.link,
+            at,
             reader.shadow,
         );
     }
@@ -516,22 +516,16 @@ fn keep_stop(
         ", in an answer no second ask agreed with"
     };
     let kept = record::keep(records, key, stop);
+    let at = named(message, key, agreed);
     match &kept {
-        Ok(true) if resume::ended(stop) => eprintln!(
-            "<5>a stop{shadow}, said before Joel resumed it, kept as resumed: {}",
-            named(message, key, agreed)
-        ),
-        Ok(true) => eprintln!(
-            "<5>a stop{shadow}{unagreed}: {}",
-            named(message, key, agreed)
-        ),
+        Ok(true) if resume::ended(stop) => {
+            eprintln!("<5>a stop{shadow}, said before Joel resumed it, kept as resumed: {at}");
+        }
+        Ok(true) => eprintln!("<5>a stop{shadow}{unagreed}: {at}"),
         Ok(false) => {}
         // Named as one kept is, so the stop whose reply is held for
         // want of a record can be told from the journal.
-        Err(error) => eprintln!(
-            "<3>couldn't keep a stop's record: {}: {error}",
-            named(message, key, agreed)
-        ),
+        Err(error) => eprintln!("<3>couldn't keep a stop's record: {at}: {error}"),
     }
     if agreed
         && kept.is_ok()
@@ -544,8 +538,8 @@ fn keep_stop(
 /// What the journal names a stop by: where it was said, if a second
 /// ask agreed with its message and Slack says where, else the key it's
 /// kept under. An unagreed stop's link could point anywhere; its key
-/// holds only a conversation's id and a stamp of digits, since a result
-/// stamped with words is no message (src/gateway.rs).
+/// holds only a conversation's id and a stamp of digits, since a
+/// gateway result's stamp is read no further than them (src/gateway.rs).
 fn named<'a>(message: &'a Message, key: &'a str, agreed: bool) -> &'a str {
     if agreed && !message.link.is_empty() {
         &message.link
@@ -595,34 +589,23 @@ fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), link: &str,
 /// shadow each does, said or not, so the rules are tried as they will be;
 /// out of it, only one Slack took. With no sign-in of Slack's own, as a
 /// reader over a gateway has, none is said, since the gateway sends to
-/// Joel alone.
-fn answer(
-    reader: &Reader,
-    account: Option<&Account>,
-    message: &Message,
-    post: Option<&Post>,
-) -> bool {
+/// Joel alone. `at` is what the journal names the message by.
+fn answer(reader: &Reader, account: Option<&Account>, at: &str, post: Option<&Post>) -> bool {
     if reader.shadow {
-        eprintln!("<5>a reply, in shadow: {}", message.link);
+        eprintln!("<5>a reply, in shadow: {at}");
         return true;
     }
     let Some(account) = account else {
-        eprintln!(
-            "<5>a reply isn't said, as the gateway sends to Joel alone: {}",
-            message.link
-        );
+        eprintln!("<5>a reply isn't said, as the gateway sends to Joel alone: {at}");
         return false;
     };
     let Some(post) = post else {
-        eprintln!(
-            "<4>a reply has no words Joel said yes to, so none was said: {}",
-            message.link
-        );
+        eprintln!("<4>a reply has no words Joel said yes to, so none was said: {at}");
         return false;
     };
     match reply::send(&reader.origin, account, post) {
         Ok(()) => {
-            eprintln!("<5>a reply, said: {}", message.link);
+            eprintln!("<5>a reply, said: {at}");
             true
         }
         Err(why) => {
