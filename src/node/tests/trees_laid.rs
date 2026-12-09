@@ -642,3 +642,115 @@ async fn the_trees_of_a_carry_kept_here_wait_for_a_dropped_link_to_a_machine_hol
         crate::lines::said()
     );
 }
+
+/// Has the room `link` is declare that it holds `most` sessions at
+/// most.
+fn holds_at_most(link: &Shared<Memory>, most: u32) {
+    let said = fs::read(&link.declared).expect("it declares");
+    let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
+    said["sessions_at_most"] = json!(most);
+    let said = serde_json::to_vec(&said).expect("it is JSON");
+    fs::write(&link.declared, said).expect("this machine's declaration is written");
+}
+
+/// Has the room `link` is keep a hold `held` of `command`, whose
+/// holder is the process `holder`, with its socket where `socket`
+/// says so.
+fn holds_what(link: &Shared<Memory>, held: &str, command: &[String], holder: u32, socket: bool) {
+    fs::create_dir_all(&link.held).expect("the holders' folder is made");
+    let record = json!({"id": held, "command": command, "folder": "/",
+                        "holder": holder, "pid": 0, "parked": false,
+                        "since": "2026-12-09T06:00:00Z", "windows": []});
+    fs::write(link.held.join(format!("{held}.json")), record.to_string()).expect("its record");
+    if socket {
+        fs::write(hold::socket(&link.held, held), b"").expect("its socket stands");
+    }
+}
+
+// What our council (000224) found no test held: past the bound an
+// arrival is weighed as any start, never refused for the bound
+// alone. With the quest's trees' arrival running in a room that has
+// a place, a second is placed there and counted, as any start is.
+#[tokio::test]
+async fn a_room_with_a_place_starts_a_quests_second_trees_arrival_and_counts_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced, placed) = a_room_filled(dir.path());
+    ends_link_with(&mut link, dir.path(), MAKER);
+    link.held = dir.path().join("held");
+    holds_at_most(&link, 2);
+    runs_the_trees_of(&link, "hharbor", QUEST);
+    let refused = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|said| said.contains("holds the 2 sessions")),
+        "the hold and the start placed fill the room, so it is full: {refused:?}"
+    );
+    link.lock().starts.unplaced("skiff", placed);
+    let began = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
+    assert!(
+        began.is_ok() && placed_on(&link, "skiff") == 1,
+        "the second begins and takes the place, as any start: {began:?}"
+    );
+}
+
+// The same finding: what counts as running was pinned from one side
+// alone. A hold whose holder runs no more, one whose socket doesn't
+// stand, and one that holds a session's arrival are no trees'
+// arrival running: with three running beside them, a fourth quest's
+// trees still begin in a room holding all it may.
+#[tokio::test]
+async fn a_room_counts_among_the_four_no_hold_that_runs_no_trees_arrival() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    for (at, quest) in OTHERS[..3].iter().enumerate() {
+        runs_the_trees_of(&link, &format!("hwharf{at}"), quest);
+    }
+    let own = std::process::id();
+    let trees = trees_of(&fenced, OTHERS[3]).command;
+    holds_what(&link, "hended", &trees, u32::MAX, true);
+    holds_what(&link, "hunmade", &trees, own, false);
+    let heron = arriving(&fenced, "s-heron", MAKER, Some("WCJQSG")).command;
+    holds_what(&link, "hheron", &heron, own, true);
+    let began = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
+    assert!(
+        began.is_ok(),
+        "none of the three counts, so a fourth quest's trees begin: {began:?}"
+    );
+}
+
+// The same finding: a carry names its trees' start, and a second
+// ask under that name never reaches the count either: it is joined
+// to the first, and answered as it was, though by then that
+// arrival runs and a second weighed here would be refused a room
+// holding all it may.
+#[tokio::test]
+async fn a_carrys_second_ask_of_its_trees_is_answered_as_its_first_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    let one = crate::carry::Done {
+        session: QUEST.to_owned(),
+        started_before: None,
+    };
+    let asked = crate::carry::arriving(QUEST, MAKER, "skiff", &one, None);
+    assert!(asked.once.is_some(), "a carry names its trees' start");
+    let named = Start {
+        command: asked.command,
+        once: asked.once,
+        ..fenced.clone()
+    };
+    let relayed = |start: Start| Request::Relayed {
+        from: MAKER.to_owned(),
+        start,
+        proven: true,
+        made: true,
+    };
+    let first = answered(&link, Ok(relayed(named.clone()))).await;
+    assert!(matches!(first, Answer::Ok(_)), "the first begins");
+    runs_the_trees_of(&link, "hharbor", QUEST);
+    let second = answered(&link, Ok(relayed(named))).await;
+    assert!(
+        matches!(second, Answer::Ok(_)),
+        "the second is answered as the first was"
+    );
+}

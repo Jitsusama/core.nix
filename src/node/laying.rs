@@ -66,3 +66,57 @@ impl Drop for Begins {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quests(named: &[&str]) -> Vec<String> {
+        named.iter().map(|one| (*one).to_owned()).collect()
+    }
+
+    /// Whether `begun` holds a count taken, however it says one was
+    /// not.
+    fn taken<Count>(begun: impl IntoIterator<Item = Count>) -> bool {
+        begun.into_iter().next().is_some()
+    }
+
+    // Four running or beginning are the most: a fifth is counted
+    // only once one of them is given back.
+    #[test]
+    fn four_running_or_beginning_are_the_most_begun_outside_the_count() {
+        let laying = Arc::new(Laying::default());
+        let running = quests(&["a", "b"]);
+        let third = laying.begins("c", &running).expect("a third");
+        let _fourth = laying.begins("d", &running).expect("a fourth");
+        assert!(!taken(laying.begins("e", &running)), "a fifth is not");
+        drop(third);
+        assert!(
+            taken(laying.begins("e", &running)),
+            "with the third's count given back, it is"
+        );
+    }
+
+    // A hold's record may stand before its start answered: such a
+    // one is among those running and those beginning, and counts
+    // once.
+    #[test]
+    fn one_recorded_as_it_begins_is_counted_once() {
+        let laying = Arc::new(Laying::default());
+        let _first = laying.begins("a", &[]).expect("the first");
+        let running = quests(&["a", "b", "c"]);
+        assert!(
+            taken(laying.begins("d", &running)),
+            "three run, one of them beginning still, so a fourth begins"
+        );
+    }
+
+    // A quest whose trees' arrival runs is begun no second time,
+    // whatever else runs.
+    #[test]
+    fn a_quest_whose_trees_arrival_runs_is_begun_no_second_time() {
+        let laying = Arc::new(Laying::default());
+        assert!(!taken(laying.begins("a", &quests(&["a"]))));
+        assert!(taken(laying.begins("b", &quests(&["a"]))));
+    }
+}
