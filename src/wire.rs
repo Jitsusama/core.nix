@@ -117,6 +117,11 @@ pub enum Request {
     /// before any link is ended for having nothing on it. It ends,
     /// rests and dials nothing.
     Business,
+    /// Which of the machines the node links itself it would let its
+    /// link with rest, and what keeps each other linked ([`Rests`]):
+    /// the judgement, read before any link rests by it. It ends,
+    /// rests and dials nothing.
+    Rests,
     /// What this machine is, as its node measures it now.
     Machine,
     /// What every machine of the realm is: this one measured now, then
@@ -1850,6 +1855,8 @@ pub enum Response {
     /// What the node has on each machine it links itself
     /// ([`Request::Business`]).
     Business(Business),
+    /// Which links the node would let rest ([`Request::Rests`]).
+    Rests(Rests),
     /// This machine, boxed since it is far larger than any other answer.
     Machine(Box<Machine>),
     /// Every machine, this one first.
@@ -2083,6 +2090,60 @@ impl Linked {
     /// other name, so one that prints it again checks the node
     /// weighed none but these first.
     pub const WEIGHS: [&'static str; 3] = ["sessions", "parked", "lasting"];
+}
+
+/// Which of the machines a node links itself it would let its link
+/// with rest, as it judges now ([`Request::Rests`]). Nothing rests by
+/// it: it is the judgement, said so it is read before anything acts
+/// on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rests {
+    /// The whole in a line a person reads.
+    pub says: String,
+    /// What the node weighed of each machine, by the names
+    /// [`Rest::keeps`] says them under. What a node doesn't name here
+    /// it never asked of any machine, so a machine nothing keeps is
+    /// one none of these keeps, and unknown in all else.
+    #[serde(default)]
+    pub weighs: Vec<String>,
+    /// Each machine whose claim the node's own process holds now, in
+    /// the order of their names, as [`Business::linked`] names them.
+    pub machines: Vec<Rest>,
+}
+
+/// A machine a node links itself, and what keeps the node's link
+/// with it from resting.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rest {
+    /// Its name.
+    pub machine: String,
+    /// What keeps its link, each by a name of [`Rest::WEIGHS`], in
+    /// that order; left out where nothing weighed does, which is the
+    /// machine whose link would rest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keeps: Vec<String>,
+    /// How many rooms beside it name it as one their own link stands
+    /// with ([`crate::facts::Machine::stands`]), counting only a
+    /// worker of the node's that the node links itself and whose word
+    /// of itself is fresh; left out where none does, and of a machine
+    /// that is no worker of the node's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub named_by: Option<usize>,
+}
+
+impl Rest {
+    /// What this build weighs of a machine before its link would
+    /// rest, by the names [`Rest::keeps`] says them under, in the
+    /// order they are said: `lasting`, it is no worker of the node's;
+    /// `sessions`, the node holds a session there that hasn't ended;
+    /// `parked`, it holds one that ended and stands still; `unheard`,
+    /// the machine's own word of itself isn't fresh; `holds`, its
+    /// node holds a program running or hasn't said; `unnamed`, no
+    /// room beside it names it; `ground`, it is one of the few rooms
+    /// kept linked so that work has somewhere to land.
+    pub const WEIGHS: [&'static str; 7] = [
+        "lasting", "sessions", "parked", "unheard", "holds", "unnamed", "ground",
+    ];
 }
 
 /// What a node's providers' programs offer, and why any couldn't say.

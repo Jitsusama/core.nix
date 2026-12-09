@@ -9240,6 +9240,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Sessions"` | `{"Sessions": [session]}`, this machine's and others' |
 | `"Shown"` | `{"Shown": [session]}`, those workers tell of rooms they link |
 | `"Business"` | `{"Business": business}`, what it has on machines it links |
+| `"Rests"` | `{"Rests": rests}`, which of those links it would let rest |
 | `"Machine"` | `{"Machine": machine}`, this machine as measured now |
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
@@ -9341,6 +9342,39 @@ where the node refuses the word, saying to restart a node started
 before it; where the answer names nothing in `weighs`, since no row
 of it can then be told whole; and where the node's `weighs` names
 what its own build reads none of, saying which words those are.
+
+`Rests` answers which of those machines the node would let its link
+with rest, as `{"says", "weighs", "machines"}`: the judgement alone,
+said so it is read before any link rests by it. `machines` names each
+by `machine`, in the order of their names, with `keeps`, what keeps
+its link, by these names in this order: `lasting`, it is no worker of
+the node's, and nothing else is weighed of it; `sessions`, the node
+holds a session there that hasn't ended; `parked`, it holds one that
+ended and stands still; `unheard`, the machine's own `Machine` wasn't
+measured within the three minutes before, or it is out of reach;
+`holds`, that `Machine` says its node holds a program running, or
+doesn't say; `unnamed`, no room beside it names it in `stands`; and
+`ground`, it is one of the three rooms nothing else keeps that are
+kept linked so work placed from the node has a room whose word is
+fresh, those that say they have room, under their limits and not
+saturated, first, then those with the most memory free, then by name.
+`keeps` is left out of a machine nothing weighed keeps: the one whose
+link would rest. `named_by` counts the rooms that name the machine in
+`stands`, left out where none does: only a worker of the node's that
+the node links itself counts, by a `Machine` of its own measured
+within the six minutes before, since a room's names are its reading of
+its own marks and only such a room's way in is the node's own. What a
+room names decides nothing but this: no session, readiness or fact of
+the room named is read from the room that names it. `weighs` names
+what the node weighed, by the names of `keeps`: a start or a run on
+its way to the machine, a quest shared with it, the sessions it tells
+of rooms beside it and a leaving it declares are not weighed yet, and
+no link rests until they are. `says` is the whole in one line. The
+reply is made apart from the node's one thread. `mycelium rests`
+prints it, and fails, printing no machine, as `mycelium business`
+does: where the node refuses the word, where the answer names nothing
+in `weighs`, and where `weighs` names what its own build reads none
+of.
 
 A `Present` connection counts the process at its other end, as the
 kernel names it, present until the connection closes; then every session

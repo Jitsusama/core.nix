@@ -34,9 +34,9 @@ use crate::wire::{Business, Linked};
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Held {
     /// Those that haven't ended, one out of reach among them.
-    living: usize,
+    pub(super) living: usize,
     /// Those that read as ended and are held still, as one parked.
-    parked: usize,
+    pub(super) parked: usize,
 }
 
 /// `sessions` counted by the machine each is held under, in one pass

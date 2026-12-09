@@ -261,6 +261,13 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `rests.rs`: which of the machines a node links itself it says it
+  would let its link with rest. One with nothing on it that a room
+  beside it names, but the three kept as ground; none no room beside
+  it names; none with a session, or a program its node holds or
+  hasn't said it holds; never one that is no worker of the node's,
+  whose word names no room either; and none whose own word is old,
+  which names no room.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an

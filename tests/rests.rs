@@ -1,0 +1,130 @@
+//! `mycelium rests`: which of the machines this machine's node links
+//! itself it would let its link with rest, asked of the node by a word
+//! of its own and printed as the node answers, or failed where the
+//! node refuses the word or weighs what this build can't read.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::path::Path;
+use std::process::{Command, Output};
+
+/// Runs `mycelium rests` against a node the test plays at a socket
+/// under `home`, which answers its one ask with `answer`; with what
+/// the command printed and said, and reads what the node was asked.
+fn asked_of_a_node_answering(
+    home: &Path,
+    answer: &'static str,
+) -> (Output, impl FnOnce() -> String) {
+    let socket = home.join("node.sock");
+    let listener = UnixListener::bind(&socket).expect("a node's socket");
+    let node = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("mycelium connects");
+        let mut asked = String::new();
+        BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("its ask is read");
+        (&stream)
+            .write_all(format!("{answer}\n").as_bytes())
+            .expect("the answer is written");
+        asked
+    });
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "--socket"])
+        .arg(&socket)
+        .arg("rests")
+        .env("HOME", home)
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .output()
+        .expect("mycelium runs");
+    // Joined only where asked: a word mycelium refuses asks nothing,
+    // and its node would wait for an ask that never comes.
+    (ran, move || node.join().expect("the node answered"))
+}
+
+// The answer is read back as the node's words are, and printed whole:
+// a machine something keeps, and one whose link would rest.
+#[test]
+fn rests_asks_the_node_by_a_word_of_its_own_and_prints_what_it_answers() {
+    let home = tempfile::tempdir().expect("a home");
+    let answer = "{\"Ok\":{\"Rests\":{\"says\":\"two\",\"weighs\":[\"sessions\",\"ground\"],\
+                  \"machines\":[{\"machine\":\"tern\",\"keeps\":[\"sessions\"]},\
+                  {\"machine\":\"wren\",\"named_by\":2}]}}}";
+
+    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
+
+    let (printed, said) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!(ran.status.code(), Some(0), "it ends well: {said}");
+    assert_eq!(
+        asked().trim_end(),
+        "\"Rests\"",
+        "it asks for this alone, by its own word"
+    );
+    assert_eq!(
+        printed.trim_end(),
+        answer,
+        "and prints the node's answer as one line"
+    );
+}
+
+// A later node may weigh what this build reads none of. Printed
+// through this build's words, a machine kept by that alone would read
+// as one whose link would rest, the one thing this answer is read
+// for. So too an answer that names nothing it weighed.
+#[test]
+fn rests_at_a_node_that_weighs_what_it_cant_read_prints_no_machine() {
+    let home = tempfile::tempdir().expect("a home");
+    for (place, weighs, why) in [
+        (
+            "more",
+            "\"weighs\":[\"sessions\",\"quests\"],",
+            "it reads none of quests",
+        ),
+        ("none", "", "names nothing it weighed"),
+        ("empty", "\"weighs\":[],", "names nothing it weighed"),
+    ] {
+        let answer: &'static str = format!(
+            "{{\"Ok\":{{\"Rests\":{{\"says\":\"one\",{weighs}\
+             \"machines\":[{{\"machine\":\"tern\"}}]}}}}}}"
+        )
+        .leak();
+        let home = home.path().join(place);
+        std::fs::create_dir(&home).expect("a home of its own");
+
+        let (ran, asked) = asked_of_a_node_answering(&home, answer);
+
+        let (printed, said) = (
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr),
+        );
+        assert_ne!(ran.status.code(), Some(0), "it fails ({place}): {said}");
+        assert_eq!(printed, "", "printing no machine ({place})");
+        assert!(said.contains(why), "and saying why ({place}): {said}");
+        assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
+    }
+}
+
+// The command is run first right after a build is taken, at a node
+// started before it took the word, which refuses it as no request.
+// Printed as an answer and ended well, a pipe would read it as one.
+#[test]
+fn rests_at_a_node_from_before_the_word_fails_saying_to_restart_it() {
+    let home = tempfile::tempdir().expect("a home");
+    let answer = "{\"Err\":\"not a request: unknown variant `Rests`, expected `Machines`\"}";
+
+    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
+
+    let (printed, said) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_ne!(ran.status.code(), Some(0), "it fails: {said}");
+    assert!(
+        said.contains("restart it on this build"),
+        "it says what to do: {said}"
+    );
+    assert_eq!(printed, "", "and prints no line a pipe reads as an answer");
+    assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
+}
