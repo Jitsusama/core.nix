@@ -221,3 +221,68 @@ impl Seat<'_> {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a notice of a seat held as `held` on skiff says of the
+    /// starter its connection answered to.
+    fn of_itself(held: &str) -> String {
+        let seat = Seat {
+            session: "05f6",
+            machine: "skiff",
+            held,
+            last: None,
+            by: &By::Book { unanswered: false },
+            closed: Closed::now(),
+        };
+        let answered = Holding {
+            session: "05f6".to_owned(),
+            names: vec!["05f6".to_owned(), "OAR001".to_owned()],
+            first: None,
+            quest: None,
+            groups: Vec::new(),
+        };
+        let cells = BTreeSet::from(["OAR001".to_owned()]);
+        seat.itself(&answered, &cells, "a seat was not said again")
+    }
+
+    // Council 000070 (F3, F15, F18 and F19): the notice told a
+    // reader whose own hold is the seat's that it reads of its own
+    // earlier connection. A hold is shared by each session its
+    // program makes, so it may read of another's there; nothing
+    // said how a reader learns its hold; and one that could not
+    // was left to the doc's rule, which the notice never said (F2,
+    // F14). It says each.
+    #[test]
+    fn a_reader_is_told_what_its_hold_shows_and_what_it_reads_without_one() {
+        let said = of_itself("5e551011");
+
+        for part in [
+            "whose own hold is 5e551011 on skiff, as `MYCELIUM_HELD` says in its environment,",
+            "its own earlier one or that of another session its hold ran",
+            "one that can't tell its own hold reads only that a session, which may be its own \
+             earlier one, answered to its address.",
+        ] {
+            assert!(said.contains(part), "it says {part:?}: {said}");
+        }
+    }
+
+    // Council 000070 (F1, F6, F16 and F21): of a hold that is no id
+    // the notice offered the reading by "that hold", which it never
+    // named, and no test reached those words. No reader can tell by
+    // a hold nothing names, so each reads as one that can't.
+    #[test]
+    fn a_hold_that_is_no_id_leaves_no_reader_to_tell_by_it() {
+        let said = of_itself("no id/");
+
+        assert_eq!(
+            said,
+            " By the session's own word its connection answered to OAR001. This node repeats \
+             no id of its hold, so no reader can tell by its own hold whether the connection \
+             was made from it: a reader at such an address reads only that a session, which \
+             may be its own earlier one, answered to its address."
+        );
+    }
+}

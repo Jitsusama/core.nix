@@ -651,3 +651,65 @@ async fn a_finding_held_back_still_says_what_its_seats_connection_answered_to() 
         assert!(held.contains(part), "it says {part:?}: {held}");
     }
 }
+
+// Council 000070 (F4, F7, F9 and F20): on a short reading where the
+// orchestrator a seat named is the only cell the book names for its
+// hold, one cell is told, and the log and the notice said two
+// were, the orchestrator and the book's. The book names no other
+// cell to tell, which both now say.
+#[tokio::test(start_paused = true)]
+async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "LEAD01");
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "the one cell, once");
+    assert!(
+        said[0].1.contains(
+            "whom alone this is told: the book of starts names no other cell to tell for \
+             its hold."
+        ),
+        "the notice says it is told alone: {}",
+        said[0].1
+    );
+    assert_eq!(
+        (
+            says("the book naming no other cell to tell, is alone to be told"),
+            says("beside the book's cells")
+        ),
+        (1, 0),
+        "and so does the log"
+    );
+}
+
+// Council 000070 (F22): one presence that stays unread keeps every
+// reading short, and each notice and log line then said the
+// orchestrator named went unchecked, though a session the node did
+// read answers to it. Such an orchestrator is answered, whatever
+// else went unread.
+#[tokio::test(start_paused = true)]
+async fn a_lead_a_session_read_answers_to_is_checked_though_the_reading_is_short() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    shared.store.refuse_presences(&["01b2"]);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 3, "the lead and the book's two: {said:?}");
+    for (to, text) in &said {
+        assert!(
+            text.contains("orchestrator it named, LEAD01. This is told to that orchestrator and,")
+                && !text.contains("could not read every presence"),
+            "{to} reads of no check left undone: {text}"
+        );
+    }
+    assert_eq!(says("unchecked"), 0, "and the log says none was");
+}
