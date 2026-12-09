@@ -18266,7 +18266,10 @@ account's to write, so a socket only told could say every session ended.
 The socket named is its caller's word all the same, as a claim's `path`
 is its writer's: what removes a tree names the node's own socket itself,
 holds the tree's path from the harness that cut it, follows that path's
-links before it compares it, and reads its claim again as it does. A
+links before it compares it, and reads its claim again as it does. It
+holds each session's `by` in this answer to exactly those two itself
+and never rests on `is` alone, since a `mycelium` older than this rule
+takes `own` alone and says `free` of it. A
 folder it can't list and one holding more than 65,536 claims fail and
 print nothing, and so, where any claim that reads whole names a session,
 do a node that isn't there, one that refuses and one that takes any ask
@@ -18281,8 +18284,10 @@ after its carry was ordered, once no other machine said anything of it,
 was noted ended by `own`, and is told as it was noted for as long as it
 is kept. So such an end frees no tree here, whichever session it is of,
 as the command's help says. Every end a node noted before it said `seen`
-reads so for good, those that flaw never touched among them, so their
-trees are kept here and are freed by hand.
+reads so for as long as the node keeps it, and as no end taken once it
+doesn't, those that flaw never touched among them, so their trees are
+never said free here and are freed by hand, once no other machine says
+the session stands there.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

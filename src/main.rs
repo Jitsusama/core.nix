@@ -634,8 +634,10 @@ enum Action {
     /// last saw the session running there; an end by `own` alone
     /// keeps its tree, since a node older than `seen` could note
     /// a session carried away as ended here; every end such a
-    /// node noted reads so for good, and its tree is freed by
-    /// hand.
+    /// node noted reads so while the node keeps it and as no
+    /// end taken after, and its tree is freed by hand, once no other
+    /// machine says the session stands there. What removes a
+    /// tree holds each session's `by` to those two itself.
     /// `--socket` is always named: the node's own, or on a room
     /// its worker socket, never one this process is only told
     /// of. `-o json` prints each as a JSON line, the sessions as

@@ -49,9 +49,11 @@ pub enum Stands {
         /// The rules the node that noted that end judged it by,
         /// each by its word, as its record keeps them: `seat` and
         /// `spoke` where sessions run as another account than the
-        /// node, `own` where they run as its own. None of an end a
-        /// node older than they are noted. Whoever purges on an end
-        /// takes one that lacks a word it needs as no end.
+        /// node, `own` and `seen` where they run as its own, and
+        /// `own` alone as a node older than `seen` noted it. None
+        /// of an end a node older than they are noted. Whoever
+        /// purges on an end takes one that lacks a word it needs
+        /// as no end.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         by: Vec<String>,
     },
