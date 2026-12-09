@@ -206,6 +206,31 @@ fn args(args: &[String]) -> Result<Args, Failure> {
     })
 }
 
+/// What the shell says of one session, by its address alone, handed `told`
+/// to the daemon's loop. Joel opened its drawer at `now`, so he's read
+/// what it answered him, if anything (`heard`). Or of the windows here on
+/// one another machine runs: its join ended by no act of Joel's, its
+/// window shutting under it at `now`, which is then offered to reopen
+/// (`join-shut`), or one joined it, which is offered no more (`joined`);
+/// what's offered is read from the node's own record of it, so no ask
+/// says the words Reopen runs. None for any other ask.
+fn by_address(said: &Value, now: i64, told: &mpsc::Sender<Heard>) -> Option<Value> {
+    let ask = ["heard", "join-shut", "joined"]
+        .into_iter()
+        .find(|ask| said["ask"] == *ask)?;
+    let Some(address) = said["address"].as_str().filter(|one| !one.is_empty()) else {
+        return Some(json!({"error": {"code": "not-an-ask",
+            "message": format!("a {ask} names no `address`")}}));
+    };
+    let heard = match ask {
+        "heard" => Heard::Opened(address.to_owned(), now),
+        "joined" => Heard::Joined(address.to_owned()),
+        _ => Heard::JoinShut(address.to_owned(), now),
+    };
+    let _ = told.send(heard);
+    Some(json!({ask: address}))
+}
+
 /// What the daemon answers of its own, beside its records: what the shell
 /// says, handed `told` to the daemon's loop, and a row's act, done by
 /// asking the node at `node`, refused where there's none, and a line Joel
@@ -272,16 +297,8 @@ fn own(
             let _ = told.send(Heard::Read(keys, i64::try_from(now).unwrap_or(0)));
             return Some(json!({"read": count}));
         }
-        // Joel opens a session's drawer, by its address, so he's read what
-        // it answered him, if anything.
-        if said["ask"] == "heard" {
-            let Some(address) = said["address"].as_str().filter(|one| !one.is_empty()) else {
-                return Some(json!({"error": {"code": "not-an-ask",
-                    "message": "a heard names no `address`"}}));
-            };
-            let now = i64::try_from(now).unwrap_or(0);
-            let _ = told.send(Heard::Opened(address.to_owned(), now));
-            return Some(json!({"heard": address}));
+        if let Some(answer) = by_address(said, i64::try_from(now).unwrap_or(0), &told) {
+            return Some(answer);
         }
         // What a line told, a want answered or a row's act changes comes
         // back through the node's watches, so the loop is told he asked,

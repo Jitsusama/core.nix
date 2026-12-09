@@ -280,6 +280,10 @@ Singleton {
     // run by a case of its own (the-sessions-kitty-is-asked-only-its-own-way).
     readonly property string opening: String(Qt.resolvedUrl("opens-in-sessions.sh"))
         .replace(/^file:\/\//, "")
+    // What a join's words are run under, so the shell hears how they ended
+    // (joinEnded), as the script beside this file says.
+    readonly property string joinEnds: String(Qt.resolvedUrl("join-ends.sh"))
+        .replace(/^file:\/\//, "")
     // The window the last Go To opened focused, until niri lists it: its
     // app id, when it was asked, and the window that had the focus then.
     // Only the last, so a later Go To takes the place of an earlier one
@@ -891,7 +895,9 @@ Singleton {
         const joined = running.find(one => !one.here && one.address === lost.address
             && (one.window || one.kitty));
         if (joined) {
+            // A window is on it already, so it's offered no longer.
             goTo(joined);
+            reopenKind.ask({ ask: "joined", address: String(lost.address) });
             return;
         }
         const joining = `${lost.machine}:${lost.address}`;
@@ -899,9 +905,10 @@ Singleton {
             return;
         attaching = Object.assign({}, attaching, { [joining]: Date.now() });
         const open = there => {
-            root.inSessions("pi-session",
-                (there ? ["--directory", lost.cwd] : []).concat(lost.attach),
+            root.inSessions("pi-session", (there ? ["--directory", lost.cwd] : [])
+                .concat(root.saysItsEnd(lost.address, lost.attach)),
                 quiet === true ? root.opensOn(lost, null, null) : null);
+            root.joined(lost);
             Report.say(`joined session ${lost.address} on ${lost.machine} again`);
         };
         if (lost.cwd === "")
@@ -3829,9 +3836,58 @@ Singleton {
             return true;
         attaching = Object.assign({}, attaching, { [joining]: Date.now() });
         const command = Array.isArray(words) ? words.map(String) : ["zsh", "-lic", String(words)];
-        root.inSessions("pi-session", command, root.goesTo(session));
+        root.inSessions("pi-session", root.saysItsEnd(session.address, command),
+            root.goesTo(session));
+        root.joined(session);
         Report.say(`joined session ${session.address} on ${session.machine}`);
         return true;
+    }
+
+    // A join's words as its window runs them: under join-ends.sh, which
+    // tells the shell when they end by themselves and badly (joinEnded).
+    function saysItsEnd(address, command) {
+        return ["sh", joinEnds, String(address)].concat(command);
+    }
+    // A window here joins `session`, held on another machine: said to the
+    // journal, which named no join before, so which windows he had on
+    // other machines' sessions couldn't be read back (2026-12-09), and to
+    // the agents daemon, which offers it to reopen no longer.
+    function joined(session) {
+        console.info(`sessions: joined ${Viewers.idSaid(String(session.address), wordsShown)} `
+            + `on ${Viewers.idSaid(String(session.machine), wordsShown)}`);
+        reopenKind.ask({ ask: "joined", address: String(session.address) });
+    }
+    // A join's words ended by themselves, as join-ends.sh says: `code` how,
+    // and `named` its window's app id. Where they ended badly under a
+    // session another machine still runs, with no other window here on
+    // it, its window shut under it by no key of Joel's, as when the way
+    // to its machine dropped: the agents daemon is told, which offers it
+    // in Sessions to Reopen for as long as it runs there (its shut.rs),
+    // by the node's own record of it, so this names the address alone.
+    // Any program may ask this handler, so each word is held to its shape
+    // and the session to one the node says runs elsewhere; what it can add
+    // is a row offering a join Go To already makes, which Forget It takes
+    // away. Each is said to the journal, offered or not and why.
+    function joinEnded(address, code, named) {
+        const how = /^[1-9]\d{0,2}$/.test(String(code)) ? Number(code) : 0;
+        const said = Viewers.wordsSaid(String(address), wordsShown);
+        const at = /^[A-Za-z0-9]{1,32}$/.test(String(address)) ? String(address) : "";
+        const session = running.find(one => one.here === false && one.address === at);
+        if (how === 0 || session === undefined) {
+            console.info(`sessions: a join of ${said} ended, offered to reopen no more than `
+                + `before: ${how === 0 ? "it didn't end badly" : "no machine else runs it"}`);
+            return;
+        }
+        const other = session.window ?? null;
+        if (other !== null && listedNow(other) && String(other.opened ?? "") !== String(named)) {
+            console.info(`sessions: a join of ${said} ended ${how}, and window ${other.id} `
+                + "is still on it, so it's offered to reopen no more than before");
+            return;
+        }
+        console.info(`sessions: the window on ${said} shut under it, its join ending ${how}, `
+            + `while ${Viewers.idSaid(String(session.machine), wordsShown)} runs it on: `
+            + "offered to reopen");
+        reopenKind.ask({ ask: "join-shut", address: String(address) });
     }
 
     // The words the Portal's entry runs (modules/portal: `portal --hold`), or
@@ -5187,6 +5243,13 @@ Singleton {
         }
         function untaken(named: string, asked: string): void {
             root.untaken(named, asked);
+        }
+
+        // joinEnded, as join-ends.sh says the words that joined a session
+        // another machine holds ended by themselves and badly: its
+        // address, how they ended and its window's app id.
+        function joinEnded(address: string, code: string, named: string): void {
+            root.joinEnded(address, code, named);
         }
 
         // kittyStarted, as the sessions kitty's unit says it started.

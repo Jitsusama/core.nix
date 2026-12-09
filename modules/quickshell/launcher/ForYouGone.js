@@ -174,11 +174,12 @@ function reopenItem() {
 
 // The name one of its sessions is kept by: its id with the offer it came
 // in, since pi's id for a session stays its own. One of the last boot's
-// is offered by that `boot`, and one carried here or given back by when
-// it was, so the same session left by a later boot, or carried here
-// again, is one that wasn't there.
+// is offered by that `boot`, and one carried here, given back, or whose
+// window here shut under it, by when it was, so the same session left by
+// a later boot, carried here again, or cut from its window again, is one
+// that wasn't there.
 function reopenNamed(session, boot) {
-    const apart = session?.carried?.at ?? session?.released?.at;
+    const apart = session?.carried?.at ?? session?.released?.at ?? session?.shut?.at;
     return `${session?.id} ${apart === undefined ? `boot ${boot}` : `apart ${apart}`}`;
 }
 

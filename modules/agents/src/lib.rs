@@ -28,6 +28,8 @@
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
+//! - `shut`: the sessions elsewhere whose window here shut under them,
+//!   kept to be offered again.
 //! - `recent`: the sessions closed this boot that Recent lists.
 //! - `landed`: what the sessions landed, and what of it Joel has read.
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
@@ -83,6 +85,7 @@ pub mod seen;
 pub mod served;
 pub mod session;
 pub mod shape;
+pub mod shut;
 pub mod sources;
 pub mod spacing;
 pub mod sprout;

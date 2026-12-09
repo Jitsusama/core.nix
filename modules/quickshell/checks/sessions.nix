@@ -189,6 +189,26 @@ in
       touch $out
     '';
 
+  # The words that join a session another machine holds run under the
+  # script the shell links, which tells the shell how they ended only
+  # where they ended badly by themselves, as ssh's do when its connection
+  # drops, never where they ended well or the window was hung up under
+  # them, as Joel closing it does, through each of those
+  # (modules/quickshell/tests/join-ends-doors.sh), in the words the
+  # shell's handler takes. The whole is cut at a minute, so a join that
+  # never hangs up fails by name.
+  a-join-cut-tells-the-shell =
+    let
+      linked = (account graphical).xdg.configFile."quickshell/join-ends.sh".source;
+    in
+    pkgs.runCommandLocal "a-join-cut-tells-the-shell" { } ''
+      ${lib.getExe' pkgs.coreutils "timeout"} 60 ${lib.getExe pkgs.bash} \
+        ${../tests/join-ends-doors.sh} ${pkgs.bash}/bin/sh ${linked} \
+        ${../tests/stand-ins/shell-hears.sh} ${../tests/stand-ins/join-words.sh} \
+        ${../Sessions.qml}
+      touch $out
+    '';
+
   # The sessions' kitty keeps what it swaps out compressed in memory, so a
   # session's window Joel comes back to never draws from disk.
   the-sessions-kitty-stays-off-the-disk =
