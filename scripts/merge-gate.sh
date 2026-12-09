@@ -712,7 +712,14 @@ line_unread() {
 # of tests/paced.rs at main, each waiting on marks a second process
 # never read, and five mains stood red before its mend was green. A
 # folder is named here once a red at main is traced to it, and none
-# by guess.
+# by guess. A file is named as a folder is: on 9 December 2026 a
+# change to src/node/hub.rs passed the checks every merge waits for,
+# landed, and held the hub records of ten thousand cells 23,935,176
+# bytes where tests/hubs.rs holds them to 20,020,000, failing three
+# checks left for main at every main after it; no check a merge waits
+# for runs that test. So that file is named, and the test's own with
+# it, since a bar moved to pass is the same red unseen. Why a change
+# to each waits is said beside it, in `suites_why`, one for one.
 #
 # They must be kept as passed at the head that brings the change, the
 # second parent of its merge on the tip's line, or at the tip itself,
@@ -730,14 +737,24 @@ line_unread() {
 # head could bring. Whether the second commit named changes such a
 # folder against the first is left in `changed`, and a git that can't
 # say has said neither, so the gate judges nothing.
-suites_for=(src/share)
+#
+# Asked of paths named after the two commits, only those are read:
+# the refusal says which of the named ones a tip changes.
+suites_for=(src/share src/node/hub.rs tests/hubs.rs)
+suites_why=(
+  "ask a second process what the library's own tests don't"
+  "hold the hub records to their bar, which no check a merge waits for does"
+  "hold the hub records to their bar, which no check a merge waits for does"
+)
 suite=mycelium-tests-pass-in-dev
 changed=0
 changes_suites() {
-  local differs=0
-  git diff-tree --quiet -r "$1" "$2" -- "${suites_for[@]}" || differs=$?
+  local differs=0 from=$1 to=$2
+  shift 2
+  (($# > 0)) || set -- "${suites_for[@]}"
+  git diff-tree --quiet -r "${from}" "${to}" -- "$@" || differs=$?
   if ((differs > 1)); then
-    echo "merge-gate: git couldn't say whether ${2:0:12} changes ${suites_for[*]}," \
+    echo "merge-gate: git couldn't say whether ${to:0:12} changes $*," \
       "ending ${differs} as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
@@ -1449,8 +1466,21 @@ owes_tests() {
 # head, and isn't the passed tip made again: it is told so, and to
 # make the train again, where it was once told to build the tests at
 # itself, which answer nothing of the tip the train makes next.
+#
+# Which of the paths named it changes is said, and why a change to
+# each of those waits: until 9 December 2026 one folder was named,
+# and the words said of every tip what is true of that folder alone.
+# They are read of the tip against main, where one at least differs
+# or no test would be owed.
 say_untested() {
-  local at each="" builds="" note how
+  local at each="" builds="" note how at_path brought="" why=""
+  for at_path in "${!suites_for[@]}"; do
+    changes_suites "${main}" "${sha}" "${suites_for[at_path]}"
+    ((changed)) || continue
+    brought+="${brought:+ and }${suites_for[at_path]}"
+    [[ ${why} == *"${suites_why[at_path]}"* ]] ||
+      why+="${why:+ and }${suites_why[at_path]}"
+  done
   for at in "${untested[@]}"; do
     each+="${each:+, nor at }${at:0:12}"
     if [[ -r "${passed}/${at}" ]] &&
@@ -1470,10 +1500,10 @@ say_untested() {
     how+=" to build them at: make the train again, whose tip is such a line,"
     how+=" and the gate asked of it names each."
   fi
-  echo "merge-gate: ${sha:0:12} changes ${suites_for[*]}, and nothing kept in ${passed}" \
+  echo "merge-gate: ${sha:0:12} changes ${brought}, and nothing kept in ${passed}" \
     "says checks.${system}.${suite} passed at the head that brings it, ${each}:" \
-    "a change there waits for the tests in a debug build, which ask a second" \
-    "process what the library's own tests don't. ${how}" >&2
+    "a change there waits for the tests in a debug build, which ${why}." \
+    "${how}" >&2
   # Asked only where there is one: a bash older than 4.4, as a Mac's
   # own is, ends on an array that holds nothing where unset names end
   # it, and every refusal here would end 4 there.

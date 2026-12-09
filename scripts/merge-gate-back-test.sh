@@ -16,6 +16,10 @@ gate=$(realpath "${1:?Name the gate: ${usage}}")
 counts=$(realpath "${2:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
+# What the gate holds to the tests, as its words say it: src/share,
+# which these cases change, and since 9 December 2026 two files
+# beside, which they don't.
+named=$(sed -n 's/^suites_for=(\(.*\))$/\1/p' "${gate}")
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
@@ -90,7 +94,7 @@ yes="holds main and every check a merge waits for passed there"
 expect merges "${back_tip}" "${yes}" \
   "a head that only takes back one merge of main's owes no tests"
 words="${back:0:12} only takes back ${broke:0:12}, a merge on main's own line, and"
-words+=" leaves src/share as main held it before that, at ${first:0:12}"
+words+=" leaves ${named} as main held it before that, at ${first:0:12}"
 expect merges "${back_tip}" "${words}" \
   "and the gate says which merge it takes back and what main held before"
 expect merges "${back_tip}" "which is as green holds it, at ${first:0:12}" \
@@ -188,7 +192,7 @@ mixed_tip=$(laid "${since}" "${mixed}")
 pass "${mixed_tip}"
 expect refuses "${mixed_tip}" "${owed}, ${mixed:0:12}" \
   "a taking back cut after a later merge changed src/share owes the tests"
-changed="yet src/share has changed since ${broke:0:12} landed, so taking it back"
+changed="yet ${named} has changed since ${broke:0:12} landed, so taking it back"
 changed+=" doesn't leave what main held before it, at ${first:0:12}"
 expect refuses "${mixed_tip}" "${mixed:0:12} says it takes back ${broke:0:12}, ${changed}" \
   "and is told that src/share has changed since the merge it takes back"
@@ -296,7 +300,7 @@ expect refuses "${forth_tip}" "${owed}, ${forth:0:12}" \
   "a head that takes back a taking back, laying the break again, owes the tests"
 # It is told the tests aren't kept on what it leaves, where they
 # aren't, and where they are that main has gone back from it.
-came_to="yet that leaves src/share as main came to hold it at"
+came_to="yet that leaves ${named} as main came to hold it at"
 unkept="and nothing kept in ${MERGE_GATE_PASSED} says the tests passed on exactly"
 unkept+=" that, at a commit of main's line that holds it so or at a head one of"
 unkept+=" them laid that holds the same, since green, at"
@@ -304,7 +308,7 @@ expect refuses "${forth_tip}" \
   "${forth:0:12} says it takes back ${undo:0:12}, ${came_to} ${broke:0:12}, ${unkept} ${first:0:12}" \
   "and is told the tests aren't kept on what it leaves"
 tests_kept "${share}"
-other="yet that leaves src/share as main held it only where it has gone back from"
+other="yet that leaves ${named} as main held it only where it has gone back from"
 other+=" since, last at"
 expect refuses "${forth_tip}" \
   "${forth:0:12} says it takes back ${undo:0:12}, ${other} ${broke:0:12}" \
@@ -794,7 +798,7 @@ if [[ " \$* " == *" update-index -z --index-info "* ]]; then
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
-passed_over="holds a name under src/share that git keeps in no index, as .git,"
+passed_over="holds a name under ${named} that git keeps in no index, as .git,"
 passed_over+=" passing it over as it says above, so the gate couldn't lay out what"
 the_same="Asking once more ends the same while a commit the head holds bears such a name."
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
@@ -877,7 +881,7 @@ fi
 exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
-  "git couldn't say whether ${plinthed:0:12} holds ${plinthed:0:12}, the main src/share came to stand so at" \
+  "git couldn't say whether ${plinthed:0:12} holds ${plinthed:0:12}, the main ${named} came to stand so at" \
   "nor one that fails saying whether the commit undone was made since main came to the folder"
 # A taking back is spared by what it did to the folder alone, and
 # by a name as short as git cuts one: a head that takes back a
@@ -1542,7 +1546,7 @@ if ! git diff --quiet "${aside}" "${under_tip}" -- src/share; then
   failed=1
 fi
 expect refuses "${under_tip}" \
-  "${under:0:12} says it takes back ${hurt:0:12}, yet that leaves src/share other than main has held it since green, at ${hurt:0:12}" \
+  "${under:0:12} says it takes back ${hurt:0:12}, yet that leaves ${named} other than main has held it since green, at ${hurt:0:12}" \
   "a taking back to a folder main held only under green owes the tests"
 git push -q -f origin "${broke}:main"
 git push -q -f origin "${first}:refs/heads/green"
@@ -1558,7 +1562,7 @@ exec "${real_git}" "\$@"
 EOF_GIT
 git push -q -f origin "${undo}:main"
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${forth_tip}" \
-  "git couldn't read src/share at ${broke:0:12}" \
+  "git couldn't read ${named} at ${broke:0:12}" \
   "a git that fails reading a folder main held is no yes and no refusal"
 git push -q -f origin "${broke}:main"
 # The id git gives a patch is blind to where its lines lie, so a

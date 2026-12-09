@@ -9,7 +9,13 @@ Programs run beside the repository rather than built into the command:
   left for main, a change's writer running the tests it can break
   before it merges. A tip that changes `src/share` is held to that:
   it merges only once the tests in a debug build are kept as passed
-  at the head that brings the change, or at the tip. The command's
+  at the head that brings the change, or at the tip. So is one that
+  changes `src/node/hub.rs` or `tests/hubs.rs`, since 9 December
+  2026, when a change to the first held the hub records past the bar
+  the second holds them to, at main and unseen before it: what is
+  said below of `src/share` is said of those two files with it, and
+  the refusal names which a tip changes and why that one waits. The
+  command's
   own tests, those in `src/main.rs`, and those of `tests/sources.rs`,
   which read the source alone, are not left for main: the
   check `mycelium-passes-clippy`, which a merge waits for, runs
@@ -256,7 +262,8 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
   whatever asked reads the end as its answer, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
-  under `src/share` waits for before it merges, run beside them
+  under `src/share`, or to either file named with it, waits for
+  before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
 - `gate-test-kit.sh`: what the six share, sourced by each: their folder,
