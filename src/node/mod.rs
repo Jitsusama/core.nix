@@ -8583,6 +8583,28 @@ fn full_among(
         .collect()
 }
 
+/// Lays on `body`, what a session is told as its carry is ordered,
+/// the words that are this node's own to say whatever whoever asked
+/// the carry gave: `by`, who ordered it, as `by` and as who it is
+/// from, so it never reads as the person's; and what the machine it
+/// goes to says the program laying its work down there takes
+/// ([`steer::TAKES`]), only ever as `there`, that machine's own
+/// record, declares it, which is kept off the link that is that
+/// machine, and [`steer::TAKES_UNSAID`] where it declares none or
+/// isn't known. The session's harness judges by that line whether
+/// its tree is taken there, before anything leaves.
+fn ordered_as_judged(
+    body: &mut serde_json::Map<String, serde_json::Value>,
+    by: &str,
+    there: Option<&crate::declared::Declared>,
+) {
+    body.insert("by".to_owned(), by.into());
+    body.insert("from".to_owned(), by.into());
+    let takes = there.and_then(|declared| declared.carry_takes.as_deref());
+    let takes = takes.unwrap_or(steer::TAKES_UNSAID);
+    body.insert(steer::TAKES.to_owned(), takes.into());
+}
+
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -20690,8 +20712,7 @@ impl<S: Store> Shared<S> {
             return Err(why);
         }
         let mut body = said.as_object().cloned().unwrap_or_default();
-        body.insert("by".to_owned(), by.into());
-        body.insert("from".to_owned(), by.into());
+        ordered_as_judged(&mut body, by, declared);
         let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
@@ -30170,6 +30191,8 @@ mod tests {
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
     mod worded;
+    // And what a session told to carry is told its machine takes.
+    mod takes_said;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
@@ -38684,7 +38707,7 @@ esac
             held_in(&inboxes(&socket).join("HARBOR")),
             [json!({"act": "ordered-carry", "to": "tern",
                     "why": "skiff has been over its processor for 10 minutes",
-                    "by": "node@skiff", "from": "node@skiff"})],
+                    "by": "node@skiff", "from": "node@skiff", "takes": "unsaid"})],
             "under the node's own name, never the person's or an orchestrator's"
         );
         let line: Value = serde_json::from_str(
@@ -43645,7 +43668,7 @@ esac
             held_in(&inbox),
             [
                 json!({"act": "ordered-carry", "to": "tern", "why": "skiff is short of memory",
-                    "by": "HARBOR", "from": "HARBOR"})
+                    "by": "HARBOR", "from": "HARBOR", "takes": "unsaid"})
             ],
             "told as a carry ordered by itself, never the person or the one the client gave"
         );
@@ -44253,7 +44276,7 @@ esac
             held(),
             [
                 json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
-                    "by": "WCJQSG", "from": "WCJQSG"})
+                    "by": "WCJQSG", "from": "WCJQSG", "takes": "unsaid"})
             ],
             "under the orchestrator's name, never the person's or the one the client gave"
         );
@@ -65743,6 +65766,7 @@ exec sleep 30 >/dev/null 2>&1
                     needs_in: Vec::new(),
                     prefers_in: Vec::new(),
                     trees: None,
+                    carry_takes: None,
                     starts_carried: crate::declared::StartsCarried::No,
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
@@ -74585,6 +74609,7 @@ esac
                     needs_in: Vec::new(),
                     prefers_in: Vec::new(),
                     trees: None,
+                    carry_takes: None,
                     starts_carried: crate::declared::StartsCarried::No,
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())

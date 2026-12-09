@@ -360,6 +360,7 @@ fn said_nothing() -> Declared {
         needs_in: Vec::new(),
         prefers_in: Vec::new(),
         trees: None,
+        carry_takes: None,
     }
 }
 

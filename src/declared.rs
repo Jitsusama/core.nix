@@ -3,7 +3,8 @@
 //! refuses, how many processors it is given where it shows more, or when
 //! it leaves. Only the machine's built configuration declares it, as a
 //! file it writes where every end of a link on the machine finds it;
-//! nothing said at run time changes it. A machine whose configuration says
+//! nothing said at run time changes it, but the one line a file beside
+//! it says ([`CARRY_TAKES`]). A machine whose configuration says
 //! nothing, or says it in a shape this build doesn't read, declares
 //! nothing known, never a guess.
 //!
@@ -237,6 +238,73 @@ pub struct Declared {
         deserialize_with = "trees_or_none"
     )]
     pub trees: Option<Trees>,
+    /// What the program that lays a carried session's work down there
+    /// says it takes, the one line it printed, as whoever laid that
+    /// program wrote it: in a file named [`CARRY_TAKES`] beside the
+    /// configuration, which stands over a word here, so it may be
+    /// written again as that program changes with nothing else touched.
+    /// A node that orders a carry there copies it to the session it
+    /// tells, whose harness judges by it whether its tree is taken
+    /// there before it leaves. None where neither says a line as
+    /// [`carry_takes_read`] reads one, which spoils only it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "carry_takes_or_none"
+    )]
+    pub carry_takes: Option<String>,
+}
+
+/// The name of the file beside a machine's configuration that says
+/// what the program laying a carried session's work down there takes
+/// ([`Declared::carry_takes`]).
+pub const CARRY_TAKES: &str = "takes";
+
+/// The longest line read as what such a program takes, the most the
+/// harness that judges by it reads.
+pub const CARRY_TAKES_LONGEST: usize = 400;
+
+/// `said` as what such a program takes: one line, its ends trimmed,
+/// with something in it, [`CARRY_TAKES_LONGEST`] bytes at most and no
+/// control character; none otherwise.
+#[must_use]
+pub fn carry_takes_read(said: &str) -> Option<String> {
+    let line = said.trim();
+    let fits = (1..=CARRY_TAKES_LONGEST).contains(&line.len());
+    (fits && !line.chars().any(char::is_control)).then(|| line.to_owned())
+}
+
+/// What such a program takes as declared, or none where it is no line
+/// as [`carry_takes_read`] reads one, which spoils only it, never the
+/// rest of what's declared.
+fn carry_takes_or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<String>, D::Error> {
+    Ok(Option::<serde_json::Value>::deserialize(said)?
+        .and_then(|takes| takes.as_str().and_then(carry_takes_read)))
+}
+
+/// What the file named [`CARRY_TAKES`] beside the configuration at
+/// `file` says: none where there is no such file, or it holds no line
+/// as [`carry_takes_read`] reads one. It is opened without following
+/// a link or waiting on a pipe, and read no further than a line of
+/// the most may run, since the node reads it at each measuring.
+fn carry_takes_beside(file: &Path) -> Option<String> {
+    use rustix::fs::{Mode, OFlags};
+    use std::io::Read as _;
+
+    let beside = file.with_file_name(CARRY_TAKES);
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let opened = fs::File::from(rustix::fs::open(&beside, flags, Mode::empty()).ok()?);
+    if !opened.metadata().is_ok_and(|kind| kind.is_file()) {
+        return None;
+    }
+    let mut said = Vec::new();
+    // Its line's end and one byte past the most, so a longer line
+    // reads as too long rather than as its opening.
+    let most = u64::try_from(CARRY_TAKES_LONGEST + 2).unwrap_or(u64::MAX);
+    opened.take(most).read_to_end(&mut said).ok()?;
+    carry_takes_read(std::str::from_utf8(&said).ok()?)
 }
 
 /// How a start cuts a tree of its own here ([`Declared::trees`]).
@@ -1085,6 +1153,12 @@ pub fn read(file: &Path) -> Option<Declared> {
             said!("what {} declares isn't read: {why}", file.display());
         })
         .ok()?;
+    let mut declared = declared;
+    // The file beside it stands over its own word, so whoever lays
+    // the program it speaks of says it anew with nothing else touched.
+    if let Some(takes) = carry_takes_beside(file) {
+        declared.carry_takes = Some(takes);
+    }
     for line in declared
         .kept_lively
         .iter()
@@ -2032,9 +2106,122 @@ mod tests {
                 needs_in: Vec::new(),
                 prefers_in: Vec::new(),
                 trees: None,
+                carry_takes: None,
             }),
             "it reads as declared"
         );
+    }
+
+    /// A configuration at `file` saying nothing but `also`'s words.
+    fn configured(file: &Path, also: &serde_json::Value) {
+        let mut said = serde_json::json!({"reach": [], "outlives": [], "costs_money": false,
+                                          "taints": []});
+        if let (Some(said), Some(also)) = (said.as_object_mut(), also.as_object()) {
+            said.extend(also.clone());
+        }
+        fs::write(file, said.to_string()).expect("the configuration is written");
+    }
+
+    /// What the configuration at `file` reads as saying the program
+    /// that lays a carried session's work down takes, as the word
+    /// crosses the wire: null where it reads as saying none.
+    fn carry_takes_at(file: &Path) -> serde_json::Value {
+        let read = read(file).expect("the configuration reads");
+        serde_json::to_value(read).expect("it is written")["carry_takes"].clone()
+    }
+
+    #[test]
+    fn a_line_beside_the_configuration_says_what_a_carry_takes() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let line = r#"{"takes":1,"roomTrees":true}"#;
+
+        fs::write(&beside, format!("{line}\n")).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!(line),
+            "the file's one line, its end trimmed"
+        );
+        fs::write(&beside, "x".repeat(400)).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("x".repeat(400)),
+            "a line of the most is read"
+        );
+        for (no_line, what) in [
+            (String::new(), "an empty file"),
+            (" \n".to_owned(), "a blank line"),
+            ("x".repeat(401), "a line one byte past the most"),
+            ("x".repeat(4096), "a line far past the most"),
+            (format!("{line}\n{line}\n"), "two lines"),
+            ("it takes\u{7}trees".to_owned(), "a control character"),
+        ] {
+            fs::write(&beside, no_line).expect("written");
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{what} says no line, and spoils nothing else"
+            );
+        }
+        // A link is never followed, whatever it leads to.
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, line).expect("written");
+        fs::remove_file(&beside).expect("removed");
+        std::os::unix::fs::symlink(&elsewhere, &beside).expect("linked");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::Value::Null,
+            "a link says no line"
+        );
+    }
+
+    #[test]
+    fn a_line_beside_stands_over_the_configurations_own_word() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({"carry_takes": " its own word "}));
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("its own word"),
+            "with no file beside it, its own word is read, as a line is"
+        );
+        fs::write(folder.path().join("takes"), "the line beside\n").expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("the line beside"),
+            "the file beside it stands over its own word"
+        );
+        fs::write(folder.path().join("takes"), "").expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("its own word"),
+            "and a file beside it saying no line leaves its own word"
+        );
+    }
+
+    #[test]
+    fn a_word_of_what_a_carry_takes_that_is_no_line_spoils_only_itself() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        // Read first as a line, so the word is one this build reads.
+        configured(&file, &serde_json::json!({"carry_takes": "a line"}));
+        assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        for no_line in [
+            serde_json::json!(7),
+            serde_json::json!({"takes": 1}),
+            serde_json::json!("x".repeat(401)),
+            serde_json::json!("two\nlines"),
+            serde_json::json!(""),
+        ] {
+            configured(&file, &serde_json::json!({"carry_takes": no_line}));
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{no_line} is no line, and the rest still reads"
+            );
+        }
     }
 
     #[test]
@@ -2061,6 +2248,7 @@ mod tests {
             needs_in: Vec::new(),
             prefers_in: Vec::new(),
             trees: None,
+            carry_takes: None,
         };
         assert!(
             !lasting.is_worker(),
