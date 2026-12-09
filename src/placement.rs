@@ -540,8 +540,9 @@ pub const KEPT_LIVELY: &str = "kept-lively";
 /// heard with room still goes before one kept lively, over, saturated
 /// or unheard, takes a run whose cores are free only there, work that
 /// prefers what only it has, and cloud work where its kit is newest.
-/// It refuses nothing, so no machine is made for it. Said as `never`,
-/// the key refuses as any taint does.
+/// It refuses nothing placement places, so no machine is made for it;
+/// only a look easing a machine carries no session to one cordoned
+/// (`carry::ease`). Said as `never`, the key refuses as any taint does.
 pub const CORDONED: &str = "cordoned";
 
 /// How long a start placed counts against its machine at most, where its

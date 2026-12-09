@@ -1410,7 +1410,8 @@ struct Node {
     /// `{"v":1,"at":"<when written, RFC 3339>","cordoned":["MACHINE"]}`,
     /// read each time this node weighs the other machines, so new work
     /// goes to MACHINE only where no other machine takes it, unless the
-    /// work `--tolerate`s `cordoned`. It never refuses work, never has
+    /// work `--tolerate`s `cordoned`. It never refuses work a start
+    /// places, though `--eases` carries no session to MACHINE, never has
     /// a machine made and never cordons this node's own machine. An
     /// empty list lifts it. The journal says once why a file cordons
     /// none, and where the machine it names isn't cordoned; PROTOCOL.md

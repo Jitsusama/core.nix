@@ -1092,8 +1092,11 @@ fn carried(
             reading: reading.clone(),
         };
     }
+    // Said of the sessions the look was handed, which leave out one it
+    // chose within the day, so why each machine was left out is still
+    // said after it: that is what whoever reads the line waits on.
     if cells.is_empty() {
-        return nothing(format!("no session runs on {}", here.name));
+        why_not.push(format!("no session runs on {}", here.name));
     }
     if !left_out.is_empty() {
         why_not.push(told(&left_out));
@@ -1119,7 +1122,9 @@ fn carried(
 /// machines among them, so each machine is placed by
 /// name, alone ([`best_alone`]). Why each machine tried refused goes
 /// with the one that takes it, as it goes with the refusal where none
-/// does, so a carry past a room says why the room didn't take it.
+/// does, so a carry past a room placement refused says why the room
+/// didn't take it. One past a machine left out before placing says
+/// nothing of it: that is said only where nothing is carried.
 fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<Taker, String> {
     let (cloud, workers): (Vec<Machine>, Vec<Machine>) = peers
         .iter()
@@ -1401,7 +1406,8 @@ fn off_the_persons_own(
 
 /// Those of `peers` that said their room lately, as placement hears a
 /// room ([`placement::heard`]), and aren't cordoned
-/// ([`placement::CORDONED`]), with why each other is left out added to
+/// ([`placement::CORDONED`], as `prefer_not`), with why each other is
+/// left out added to
 /// `left_out`. A machine that hasn't said its room lately can't show a
 /// start would land there, and one cordoned is being emptied, so a
 /// session carried onto it moves twice: neither takes a session a look
@@ -1413,10 +1419,14 @@ fn heard_and_staying(
     left_out: &mut Vec<String>,
     now: Timestamp,
 ) -> Vec<Machine> {
+    // As placement reads the key: one that would rather not is being
+    // emptied, and one that refuses by it is refused as any taint
+    // refuses, in the machine's own words.
     let cordoned = |machine: &Machine| {
+        use crate::declared::Effect::PreferNot;
         placement::taints(machine)
             .iter()
-            .any(|taint| taint.key == placement::CORDONED)
+            .any(|taint| taint.key == placement::CORDONED && taint.effect == PreferNot)
     };
     peers
         .into_iter()
@@ -3333,8 +3343,8 @@ pub(super) mod tests {
         );
         assert_eq!(
             why_not(&chose(&silent, &[], &history)),
-            "no session runs on skiff",
-            "with no session to carry, the rooms aren't the reason"
+            format!("no session runs on skiff; {}", nowhere("tern", 0)),
+            "with no session to choose, the rooms set aside are said all the same"
         );
         let mut leaving = a_room("osprey", 4.6);
         leaving.declared.as_mut().expect("declared").leaves_at = Some(now() + PIN);
@@ -3597,11 +3607,6 @@ pub(super) mod tests {
              which easing keeps light, so no session is carried there\"",
             "a session's own stop is said first, then the machine left out, once"
         );
-        assert_eq!(
-            why_not(&chose(&own, &[], &history)),
-            "no session runs on skiff",
-            "with no session to carry, the machine left out isn't the reason"
-        );
         let ahead = ago(-30).to_string();
         let lent = [
             laptop("skiff", 86.0),
@@ -3611,6 +3616,61 @@ pub(super) mod tests {
         assert!(
             why.starts_with("S2 is in a turn; ") && why.contains("tern is lent whole to bench-run"),
             "as beside only a room lent whole: {why}"
+        );
+    }
+
+    // Our council on the look leaving silent and cordoned ground out
+    // (9 December 2026): the sessions a look is handed aren't all the
+    // machine runs, one it chose within the day being kept from it, so
+    // with none to choose it said «no session runs on skiff» while one
+    // did, and dropped why each machine was left out, which is what
+    // its reader waits on.
+    #[test]
+    fn a_look_with_no_session_to_choose_still_says_why_each_machine_was_left_out() {
+        let own = laptops();
+        assert_eq!(
+            why_not(&chose(&own, &[], &hot_for(&own, 11))),
+            "no session runs on skiff; \"tern is one of the person's own machines outside \
+             the cloud, which easing keeps light, so no session is carried there\""
+        );
+        let ahead = ago(-30).to_string();
+        let lent = [
+            laptop("skiff", 86.0),
+            lent_whole(a_room("tern", 4.6), &ahead),
+        ];
+        let why = why_not(&chose(&lent, &[], &hot_for(&lent, 11))).to_owned();
+        assert!(
+            why.starts_with("no session runs on skiff; ")
+                && why.contains("tern is lent whole to bench-run"),
+            "as beside a room lent whole: {why}"
+        );
+        let clear = realm();
+        assert_eq!(
+            why_not(&chose(&clear, &[], &hot_for(&clear, 11))),
+            "no session runs on skiff",
+            "with no machine left out, that is all there is to say"
+        );
+    }
+
+    // The same council: a machine that refuses by the cordon's key,
+    // said as `never`, isn't one a packer is emptying, and placement
+    // refuses it in the machine's own words. The look said it was
+    // being emptied and dropped why it refuses.
+    #[test]
+    fn a_machine_refusing_by_the_cordons_key_is_refused_in_its_own_words() {
+        use crate::declared::{Effect, Taint};
+        let mut tern = a_room("tern", 4.6);
+        let taints = &mut tern.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: placement::CORDONED.to_owned(),
+            effect: Effect::Never,
+            why: "drained for a kernel update".to_owned(),
+        });
+        let realm = vec![machine("skiff", 86.0), tern];
+        let why = why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))).to_owned();
+        assert!(
+            why.contains("drained for a kernel update") && !why.contains("being emptied"),
+            "{why}"
         );
     }
 
@@ -3953,6 +4013,68 @@ pub(super) mod tests {
             "\"tern is cordoned, so being emptied, and a session carried there would move \
              again\"",
             "and alone it takes none"
+        );
+    }
+
+    // Our council on the look leaving silent and cordoned ground out
+    // (9 December 2026): nothing held the one new move it makes, a
+    // session going to a worker past the person's cloud ground left
+    // out so, nor that a worker gone silent is left out as a room is.
+    #[test]
+    fn a_session_goes_to_a_worker_past_cloud_ground_silent_or_cordoned() {
+        let worker = |name: &str, cpu: f64| {
+            let mut worker = laptop(name, cpu);
+            worker.worker = true;
+            worker.declared.as_mut().expect("declared").takes_carries = true;
+            worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
+            worker
+        };
+        let idle = || with_free(a_room("tern", 4.6), 64, 100);
+        for room in [unheard(idle()), cordoned(idle())] {
+            let realm = vec![
+                machine("skiff", 86.0),
+                room,
+                with_free(worker("osprey", 20.0), 16, 10),
+            ];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "osprey")),
+                "the worker takes it, the room left out"
+            );
+        }
+        let alone = vec![machine("skiff", 86.0), unheard(worker("osprey", 4.6))];
+        assert_eq!(
+            why_not(&chose(&alone, &[cell("s1")], &hot_for(&alone, 11))),
+            "\"osprey hasn't said its room lately, so nothing shows a session carried there \
+             would start\"",
+            "a worker gone silent takes none"
+        );
+    }
+
+    // The same council: silence was held only at ten minutes behind.
+    // A room is heard as placement hears one, within three minutes
+    // either way of the look, and one both silent and cordoned is said
+    // as silent, which is what its reader can mend first.
+    #[test]
+    fn a_room_is_heard_within_three_minutes_either_way_as_placement_hears_one() {
+        let said = |mins: i64| {
+            let mut room = a_room("tern", 4.6);
+            room.room.as_mut().expect("a room").said_at = ago(mins).to_string();
+            room
+        };
+        for (mins, takes) in [(2, true), (-2, true), (4, false), (-4, false)] {
+            let realm = vec![machine("skiff", 86.0), said(mins)];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))).is_some(),
+                takes,
+                "a room that said its room {mins} minutes before the look"
+            );
+        }
+        let both = vec![machine("skiff", 86.0), cordoned(said(4))];
+        assert_eq!(
+            why_not(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
+            "\"tern hasn't said its room lately, so nothing shows a session carried there \
+             would start\""
         );
     }
 

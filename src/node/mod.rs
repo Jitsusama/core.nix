@@ -39374,6 +39374,12 @@ esac
                 && none["why"].as_str().is_some_and(|said| said.contains(why)),
             "{none}"
         );
+        let chose = last_look_beside(&shared, &[], |_| ()).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "heard and not cordoned, it is chosen: {chose}"
+        );
     }
 
     // Our council on the lift (9 December 2026), the row the node
