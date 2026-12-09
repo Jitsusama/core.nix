@@ -9142,9 +9142,10 @@ room made for one asker that agent-rooms doesn't name, and tries the
 next; it leaves out every machine for a session whose quest a person
 stopped sharing here, and chooses no carry while the stop of agents'
 starts stands.
-The room a session's own make booked is such a room: the node asks
-the start as itself, which that make wasn't for, so its carry there
-is refused before it is kept too.
+The room a session's own make booked is such a room too, until the
+node's own carry there is shown end to end: it is refused before it
+is kept, though the start of a carry kept there is placed as its
+session.
 
 The carry-on lives in the node's memory and waits an hour for the
 session to leave. Where the node is stopped by then, or the session
@@ -11997,16 +11998,23 @@ client where it carries a carry on, so who asks it then reads as the
 person, as whoever ordered the carry or as nobody a make knows. So a
 start that is word for word the arrival of the newest carry this
 node kept of its session, kept within two hours, to the one machine
-it names, is placed as the address that carry's line names, which
-its carry was judged by, wherever its asker's own bookings wouldn't
-take that machine; its quest's own trees' arrival is placed so by
-such a carry of any of the quest's sessions. The room a session's
-own make booked so takes that session carried there, and its
-quest's trees, whoever asked the carry, and no other start. That
-places the start alone: a room stopped meanwhile is started again,
-and a machine made, only for who asks. The record of carries is the
-node's own, which any session on its account can write, so this
-fences habit as the booking does.
+it names, is placed as the address that carry's line names, its
+session's, where that machine is booked for that address and its
+asker's own bookings wouldn't take it, whoever asks it, a session
+the person granted too; its quest's own trees' arrival is placed so
+by such a carry of any of the quest's sessions. An ordered carry's
+arrival is held to the cell its words name, never to the person,
+and the person's carry's only where the person asks it. The room a
+session's own make booked so takes the start of that session
+carried there, and of its quest's trees, and no start besides; a
+room for agents that another's make booked is opened by no such
+line. A carry to such a room that the person or an orchestrator
+asks is still refused at its look, before anything is kept, and the
+node's own before it is kept. That places the start alone: a room
+stopped meanwhile is started again, and a machine made, only for
+who asks. The log says each start placed so. The record of carries
+is the node's own, which any session on its account can write, so
+this fences habit as the booking does.
 `agent-rooms` is written by whatever
 keeps the rooms, and any session on the node can write it, so it
 fences habit as the booking does; a writer puts a new file beside it

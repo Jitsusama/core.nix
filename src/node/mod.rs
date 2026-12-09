@@ -24897,14 +24897,14 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::carry_fenced_at_least`], or why `to` takes no carry of
     /// `address`: one asked, or one this node makes to ease `itself`.
-    /// The start of its own carry it asks itself, as nobody a make
-    /// knows ([`Self::asker_of_a_make`]), and placement gives that
-    /// start no machine booked here but a room agent-rooms names. A
-    /// room the session's own make booked, which an asked carry takes
-    /// it to as it runs, would be kept and told and its start then
-    /// refused, the session ended here and started nowhere. So its
-    /// own carry is refused there before it is kept, and its look is
-    /// told the same.
+    /// Its own carry is refused, before it is kept, to a room the
+    /// session's own make booked, which an asked carry takes it to
+    /// as it runs, and its look is told the same. It was refused so
+    /// that its start, which the node asks itself as nobody a make
+    /// knows ([`Self::asker_of_a_make`]), wasn't refused there once
+    /// the session had ended here. That start is placed as its
+    /// session now ([`Self::admits_arriving`]), and the refusal
+    /// stands until the node's own carry is shown end to end.
     fn carry_floor(
         &self,
         to: &str,
