@@ -168,27 +168,22 @@ fn starts_counted(skiff: &Shared<Memory>) -> Arc<CarryStarts> {
 // the trees' start a machine its own count read as full, before any
 // link was asked. Where this node kept the carry those trees are
 // of, their start is placed on a machine holding all it may and
-// asked of it, once a start of that carrying went to a link or
-// started, and counts no start there beside that one. In the room
-// its session's own make booked, and in one agent-rooms names
-// besides.
+// asked of it, once a start of that carrying began, and counts no
+// start there beside that one. In the room its session's own make
+// booked, and in one agent-rooms names besides.
 #[tokio::test]
 async fn the_trees_of_a_carry_kept_here_are_asked_of_a_machine_holding_all_it_may() {
     let agent = By::Agent(crate::declared::Kind::Fence);
-    for (shared_room, began) in [(false, true), (true, true), (true, false)] {
+    for shared_room in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shared, _tern) = carrying_to_tern_filled(dir.path(), shared_room).await;
         let _stops = Stops(shared.stopped.clone());
         keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
-        // Its session's start began there, as one joining a start
-        // that landed does; or went to tern's link, which answered
-        // nothing.
+        // Its session's start began there.
         let starts = starts_counted(&shared);
         starts.asking();
-        if !began {
-            starts.sent();
-        }
-        starts.answered(began);
+        starts.sent();
+        starts.answered(true);
         let answer =
             harbours_arrival_answered(&shared, agent, Some("HARBOR"), HARBOURS_QUEST).await;
         assert!(
@@ -201,6 +196,32 @@ async fn the_trees_of_a_carry_kept_here_are_asked_of_a_machine_holding_all_it_ma
             "the trees' start counts none placed on tern beside the first"
         );
     }
+}
+
+// What our council (000222) found: a start that went to a link is
+// no start that began. The room may have refused the session, and
+// the trees then went on alone into the room that had turned it
+// away. Until a start of the carry began, its trees are weighed as
+// any start: where its session's start went to tern's link and
+// began nowhere, they are refused a tern holding all it may.
+#[tokio::test]
+async fn a_carry_whose_start_a_link_took_and_none_began_sends_no_trees_on() {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern_filled(dir.path(), true).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+    let starts = starts_counted(&shared);
+    starts.asking();
+    starts.sent();
+    starts.answered(false);
+    let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), HARBOURS_QUEST).await;
+    assert!(
+        answer.starts_with("refused: ")
+            && answer.contains(FULL)
+            && relayed_to(dir.path(), "tern").is_empty(),
+        "the trees are refused tern and asked of no link: {answer}"
+    );
 }
 
 // Found as our council's reading of the full room's words was
@@ -240,36 +261,55 @@ async fn a_carry_of_which_nothing_left_sends_no_trees_on_alone() {
 // is refused a machine holding all it may, as it was; and so are
 // trees no carry kept here brings, whose words alone prove nothing:
 // none kept, one kept to another machine, and one another asked.
-// Tern is a room agent-rooms names, so each is refused by the count
-// and not by its booking.
+// The person's carry is ridden by no agent: its trees asked in the
+// person's unordered words, or as an order naming the person, are
+// refused too. Tern is a room agent-rooms names, so each is refused
+// by the count and not by its booking.
 #[tokio::test]
 async fn a_machine_holding_all_it_may_is_asked_no_session_and_no_trees_of_no_carry_kept() {
     let agent = By::Agent(crate::declared::Kind::Fence);
     let now = jiff::SignedDuration::ZERO;
-    for (what, kept, arriving) in [
-        ("a session's arrival", Some(("HARBOR", "tern")), "s-harbour"),
-        ("trees of no carry kept", None, HARBOURS_QUEST),
+    let ordered = Some("HARBOR");
+    for (what, kept, (asked_by, arriving)) in [
+        (
+            "a session's arrival",
+            Some(("HARBOR", "tern")),
+            (ordered, "s-harbour"),
+        ),
+        ("trees of no carry kept", None, (ordered, HARBOURS_QUEST)),
         (
             "trees of a carry kept to another machine",
             Some(("HARBOR", "wren")),
-            HARBOURS_QUEST,
+            (ordered, HARBOURS_QUEST),
         ),
         (
             "trees of a carry another asked",
             Some(("QUAY", "tern")),
-            HARBOURS_QUEST,
+            (ordered, HARBOURS_QUEST),
+        ),
+        (
+            "trees of the person's carry an agent asks in the person's words",
+            Some(("person", "tern")),
+            (None, HARBOURS_QUEST),
+        ),
+        (
+            "trees of the person's carry an agent orders as the person",
+            Some(("person", "tern")),
+            (Some("person"), HARBOURS_QUEST),
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shared, _tern) = carrying_to_tern_filled(dir.path(), true).await;
         let _stops = Stops(shared.stopped.clone());
-        // A start of the carry went to a link already, so its trees
-        // are held from tern by the count alone.
-        starts_counted(&shared).sent();
+        // A start of the carry began already, so its trees are held
+        // from tern by the count alone.
+        let starts = starts_counted(&shared);
+        starts.asking();
+        starts.answered(true);
         if let Some((by, to)) = kept {
             keeps_harbours_carry(&shared, by, to, now);
         }
-        let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), arriving).await;
+        let answer = harbours_arrival_answered(&shared, agent, asked_by, arriving).await;
         assert!(
             answer.starts_with("refused: ")
                 && answer.contains(FULL)
