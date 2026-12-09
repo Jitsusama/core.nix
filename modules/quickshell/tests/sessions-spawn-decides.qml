@@ -142,10 +142,13 @@ ShellRoot {
             JSON.stringify(Sessions.causedAsks) === caused, JSON.stringify(Sessions.causedAsks));
         root.handedAt = Date.now();
         // Handed among the others, one shaped to throw and one with a yes
-        // or no for an id are left out, and the rest are all taken.
+        // or no for an id are left out, and the rest are all taken. The one
+        // its decider fails on is handed over to open no window, a word left
+        // for one never saved.
         const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-saved", false),
             { id: JSON.parse('{"toString":0}'), cwd: "/tmp" }, { id: true, cwd: "/tmp" },
-            one("s-hosted", true), one("s-stayed", true), one("s-broken", true),
+            one("s-hosted", true), one("s-stayed", true),
+            Object.assign(one("s-broken", true), { window: false }),
             one("s-slow", true), one("s-hosted", true)] }));
         Expect.expect("the rest are all taken", taken === "taken 6 of 8", taken);
         // Marked as its decider is asked, the second of the hosted one is
@@ -174,6 +177,13 @@ ShellRoot {
         Expect.expect("the one kept out of a host is told why",
             spawned("s-stayed")[0].includes(" QUEST_WORKFLOW_SPAWN_STAYED=the host is full "),
             spawned("s-stayed")[0]);
+        // Given back to the walk with the word still on it, it was begun
+        // held with no window, though the journal had said the word left.
+        Expect.expect("one never saved, handed over to open no window, opens its window once"
+            + " its decider gives it back", spawned("s-broken").length === 1
+                && !spawned("s-broken")[0].includes("--detached")
+                && spawned("s-broken")[0].includes("/pi-sessions/kitty.sock "),
+            spawned("s-broken").join("\n"));
         Expect.expect("the others aren't told any such thing",
             ["s-saved", "s-broken", "s-slow"].every(id => !spawned(id)[0].includes("STAYED")),
             Niri.spawns.join("\n"));
