@@ -328,8 +328,9 @@ const TAKEN: &str = "the process that asked can't be told from one that took its
 /// so is one it read no start of as it took the connection up:
 /// it had gone by then, or the node's own read failed, which its
 /// log says as the connection is taken up. One that took the
-/// number before then is read as the asker. Where the node reads no start, as on a Mac,
-/// the number is all there is and is taken at its word.
+/// number before then is read as the asker. Where the node reads
+/// no start, as on a Mac, the number is all there is and is taken
+/// at its word.
 pub(in crate::node) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
