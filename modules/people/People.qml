@@ -883,11 +883,20 @@ Provider {
     // A person's zone comes from outside, a source's record, so it's read
     // through Zones.zoneOf, which takes only a zone the table holds as its
     // own: read bare, one named for a member every object has was safe only
-    // by how the table was made (a council, 2026-12-09).
+    // by how the table was made (a council, 2026-12-09). A list that won't
+    // read leaves the empty table, as Clocks has it, and is said the once:
+    // thrown out of here, nothing was kept, so the file was read again and
+    // the throw made again for each person with a zone, inside their row's
+    // making (the council on that change).
     readonly property var zonesRead: ({ zones: null })
     function zones() {
-        if (zonesRead.zones === null)
-            zonesRead.zones = Zones.prepare(settings.zones ? read(zonesFile) : "");
+        if (zonesRead.zones === null) {
+            const list = Zones.tableOf(settings.zones ? read(zonesFile) : "");
+            if (list.unread !== "")
+                console.warn("People: the time zones' list wouldn't read "
+                    + `(${list.unread}), so nobody's time is told`);
+            zonesRead.zones = list.table;
+        }
         return zonesRead.zones;
     }
 

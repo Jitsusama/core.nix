@@ -115,6 +115,59 @@ function noZoneHere(failures, zones) {
     return heres.length * tables.length;
 }
 
+// An id that is no string names no zone, whatever table it's read from: a
+// lookup's reply is a server's own, and a list of one zone's name read as that
+// zone, an object giving no string threw as the read made it a key. A throw is
+// said as the case's failure.
+function oddIds(failures, zones) {
+    const ids = [["a list of one zone's name", ["Asia/Tokyo"]],
+        ["an object that gives no string", { toString: 0, valueOf: 0 }],
+        ["an object that says a zone's name", { toString: () => "Asia/Tokyo" }],
+        ["a number", 5], ["true", true], ["null", null], ["nothing", undefined],
+        ["the empty string", ""]];
+    const tables = tablesOf(zones);
+    for (const [which, table] of tables) {
+        for (const [what, id] of ids) {
+            let read = "";
+            try {
+                read = Zones.zoneOf(table, id) === null ? "" : "a zone";
+            } catch (error) {
+                read = `a throw, ${error}`;
+            }
+            if (read !== "") {
+                failures.push(`${which} table read for ${what} gave ${read}`);
+            }
+        }
+    }
+    return ids.length * tables.length;
+}
+
+// A list that won't read as zones.py's lines makes the empty table and says
+// the throw's kind, the lines read before the one that wouldn't kept by
+// nobody; one that reads, and no list at all, say nothing.
+function unreadLists(failures, zones) {
+    const quoted = Common.quoted;
+    const tokyo = zones.zones["Asia/Tokyo"];
+    const line = JSON.stringify([tokyo.id, tokyo.names, tokyo.changes]);
+    const lists = [["", "", 0], [line, "", 1], [`${line}\n`, "", 1],
+        [`${line}\n{not json`, "SyntaxError", 0], [`${line}\n[1]`, "TypeError", 0],
+        [`${line}\n{}`, "TypeError", 0], [`${line}\nnull`, "TypeError", 0]];
+    for (const [text, unread, held] of lists) {
+        const list = Zones.tableOf(text);
+        const got = [list.unread, Object.keys(list.table.zones).length,
+            Object.keys(list.table.named).length > 0];
+        if (quoted(got) !== quoted([unread, held, held > 0])) {
+            failures.push(`the list ${quoted(text.slice(line.length))} after Tokyo's line`
+                + ` read as ${quoted(got)}, not ${quoted([unread, held, held > 0])}`);
+        }
+    }
+    const member = Zones.zoneOf(Zones.tableOf("{not json").table, "constructor");
+    if (member !== null) {
+        failures.push("the table left by a list that won't read gave a zone for a member");
+    }
+    return lists.length + 1;
+}
+
 function run(failures, fromRoot) {
     let asked = 0;
     const quoted = Common.quoted;
@@ -186,7 +239,7 @@ function run(failures, fromRoot) {
         failures.push(`Toronto next changed at ${quoted(change)}`);
     }
     return asked + twoChanges(failures, zones) + memberNames(failures, zones)
-        + noZoneHere(failures, zones);
+        + noZoneHere(failures, zones) + oddIds(failures, zones) + unreadLists(failures, zones);
 }
 
 // A zone's next two changes as its drawer says them, at fixed moments so
