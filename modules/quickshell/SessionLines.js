@@ -201,6 +201,20 @@ function wantBellRung(address, kind, shown) {
     return `sessions: rang the want bell for ${Viewers.idSaid(address, shown)} (${what})`;
 }
 
+// One begun held with no window, and whose word that was: its
+// hand-over's (`asked`), or the boot's, which kept no window for it.
+function heldWithout(id, asked, shown) {
+    return `sessions: reopening ${Viewers.idSaid(id, shown)} without a window, `
+        + (asked ? "since it was handed over to open none" : "since the boot kept none for it");
+}
+
+// One never saved, handed over to open no window: its decider still
+// says where it starts, in a host or a window, so the word is said left.
+function freshDecides(id, shown) {
+    return `sessions: ${Viewers.idSaid(id, shown)} was handed over to open no window, but it `
+        + "was never saved, so its decider says where it starts";
+}
+
 // A viewer no kitty took, waited on no more, for the shell's own `why`,
 // one of its fixed sayings, never an outside word, which is said bare.
 function viewerGivenUp(id, why, shown) {
