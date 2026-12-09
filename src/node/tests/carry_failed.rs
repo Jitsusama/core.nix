@@ -3195,12 +3195,13 @@ fn locks_listed(procs: &Path, locks: &str, programs: &[(u32, &str)]) {
 fn hold_stands(skiff: &Shared<Memory>) -> (u32, u32, u64) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
     let handover = through::handover(scratch, QUEST, &skiff.hostname);
-    let hold = fs::metadata(handover.join(".s-harbour.carry-held")).expect("the hold's file");
-    let device = hold.dev();
+    // Read as the system types a device, which isn't one width on
+    // every system these build on.
+    let hold = rustix::fs::stat(handover.join(".s-harbour.carry-held")).expect("the hold's file");
     (
-        rustix::fs::major(device),
-        rustix::fs::minor(device),
-        hold.ino(),
+        rustix::fs::major(hold.st_dev),
+        rustix::fs::minor(hold.st_dev),
+        hold.st_ino,
     )
 }
 
