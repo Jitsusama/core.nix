@@ -379,7 +379,10 @@ impl Arrivals {
 
     /// `made`, the tie records this node makes, with each tie and talk
     /// the cells that arrived brought heard within a day of `now`,
-    /// where this node holds none of it heard later. A cell's file is
+    /// where this node holds none of it heard later, and each talk
+    /// brought that counts a message where what this node holds of
+    /// it, though heard later, counts none ([`counts`]). A cell's
+    /// file is
     /// its session's to write, so the ties each cell brought are held
     /// to [`bounded`]'s count and strength, once, the first time they
     /// are weighed here: from then on they fade from when each was
@@ -409,12 +412,26 @@ impl Arrivals {
                 continue;
             }
             let key = key.to_owned();
-            let later = made.get(&key).is_some_and(|held| held.heard() >= heard);
+            // Only a talk brought that counts a message asks what this
+            // node's own record counts, so no tie's record is parsed.
+            let brings = record["today"].as_u64().is_some_and(|today| today != 0);
+            let later = (made.get(&key))
+                .is_some_and(|held| held.heard() >= heard && (!brings || counts(held)));
             if !later {
                 made.insert(key, daemon::Record::from(record));
             }
         }
     }
+}
+
+/// Whether `held`, a record this node made of the day's messages,
+/// counts any of them. A cell's own talk counts those the cell
+/// sent, so one only talked to has a record that counts none, heard
+/// at the last message to it: no talk of its own to set against
+/// what it brought, where that counts some. A tie's record, or
+/// one whose count can't be read, counts.
+fn counts(held: &daemon::Record) -> bool {
+    held.value()["today"].as_u64() != Some(0)
 }
 
 /// Says of each of `arrived`, a session whose cell was read just
