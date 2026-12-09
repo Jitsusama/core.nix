@@ -106,7 +106,9 @@ QtObject {
                     null);
             }
 
-            Expect.same("its answers while it asks", Answers.asked(want, true), want.answers);
+            Expect.same("its answers while it asks, with what the want says as it's read",
+                Answers.asked(want, true),
+                Object.assign({}, want.answers, { says: Answers.asksOf(want) }));
             for (const [why, shown, asking] of [
                 ["one not asking, whose words go as a talk", want, false],
                 ["no answers", Object.assign({}, want, { answers: null }), true],
@@ -260,14 +262,14 @@ QtObject {
             const gate = Object.assign({}, want, { said: "Run it?" });
             const putTo = Object.assign({}, put, { says: asksNow });
             Expect.same("what a want asks tells it from another under its id by its line, its"
-                + " whole or what it offers, and no want asks nothing",
+                + " whole or what it offers, and no want says nothing of what's asked",
                 [Answers.asksOf(Object.assign({}, want)) === asksNow,
                     Answers.asksOf(gate) === asksNow,
                     Answers.asksOf(Object.assign({}, want, { whole: "More." })) === asksNow,
                     Answers.asksOf(Object.assign({}, want, { answers: Object.assign({},
                         want.answers, { choices: [{ value: "yes", label: "Yes" }] }) }))
                         === asksNow,
-                    Answers.asksOf(null)], [true, false, false, false, ""]);
+                    Answers.asksOf(null) === undefined], [true, false, false, false, true]);
             Expect.same("an ask he answered holds a second to it, and none to another ask said"
                 + " under its id; one kept with nothing of what it asked holds by its id",
                 [Answers.answeredAlready([putTo], answers.want, at + 1000, asksNow),
@@ -283,6 +285,45 @@ QtObject {
                     Answers.answerRefused(true, { list: [putTo], want: answers.want,
                         nowMs: at + 1000, says: Answers.asksOf(gate) },
                         { answeredAlready: "again" }, "Skiff")], ["again", null]);
+            // What he was shown, kept as it was drawn (asked's `says`), against what the want
+            // held at his Return says: the session's next ask, said under the same id, is one
+            // he never saw, and the daemon, reading the id alone, would hand his answer to it.
+            const drew = Answers.asked(want, true);
+            const gateNow = Answers.asksOf(gate);
+            Expect.same("an ask moved where what was drawn and what's asked now both say, and"
+                + " say otherwise; never where either says nothing",
+                [Answers.askMoved(drew, gateNow), Answers.askMoved(drew, asksNow),
+                    Answers.askMoved(want.answers, gateNow), Answers.askMoved(drew, undefined),
+                    Answers.askMoved(null, gateNow)], [true, false, false, false, false]);
+            const movedTo = { list: [], want: answers.want, nowMs: at + 1000, says: asksNow,
+                drawn: drew, asksNow: gateNow };
+            const moved = { answerMoved: "{name} moved", answeredAlready: "again",
+                answerWalked: "walked" };
+            Expect.same("an answer to an ask he was shown that its session asks no longer goes"
+                + " nowhere, saying so; to the one it still asks it goes; a walk's is refused"
+                + " first",
+                [Answers.answerRefused(true, movedTo, moved, "Skiff"),
+                    Answers.answerRefused(true, Object.assign({}, movedTo,
+                        { asksNow: asksNow }), moved, "Skiff"),
+                    Answers.answerRefused(false, movedTo, moved, "Skiff")],
+                ["Skiff moved", null, "walked"]);
+            Expect.same("while it asks its next under the id, his answer to its last no longer"
+                + " shows as answering it; one kept with nothing of what it asked still does",
+                [Answers.standing([putTo], answers.want, at + 1000, asksNow),
+                    Answers.standing([putTo], answers.want, at + 1000, gateNow),
+                    Answers.standing([put], answers.want, at + 1000, gateNow)],
+                [[putTo], [], [put]]);
+            const unputTo = Object.assign({}, Answers.put(one, false, "no"), { says: asksNow });
+            Expect.same("words not delivered to its last ask are let go under its next, said"
+                + " under the same id, and kept while it asks the same",
+                [Answers.stale([unputTo], answers.want, gateNow),
+                    Answers.stale([unputTo], answers.want, asksNow),
+                    Answers.letGo([unputTo], answers.want, gateNow)[0].letGo === true,
+                    Answers.stale(Answers.letGo([unputTo], answers.want, gateNow), answers.want,
+                        gateNow),
+                    Answers.keepsWords(false, Answers.asked(gate, true), drew),
+                    Answers.keepsWords(false, Answers.asked(want, true), drew)],
+                [["Partly"], [], true, [], false, true]);
 
             // Whether his words stay to be given back (Agents.qml's answerIn).
             Expect.same("words refused under the same ask stay",

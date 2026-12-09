@@ -1,0 +1,448 @@
+"""Run open-quests over what the person said to sessions, for checks.nix.
+
+Each case keeps a few quests and a folder of the record the harness writes of each line said,
+a file a day, runs the program as its timer does with `--lines`, and reads what the index
+says of them and the parts it names. A line here is laid as the harness's own-lines record
+writes one (its `keepOwnLine`): the time as JavaScript's `toISOString` gives it, the
+session's id, its address, the quest's id or null, the machine, how it came, and the words.
+
+usage: own-lines-test.py OPEN-QUESTS
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import resource
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+Json = dict[str, Any]
+
+# How large a part may be, how long a line's words may run, how many of a day's lines go
+# out, how many days do, and how large a day's file may be to be read.
+PART = 200 * 1024
+MOST = 600
+MOST_SAID = 2000
+MOST_SAID_A_PASS = 6000
+MOST_DAYS_FILES = 12
+DAYS_SAID = 3
+MOST_OF_A_DAY = 16 * 1024 * 1024
+MOST_OF_A_SAID_LINE = 2 * 1024 * 1024
+# The memory a pass may hold in a case, as its unit bounds it.
+ROOM = 256 * 1024 * 1024
+LONGEST = 120
+# The files of the unreadable case that are no day of the record: a link, a folder, one too large.
+UNREADABLE = 3
+WORKED = "QEST-20261201-WORKED"
+PRIVATE = "QEST-20261203-PRIVAT"
+OVER = "QEST-20261202-ISOVER"
+NEVER = "QEST-20261204-NEVER0"
+SESSION = "01a24dd0-5ad8-7104-985d-703a41045d1f"
+
+
+@dataclass(frozen=True)
+class Said:
+    """Quests, the record of what was said, the folder a pass writes into, and the program."""
+
+    program: str
+    root: Path
+
+    @property
+    def record(self) -> Path:
+        """Give the folder the harness keeps what was said in."""
+        return self.root / "own-lines"
+
+    @property
+    def into(self) -> Path:
+        """Give the folder a pass writes into."""
+        return self.root / "into"
+
+    def quest(self, name: str, status: str = "active", more: str = "") -> None:
+        """Keep a quest by its README alone, with one line left open."""
+        folder = self.root / "quests" / name
+        folder.mkdir(parents=True)
+        head = f"---\nid: {name}\nkind: quest\nstatus: {status}\n{more}---\n"
+        (folder / "README.md").write_text(f"{head}# A Quest\n\n- [ ] 1. Its one line\n")
+
+    def day(self, day: str, *lines: Json | str, machine: str = "laptop") -> Path:
+        """Keep a day of what was said: each line as the harness writes it, or as given."""
+        self.record.mkdir(exist_ok=True)
+        path = self.record / f"{day}-from-{machine}.jsonl"
+        written = [line if isinstance(line, str) else json.dumps(line) for line in lines]
+        path.write_text("".join(f"{line}\n" for line in written))
+        return path
+
+    def run(self, *lines: str) -> subprocess.CompletedProcess[str]:
+        """Run a pass as the timer does, in the memory its unit gives it."""
+        asked = [self.program, "write", "--quests", str(self.root / "quests")]
+        asked += ["--into", str(self.into), *(lines or ("--lines", str(self.record)))]
+        return subprocess.run(
+            asked,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=LONGEST,
+            preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_DATA, (ROOM, ROOM)),
+        )
+
+    def told(self) -> Json:
+        """Read what the index says of what was said."""
+        index: Json = json.loads((self.into / "open-quests.json").read_text())
+        told: Json = index["lines"]
+        return told
+
+    def lines(self) -> list[Json]:
+        """Read every line the parts hold, in their order, each part checked against the index."""
+        found: list[Json] = []
+        for part in self.told()["parts"]:
+            holds = (self.into / part["name"]).read_bytes()
+            assert len(holds) == part["bytes"], f"{part['name']} is not the size the index says"
+            assert len(holds) < PART, f"{part['name']} is {len(holds)} bytes, past a part"
+            assert hashlib.sha256(holds).hexdigest() == part["sha256"]
+            lines = json.loads(holds)
+            assert len(lines) == part["lines"]
+            found += lines
+        return found
+
+    def written(self) -> bytes:
+        """Read every byte a pass wrote, the index and each part."""
+        return b"".join(path.read_bytes() for path in sorted(self.into.iterdir()))
+
+
+def day(back: int = 0) -> str:
+    """Give the date so many days back, by the clock the program reads."""
+    return (dt.datetime.now().astimezone().date() - dt.timedelta(days=back)).isoformat()
+
+
+DAY = day()
+
+
+def line(words: object, quest: object = WORKED, how: object = "typed", **other: object) -> Json:
+    """Write one line said, as the harness records it."""
+    said: Json = {"at": f"{DAY}T14:02:03.456Z", "session": SESSION, "address": "41045D1F"}
+    said |= {"quest": quest, "machine": "laptop", "how": how, "words": words}
+    return said | other
+
+
+def what_was_said_to_an_open_quest_is_listed_with_its_words(said: Said) -> None:
+    said.quest(WORKED)
+    said.day(
+        DAY,
+        line("Please lay the timer,\nthen tell its keeper.\r\nThanks"),
+        line("[Asking from outside] what is left?", how="outside", at=f"{DAY}T15:00:00Z"),
+        line("[Answered a look] Keep It", how="look"),
+        line("/skill:review-guide the open change", how="skill"),
+    )
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    assert "4 lines said over 1 days, 0 of them withheld; 0 more unsaid" in done.stdout, done.stdout
+    first, outside, look, skill = said.lines()
+    assert first == {
+        "at": f"{DAY}T14:02:03.456Z",
+        "session": SESSION,
+        "address": "41045D1F",
+        "machine": "laptop",
+        "quest": WORKED,
+        "how": "typed",
+        "text": "Please lay the timer, then tell its keeper.  Thanks",
+    }
+    assert (outside["how"], outside["at"]) == ("outside", f"{DAY}T15:00:00Z")
+    assert outside["text"] == "[Asking from outside] what is left?"
+    assert (look["how"], look["text"]) == ("look", "[Answered a look] Keep It")
+    assert (skill["how"], skill["text"]) == ("skill", "/skill:review-guide the open change")
+    told = said.told()
+    counts = {name: told[name] for name in told if name != "parts"}
+    assert counts == {
+        "there": True,
+        "days": [DAY],
+        "started": 0,
+        "torn": 0,
+        "left_out": 0,
+        "unread": 0,
+        "other": 0,
+        "kept": {},
+        "said": 4,
+        "withheld": 0,
+    }
+
+
+def a_line_nobody_typed_is_counted_and_left_out(said: Said) -> None:
+    said.quest(WORKED)
+    said.day(DAY, line("You are a new seat: read the brief", how="start"), line("Go on"))
+    assert said.run().returncode == 0
+    assert [one["text"] for one in said.lines()] == ["Go on"]
+    assert (said.told()["started"], said.told()["said"]) == (1, 1)
+    assert said.written().count(b"new seat") == 0
+
+
+def only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out(said: Said) -> None:
+    said.quest(WORKED)
+    said.quest(PRIVATE, more="documents: home\n")
+    said.quest(OVER, status="concluded")
+    said.day(
+        DAY,
+        line("unspoken to none", quest=None),
+        line("unspoken at home", quest=PRIVATE, at=f"{DAY}T03:04:05.678Z"),
+        line("unspoken once over", quest=OVER),
+        line("unspoken to a quest never kept", quest=NEVER),
+        line("unspoken to none again", quest=None),
+        line("spoken"),
+    )
+    assert said.run().returncode == 0
+    assert [(one["quest"], one["text"]) for one in said.lines()] == [(WORKED, "spoken")]
+    assert said.told()["kept"] == {
+        "it was said to a session with no quest": 2,
+        "its quest keeps its documents home": 1,
+        "its quest has ended or is not listed": 2,
+    }
+    written = said.written()
+    assert written.count(b"unspoken") == 0, "the words of a line that goes unsaid were written"
+    # Nor when it was said, to which session, or to which quest that isn't listed.
+    assert written.count(b"03:04:05") == 0, "the time of a line said to a quest kept home went out"
+    assert written.count(NEVER.encode()) == 0, "the id of a quest that isn't listed went out"
+
+
+def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
+    said.quest(WORKED)
+    # Joined here, so the source never holds the shape of a token.
+    token = "gh" + "p" + "_" + "A1b2C3d4" * 3
+    long = "word " * 200
+    unseen = "\u200b"
+    said.day(
+        DAY,
+        line(f"use {token} for it"),
+        line(f"the pass{unseen}word: {'hunter' + '2hunter2'}"),
+        line(long),
+        line(f"{'x' * (MOST - 2)} {token}"),
+        # What shows as nothing takes none of the room a secret past the cut is weighed in.
+        line(f"{'x' * (MOST - 30)} {unseen * 1029}{token}"),
+        # And words that show as nothing for longer than a pass goes through are withheld.
+        line(f"{unseen * 70_000}{token}"),
+        line("y" * MOST),
+        line("z" * (MOST + 1)),
+        line(f"{'v' * MOST}{unseen}"),
+    )
+    assert said.run().returncode == 0
+    token_said, split, cut, straddles, behind, far, whole, over, whole_as_shown = said.lines()
+    reason = "it holds something shaped like a secret"
+    for withheld in (token_said, split, straddles, behind, far):
+        assert (withheld.get("withheld"), withheld.get("text")) == (reason, None), withheld
+    assert (cut["text"], cut["cut"]) == (long[:MOST], True)
+    assert (whole["text"], whole.get("cut")) == ("y" * MOST, None)
+    assert (over["text"], over.get("cut")) == ("z" * MOST, True)
+    assert (whole_as_shown["text"], whole_as_shown.get("cut")) == ("v" * MOST, None)
+    assert said.told()["withheld"] == len([token_said, split, straddles, behind, far])
+    assert said.written().count(token[:12].encode()) == 0, "part of a token was written"
+
+
+def the_last_days_by_the_clock_go_out(said: Said) -> None:
+    said.quest(WORKED)
+    for back in range(-3, 7):
+        said.day(day(back), line(f"said {back} days back", at=f"{day(back)}T09:00:00.000Z"))
+    # A second machine's file of the newest day goes with it.
+    said.day(DAY, line("said elsewhere", machine="room-7"), machine="room-7")
+    # A name whose day is no date is ahead of every clock, and one before any is long past.
+    said.day("9999-99-99", line("said never"))
+    said.day("0000-00-00", line("said before any"))
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    # Today and the two days before, and a day ahead for a record kept under another zone.
+    last = range(-1, DAYS_SAID)
+    assert said.told()["days"] == sorted(day(back) for back in last)
+    texts = sorted(one["text"] for one in said.lines())
+    assert texts == sorted([*(f"said {back} days back" for back in last), "said elsewhere"])
+    # What is dated further ahead is counted, so a clock set wrong shows; what aged out isn't.
+    assert said.told()["unread"] == len([-3, -2, "9999-99-99"])
+    assert "3 days of what was said are dated ahead of the clock" in done.stderr, done.stderr
+
+
+def what_is_no_line_of_the_record_is_counted_and_goes_nowhere(said: Said) -> None:
+    said.quest(WORKED)
+    # Joined here, so the source never holds the shape of a token.
+    token = "gh" + "p" + "_" + "A1b2C3d4" * 3
+    torn: list[Json | str] = [
+        "astray: not json",
+        json.dumps(["astray"]),
+        line("astray", how="whispered"),
+        line("astray", how=["typed"]),
+        line("astray", how={"typed": 1}),
+        line("astray", how=None),
+        line("astray", address="not an address"),
+        line("astray", address="41045D1F astray"),
+        line("astray", at="yesterday"),
+        line("astray", at=f"{DAY}T14:02:03.456Z astray"),
+        line("astray", at=f"{DAY}T14:02:03.456789Z"),
+        line("astray", quest="QEST-astray"),
+        line("astray", quest=f"{WORKED} astray"),
+        line("astray", quest=[WORKED]),
+        line("astray", session="a b"),
+        line("astray", session="astray-session"),
+        line("astray", session=f"{SESSION}-astray"),
+        line("astray", machine="../astray"),
+        line("astray", machine="laptop astray"),
+        # Well shaped as a machine's name, and shaped like a secret.
+        line("astray", machine=token),
+        line(["astray"]),
+        line("astray " * (MOST_OF_A_SAID_LINE // 7)),
+        "[" * 100_000,
+    ]
+    said.day(DAY, *torn, line("whole"))
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    assert [one["text"] for one in said.lines()] == ["whole"]
+    assert (said.told()["torn"], said.told()["said"]) == (len(torn), 1)
+    written = said.written()
+    assert written.count(b"astray") == 0, (
+        "something of a line that is no line of the record went out"
+    )
+    assert written.count(token[:12].encode()) == 0, "a token given as a machine's name went out"
+
+
+def half_a_pair_of_marks_costs_a_pass_nothing(said: Said) -> None:
+    said.quest(WORKED)
+    # As JavaScript writes half of an emoji a paste was cut through: an escape no file can hold.
+    half = json.dumps(line("cut here ")).replace("cut here ", "cut here \\ud83d")
+    said.day(DAY, half, line("whole"))
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    assert [one["text"] for one in said.lines()] == ["cut here ?", "whole"]
+    assert said.told()["torn"] == 0
+
+
+def a_days_newest_lines_go_and_the_rest_are_counted(said: Said) -> None:
+    said.quest(WORKED)
+    over = 5
+    said.day(DAY, *(line(f"line {at}") for at in range(MOST_SAID + over)))
+    assert said.run().returncode == 0
+    lines = said.lines()
+    assert (len(lines), said.told()["left_out"]) == (MOST_SAID, over)
+    assert (lines[0]["text"], lines[-1]["text"]) == (f"line {over}", f"line {MOST_SAID + over - 1}")
+    assert len(said.told()["parts"]) > 1, "two thousand lines went in one part"
+    # A day at its most, of lines as short as one can be, is read in the room the unit gives.
+    short = (MOST_OF_A_DAY - 1024) // 3
+    said.day(DAY, "xy\n" * (short - 1) + json.dumps(line("the newest")))
+    done = said.run()
+    assert done.returncode == 0, done.stderr[-300:]
+    assert [one["text"] for one in said.lines()] == ["the newest"]
+    told = said.told()
+    assert (told["left_out"], told["torn"]) == (short - MOST_SAID, MOST_SAID - 1)
+
+
+def a_pass_reads_so_many_files_and_sends_so_many_lines(said: Said) -> None:
+    said.quest(WORKED)
+    machines = MOST_DAYS_FILES + 2
+    for at in range(machines):
+        name = f"room-{at:02d}"
+        said.day(DAY, *(line(f"{name} line {n}", machine=name) for n in range(600)), machine=name)
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    told = said.told()
+    # The files past a pass's most are counted unread, and of what the rest hold the newest go.
+    assert told["unread"] == machines - MOST_DAYS_FILES
+    assert told["said"] == MOST_SAID_A_PASS
+    assert told["left_out"] == MOST_DAYS_FILES * 600 - MOST_SAID_A_PASS
+    assert said.lines()[-1]["text"] == f"room-{machines - 1:02d} line 599"
+    assert "2 are more than a pass reads" in done.stderr, done.stderr
+
+
+def a_day_that_cant_be_read_is_counted_and_costs_only_itself(said: Said) -> None:
+    said.quest(WORKED)
+    elsewhere = said.root / "elsewhere.jsonl"
+    elsewhere.write_text(json.dumps(line("reached through a link")) + "\n")
+    said.day(day(1), line("read"))
+    # Each under the newest day, so one that can't be read takes no day's place.
+    (said.record / f"{DAY}-from-linked.jsonl").symlink_to(elsewhere)
+    (said.record / f"{DAY}-from-folder.jsonl").mkdir()
+    with (said.record / f"{DAY}-from-large.jsonl").open("wb") as large:
+        large.truncate(MOST_OF_A_DAY + 1)
+    # A file under no day's name is none of the record's, and is counted as that.
+    (said.record / "notes.jsonl").write_text(json.dumps(line("under another name")) + "\n")
+    (said.record / f"{DAY}-from-under_score.jsonl").write_text(json.dumps(line("another")) + "\n")
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    assert [one["text"] for one in said.lines()] == ["read"]
+    assert (said.told()["unread"], said.told()["other"]) == (UNREADABLE, 2)
+    assert done.stderr.count("a day of what was said is not listed") == UNREADABLE
+    assert "1 lines said over 2 days" in done.stdout, done.stdout
+    assert "3 files unread and 2 no day's" in done.stdout, done.stdout
+
+
+def no_record_yet_is_said_and_fails_nothing(said: Said) -> None:
+    said.quest(WORKED)
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    assert (said.told()["there"], said.told()["said"], said.told()["parts"]) == (False, 0, [])
+    assert "no record of what was said is there yet" in done.stdout, done.stdout
+    # A link where the folder would be is not followed to one.
+    (said.root / "real").mkdir()
+    (said.root / "real" / f"{DAY}-from-laptop.jsonl").write_text(json.dumps(line("linked")) + "\n")
+    said.record.symlink_to(said.root / "real")
+    assert said.run().returncode == 0
+    assert (said.told()["there"], said.told()["said"]) == (False, 0)
+    # A pass told of no record says nothing of one.
+    done = said.run("--seen", str(said.root / "seen.json"))
+    assert done.returncode == 0, done.stderr
+    index = json.loads((said.into / "open-quests.json").read_text())
+    assert sorted(name for name in index if name == "lines") == []
+    assert "said" not in done.stdout, done.stdout
+
+
+def a_pass_lays_its_parts_under_the_letter_the_last_did_not(said: Said) -> None:
+    said.quest(WORKED)
+    said.day(DAY, *(line(f"line {at} " + "w" * 500) for at in range(700)))
+    assert said.run().returncode == 0
+    first = [part["name"] for part in said.told()["parts"]]
+    assert len(first) > 1, first
+    assert first[0] == "open-quests-lines-a-00.json", first
+    said.day(DAY, line("one line now"))
+    assert said.run().returncode == 0
+    assert [part["name"] for part in said.told()["parts"]] == ["open-quests-lines-b-00.json"]
+    # The last pass's parts stand until the next lays over them, for a reader mid-copy.
+    standing = sorted(path.name for path in said.into.glob("open-quests-lines-*"))
+    assert standing == sorted([*first, "open-quests-lines-b-00.json"])
+    assert said.run().returncode == 0
+    standing = sorted(path.name for path in said.into.glob("open-quests-lines-*"))
+    assert standing == ["open-quests-lines-a-00.json", "open-quests-lines-b-00.json"]
+    assert [one["text"] for one in said.lines()] == ["one line now"]
+
+
+def main() -> None:
+    """Run every case against the program named, each over a folder of its own.
+
+    A case lays its lines under the day the clock gave as this began, and the program reads
+    the clock itself: where a case fails and midnight has passed since, every case is run
+    again, on the day that has come, and that run's end is this one's.
+    """
+    cases = [
+        what_was_said_to_an_open_quest_is_listed_with_its_words,
+        a_line_nobody_typed_is_counted_and_left_out,
+        only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out,
+        a_secret_said_is_withheld_and_a_long_line_is_cut,
+        the_last_days_by_the_clock_go_out,
+        what_is_no_line_of_the_record_is_counted_and_goes_nowhere,
+        half_a_pair_of_marks_costs_a_pass_nothing,
+        a_days_newest_lines_go_and_the_rest_are_counted,
+        a_pass_reads_so_many_files_and_sends_so_many_lines,
+        a_day_that_cant_be_read_is_counted_and_costs_only_itself,
+        no_record_yet_is_said_and_fails_nothing,
+        a_pass_lays_its_parts_under_the_letter_the_last_did_not,
+    ]
+    for case in cases:
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                case(Said(sys.argv[1], Path(root)))
+        except AssertionError:
+            if day() == DAY:
+                raise
+            sys.exit(subprocess.run([sys.executable, *sys.argv], check=False).returncode)
+        print(f"ok  {case.__name__}")
+
+
+if __name__ == "__main__":
+    main()

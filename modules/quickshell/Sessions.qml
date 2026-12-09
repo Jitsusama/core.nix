@@ -745,8 +745,10 @@ Singleton {
     // Each offered session with the way it came, which decides whether one
     // kept nowhere comes back without a window (Reopening.broughtBack): on
     // 2026-11-21 the session alone went on, and two kept nowhere got one.
+    // No word to open none comes in on one: only a hand-over says it
+    // (SessionStarts.wordLeft).
     function wayCame(one) {
-        return Object.assign({}, one.session, { way: one.way });
+        return Object.assign(SessionStarts.wordLeft(one.session), { way: one.way });
     }
 
     // Every session there is to reopen: the last boot's, then those apart.
@@ -2816,7 +2818,9 @@ Singleton {
         for (const one of given.filter(each => each.fresh)) {
             if (one.windowless)
                 console.info(SessionLines.freshDecides(one.id, wordsShown));
-            root.decideFresh(one, gone);
+            // Left on the entry too, so one its decider gives back to the
+            // walk opens its window, as the line above says.
+            root.decideFresh(SessionStarts.wordLeft(one), gone);
         }
         return given.length === listed.length ? "taken"
             : `taken ${given.length} of ${listed.length}`;

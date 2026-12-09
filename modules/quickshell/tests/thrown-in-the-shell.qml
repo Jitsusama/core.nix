@@ -16,7 +16,19 @@ ShellRoot {
 
     // Quickshell hears Qt.exit only once the shell has loaded, so the case
     // runs just after.
-    Component.onCompleted: Qt.callLater(root.cases)
+    Component.onCompleted: Qt.callLater(root.run)
+
+    // A case that throws ends as a failure saying what threw, as thrown.qml's
+    // does: left bare, its throw reached no Qt.exit and the shell sat out the
+    // check's sixty seconds with no FAIL line (a council, 2026-12-09).
+    function run() {
+        try {
+            cases();
+        } catch (error) {
+            console.warn(`FAIL the case threw: ${error}`);
+            Qt.callLater(() => Qt.exit(1));
+        }
+    }
 
     // A member read off nothing, as a slip in a source reads one.
     function answer(words) {

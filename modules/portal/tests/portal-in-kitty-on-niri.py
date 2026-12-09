@@ -62,6 +62,13 @@ by its deadline:
   that fence, and its row returns and the
   line says it is back, no key pressed; and `:q` and
   Return put the finder away;
+- after F1 the finder lists the portal's keys, the first place they work
+  in over the key pressed there; after / and words of what a key does the
+  two keys that close the window are listed and that place is not; after
+  Escape, j and Return the line says the key chosen opens nothing and
+  where it is pressed; `:q` and Return put the list away, and Space and ?
+  and then `:help` and Return each float it again, which takes kitty
+  sending F1 as the portal reads it;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
@@ -272,6 +279,14 @@ HAS_CLOSED = "closed The Launcher Finds"
 BRINGING = "bringing The Launcher Finds"
 RETURNS = "its row returns once it runs"
 IS_BACK = " is back"
+# The first place the list of the portal's keys names, and what the key
+# pressed there does; words of what the two keys that close the window do,
+# and what the line says of the first of them at Return.
+PLACED = "While the cell has the keys"
+KEYED = "Take the keys from the cell"
+CLOSES_BY = "leaving the cell"
+CLOSES = "Close the window, leaving the cell running"
+ONLY_READ = "nothing to open: Space w is pressed in Normal"
 # The later of the two things the other cell murmured, and a word of the
 # earlier, which is no row until a word of it is typed.
 LATER = "murmured  The first pair is linked"
@@ -505,6 +520,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
     out_and_in(desk, pictures)
+    through_the_keys(desk, pictures)
     through_the_outline(desk, pictures)
     from_part_to_part(desk, pictures)
     to_rows_of_the_view(desk, pictures)
@@ -547,6 +563,45 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     shot(pictures, "1b-the-wheel-turned-on")
     press("i")
     held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+
+
+def through_the_keys(desk: Desk, pictures: Path) -> None:
+    """List the portal's own keys each way, find two by what they do, and open none."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press("-k", "F1")
+    held(
+        lambda: shows(PLACED) and shows(KEYED),
+        "F1 hadn't listed the portal's keys under where each works",
+    )
+    shot(pictures, "17i-f1")
+    press(f"/{CLOSES_BY}")
+    held(
+        lambda: shows(CLOSES) and not shows(PLACED),
+        "words of what a key does hadn't found the keys that do it, and no other place",
+    )
+    shot(pictures, "17j-slash-its-words")
+    press("-k", "Escape")
+    press("j")
+    press("-k", "Return")
+    held(lambda: shows(ONLY_READ), "Return on a key hadn't said it opens nothing")
+    shot(pictures, "17k-escape-j-return")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(CLOSES), ":q and Return hadn't put the list of keys away")
+    held(lambda: opens(NORMAL), "the list of keys put away hadn't left Normal")
+    press(" ")
+    press("?")
+    held(lambda: shows(PLACED), "Space and ? hadn't listed the portal's keys")
+    shot(pictures, "17l-space-question-mark")
+    press("ZZ")
+    held(lambda: not shows(PLACED), "Z twice hadn't put the list of keys away")
+    press(":help")
+    press("-k", "Return")
+    held(lambda: shows(PLACED), ":help and Return hadn't listed the portal's keys")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(PLACED), ":q and Return hadn't put the list away again")
+    held(lambda: opens(NORMAL), "the list put away again hadn't left Normal")
 
 
 def through_the_outline(desk: Desk, pictures: Path) -> None:

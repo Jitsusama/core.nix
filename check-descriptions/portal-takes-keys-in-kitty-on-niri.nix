@@ -28,6 +28,10 @@
   ran under and the word that it opens no window of its own to a stand-in for the desktop's shell in the words
   its door takes, the line saying it is being brought back and its row returns once it runs, its row
   returning and the line saying it is back once the node says it runs,
+  lists at F1 every key it takes under where each works, finds by words of what they do
+  the two that close the window and no place but theirs, says at Return on one that it
+  opens nothing and where that key is pressed, puts the list away at :q, and lists the
+  keys again at Space and ? and at :help,
   lists at g and O the parts of
   the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that

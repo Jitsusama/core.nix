@@ -1692,16 +1692,16 @@ Provider {
         // asks isn't known, so none go.
         const standsFor = answers?.want ?? "";
         const stale = now.asking === true && answers === null ? []
-            : TalkAnswers.stale(answeredTo[to], standsFor);
+            : TalkAnswers.stale(answeredTo[to], standsFor, answers?.says);
         if (stale.length > 0)
             Qt.callLater(() => {
                 launcher?.drafts?.settle({ [to]: stale
                     .map(typed => ({ words: typed, stage: "answered" })) });
                 answeredTo = Object.assign({}, answeredTo,
-                    { [to]: TalkAnswers.letGo(answeredTo[to], standsFor) });
+                    { [to]: TalkAnswers.letGo(answeredTo[to], standsFor, answers?.says) });
             });
         return (asked === null ? [] : [asked]).concat(TalkAnswers
-            .standing(answeredTo[to] ?? [], want, Date.now())
+            .standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
             .map(one => TalkAnswers.shown(one, working, words, dayOf)));
     }
 
@@ -3622,10 +3622,15 @@ Provider {
         // nothing is kept, so its Talk shows no words he didn't send; a walk is told why
         // (Launcher.qml's walkedRun), and `then` hears it refused, its row saying why. His
         // first to an ask, not to its id: a session's next ask of a kind is said under the
-        // id of the last while that one stands, so what it asks is kept beside the id.
-        const says = TalkAnswers.asksOf(wantOf(to));
+        // id of the last while that one stands, so what it asks is kept beside the id. And
+        // to the ask he was shown: what the Talk or row drew (`chose.answers.says`) is what
+        // the answer is kept as answering, and where the want held now says otherwise it's
+        // refused, as the daemon, reading the id alone, would hand it to an ask he never saw
+        // (#9138's round). A row that says nothing of what it drew is held to the want now.
+        const asksNow = TalkAnswers.asksOf(wantOf(to));
+        const says = chose.answers.says ?? asksNow;
         const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
-            says: says };
+            says: says, drawn: chose.answers, asksNow: asksNow };
         const refused = TalkAnswers.answerRefused(Sprouting.fromJoel(launcher), asked,
             Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
         if (refused !== null) {

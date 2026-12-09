@@ -118,7 +118,7 @@ mod tests {
     fn the_float_names_each_key_its_verb_and_what_it_does_in_the_window_s_middle() {
         let (rows, drew) = drawn(60, 13);
         assert!(drew, "a window of sixty squares had no room");
-        let listed: Vec<&str> = rows[4..8].iter().map(|row| row.trim_end()).collect();
+        let listed: Vec<&str> = rows[4..9].iter().map(|row| row.trim_end()).collect();
         let left = " ".repeat(11);
         assert_eq!(
             listed,
@@ -127,11 +127,12 @@ mod tests {
                 format!("{left}f  find   any cell, by name"),
                 format!("{left}n  next   the next cell that needs you"),
                 format!("{left}w  close  leaves the cell running"),
+                format!("{left}?  keys   every key here"),
             ]
         );
         // Nothing else is written, over it or under: the cell shows.
         for (at, row) in rows.iter().enumerate() {
-            assert!((4..8).contains(&at) || row.is_empty(), "row {at}: {row:?}");
+            assert!((4..9).contains(&at) || row.is_empty(), "row {at}: {row:?}");
         }
     }
 
@@ -143,15 +144,15 @@ mod tests {
         let mut frame = Frame::new(60, 14);
         assert!(draw(&mut frame, 13, &theme), "it had no room");
         let ground = |column: u16, row: u16| frame.get(column, row).style.ground;
-        // Forty-two squares by six rows of shade, from square nine and
+        // Forty-two squares by seven rows of shade, from square nine and
         // row three, and the cell's own ground past each edge.
         for (column, row, shaded) in [
             (9, 3, true),
-            (50, 8, true),
+            (50, 9, true),
             (8, 3, false),
-            (51, 8, false),
+            (51, 9, false),
             (9, 2, false),
-            (50, 9, false),
+            (50, 10, false),
         ] {
             assert_eq!(ground(column, row) == sunken, shaded, "{column}, {row}");
         }
@@ -179,14 +180,15 @@ mod tests {
         assert!(whole(46), "forty-six squares gave up what each verb does");
         assert!(!whole(45), "forty-five squares said what each verb does");
         // Keys and verbs take eight squares, a step of shade and the
-        // cell showing at each side; verbs take four rows the same way.
-        for (columns, rows, fits) in [(16, 8, true), (15, 8, false), (16, 7, false)] {
+        // cell showing at each side; verbs take five rows the same way.
+        for (columns, rows, fits) in [(16, 9, true), (15, 9, false), (16, 8, false)] {
             assert_eq!(drawn(columns, rows).1, fits, "{columns} by {rows}");
         }
     }
 
     #[test]
     fn the_line_says_each_key_and_its_verb() {
-        assert_eq!(on_a_line(), ["b back", "f find", "n next", "w close"]);
+        let said = ["b back", "f find", "n next", "w close", "? keys"];
+        assert_eq!(on_a_line(), said);
     }
 }

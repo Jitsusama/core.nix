@@ -6843,6 +6843,83 @@ def test_a_part_served_before_a_closing_is_found_from_the_root_at_the_next_openi
     shell.close_launcher()
 
 
+def test_a_part_first_served_in_an_opening_is_found_from_the_root_in_it(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A part Power first serves during an opening is found from the root in that opening.
+
+    A place its source has said nothing of has no parts among the spots, and they were made
+    again only as the launcher closed. With the machine daemon answering late, as it does under
+    the net's load, Battery's Health stayed unfound from the root until the next closing: 8 of
+    the net's 92 goes-places runs from 6 to 9 Dec 2026, and a lab run that held the daemon
+    still through a shell's start. Here the shell starts with Power's watch left unanswered,
+    so its first spots are made without the battery; inside Machine's Power the watch is
+    answered, and, back at the root in the same opening, Health is found.
+    """
+    where = "Machine \u203a Power \u203a Battery"
+
+    def health(shown: Json) -> bool:
+        """Say whether the battery's Health is listed, saying where it lives."""
+        return any(
+            thing["reads"].startswith("Health ") and where in thing["reads"]
+            for thing in shown["things"]
+        )
+
+    said = "92% of design"
+    row = {
+        "key": "row:power:health",
+        "thing": "power:health",
+        "place": "power",
+        "kind": "figure",
+        "order": 3,
+        "depth": 0,
+        "name": "Health",
+        "side": [{"said": said}],
+        "acts": [{"key": "verb:copy", "copy": said}],
+    }
+    machine.close()
+    back = StandIn(machine.path, later=("place:power",))
+    try:
+        back.told([*battery(80), {"key": "row:power:health", "kind": "row", "row": row}], [])
+        started = shell.mark()
+        shell.restart()
+        shell.reported("spots made while closed", lambda _: True, started)
+        shell.unshared()
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.type_in("machine", selecting="Machine")
+        shell.step_in()
+        shell.launcher_until(holds("Power"))
+        shell.down_to("Power")
+        shell.step_in()
+        shell.launcher_until(lambda shown: shown["path"][-1:] == ["Power"])
+        unsaid = shell.showing()["rows"]
+        back.let("place:power")
+        shell.launcher_until(holds("Battery"))
+        # Back at the root with nothing closed: up out of Power and of Machine, and the
+        # word that found Machine taken off the line.
+        shell.normal()
+        shell.send_chars("--")
+        shell.launcher_until(lambda shown: not shown["held"])
+        shell.on_find()
+        shell.as_account("wtype " + " ".join(["-k BackSpace"] * len("machine")))
+        shell.launcher_until(lambda shown: shown["typed"] == "")
+        shell.type_in("health")
+        try:
+            shell.launcher_until(health)
+            found = True
+        except AssertionError:
+            found = False
+        things = [thing["reads"] for thing in shell.showing()["things"]]
+        shell.close_launcher()
+    finally:
+        back.close()
+    assert "Battery" not in unsaid, (
+        f"Battery was listed before Power's watch was answered: {unsaid}"
+    )
+    assert found, f"Health, first served in this opening, wasn't found from the root: {things}"
+
+
 def heat(degrees: int) -> list[Json]:
     """Give Heat's headline and Processor row at `degrees`, as heat_rows.rs serves them."""
     said = f"{degrees}.0 \u00b0C"

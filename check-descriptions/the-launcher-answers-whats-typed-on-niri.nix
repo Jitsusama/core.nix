@@ -16,6 +16,8 @@
   row a narrowing letter kept and, for a first letter, only
   the rows in view and one past them, reads on a long name while it's selected, tells the meaning daemon the
   parts its places hold and adds one meant below what the letters found, saying where it lives,
+  finds from the root, in the opening it's first served in, a part of a place its daemon
+  hadn't answered as the spots were made,
   and warns of nothing it drew;
   WARP, read by the real warp from a stand-in warp-cli, says how its link stands in Network
   after Traffic, and its service not answering, and its :disconnect runs warp disconnect and

@@ -22,6 +22,7 @@
 //! - `line`: the one line under the cell.
 //! - `lines`: what every cell says of itself, found across them all.
 //! - `finder`: the float that finds a cell, and what it lists.
+//! - `help`: every key the portal takes, as the finder lists them.
 //! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
@@ -42,6 +43,7 @@ pub mod finder;
 pub mod folds;
 pub mod frame;
 mod handed;
+pub mod help;
 pub mod keys;
 pub mod language;
 pub mod last;

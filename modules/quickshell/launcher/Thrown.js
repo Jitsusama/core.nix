@@ -9,14 +9,18 @@
 // the VM tests' error nets look for, a thrown value that isn't an Error, or
 // one named otherwise, said as "Error"; and a first line not shaped wholly
 // as a frame, as another engine's "Error: message" is, is left out, so no
-// message can come in through it. Only the frame's name is held clear of
-// an `@`: Quickshell's own addresses hold one (`qs:@/qs/Launcher.qml`), so
-// a frame refused for a second had every throw of the live shell said
-// with no place (a council, 2026-12-09). A throw that can't be said even
+// message can come in through it. A frame holds no space, and its name,
+// what stands before its first `@`, no colon, which a message's line has
+// after its kind whether a space follows or not. The name was held clear
+// of an `@` before, which held nothing, a line's first `@` being where
+// its name ends; and the address after it may hold more, since
+// Quickshell's own hold one (`qs:@/qs/Launcher.qml`) and a frame refused
+// for a second had every throw of the live shell said with no place (two
+// councils, 2026-12-09). A throw that can't be said even
 // so, as an Error whose name is a Symbol can't, is said as a bare
 // "Error: thrown", so saying a throw never throws in its turn.
 const errorKind = /^[A-Za-z]*Error$/;
-const frameLine = /^[^\s@]*@\S+:\d+(:\d+)?$/;
+const frameLine = /^[^\s:]*@\S+:\d+(:\d+)?$/;
 function shown(error) {
     try {
         const real = error instanceof Error;
