@@ -836,17 +836,19 @@ ShellRoot {
                 leftSaid === 1 && JSON.stringify(dropped) === "[true]",
                 JSON.stringify([leftSaid, dropped]));
             // The refusing's beginning is the notices' own stamp, made at the first of
-            // the two refusals just come. It's aged 42 s here and never written again
-            // till an answer ends it, so the refusals after it go on from it and the
-            // journal's line for its end says how long it stood by it. Every case wrote
+            // the two refusals just come. It's aged 42 s here and the launcher writes it
+            // no more till an answer ends it, so the refusals after it go on from it and
+            // the journal's line for its end says how long it stood by it. Every case wrote
             // the beginning by hand after the refusing's last refusal, so the stamping
             // could go, or be made at each refusal, and every check stay green (a
             // council, 2026-12-09).
             const stampedBy = Date.now() - pastNotices.searchlessFrom;
             pastNotices.searchlessFrom -= 42000;
             refusingBegan = pastNotices.searchlessFrom;
+            // Any age short of the 42 s one aged reads tells a stamp just made from one
+            // unmade or left from before, however the builder stalls.
             expect("the notices' refusing is stamped as it begins",
-                stampedBy >= 0 && stampedBy < 5000, stampedBy);
+                stampedBy >= 0 && stampedBy < 30000, stampedBy);
             // A daemon that said it can't search isn't asked again for a minute, so
             // a key waits on it no more than on one that's gone, and its refusal
             // is said in the journal once (the check reads the line, home.nix).
@@ -929,6 +931,13 @@ ShellRoot {
             expect("a refusing goes on from its first refusal, each one after it refused",
                 pastNotices.searchlessFrom === refusingBegan,
                 pastNotices.searchlessFrom - refusingBegan);
+            // Aged anew here, in the block of the answer that says the line: between the
+            // first ageing and this answer sit the stand-in's replies over its socket,
+            // so a builder stalled a second and a half there had the line read 44 s and
+            // the script fail as a miscount. That the stamp was made, and stood, the two
+            // expects before this hold; the line holds that it's told by the stamp (a
+            // council, four reading it so, 2026-12-09).
+            pastNotices.searchlessFrom = Date.now() - 42000;
             const refusedStill = pastNotices.searchless;
             Object.assign(pastNotices.answers.asking, { parqy: 0, parqz: 0 });
             pastNotices.answers.wanted = "parqy";
@@ -967,7 +976,13 @@ ShellRoot {
             // a switch went unasked for the rest of the old one's minute, the notices
             // having nothing of their own to search with meanwhile. The ask it makes is
             // let go unanswered here, its answer no case's to read. Its line is held to
-            // when the refusing began, as the answer's is above.
+            // when the refusing began, as the answer's is above: the notices' own stamp,
+            // made anew by the refusal this stage began on and aged in the hello's own
+            // block. Written by hand unasked, a stamp made only at the first refusal the
+            // shell ever saw passed every check (the same council).
+            const stampedAgain = Date.now() - pastNotices.searchlessFrom;
+            expect("a refusing begun again is stamped anew",
+                stampedAgain >= 0 && stampedAgain < 30000, stampedAgain);
             pastNotices.searchlessFrom = Date.now() - 42000;
             const began = pastNotices.searchlessFrom;
             link.told({ id: "hello" });
@@ -1137,13 +1152,16 @@ ShellRoot {
             pastNotices.awaits("part");
             const madeAgain = taken();
             const stale = marks.part;
-            stale.at -= bound;
+            const madeAt = stale.at;
+            stale.at = madeAt - bound;
             const leftAlone = pastNotices.awaits("part");
             // A second short of the minute it's left still: aged straight to the minute,
             // an ask left for any time past its bound passed (a council, 2026-12-09).
-            stale.at -= pastNotices.whole.ready.searchlessFor - bound - 1000;
+            // Each age is set from the ask's making, as the rows' cases set theirs:
+            // summed on the ageing above, it held only while that ageing stayed the bound.
+            stale.at = madeAt - pastNotices.whole.ready.searchlessFor + 1000;
             const leftShort = pastNotices.awaits("part");
-            stale.at -= 1001;
+            stale.at = madeAt - pastNotices.whole.ready.searchlessFor - 1;
             const onceMore = pastNotices.awaits("part");
             const newest = taken();
             const saidBy = [dropped.length, leftSaid];
