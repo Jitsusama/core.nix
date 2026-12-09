@@ -12394,7 +12394,8 @@ an agent asking either, or the list, is refused. The stop is
 write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
-"resumes", "reopens", "carried", "left_started_by", "arrives",
+"resumes", "reopens", "carried", "left_started_by",
+"left_with_no_starter", "arrives",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
@@ -12419,6 +12420,12 @@ word, kept as a start's `starter` below says, where the carry arrives
 here; and, of the start by which this node itself brings back a
 session whose carry it carried on failed, the cell that carry's line
 kept; the book then names it as the starter of that start, as below,
+`left_with_no_starter` the id of the session such a start of the
+node's own brings back, where the node read no starter of it off
+that carry's line, written of no other start, only where it is so
+and only by a node that keeps it, so a line an older node wrote
+again says none; the book then names no starter of that start, as
+below,
 `arrives` true where the node read the start's command as shaped like
 a carried session's arrival, whoever asked it and however it counted,
 which only a node that keeps it writes, so a line an older node wrote,
@@ -12591,7 +12598,8 @@ machine names neither; of a carry's arrival, or of a node's own
 bringing back of a session whose carry failed, whose line names the
 starter its session left with, it names a `starter_quest` only where
 that starter is the cell that asked, since the quest that line keeps
-is the asking cell's. A node older than `owner` passes over it.
+is the asking cell's, and none where the line says its session left
+with no starter. A node older than `owner` passes over it.
 
 A start may carry `made_by`, who asked for its cell: `{"cell": ADDRESS}`
 or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
@@ -12742,7 +12750,8 @@ person's, with `--session` and its id alone, or one the node didn't
 hold as ended, is booked as new work and names who asked that; but
 the start by which a node itself brings back a session whose carry
 failed names nobody where its line names the starter that session
-left with (`left_started_by`), whatever its words. A
+left with (`left_started_by`) or says it left with none
+(`left_with_no_starter`), whatever its words. A
 start worded in an arrival's shape is marked `arrives` whatever else
 its words begin, so new work so worded names nobody: an asker's words
 can take its name away and put no other in. A line an older node
@@ -22050,9 +22059,13 @@ A session a node brings back itself, once the carry it carried on
 failed with nothing started where it went, runs again in a hold the
 node's own ask starts. Where the line that carry kept names the
 session's starter, the book names that cell the starter of this hold
-too, in place of whichever cell the start is booked as asked by;
-where the line names none, the hold's starter is as that start is
-booked.
+too, in place of whichever cell the start is booked as asked by.
+Where the line names none, as of a session the person started, or
+the node reads no line of that carry kept as failed as it asks the
+start, the start's own line says so (`left_with_no_starter`) and
+the book names no starter of this hold, whichever cell the start
+counts toward: that cell gains no end by the bringing back, and is
+told nothing of the hold as its starter.
 The cell the book
 names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends

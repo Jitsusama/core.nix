@@ -63,6 +63,12 @@ fn left_last(dir: &Path, lines: &mut usize) -> (bool, Value, Value) {
     )
 }
 
+/// The newest line of the book of starts in `dir`.
+fn booked_last(dir: &Path) -> Value {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
+}
+
 /// Stands the link's end that asks `room`, made in `dir` by [`a_room`]
 /// with that end as process 31, as holding the node's claim on
 /// `machine`, as the end of the link `machine` dialled does while it
@@ -455,9 +461,92 @@ async fn a_session_brought_back_after_its_carry_failed_keeps_the_starter_it_left
         (Value::Null, json!("OSPREY")),
         "the start that brings it back is booked naming the starter its carry's line kept"
     );
+    assert!(
+        booked_last(dir.path())["left_with_no_starter"].is_null(),
+        "and not as one that left with none"
+    );
     assert_eq!(
         skiff.starts.starters().of(&skiff.machine, &held),
         Some("OSPREY"),
         "so the book names that cell the starter of the hold it runs in again"
+    );
+}
+
+// The same bringing back where the failed carry's line names no
+// starter, as of a session the person started. The start counts
+// toward the cell that ordered the carry, so the book named that
+// cell the starter of a hold it never started: it could end a session
+// no cell could before, and the session's next carry left naming it.
+#[tokio::test]
+async fn a_session_brought_back_names_no_starter_where_its_failed_carry_kept_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "OSPREY");
+    // OSPREY's session, which ordered the carry, runs here yet, and
+    // the node asks as it was judged then: an agent, its starts
+    // counted toward that session, where fences run a command.
+    let orderer = json!({"session": "s-osprey", "addresses": ["OSPREY"], "groups": [],
+                         "busy": false, "state": "listening", "quest": "QEST-1",
+                         "at": jiff::Timestamp::now().to_string()});
+    skiff.store.start_here("s-osprey", orderer, true);
+    skiff.read_sessions();
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    skiff.vouched = Some(Arc::new(Vouched {
+        by: By::Agent(crate::declared::Kind::None),
+        charged: Some("s-osprey".to_owned()),
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    let failing = carry_fails(&skiff, (&session, began), "OSPREY", ("push", "it failed"));
+    tokio::pin!(failing);
+    let given = holder_given(dir.path(), &mut failing).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+    let_go.0.extend([holder, program]);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once its start is held");
+    let line = booked_last(dir.path());
+    assert_eq!(
+        (&line["started_by"], &line["left_started_by"]),
+        (&json!("OSPREY"), &Value::Null),
+        "the start counts toward the cell that ordered, and names no starter: {line}"
+    );
+    let unstarted = &line["left_with_no_starter"];
+    assert_eq!(unstarted, &json!("s-harbour"), "and says so: {line}");
+    assert_eq!(
+        skiff.starts.starters().of(&skiff.machine, &held),
+        None,
+        "so the book names no starter of the hold it runs in again"
+    );
+    let named = skiff.starts.named();
+    let quest = named.of(&skiff.machine, &held);
+    let quest = quest.and_then(|naming| naming.quest.clone());
+    assert_eq!(
+        (&line["quest"], quest),
+        (&json!("QEST-1"), None),
+        "nor the quest its line keeps as its starter's: {line}"
+    );
+    let again = Session {
+        held: Some(held.clone()),
+        ..session.clone()
+    };
+    assert_eq!(
+        skiff.starter_left(&again),
+        None,
+        "nor its next carry's line"
+    );
+    // The same words asked without the mark the node lays on its own
+    // bringing back are no such start: asked so while the person has
+    // stopped starts, they are refused for the stop and kept.
+    skiff.starts.stop().expect("starts are stopped");
+    let same = skiff.back_start("s-harbour");
+    let asked = answered(&skiff, Ok(Request::Start(same))).await;
+    let refused = booked_last(dir.path());
+    let why = refused["refused"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("the person stopped") && refused["left_with_no_starter"].is_null(),
+        "the same words with no mark are booked without the word: {asked:?} {refused}"
     );
 }

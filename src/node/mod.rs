@@ -5166,6 +5166,19 @@ struct Vouched {
     sprouted_from: Option<String>,
 }
 
+/// The start a node asks to bring back a session whose carry it
+/// carried on failed with nothing started where it went
+/// ([`Shared::back_here`]).
+struct BroughtBack {
+    /// Its command, word for word.
+    command: Vec<String>,
+    /// The session it brings back.
+    session: String,
+    /// The cell that carry's line kept as the session's starter here
+    /// as it left, or none where the node read none off it.
+    starter: Option<String>,
+}
+
 /// The machine a rooms ask names, trimmed, where it reads as a machine's
 /// name does: letters, digits, `.`, `-` and `_` alone, so what is
 /// written in `agent-rooms` is the machine judged and no other, never a
@@ -5652,11 +5665,10 @@ struct Shared<S> {
     /// every client, each judged as it asks.
     vouched: Option<Arc<Vouched>>,
     /// The start this node asks to bring back a session whose carry
-    /// it carried on failed, as its command, word for word, with the
-    /// cell that carry's line kept as the session's starter here
-    /// ([`Self::back_here`]); none for every client, and for every
-    /// other ask of the node's own.
-    brings_back: Option<Arc<(Vec<String>, String)>>,
+    /// it carried on failed, with what that carry's line kept of the
+    /// session's starter here ([`Self::back_here`]); none for every
+    /// client, and for every other ask of the node's own.
+    brings_back: Option<Arc<BroughtBack>>,
     /// Set once the node stops, so what it carries on in the background
     /// waits no longer.
     stopped: Arc<std::sync::atomic::AtomicBool>,
@@ -14648,8 +14660,11 @@ impl<S: Store> Shared<S> {
     /// start held here as `held` ([`starts::Starts::starters`]): the
     /// cell that asked an agent's start, or the cell the session a
     /// start brings in left with, which is all the book names of a
-    /// start booked as the person's; and of no hold two of `sessions`
-    /// claim, since the book can't say which of them it started.
+    /// start booked as the person's, and nobody of a start whose
+    /// line says its session left with no starter
+    /// ([`starts::Kept::left_with_no_starter`]); and of no hold two
+    /// of `sessions` claim, since the book can't say which of them
+    /// it started.
     fn started_here(&self, held: &str, address: &str, sessions: &[Session]) -> bool {
         self.starts
             .starters()
@@ -18390,9 +18405,7 @@ impl<S: Store> Shared<S> {
         }
         let start = self.back_start(id);
         let mut asking = self.asking_in(start.work.fence);
-        asking.brings_back = self
-            .failed_left_started_by(id)
-            .map(|starter| Arc::new((start.command.clone(), starter)));
+        asking.brings_back = Some(Arc::new(self.failed_left(id, &start.command)));
         let started = match answered(&asking, Ok(Request::Start(start))).await {
             Answer::Ok(Response::Started(started)) => started,
             Answer::Ok(other) => return Err(format!("its start was answered {other:?}")),
@@ -19984,7 +19997,7 @@ impl<S: Store> Shared<S> {
             .then(|| (quest.clone(), cut::waits_for(&asked, SPROUT_PRESENT_WITHIN)));
         let at = jiff::Timestamp::now().as_millisecond();
         asked.asked = said_asking((by, started_by.as_deref()), at, &asked.command, relayed);
-        let left_started_by = self.starter_carried(by, &mut asked, relayed);
+        let (left_started_by, unstarted) = self.starter_carried(by, &mut asked, relayed);
         let once = asked.once.take();
         let (mut lead, again) = match &once {
             Some(said) => {
@@ -20010,15 +20023,13 @@ impl<S: Store> Shared<S> {
             reopens,
             carried,
             left_started_by,
+            left_with_no_starter: unstarted,
             once,
             again: again.is_some(),
             relayed_from: relayed.map(|(from, _)| from.to_owned()),
             relay_proven: relayed.is_some_and(|(_, proven)| proven),
             quest,
-            sprouted_from: self
-                .vouched
-                .as_ref()
-                .and_then(|vouched| vouched.sprouted_from.clone()),
+            sprouted_from: self.vouched_sprouted_from(),
             ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
@@ -20079,6 +20090,14 @@ impl<S: Store> Shared<S> {
             self.looks_for_it_elsewhere(started, sought);
         }
         started.map(Response::Started)
+    }
+
+    /// The hold here whose session sprouted the start this node asks
+    /// as one it vouches for, where one did
+    /// ([`Vouched::sprouted_from`]).
+    fn vouched_sprouted_from(&self) -> Option<String> {
+        let vouched = self.vouched.as_ref()?;
+        vouched.sprouted_from.clone()
     }
 
     /// Whether a start of `command` shows a session of its hold soon
@@ -20495,57 +20514,71 @@ impl<S: Store> Shared<S> {
     /// node's own reading ([`Self::started_what_it_carries`]), said
     /// so to the machine the start is relayed to, or, of the start
     /// by which this node brings back a session whose carry failed,
-    /// what that carry's line kept
-    /// ([`Self::brought_back_started_by`]). Of one `relayed`
-    /// here it is what the relaying node said, kept as
+    /// what that carry's line kept ([`Self::brought_back`]). Of one
+    /// `relayed` here it is what the relaying node said, kept as
     /// [`Self::starter_relayed`] keeps one, by the proof the relay is
     /// counted beside its machine's alone by
-    /// ([`starts::Kept::relay_proven`]).
+    /// ([`starts::Kept::relay_proven`]). With it, the session that
+    /// start brings back where it is this node's own bringing back
+    /// and that carry's line kept no starter, which the line says in
+    /// place of one ([`starts::Kept::left_with_no_starter`]).
     fn starter_carried(
         &self,
         by: By,
         asked: &mut Start,
         relayed: Option<(&str, bool)>,
-    ) -> Option<String> {
+    ) -> (Option<String>, Option<String>) {
         use crate::wire::Maker;
         let said = asked.starter.take();
+        let back = self.brought_back(asked).filter(|_| relayed.is_none());
         let left = match relayed {
             Some(relay) => Self::starter_relayed(relay, said, asked),
             None => self
                 .started_what_it_carries(by, asked)
-                .or_else(|| self.brought_back_started_by(asked)),
+                .or_else(|| back.and_then(|back| back.starter.clone())),
         };
         asked.starter = left.clone().map(Maker::Cell).and_then(Maker::fit);
-        left
+        let unstarted = back.filter(|_| left.is_none());
+        (left, unstarted.map(|back| back.session.clone()))
     }
 
-    /// The cell this node's own carry kept as the starter of the
-    /// session `asked` brings back here, where `asked` is the start
-    /// this node itself asks once that carry, which it carried on,
-    /// failed with nothing started where it went
-    /// ([`Self::back_here`]): its command is, word for word, the one
-    /// that ask was made with, on the node's own clone that asks it
-    /// and nothing else. No client's ask is that clone's, so
-    /// whoever reopens a session starts it.
-    fn brought_back_started_by(&self, asked: &Start) -> Option<String> {
+    /// What this node's own carry kept of who started the session
+    /// `asked` brings back here, where `asked` is the start this node
+    /// itself asks once that carry, which it carried on, failed with
+    /// nothing started where it went ([`Self::back_here`]): its
+    /// command is, word for word, the one that ask was made with, on
+    /// the node's own clone that asks it and nothing else. No
+    /// client's ask is that clone's, so whoever reopens a session
+    /// starts it.
+    fn brought_back(&self, asked: &Start) -> Option<&BroughtBack> {
         let back = self.brings_back.as_deref()?;
-        (back.0 == asked.command).then(|| back.1.clone())
+        (back.command == asked.command).then_some(back)
     }
 
-    /// The cell the carry of the session `id` that failed kept as
-    /// its starter here as it left ([`Self::starter_left`]): the
-    /// newest carry this node kept of it from here, the one
-    /// [`Self::failed_unstarted`] brings it back by, where it is
-    /// kept as failed ([`kept::failed_at`]) and its line names a
-    /// cell.
-    fn failed_left_started_by(&self, id: &str) -> Option<String> {
+    /// What the carry of the session `id` that failed kept of who
+    /// started it here as it left ([`Self::starter_left`]), for the
+    /// start of `command` that brings it back: read off the newest
+    /// carry this node kept of it from here, the one
+    /// [`Self::failed_unstarted`] brings it back by, where it is kept
+    /// as failed ([`kept::failed_at`]). Its starter is the cell that
+    /// line names, and none where it names none or no such line is
+    /// read as the start is asked: the node then knows of no cell
+    /// that started the session, and the cell its start counts
+    /// toward did not.
+    fn failed_left(&self, id: &str, command: &[String]) -> BroughtBack {
         let carries = self.carries_looked_at();
         let newest = carries
             .iter()
-            .find(|carry| carry.said("session") == id && carry.said("from") == self.machine)?;
-        kept::failed_at(newest)?;
-        let starter = newest.said("starter");
-        forage::is_address(starter).then(|| starter.to_owned())
+            .find(|carry| carry.said("session") == id && carry.said("from") == self.machine);
+        let starter = newest
+            .filter(|carry| kept::failed_at(carry).is_some())
+            .map(|carry| carry.said("starter"))
+            .filter(|starter| forage::is_address(starter));
+        BroughtBack {
+            command: command.to_vec(),
+            session: id.to_owned(),
+            starter: starter.map(str::to_owned),
+        }
     }
 
     /// The cell `from`'s node `said` the session `asked` carries left
