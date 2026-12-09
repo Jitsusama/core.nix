@@ -3725,3 +3725,144 @@ async fn a_persons_carry_the_node_carries_on_brings_its_session_back_and_tells_n
         "nobody ordered it, so no cell is told how it ended: {addressed:?}"
     );
 }
+
+/// Stands tern in skiff's realm as a machine ready to take a start,
+/// as one a carry's share reached stands.
+fn tern_stands_ready(skiff: &Shared<Memory>) {
+    let tern = facts::Machine {
+        state: Readiness::Ready,
+        ..facts::measure("tern", &facts::Sources::nowhere())
+    };
+    skiff
+        .store
+        .put_machine(&tern)
+        .expect("what it said is kept");
+}
+
+/// What skiff's node answers the start that arrives HARBOR's session
+/// at tern, where tern's end of their link, played here on the
+/// `Carry` connection such an end opens, answers it `refusal`, or
+/// ends having answered nothing where there is none: the start went
+/// to that link, and this is all that came back.
+async fn arrival_asked_of_tern(skiff: &Shared<Memory>, refusal: Option<&str>) -> String {
+    tern_stands_ready(skiff);
+    let carry = json!({"Carry": {"machine": "tern", "reopens": true}});
+    let (mut lines, mut writing) = carried::carried(skiff, &carry).await;
+    let mut arriving = std::pin::pin!(arrival_answered(skiff));
+    let asked = carried::handed(&mut lines, &mut arriving).await;
+    assert!(
+        asked["asked"].get("Start").is_some(),
+        "the start went to tern's link: {asked}"
+    );
+    if let Some(refusal) = refusal {
+        let answer = json!({"ask": asked["ask"], "reply": {"Err": refusal}});
+        carried::said(&mut writing, &answer).await;
+    } else {
+        drop(writing);
+        drop(lines);
+    }
+    tokio::time::timeout(PATIENCE, arriving)
+        .await
+        .expect("what became of it comes back")
+        .expect_err("nothing started on tern")
+}
+
+/// What the end of a link opens its refusal of an arrival with, and
+/// what follows, as a room beside says it of a carry its maker told
+/// it nothing of.
+fn nothing_started_on_tern() -> String {
+    format!(
+        "{}tern starts no arrival for skiff: nothing read here says the end that made \
+         tern told of a carry of {QUEST} from skiff to it",
+        crate::wire::NOTHING_STARTED
+    )
+}
+
+/// What the holder in `dir` is given as skiff brings HARBOR's
+/// session back once its carry failed at its start step saying
+/// `why`, the carry then standing failed by the step that says
+/// nothing began where it went.
+async fn comes_back(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    (session, began): (&Session, jiff::Timestamp),
+    why: &str,
+) {
+    let why = format!("HARBOR didn't start on tern: {why}");
+    let failing = carry_fails(skiff, (session, began), "WCJQSG", ("start", &why));
+    let (given, _let_go) = given_and_held(dir, Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    assert_eq!(
+        stands_as(skiff),
+        (json!("failed"), json!("start-unsent")),
+        "its carry stands failed, by the step a harness believes of a start that began \
+         nothing"
+    );
+    assert!(
+        told_orderer(skiff).contains(
+            "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+             to go on."
+        ),
+        "and its orderer hears it runs here again"
+    );
+}
+
+// The steward's bar of 9 December 2026: a room beside that refuses
+// must leave the seat running where it was, never down in a
+// handover. A start that went to the link was taken as one that may
+// have begun there, whatever came back, so the room beside's own
+// refusal of the arrival left the carry failed at its start step and
+// the session closed here: the very case the bar names (found by its
+// writer laying out a run, before any ran). The end of a link opens
+// such a refusal with the wire's words for an ask that started
+// nothing and never will, and where every start the carry asked came
+// back so, the session runs here again.
+#[tokio::test]
+async fn a_carry_whose_start_the_room_beside_refused_as_nothing_started_brings_its_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_asked_of_tern(&skiff, Some(&nothing_started_on_tern())).await;
+    assert!(
+        crate::wire::nothing_started(&why),
+        "in the wire's own words: {why}"
+    );
+    comes_back(&skiff, dir.path(), (&session, began), &why).await;
+}
+
+// What tern's own node refuses before it begins anything, its end
+// sending the words back as they came, proves as much: the node
+// reads those refusals so already, to place a start elsewhere with
+// nothing begun twice.
+#[tokio::test]
+async fn a_carry_whose_start_the_machine_it_went_to_declined_brings_its_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let declined = format!("tern{DECLINED_NOW}it is being stopped");
+    let why = arrival_asked_of_tern(&skiff, Some(&declined)).await;
+    comes_back(&skiff, dir.path(), (&session, began), &why).await;
+}
+
+// A start no link took was said to no machine: the link to tern
+// went as the carry's start was asked, and nothing began there.
+#[tokio::test]
+async fn a_carry_whose_start_no_link_took_brings_its_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    tern_stands_ready(&skiff);
+    let why = tokio::time::timeout(PATIENCE, arrival_answered(&skiff))
+        .await
+        .expect("it is answered with no link to wait on")
+        .expect_err("no link reaches tern");
+    assert!(
+        !why.starts_with("nowhere"),
+        "placement chose tern, which no link reaches: {why}"
+    );
+    comes_back(&skiff, dir.path(), (&session, began), &why).await;
+}
