@@ -190,6 +190,11 @@ mod tests {
         }
     }
 
+    /// What a resume came to with a plan read and no stop standing.
+    /// The command undoes then, so with nothing undone it has nothing
+    /// left to say either; the cases give the line what is left there
+    /// all the same, since it is held over its fields, not the
+    /// command's reach.
     fn typed<'a>(resumed: &'a [String], undone: &'a [Took], left: &'a [String]) -> Typed<'a> {
         Typed {
             resumed,
@@ -393,6 +398,18 @@ mod tests {
         assert!(
             long[0].len() > 400 && line(&typed(&ids, &[], &long)).contains(long[0].as_str()),
             "a long list of units left is said whole, none cut out of its middle"
+        );
+        // An id is one name, however long whoever said the stop made
+        // it: the one resumed and the one that stands are kept short.
+        let named = ["stop-".repeat(100)];
+        let short = line(&Typed {
+            stands: Some(named[0].as_str()),
+            ..typed(&named, &[], &[])
+        });
+        assert!(
+            short.matches(" ... ").count() == 2 && !short.contains(named[0].as_str()),
+            "a long id is told by its start and its end, where it is resumed and \
+             where it stands: {short:?}"
         );
     }
 

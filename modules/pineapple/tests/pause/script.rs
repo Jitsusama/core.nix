@@ -383,6 +383,34 @@ fn a_realm_refused_before_the_stop_leaves_every_realm_it_never_refused() {
 }
 
 #[test]
+fn the_marks_the_script_leaves_are_the_ones_a_typed_resume_reads_for_starts_refused_here() {
+    let home = scratch("script-marks-read");
+    let said = pause::record("stop-all-1", "here", 1);
+    let stops = home.join(".local/state/pineapple/stops");
+    let ids = ["stop-all-1".to_owned()];
+    let refused = || pause::typed::refused_here(&stops, &ids);
+    script_in(&home, &said, "stop", Some("work"), false, 0);
+    let in_work = refused();
+    script_run(&home, &said, "stop", false);
+    let in_both = refused();
+    script_in(&home, &said, "resume", Some("work"), false, 0);
+    let in_its_own = refused();
+    script_run(&home, &said, "resume", false);
+    assert!(
+        in_work == ["stop-all-1 (in work)"]
+            && in_both == ["stop-all-1", "stop-all-1 (in work)"]
+            && in_its_own == ["stop-all-1"]
+            && refused().is_empty(),
+        "what the script itself writes beside a stop's record is read as the starts it \
+         refused here, mycelium's own realm bare and another by its name, each until \
+         the script's resume there lets it go: {in_work:?} {in_both:?} {in_its_own:?} \
+         {:?}",
+        refused()
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn the_script_lets_go_whole_a_stop_made_before_stops_noted_their_realms() {
     let home = scratch("script-realms-older");
     let said = pause::record("stop-all-1", "here", 1);
