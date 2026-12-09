@@ -616,6 +616,7 @@ pub fn elsewhere(
     act: &str,
     sent: u64,
 ) -> Took {
+    let stop = said["id"].as_str().unwrap_or_default().to_owned();
     let Some(mycelium) = &plan.mycelium else {
         return Took {
             machine: at.machine.clone(),
@@ -623,6 +624,7 @@ pub fn elsewhere(
             recorded: false,
             reached: false,
             realm: at.realm.clone(),
+            stop,
         };
     };
     let args = run_there(
@@ -643,6 +645,7 @@ pub fn elsewhere(
         failed,
         reached,
         realm: at.realm.clone(),
+        stop,
     }
 }
 

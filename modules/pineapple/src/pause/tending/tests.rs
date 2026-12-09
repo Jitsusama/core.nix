@@ -40,6 +40,7 @@ fn took(machine: &str, failed: Option<&str>) -> Took {
         recorded: true,
         reached: true,
         realm: None,
+        stop: String::new(),
     }
 }
 

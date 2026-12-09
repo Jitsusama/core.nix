@@ -351,25 +351,18 @@ fn a_stop_says_everything_stops_and_pauses_only_agents_work() {
         "the Mac is sent the script for a stop, of the same stop: {}",
         mac[0]
     );
+    let whole = |machine: &str| Took {
+        machine: machine.to_owned(),
+        failed: vec![],
+        recorded: true,
+        reached: true,
+        realm: None,
+        stop: "stop-all-1".to_owned(),
+    };
     assert_eq!(
         took,
-        vec![
-            Took {
-                machine: "here".to_owned(),
-                failed: vec![],
-                recorded: true,
-                reached: true,
-                realm: None,
-            },
-            Took {
-                machine: "mac".to_owned(),
-                failed: vec![],
-                recorded: true,
-                reached: true,
-                realm: None,
-            },
-        ],
-        "both machines took it"
+        vec![whole("here"), whole("mac")],
+        "both machines took it, each the stop by its id"
     );
     let sessions = pause::sessions(&plan(), &pause::recorded(&took), &mut here);
     assert_eq!(

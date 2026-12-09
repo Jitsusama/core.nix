@@ -137,6 +137,9 @@ pub struct Took {
     /// The realm it was asked in, when the plan names realms, so a machine
     /// in two that took one and not the other says which; none for here.
     pub realm: Option<String>,
+    /// The stop it took, or whose undo, by id: several stops' undos
+    /// told as one say by it whose record a machine is owed.
+    pub stop: String,
 }
 
 /// What a stop standing couldn't hold again at a look, and why; or
