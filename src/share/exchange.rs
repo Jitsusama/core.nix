@@ -8455,7 +8455,7 @@ impl Exchange {
         if self.untaken.keeper.is_some() {
             return !least_sent(key)
                 || crate::node::document::kept_home(&self.places.quests, id)
-                || !a_view_says(quest, ledger, key);
+                || !a_view_says(quest, key);
         }
         if attached && is_attachment(key) {
             return false;
@@ -8565,16 +8565,13 @@ impl Exchange {
     /// keeps copies, one among `home` of quest `id`: for what it
     /// holds, or for its quest's README keeping its documents home.
     /// So whoever finds the copy there lacking a file can see why.
-    /// One gone from the disk that no look has entered as deleted
-    /// yet stays home too, and is none of these: it is kept for
-    /// nothing it holds.
-    fn kept_said(&mut self, id: &str, quest: &Quest, home: &BTreeMap<String, State>) {
-        let here = |key: &str| {
-            shared_of(key).is_some_and(|shared| !matches!(quest.seen_of(&shared), Ok(None)))
-        };
-        let named = home
-            .iter()
-            .find(|(key, state)| state.hash.is_some() && least_sent(key) && here(key));
+    /// One of `late`, home only until a look enters what the disk
+    /// holds of it, is none of these: it is kept for nothing it
+    /// holds.
+    fn kept_said(&mut self, id: &str, home: &BTreeMap<String, State>, late: &BTreeSet<String>) {
+        let named = home.iter().find(|(key, state)| {
+            state.hash.is_some() && least_sent(key) && !late.contains(key.as_str())
+        });
         let (Some((key, _)), Some(keeper)) = (named, self.untaken.keeper.as_mut()) else {
             return;
         };
@@ -8616,17 +8613,31 @@ impl Exchange {
         // nothing; the machine that keeps copies isn't told even the
         // name of a file no open view reads.
         let keeper = self.untaken.keeper.is_some();
+        // What the ledger holds of a file the disk holds otherwise,
+        // deleted or written again since it was entered, is the
+        // state of a text no look judged: it stays home from that
+        // machine too ([`said_as_it_stands`]), and is none of those
+        // kept for what they hold.
+        let mut late = BTreeSet::new();
         let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) =
             said.into_iter().partition(|(key, state)| {
-                (keeper || state.hash.is_some())
+                if (keeper || state.hash.is_some())
                     && self.stays_home_from(id, quest, ledger, key, attached)
+                {
+                    return true;
+                }
+                let unjudged = keeper && !said_as_it_stands(quest, key, state);
+                if unjudged {
+                    late.insert(key.clone());
+                }
+                unjudged
             });
         // Nothing is kept of what stays home from that machine, and
         // one line a link says the first file a view names that does:
         // its link's first line says what it is sent, and a line a
         // quest would be hundreds at each link.
         if keeper {
-            self.kept_said(id, quest, &home);
+            self.kept_said(id, &home, &late);
             return said;
         }
         // Given to write and taken back before a look stood, they stay
@@ -13047,25 +13058,44 @@ pub(super) fn least_sent(key: &str) -> bool {
 /// ([`least_sent`]), holds what a view says of it whole
 /// ([`says_whole`]), read now as it would cross: none past the
 /// longest a view says, none that is no text and none holding
-/// something shaped like a token. One on disk goes by the disk and
-/// never by a ledger, which an ask is weighed against before it has
-/// looked at the file, and one that can't be read stays home. One
-/// that isn't here says nothing a view keeps, so its deletion is
-/// said, once `ledger` holds it as deleted: while the ledger still
-/// holds it as standing it stays home, since what would be said of
-/// it is the hash of a text no look judged.
-fn a_view_says(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+/// something shaped like a token. It goes by the disk and never by
+/// a ledger, which an ask is weighed against before it has looked
+/// at the file: one that isn't here says nothing a view keeps, so
+/// an ask for it is answered that it is gone, and one that can't be
+/// read stays home. What a look says of a file is the ledger's
+/// state of it, which is weighed apart ([`said_as_it_stands`]).
+fn a_view_says(quest: &Quest, key: &str) -> bool {
     let Some(shared) = shared_of(key) else {
         return false;
     };
     match quest.seen_of(&shared) {
-        Ok(None) => (ledger.files.get(key)).is_none_or(|entry| entry.hash.is_none()),
+        Ok(None) => true,
         Ok(Some(seen)) => {
             seen.len <= READER_LARGEST
                 && (quest.read(&shared).ok().flatten()).is_some_and(|text| says_whole(&text))
         }
         Err(_) => false,
     }
+}
+
+/// Whether `state`, what a ledger holds of file `key` of `quest`,
+/// is of what the disk holds now: its hash the hash of the text
+/// there, read as it would cross. A look says the machine that
+/// keeps copies a file by the ledger's state and judges it by the
+/// disk's text ([`a_view_says`]); where the two part, the file
+/// deleted or written again since the ledger entered it, the state
+/// is of a text no look judged and stays home until a look enters
+/// what the disk holds. A file replaced by one of its size under
+/// the time it had is such a one for as long as it stands so. The
+/// text whose hash this is is judged here once more, in the one
+/// read, so none written between two reads has its hash said
+/// unjudged. A deletion says nothing of any text, so it is said.
+fn said_as_it_stands(quest: &Quest, key: &str, state: &State) -> bool {
+    let Some(hash) = &state.hash else {
+        return true;
+    };
+    let text = shared_of(key).and_then(|shared| quest.read(&shared).ok().flatten());
+    text.is_some_and(|text| says_whole(&text) && content(&text).hash == *hash)
 }
 
 /// What the log was told, on one link, of the machine that keeps
@@ -22914,31 +22944,40 @@ mod tests {
             1,
             "where one written since the last look that a view says is sent"
         );
-        // Our council on that change (000045, F18): one the ledger
-        // holds as standing that is gone from the disk stays home
-        // until a look enters its deletion, so the hash of a text no
-        // look judged is never said in between.
+        // Our councils on that change and the one after it (000045,
+        // F18; 000046, F1, F10, F22): what the ledger holds standing
+        // of one gone from the disk is no state for a look to say
+        // that machine, and an ask for it is answered that it is
+        // gone, as any deletion is.
         assert!(
             !holds_said(&mut near).contains(AGAIN),
             "kept home as it stands"
         );
         fs::remove_file(&again).expect("deleted again");
-        let judged = |near: &Exchange| {
+        let standing = {
             let held = kestrel
                 .places
                 .ledgers()
                 .hold(QUEST)
                 .expect("its ledger held");
-            a_view_says(&near.quest(QUEST, &held.ledger), &held.ledger, AGAIN)
+            let state = held.ledger.files.get(AGAIN).expect("entered").state();
+            let quest = near.quest(QUEST, &held.ledger);
+            (
+                state.hash.is_some(),
+                said_as_it_stands(&quest, AGAIN, &state),
+            )
         };
-        assert!(
-            !judged(&near),
-            "gone, and standing in the ledger, it stays home"
+        assert_eq!(
+            standing,
+            (true, false),
+            "its state is of a text the disk holds no more"
         );
-        holds_said(&mut near);
         assert!(
-            judged(&near),
-            "and its deletion is said once a look entered it"
+            matches!(
+                wanted(&mut near, AGAIN, None).as_slice(),
+                [Say::File { body: None, .. }]
+            ),
+            "and an ask for it is answered that it is gone"
         );
     }
 
@@ -23152,8 +23191,8 @@ mod tests {
 
     // Our council on #1997 (000043, F7, F15): only plans asked whole
     // were tried against what a view keeps. A journey and a README
-    // are held to it too, at the bound itself, and a document of
-    // four pieces still reaches that machine.
+    // are held to it too, at the bound itself, and a document longer
+    // than a piece still reaches that machine, whole.
     #[test]
     fn the_machine_that_keeps_copies_is_held_to_a_view_for_a_readme_a_journey_and_the_bound() {
         let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));

@@ -3762,9 +3762,11 @@ Three seams shape a link:
   among that, or for its quest's README keeping its documents home;
   so its copy there lacks it or holds it as it last crossed, as
   with any other such file, of which no more is said on this
-  link`. One gone from the disk that no look has entered as
-  deleted stays home until one has, so no hash is said of a text
-  no look judged.
+  link`. A look says a file by what the ledger holds of it, so
+  one deleted or written again since the ledger entered it stays
+  home until a look has entered what the disk holds: no hash is
+  said of a text no look judged. An ask for one gone is answered
+  that it is gone.
   Nothing else of a quest is sent or named: no attachment,
   the daily files of a journey among them, no file in a folder under
   those four, nothing of its scratch, no folder of scratch and no
@@ -3772,8 +3774,8 @@ Three seams shape a link:
   made that machine beside. A quest shared only for those under it
   is withheld as from any worker, and it is named no machine a
   quest was given or that reaches one. A quest ended here is not
-  stopped for what that end says of it or leaves unsaid: it stays
-  shared until a machine of the person's own says it ended there.
+  stopped for what that end says of it or leaves unsaid: only
+  another end's word, or its naming the quest no longer, stops it.
   Nothing that end says of a quest
   is taken or kept, a file, a deletion or a quest it names, and the
   log says so once a link: `NAME, the machine that keeps copies of
