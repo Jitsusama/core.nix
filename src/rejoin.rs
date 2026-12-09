@@ -1688,4 +1688,50 @@ mod tests {
             "the ask still waits for its answer: nothing waited it out"
         );
     }
+
+    // Our council on the change that reads an empty answer by the
+    // terminal's modes (000079) found that nothing failed with the
+    // judgement taken back, and that a test could reach it once it
+    // is asked of a terminal a test makes. These four ask it so, on
+    // each machine the tests run on.
+    #[test]
+    fn an_empty_read_of_a_terminal_read_by_the_line_is_the_end_of_what_is_typed() {
+        let (_other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        assert!(
+            ended(&terminal),
+            "a terminal that stands and is read by the line ends what is typed"
+        );
+    }
+
+    #[test]
+    fn an_empty_read_of_a_terminal_read_by_the_character_is_no_end_of_what_is_typed() {
+        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+        let (_other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        let mut modes = tcgetattr(&terminal).expect("the terminal's modes");
+        modes.local_modes.remove(LocalModes::ICANON);
+        tcsetattr(&terminal, OptionalActions::Now, &modes).expect("read by the character");
+        assert!(
+            !ended(&terminal),
+            "Ctrl+D is a byte there, so an empty read is the terminal gone"
+        );
+    }
+
+    #[test]
+    fn an_empty_read_of_a_terminal_whose_other_end_went_is_no_end_of_what_is_typed() {
+        let (other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+        drop(other_end);
+        assert!(
+            !ended(&terminal),
+            "a terminal gone is not the person's own close, though it was read by the line"
+        );
+    }
+
+    #[test]
+    fn an_empty_read_of_what_is_no_terminal_is_no_end_of_what_is_typed() {
+        let nothing = std::fs::File::open("/dev/null").expect("a file that reads empty");
+        assert!(
+            !ended(&nothing),
+            "what answers for no modes is read by no line"
+        );
+    }
 }
