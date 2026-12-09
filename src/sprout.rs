@@ -50,6 +50,25 @@ impl Seed {
         }
     }
 
+    /// The link it leads to: a link alone, or the one link words hold,
+    /// so a line such as `review <link>` begins where the link does.
+    /// Words holding two links or none lead to none.
+    fn link(&self) -> Option<&str> {
+        match self {
+            Self::Link(link) => Some(link),
+            Self::Words(words) => {
+                let mut links = words
+                    .split_whitespace()
+                    .map(unwrapped)
+                    .filter(|word| is_link(word));
+                match (links.next(), links.next()) {
+                    (Some(one), None) => Some(one),
+                    _ => None,
+                }
+            }
+        }
+    }
+
     /// What it is, as its seed's key names it, and what it says.
     fn said(&self) -> (&'static str, &str) {
         match self {
@@ -57,6 +76,13 @@ impl Seed {
             Self::Words(words) => ("words", words),
         }
     }
+}
+
+/// `word` with what a sentence wraps a link in left off: `<` or `(`
+/// before it, and `>`, `)` or a mark ending a clause after it.
+fn unwrapped(word: &str) -> &str {
+    word.trim_start_matches(['<', '('])
+        .trim_end_matches(['>', ')', '.', ',', ';', ':', '!', '?'])
 }
 
 fn is_link(word: &str) -> bool {
@@ -262,7 +288,7 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         }
         return Ok(Begins::at(named));
     }
-    if let Seed::Link(link) = seed
+    if let Some(link) = seed.link()
         && let Some(begins) = linked(link, asked.home, disk)
     {
         return Ok(begins);
