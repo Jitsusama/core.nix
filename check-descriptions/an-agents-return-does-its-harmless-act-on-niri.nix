@@ -40,5 +40,7 @@
   up puts another session there, and d on Sessions to Reopen there puts the last boot's off; and a
   follow refused from Super+S's thread says why on the thread's own foot, the thread and the
   launcher left as they were, a tell too long for the foot is drawn within its room, and an
-  orchestration's drawer names its own acts and none of the lines said to it
+  orchestration's drawer names its own acts and none of the lines said to it; and a Talk on a
+  cell asking him sends his first answer and refuses a second to that ask, while his answer
+  to its next ask, said under the same want, is sent too
 ''
