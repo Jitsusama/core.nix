@@ -1727,7 +1727,7 @@ Provider {
         }
         told = TalkAnswers.filled((Words.of("orchestrators").said ?? {}).sent ?? "",
             { name: session.title });
-        const fields = Object.assign({ want: answers.want }, answer.value !== undefined
+        const fields = Object.assign(TalkAnswers.naming(answers), answer.value !== undefined
             ? { value: answer.value } : { other: answer.other });
         const chose = { label: answer.label, typed: text, answers };
         answerKept(session.address, fields, chose, (put, why, unheard, refused) => {

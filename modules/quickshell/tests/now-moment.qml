@@ -4647,6 +4647,18 @@ ShellRoot {
                 && JSON.stringify(agents.answered[3]?.fields) === JSON.stringify({
                     want: "approval@2026-11-12T07:00:00.000Z", value: "yes" }),
             JSON.stringify(agents.answered[3]));
+        // Its session counting each raising (the harness's `ask.raised`, passed on by
+        // wants.rs), the answer names the one its row was made from, for the session to
+        // hold against the one standing as it arrives.
+        agents.wants = { WANTF: { answers: Object.assign({}, agents.wants.WANTF.answers,
+            { raised: 1796800000007 }) } };
+        (forYou().find(one => one.key === "on:waiting:want:WANTF")?.verbs() ?? [])[0]?.run();
+        expect("an answer to a want whose session counts its raisings names the one shown",
+            JSON.stringify(agents.answered[4]?.fields) === JSON.stringify({
+                want: "approval@2026-11-12T07:00:00.000Z", raised: 1796800000007,
+                value: "yes" })
+                && agents.answered[4]?.says === '{"raised":1796800000007}',
+            JSON.stringify(agents.answered[4]));
         agents.answered = [];
         agents.wants = {};
         theLauncher.said = [];

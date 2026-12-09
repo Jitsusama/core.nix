@@ -34,6 +34,23 @@ function asked(want, asking) {
         ? Object.assign({}, answers, { says: asksOf(want) }) : null;
 }
 
+// What an answer to `answers` (asked's, or a row's) names to the agents daemon: the want's
+// id, and the count of its raising where its session says one, which the daemon passes to
+// the session, so one to an ask since raised anew under the id is refused there, by the
+// session itself, rather than read as his answer to the newer ask.
+function naming(answers) {
+    const raised = raising(answers);
+    return Object.assign({ want: answers.want }, raised === null ? {} : { raised });
+}
+
+// The count of the raising `answers` are of, as the harness says one: a whole number from
+// one up. Null for anything else, which names none: sent on, the session reads a `raised`
+// that's no count as an answer to no ask it holds, and refuses it.
+function raising(answers) {
+    const count = answers?.raised;
+    return Number.isSafeInteger(count) && count > 0 ? count : null;
+}
+
 // How `text` answers `answers`: the choice it names by its label, else by its value, in any
 // case, as `{ value, label }`; else his own words as `{ other, label }` where it takes them;
 // null where it takes neither, or nothing was said.
@@ -96,10 +113,17 @@ function whole(want) {
 // second look, a gate over a look, or the one beneath once the topmost is answered is said
 // under the id of the first. Its line, its whole and the values it offers; undefined for no
 // want, which says nothing of what's asked: read as an ask of its own, a second Return while
-// the want's record wasn't held was let through (#9138's round).
+// the want's record wasn't held was let through (#9138's round). Where its session counts
+// each raising (`answers.raised`, the harness's `ask.raised` as wants.rs passes it on), the
+// count alone says it: two asks alike in every word are then two, and one the session only
+// worded again is the same, which its words told wrongly both ways.
 function asksOf(want) {
     if (want === null || want === undefined) {
         return undefined;
+    }
+    const raised = raising(want.answers);
+    if (raised !== null) {
+        return JSON.stringify({ raised });
     }
     const choices = Array.isArray(want.answers?.choices) ? want.answers.choices : [];
     return JSON.stringify([String(want.said ?? ""), whole(want),

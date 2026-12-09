@@ -324,6 +324,28 @@ QtObject {
                     Answers.keepsWords(false, Answers.asked(gate, true), drew),
                     Answers.keepsWords(false, Answers.asked(want, true), drew)],
                 [["Partly"], [], true, [], false, true]);
+            // A session that counts each raising says the count with its answers: then the
+            // count tells its asks apart, two alike in every word among them, and one it
+            // only worded again is the same ask still. His answer names the raising drawn.
+            const counted = raised => Object.assign({}, want,
+                { answers: Object.assign({}, want.answers, { raised: raised }) });
+            const shown = Answers.asked(counted(7), true);
+            Expect.same("a want whose session counts its raisings asks by the count alone: the"
+                + " same words raised again are another ask, and other words under one raising"
+                + " the same; a count that's no number is none",
+                [Answers.askMoved(shown, Answers.asksOf(counted(8))),
+                    Answers.askMoved(shown, Answers.asksOf(Object.assign({}, counted(7),
+                        { said: "Run it?" }))),
+                    Answers.askMoved(shown, Answers.asksOf(counted(7))),
+                    ["7", null, 0, 1.5, -2].map(none =>
+                        Answers.asksOf(counted(none)) === asksNow)],
+                [true, false, false, [true, true, true, true, true]]);
+            Expect.same("an answer names its want, and the raising drawn where there is one",
+                [Answers.naming(shown), Answers.naming(drew),
+                    Answers.naming(Answers.asked(counted("7"), true)),
+                    Answers.naming(Answers.asked(counted(0), true))],
+                [{ want: answers.want, raised: 7 }, { want: answers.want },
+                    { want: answers.want }, { want: answers.want }]);
 
             // Whether his words stay to be given back (Agents.qml's answerIn).
             Expect.same("words refused under the same ask stay",
