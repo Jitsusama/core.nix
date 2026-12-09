@@ -119,7 +119,12 @@
 # workstation, then by 17 on 9 December for that test showing a file
 # grown, cut short or removed moves the stamp as a new one does: it
 # showed a new file alone, and a size kept through any of the others
-# would be wrong until something else was written there.
+# would be wrong until something else was written there, then by 48
+# that day for a tree stamped by its subvolume's record: that an account
+# with no privilege may ask which subvolumes one holds, that a write
+# three folders down moves a tree's stamp and its root's, and that one
+# holding a subvolume is still listed with the one it holds stamped by
+# its own record, which only a booted kernel's Btrfs answers.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -136,7 +141,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46600;
+    vm-test-lines = 46648;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

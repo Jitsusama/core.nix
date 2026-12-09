@@ -114,6 +114,26 @@ or launchd, and [`home.nix`][2] the account's.
   than six hours ago is walked again, oldest first, a tenth of the record
   or a minute of walking per survey at most, which is what counts a
   change deeper than the stamp reads.
+- **A tree's stamp is its subvolume's.** A folder that is a Btrfs
+  subvolume of its own holding no other, as every tree a broker clones
+  is, is stamped by the subvolume's record instead (`subvolume::whole`):
+  the time of the last change anywhere in it, which any account may ask
+  for with one question, and so are such folders one and two levels
+  down in a folder that is listed. That is exact at any depth, where a
+  listing misses a target three folders down for a day, and reads
+  nothing of the tree: on 8 December a survey that spared 1,690 trees
+  still read 2.3 GB, and the marks' hourly walk 1.4 GB, stamping them.
+  One that holds a subvolume is listed as before, since a write in that
+  one moves only its own record, which the listing asks for in its
+  place, and so is a folder inside a subvolume,
+  whose record moves with every write beside it. The marks and the
+  surveys stamp roots and the folders under them the same way. Known
+  and left: a machine that went down hard replays what was synced
+  without moving the record, so a tree's stamp can hold over a file
+  synced in the half minute before; its walk comes again for its age
+  within a day and ten hours, and a size within six. The first walk
+  after a guard with this starts goes into every tree once, since a
+  stamp kept from a listing is no record's.
 - **Dating quests' scratch.** An entry of a working quest's scratch is
   dated by its newest write four levels down, and a survey that finds it
   too young to offer keeps that date, in `sizes.json` too: only a write

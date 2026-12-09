@@ -258,10 +258,18 @@ impl Sizes {
     }
 }
 
-/// When anything near the top of `path` last changed: the newest change
-/// time of the entry and of the folders one and two levels below it that
-/// a walk goes into, its own filesystem and any writable subvolume
-/// `pool::within` lets through, or a plain file's own. A file made, renamed or deleted
+/// When anything near the top of `path` last changed, or, for a folder
+/// that is a Btrfs subvolume of its own holding no other, when anything
+/// in it did, at any depth, as the subvolume's record says
+/// (`subvolume::whole`): one question, where the listing below read
+/// every folder two levels down of each of 1,690 work trees a survey
+/// then spared.
+///
+/// Any other is listed: the newest change time of the entry and of the
+/// folders one and two levels below it that a walk goes into, its own
+/// filesystem and any writable subvolume `pool::within` lets through,
+/// each such subvolume dated whole by its record where one says so, or
+/// a plain file's own. A file made, renamed or deleted
 /// in any of those folders moves it, as does a write to a plain file; a
 /// write to a file already in a folder doesn't, nor a change three levels
 /// down or deeper. Cargo writes each new file of a target in a profile's
@@ -276,6 +284,9 @@ impl Sizes {
 /// is today; a source over a folder other accounts write would need it
 /// read through `anchor`'s no-follow opens instead.
 pub fn stamp(path: &Path) -> f64 {
+    if let Some(changed) = crate::subvolume::whole(path) {
+        return changed;
+    }
     let read = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(f64::NAN, |since| since.as_secs_f64());
@@ -307,8 +318,19 @@ pub fn stamp(path: &Path) -> f64 {
                     // broker clones is, but no other filesystem, so its
                     // size holds nothing a mount changed.
                     let path = entry.path();
-                    if meta.dev() != device && !crate::pool::within(&dir, &path) {
-                        continue;
+                    if meta.dev() != device {
+                        if !crate::pool::within(&dir, &path) {
+                            continue;
+                        }
+                        // A work tree under a root of them: its record
+                        // says more than its listing would, unread.
+                        if let Some(whole) = crate::subvolume::whole(&path) {
+                            if whole.is_nan() {
+                                return f64::NAN;
+                            }
+                            newest = newest.max(whole);
+                            continue;
+                        }
                     }
                     newest = newest.max(changed(&meta));
                     deeper.push((path, meta.dev()));
