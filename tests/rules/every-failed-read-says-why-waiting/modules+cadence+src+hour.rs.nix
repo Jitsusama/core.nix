@@ -1,1 +1,1 @@
-{ "modules/cadence/src/hour.rs" = 8; }
+{ "modules/cadence/src/hour.rs" = 7; }
