@@ -15530,11 +15530,16 @@ node stops is told to nobody. It is told to the orchestrator
 its last presence names as `orchestratedBy`, where that reads as an
 address that is none of its own, else to the cells the book of
 starts names as its hold's starter and owner, else to nobody, which
-the log says, and never to the session itself: its own are the
-names its connection answered to, its id and the addresses kept
-of those its presence listed, and each address the presence the
-store reads of it lists. Where the book names none but the seat
-itself the log says that. The finding names
+the log says, and never to the session itself: its own are its id
+and the first address its connection took, and each other name
+its connection answered to or the presence the store reads of it
+lists, where no other session answers to that name, by a presence
+the store reads, on any machine and living or not, or by a
+connection to this node. A presence is its writer's word, so one
+that lists its lead, or its hold's starter or owner, does not make
+that cell the seat's own, and the cell is told. Where the book
+names none but the seat itself the log says that, and how many of
+the seat's names are its presence's word alone. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and

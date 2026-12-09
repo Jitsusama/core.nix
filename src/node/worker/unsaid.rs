@@ -180,13 +180,14 @@ struct Pace {
 }
 
 /// A finding of a seat: the cells it is told, its words, the seat as
-/// the log says it, and when it was written, by the node's own
-/// count of time.
+/// the log says it, and when it was written, by the clock as it
+/// stood then: the node's own count of time stands still while a
+/// machine sleeps, so an age by it would say a later time.
 struct Finding {
     cells: BTreeSet<String>,
     text: String,
     of: String,
-    written: Instant,
+    at: jiff::Timestamp,
 }
 
 impl Finding {
@@ -196,27 +197,30 @@ impl Finding {
     /// many of its hold `held_back` before it, told to nobody.
     fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>) -> usize {
         if let Some(more) = held_back {
-            // By the clock as it stands, less how long ago the node
-            // counts that it was written.
-            let ago = i64::try_from(self.written.elapsed().as_secs()).unwrap_or_default();
-            let from = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(ago);
-            // Writing to a string can't fail.
-            let _ = write!(
-                self.text,
-                "\nThis node held this back from {}: of one hold it tells one finding in 5 min.",
-                from.strftime("%Y-%m-%dT%H:%M:%SZ")
-            );
-            if more > 0 {
-                let _ = write!(
-                    self.text,
-                    " Held back before it and told to nobody: {more} more of that hold, \
-                     which this node counts in its log."
-                );
-            }
+            self.held_back(more);
         }
         (self.cells.iter())
             .filter(|cell| says(shared, cell, &self.text, &self.of))
             .count()
+    }
+
+    /// Adds to its words that a pace held it back, from when it was
+    /// written, and how many `more` of its hold were held back before
+    /// it and told to nobody.
+    fn held_back(&mut self, more: u32) {
+        // Writing to a string can't fail.
+        let _ = write!(
+            self.text,
+            "\nThis node held this back from {}: of one hold it tells one finding in 5 min.",
+            self.at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        );
+        if more > 0 {
+            let _ = write!(
+                self.text,
+                " Held back before it and told to nobody: {more} more of that hold, \
+                 which this node counts in its log."
+            );
+        }
     }
 }
 
@@ -303,8 +307,37 @@ enum By {
     /// Those the book of starts names for its hold, or nobody where
     /// it names none.
     Book,
-    /// Nobody: the book names none but the seat itself.
-    Itself,
+    /// Nobody: the book names none but the seat itself, by this many
+    /// names that are the seat's on its presence's word alone.
+    Itself(usize),
+}
+
+impl By {
+    /// Why nobody is told of a seat whose presence last read as
+    /// `last`, as the log says it. What it named is known only of a
+    /// presence that reads as a session's, and the book may name the
+    /// seat alone, which a presence that lists another's names can
+    /// make of it: the log counts those.
+    fn nobody(&self, last: Option<&Session>) -> String {
+        let lead = last.map(|last| last.orchestrated_by.as_deref());
+        let known = match lead {
+            Some(Some(lead)) if !forage::is_address(lead) => {
+                "its last presence names an orchestrator that reads as no address and the book"
+            }
+            Some(_) => "its last presence names no orchestrator but itself and the book",
+            None => "this node can't read its last presence and the book names",
+        };
+        match self {
+            Self::Itself(alone) if *alone > 0 => format!(
+                "{known} none but the seat itself as starter or owner of its hold, {alone} \
+                 of the seat's names being its presence's word alone"
+            ),
+            Self::Itself(_) => {
+                format!("{known} none but the seat itself as starter or owner of its hold")
+            }
+            Self::Lead | Self::Book => format!("{known} no starter or owner of its hold"),
+        }
+    }
 }
 
 /// A seat that stood, as a notice says it.
@@ -458,7 +491,7 @@ impl<S: Store> Present<'_, S> {
         let Some((answered, wake, closed)) = self.owed(became) else {
             return;
         };
-        let session = answered.session;
+        let session = answered.session.clone();
         let Some(held) = Path::new(&wake)
             .file_stem()
             .and_then(std::ffi::OsStr::to_str)
@@ -483,7 +516,7 @@ impl<S: Store> Present<'_, S> {
             return;
         }
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
-        let (cells, by) = self.led_by(own, &answered.names, last.as_ref(), held);
+        let (cells, by) = self.led_by((own, &**reading), &answered, last.as_ref(), held);
         let seat = Seat {
             session: &session,
             machine: &shared.machine,
@@ -494,18 +527,7 @@ impl<S: Store> Present<'_, S> {
         };
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
         let spent = if cells.is_empty() {
-            // What it named is known only of a presence that reads
-            // as a session's, and the book may name the seat alone.
-            let known = if last.is_some() {
-                "its last presence names no orchestrator but itself and the book"
-            } else {
-                "this node can't read its last presence and the book names"
-            };
-            let whom = match by {
-                By::Itself => "none but the seat itself as",
-                By::Lead | By::Book => "no",
-            };
-            said!("nobody is told that {of}: {known} {whom} starter or owner of its hold");
+            said!("nobody is told that {of}: {}", by.nobody(last.as_ref()));
             true
         } else {
             let text = seat.told(became);
@@ -513,7 +535,7 @@ impl<S: Store> Present<'_, S> {
                 cells,
                 text,
                 of: of.clone(),
-                written: Instant::now(),
+                at: jiff::Timestamp::now(),
             };
             let (now, held_back) = self.holdings.lock().told.turn(&wake, new);
             if held_back {
@@ -539,30 +561,43 @@ impl<S: Store> Present<'_, S> {
     /// here as `held`, and who they are ([`By`]): the orchestrator it
     /// named, where that reads as an address that is none of the
     /// seat's own, else its hold's starter and owner by the book of
-    /// starts, and never the seat itself. Its own are what its
-    /// connection `answers` to, its session's id and the addresses
-    /// kept of it as it presented, which stand where the store reads
-    /// no presence of it, and each address the presence `presence`
-    /// the store reads lists, which may be more or another's writing.
+    /// starts, and never the seat itself. Its own are its session's
+    /// id and the first address its connection `seat` took, which
+    /// stand where the store reads no presence of it, and each other
+    /// name its connection answers to or the presence the store
+    /// `read` of it lists, where no other session here answers to
+    /// that name ([`Self::others`]): a presence is its writer's word,
+    /// and one that lists its lead is not that lead.
     fn led_by(
         &self,
-        presence: Option<&Presence>,
-        answers: &[String],
+        (presence, reading): (Option<&Presence>, &Reading),
+        seat: &Holding,
         last: Option<&Session>,
         held: &str,
     ) -> (BTreeSet<String>, By) {
         let shared = self.shared;
-        let address = |said: &str| forage::is_address(said).then(|| said.to_ascii_uppercase());
-        // Each name it answers to or lists is its own, not its first
-        // address alone: a finding to `peer.<name>` reaches it by any.
-        let own: BTreeSet<String> = (presence.and_then(|said| said.body["addresses"].as_array()))
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .chain(answers.iter().map(String::as_str))
-            .chain(last.map(|last| last.address.as_str()))
-            .filter_map(address)
+        let mut own: BTreeSet<String> = (seat.names.first().into_iter())
+            .chain([&seat.session])
+            .filter_map(|name| address(name))
             .collect();
+        let answers: BTreeSet<String> = (seat.names.iter())
+            .filter_map(|name| address(name))
+            .collect();
+        // Each name it answers to or lists, not its first address
+        // alone: a finding to `peer.<name>` reaches it by any.
+        let more: BTreeSet<String> = (presence.map(listed).into_iter().flatten())
+            .chain(answers.iter().cloned())
+            .filter(|name| !own.contains(name))
+            .collect();
+        let mut alone = 0;
+        if !more.is_empty() {
+            let others = self.others(reading, &seat.session);
+            let its: Vec<String> = (more.into_iter())
+                .filter(|name| !others.contains(name))
+                .collect();
+            alone = its.iter().filter(|name| !answers.contains(*name)).count();
+            own.extend(its);
+        }
         let lead = last
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address)
@@ -582,12 +617,44 @@ impl<S: Store> Present<'_, S> {
             .cloned()
             .collect();
         let by = if cells.is_empty() && !booked.is_empty() {
-            By::Itself
+            By::Itself(alone)
         } else {
             By::Book
         };
         (cells, by)
     }
+
+    /// The names a session other than `session` answers to here: each
+    /// address a presence of another the store read lists, on any
+    /// machine and living or not, and what each other connection to
+    /// this node answers to.
+    fn others(&self, reading: &Reading, session: &str) -> BTreeSet<String> {
+        let held = self.holdings.lock();
+        let connected = (held.connections.values())
+            .filter_map(|connection| connection.holding.as_ref())
+            .filter(|other| other.session != session)
+            .flat_map(|other| other.names.iter())
+            .filter_map(|name| address(name));
+        (reading.presences.iter())
+            .filter(|other| other.session != session)
+            .flat_map(listed)
+            .chain(connected)
+            .collect()
+    }
+}
+
+/// `said` as a cell's address, where it could be one.
+fn address(said: &str) -> Option<String> {
+    forage::is_address(said).then(|| said.to_ascii_uppercase())
+}
+
+/// Each address `presence` lists, however many: more than a
+/// connection keeps of them.
+fn listed(presence: &Presence) -> impl Iterator<Item = String> + '_ {
+    (presence.body["addresses"].as_array().into_iter())
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .filter_map(address)
 }
 
 /// Says `text` to `cell` as the node of `shared`, a finding, and
