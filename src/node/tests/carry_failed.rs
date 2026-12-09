@@ -2519,3 +2519,77 @@ async fn a_start_kept_as_unsent_across_a_stop_brings_its_session_back_at_the_loo
         asked.text
     );
 }
+
+// Only a carry whose every start was answered nowhere here asked
+// none where it went. One of whose starts was refused for another
+// reason proves nothing of the rest, so it stands failed at its start
+// step and brings none back, as before.
+#[tokio::test]
+async fn a_carry_with_a_start_refused_otherwise_than_nowhere_brings_none_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(why.starts_with(NOWHERE), "one by its own placement: {why}");
+    let bare = Start {
+        command: Vec::new(),
+        ..skiff.back_start("s-harbour")
+    };
+    let refused = match answered(&skiff, Ok(Request::Start(bare))).await {
+        Answer::Err(why) => why,
+        other => panic!("a start that names no program is refused: {other:?}"),
+    };
+    assert!(
+        !refused.starts_with("nowhere"),
+        "and one before any placement: {refused}"
+    );
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &why)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert!(
+        told_orderer(&skiff).contains("A start may have been asked on tern by that step"),
+        "and its orderer hears a start may have been asked"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start")),
+        "its carry stands failed at its start step"
+    );
+}
+
+// A start that went to the machine it names and was refused there was
+// asked there, whatever it answered: none is brought back for it.
+#[tokio::test]
+async fn a_carry_whose_start_went_where_it_was_going_and_was_refused_there_brings_none_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let refuses = vec![Err("tern has no room for it".to_owned())];
+    let tern = fenced("tern", &["remote"]);
+    let _tern = linked_to_one_answering((&skiff, &skiff.store), dir.path(), tern, refuses).await;
+    let why = arrival_answered(&skiff).await.expect_err("tern refuses it");
+    assert_eq!(
+        relayed_to(dir.path(), "tern").len(),
+        1,
+        "the start went to tern: {why}"
+    );
+    let why = format!("HARBOR didn't start on tern: {why}");
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &why)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert!(
+        told_orderer(&skiff).contains("A start may have been asked on tern by that step"),
+        "and its orderer hears a start may have been asked"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start")),
+        "its carry stands failed at its start step"
+    );
+}
