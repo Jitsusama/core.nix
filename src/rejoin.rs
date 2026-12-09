@@ -1890,6 +1890,8 @@ mod tests {
                 "ServerAliveInterval=5",
                 "-o",
                 "ServerAliveCountMax=3",
+                "-o",
+                "ConnectTimeout=5",
                 "-t",
                 "--",
                 "skiff",
@@ -1909,6 +1911,8 @@ mod tests {
             ])),
             words(&[
                 "/usr/bin/ssh",
+                "-o",
+                "ConnectTimeout=5",
                 "-oserveraliveinterval=30",
                 "-o",
                 "ServerAliveCountMax 9",
@@ -1923,6 +1927,8 @@ mod tests {
             "ServerAliveInterval=5",
             "-o",
             "ServerAliveCountMax=3",
+            "-o",
+            "ConnectTimeout=5",
             "--",
             "skiff",
             "mycelium",
@@ -1939,6 +1945,59 @@ mod tests {
             kept_alive(program.clone()),
             program,
             "nor any program but SSH"
+        );
+    }
+
+    // Joel's home, 9 December 2026: power blips took the network away
+    // for three minutes, and each of four windows came back a minute
+    // after it did. A try begun while packets went nowhere waits in
+    // SSH's connecting for as long as the system lets one, minutes,
+    // and no try follows until it ends. The cause is read, not shown:
+    // these hold the words run, and SSH's own bound is SSH's.
+    #[test]
+    fn words_over_ssh_are_bound_in_connecting_unless_they_say_otherwise() {
+        let bound = words(&["-o", "ConnectTimeout=5"]);
+        let served = words(&[
+            "ssh",
+            "-t",
+            "-o",
+            "ServerAliveInterval=5",
+            "-o",
+            "ServerAliveCountMax=3",
+            "--",
+            "skiff",
+            "mycelium",
+            "attach",
+            "5e55",
+        ]);
+        let kept = kept_alive(served.clone());
+        assert_eq!(
+            (&kept[..1], &kept[1..3], &kept[3..]),
+            (&served[..1], &bound[..], &served[1..]),
+            "words a node serves, which name no bound, are given one before all they say"
+        );
+        for own in [
+            &["ssh", "-o", "ConnectTimeout=20", "skiff"][..],
+            &["ssh", "-oconnecttimeout=20", "skiff"],
+            &["/usr/bin/ssh", "-o", "connecttimeout 20", "--", "skiff"],
+        ] {
+            let kept = kept_alive(words(own));
+            assert!(
+                !kept.contains(&"ConnectTimeout=5".to_owned()),
+                "a bound the words give is theirs to keep: {kept:?}"
+            );
+        }
+        let after = words(&["ssh", "--", "skiff", "ssh", "-o", "ConnectTimeout=1"]);
+        assert_eq!(
+            kept_alive(after)[5..7],
+            bound,
+            "words after the destination are the command's, not SSH's"
+        );
+        let program = words(&["aquifer-link", "run", "sandbox-1", "--", "ssh"]);
+        assert_eq!(
+            kept_alive(program.clone()),
+            program,
+            "nor is any program but SSH given one"
         );
     }
 
