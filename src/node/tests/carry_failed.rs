@@ -1993,3 +1993,64 @@ async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_unt
     );
     assert_eq!(told.text, words);
 }
+
+// What held before a session's starter was told, and must hold after:
+// a starter that ordered the carry, one that orchestrates its quest
+// here and one that is the session carried each hear once, as that;
+// what a line names that could be no cell's address is told nothing;
+// and nobody is told of a session that runs here again.
+#[tokio::test]
+async fn a_starter_told_already_or_no_cell_or_of_a_session_back_here_hears_nothing_more() {
+    for (by, starter, hears) in [
+        ("OSPREY", "OSPREY", "OSPREY"),
+        ("HARBOR", "WCJQSG", "WCJQSG"),
+        ("HARBOR", "HARBOR", "HARBOR"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, session, began) = carried_on(dir.path(), by);
+        orchestrated(&mut skiff, dir.path());
+        started_by(&skiff, starter);
+        tokio::time::timeout(
+            PATIENCE,
+            carry_fails(&skiff, (&session, began), by, ("start", "it failed")),
+        )
+        .await
+        .expect("it ends, nothing to wait for");
+        let told = said_to(&skiff, hears);
+        assert_eq!(
+            told.len(),
+            1,
+            "{hears}, told as {by} ordered it, hears once: {told:?}"
+        );
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "node@skiff");
+    let before = crate::lines::said().len();
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let logged = crate::lines::said();
+    assert!(
+        !(logged[before..].iter()).any(|line| line.contains("which it started")),
+        "what could be no cell's address is no starter to tell: {:?}",
+        &logged[before..]
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        said_to(&skiff, "KESTRL").is_empty(),
+        "and its starter is told nothing of a session that runs here again"
+    );
+}
