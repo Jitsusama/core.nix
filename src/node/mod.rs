@@ -26129,6 +26129,8 @@ mod tests {
     mod named;
     // And who a room keeps as having asked a start relayed to it.
     mod who_asked;
+    // And the starter a carried session left with, said and kept.
+    mod starter_said;
     // And a line that reached nobody.
     mod nowhere;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.

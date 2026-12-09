@@ -208,6 +208,12 @@ areas sharing one would hide one from a reader:
   it. What its maker's node says is kept only of a relay the room
   reads for itself as its maker's, whoever works there, and of no
   other; one it can't read costs the start that word alone.
+- `starter_said.rs`: the starter a carried session left with, as the
+  node that carries it says on the arrival it relays. What a node says
+  afar is what its own book read of the carry it kept, never what the
+  ask said. The node an arrival is relayed to keeps it in its own book
+  only of a carry's arrival from the machine relaying it, asked by the
+  end holding its claim on that machine over a link a key proved.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty

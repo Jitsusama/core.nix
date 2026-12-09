@@ -33,7 +33,11 @@ fn fencing_agents() -> BTreeMap<crate::declared::Kind, crate::declared::Doors> {
 /// tern, whose stand-in answers the starts relayed to it as started, in
 /// turn, as each of `holds`, with the session of the cell on [`QUEST`]
 /// that asks present on skiff.
-async fn skiff_asking_tern(dir: &Path, store: &Memory, holds: &[&str]) -> Shared<Memory> {
+pub(super) async fn skiff_asking_tern(
+    dir: &Path,
+    store: &Memory,
+    holds: &[&str],
+) -> Shared<Memory> {
     use crate::declared::Declared;
     let processes = Processes::Folder("/nowhere/proc".into());
     let mut skiff = holding_skiff(dir, store.clone(), None, processes);
@@ -100,7 +104,7 @@ async fn asked_of_tern(skiff: &Shared<Memory>, command: &[&str], person: bool) -
 /// machine and answers every start relayed to it as begun, each under
 /// a hold of its own, keeping each start as its line said it. The
 /// starts kept, in the order they were relayed.
-fn tern_keeping_what_it_is_asked(dir: &Path) -> Arc<Mutex<Vec<Value>>> {
+pub(super) fn tern_keeping_what_it_is_asked(dir: &Path) -> Arc<Mutex<Vec<Value>>> {
     let (socket, beside) = (dir.join("tern.sock"), dir.join("tern.next"));
     let listener = UnixListener::bind(&beside).expect("the stand-in node listens");
     // Renamed over the first stand-in's, so no ask finds none there.
