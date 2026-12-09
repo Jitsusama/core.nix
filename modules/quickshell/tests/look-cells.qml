@@ -357,6 +357,51 @@ QtObject {
             [LookWants.look(wording).asks, LookWants.openAnswers(LookWants.look(wording)),
                 LookWants.looks([wording]).waiting.length],
             [true, null, 1]);
+        // What he gave one read while its machine was away, kept by its id until the node
+        // takes it (Now.qml's looksSeenAway), each step by itself and with two held.
+        const far = Object.assign({ reachable: false }, room);
+        const farLook = LookWants.look(far);
+        const other = LookWants.look(Object.assign({}, room, { address: "OTHER001" }));
+        const just = { value: "seen", label: "Just See", description: "left out" };
+        const heldTwo = LookWants.readAway(LookWants.readAway({}, seen.id, just), other.id, just);
+        expect("only seen is a word kept to say later",
+            [LookWants.saysSeen(just), LookWants.saysSeen({ value: "yes" }),
+                LookWants.saysSeen(null)], [true, false, false]);
+        expect("what's kept is the value and its label, with no send tried, and one let go"
+            + " leaves the other",
+            [heldTwo, LookWants.readAway(heldTwo, seen.id, null)],
+            [{ [seen.id]: { value: "seen", label: "Just See", tries: 0 },
+                [other.id]: { value: "seen", label: "Just See", tries: 0 } },
+                { [other.id]: { value: "seen", label: "Just See", tries: 0 } }]);
+        expect("a send tried is counted for its look alone, and for none not held",
+            [LookWants.tried(heldTwo, seen.id)[seen.id].tries,
+                LookWants.tried(heldTwo, seen.id)[other.id].tries,
+                LookWants.tried(heldTwo, "want:NOBODY:1") === heldTwo], [1, 0, true]);
+        const both = LookWants.looks([room, Object.assign({}, room, { address: "OTHER001" })]);
+        expect("those held are off his list, their sessions' wants looks still",
+            [LookWants.unseen(both, LookWants.readAway({}, seen.id, just)).reading
+                .map(one => one.id), LookWants.unseen(both, heldTwo).addresses,
+                LookWants.unseen(both, {}) === both],
+            [[other.id], ["F8BA0979", "OTHER001"], true]);
+        expect("a look is read as it's heard now, by its id, or as it was where it's heard no"
+            + " longer",
+            [LookWants.heardAs(LookWants.looks([far]), seen).unreached,
+                LookWants.heardAs(LookWants.looks([]), farLook) === farLook], [true, true]);
+        const due = (found, answers) => LookWants.dueBack(LookWants.looks(found), heldTwo,
+            answers).map(one => one.id);
+        expect("one held is due once in reach, only showing, and with no answer on its way or"
+            + " taken; one that failed is due again",
+            [due([room], {}), due([far], {}), due([wording], {}),
+                due([room], { [seen.id]: { sent: 1 } }),
+                due([room], { [seen.id]: { sent: 1, taken: true } }),
+                due([room], { [seen.id]: { sent: 1, failed: "untaken" } })],
+            [[seen.id], [], [], [], [], [seen.id]]);
+        const tookSeen = { [seen.id]: { taken: true }, [other.id]: { sent: 2 } };
+        expect("and is let go once the node took its answer and its want is heard no more, no"
+            + " sooner",
+            [LookWants.saidBack(LookWants.looks([]), heldTwo, tookSeen),
+                LookWants.saidBack(LookWants.looks([room]), heldTwo, tookSeen),
+                LookWants.saidBack(LookWants.looks([]), heldTwo, {})], [[seen.id], [], []]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

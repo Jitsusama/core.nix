@@ -1538,8 +1538,12 @@ Provider {
         // was said unsent, and one opened stayed to read with nothing he could do to
         // take it away (2026-12-09). Only that he saw it is kept so: a choice among
         // several is neither kept nor sent, and its look stays (LookWants.js's saysSeen).
-        if (one.want !== undefined && one.unreached === true) {
-            if (!LookWants.saysSeen(choice)) {
+        // Its reach, and that it only shows him something, are read as it's heard now, never
+        // from the row, which may have been made before its machine went or came back: one
+        // held on a row's old word after its machine was back was sent at no later change.
+        const heardNow = LookWants.heardAs(wantLooksHeard, one);
+        if (one.want !== undefined && heardNow.unreached === true) {
+            if (heardNow.shows !== true || !LookWants.saysSeen(choice)) {
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: its `
                     + "session's machine is out of reach, and only that he saw it is kept");
                 return;
@@ -1554,23 +1558,37 @@ Provider {
     // What Joel gave each look he read while its session's machine was out of reach, by the
     // look's id, kept in memory alone: a shell started again lists the look anew. Each is
     // sent as its session is in reach again with the same want still standing; one whose
-    // want was lowered meanwhile is named by no look again, so it's sent nothing.
+    // want was lowered meanwhile is named by no look again, so it's sent nothing. It's held,
+    // and its look kept off his list, until the node took the answer and its session lowered
+    // the want: let go as it was sent, one the node didn't take, or took no word of, came
+    // back on his list said unanswered and was never said again, and one taken came back
+    // until its session lowered it (#9078's round). One that doesn't go is said again as
+    // its sessions are next heard, a few times at most (LookWants.js's AWAY_TRIES), and is
+    // then his to read again.
     property var looksSeenAway: ({})
     onWantLooksHeardChanged: looksSeenBack()
     function looksSeenBack() {
-        const back = wantLooksHeard.waiting.concat(wantLooksHeard.reading)
-            .filter(one => one.unreached !== true && looksSeenAway[one.id] !== undefined);
-        for (const one of back) {
-            const choice = looksSeenAway[one.id];
-            looksSeenAway = LookWants.readAway(looksSeenAway, one.id, null);
+        for (const id of LookWants.saidBack(wantLooksHeard, looksSeenAway, lookAnswers))
+            looksSeenAway = LookWants.readAway(looksSeenAway, id, null);
+        for (const one of LookWants.dueBack(wantLooksHeard, looksSeenAway, lookAnswers)) {
+            const kept = looksSeenAway[one.id];
+            if (kept.tries >= LookWants.AWAY_TRIES) {
+                looksSeenAway = LookWants.readAway(looksSeenAway, one.id, null);
+                console.warn(`Now: look ${Presented.quoted(one.id)}, read while its session's `
+                    + `machine was out of reach, wasn't taken in ${kept.tries} tries: it's on `
+                    + "his list again");
+                continue;
+            }
+            looksSeenAway = LookWants.tried(looksSeenAway, one.id);
             console.info(`Now: look ${Presented.quoted(one.id)}, read while its session's `
                 + "machine was out of reach, is said so to it now it's back");
-            lookSent(one, choice);
+            lookSent(one, { value: kept.value, label: kept.label }, true);
         }
     }
     // Sends `choice` as the answer to look `one`: answerLook's, once it's his own Return's
-    // and its session can be reached, then or since.
-    function lookSent(one, choice) {
+    // and its session can be reached, then or since. `later` is one sent since, at no Return
+    // of his, so a refusal of it is said to the journal alone, never on his foot.
+    function lookSent(one, choice, later) {
         if (Looks.awaiting(one, lookAnswers)) {
             console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
                 + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
@@ -1600,8 +1618,10 @@ Provider {
         // A row held still on screen (Steady.js) can offer a want-look's choices after its
         // session lowered its want, so one is answered only while For You still lists it. A
         // file's look is settled by its file, which Looks.answer reads, so it isn't asked.
+        // One read away is off his list while it's held, so it's asked of those heard.
+        const listed = looksSeenAway[one.id] === undefined ? looks : wantLooksHeard;
         if (one.want !== undefined
-            && !looks.waiting.concat(looks.reading).some(each => each.id === one.id)) {
+            && !listed.waiting.concat(listed.reading).some(each => each.id === one.id)) {
             console.info(`Now: look ${Presented.quoted(one.id)} was taken back, so it wasn't`
                 + ` answered`);
             return;
@@ -1623,7 +1643,7 @@ Provider {
                 else
                     left[one.id] = before;
                 provider.lookAnswers = left;
-                if (refused !== "")
+                if (refused !== "" && later !== true)
                     provider.launcher?.say([[refused, ""]], true);
                 return;
             }
@@ -1897,7 +1917,7 @@ Provider {
     // (QGB4ON's layout), and in its first form what it asks, else that
     // reason; or, in History, how it went and when. One whose session's
     // machine is out of reach says so first, since a look that leads to
-    // its session opens none then and opening it answers nothing.
+    // its session opens none then, and what he gives it waits for it.
     function lookSide(one, now, say) {
         const given = Looks.answering(one, lookAnswers, now);
         if (given !== "")
