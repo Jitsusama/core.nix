@@ -466,3 +466,44 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
         window.said
     );
 }
+
+// Round council-20261209T032200000-000021 (F2, F9): the key that closes
+// a window that stays was proved only on a terminal that hands Ctrl+C
+// on as a signal, and a join whose way dropped leaves it handing each
+// key on as typed.
+#[test]
+fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_its_join_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    );
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Return joins it again, Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+
+    assert_eq!(
+        window.ends(),
+        Some(7),
+        "as the join there ended, no signal having ended it: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
