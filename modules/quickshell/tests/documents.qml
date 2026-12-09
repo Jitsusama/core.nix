@@ -647,18 +647,33 @@ ShellRoot {
             // typed, the link holding every one of those asks till it's answered.
             const spacedFrom = link.asked;
             const spaced = [asked("spaced")];
+            // An answer is coming only to the words asked, inside their ask's bound: what a
+            // place holds a key for and tells a terminal's find. One left is awaited by
+            // neither, where `asking` alone held every key typed back to its words for an
+            // answer that wasn't coming (a council, 2026-12-09).
+            const coming = () => JSON.stringify([borrower.answerComing("spaced"),
+                borrower.answerComing("spacer"), searcher.findingStill("spaced")]);
+            const comes = coming();
             borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
+            const pastBound = coming();
             spaced.push(asked("spaced"));
             borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
             borrower.search("spaced");
             Expect.expect("an ask made again, unanswered past its bound too, is left",
                 link.asked === spacedFrom + 2 && borrower.asking === "spaced",
                 JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+            Expect.expect("an answer is coming to the words asked inside their bound, and to "
+                + "none past it or left",
+                comes === "[true,false,true]" && pastBound === "[false,false,false]"
+                    && coming() === "[false,false,false]",
+                JSON.stringify([comes, pastBound, coming()]));
             spaced.push(asked("spacer"));
+            const otherWords = coming();
             borrower.search("spaced");
             Expect.expect("come back to from other words as it is while still asked",
-                link.asked === spacedFrom + 3 && borrower.asking === "spaced",
-                JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+                link.asked === spacedFrom + 3 && borrower.asking === "spaced"
+                    && otherWords === "[false,true,true]" && coming() === "[false,false,false]",
+                JSON.stringify([link.asked - spacedFrom, borrower.asking, otherWords, coming()]));
             // The minute is from the ask's making and no longer: a second short of it the
             // words are left still, and a moment past it they're asked. Aged by a minute
             // on top of the bound, any leaving from just over the bound to seventy

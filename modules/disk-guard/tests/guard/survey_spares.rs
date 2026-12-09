@@ -10,7 +10,9 @@ use crate::survey::{BOOT, DAY, config, find, now, real, src, written_ago};
 use disk_guard::activity::Process;
 use disk_guard::clock::Awake;
 use disk_guard::config::Config;
-use disk_guard::marks::{Marks, WALK_AGAIN_AFTER, WALK_AGAIN_LATEST, WALK_AGAIN_PRESSED};
+use disk_guard::marks::{
+    Marks, Sparing, WALK_AGAIN_AFTER, WALK_AGAIN_CHANGED, WALK_AGAIN_LATEST, WALK_AGAIN_PRESSED,
+};
 use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::{SETTLED, Sizes};
@@ -101,6 +103,16 @@ fn offers_pressed(
     at: f64,
     (marks, pressed): (&mut Marks, &BTreeSet<u64>),
 ) -> (Vec<Offer>, usize) {
+    offers_sparing(config, at, (marks, pressed, &BTreeSet::new()))
+}
+
+/// As `offers_pressed`, with the disks of the devices `calm` reached for
+/// by no pass past filling.
+pub(crate) fn offers_sparing(
+    config: &Config,
+    at: f64,
+    (marks, pressed, calm): (&mut Marks, &BTreeSet<u64>, &BTreeSet<u64>),
+) -> (Vec<Offer>, usize) {
     let none = BTreeMap::new();
     let (found, .., spared) = surveyed_marking(
         config,
@@ -108,7 +120,7 @@ fn offers_pressed(
         (&|_| false, &|_| false),
         (&none, &Uses::default()),
         (at, Sizes::default(), &Awake::default(), &|| false, None),
-        (marks, pressed, &BTreeSet::new()),
+        (marks, pressed, calm),
     );
     (found, spared)
 }
@@ -136,12 +148,12 @@ fn offers_calm(
 
 /// Waits out the time a stamp must settle for, so a walk keeps one the
 /// next can match.
-fn settle() {
+pub(crate) fn settle() {
     std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
 }
 
 /// A cargo source and an installs source over the one root.
-fn builds_under(roots: &Path) -> Config {
+pub(crate) fn builds_under(roots: &Path) -> Config {
     config(&format!(
         r#""cargo": {{ "kind": "cargo", "roots": ["{0}"] }},
            "installs": {{ "kind": "installs", "roots": ["{0}"] }}"#,
@@ -150,14 +162,14 @@ fn builds_under(roots: &Path) -> Config {
 }
 
 /// A root in a home of its own, both resolved.
-fn roots() -> (tempfile::TempDir, PathBuf) {
+pub(crate) fn roots() -> (tempfile::TempDir, PathBuf) {
     let home = tempfile::tempdir().unwrap();
     let roots = dir(&real(home.path()).join("src"));
     (home, roots)
 }
 
 /// A built target at `at`.
-fn built(at: &Path) -> PathBuf {
+pub(crate) fn built(at: &Path) -> PathBuf {
     let target = dir(at);
     file(&target.join("CACHEDIR.TAG"), CARGO_TAG);
     file(
@@ -168,7 +180,7 @@ fn built(at: &Path) -> PathBuf {
 }
 
 /// Whether anything is offered at `path` or under it.
-fn offered_under(offers: &[Offer], path: &Path) -> bool {
+pub(crate) fn offered_under(offers: &[Offer], path: &Path) -> bool {
     offers
         .iter()
         .any(|offer| offer.candidate.path.starts_with(path))
@@ -342,6 +354,53 @@ fn a_nearly_full_disk_s_survey_finds_a_build_made_deep_in_an_idle_folder_within_
 }
 
 #[test]
+fn a_calm_disk_s_walk_waits_six_hours_to_go_again_into_a_folder_that_changed() {
+    // On 9 December the scratch of 40 quests at work was walked whole by
+    // every survey and every hour's marks, 1 to 1.7 GB a walk: a folder
+    // at work moves at every look.
+    let (_home, roots) = roots();
+    let app = checkout(&roots, "app", ".");
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    offers_marking(&config, at, &mut marks);
+    // A build at the checkout's top moves its stamp.
+    let target = built(&app.join("target"));
+    settle();
+    let here = disk_guard::pool::pool(&roots).unwrap();
+    let (calm, none) = (BTreeSet::from([here]), BTreeSet::new());
+    let short = at + WALK_AGAIN_CHANGED - 1.0;
+    let (waiting, spared) = offers_sparing(&config, short, (&mut marks, &none, &calm));
+    assert_eq!(
+        (spared, offered_under(&waiting, &target)),
+        (1, false),
+        "a calm disk's survey went again into a folder that changed, short of six \
+         hours from its walk"
+    );
+    let stamp = disk_guard::sizes::stamp(&roots);
+    assert!(
+        marks.targets.fresh((&roots, None), stamp, short).is_none(),
+        "the marks wouldn't come back to a root holding a folder that waits its walk"
+    );
+    let later = at + WALK_AGAIN_CHANGED;
+    let (found, spared) = offers_sparing(&config, later, (&mut marks, &none, &calm));
+    assert_eq!(
+        spared, 0,
+        "a calm disk's survey spared a changed folder walked six hours before"
+    );
+    find(&found, &target);
+    let soonest = [Class::Target, Class::Install].map(disk_guard::plan::calm_window);
+    assert!(
+        soonest
+            .iter()
+            .all(|window| Some(WALK_AGAIN_CHANGED) <= *window)
+            && WALK_AGAIN_CHANGED >= 21_600.0,
+        "a changed folder waits other than six hours, or longer than a disk up to \
+         filling waits for what its walk finds: {soonest:?}"
+    );
+}
+
+#[test]
 fn a_folder_kept_a_day_and_ten_hours_is_walked_again_whatever_its_root_s_tenth() {
     // A Mac has no hourly marks: its surveys, six hours apart, would
     // take a tenth each and leave the last waiting two days more.
@@ -492,7 +551,12 @@ fn a_folder_no_walk_can_list_is_walked_twice_and_then_spared_as_any_other() {
     let mut walk = |at: f64| {
         let stamp = disk_guard::sizes::stamp(&roots);
         let walked = marks
-            .walk((&roots, None), None, &|| false, (stamp, at, false))
+            .walk(
+                (&roots, None),
+                None,
+                &|| false,
+                (stamp, at, Sparing::Unchanged),
+            )
             .unwrap();
         let hourly = marks.targets.fresh((&roots, None), stamp, at).is_none();
         (walked.spared, walked.unread, hourly)
