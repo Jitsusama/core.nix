@@ -106,6 +106,60 @@ fn an_alert_written_down_again_is_heard_when_it_first_was() {
 }
 
 #[test]
+fn a_stop_kept_rounds_after_it_was_first_written_down_counts_what_was_said_since_then() {
+    let thread = "slack:C1:0.5";
+    // The stop's record, heard at 10, couldn't be kept when it was
+    // first weighed, at 3: its line was written then, and again as its
+    // record says in the round that kept it.
+    let mut kept = Kept {
+        stops: vec![standing("slack:C1:1.0", &["pr:example/shop#12"], false)],
+        decisions: vec![
+            line("slack:C1:0.9", thread, "stop", 2),
+            line("slack:C1:1.0", thread, "stop", 3),
+            line("slack:C1:2.0", thread, "stop", 4),
+            line("slack:C1:0.9", thread, "stop", 9),
+            line("slack:C1:1.0", thread, "stop", 10),
+            line("slack:C1:2.0", thread, "stop", 11),
+        ],
+        ..Kept::default()
+    };
+    let late = rows(&kept, 30, &words());
+    // A reader begun again while it was tried wrote the first lines
+    // of a run before, and its own once more.
+    kept.decisions
+        .insert(3, line("slack:C1:1.0", thread, "stop", 7));
+    kept.decisions
+        .insert(4, line("slack:C1:2.0", thread, "stop", 8));
+    let begun_again = rows(&kept, 30, &words());
+    // In another thread, or no stop's line, it is none of this one's.
+    kept.decisions = vec![
+        line("slack:C1:1.0", thread, "stop", 3),
+        line("slack:C1:2.0", "slack:C1:0.7", "stop", 4),
+        line("slack:C1:3.0", thread, "waved:joke", 5),
+        line("slack:C1:1.0", thread, "stop", 10),
+    ];
+    let alone = rows(&kept, 30, &words());
+    // Its record is no later than its lines: one first written down
+    // after its record says it was heard counts from its record.
+    kept.decisions = vec![
+        line("slack:C1:2.0", thread, "stop", 11),
+        line("slack:C1:1.0", thread, "stop", 12),
+    ];
+    let by_record = rows(&kept, 30, &words());
+    let count = |rows: &[Value]| rows.iter().find(|row| row["what"] == "stop").cloned();
+    assert!(
+        count(&late).is_some_and(|row| row["count"] == 2 && row["since"] == 10)
+            && count(&begun_again).is_some_and(|row| row["count"] == 2)
+            && count(&alone).is_some_and(|row| row["count"] == 1)
+            && count(&by_record).is_some_and(|row| row["count"] == 2),
+        "the stop said after it while its record couldn't be kept is a repeat of it, \
+         though that one's first line is heard before its record says it was, and \
+         the one said before it is none; its row still says it stands since its \
+         record does: {late:?} {begun_again:?} {alone:?} {by_record:?}"
+    );
+}
+
+#[test]
 fn a_stops_repeats_are_counted_by_its_threads_stop_lines_alone() {
     let thread = "slack:C1:0.5";
     let mut kept = Kept {

@@ -5,7 +5,11 @@
 //! mark never kept, writes each stop down as heard when its record says
 //! and ages, counts and dates its reply by the reader's own clock; and a
 //! stop with no record in place to read has its reply held for want of
-//! one, as a reply that says no stop is not.
+//! one, as a reply that says no stop is not. One whose record couldn't
+//! be kept, or can't be read where it is, is tried again each round,
+//! written down the once and said again only where why has changed,
+//! and written down again, with its reply where the rules let one
+//! through, in the round that keeps it or finds it kept.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -13,7 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::live::{millis, records};
+use super::live::{millis, records, whole};
 use super::{
     JOEL, answer, answering, decisions, each, holds_a_line, home, journal, reader, stand_in,
     stops_of_a_round, the_one_reply, until, until_decided, until_marked_anew,
@@ -264,6 +268,187 @@ fn a_stop_never_kept_has_its_reply_held_whether_no_record_is_there_or_none_can_b
         );
         std::fs::remove_dir_all(&home).expect("the case's home goes");
     }
+}
+
+/// Waits for three marks: the first may be a round already under way,
+/// so three make at least two rounds more, each trying again what it
+/// couldn't keep.
+fn rounds_on(home: &Path) {
+    for _ in 0..3 {
+        until_marked_anew(home, "judged.json");
+    }
+}
+
+/// How many whole lines of `home`'s journal open as `opens`, and how
+/// many of them differ.
+fn told(home: &Path, opens: &str) -> (usize, usize) {
+    let journal = journal(home);
+    let lines: Vec<&str> = whole(&journal)
+        .lines()
+        .filter(|line| line.starts_with(opens))
+        .collect();
+    (lines.len(), lines.iter().collect::<BTreeSet<_>>().len())
+}
+
+/// Puts a link to `folder` in `stops`' place, in one step, so no
+/// round finds nothing there.
+fn linked_to(stops: &Path, folder: &Path) {
+    let link = stops.with_file_name("stops-next");
+    std::os::unix::fs::symlink(folder, &link).expect("a link beside the stops");
+    std::fs::rename(&link, stops).expect("the link takes their place");
+}
+
+#[test]
+fn a_stop_whose_record_couldnt_be_kept_is_tried_each_round_and_answered_once_it_is_kept() {
+    let (origin, _) = stand_in();
+    let home = home();
+    let stops = home.join("state/pineapple/stops");
+    a_file(&stops);
+    let mut reader = reader(&home, &origin);
+    until_decided(&home, 4);
+    rounds_on(&home);
+    let (barred, said_barred) = (decisions(&home), told(&home, UNKEPT));
+    let stop = |line: &&Value| line["verdict"] == "stop";
+    let first: Vec<Value> = barred.iter().filter(stop).cloned().collect();
+    // Barred another way: a folder in each record's place, which is
+    // named for its key, anything but letters, digits and dots a dash.
+    let named = stops.with_file_name("named");
+    for key in each(&first, "key") {
+        std::fs::create_dir_all(named.join(format!("{}.json", key.replace(':', "-"))))
+            .expect("a folder in a record's place");
+    }
+    linked_to(&stops, &named);
+    rounds_on(&home);
+    let (linked, said_linked) = (decisions(&home), told(&home, UNKEPT));
+    // A folder records can be kept in, so the rounds after keep each.
+    let open = stops.with_file_name("open");
+    std::fs::create_dir(&open).expect("a folder to keep records in");
+    linked_to(&stops, &open);
+    until_decided(&home, 7);
+    rounds_on(&home);
+    reader.kill().expect("the reader stops");
+    reader.wait().expect("the reader is gone");
+
+    assert!(
+        barred.len() == 4
+            && linked.len() == 4
+            && each(&first, "gate") == ["held:too-old", "held:not-kept", "held:not-kept"]
+            && (said_barred, said_linked) == ((3, 3), (6, 6)),
+        "rounds on, each stop whose record couldn't be kept is written down the once, \
+         no reply to it let through, and the journal says of each once that it \
+         couldn't be kept, and once more when why has changed: {barred:?} {linked:?} \
+         {said_barred:?} {said_linked:?}"
+    );
+    let said = decisions(&home);
+    let kept = records(&stops);
+    let again = &said[4..];
+    // The round that opens the folder may keep some and the next the
+    // rest, so the lines are held each by its own stop, in no order.
+    let late = |line: &Value| {
+        let record = kept.iter().find(|stop| stop["id"] == line["key"]);
+        let then = first.iter().find(|one| one["key"] == line["key"]);
+        record.is_some_and(|stop| stop["heard_at"] == line["heard_at"])
+            && then.is_some_and(|one| one["heard_at"].as_u64() < line["heard_at"].as_u64())
+    };
+    let keys: BTreeSet<&str> = each(again, "key").into_iter().collect();
+    let mut gates = each(again, "gate");
+    gates.sort_unstable();
+    let answered = again
+        .iter()
+        .find(|line| line["gate"] == "through:first-in-thread")
+        .map(|line| line["key"].clone());
+    assert!(
+        said.len() == 7
+            && kept.len() == 3
+            && each(again, "verdict") == ["stop"; 3]
+            && gates
+                == [
+                    "held:repeat-in-thread",
+                    "held:too-old",
+                    "through:first-in-thread"
+                ]
+            && keys.len() == 3
+            && again.iter().all(late)
+            && Some(the_one_reply(&home)["key"].clone()) == answered
+            && told(&home, UNKEPT) == (6, 6)
+            && told(&home, "<5>a stop, in shadow: https://") == (3, 3),
+        "once records can be kept there each of the three is kept, none of them kept as \
+         judged while it had no record, and written down again, as heard when its \
+         record says and not when it first couldn't be kept; the thread is told once \
+         his agents have stopped, now that a record says so; rounds on, nothing more \
+         is written or said of them: {said:?} {kept:?} {}",
+        journal(&home)
+    );
+    // The stop said a minute ago and the one said after it in its
+    // thread, as the daemon's rows count them from these lines.
+    let rows = pineapple::tell::rows(
+        &pineapple::tell::kept(&home.join("state/pineapple")),
+        millis(),
+        &pineapple::vocabulary::Words::default(),
+    );
+    let row = rows.iter().find(|row| row["stop"] == first[1]["key"]);
+    assert!(
+        row.is_some_and(|row| row["count"] == 2),
+        "and its row counts the stop said after it in its thread, first written \
+         down before its own record says it was heard: {rows:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn a_stop_whose_record_in_place_cant_be_read_is_tried_each_round_until_it_reads() {
+    let (origin, _) = stand_in();
+    let (home, state) = weighed_once(&origin);
+    // No reply went out yet, as far as the ledger says, and the stop
+    // said a minute ago has a link to itself where its record was
+    // kept, which nothing reads through, its record set aside.
+    std::fs::remove_file(state.join("replies.jsonl")).expect("the ledger goes");
+    let (barred, record, _) = as_said(&state.join("stops")).swap_remove(1);
+    let aside = state.join("set-aside.json");
+    std::fs::rename(&barred, &aside).expect("the record set aside");
+    std::os::unix::fs::symlink(&barred, &barred).expect("a link to itself in its place");
+    let mut reader = reader(&home, &origin);
+    until_decided(&home, 8);
+    rounds_on(&home);
+    let unread = decisions(&home);
+    // Back in one step, as it was kept: the next round finds it so.
+    std::fs::rename(&aside, &barred).expect("the record back in its place");
+    until_decided(&home, 9);
+    rounds_on(&home);
+    reader.kill().expect("the reader stops");
+    reader.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let stops: Vec<&Value> = unread[4..]
+        .iter()
+        .filter(|line| line["verdict"] == "stop")
+        .collect();
+    assert!(
+        unread.len() == 8
+            && stops.len() == 3
+            && stops[1]["key"] == record["id"]
+            && stops[1]["gate"] == "held:not-kept"
+            && stops[2]["gate"] == "through:first-in-thread",
+        "rounds on, the stop whose record can't be read where it is has been written \
+         down the once, its reply held, and the one said after it answered: {unread:?}"
+    );
+    let found = &said[8];
+    assert!(
+        said.len() == 9
+            && found["key"] == record["id"]
+            && found["heard_at"] == record["heard_at"]
+            && found["gate"] == "held:repeat-in-thread"
+            && the_one_reply(&home)["key"] == stops[2]["key"]
+            && told(&home, UNKEPT) == (1, 1)
+            && told(&home, UNREAD) == (1, 1),
+        "it wasn't kept as judged while its record couldn't be read: the round that \
+         reads it finds it kept and writes it down again, as heard when its record \
+         says, with no second reply to its thread; rounds on, nothing more is \
+         written of it, and the journal said once that it couldn't be kept and once \
+         that it couldn't be read: {said:?} {}",
+        journal(&home)
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
 /// What Slack would answer when someone other than Joel asks him, by
