@@ -16,7 +16,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Output, Stdio};
+use std::process::{Child, ChildStdin, Output, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -969,13 +969,19 @@ fn a_word_of_copies_whose_name_no_record_is_kept_under_is_a_wrong_start_line() {
 // nothing of the name lies on disk to be spoiled, swapped or taken
 // away (the design row of 9 December 2026, second version).
 
-/// How a link that comes in beside `home`'s node fares once its far
-/// end says hello as `far`, in a hello otherwise the link's own:
-/// and then goes: let in where it says more after its hello, else
-/// what it said as it ended, or as it was stopped for saying nothing.
-fn came_in(home: &Path, far: &str) -> Result<(), String> {
+/// A link that comes in beside `home`'s node, started by `words` as
+/// SSH starts one for a far end that asked for a link, once its far
+/// end has said hello as `far` in a hello otherwise the link's own.
+/// Given back with each line it says after its own hello, and with
+/// what its far end says to it, which goes as that is dropped.
+fn greeted(
+    home: &Path,
+    words: &[&str],
+    far: &str,
+) -> (Running, mpsc::Receiver<String>, ChildStdin) {
     let mut end = Running(
-        mycelium(home, &["link"])
+        mycelium(home, words)
+            .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -991,30 +997,72 @@ fn came_in(home: &Path, far: &str) -> Result<(), String> {
             }
         }
     });
-    let why = |end: &mut Running| {
-        // One that still runs has said nothing in time: stopped, so
-        // its words end.
-        let _ = end.0.kill();
-        let mut why = String::new();
-        let mut errors = end.0.stderr.take().expect("why it ended is kept");
-        errors.read_to_string(&mut why).expect("why it ended");
-        why
-    };
     let Ok(hello) = told.recv_timeout(PATIENCE) else {
-        return Err(why(&mut end));
+        panic!("the link said no hello: {}", ended(&mut end));
     };
     let mut ours: Value = serde_json::from_str(&hello)
         .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
     ours["Hello"]["machine"] = json!(far);
     let mut hears = end.0.stdin.take().expect("what it hears is kept");
     writeln!(hears, "{ours}").expect("the far end says hello");
+    (end, told, hears)
+}
+
+/// What a link said in error as it ended. One that still runs has
+/// said nothing in time: it is stopped, so its words end.
+fn ended(end: &mut Running) -> String {
+    let _ = end.0.kill();
+    let mut why = String::new();
+    let mut errors = end.0.stderr.take().expect("why it ended is kept");
+    errors.read_to_string(&mut why).expect("why it ended");
+    why
+}
+
+/// How a link that comes in beside `home`'s node, started by
+/// `words`, fares where its far end says hello as `far` and then
+/// goes. It is let in where it says more after its own hello. Else
+/// it is refused, and what it said as it ended is given.
+fn came_by(home: &Path, words: &[&str], far: &str) -> Result<(), String> {
+    let (mut end, told, hears) = greeted(home, words, far);
     // The far end says no more and goes: a link that let it in says
     // its machine all the same, and one that refused its hello ends
     // only once its far end has gone.
     drop(hears);
     match told.recv_timeout(PATIENCE) {
         Ok(_) => Ok(()),
-        Err(_) => Err(why(&mut end)),
+        Err(_) => Err(ended(&mut end)),
+    }
+}
+
+/// How a link that comes in by no key fares ([`came_by`]).
+fn came_in(home: &Path, far: &str) -> Result<(), String> {
+    came_by(home, &["link"], far)
+}
+
+/// The refusals `home`'s machine keeps, a line each, once it keeps
+/// `most` of them or [`PATIENCE`] has run out, hearing each change
+/// in its folder.
+fn refusals(home: &Path, most: usize) -> Vec<Value> {
+    let state = home.join("s").join("mycelium");
+    let (telling, told) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(telling).expect("a watcher");
+    watcher
+        .watch(&state, RecursiveMode::NonRecursive)
+        .expect("the folder is watched");
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let kept = fs::read_to_string(state.join("refused-keys.jsonl")).unwrap_or_default();
+        // A line still being written ends in no new line yet.
+        let lines: Vec<Value> = (kept.split_inclusive('\n'))
+            .filter(|line| line.ends_with('\n'))
+            .map(|line| serde_json::from_str(line).expect("a JSON line"))
+            .collect();
+        let left = deadline.saturating_duration_since(Instant::now());
+        if lines.len() >= most || left.is_zero() {
+            return lines;
+        }
+        // A watch that fails or times out has the file read again.
+        let _ = told.recv_timeout(left);
     }
 }
 
@@ -1112,17 +1160,103 @@ fn a_link_refused_the_name_for_copies_is_kept_among_its_machines_refusals() {
     let home = home.path();
     let (_node, _) = kestrel_dialling(home, true);
     let why = came_in(home, "tern").expect_err("a far end that says the name the node is told");
-    let refusals = home.join("s").join("mycelium").join("refused-keys.jsonl");
-    let kept = fs::read_to_string(refusals).unwrap_or_default();
-    let lines: Vec<Value> = (kept.lines())
-        .map(|line| serde_json::from_str(line).expect("a JSON line"))
-        .collect();
+    let lines = refusals(home, 1);
     let [line] = &lines[..] else {
-        panic!("one refusal is kept, of one link refused: {kept:?}; it said {why}");
+        panic!("one refusal is kept, of one link refused: {lines:?}; it said {why}");
     };
-    assert_eq!(line["from"], "tern", "under the name the far end said");
+    assert_eq!(
+        (&line["said"], &line["from"]),
+        (&json!("tern"), &Value::Null),
+        "with the name the far end said, and no key's machine where no key let it in: {line}"
+    );
     assert!(
         (line["why"].as_str()).is_some_and(|why| why.contains("is the machine that keeps copies")),
         "with why it was refused: {line}"
+    );
+}
+
+// Our council on the change that kept the line (000063): it was
+// kept only as the link's process ended, which waits on its far
+// end, so a far end that said the name and held on left no line
+// for as long as it did, and none at all where the link was
+// stopped meanwhile.
+#[test]
+fn a_far_end_that_says_the_name_for_copies_and_holds_on_is_kept_as_it_is_refused() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, true);
+    let (_link, _says, _holds_on) = greeted(home, &["link"], "tern");
+    let lines = refusals(home, 1);
+    let [line] = &lines[..] else {
+        panic!("one refusal is kept while the far end holds on: {lines:?}");
+    };
+    assert_eq!(line["said"], "tern", "with the name it said: {line}");
+}
+
+// The same council: the line named the name the far end said and
+// not the machine whose key let the link in, so it named the one
+// made out to be there and never the one that came.
+#[test]
+fn a_far_end_refused_the_name_for_copies_by_a_key_is_kept_under_the_keys_machine() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, true);
+    let why = came_by(home, &["ssh", "--from", "osprey"], "tern")
+        .expect_err("a far end that says the name the node is told");
+    let lines = refusals(home, 1);
+    let [line] = &lines[..] else {
+        panic!("one refusal is kept, of one link refused: {lines:?}; it said {why}");
+    };
+    assert_eq!(
+        (&line["from"], &line["said"], &line["asked"]),
+        (&json!("osprey"), &json!("tern"), &Value::Null),
+        "the machine its key proved, the name it said, and nothing asked: {line}"
+    );
+}
+
+// A far end refused the name dials again each minute, and a line a
+// dial would grow the file of refusals without bound (the lead's
+// row on the change that kept the line, 9 December 2026).
+#[test]
+fn a_far_end_refused_the_name_for_copies_again_is_kept_one_line_an_hour() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, true);
+    let kept_in = home.join("s").join("mycelium").join("refused-keys.jsonl");
+    let long_ago = json!({
+        "at": "2026-01-01T00:00:00Z",
+        "from": null,
+        "asked": null,
+        "said": "tern",
+        "why": "said long ago",
+    });
+    // And what a key of that name asked and was refused just now,
+    // which is no refusal of the name.
+    let a_keys = json!({
+        "at": jiff::Timestamp::now().to_string(),
+        "from": "tern",
+        "asked": "mycelium --realm work node",
+        "why": "a key's ask",
+    });
+    fs::write(&kept_in, format!("{long_ago}\n{a_keys}\n")).expect("refusals kept before");
+    for said in ["tern", "TERN", "tern"] {
+        came_in(home, said).expect_err("a far end that says the name the node is told");
+    }
+    let by_none = fs::read_to_string(&kept_in).unwrap_or_default();
+    assert_eq!(
+        by_none.lines().count(),
+        3,
+        "the two kept before, and one for the three refused within the hour: {by_none}"
+    );
+    // Another machine's key that says the name is another that came.
+    for _ in 0..2 {
+        came_by(home, &["ssh", "--from", "osprey"], "tern")
+            .expect_err("a far end that says the name the node is told");
+    }
+    let by_a_key = fs::read_to_string(&kept_in).unwrap_or_default();
+    assert_eq!(
+        by_a_key.lines().count(),
+        4,
+        "and one more for the two by osprey's key: {by_a_key}"
     );
 }
