@@ -576,7 +576,9 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// that cell its starter and that hold the one it was sprouted from,
 /// as it does a sprout beside ([`super::sprout`]), so a session ends
 /// no hold here, none the person started and none another cell did,
-/// whatever it names. A cell's address is what the one session in a
+/// whatever it names, and no lane that more than one living session
+/// on its room claims, which is refused in words that say so. A
+/// cell's address is what the one session in a
 /// hold says of itself, and the hold is the kernel's word, so the
 /// address alone, said from another hold once its cell ended, ends
 /// nothing; a cell reopened in a new hold ends its earlier lanes by
@@ -626,6 +628,22 @@ async fn end_started<S: Store>(
             shared.machine
         ));
     };
+    // The book can't say which of two sessions in a hold its starter
+    // started, so a lane more than one living session there claims,
+    // by what this node last heard of that room's sessions, is ended
+    // for no starter, as a hold held here is
+    // ([`crate::node::Shared::end`]): until 9 December 2026 the book
+    // was read here without that (G2E0EI, 30cc017b). Said to the
+    // cell whose lane it is, and to no other.
+    let sessions = shared.lock().state.sessions();
+    let alone = (shared.starts.starters()).but_shared(crate::node::claims(&sessions));
+    if alone.of(&room, held).is_none() {
+        said!("{address} in {below} asked to end {held} on {room}, refused: two claim it");
+        return Err(format!(
+            "{held} is held on {room}, and more than one session there claims it, so this \
+             node's book can't say which of them {address} started, and nothing is ended"
+        ));
+    }
     said!("{address} in {below} asks {room} to end {held}, whose start it is");
     let by = Asker::Starter(address.clone());
     match shared.ask_end(&room, held, by).await {

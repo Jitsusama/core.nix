@@ -18167,7 +18167,12 @@ nothing of what it answered.
 
 A hold that is no such start is refused in one set of words,
 whichever it is, naming the hold as asked, the asker's address and its hold,
-so an asker learns nothing of another cell's starts. Of an asker
+so an asker learns nothing of another cell's starts. A lane that is
+such a start, and that more than one living session on its room
+claims by what this node last heard of that room's sessions, is
+refused in words of its own that say so, and nothing is asked of
+that room: the book can't say which of them the cell started, as of
+a hold held here (`End`). Of an asker
 whose hold and session it could tell, the node's log says who
 asked, in which hold, and what came of it. An `EndStarted`
 on a connection holding a presence is refused.
@@ -22628,7 +22633,13 @@ sent from afar lands there as theirs. The asking node sends the end
 only for a start its own book names that cell the starter of, so no
 cell ends one its node booked as the person's but a start that
 brings a carried session in or back, whose carry's line names that
-cell its starter. What that machine
+cell its starter. Nor does it send one of a hold that more than one
+living session there claims, by what it last heard of that machine's
+sessions, since its book can't say which of them that cell started,
+as of a hold held here: the cell the book names is refused in words
+that say so, nothing is asked of that machine, and only the person
+ends it from the asking node. Until 9 December 2026 the book was
+read without that for a hold elsewhere. What that machine
 answers is its own word, so a session is answered of the machine and
 the hold this node asked, and refused, naming the hold asked alone,
 where the answer is of another hold; why that machine refused is
