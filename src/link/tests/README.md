@@ -7,6 +7,9 @@ grow no further:
 - `copies_alone.rs`: a link with the machine that keeps copies of the
   quests this machine shares. Nothing crosses it either way but a
   hello, what an end says of its machine and what it says of a quest.
+- `here_mark.rs`: whether the person is at a machine, as it says with
+  its machine. It is kept only of the machine that made this one, over
+  a link a key proved, with when this end heard it.
 - `other_words_paced.rs`: a worker that says other words under many ids
   kept here as another's. The first few in a while are said whole,
   each with its id, and those past them are counted.

@@ -62,6 +62,10 @@ areas sharing one would hide one from a reader:
   cells run there and let go once it stands empty a while, makes are held
   to a budget, starts pack onto a room before any make, and a machine's
   world marks come from its maker, never from the machine.
+- `here_mark.rs`: what a node answers a read of whether the person is
+  at the machine that made its own. It answers what that machine last
+  said, as its link's end kept it, and nothing of any other machine or
+  where it reads no maker for itself.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks

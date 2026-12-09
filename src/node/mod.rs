@@ -29123,6 +29123,8 @@ mod tests {
     mod nowhere;
     // And who says how lines fare where a listing tells processes.
     mod fares_listed;
+    // And whether the person is at the machine that made this one.
+    mod here_mark;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.

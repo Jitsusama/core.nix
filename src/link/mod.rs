@@ -16360,6 +16360,7 @@ fn begins(command: &[String]) -> String {
 mod tests {
     // The tests past this file's, by area, a file each.
     mod copies_alone;
+    mod here_mark;
     mod other_words_narrowed;
     mod other_words_paced;
 
