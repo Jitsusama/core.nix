@@ -102,7 +102,7 @@ pub const SEATED: [&str; 2] = ["seat", "spoke"];
 /// Where sessions run as the node's own account, so a presence is
 /// that account's own word: `own`, a hold's end is the end of the
 /// session last seen running in it; and `seen`, it is no word of
-/// that session later than this node last saw it running there
+/// that session later than this node last saw it running here
 /// ([`super::Ran`]). An end that says `own` alone took it as one.
 pub const OWN: [&str; 2] = ["own", "seen"];
 

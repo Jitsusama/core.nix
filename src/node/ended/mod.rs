@@ -340,8 +340,8 @@ fn no_end(machine: &str, held: &str) -> String {
     format!("{machine} answered the end of {held} with no end")
 }
 
-/// When this node last saw each session running in any hold here,
-/// on a machine whose sessions have no seats. There a hold's end names
+/// When this node last saw each session running here at all, on a
+/// machine whose sessions have no seats. There a hold's end names
 /// the session last seen running in it ([`lost::Telling::seen_in`]),
 /// and until 8 December 2026 that end was taken as when the session
 /// last said anything. A hold may outlive the session it ran: one
@@ -355,13 +355,14 @@ fn no_end(machine: &str, held: &str) -> String {
 /// no time of, or an older one than the node saw: a node started
 /// again sees a session in a hold only where it still runs. The
 /// time of the latest look stands, whatever one before it said, so
-/// a clock that once ran ahead is forgotten at the next.
+/// a look by a clock that ran ahead or behind stands only until the
+/// next that sees the session.
 #[derive(Debug, Default)]
 pub struct Ran(Mutex<HashMap<String, jiff::Timestamp>>);
 
 impl Ran {
-    /// Takes in each of `running`, the sessions seen running in a
-    /// hold here at `now`, and lets none go: what a look does that
+    /// Takes in each of `running`, the sessions seen running here
+    /// at `now`, and lets none go: what a look does that
     /// can't tell which session each hold last ran.
     pub fn saw<'a>(&self, running: impl Iterator<Item = &'a str>, now: jiff::Timestamp) {
         let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -387,8 +388,8 @@ impl Ran {
         });
     }
 
-    /// When this node last saw `session` running in any hold here,
-    /// where a look did: no word of it here is later than that
+    /// When this node last saw `session` running here, where a
+    /// look did: no word of it here is later than that
     /// ([`every::Gone::spoke`]).
     #[must_use]
     pub fn spoke(&self, session: &str) -> Option<jiff::Timestamp> {

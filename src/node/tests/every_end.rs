@@ -448,6 +448,48 @@ async fn a_holds_end_ends_a_session_seen_in_it_past_its_carrys_hour() {
     );
 }
 
+// Our round on the mend's third head
+// (council-20261209T003944643-000034, F12 and F18): a session that
+// came back from its carry and ran here in no hold, as one a person
+// resumed in a terminal, was seen running here past its carry's
+// hour all the same. The hold it once ran in still names it while a
+// join keeps that hold, so that hold's end is its end, as before
+// the mend, and it is not kept as having left by the time it was
+// last seen in the hold.
+#[tokio::test]
+async fn a_holds_end_ends_a_session_seen_running_outside_it_past_its_carrys_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let _let_go = joined_hold(dir.path(), &store, "5e55107a", ("0e7a", "0e7b"));
+    looked(&skiff, 180);
+    carried_away(&skiff, "0e7a", 120);
+    store
+        .remove_own_presence("0e7a")
+        .expect("its presence goes");
+    looked(&skiff, 100);
+
+    // It is back half an hour ago, in no hold, and then gone again.
+    runs_here(&store, "0e7a", &json!({}));
+    looked(&skiff, 30);
+    assert!(ended(&skiff).is_empty(), "none ended while it runs");
+    store
+        .remove_own_presence("0e7a")
+        .expect("its presence goes");
+    hold_ends(dir.path(), "5e55107a");
+    looks(&skiff);
+
+    let kept = ends(&skiff);
+    assert_eq!(
+        kept.keys().collect::<Vec<_>>(),
+        ["0e7a"],
+        "one seen running here, outside its hold, an hour and more after its carry was \
+         ordered ended with that hold: {kept:?}"
+    );
+}
+
 // Our rounds on the mend (councils 000031 and 000032): a look that
 // can note no end, as one that can't read which sessions are parked
 // or one that can't read the carries, still sees who runs in a hold.
