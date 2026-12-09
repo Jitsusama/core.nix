@@ -279,7 +279,7 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         if asked.here
             && let Some(spelled) = spelled_repository(named, asked.cwd, disk)
         {
-            return in_spelled(spelled?, asked.home, disk);
+            return in_spelled(&spelled?, asked.home, disk);
         }
         let named = lexical(&asked.cwd.join(named));
         if disk.resolved(&named) == home {
@@ -486,15 +486,15 @@ fn spelled_repository<'a>(
 ///
 /// When no checkout here is its, or several are.
 fn in_spelled(
-    repository: Repository<'_>,
+    repository: &Repository<'_>,
     home: &Path,
     disk: &impl Disk,
 ) -> Result<Begins, Refusal> {
-    if let Some(found) = checkout(&repository, home, disk) {
+    if let Some(found) = checkout(repository, home, disk) {
         return Ok(Begins::at(found));
     }
     let all = places::on(home, disk);
-    fetched(&repository, &all)?.map(Begins::at).ok_or_else(|| {
+    fetched(repository, &all)?.map(Begins::at).ok_or_else(|| {
         Refusal::new(
             Code::NoSuchPlace,
             format!(
