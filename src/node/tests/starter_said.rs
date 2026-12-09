@@ -1036,3 +1036,122 @@ async fn a_missed_arrival_past_the_week_is_its_askers_and_the_persons_says_no_wo
         "its asker's past the week, and the person's names none and says no word"
     );
 }
+
+// The owner seat's order of 9 December 2026 (d965d80e) is for the
+// mover, whose carries a node keeps by its own name, which is no
+// address (`ease::by`). Every carry the tests here kept was kept by
+// a word that reads as an address, a cell's or `person`, so a
+// reading that held a carry's orderer to an address would have cost
+// each seat the mover moves the starter its arrival books and says,
+// with none of them red, by our round's reading (000024).
+#[tokio::test]
+async fn an_arrival_of_a_carry_this_node_made_to_ease_itself_says_the_starter_its_line_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    // Two carries this node made to tern to ease itself: one of a
+    // session its book said OSPREY started, one of a session it
+    // named no starter of.
+    let itself = ease::by("skiff");
+    let eased = "skiff is short of memory";
+    let now = jiff::SignedDuration::ZERO;
+    let ordered = (itself.as_str(), eased);
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ordered, now);
+    let kelps = carry_line(QUEST, "s-kelp", "tern", ordered, now);
+    ferrys["starter"] = json!("OSPREY");
+    fs::write(&skiff.carries, format!("{ferrys}\n{kelps}\n")).expect("its carries are kept");
+    let ordered = crate::carry::Ordered {
+        by: itself,
+        why: eased.to_owned(),
+    };
+    let mut booked = Vec::new();
+    for session in ["s-ferry", "s-kelp"] {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        let start = Start {
+            once: None,
+            ..crate::carry::arriving(QUEST, "skiff", "tern", &one, Some(&ordered))
+        };
+        let by = By::Agent(crate::declared::Kind::None);
+        let by = (by, Some("s-asker".to_owned()));
+        let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers {session} as started: {asked:?}");
+        };
+        let starters = skiff.starts.starters();
+        let starter = starters.of("tern", &began.held).map(str::to_owned);
+        let line = booked_last(dir.path());
+        let left = line["left_started_by"].clone();
+        booked.push((starter, left, line["left_with_no_starter"].clone()));
+    }
+    assert_eq!(
+        booked,
+        [
+            (Some("OSPREY".to_owned()), json!("OSPREY"), Value::Null),
+            (None, Value::Null, json!("s-kelp")),
+        ],
+        "each hold's starter by the book, the starter its line says its session left \
+         with, and the session it says left with none"
+    );
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let said: Vec<Option<&Value>> = relayed.iter().map(|one| one.get("starter")).collect();
+    assert_eq!(
+        said,
+        [Some(&json!({"cell": "OSPREY"})), None],
+        "and tern's node is told the starter the first line kept, and none of the \
+         second: {relayed:?}"
+    );
+}
+
+// The same carry where it lands, and the step after it: a room books
+// the starter its maker's node says of a seat that node carried to
+// ease itself, on a line booked the person's as its maker's relay
+// is, and the room's own carry of that seat onward keeps on its line
+// the cell its book names of the hold the seat landed in
+// (`starter_left`). No test read, as that carry does, the line a
+// relayed arrival booked.
+#[tokio::test]
+async fn a_seat_its_makers_node_carried_to_ease_itself_leaves_a_room_by_the_starter_booked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut link, dir.path(), MAKER);
+    let itself = ease::by(MAKER);
+    let osprey = json!({"cell": "OSPREY"});
+    let heron = arriving(&fenced, "s-heron", MAKER, Some(itself.as_str()));
+    let said = saying_starter(&heron, &osprey);
+    let unsaid = arriving(&fenced, "s-kite", MAKER, Some(itself.as_str()));
+    let mut lines = 0;
+    let mut left = Vec::new();
+    for (session, start) in [("s-heron", said), ("s-kite", unsaid)] {
+        let began = relayed_as(&link, dir.path(), (MAKER, true, true), start).await;
+        assert!(began.is_ok(), "{session}'s arrival begins: {began:?}");
+        let booked = left_last(dir.path(), &mut lines);
+        let kept = booked_last(dir.path());
+        let held = kept["held"].as_str().expect("it landed").to_owned();
+        // The seat as it stands in that hold once it has arrived,
+        // among the room's sessions, so the one claim of its hold is
+        // read as the carry reads it.
+        let seat = Session {
+            held: Some(held),
+            ..on_quest(session, "HARBOR", "skiff", "idle", QUEST)
+        };
+        let stood = link.lock().state.sessions();
+        link.lock().state.set_sessions(vec![seat.clone()]);
+        left.push((booked, link.starter_left(&seat)));
+        link.lock().state.set_sessions(stood);
+    }
+    let starter = ("starter".to_owned(), json!("OSPREY"));
+    assert_eq!(
+        left,
+        [
+            ((true, json!(MAKER), json!("OSPREY")), Some(starter)),
+            ((true, json!(MAKER), Value::Null), None),
+        ],
+        "each booked the person's as its maker's relay, with the starter its line says \
+         its seat left with, and what the room's next carry of that seat would keep"
+    );
+}
