@@ -274,6 +274,29 @@ fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_ma
 }
 
 #[test]
+fn a_resume_or_a_widen_whose_own_listing_gave_none_is_refused_as_unread_of_the_folder() {
+    let (dir, folder) = unlisted("unread-folder-own");
+    let stops = dir.join("stops");
+    SAID.take();
+    let resumed = resume_row(&stops, "pineapple:s1", "s1", 20);
+    let warned_resume = SAID.take();
+    let widened = widen(&stops, "pineapple:s1", "s1", 20).map(|()| Value::Null);
+    assert_eq!(
+        (resumed, warned_resume, widened, SAID.take()),
+        (
+            not_read("pineapple:s1"),
+            vec![warned(&folder)],
+            not_read("pineapple:s1"),
+            vec![warned_it("widens", &folder)],
+        ),
+        "a resume or a widen whose row was read, and whose own listing of the stops \
+         then gave none at all, is refused as unread, the journal warned of the \
+         folder by its path: its stop's record may be in what didn't list"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_widen_whose_own_read_leaves_its_record_unread_isnt_told_the_stop_no_longer_stands() {
     let dir = state("unread-widen-late");
     let stops = dir.join("stops");
