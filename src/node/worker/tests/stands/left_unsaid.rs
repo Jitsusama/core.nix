@@ -568,32 +568,9 @@ fn answered_more(shared: &Shared<Memory>, holdings: &Holdings) {
         .start_here("05f6", presence("05f6", "3WRKR5"), true);
 }
 
-// Each name its connection answered to is the seat's own where no
-// other session answers to it, whatever the presence read lists
-// now: one the book names by such a name is told to nobody, and
-// the log counts none, since the name is the node's word and not
-// the presence's alone (council 000056).
-#[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_by_a_name_its_connection_answered_to_is_counted_as_none() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "ALT002");
-    answered_more(&shared, &holdings);
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    assert!(said.is_empty(), "nobody is told: {said:?}");
-    assert_eq!(
-        says("the book none but the seat itself as starter or owner of its hold"),
-        1,
-        "the log says the book names the seat alone"
-    );
-    assert_eq!(says("word alone"), 0, "and counts no name");
-}
-
-// But one that another session answers to is not: the node let the
-// seat present by it once, and a session elsewhere lists it now.
+// A name its connection answered to past the first is none of its
+// own: the node let the seat present by it once, and a session
+// elsewhere lists it now.
 #[tokio::test(start_paused = true)]
 async fn a_name_its_connection_answered_to_that_another_session_lists_is_not_its_own() {
     let room = tempfile::tempdir().expect("a temporary folder");
@@ -655,4 +632,27 @@ async fn a_name_a_presence_that_reads_as_no_sessions_lists_is_not_the_seats_own(
         ["peer.alt002"],
         "the starter, which a presence this node can't read as a session's lists"
     );
+}
+
+// A name its connection answered to past the first is the
+// session's word as what its presence lists is: the node lets a
+// session present by any name nobody holds, so one that presented
+// as its hold's starter too took that starter as its own, and
+// nobody was told (council 000060). The starter is told: at worst
+// the seat of itself, by a late address.
+#[tokio::test(start_paused = true)]
+async fn a_cell_of_the_book_its_connection_answered_to_later_is_still_told() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "ALT002");
+    answered_more(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.alt002"],
+        "the starter the book names, which the seat's connection answered to as well"
+    );
+    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
 }
