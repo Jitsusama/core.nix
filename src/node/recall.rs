@@ -16,7 +16,8 @@
 //! session whose answer is out of that shape is unread, as is each
 //! session of a reader that could not be run, ended badly, said no
 //! answer, or had not both said one and ended in the time its ask
-//! waits.
+//! waits. An answer says why each session it leaves unread is so,
+//! in a line of the node's own and never a reader's.
 //!
 //! The node keeps nothing of an ask or of its answer. Its log says
 //! that a reader answered nothing and how it failed, and never a
@@ -144,6 +145,46 @@ impl Sought {
     }
 }
 
+/// Why an answer leaves a session unread, said beside its id as
+/// `unread_why`: one of these fixed lines, 96 characters at most,
+/// and never a word a reader or an asker wrote. The first that
+/// holds of a session, in this order, is the one said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unread {
+    /// The record shows it on another machine, so this machine's
+    /// reader was not asked of it.
+    Elsewhere,
+    /// This machine's configuration names no reader.
+    NoReader,
+    /// Its reader had not both answered and ended as the ask's wait
+    /// ran out, and was ended.
+    Late,
+    /// Its reader couldn't be started, ended badly or said no
+    /// answer; the log says which.
+    Failed,
+    /// Its reader answered, and nothing of this session.
+    LeftOut,
+    /// Its reader answered it out of an answer's shape.
+    Misshapen,
+    /// The answer held a mebibyte of text before it.
+    Past,
+}
+
+impl Unread {
+    /// The line an answer says for it.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Elsewhere => "not on this machine",
+            Self::NoReader => "no reader here",
+            Self::Late => "not in time",
+            Self::Failed => "its reader answered nothing",
+            Self::LeftOut => "left out by its reader",
+            Self::Misshapen => "its answer was out of shape",
+            Self::Past => "past a mebibyte of text",
+        }
+    }
+}
+
 /// A recall as the node read it, within what one ask may hold.
 pub(super) struct Ask {
     /// The sessions it names, each once, in the order asked.
@@ -216,25 +257,39 @@ impl Ask {
     }
 
     /// The answer to this ask, where a reader `said` what it did, or
-    /// nothing, of the sessions `asked` lets by: each of those it
-    /// answered in shape ([`shaped`]), as it first answered it, in
-    /// the order asked, until the text of their lines would pass
-    /// [`TEXT_MOST`]; and as unread every other session the ask
-    /// names.
-    fn answered(&self, said: Option<&Value>, asked: impl Fn(&str) -> bool) -> Map<String, Value> {
-        let said = said.and_then(|said| said.get("recalled")?.as_array());
+    /// why it said nothing, of the sessions `asked` lets by: each of
+    /// those it answered in shape ([`shaped`]), as it first answered
+    /// it, in the order asked, until the text of their lines would
+    /// pass [`TEXT_MOST`]; and as unread every other session the ask
+    /// names, each with why ([`Unread`]).
+    fn answered(
+        &self,
+        said: Result<&Value, Unread>,
+        asked: impl Fn(&str) -> bool,
+    ) -> Map<String, Value> {
+        let said = said.map(|said| said.get("recalled").and_then(Value::as_array));
+        // What the reader said of one session, in shape.
         let of = |id: &str| {
+            if !asked(id) {
+                return Err(Unread::Elsewhere);
+            }
             let named = |one: &&Value| one.get("id").and_then(Value::as_str) == Some(id);
-            said?.iter().find(named)
+            let entry = said?.and_then(|said| said.iter().find(named));
+            let entry = entry.ok_or(Unread::LeftOut)?;
+            shaped(entry, self.most).ok_or(Unread::Misshapen)
         };
         let (mut recalled, mut unread) = (Vec::new(), Vec::new());
+        let mut why = Map::new();
         let mut left = Some(TEXT_MOST);
         for one in &self.sessions {
-            let found = (asked(&one.id).then(|| of(&one.id)).flatten())
-                .and_then(|entry| shaped(entry, self.most));
-            let (Some((lines, older)), Some(room)) = (found, left) else {
-                unread.push(Value::from(one.id.clone()));
-                continue;
+            let found = of(&one.id).and_then(|found| Ok((found, left.ok_or(Unread::Past)?)));
+            let ((lines, older), room) = match found {
+                Ok(found) => found,
+                Err(unsaid) => {
+                    unread.push(Value::from(one.id.clone()));
+                    why.insert(one.id.clone(), Value::from(unsaid.said()));
+                    continue;
+                }
             };
             let mut kept = Vec::new();
             let mut room = room;
@@ -254,6 +309,7 @@ impl Ask {
         Map::from_iter([
             ("recalled".to_owned(), Value::from(recalled)),
             ("unread".to_owned(), Value::from(unread)),
+            ("unread_why".to_owned(), Value::Object(why)),
         ])
     }
 }
@@ -303,17 +359,17 @@ pub(super) async fn answer(
     let said = match (words.split_first(), ask.handed(&asked)) {
         (Some(reader), Some(handed)) => {
             let within = Duration::from_millis(ask.within);
-            match run(reader, &handed, within).await {
-                Ok(said) => Some(said),
-                Err(why) => {
-                    said!("a recall's reader answered nothing: {why}");
-                    None
-                }
-            }
+            run(reader, &handed, within).await.map_err(|(unread, why)| {
+                said!("a recall's reader answered nothing: {why}");
+                unread
+            })
         }
-        _ => None,
+        // An ask that lets no session by hands a reader nothing,
+        // and each of its sessions is said to be elsewhere before
+        // this is read.
+        _ => Err(Unread::NoReader),
     };
-    ask.answered(said.as_ref(), asked)
+    ask.answered(said.as_ref().map_err(|unread| *unread), asked)
 }
 
 /// The sessions of `sessions`, the record's, that it shows on
@@ -348,12 +404,14 @@ pub(super) fn elsewhere<'a>(
 /// When it can't be started, says no line or one past
 /// [`SAID_LONGEST`], ends badly, says what is no JSON or no answer's
 /// shape, or has not both answered and ended within `within`,
-/// saying which and nothing of what it was asked or said.
+/// saying which and nothing of what it was asked or said: the last
+/// as [`Unread::Late`], each other as [`Unread::Failed`].
 async fn run(
     (program, rest): (&String, &[String]),
     handed: &Value,
     within: Duration,
-) -> Result<Value, String> {
+) -> Result<Value, (Unread, String)> {
+    let failed = |why: String| (Unread::Failed, why);
     let mut child = tokio::process::Command::new(program)
         .args(rest)
         .stdin(Stdio::piped())
@@ -362,10 +420,11 @@ async fn run(
         .process_group(0)
         .kill_on_drop(true)
         .spawn()
-        .map_err(|error| format!("{program} didn't start: {error}"))?;
+        .map_err(|error| failed(format!("{program} didn't start: {error}")))?;
     let group = Group::of(&child);
-    let mut input = child.stdin.take().ok_or("its input wasn't open")?;
-    let output = child.stdout.take().ok_or("its output wasn't open")?;
+    let unopened = |which: &str| failed(format!("its {which} wasn't open"));
+    let mut input = child.stdin.take().ok_or_else(|| unopened("input"))?;
+    let output = child.stdout.take().ok_or_else(|| unopened("output"))?;
     let mut output = tokio::io::BufReader::new(output);
     let handed = format!("{handed}\n");
     let answered = AtomicBool::new(false);
@@ -416,17 +475,18 @@ async fn run(
         }
     };
     let said = tokio::time::timeout(within, saying).await;
-    let said = said.unwrap_or_else(|_| {
-        let how = if answered.load(Ordering::Relaxed) {
-            "answered and had not ended"
-        } else {
-            "said nothing"
-        };
-        Err(format!(
-            "{program} {how} within {} milliseconds",
-            within.as_millis()
-        ))
-    });
+    let said = said.map_or_else(
+        |_| {
+            let how = if answered.load(Ordering::Relaxed) {
+                "answered and had not ended"
+            } else {
+                "said nothing"
+            };
+            let why = format!("{program} {how} within {} milliseconds", within.as_millis());
+            Err((Unread::Late, why))
+        },
+        |said| said.map_err(failed),
+    );
     // By its own id too, so one that left its group is ended and the
     // wait below ends. Where it hasn't ended, its leader is unreaped
     // yet and keeps the group's id its own while the rest is killed;
