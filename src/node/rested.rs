@@ -87,6 +87,22 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// What a start that names `machine`, out of reach, waits for
+    /// its link as: one let rest, dialled again here with one line
+    /// in the log, or one that dropped since `since`, in milliseconds
+    /// since the epoch; none where it is neither, so nothing is
+    /// waited for. The dial comes first: a machine at rest whose link
+    /// also ended lately was waited for with nothing dialling it.
+    pub(super) fn start_awaits(&self, machine: &str, since: i64) -> Option<&'static str> {
+        if self.at_rest.dial(machine, "a start names it") {
+            Some("which was let rest")
+        } else if self.store.endings(machine, since) > 0 {
+            Some("which dropped lately")
+        } else {
+            None
+        }
+    }
+
     /// Has each machine `work` names dialled again where its link was
     /// let rest ([`Self::dialled`]).
     pub(super) async fn dialled_for(&self, work: &Work, why: &str) {

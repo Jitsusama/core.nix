@@ -69,6 +69,30 @@ struct Of {
     asked: BTreeMap<String, String>,
     /// Each machine at rest.
     resting: BTreeMap<String, Rest>,
+    /// How many asks are put to each machine's link now and not yet
+    /// answered ([`AtRest::asked_of`]).
+    asking: BTreeMap<String, usize>,
+}
+
+/// An ask put to a machine's link, for as long as this is kept: no
+/// rest of the machine is taken until it is dropped
+/// ([`AtRest::asked_of`]).
+#[derive(Debug)]
+pub struct Busy {
+    at_rest: AtRest,
+    machine: String,
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        let mut of = self.at_rest.of();
+        if let Some(left) = of.asking.get_mut(&self.machine) {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                of.asking.remove(&self.machine);
+            }
+        }
+    }
 }
 
 /// A machine's rest.
@@ -94,11 +118,38 @@ impl AtRest {
         true
     }
 
+    /// Says something is asked of `machine` over its link until
+    /// what this answers is dropped: a rest asked of the machine
+    /// meanwhile is taken by no way ([`Self::taken`]), so the link
+    /// isn't dropped under what it carries. A rest was asked on what
+    /// a look read, and an ask put to the link after that reading, or
+    /// one unanswered longer than a link is watched before it rests,
+    /// as a room's update may be, shows in no reading.
+    #[must_use]
+    pub fn asked_of(&self, machine: &str) -> Busy {
+        *self.of().asking.entry(machine.to_owned()).or_default() += 1;
+        Busy {
+            at_rest: self.clone(),
+            machine: machine.to_owned(),
+        }
+    }
+
     /// Takes the rest asked of `machine`, as its link is dropped at
     /// `since`: the rest, for the first way to take it, which marks
-    /// and says it; none for any other, and where none was asked.
+    /// and says it; none for any other, and where none was asked. One
+    /// asked while something is asked of the machine
+    /// ([`Self::asked_of`]) is taken back, one line in the log saying
+    /// so, and no way takes it.
     pub fn taken(&self, machine: &str, since: i64) -> Option<Rest> {
         let mut of = self.of();
+        if of.asking.contains_key(machine) {
+            let asked = of.asked.remove(machine).is_some();
+            drop(of);
+            if asked {
+                said!("{machine}'s link is not let rest: something is asked of it now");
+            }
+            return None;
+        }
         let why = of.asked.remove(machine)?;
         let rest = Rest { since, why };
         of.resting.insert(machine.to_owned(), rest.clone());
@@ -128,6 +179,12 @@ impl AtRest {
             self.0.moved.notify_waiters();
         }
         rested
+    }
+
+    /// Whether `machine` is at rest: a way that took no rest of it
+    /// drops its link all the same where another way did.
+    pub fn rests(&self, machine: &str) -> bool {
+        self.of().resting.contains_key(machine)
     }
 
     /// `machine`'s rest, where it is at rest.
@@ -185,6 +242,9 @@ impl AtRest {
         self.0.of.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
+
+#[cfg(test)]
+mod asked;
 
 #[cfg(test)]
 mod tests {

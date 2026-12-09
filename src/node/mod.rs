@@ -3314,7 +3314,10 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
 /// again only once something has it dialled: the first way to drop
 /// it marks the machine out of reach, with no ending counted, so a
 /// rest reads as no drop, and says so in one line. A way that keeps
-/// no machine's name never rests.
+/// no machine's name never rests. The link stands until a way has
+/// taken the rest, so one taken back as something is asked of the
+/// machine ([`link::at_rest::AtRest::taken`]) drops nothing. And a
+/// rest goes with the way that waits on it ([`Forgets`]).
 async fn keep_linked(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -3324,21 +3327,31 @@ async fn keep_linked(
     kept: impl Fn() -> bool + Clone,
 ) -> Linked {
     let at_rest = carries.2.at_rest.clone();
+    let _forgets = Forgets(at_rest.clone(), Arc::clone(&dial));
     loop {
-        let up = keep_up(
+        let mut up = Box::pin(keep_up(
             Arc::clone(&dial),
             store.clone(),
             membership.clone(),
             carries.clone(),
             &whose,
             kept.clone(),
-        );
-        let machine = tokio::select! {
-            linked = up => return linked,
-            machine = at_rest.down(|| dial.machine()) => machine,
+        ));
+        let (machine, rest, at) = loop {
+            let machine = tokio::select! {
+                linked = &mut up => return linked,
+                machine = at_rest.down(|| dial.machine()) => machine,
+            };
+            let at = jiff::Timestamp::now();
+            let rest = at_rest.taken(&machine, at.as_second());
+            // Taken by this way, or by another before it: either way
+            // the machine rests, and this way's link with it.
+            if rest.is_some() || at_rest.rests(&machine) {
+                break (machine, rest, at);
+            }
         };
-        let at = jiff::Timestamp::now();
-        if let Some(rest) = at_rest.taken(&machine, at.as_second()) {
+        drop(up);
+        if let Some(rest) = rest {
             let marked = rest_marked(&store, &machine, at.as_millisecond());
             said!(
                 "{machine}'s link is let rest: {}; {marked}, and it is dialled again before \
@@ -3351,6 +3364,21 @@ async fn keep_linked(
             // Its rest goes with what named it, and the link's own
             // ending says the rest.
             () = whose.unnamed() => drop(at_rest.forget(&machine)),
+        }
+    }
+}
+
+/// Forgets the rest of the machine a way reaches, and one asked of
+/// it, as the way is kept no longer: a room the node made is let go
+/// by what keeps it while its way waits here, and its rest, left
+/// standing, was said dialled again of a room that was gone, and
+/// dropped the first link of a room made again under its name.
+struct Forgets<D: Dial>(link::at_rest::AtRest, Arc<D>);
+
+impl<D: Dial> Drop for Forgets<D> {
+    fn drop(&mut self) {
+        if let Some(machine) = self.1.machine() {
+            self.0.forget(&machine);
         }
     }
 }
@@ -12674,11 +12702,17 @@ impl<S: Store> Shared<S> {
         let work = &asked.work;
         let since = redial_since();
         let others = self.others();
+        let lately = std::cell::Cell::new("");
         let Some(machine) = redial_awaited(work, &self.machine, &others, |name| {
-            self.store.endings(name, since) > 0 || self.at_rest.dial(name, "a start names it")
+            let awaited = self.start_awaits(name, since);
+            awaited.is_some_and(|how| {
+                lately.set(how);
+                true
+            })
         }) else {
             return;
         };
+        let lately = lately.get();
         let program = asked
             .command
             .first()
@@ -12689,7 +12723,7 @@ impl<S: Store> Shared<S> {
             // start would wait for this link.
             said!(
                 "a start of {program} waited for room as long as it may wait for {machine}'s \
-                 link, which dropped lately, so it is placed without waiting for it"
+                 link, {lately}, so it is placed without waiting for it"
             );
             return;
         };
@@ -12713,30 +12747,30 @@ impl<S: Store> Shared<S> {
                 Back::Unreachable => {}
                 Back::Linked => {
                     said!(
-                        "a start of {program} waited for {machine}'s link, which dropped \
-                         lately, and it came back"
+                        "a start of {program} waited for {machine}'s link, {lately}, and it \
+                         came back"
                     );
                     return;
                 }
                 Back::Gone => {
                     said!(
-                        "a start of {program} waited for {machine}'s link, which dropped \
-                         lately, and the machine is no longer known"
+                        "a start of {program} waited for {machine}'s link, {lately}, and the \
+                         machine is no longer known"
                     );
                     return;
                 }
                 Back::Stopped => {
                     said!(
-                        "a start of {program} waited for {machine}'s link, which dropped \
-                         lately, and the machine was stopped"
+                        "a start of {program} waited for {machine}'s link, {lately}, and the \
+                         machine was stopped"
                     );
                     return;
                 }
             }
         }
         said!(
-            "a start of {program} waited {:.1}s for {machine}'s link, which dropped lately, \
-             and it is still out of reach",
+            "a start of {program} waited {:.1}s for {machine}'s link, {lately}, and it is \
+             still out of reach",
             began.elapsed().as_secs_f64()
         );
     }
@@ -25300,8 +25334,9 @@ impl<S: Store> Shared<S> {
         }
         let since = redial_since();
         let others = self.others();
-        // One whose link this node let rest is dialled as the start is
-        // asked, and waited for as one that dropped lately is.
+        // One whose link this node let rest is answered as one that
+        // dropped lately is: nothing is dialled here, and the start
+        // that follows dials it and waits for it.
         let awaited = redial_awaited(work, &self.machine, &others, |name| {
             self.store.endings(name, since) > 0 || self.at_rest.of_machine(name).is_some()
         });
@@ -25311,9 +25346,14 @@ impl<S: Store> Shared<S> {
         if answered != placement
             && let Some(awaited) = awaited
         {
+            let lately = if self.at_rest.rests(awaited) {
+                "was let rest"
+            } else {
+                "dropped lately"
+            };
             said!(
-                "an ask to start was answered {awaited}, whose link dropped lately, since the \
-                 start that follows waits for it"
+                "an ask to start was answered {awaited}, whose link {lately}, since the start \
+                 that follows waits for it"
             );
         }
         Ok(Response::Placement(answered))
@@ -27476,6 +27516,9 @@ mod tests {
     mod rests_weighed;
     // And the links it lets rest, and dials again.
     mod at_rest;
+    // And what keeps a rest honest: it goes with its way, none is
+    // taken under an ask, and a start dials one though it dropped.
+    mod rest_kept;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.

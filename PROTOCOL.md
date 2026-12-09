@@ -9617,7 +9617,14 @@ first. So a session a machine at rest gains by a road that is not the
 node's, as a carry between two rooms brings one, is heard within a
 minute of a room beside telling of it, and a run there, which no room
 tells of another, within the hour. A row on its way to a rest that
-comes to be kept is said in the log with what keeps it. Nothing of a
+comes to be kept is said in the log with what keeps it. No rest is
+taken while anything asked of the machine over its link is unanswered:
+the rest is taken back, the link stands, and the log says so in one
+line. A rest goes with the way that waited on it, so a machine the
+node made and let go while it rested rests no more, and one made again
+under its name is linked as any. A start that waits for a machine at
+rest says in the log that its link was let rest, where it says of any
+other that it dropped lately. Nothing of a
 rest is kept across a start of the node, which dials every way it is
 given. Not dialled first yet: a machine a quest is shared with by
 name, which nothing is asked of over its link.
