@@ -197,12 +197,19 @@ AGED = ("A Drawer Draws", " 5 h")
 # its keyboard protocol, the escape said as the terminal echoes one.
 PAGE_UP = ("-k", "Prior")
 PAGED = "^[[5~^[[5;1:3~"
-# His keys for the cell before the one shown, and what the window is titled
-# by once they are pressed over the cell chosen: the cell the stand-in node
-# says took a turn next before that one did, which is the row over it in
-# the finder's list. By name the cell before it is the one that needs him.
+# His keys for the buffer before the one shown, which over the cell chosen,
+# the second he opened, is the cell the window started on and no row beside
+# the chosen one in the list of every cell. Then what heads the list of
+# buffers, what it says before the one shown and before the one shown
+# before it, as his editor's `:ls` does, and what the line says once the
+# second is taken off the list.
 BEFORE = "[b"
-OVER_IT = "A Drawer Draws in Time While Joel Types"
+BUFFERS = "Buffers"
+SHOWN = "1 %a"
+ALTERNATE = "2 #h"
+UNLISTED = "buffer 2 deleted"
+# The chosen cell's name as a row of a list says it.
+CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -594,13 +601,39 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29a-page-up")
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
-    press(BEFORE)
-    held(
-        lambda: [OVER_IT in title for title in titles()] == [True],
-        "[ and b hadn't opened the cell over the chosen one in the finder's list",
-    )
-    shot(pictures, "29b-bracket-b")
+    among_buffers(desk, pictures, title)
     desk.closed()
+
+
+def among_buffers(desk: Desk, pictures: Path, title: str) -> None:
+    """Go back a buffer, list the two, take one off the list and browse every cell."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press(BEFORE)
+    held(lambda: titles() == [title], "[ and b hadn't opened the buffer before the chosen cell's")
+    shot(pictures, "29b-bracket-b")
+    press(":ls")
+    press("-k", "Return")
+    held(
+        lambda: shows(BUFFERS) and shows(SHOWN) and shows(ALTERNATE),
+        ":ls hadn't listed the two cells opened as his editor lists two buffers",
+    )
+    shot(pictures, "29c-ls")
+    press(":bd 2")
+    press("-k", "Return")
+    held(lambda: shows(UNLISTED), ":bd hadn't said the second buffer taken off the list")
+    held(lambda: not shows(ALTERNATE), "the buffer taken off the list was listed still")
+    shot(pictures, "29d-bd")
+    press(":Ex")
+    press("-k", "Return")
+    held(
+        lambda: shows(FINDER) and shows(CHOSEN_NAMED) and not shows(BUFFERS),
+        ":Ex hadn't listed every cell, the one taken off the list of buffers among them",
+    )
+    shot(pictures, "29e-explore")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(CHOSEN_NAMED), ":q and Return hadn't put the list of every cell away")
+    held(lambda: opens(NORMAL), "the list put away hadn't left Normal")
 
 
 def away_and_back(desk: Desk, pictures: Path) -> None:
