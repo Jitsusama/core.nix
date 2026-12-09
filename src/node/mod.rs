@@ -39250,6 +39250,48 @@ esac
         );
     }
 
+    // The order of the work (9 December 2026): ground that hasn't said
+    // its room lately, or is cordoned, takes no session a look chose.
+    // Through a node's own look, which reads the machines a carry
+    // reads: tern whose room was said ten minutes before each look,
+    // and tern saying of itself that it is cordoned, are each left
+    // out in the look's words.
+    #[tokio::test]
+    async fn a_nodes_look_carries_nothing_to_ground_silent_or_cordoned() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _) = easing_skiff_over(&socket).await;
+        let silent = |tern: &mut facts::Machine| {
+            let room = tern.room.as_mut().expect("a room");
+            let said: jiff::Timestamp = room.said_at.parse().expect("a time");
+            room.said_at = (said - jiff::SignedDuration::from_mins(10)).to_string();
+        };
+        let cordoned = |tern: &mut facts::Machine| {
+            let said = tern.declared.as_mut().expect("declared");
+            said.taints.push(crate::declared::Taint {
+                key: placement::CORDONED.to_owned(),
+                effect: crate::declared::Effect::PreferNot,
+                why: "it is being emptied".to_owned(),
+            });
+        };
+        let none = last_look_beside(&shared, &[], silent).await;
+        let why = "tern hasn't said its room lately, so nothing shows a session carried \
+                   there would start";
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"].as_str().is_some_and(|said| said.contains(why)),
+            "{none}"
+        );
+        let none = last_look_beside(&shared, &[], cordoned).await;
+        let why = "tern is cordoned, so being emptied, and a session carried there would \
+                   move again";
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"].as_str().is_some_and(|said| said.contains(why)),
+            "{none}"
+        );
+    }
+
     // Our council on the lift (9 December 2026), the row the node
     // owner weighs hardest: nothing between the look and the start
     // asked whether a room holds as many sessions as it may, which
