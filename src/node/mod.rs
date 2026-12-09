@@ -3335,13 +3335,17 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
 /// ([`link::at_rest::AtRest::unmarkable`]). A way that keeps no
 /// machine's name never rests. The link stands until a way has taken
 /// the rest, so one taken back as something is asked of the machine
-/// ([`link::at_rest::AtRest::taken`]) drops nothing. Nothing is
-/// asked of a link between its rest being taken and its drop,
-/// whatever thread asks: an ask says it is asked before it looks
-/// for the link ([`link::at_rest::AtRest::asked_of`]), so it either
-/// has the rest taken back, or finds it taken and has the machine
-/// dialled again. And a
-/// rest goes with the way that waits on it ([`Forgets`]).
+/// ([`link::at_rest::AtRest::taken`]) drops nothing. The rest is
+/// taken and the link dropped with no wait between, and a node runs
+/// on one thread, so no ask of its own is put to the link between
+/// the two; and an ask says it is asked before it looks for the
+/// link ([`link::at_rest::AtRest::asked_of`]), so a rest asked
+/// while it waits is taken by no way. An ask from a thread apart
+/// that fell between the two would find the link that is about to
+/// drop and be told it dropped: nothing asks so today. And a
+/// rest goes with the way that waits on it ([`Forgets`]), which
+/// while another way to the machine is kept leaves its dial
+/// awaited ([`link::at_rest::AtRest::kept_by`]).
 async fn keep_linked(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -3352,6 +3356,9 @@ async fn keep_linked(
 ) -> Linked {
     let at_rest = carries.2.at_rest.clone();
     let _forgets = Forgets(at_rest.clone(), Arc::clone(&dial));
+    // Let go ahead of what forgets, so a way kept no longer isn't
+    // counted among those that may yet bring the machine's link.
+    let mut keeps: Option<link::at_rest::Way> = None;
     loop {
         let mut up = Box::pin(keep_up(
             Arc::clone(&dial),
@@ -3380,6 +3387,9 @@ async fn keep_linked(
             }
         };
         drop(up);
+        if keeps.as_ref().is_none_or(|way| way.machine() != machine) {
+            keeps = Some(at_rest.kept_by(&machine));
+        }
         // Each way marks as it drops what it kept: two ways to one
         // machine are one link, and the claim is free only once the
         // way that carried it has dropped, which may be after the way
@@ -3402,7 +3412,10 @@ async fn keep_linked(
             () = at_rest.up(&machine) => {}
             // Its rest goes with what named it, and the link's own
             // ending says the rest.
-            () = whose.unnamed() => drop(at_rest.forget(&machine)),
+            () = whose.unnamed() => {
+                keeps = None;
+                at_rest.forget(&machine);
+            }
         }
     }
 }
@@ -3432,9 +3445,10 @@ impl<D: Dial> Drop for Forgets<D> {
 /// with no ending counted ([`Store::mark_ended`]), since a rest is no
 /// drop, and only where no other link holds the machine's claim,
 /// whose link it is to mark; [`UNMARKED`] where the machine's record
-/// doesn't read as no ready one's after ([`reads_unready`]): it
+/// doesn't read as no ready one's after ([`read_unready`]): it
 /// couldn't be written, or can't be read, or the claim couldn't be
-/// asked for and no other way had marked it, each said.
+/// asked for and no record read shows another way marked it, each
+/// said.
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
@@ -3442,7 +3456,9 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
             // A record that couldn't be written is said there and
             // reads ready still, which is all a reader goes by
             // (council 000023: F1, F8, F14, F18).
-            if reads_unready(store, machine) {
+            let unready =
+                read_unready(store, machine).unwrap_or_else(|| said_nothing_here(store, machine));
+            if unready {
                 "it reads out of reach, with no ending counted"
             } else {
                 UNMARKED
@@ -3453,8 +3469,10 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
             said!("couldn't claim {machine} to mark it out of reach: {error}");
             // Two ways to one machine each mark as they drop: where
             // the other marked it, this way's claim failing takes
-            // nothing back (council 000026: F50).
-            if reads_unready(store, machine) {
+            // nothing back (council 000026: F50). Only a record read
+            // shows that: one that said nothing of itself here was
+            // marked by no way (VTE40Q's row dcf62caf).
+            if read_unready(store, machine) == Some(true) {
                 "it reads out of reach already"
             } else {
                 UNMARKED
@@ -3463,22 +3481,33 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     }
 }
 
-/// Whether `machine` reads as no ready machine here: its record is
-/// read and says it isn't ready, or it said nothing of itself here
-/// at all, so nothing reads of it. A record that is there and can't
-/// be read just now, or can't be asked after, is no mark: until 9
-/// December 2026 a row that wasn't read counted as one that read
-/// out of reach (council 000026: F54).
-fn reads_unready(store: &impl Store, machine: &str) -> bool {
-    match (store.machines().iter()).find(|one| one.name == machine) {
-        Some(read) => read.state != Readiness::Ready,
-        None => match store.machine_said(machine) {
-            Ok(said) => !said,
-            Err(error) => {
-                said!("couldn't tell whether {machine} said what it is here: {error}");
-                false
-            }
-        },
+/// Whether `machine`'s record, read here, says it isn't ready:
+/// nothing where no record of that name is read. Each record of the
+/// name counts, as each does to every reader that asks whether a
+/// machine is ready: a session may write a record under any name,
+/// and one written unready ahead of the machine's own had it read
+/// marked while its own read ready still (council 000031: F15).
+fn read_unready(store: &impl Store, machine: &str) -> Option<bool> {
+    let machines = store.machines();
+    let mut read = (machines.iter())
+        .filter(|one| one.name == machine)
+        .peekable();
+    read.peek()?;
+    Some(read.all(|one| one.state != Readiness::Ready))
+}
+
+/// Whether `machine` said nothing of itself here at all, so nothing
+/// reads of it and it is no ready machine to any reader. A record
+/// that is there and can't be read just now, or can't be asked
+/// after, is no mark: until 9 December 2026 a row that wasn't read
+/// counted as one that read out of reach (council 000026: F54).
+fn said_nothing_here(store: &impl Store, machine: &str) -> bool {
+    match store.machine_said(machine) {
+        Ok(said) => !said,
+        Err(error) => {
+            said!("couldn't tell whether {machine} said what it is here: {error}");
+            false
+        }
     }
 }
 

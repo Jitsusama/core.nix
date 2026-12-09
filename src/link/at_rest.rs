@@ -93,6 +93,38 @@ struct Of {
     /// Each machine whose rest couldn't be marked, with until when
     /// no rest is asked of it ([`UNMARKED_FOR`]).
     unmarked: BTreeMap<String, tokio::time::Instant>,
+    /// How many ways that heard a rest of each machine are kept
+    /// still ([`AtRest::kept_by`]).
+    ways: BTreeMap<String, usize>,
+}
+
+/// A way that heard a rest of its machine, for as long as this is
+/// kept ([`AtRest::kept_by`]): while one is, a way kept no longer
+/// leaves the machine's dial awaited ([`AtRest::forget`]).
+#[derive(Debug)]
+pub struct Way {
+    at_rest: AtRest,
+    machine: String,
+}
+
+impl Way {
+    /// The machine the way reaches.
+    #[must_use]
+    pub fn machine(&self) -> &str {
+        &self.machine
+    }
+}
+
+impl Drop for Way {
+    fn drop(&mut self) {
+        let mut of = self.at_rest.of();
+        if let Some(left) = of.ways.get_mut(&self.machine) {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                of.ways.remove(&self.machine);
+            }
+        }
+    }
 }
 
 /// An ask put to a machine's link, for as long as this is kept: no
@@ -261,16 +293,38 @@ impl AtRest {
         self.rests(machine) || self.dialled(machine)
     }
 
+    /// Counts a way that heard a rest of `machine` as kept, until
+    /// what this gives is dropped.
+    #[must_use]
+    pub fn kept_by(&self, machine: &str) -> Way {
+        *self.of().ways.entry(machine.to_owned()).or_default() += 1;
+        Way {
+            at_rest: self.clone(),
+            machine: machine.to_owned(),
+        }
+    }
+
     /// Forgets `machine`'s rest, and one asked of it, saying nothing:
-    /// whether it was at rest. That it was dialled out of a rest is
-    /// forgotten too: the way that would bring its link is kept no
-    /// longer, and what named it within [`DIALLED_FOR`] waited its
-    /// whole patience for a link nothing dialled.
+    /// whether it was at rest. Where no other way to it is kept
+    /// ([`Self::kept_by`]), that it was dialled out of a rest is
+    /// forgotten too, since what named it within [`DIALLED_FOR`]
+    /// waited its whole patience for a link nothing dialled, and so
+    /// is that its rest couldn't be marked, which was said of a
+    /// machine that may be made again under the name. Where another
+    /// way is kept, that way dials at once as the rest goes, so the
+    /// dial stands, and one is noted where the machine rested: what
+    /// names it waits for the link that way brings.
     pub fn forget(&self, machine: &str) -> bool {
         let mut of = self.of();
         let asked = of.asked.remove(machine).is_some();
         let rested = of.resting.remove(machine).is_some();
-        of.dialled.remove(machine);
+        if !of.ways.contains_key(machine) {
+            of.dialled.remove(machine);
+            of.unmarked.remove(machine);
+        } else if rested {
+            let until = tokio::time::Instant::now() + DIALLED_FOR;
+            of.dialled.insert(machine.to_owned(), until);
+        }
         drop(of);
         if asked || rested {
             self.0.moved.notify_waiters();
