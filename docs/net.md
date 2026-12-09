@@ -130,8 +130,11 @@ after either is as it was. The others are said, in the order they are
 met: a gate goes in the tree asked from, or a run `ready` started at
 the head goes on, didn't pass or can't be asked after; git didn't say
 what main moved; main has moved a `Cargo.toml` or `Cargo.lock` since
-the pass, or the change took a path away, which a file main moved may
-name, so the head's run names a check no pass named; the run named a
+the pass that reaches the change, one in a crate its crates are in, read
+or are read by, or one whose folder holds a file of its own
+(`ready/rewired.rs`: one that reaches nothing is said as passed over and
+turns no head), or the change took a path away, which a file main moved
+may name, so the head's run names a check no pass named; the run named a
 check nix can't be handed, or no one check; `needs` wasn't heard or
 named a VM test that nix didn't answer for, or one the merge builds
 otherwise than the head does whose pass at the head doesn't stand, so

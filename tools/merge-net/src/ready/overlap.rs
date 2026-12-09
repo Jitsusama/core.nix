@@ -286,7 +286,8 @@ fn parted(repo: &Path, ours: &str, theirs: &str, gone: bool) -> Option<Vec<Strin
         asked.push("--diff-filter=D");
     }
     asked.extend([since.as_str(), "--"]);
-    let said = crate::git_at(repo, &asked).ok()?;
+    // Whole: a path may begin with a space, and `rewired.rs` matches these by name.
+    let said = crate::said_at(repo, &asked).ok()?;
     Some(
         said.split('\0')
             .filter(|file| !file.is_empty())
@@ -320,7 +321,7 @@ pub fn weighs_here(asked: &Here) -> Result<(Vec<String>, usize), Uncarried> {
         checked,
         main,
         shared,
-        files,
+        files: _,
         heard,
         behind,
         on_main,
@@ -340,8 +341,8 @@ pub fn weighs_here(asked: &Here) -> Result<(Vec<String>, usize), Uncarried> {
     let owes = || super::carried::owes_vm(heard().as_ref(), behind, &carried);
     let added = |file: &str| super::added::added((checked, commit), main, file);
     let with_added = |named: Vec<String>| super::added::with_added(named, shared, &added);
-    let rewired = parted(here, checked, main, false)
-        .map(|moved| super::rewired::rewired(&moved, shared, files));
+    let moved = parted(here, checked, main, false);
+    let rewired = moved.map(|moved| super::rewired::of(asked, &moved));
     weighs(&Asked {
         record: &record.unwrap_or_default(),
         rewired: rewired.as_deref(),
@@ -526,7 +527,7 @@ mod tests {
         let record = run(&OURS, "changed  one\n");
         let plain = files(&[]);
         let (no_names, odd) = (run(&OURS, "KIND     CHECK\n"), run(&OURS, "changed  a.b\n"));
-        let manifest = files(&["b\n/Cargo.toml", "modules/b/Cargo.lock"]);
+        let manifest = files(&["b\n/Cargo.toml"]);
         let taken = files(&["tools/a/run\n.sh"]);
         let refused = [
             (
@@ -566,7 +567,7 @@ mod tests {
                 Cause::Unsaid,
             ),
             (
-                "a manifest main moved that reaches the change",
+                "a manifest or lock main moved that reaches the change",
                 weighed(&record, &manifest),
                 "main has moved b /Cargo.toml since the pass ... the head's run names that check",
                 Cause::Manifest,
