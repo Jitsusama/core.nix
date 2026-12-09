@@ -11923,7 +11923,23 @@ carry asks as its session, which never says whether it is the
 person's, so a room another's make booked takes any session carried
 there in the agent fence at least, as it takes the person's run: one
 that ran unfenced comes back fenced, and the person's own login still
-never runs in that worker home. The file is written by whatever
+never runs in that worker home. A carry asks each session's start
+once that session has ended, though, and a node asks it with no
+client where it carries a carry on, so who asks it then reads as the
+person, as whoever ordered the carry or as nobody a make knows. So a
+start that is word for word the arrival of the newest carry this
+node kept of its session, kept within two hours, to the one machine
+it names, is placed as the address that carry's line names, which
+its carry was judged by, wherever its asker's own bookings wouldn't
+take that machine; its quest's own trees' arrival is placed so by
+such a carry of any of the quest's sessions. The room a session's
+own make booked so takes that session carried there, and its
+quest's trees, whoever asked the carry, and no other start. That
+places the start alone: a room stopped meanwhile is started again,
+and a machine made, only for who asks. The record of carries is the
+node's own, which any session on its account can write, so this
+fences habit as the booking does.
+`agent-rooms` is written by whatever
 keeps the rooms, and any session on the node can write it, so it
 fences habit as the booking does; a writer puts a new file beside it
 and renames it into place, so a placement never reads one half
