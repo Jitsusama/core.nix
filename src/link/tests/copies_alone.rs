@@ -474,3 +474,55 @@ async fn what_any_other_machine_says_of_its_machine_is_kept_as_ever() {
         "a record of it is kept, as of any machine that links: {kept:?}"
     );
 }
+
+// The security seat's rows on the machine that keeps copies (9
+// December 2026): the dial held to a file of keys pinned no name, so
+// its far end, or whoever held a key in that file, was let in under
+// whichever name it said. Skiff is told that machine is kestrel, so
+// a far end of that dial that says it is osprey is refused, having
+// been said skiff's hello and nothing more, and no record of either
+// name is made or moved.
+#[tokio::test]
+async fn the_held_dials_far_end_that_says_another_name_than_this_node_was_told_is_refused() {
+    let skiff = Memory::default();
+    let mut left = facts::measure("osprey", &facts::Sources::nowhere());
+    left.state = Readiness::Unreachable;
+    skiff.put_machine(&left).expect("a memory store keeps");
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("osprey").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    // A link let in says this machine; one refused ends, which this
+    // reads as the pipe's end.
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let ended = skiff_end.await.expect("skiff's end ran");
+    let kinds: Vec<&str> = heard.iter().map(tally::kind).collect();
+    assert_eq!(
+        kinds,
+        ["Hello"],
+        "it is said skiff's hello and nothing more"
+    );
+    let why = ended.err().map(|refused| refused.to_string());
+    let why = why.expect("the link is refused");
+    assert!(
+        why.contains("said hello as osprey") && why.contains("is kestrel"),
+        "saying the name it said and the name skiff was told: {why}"
+    );
+    assert!(
+        (skiff.link_refused("kestrel")).is_some_and(|kept| kept.contains("said hello as osprey")),
+        "which is kept as why the link of the machine skiff was told of was refused"
+    );
+    assert_eq!(
+        (skiff.admitted_at("osprey"), skiff.admitted_at("kestrel")),
+        (None, None),
+        "no link is let in under either name"
+    );
+    let kept: Vec<(String, Readiness)> = (skiff.machines().into_iter())
+        .map(|one| (one.name, one.state))
+        .collect();
+    assert_eq!(
+        kept,
+        [("osprey".to_owned(), Readiness::Unreachable)],
+        "and no record is made, nor the one an earlier link left moved"
+    );
+}

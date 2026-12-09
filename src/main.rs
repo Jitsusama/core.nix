@@ -11053,6 +11053,48 @@ mod tests {
         );
     }
 
+    // The security seat's rows on the machine that keeps copies (9
+    // December 2026): its dial pinned no name, so whoever held a key
+    // in its file said whichever name it chose, and a record let go
+    // by that name would be another machine's. The word says the
+    // name, the node's own to say, ahead of the dial and the file.
+    #[test]
+    fn a_word_of_copies_names_the_machine_ahead_of_its_dial_and_its_file_of_keys() {
+        use mycelium::link::dial::Way;
+        let node = |word: &str| {
+            let line = ["mycelium", "node", "--ssh", "mycelium@192.0.2.7"];
+            Command::try_parse_from([line.as_slice(), &["--ssh-keeps-copies", word]].concat())
+        };
+        let Ok(Some(Action::Node(told))) =
+            node("kestrel=mycelium@192.0.2.7=/keys/known").map(|asked| asked.action)
+        else {
+            panic!("a name, a destination and a file whole from the root are taken");
+        };
+        let held: Vec<bool> = (told.dials().into_iter())
+            .filter_map(|way| match way {
+                Way::Ssh(ssh) => Some(ssh.held.is_some()),
+                Way::Program(_) => None,
+            })
+            .collect();
+        assert_eq!(held, [true], "and the dial it names is the one held");
+        for (word, why) in [
+            ("mycelium@192.0.2.7=/keys/known", "it says one `=`"),
+            ("=mycelium@192.0.2.7=/keys/known", "names no machine"),
+            ("kes trel=mycelium@192.0.2.7=/keys/known", "a space"),
+            ("kestrel==/keys/known", "names no destination, or no file"),
+        ] {
+            let Err(refused) = node(word) else {
+                panic!("{word} is refused");
+            };
+            assert_eq!(
+                refused.kind(),
+                clap::error::ErrorKind::ValueValidation,
+                "{word} is the word's own wrong value: {refused}"
+            );
+            assert!(refused.to_string().contains(why), "{word}: {refused}");
+        }
+    }
+
     // Round council-20261209T001848267-000033 (F6, F11): each letter
     // SSH would read as more than a file's name is refused by itself,
     // as the word's own wrong value, and the word is given once.
