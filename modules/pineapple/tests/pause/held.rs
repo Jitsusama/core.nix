@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pineapple::pause;
 use pineapple::pause::Plan;
@@ -124,9 +124,12 @@ fn a_resume_given_while_the_note_cant_be_written_is_given_once() {
     }
 }
 
-#[test]
-fn a_stop_whose_note_was_never_written_is_still_taken_away() {
-    let state = scratch("carry-never-noted");
+/// A state folder of the scratch name `name` whose one stop the Mac
+/// took at a first look that couldn't note it, a folder being in the
+/// note's way: the folder, the machine, and the carrier, whose memory
+/// alone holds that the Mac took the stop.
+fn never_noted(name: &str) -> (PathBuf, Machine, Carrier) {
+    let state = scratch(name);
     keep(&state, C1, &heard("slack:C1:1.000000"));
     fs::create_dir_all(state.join(format!("carried/{C1}.new")))
         .expect("a folder in the note's way");
@@ -136,8 +139,15 @@ fn a_stop_whose_note_was_never_written_is_still_taken_away() {
     assert!(
         given.first() == Some(&gave(C1, "mac", Gift::Stop))
             && !state.join(format!("carried/{C1}.json")).exists(),
-        "the Mac takes the stop, and no note of it is written: {given:?}"
+        "the Mac takes the stop, and no note of it is written, so memory alone holds \
+         it: {given:?}"
     );
+    (state, here, carrier)
+}
+
+#[test]
+fn a_stop_whose_note_was_never_written_is_still_taken_away() {
+    let (state, mut here, mut carrier) = never_noted("carry-never-noted");
     fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("forgotten here");
 
     let ended = carry(&mut carrier, &state, 5_000, &mut here);
@@ -157,19 +167,7 @@ fn a_stop_whose_note_was_never_written_is_still_taken_away() {
 
 #[test]
 fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
-    let state = scratch("carry-never-noted-unseen");
-    keep(&state, C1, &heard("slack:C1:1.000000"));
-    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
-        .expect("a folder in the note's way");
-    let mut here = machine();
-    let mut carrier = Carrier::default();
-    let given = carry(&mut carrier, &state, 0, &mut here);
-    assert!(
-        given.first() == Some(&gave(C1, "mac", Gift::Stop))
-            && !state.join(format!("carried/{C1}.json")).exists(),
-        "the Mac takes the stop, and no note of it is written, so memory alone holds \
-         it: {given:?}"
-    );
+    let (state, mut here, mut carrier) = never_noted("carry-never-noted-unseen");
     // A file where the stops' folder was: the machine can't say what
     // is kept, which isn't that nothing is.
     fs::remove_dir_all(state.join("stops")).expect("the folder goes");
