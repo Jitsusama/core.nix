@@ -17534,7 +17534,8 @@ impl<S: Store> Shared<S> {
     /// that cell is among `told`, the carry's orderer and the address
     /// its asker goes by, is the quest's orchestrator by this node's
     /// record, or is a session carried. The lines read are the ones
-    /// [`Self::keep_failed`] marked.
+    /// [`Self::keep_failed`] marked; where the record can't be read
+    /// nobody is told so, and the log says that and why.
     fn tell_starters(
         &self,
         (quest, to): (&str, &str),
@@ -17543,7 +17544,17 @@ impl<S: Store> Shared<S> {
     ) {
         let now = jiff::Timestamp::now();
         let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
-        let carries = kept::read(&self.carries, since).unwrap_or_default();
+        let carries = match kept::read(&self.carries, since) {
+            Ok(carries) => carries,
+            Err(error) => {
+                said!(
+                    "nobody is told as the cell that started a session of {}'s failed carry \
+                     to {to}, since this node's record of carries can't be read: {error}",
+                    quest.escape_debug()
+                );
+                return;
+            }
+        };
         let marked = || (carries.iter()).filter(|carry| here_again.kept.contains(&carry.id));
         let orchestrator = self.orchestrator_of(quest).ok().flatten();
         let heard: Vec<&str> = (told.into_iter().flatten())
@@ -17570,7 +17581,7 @@ impl<S: Store> Shared<S> {
     /// of `heard`, that the carry of `names`, which it started, to
     /// `to`, which `by` ordered, `failed`, as a finding, between the
     /// words `before` and `after`. The log says where it can't be
-    /// told.
+    /// told, with `names` as its callers hand them, escaped.
     fn tell_starter(
         &self,
         starter: &str,
@@ -17589,9 +17600,8 @@ impl<S: Store> Shared<S> {
         said.push_str(after);
         if let Err(error) = self.tell_found(starter, said) {
             said!(
-                "{} can't be told that a carry of {}, which it started, failed: {error}",
-                starter.escape_debug(),
-                names.escape_debug()
+                "{} can't be told that a carry of {names}, which it started, failed: {error}",
+                starter.escape_debug()
             );
         }
     }
