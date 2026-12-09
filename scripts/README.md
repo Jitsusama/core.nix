@@ -26,7 +26,8 @@ Programs run beside the repository rather than built into the command:
   count once the keeper's file for that commit is carried home
   unchanged, its time kept, into a folder of the writer's own that
   `MERGE_GATE_PASSED` names, which the gate then reads in place of
-  the keeper's or the account's own and names in its yes, on the
+  the keeper's or the account's own, saying first on stderr that
+  one was named, and names in its yes, on the
   terms AGENTS.md sets: the gate can't tell such a file from one
   made by hand, so they are the writer's to keep. And
   `merge-gate.sh --after SHA` says

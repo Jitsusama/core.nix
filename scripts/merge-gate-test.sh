@@ -30,11 +30,11 @@ git push -q origin HEAD:main
 head=$(commit head)
 
 pass_as_main "${head}"
-expect merges "${head}" "by what ${MERGE_GATE_PASSED} keeps. No Mac built it" \
+expect merges "${head}" "by what ${kept_said} keeps. No Mac built it" \
   "a head on main with every check passed there merges, the folder read named"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${head}"
-expect merges "${head}" "by what ${MERGE_GATE_PASSED} keeps, and a Mac built it" "a Mac's build is said"
+expect merges "${head}" "by what ${kept_said} keeps, and a Mac built it" "a Mac's build is said"
 
 # A merge waits for every check but the tests in a debug build and the
 # release builds with theirs, which are left for main, and named so they
@@ -68,13 +68,13 @@ expect refuses "${head}" "checks.x86_64-linux.mycelium-passes-clippy " \
 expect refuses "${head}" "as nix-offload there github:Jitsusama/mycelium/${head} checks." \
   "and the refusal names the commit to build, not the checkout"
 pass_as_main "${first}"
-expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
+expect refuses "${head}" "nothing kept in ${kept_said} says" \
   "what passed at another commit doesn't count"
 
 # Main as it landed may be taken, by a lock or a node, only once the checks
 # left for it passed there too.
 gate_flag=--after expect merges "${first}" \
-  "by what ${MERGE_GATE_PASSED} keeps, so a lock or a node may take it. No Mac built it, so no Mac takes it until" \
+  "by what ${kept_said} keeps, so a lock or a node may take it. No Mac built it, so no Mac takes it until" \
   "main with every check passed there may be taken, though by no Mac yet"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${first}"
@@ -240,7 +240,7 @@ fine=$(counted 'src/fine.rs=fn fine() {}')
 elsewhere=$(counted 'tools/loose.rs=#[allow(dead_code)]')
 cd src
 expect merges "${fine}" "holds main" "the gate run from a folder below the top finds the rule"
-MERGE_GATE_PASSED=../../passed expect merges "${fine}" "passed there, by what ${PWD}/../../passed keeps" \
+MERGE_GATE_PASSED="../../kept here" expect merges "${fine}" "passed there, by what ${PWD}/../../kept\\ here keeps" \
   "the kept checks named from a folder below the top are read from there, and said so"
 expect refuses "${elsewhere}" "tools/loose.rs: 1, listed 0" \
   "the gate run from a folder below the top counts the whole tree"
@@ -479,7 +479,7 @@ gate_flag=--after expect merges "${moved}" \
 pass_as_main "${rider}"
 gate_flag=--after expect refuses "${rider}" "${rider:0:12} isn't on main's own line" \
   "a rider's own head under main is no landing to take"
-gate_flag=--after expect refuses "${inner}" "nothing kept in" \
+gate_flag=--after expect refuses "${inner}" "nothing kept in ${kept_said} says" \
   "a train's inner merge, which nothing was built at, is no landing to take"
 pass_as_main "${inner}"
 gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
@@ -570,7 +570,7 @@ remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries f
 # and whatever lands a train reads that end rather than the words.
 ended 3 "a pass too old to carry is one a build at the tip made again would answer"
 touch -d '14 minutes ago' "${MERGE_GATE_PASSED}/${old}"
-remade merges "${old}" "${new}" "passed at ${old:0:12}, by what ${MERGE_GATE_PASSED} kept " \
+remade merges "${old}" "${new}" "passed at ${old:0:12}, by what ${kept_said} kept " \
   "one a little younger does, and its yes names the folder that pass was read from"
 touch -d '5 minutes' "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "is dated ahead of this machine's clock" \
@@ -584,7 +584,7 @@ for check in "${waited_for[@]}"; do
   ended 3 "a pass lacking ${check} is one a build would answer"
 done
 rm "${MERGE_GATE_PASSED}/${old}"
-remade refuses "${old}" "${new}" "says these passed at ${old:0:12}" \
+remade refuses "${old}" "${new}" "nothing kept in ${kept_said} says these passed at ${old:0:12}" \
   "a tip nothing passed at carries no pass"
 remade refuses "${old}" "${new}" \
   "as nix-offload there github:Jitsusama/mycelium/${new} checks." \

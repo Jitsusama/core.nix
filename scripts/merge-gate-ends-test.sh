@@ -71,18 +71,37 @@ if [[ ${unsaid}${said_last} == *"MERGE_GATE_PASSED names"* ]]; then
 fi
 # A folder named is said to be named, beside a yes and beside a
 # refusal, since one left named from an earlier carry is read too.
-named="MERGE_GATE_PASSED names ${MERGE_GATE_PASSED}, so every pass is read there"
+named="merge-gate: MERGE_GATE_PASSED names ${kept_said}, so every pass is read there"
+named+=" and nowhere else. Unset it where no pass was carried."
 ends 0 "${named}" "a folder named is said to be named, beside a yes" "${head}"
-mkdir "${work}/no pass" "${work}/"$'two\nlines'
+# It is said to stderr alone, first and on a line of its own, so a yes
+# read from stdout holds none of it, and a gate whose stderr is shut,
+# so can't say it, says its yes all the same.
+heard=$(bash "${gate}" "${head}" 2>&1 > /dev/null) || true
+shown=$(bash "${gate}" "${head}" 2> /dev/null) || true
+if [[ ${heard%%$'\n'*} != "${named}" || ${shown} == *"MERGE_GATE_PASSED names"* ]]; then
+  echo "FAIL a folder named is said first, on a line of stderr's: ${heard} / ${shown}" >&2
+  failed=1
+fi
+bash "${gate}" "${head}" > /dev/null 2>&- || {
+  echo "FAIL the gate's yes ends 0 with its stderr shut, and it ended $?" >&2
+  failed=1
+}
+mkdir "${work}/no pass"
 MERGE_GATE_PASSED="${work}/no pass" ends 1 "MERGE_GATE_PASSED names ${work}/no\\ pass, so" \
   "and beside a refusal, its name said so a space in it shows" "${head}"
 # A folder's name is said on one line, however it is spelled, in a
 # yes and in a refusal, so none of it passes for the gate's words.
 MERGE_GATE_PASSED="${work}/no pass" ends 1 "nothing kept in ${work}/no\\ pass says these" \
   "a refusal says a folder's name with its space marked" "${head}"
-cp "${MERGE_GATE_PASSED}/${head}" "${work}/"$'two\nlines'"/${head}"
-MERGE_GATE_PASSED="${work}/"$'two\nlines' ends 0 "by what \$'${work}/two\\nlines' keeps. No Mac" \
-  "a yes says a folder's name on one line, though the name holds two" "${head}"
+if mkdir "${work}/"$'two\nlines'; then
+  cp "${MERGE_GATE_PASSED}/${head}" "${work}/"$'two\nlines'"/${head}"
+  MERGE_GATE_PASSED="${work}/"$'two\nlines' ends 0 "by what \$'${work}/two\\nlines' keeps. No Mac" \
+    "a yes says a folder's name on one line, though the name holds two" "${head}"
+else
+  echo "FAIL no folder here takes a name of two lines, so a yes naming one is unasked" >&2
+  failed=1
+fi
 # A refusal it chose ends 1.
 ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" "${head:0:12}"
 ends 1 "isn't on main" "a head asked of as a landing ends 1" --after "${head}"

@@ -301,7 +301,7 @@ expect refuses "${forth_tip}" "${owed}, ${forth:0:12}" \
 # It is told the tests aren't kept on what it leaves, where they
 # aren't, and where they are that main has gone back from it.
 came_to="yet that leaves ${named} as main came to hold it at"
-unkept="and nothing kept in ${MERGE_GATE_PASSED} says the tests passed on exactly"
+unkept="and nothing kept in ${kept_said} says the tests passed on exactly"
 unkept+=" that, at a commit of main's line that holds it so or at a head one of"
 unkept+=" them laid that holds the same, since green, at"
 expect refuses "${forth_tip}" \

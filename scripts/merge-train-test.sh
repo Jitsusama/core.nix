@@ -455,7 +455,7 @@ git push -q origin --delete "train/${signed:0:12}"
 git push -q origin --delete "train/${off:0:12}"
 git config --unset commit.gpgsign
 
-rode refuses "nothing kept in ${MERGE_GATE_PASSED} says" \
+rode refuses "nothing kept in ${kept_said} says" \
   "a train nothing passed at doesn't land" land "${tip}"
 points refs/heads/main "${base}" "a train refused leaves main where it was"
 points "refs/heads/train/${tip:0:12}" "${tip}" \
