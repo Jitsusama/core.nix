@@ -9318,6 +9318,11 @@ enum Counts {
     /// with it finds its place uncounted by it. Weighed otherwise as a
     /// start is, and recorded as one.
     Lays,
+    /// None, and it takes no session's room: the look ahead of a
+    /// start counted as [`Self::Lays`] is ([`Self::ahead`]), so what
+    /// waits on that look waits where the start it is of will be
+    /// placed, and nowhere that start would be refused.
+    LaysAhead,
 }
 
 impl Counts {
@@ -9328,10 +9333,30 @@ impl Counts {
             return None;
         };
         match self {
-            Self::Never | Self::Run | Self::Lays => None,
+            Self::Never | Self::Run | Self::Lays | Self::LaysAhead => None,
             Self::Always => Some(machine),
             Self::Here => (machine == here).then_some(machine.as_str()),
         }
+    }
+
+    /// What the look ahead of a start counted so counts: nothing, as
+    /// any ask of where does, and taking no session's room where the
+    /// start takes none. Until our council read it such a look
+    /// weighed the arrival of a quest's own trees as a session, so a
+    /// machine holding all it may read as refusing a start it would
+    /// take.
+    fn ahead(self) -> Self {
+        if self == Self::Lays {
+            Self::LaysAhead
+        } else {
+            Self::Never
+        }
+    }
+
+    /// Whether a placement counted so takes no session's room: the
+    /// arrival of a quest's own trees and the look ahead of it.
+    fn takes_no_room(self) -> bool {
+        matches!(self, Self::Lays | Self::LaysAhead)
     }
 }
 
@@ -13467,7 +13492,11 @@ impl<S: Store> Shared<S> {
     /// reach is all that keeps the start from it ([`awaiting_redial`]),
     /// as placed in `fence` through `screen`, so a start isn't refused,
     /// nor sent to another machine, for a drop the next dial mends, and
-    /// one refused there for something else isn't kept waiting. The wait
+    /// one refused there for something else isn't kept waiting. It is
+    /// looked at as the start will be weighed (`counts`, by
+    /// [`Counts::ahead`]), so the arrival of a quest's own trees waits
+    /// for a machine holding all it may as any start waits for one
+    /// with room. The wait
     /// counts from `at`, when the start was asked, in milliseconds of the
     /// wall clock, so one that already waited for room under its limits
     /// waits that much less, and none once it has waited the whole of it.
@@ -13475,7 +13504,7 @@ impl<S: Store> Shared<S> {
     /// start answers later.
     async fn awaits_redial(
         &self,
-        (asked, at): (&Start, i64),
+        (asked, at, counts): (&Start, i64, Counts),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
     ) {
@@ -13508,9 +13537,11 @@ impl<S: Store> Shared<S> {
             return;
         };
         let admits = self.admits().await;
-        let placement = self.would_place(work, fence, screen, &admits);
+        // Kept in no log, as [`Self::would_place`] keeps none.
+        let ground = (fence, screen, &admits);
+        let (looked, _) = self.weigh(work, counts.ahead(), ground, &[]);
         if !matches!(
-            awaiting_redial(placement, Some(machine)),
+            awaiting_redial(looked.decision.placement, Some(machine)),
             Placement::Placed { machine: awaited, .. } if awaited == machine
         ) {
             return;
@@ -13839,7 +13870,7 @@ impl<S: Store> Shared<S> {
             // which a run takes none of; its load still weighs it. Nor
             // does the arrival of a quest's own trees, which opens no
             // session.
-            if !run && counts != Counts::Lays {
+            if !run && !counts.takes_no_room() {
                 refused.extend(placement::full_keeping(
                     &machines,
                     &holding(&sessions),
@@ -24009,11 +24040,15 @@ impl<S: Store> Shared<S> {
         screen: Screen,
         reopens: bool,
     ) -> Reply {
-        self.awaits_redial((&asked, at), fence, screen).await;
+        // Read once, ahead of every wait, so each look ahead weighs
+        // the start as its placing will.
+        let counts = self.counts_arriving(fence.is_none() && !reopens, &asked);
+        self.awaits_redial((&asked, at, counts), fence, screen)
+            .await;
         let (beside, who) = if reopens {
             (WaitedBeside::AsItStands, None)
         } else {
-            self.waits_beside(&asked, fence, screen).await
+            self.waits_beside((&asked, counts), fence, screen).await
         };
         let (taken, waited) = match beside {
             WaitedBeside::AsItStands => (None, None),
@@ -24021,7 +24056,13 @@ impl<S: Store> Shared<S> {
             WaitedBeside::Over(waited) => (None, Some(waited)),
         };
         let answered = self
-            .placed_as_it_stands((asked, at), fence, screen, (reopens, taken), who.as_ref())
+            .placed_as_it_stands(
+                (asked, at, counts),
+                fence,
+                screen,
+                (reopens, taken),
+                who.as_ref(),
+            )
             .await;
         match waited {
             Some(waited) => answered.map_err(|why| format!("{why}{waited}")),
@@ -24039,10 +24080,11 @@ impl<S: Store> Shared<S> {
     /// that asker's, since its asker has most often ended by the time
     /// such a wait is over: read again then, the person's own start
     /// was told as one nobody known asks and refused the room it had
-    /// waited for.
+    /// waited for. It is counted as `counts` says, read before those
+    /// waits ([`Self::counts_arriving`]).
     async fn placed_as_it_stands(
         &self,
-        (asked, at): (Start, i64),
+        (asked, at, counts): (Start, i64, Counts),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
         (reopens, taken): (bool, Option<(placement::Decision, jiff::Timestamp)>),
@@ -24059,7 +24101,6 @@ impl<S: Store> Shared<S> {
         let (decision, weighed) = if let Some(taken) = taken {
             taken
         } else {
-            let counts = self.counts_arriving(fence.is_none() && !reopens, &asked);
             self.decided(&placed_as(&asked), counts, fence, screen, &admits)
         };
         // A start naming its machine is pinned there, past room or not.
@@ -25223,10 +25264,15 @@ impl<S: Store> Shared<S> {
     /// ([`Self::placed_as_it_stands`]), as a make's asker is told as
     /// it was though it ends meanwhile. A grant read then holds the
     /// same, for a wait as for a make begun under it. The log is
-    /// told as the wait begins and ends.
+    /// told as the wait begins and ends. The look that finds the
+    /// room weighs the start as its placing will (`counts`, by
+    /// [`Counts::ahead`]); the one that finds another machine weighs
+    /// and counts it as any start still, which the arrival of a
+    /// quest's own trees, naming one machine, is never taken by
+    /// while that machine holds all it may.
     async fn waits_beside(
         &self,
-        asked: &Start,
+        (asked, counts): (&Start, Counts),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
     ) -> (WaitedBeside, Option<Asker>) {
@@ -25240,7 +25286,7 @@ impl<S: Store> Shared<S> {
         // Heard from before the room is judged, so no move is missed.
         let mut changed = self.said.machines.subscribe();
         let moved = self.said.machines.subscribe();
-        let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
+        let (record, _) = self.weigh(&work, counts.ahead(), (fence, screen, &admits), &[]);
         let (Placement::Pending { misses } | Placement::Refused { misses }) =
             &record.decision.placement
         else {
