@@ -15,8 +15,9 @@ use crate::git_at;
 /// Each line `commit` adds from `base`, in the repo at `repo`, that sets
 /// a pin, with its file as git's patch names it. Renames are read as a
 /// removal and an addition, so a pin moved with its file is still one
-/// added. Every file is read as text, so neither a binary one nor one
-/// the head's own `.gitattributes` marks `-diff` hides its lines; a
+/// added. Every file is asked of git as text, so neither a binary one
+/// nor one the head's own `.gitattributes` marks `-diff` hides its
+/// lines, and of source only a line naming a fetcher is taken; a
 /// file git still says only differs is taken as one that couldn't be
 /// read. The patch is asked for with no line of context, between
 /// hunks as within them, whatever the asker's config gives a diff.

@@ -332,7 +332,8 @@ fn judged_in_repo(
 
 /// How a head no round read, and no pin of ours alone, is taken, after
 /// `unread`. A head adding a line that pins code from elsewhere, in any
-/// file, beside other files or where git couldn't read its change,
+/// file (in source, one that names a fetcher too: [`pins_in_file`]),
+/// beside other files or where git couldn't read its change,
 /// isn't vouched for as ours: a flake.nix moving an input's url with
 /// its lock left stale is fetched anew at the build. So what it
 /// brings in waits for a round as a declined pin's does, and so

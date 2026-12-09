@@ -75,7 +75,7 @@ fn an_unread_head_moving_pins_not_ours_waits() {
 // A flake.nix can move an input's url with its lock left stale, a nested
 // flake or a crate has a lock of its own, and any .nix file can fetch by a
 // hash: each line pins code from elsewhere, so each head waits for a round,
-// whatever file it's in.
+// whatever file it's in but source that names no fetcher.
 #[test]
 fn an_unread_head_adding_any_pin_waits() {
     for (file, line) in [
@@ -372,6 +372,8 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
     fs::write(repo.join("notes.nix"), "# the url = below is main's\n").unwrap();
     committed(&repo, "a comment");
     fs::write(repo.join("words.txt"), "let url = base.join(\"x\");\n").unwrap();
+    // A pin's look in source, which names no fetcher and so pins nothing.
+    fs::write(repo.join("kept.rs"), "url = \"https://x.example/\";\n").unwrap();
     let head = committed(&repo, "ours");
     let main = git_in(&repo, &["rev-parse", "main"]);
     let here = taken_past(&repo, &head, &[round(&read, None)], &[], false);

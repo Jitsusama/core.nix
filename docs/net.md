@@ -410,7 +410,8 @@ machine's flake registry can cause, and the refusal names the field.
 `ready` says so, and a lock-only
 head turned down says why and waits for a round, since what it brings in
 no session of ours wrote. So does any other unread head adding, in any
-file but source, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
+file (source is read more narrowly, below), a line that sets a fetch's
+pin (`url`, `urls`, `rev`, `tag`,
 `hash`, `sha256`, `sha512`, `checksum`, `integrity`, `resolved` or a
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
@@ -425,7 +426,8 @@ Source is a file whose name ends `.rs`, `.qml`, `.js`, `.mjs`, `.ts` or
 too, as a Nix expression a program hands to nix does: on 9 December a
 stand-in's JSON answer in a Rust test, a string with a `url` in it, held
 its head for a round with no outside code in it to read. A fetcher's
-arguments written a line apart from its name go unread there.
+arguments written a line apart from its name go unread there, as does
+a pin hidden in source that Nix reads out as text.
 
 A head that meets main at more than one commit, as one stacked on a change
 that landed after the head took main in, is judged by what it lands: main
