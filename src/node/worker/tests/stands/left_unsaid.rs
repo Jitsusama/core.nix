@@ -402,10 +402,12 @@ async fn a_seat_that_lists_its_lead_is_told_of_to_lead_and_book_where_the_readin
     assert!(
         said[0].1.contains(
             "and so is the orchestrator it named, LEAD01. This node could not read every \
-             presence, so this is told to that orchestrator and to the starter and owner \
-             the book of starts names for its hold."
+             presence, so it did not check that a session answers to that orchestrator. \
+             This is told to that orchestrator all the same and, since the book of starts \
+             is this node's own record, to the starter and owner that book names for its \
+             hold."
         ),
-        "and the notice says why both: {}",
+        "and the notice says what went unchecked: {}",
         said[0].1
     );
 }
