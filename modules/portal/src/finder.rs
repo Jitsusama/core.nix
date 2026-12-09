@@ -1361,11 +1361,11 @@ mod tests {
             [
                 ("ROOMS2", "Keys for Rooms"),
                 ("MIRROR", "The Mirror Builds"),
-                ("ROOMS1", "Rooms Link to Rooms"),
                 ("GATE01", "Gate on a Room"),
+                ("ROOMS1", "Rooms Link to Rooms"),
                 ("OLDONE", "An Old Room"),
             ],
-            "what needs him first, then what's stuck, each with its name"
+            "what needs him first, and the dormant one last, each with its name"
         );
     }
 
@@ -1409,9 +1409,9 @@ mod tests {
         let opened = opens(&some(), |address| address != "ROOMS2");
         assert_eq!(opened, Ok(("MIRROR".to_owned(), false)));
         // Past the last that needs him, the next listed is one he
-        // chooses from, the stuck before the moving.
+        // chooses from.
         let opened = opens(&some(), |address| !matches!(address, "ROOMS2" | "MIRROR"));
-        assert_eq!(opened, Ok(("ROOMS1".to_owned(), true)));
+        assert_eq!(opened, Ok(("GATE01".to_owned(), true)));
         // The cells passed over are said, so the window names no key
         // to them; none is where the first listed joined.
         let shut = |joins: fn(&str) -> bool| {
@@ -1437,35 +1437,35 @@ mod tests {
                 .map(|opening| (opening.cell.address, opening.chooses, opening.shut))
                 .map_err(|why| why.what)
         };
-        // The gate is listed after the stuck one, and is where he was.
+        // The rooms are listed after the gate, and are where he was.
         assert_eq!(
-            after(&quiet, "GATE01", |_| true),
-            Ok(("GATE01".to_owned(), false, vec![]))
+            after(&quiet, "ROOMS1", |_| true),
+            Ok(("ROOMS1".to_owned(), false, vec![]))
         );
         // A cell that needs him goes before where he was, as ever.
         assert_eq!(
-            after(&some(), "GATE01", |_| true),
+            after(&some(), "ROOMS1", |_| true),
             Ok(("ROOMS2".to_owned(), false, vec![]))
         );
         // One the node no longer holds is no cell to open: the portal
         // guesses as it did, and floats the finder over its guess.
         assert_eq!(
             after(&quiet, "LONGGONE", |_| true),
-            Ok(("ROOMS1".to_owned(), true, vec![]))
+            Ok(("GATE01".to_owned(), true, vec![]))
         );
         // So does one that can't be joined, which is passed over once.
         assert_eq!(
-            after(&quiet, "GATE01", |address| address != "GATE01"),
-            Ok(("ROOMS1".to_owned(), true, vec!["GATE01".to_owned()]))
+            after(&quiet, "ROOMS1", |address| address != "ROOMS1"),
+            Ok(("GATE01".to_owned(), true, vec!["ROOMS1".to_owned()]))
         );
         // Where none that needs him can be joined, where he was goes
         // before the rest, the cells passed over said.
         assert_eq!(
-            after(&some(), "GATE01", |address| {
+            after(&some(), "ROOMS1", |address| {
                 !matches!(address, "ROOMS2" | "MIRROR")
             }),
             Ok((
-                "GATE01".to_owned(),
+                "ROOMS1".to_owned(),
                 false,
                 vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
             ))
@@ -1477,7 +1477,7 @@ mod tests {
                 !matches!(address, "ROOMS2" | "MIRROR")
             }),
             Ok((
-                "ROOMS1".to_owned(),
+                "GATE01".to_owned(),
                 true,
                 vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
             ))
@@ -1490,7 +1490,7 @@ mod tests {
             .into_iter()
             .filter(|cell| cell.standing != Standing::NeedsYou)
             .collect();
-        assert_eq!(opens(&quiet, |_| true), Ok(("ROOMS1".to_owned(), true)));
+        assert_eq!(opens(&quiet, |_| true), Ok(("GATE01".to_owned(), true)));
     }
 
     #[test]
@@ -1532,14 +1532,14 @@ mod tests {
             cell("GATE01", "Gate on a Room", Standing::Moving),
             cell("ROOMS1", "Rooms Link to Rooms", Standing::Stuck),
         ];
-        let none = opening(&quiet, &Order::default(), Some("GATE01"), |cell| {
+        let none = opening(&quiet, &Order::default(), Some("ROOMS1"), |cell| {
             let what = format!("{} has nothing to join", cell.address);
             Ok(Err::<(), _>(Failure::new(Exit::NotFound, what)))
         });
         assert_eq!(
             none.map(|_| ()).map_err(|why| why.why),
             Err(Some(
-                "the first listed says why: ROOMS1 has nothing to join".to_owned()
+                "the first listed says why: GATE01 has nothing to join".to_owned()
             ))
         );
     }
@@ -1565,7 +1565,7 @@ mod tests {
             choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS1")
         );
-        assert_eq!(choice.at(), 2);
+        assert_eq!(choice.at(), 3);
         choice.rest_on("NOSUCH", &found);
         assert_eq!(
             choice.at(),
@@ -1797,10 +1797,10 @@ mod tests {
     }
 
     #[test]
-    fn what_needs_joel_is_first_then_the_stuck_and_by_name_where_none_said_a_turn() {
+    fn what_needs_joel_is_first_and_the_dormant_last_and_by_name_where_none_said_a_turn() {
         assert_eq!(
             addresses(&answering("")),
-            ["ROOMS2", "MIRROR", "ROOMS1", "GATE01", "OLDONE"]
+            ["ROOMS2", "MIRROR", "GATE01", "ROOMS1", "OLDONE"]
         );
     }
 
@@ -1846,7 +1846,7 @@ mod tests {
         assert_eq!(
             addresses(&listed),
             [
-                "BEGUN1", "MIRROR", "ROOMS2", "LANES1", "ASKING", "ROOMS1", "GATE01", "OLDONE"
+                "BEGUN1", "MIRROR", "ROOMS2", "LANES1", "ASKING", "GATE01", "ROOMS1", "OLDONE"
             ],
             "two that began together go by name, and one with no time by its turn"
         );
@@ -1865,6 +1865,43 @@ mod tests {
         assert_eq!(
             addresses(&ring),
             ["BEGUN1", "MIRROR", "ROOMS2", "ASKING", "LANES1"]
+        );
+    }
+
+    #[test]
+    fn what_needs_him_is_first_then_the_newest_turn_however_each_stands_and_the_dormant_last() {
+        let mut all = some();
+        all.push(cell("LAUNCH", "A Launcher Finds a Cell", Standing::Quiet));
+        let order = Order {
+            // The stuck one took an older turn than the quiet one,
+            // and the dormant one a newer than either, which is
+            // last still.
+            turns: Turns::from([
+                at("MIRROR", "11:30:00"),
+                at("OLDONE", "11:00:00"),
+                at("LAUNCH", "10:30:00"),
+                at("ROOMS1", "10:00:00"),
+                at("GATE01", "08:00:00"),
+            ]),
+            waits: Waits::from([at("MIRROR", "09:30:00"), at("ROOMS2", "09:00:00")]),
+        };
+        assert_eq!(
+            addresses(&matching(&all, "", &order)),
+            ["ROOMS2", "MIRROR", "LAUNCH", "ROOMS1", "GATE01", "OLDONE"],
+            "the two that need him, longest wait first, then by the turns taken"
+        );
+        // What's typed takes cells out and moves none.
+        assert_eq!(
+            addresses(&matching(&all, "room", &order)),
+            ["ROOMS2", "ROOMS1", "GATE01", "OLDONE"]
+        );
+        // The gate takes a turn, and is first of those that don't
+        // need him: a turn moves none that does.
+        let mut later = order;
+        later.turns.extend([at("GATE01", "11:45:00")]);
+        assert_eq!(
+            addresses(&matching(&all, "", &later)),
+            ["ROOMS2", "MIRROR", "GATE01", "LAUNCH", "ROOMS1", "OLDONE"]
         );
     }
 
@@ -1911,7 +1948,7 @@ mod tests {
     }
 
     #[test]
-    fn cells_that_stand_alike_are_listed_newest_turn_first_and_one_that_said_none_last() {
+    fn cells_are_listed_newest_turn_first_however_they_stand_and_one_that_said_none_last() {
         let mut all = some();
         all.push(cell("LAUNCH", "A Launcher Finds a Cell", Standing::Moving));
         all.push(cell("MAPSIT", "The Map Draws", Standing::Moving));
@@ -1921,7 +1958,9 @@ mod tests {
             turned("ROOMS2", "2026-12-07T03:53:45.574Z"),
             turned("MAPSIT", "2026-12-07T04:10:00.000Z"),
             turned("GATE01", "2026-12-06T23:59:59.999Z"),
-            // How a cell stands still goes before when it took a turn.
+            // A stuck cell is among the moving by the turn it took.
+            turned("ROOMS1", "2026-12-07T04:00:00.000Z"),
+            // A dormant one is last whatever turn it took.
             turned("OLDONE", "2026-12-07T04:30:00.000Z"),
         ]);
         let turns = Order {
@@ -1931,7 +1970,7 @@ mod tests {
         assert_eq!(
             addresses(&matching(&all, "", &turns)),
             [
-                "MIRROR", "ROOMS2", "ROOMS1", "MAPSIT", "GATE01", "LAUNCH", "OLDONE"
+                "MIRROR", "ROOMS2", "MAPSIT", "ROOMS1", "GATE01", "LAUNCH", "OLDONE"
             ]
         );
         // Where none needs him, the window opens on the first of them.
@@ -1947,7 +1986,7 @@ mod tests {
     fn a_cell_answers_when_its_name_or_address_holds_every_word_typed() {
         assert_eq!(
             addresses(&answering("room")),
-            ["ROOMS2", "ROOMS1", "GATE01", "OLDONE"]
+            ["ROOMS2", "GATE01", "ROOMS1", "OLDONE"]
         );
         assert_eq!(addresses(&answering("ROOMS link")), ["ROOMS1"]);
         assert_eq!(addresses(&answering("mirror  ")), ["MIRROR"]);
@@ -1965,7 +2004,7 @@ mod tests {
             choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS2")
         );
-        choice.by(2, &found);
+        choice.by(3, &found);
         assert_eq!(
             choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS1")
@@ -1980,7 +2019,7 @@ mod tests {
                 choice.at(),
                 choice.row(&found).map(|cell| cell.address.as_str())
             ),
-            (1, Some("ROOMS1")),
+            (2, Some("ROOMS1")),
             "the choice stayed on its row and not on its cell"
         );
         // Its own cell goes, and the choice stays on the row it had.
@@ -2070,9 +2109,13 @@ mod tests {
         assert_eq!(
             beside(&rows[9]),
             both(
-                &listed("!", "Rooms Link to Rooms", "ROOMS1"),
+                &listed("~", "Gate on a Room", "GATE01"),
                 "waits on  Joel, to say which rooms"
             )
+        );
+        assert_eq!(
+            beside(&rows[10]),
+            both(&listed("!", "Rooms Link to Rooms", "ROOMS1"), "")
         );
         assert_eq!(
             beside(&rows[11]),

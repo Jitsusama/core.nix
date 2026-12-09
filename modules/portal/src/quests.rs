@@ -96,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn a_quest_is_a_row_where_a_cell_works_on_it_in_the_order_of_its_worst_cell() {
+    fn a_quest_is_a_row_where_a_cell_works_on_it_in_the_order_of_its_first_cell() {
         let cells = [
             working("MIRROR", "The Mirror Builds", Standing::NeedsYou, "QEST-B"),
             working("GATE01", "Gate on a Room", Standing::Stuck, "QEST-A"),
@@ -123,6 +123,21 @@ mod tests {
             ]
         );
         assert_eq!(among(&cells[2..3]), [], "a cell of no quest made one");
+        // Listed by the turns they took, a quest's stuck cell may come
+        // after one that moves: the quest stands stuck all the same.
+        let moving_first = [cells[3].clone(), cells[1].clone()];
+        let quests = among(&moving_first);
+        assert_eq!(
+            (quests[0].worst(), quests[0].cells[0].standing),
+            (Standing::Stuck, Standing::Moving),
+            "a quest stands as its first cell and not as its worst"
+        );
+        let none = Quest {
+            id: "QEST-D".to_owned(),
+            name: String::new(),
+            cells: Vec::new(),
+        };
+        assert_eq!(none.worst(), Standing::Unsaid, "a quest of no cell");
     }
 
     #[test]
@@ -134,8 +149,7 @@ mod tests {
         ];
         let quests = among(&cells);
         assert_eq!(quests[0].name, "Harbour Opens");
-        // Of names as many go by, the one its first cell does, which
-        // is the one its mark stands for.
+        // Of names as many go by, the one its first cell does.
         assert_eq!(among(&cells[..2])[0].name, "Steward");
         let quest = &quests[0];
         assert!(answers(quest, "  "), "nothing typed is answered by all");

@@ -132,7 +132,7 @@ TOOK = "3 lines yanked"
 ROWS = [
     "The Mirror Builds Every Hour  MIRROR",
     "A Drawer Draws in Time While Joel Types  DRAWER",
-    "Keys for Rooms, Cut by the Node  KEYS02",
+    "Gate on a Room, Run in the Sandbox It Builds  GATE01",
 ]
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
