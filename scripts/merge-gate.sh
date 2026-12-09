@@ -163,16 +163,18 @@ trap '
 #
 # What counts is what nix-offload's keeper kept as passed: the keeper
 # alone writes a pass, in its folder where the machine runs a keeper,
-# else in the account's own. Where MERGE_GATE_PASSED is set, the
-# folder it names is read in place of either, for all this gate
-# asks: by this gate's tests, and for a pass carried home from the
-# room whose keeper wrote it, that file brought unchanged, its time
-# kept (`cp -p`, since the pass of a tip made again is dated by its
-# file), to a folder the merging account writes. That only the
-# keeper's word is read there rests on the writer: such a file the
-# gate can't tell from one made by hand, as it can't in the
-# account's own folder on a machine with no keeper, and the terms it
-# is carried on are AGENTS.md's. A Mac's build is said, never asked:
+# else in the account's own. Where MERGE_GATE_PASSED names a folder,
+# one named as nothing being none, that folder is read in place of
+# either, for all this gate asks and for whether a Mac built it, and
+# each yes names the folder it read: by this gate's tests, and for a
+# pass carried home from the room whose keeper wrote it, that file
+# brought unchanged, its time kept (`cp -p`, since the pass of a tip
+# made again is dated by its file), to a folder of the merging
+# account's own. That only the keeper's word is read there rests on
+# the writer: such a file the gate can't tell from one made by hand,
+# as it can't in the account's own folder on a machine with no
+# keeper, and the terms it is carried on are AGENTS.md's. A Mac's
+# build is said, never asked:
 # where no Mac answered, the merge says so, and a Mac builds it
 # before a Mac takes it (AGENTS.md).
 
@@ -419,7 +421,8 @@ if ((after_landing)); then
     end_as 1
   fi
   said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
-  said+=" passed every Linux check, those left for main among them, so a lock or a"
+  said+=" passed every Linux check, those left for main among them, by what"
+  said+=" ${passed} keeps, so a lock or a"
   if ((mac)); then
     echo "${said} node may take it, and a Mac built it."
   else
@@ -1979,8 +1982,8 @@ if [[ -n ${passed_at} ]]; then
   ((heads != 1)) || plural=""
   echo "merge-gate: ${sha:0:12} holds main and is ${passed_at:0:12} made again there:" \
     "the same ${heads} head${plural} in the same order, each merge the tree git" \
-    "itself makes, and every check a merge waits for passed at ${passed_at:0:12}, kept" \
-    "${age} seconds ago. None was built at ${sha:0:12}." \
+    "itself makes, and every check a merge waits for passed at ${passed_at:0:12}, by" \
+    "what ${passed} kept ${age} seconds ago. None was built at ${sha:0:12}." \
     "No Mac built it: say so in the Validation, and build" \
     "checks.aarch64-darwin.mycelium before a Mac takes it."
   kept=${own}
@@ -1993,10 +1996,11 @@ if [[ -n ${passed_at} ]]; then
 fi
 if ((mac)); then
   echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
-    "passed there, and a Mac built it."
+    "passed there, by what ${passed} keeps, and a Mac built it."
 else
   echo "merge-gate: ${sha:0:12} holds main and every check a merge waits for" \
-    "passed there. No Mac built it: say so in the Validation, and build" \
+    "passed there, by what ${passed} keeps. No Mac built it: say so in" \
+    "the Validation, and build" \
     "checks.aarch64-darwin.mycelium before a Mac takes it."
 fi
 lacking "${after[@]}"

@@ -91,18 +91,25 @@ How this repository keeps Joel's repository standard:
   tip made again by its file. The run's name, which holds the
   commit's full sha, its room and how it ended are kept beside the
   file and said as the change lands; the file's sum is not, since a
-  pass holds the checks' names alone and its sum says nothing of
-  which commit it is of. And where the merge refuses the carried
-  file, the checks are built once on the writer's own room instead
-  and the merge asked again with `MERGE_GATE_PASSED` unset, and
-  whoever keeps the rooms is told what was refused. The folder named
-  is read in place of the keeper's for all the gate asks, so a pass
-  of a head's own tests, or of a tip made again, counts only where
-  it is laid there too. The gate can't tell a carried file from one
-  made by hand, as it can't in an account's own folder on a machine
-  with no keeper, so the terms are the writer's to keep.
-  A change under `src/share` is held to that by the gate: those tests
-  must be kept as passed at the pull's own head before it merges,
+  pass holds each check's name and the folder its flake was built
+  from, nothing of the commit, so its sum says nothing of which
+  commit it is of. And where the merge refuses the carried file, the
+  checks are built once on the writer's own room instead and the
+  merge asked again with `MERGE_GATE_PASSED` unset, and whoever
+  keeps the rooms is told what was refused. The folder named is read
+  in place of the keeper's or the account's own for all the gate
+  asks, so a pass of a head's own tests, or of a tip made again,
+  counts only where it is laid there too; with the variable unset
+  nothing laid there is read, so a head that owes tests then owes
+  them on that room. The gate's yes names the folder it read. The
+  checks left for main are not carried: `--after` is asked on the
+  room that built them, though the gate reads a folder named to it
+  there as it does at a merge. The gate can't tell a carried file
+  from one made by hand, as it can't in an account's own folder on a
+  machine with no keeper, so the terms are the writer's to keep.
+  A change under `src/share` is held by the gate to running those
+  other tests: they must be kept as passed at the pull's own head
+  before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD
   checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
   sha, about 16 minutes on a shared room. Start it at the head as it

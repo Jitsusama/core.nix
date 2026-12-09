@@ -22,12 +22,13 @@ Programs run beside the repository rather than built into the command:
   check `mycelium-passes-clippy`, which a merge waits for, runs
   them once clippy has ended, at the tip that was built as every
   check a merge waits for is. The keeper's record is read where the
-  gate runs. Checks built on another room count once the keeper's
-  file for that commit is carried home unchanged, its time kept,
-  into a folder of the writer's own that `MERGE_GATE_PASSED` names,
-  which the gate then reads in place of the keeper's, on the terms
-  AGENTS.md sets: the gate can't tell such a file from one made by
-  hand, so they are the writer's to keep. And
+  gate runs. The checks a merge waits for, built on another room,
+  count once the keeper's file for that commit is carried home
+  unchanged, its time kept, into a folder of the writer's own that
+  `MERGE_GATE_PASSED` names, which the gate then reads in place of
+  the keeper's or the account's own and names in its yes, on the
+  terms AGENTS.md sets: the gate can't tell such a file from one
+  made by hand, so they are the writer's to keep. And
   `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
   every Linux check passed at it. `merge-gate.sh --asks` names each check
