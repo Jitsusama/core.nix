@@ -122,8 +122,8 @@ in
   # wrote, where it was the still one, and to the same log with the
   # hand-over taken out, which is a wake
   # (modules/quickshell/tests/still-windows-judged.sh).
-  a-timer-handed-to-one-window-is-no-wake =
-    pkgs.runCommandLocal "a-timer-handed-to-one-window-is-no-wake" { }
+  a-timer-left-to-one-window-is-no-wake =
+    pkgs.runCommandLocal "a-timer-left-to-one-window-is-no-wake" { }
       ''
         ${lib.getExe pkgs.bash} ${../tests/still-windows-judged.sh} \
           ${../tests/still-windows-draw-nothing-as-animations-start-on-niri.sh} \
