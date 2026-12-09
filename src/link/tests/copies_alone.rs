@@ -385,3 +385,92 @@ async fn the_machine_that_keeps_copies_is_said_no_machine_this_one_links() {
         "skiff links wren itself and says so to no machine that keeps copies"
     );
 }
+
+/// What kestrel says its machine is, as measured now.
+fn kestrels_machine() -> Frame {
+    Frame::Machine(Box::new(facts::measure(
+        "kestrel",
+        &facts::Sources::nowhere(),
+    )))
+}
+
+/// The machines `store` holds a record of, by name.
+fn machines_kept(store: &Memory) -> Vec<String> {
+    (store.machines().into_iter()).map(|one| one.name).collect()
+}
+
+// The security seat on the change that had that machine asked
+// nothing, and our council on it (000054, F15, F19): what it said
+// of its machine was put in the store as a machine ready for work,
+// and the node hands every record there to placement and to
+// carries, so work could be placed on it and a session carried to
+// it, each to be refused only once asked.
+#[tokio::test]
+async fn what_the_machine_that_keeps_copies_says_of_its_machine_is_kept_in_no_record() {
+    let skiff = Memory::default();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    let hello = Frame::Hello(realm("kestrel").hello());
+    says(&mut far_writing, &[hello, kestrels_machine()]).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    drop(far_reading);
+    let kept = machines_kept(&skiff);
+    assert!(
+        !kept.iter().any(|name| name == "kestrel"),
+        "no record is kept of it for placement or a carry to judge: {kept:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_record_an_earlier_link_left_of_the_machine_that_keeps_copies_stands_as_left() {
+    let skiff = Memory::default();
+    let mut before = facts::measure("kestrel", &facts::Sources::nowhere());
+    before.state = Readiness::Unreachable;
+    before.measured_at = "2026-01-01T00:00:00Z".to_owned();
+    skiff
+        .put_machine(&before)
+        .expect("kept as an earlier link left it");
+    let stands = |store: &Memory| {
+        let mut all = store.machines().into_iter();
+        let kept = all.find(|one| one.name == "kestrel");
+        kept.map(|one| (one.state, one.measured_at))
+    };
+    let as_left = Some((Readiness::Unreachable, before.measured_at.clone()));
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    // Skiff says its machine once the link is let in and open, so
+    // what letting it in made of the record is read while it stands.
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    assert_eq!(
+        stands(&skiff),
+        as_left,
+        "letting the link in puts no record of that name back as ready for work"
+    );
+    says(&mut far_writing, &[kestrels_machine()]).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    assert_eq!(
+        stands(&skiff),
+        as_left,
+        "and nothing this link hears of its machine is written over it"
+    );
+}
+
+// Beside the two above, so they are seen to say a machine an end
+// keeps: the same words over a link that is no held dial's.
+#[tokio::test]
+async fn what_any_other_machine_says_of_its_machine_is_kept_as_ever() {
+    let skiff = Memory::default();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |made| made, None);
+    let hello = Frame::Hello(realm("kestrel").hello());
+    says(&mut far_writing, &[hello, kestrels_machine()]).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    drop(far_reading);
+    let kept = machines_kept(&skiff);
+    assert!(
+        kept.iter().any(|name| name == "kestrel"),
+        "a record of it is kept, as of any machine that links: {kept:?}"
+    );
+}

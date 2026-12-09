@@ -1735,7 +1735,14 @@ async fn run_paced(
     // the end's making: a word it drops is owed a line by that end
     // alone, so a run dropped while it waited on its node, as for a
     // new build, has dropped none (round 000015).
-    let unsaid = store::reached(&store, &other.machine);
+    // But for the machine that keeps copies, of which no record is
+    // kept ([`End::keep_machine`]): one an earlier link left of its
+    // name stays out of reach, never put back as ready for work.
+    let unsaid = if keeper {
+        store::Revived::Whole
+    } else {
+        store::reached(&store, &other.machine)
+    };
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
     let (starters, mut learned) = started::Starters::new();
@@ -11932,7 +11939,11 @@ impl<S: Store> End<S> {
     /// nothing of itself, as a node does for a while as it restarts, even
     /// while what it last declared stands in for nothing. Answers
     /// whether the machines it says it links itself moved, as kept
-    /// ([`stubs::links_heard`]).
+    /// ([`stubs::links_heard`]). Of the machine that keeps copies no
+    /// record is kept at all: the node hands every machine its store
+    /// holds to placement and to carries, so one kept as ready would
+    /// be chosen for work it is then refused, and what such a
+    /// machine says of itself would be read wherever a machine is.
     fn keep_machine(&mut self, mut said: Machine) -> bool {
         if said.name != self.other {
             self.kept(
@@ -12006,6 +12017,14 @@ impl<S: Store> End<S> {
             .declared
             .as_ref()
             .and_then(|declared| declared.leaves_at);
+        // Heard for what this link does with it, above, and kept
+        // nowhere: no work is placed on the machine that keeps
+        // copies and no session carried to it, there being no
+        // machine of its name to judge, and a record an earlier
+        // link left of it stands as that link left it.
+        if self.homed.keeps_copies() {
+            return relinked;
+        }
         // Written only where it says more than the last written did
         // ([`stubs::Written`]); one the store refused is put again.
         match (self.linked.kept.as_ref()).map(|kept| kept.more(&said)) {
@@ -27797,36 +27816,33 @@ mod tests {
     // with its own mark, a worker's.
     #[tokio::test]
     async fn the_machine_that_keeps_copies_is_kept_no_worker_once_it_says_its_machine() {
-        let (skiff, kestrel) = (Memory::default(), Memory::default());
-        kestrel.mark_worker("skiff", true);
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let _near_end = end(&skiff, "skiff", near);
-        let (reading, writing) = tokio::io::split(far);
-        let kept = kestrel.clone();
-        let held = dial::Held {
-            keys: PathBuf::from("/keys/known"),
+        let skiff = Memory::default();
+        skiff.mark_worker("kestrel", true);
+        let held = |made: Connection| Connection {
+            worker: true,
+            keeps_copies: Some(dial::Held {
+                keys: PathBuf::from("/keys/known"),
+            }),
+            ..made
         };
-        let _far_end = tokio::spawn(async move {
-            let connection = Connection {
-                worker: true,
-                keeps_copies: Some(held),
-                ..connection(reading, writing)
-            };
-            run(kept, &realm("kestrel"), connection, None, None).await
-        });
-        let said = |store: &Memory| {
-            let mut all = store.machines().into_iter();
-            all.find(|one| one.name == "skiff" && one.state == Readiness::Ready)
-        };
-        until(&kestrel, |store| said(store).is_some()).await;
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+        let hello = Frame::Hello(realm("kestrel").hello());
+        let facts = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(&mut far_writing, &[hello, Frame::Machine(Box::new(facts))]).await;
+        far_writing.shutdown().await.expect("the far end closes");
+        let _ = skiff_end.await;
+        drop(far_reading);
         assert!(
-            !kestrel.is_worker("skiff"),
+            !skiff.is_worker("kestrel"),
             "the mark the node places work and judges takes by keeps it as no worker \
              once it has said its machine"
         );
+        // That word was put with a worker's mark once, which laid
+        // the store's mark again: it is put nowhere now.
+        let kept = skiff.machines();
         assert!(
-            said(&kestrel).is_some_and(|skiff| !skiff.worker),
-            "and so does the record kept of what it said"
+            !kept.iter().any(|one| one.name == "kestrel"),
+            "and no record is kept of what it said, to lay that mark again"
         );
     }
 
