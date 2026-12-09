@@ -14,10 +14,10 @@
 //! failed included, since a run can fail after its script wrote the stop
 //! there; one that never held it is given nothing. A stop no longer kept
 //! here, such as one read from an answer that couldn't be read, forgotten
-//! once the answer could be, is taken away from each machine given it,
-//! and so is one whose record here is torn, as a power loss can leave
-//! one placed before it was synced: it stands for no stop here, so no
-//! copy of it is left standing there.
+//! once the answer could be, is taken away from each machine given it.
+//! Only a record the machine says isn't there is kept no longer: one
+//! torn by a power loss keeps its copies, nobody having resumed it,
+//! and so does every stop while the stops' folder can't be seen.
 //! The machines lacking a stop are given it sixteen at a time
 //! (src/pause/system.rs), so one that doesn't answer holds none of its
 //! lot up past their limit, and a later lot up by that limit at most. A
@@ -588,11 +588,13 @@ pub fn script(name: &str, record: &Value, from: &str) -> String {
 
 /// The script a machine runs to drop the stop it was given under `name`:
 /// only a copy that names where it was carried from, never a stop of its
-/// own reader's. The folder is synced behind the script once the copy
-/// is dropped, as [`script`] syncs what it writes and within the same
-/// limits: a copy a power loss put back would stand there with nothing
-/// here left to take it away, what each machine holds being forgotten
-/// once its end lands.
+/// own reader's. The folder is synced behind the script, as [`script`]
+/// syncs what it writes and within the same limits: a copy a power
+/// loss put back would stand there with nothing here left to take it
+/// away, what each machine holds being forgotten once its end lands.
+/// It is synced whether or not this run dropped the copy, so an end
+/// sent again, after a run cut off between its drop and its sync,
+/// still asks for the drop to be kept.
 #[must_use]
 pub fn taken_away(name: &str) -> String {
     format!(
@@ -602,8 +604,8 @@ pub fn taken_away(name: &str) -> String {
          f=\"$d/{name}.json\"\n\
          if grep -q '\"carried_from\"' \"$f\" 2>/dev/null; then\n\
          rm -f \"$f\"\n\
-         sync \"$d\" >/dev/null 2>&1 </dev/null &\n\
-         fi\n",
+         fi\n\
+         sync \"$d\" >/dev/null 2>&1 </dev/null &\n",
         begun = reach::BEGUN,
     )
 }

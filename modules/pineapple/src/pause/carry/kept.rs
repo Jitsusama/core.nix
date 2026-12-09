@@ -2,7 +2,6 @@
 //! and each noted as given whose record is kept here no longer.
 
 use std::fs;
-use std::io;
 use std::path::Path;
 
 use serde_json::Value;
@@ -24,7 +23,9 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
     let mut found: Vec<(String, Value)> = names(stops)
         .into_iter()
         .filter_map(|name| {
-            let mut record = record(stops, &name).ok()??;
+            // One that can't be read, or is no record, is given
+            // nowhere, as the stops' keeper reads it (src/record.rs).
+            let mut record = crate::record::in_place(stops, &name).ok()??;
             record.as_object_mut()?.remove("pressed");
             Some((name, record))
         })
@@ -50,25 +51,19 @@ pub(super) fn gone(state: &Path) -> Vec<String> {
     found
 }
 
-/// Whether no record is kept in `stops` under `name` any longer: none
-/// is there, or what is there is no record, torn or no text, as a
-/// power loss can leave one placed before it was synced. That stands
-/// for no stop here (src/resume.rs), so the copies other machines
-/// were given of it must not stand on either. What is there and
-/// can't be read says nothing of whether its stop stands, and is
-/// kept: its copies are left as they are.
+/// Whether no record is kept in `stops` under `name` any longer,
+/// which only the machine saying nothing is there shows. What is
+/// there keeps its copies, whatever it reads as: one torn or no
+/// text, as a power loss can leave a record placed before it was
+/// synced, stands for no stop here, but nobody resumed it, so the
+/// copies other machines were given stand on (src/placed.rs) until
+/// it is kept again and resumed, or taken away here. And where the
+/// machine can't say, the stops' folder being one it can't search or
+/// no folder at all, nothing is known to be gone and every copy is
+/// left: a look that couldn't see the stops ends none of them.
 pub(super) fn kept_no_longer(stops: &Path, name: &str) -> bool {
-    matches!(record(stops, name), Ok(None))
-}
-
-/// The record kept in `stops` under `name`: none where none is there
-/// or what is there is no record, and why where it couldn't be read.
-fn record(stops: &Path, name: &str) -> io::Result<Option<Value>> {
-    match fs::read(stops.join(format!("{name}.json"))) {
-        Ok(read) => Ok(serde_json::from_slice::<Value>(&read).ok()),
-        Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(why) => Err(why),
-    }
+    let record = stops.join(format!("{name}.json"));
+    matches!(record.try_exists(), Ok(false))
 }
 
 /// The name of each `.json` file in `folder`, without it, that a record

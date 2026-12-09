@@ -447,6 +447,17 @@ fn a_copy_taken_away_is_synced_gone_behind_its_script() {
          leaves begins, of the folder alone, which the script doesn't wait for: a \
          power loss after it puts no copy back to stand with nothing left to end it"
     );
+    // The end sent again, as after a run cut off before its sync.
+    let (again, behind) = let_go(&home, FOLDER, || bare(&home, &taken));
+    assert_eq!(
+        (again.0, behind.marks),
+        (
+            Some(0),
+            format!("begun: {own}\nlet go {ANSWERED}\nfolder: {own}\ndone\n")
+        ),
+        "an end that finds no copy to drop syncs the folder all the same, so a drop \
+         whose own sync was cut off is still kept"
+    );
     let _ = fs::remove_dir_all(&home);
 }
 

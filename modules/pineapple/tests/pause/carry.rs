@@ -294,38 +294,51 @@ fn a_stop_kept_here_no_longer_is_taken_away_from_each_machine_given_it() {
 }
 
 #[test]
-fn a_stop_whose_record_here_is_torn_is_taken_away_and_one_unread_is_left() {
+fn only_a_record_the_machine_says_is_gone_has_its_copies_taken_away() {
     let state = scratch("carry-torn");
-    let (torn, unread) = ("slack-C1-1.000000", "slack-C2-2.000000");
-    for name in [torn, unread] {
+    let (torn, unread, gone) = (
+        "slack-C1-1.000000",
+        "slack-C2-2.000000",
+        "slack-C3-3.000000",
+    );
+    for name in [torn, unread, gone] {
         keep(&state, name, &heard(&format!("slack:{name}")));
     }
     let mut here = machine();
     let mut carrier = Carrier::default();
     carry(&mut carrier, &state, 0, &mut here);
     // Half a record, as a power loss leaves one placed before it was
-    // synced, and a folder where the other was, which nothing reads.
+    // synced; a folder where another was, which nothing reads; and
+    // one forgotten.
     let stops = state.join("stops");
     fs::write(stops.join(format!("{torn}.json")), "{\"id\": \"sla").expect("torn");
     fs::remove_file(stops.join(format!("{unread}.json"))).expect("its record goes");
     fs::create_dir(stops.join(format!("{unread}.json"))).expect("a folder in its place");
+    fs::remove_file(stops.join(format!("{gone}.json"))).expect("forgotten here");
 
     let gives = carry(&mut carrier, &state, 10, &mut here);
 
     assert_eq!(
         gives,
-        vec![gave(torn, "mac", Gift::Removal)],
-        "a record torn here stands for no stop here, so the Mac is given its end; one \
-         that can't be read says nothing of whether it stands, and its copy is left"
+        vec![gave(gone, "mac", Gift::Removal)],
+        "only the stop whose record is gone is taken away from the Mac: one torn here \
+         was resumed by nobody, and one that can't be read says nothing of whether it \
+         stands, so the copies of both are left"
+    );
+    // A file where the stops' folder was: the machine can't say what
+    // is kept, which isn't that nothing is.
+    fs::remove_dir_all(&stops).expect("the folder goes");
+    fs::write(&stops, "").expect("a file in its place");
+    let asked = runs_on_mac(&here);
+    let unseen = carry(&mut carrier, &state, 20, &mut here);
+    assert!(
+        unseen.is_empty() && runs_on_mac(&here) == asked,
+        "a look that can't see the stops ends none of them: {unseen:?}"
     );
     assert_eq!(
-        [
-            "carried/slack-C1-1.000000.json",
-            "carried/slack-C2-2.000000.json"
-        ]
-        .map(|note| state.join(note).exists()),
-        [false, true],
-        "and only the torn one's note is forgotten"
+        [torn, unread, gone].map(|name| state.join(format!("carried/{name}.json")).exists()),
+        [true, true, false],
+        "and only the gone one's note is forgotten"
     );
     let _ = fs::remove_dir_all(&state);
 }
