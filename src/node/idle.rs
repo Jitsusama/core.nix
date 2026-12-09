@@ -43,6 +43,13 @@
 //! relayed from here. On 30 Nov 2026 a lane on a laptop its own machine
 //! had started was offered that end, which refused. Any other lane is
 //! asked to end itself, with `mycelium holds self end`.
+//!
+//! The hold a lane elsewhere is held as is its machine's word, and it
+//! may be an id a hold on this machine bears. This node reads an id as
+//! a hold of its own first, so a cell that ran the end beside such an
+//! id would end itself, or another lane of its own here. Such a lane
+//! is told by no id and asked to end itself ([`Door::ItselfUnnamed`]),
+//! whatever this node's book says it started there.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -369,9 +376,24 @@ struct Idle<'a> {
     session: &'a Session,
     held: &'a str,
     since: jiff::Timestamp,
-    /// Whether `mycelium holds HELD end` here ends it, rather than only
-    /// its own ask.
-    ends_here: bool,
+    /// How it is ended from the machine that tells of it.
+    door: Door,
+}
+
+/// How a lane a notice lists is ended from the machine that tells of
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Door {
+    /// `mycelium holds HELD end` here ends it.
+    ByItsHold,
+    /// Only its own ask ends it.
+    Itself,
+    /// Only its own ask ends it, and the hold its machine names isn't
+    /// repeated: something of a hold on the telling machine bears that
+    /// id, or that machine can't look, so it can't tell the id from
+    /// a hold of its own, which an end asked there by it would end
+    /// where one lives.
+    ItselfUnnamed,
 }
 
 /// The sessions waiting on a command of their own, by id: each whose
@@ -516,13 +538,13 @@ fn started_second(pid: i64) -> Option<i64> {
 
 /// The notices due at `now` for `sessions`, as the node on `machine` sees
 /// them, leaving out each stretch `told` has told that cell and each lane
-/// `waiting` names, each lane's door as `ends_here` says it opens here.
+/// `waiting` names, each lane's door as `door` says it opens here.
 pub fn notices(
     sessions: &[Session],
     machine: &str,
     now: jiff::Timestamp,
     told: &Told,
-    (waiting, ends_here): (&HashSet<String>, impl Fn(&Session) -> bool),
+    (waiting, door): (&HashSet<String>, impl Fn(&Session) -> Door),
 ) -> Vec<Notice> {
     told.trim(now);
     let mut due: BTreeMap<String, Vec<Idle>> = BTreeMap::new();
@@ -533,7 +555,7 @@ pub fn notices(
         let Some(mut lane) = idle(session, now) else {
             continue;
         };
-        lane.ends_here = ends_here(session);
+        lane.door = door(session);
         let stretch = (session.id.clone(), lane.since);
         let cells: BTreeSet<String> = cells_of(session)
             .filter(|cell| runs_here(sessions, cell, machine))
@@ -570,7 +592,7 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
         session,
         held,
         since,
-        ends_here: true,
+        door: Door::ByItsHold,
     })
 }
 
@@ -693,14 +715,17 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
     for lane in lanes.iter().take(LISTED_MOST) {
         let minutes = now.duration_since(lane.since).as_mins();
         let title = lane.session.title.as_deref().unwrap_or("untitled");
+        let held = match lane.door {
+            Door::ItselfUnnamed => super::stood::AS_ONE_HERE,
+            _ => super::stood::repeated(lane.held).unwrap_or(super::stood::NO_ID),
+        };
         let _ = write!(
             text,
-            "\n- {} on {}, held {}, idle {minutes} min, titled \"{}\"{}",
+            "\n- {} on {}, held {held}, idle {minutes} min, titled \"{}\"{}",
             forage::one_line(&lane.session.address),
             forage::one_line(&lane.session.machine),
-            super::stood::repeated(lane.held).unwrap_or(super::stood::NO_ID),
             forage::one_line(title),
-            if lane.ends_here {
+            if lane.door == Door::ByItsHold {
                 ""
             } else {
                 ", which ends only itself"
@@ -710,7 +735,7 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
     if count > LISTED_MOST {
         let _ = write!(text, "\n- and {} more", count - LISTED_MOST);
     }
-    text.push_str(if lanes.iter().all(|lane| lane.ends_here) {
+    text.push_str(if lanes.iter().all(|lane| lane.door == Door::ByItsHold) {
         "\nGive each work, or end it with `mycelium holds HELD end`."
     } else {
         "\nGive each work, or end it with `mycelium holds HELD end`, or, where it ends \
@@ -802,7 +827,7 @@ mod tests {
             machine,
             at,
             told,
-            (&HashSet::new(), |_: &Session| true),
+            (&HashSet::new(), |_: &Session| Door::ByItsHold),
         )
     }
 
@@ -816,7 +841,10 @@ mod tests {
             lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45),
             lane("B2C3D4E5", "1b2c3d4e", "P9R1KI", 45),
         ];
-        let ends = |session: &Session| session.address != "B2C3D4E5";
+        let ends = |session: &Session| match session.address.as_str() {
+            "B2C3D4E5" => Door::Itself,
+            _ => Door::ByItsHold,
+        };
         let told = super::notices(
             &sessions,
             "kestrel",
@@ -870,7 +898,7 @@ mod tests {
             now(),
         );
 
-        let every = |_: &Session| true;
+        let every = |_: &Session| Door::ByItsHold;
         let told = super::notices(
             &sessions,
             "kestrel",

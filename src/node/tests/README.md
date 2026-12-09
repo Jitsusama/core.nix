@@ -107,7 +107,8 @@ areas sharing one would hide one from a reader:
   from; null for whatever no take of that build left a record of.
 - `told_idle.rs`: what a node told of idle lanes, kept past its own
   life. A node started again over the same folder tells no cell of a
-  stretch it told before, and still tells one that began since.
+  stretch it told before, and still tells one that began since. A
+  lane elsewhere held as an id a hold here bears is told by no id.
 - `told_lost.rs`: a lane that ended with no end asked, told once to
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere

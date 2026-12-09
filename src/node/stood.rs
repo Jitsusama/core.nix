@@ -39,6 +39,15 @@ pub(super) fn plain(why: &str) -> String {
 /// What is said in place of a hold that is no id.
 pub(super) const NO_ID: &str = "under what is no id";
 
+/// What is said in place of a hold another machine names that
+/// something of a hold on this machine bears, or that this machine
+/// can't look for among its own ([`crate::hold::lies`]): this node
+/// reads an id as a hold of its own first, so words to run beside it
+/// would act on that one where it lives, and no id it can't tell
+/// from one is said.
+pub(super) const AS_ONE_HERE: &str =
+    "under an id this node can't tell from a hold of its own, so it isn't repeated";
+
 /// The hold `held` where it is one to repeat: an id a holder could
 /// have ([`crate::hold::is_an_id`]), or what a gate's or a lend's
 /// run is held as ([`is_a_run`]). A hold another machine answered

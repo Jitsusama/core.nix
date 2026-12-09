@@ -9764,15 +9764,30 @@ impl<S: Store> Shared<S> {
         };
         // A lane here ends from here; one elsewhere only where this book
         // started it there, as its machine's own book then takes the end
-        // ([`Self::end_start`]).
-        let ends_here = |lane: &Session| {
-            lane.machine == self.machine
-                || lane.held.as_deref().is_some_and(|held| {
-                    self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str())
-                })
+        // ([`Self::end_start`]). The hold one elsewhere is held as is
+        // its machine's word: where something of a hold here bears it,
+        // or what is held here can't be looked at, this node can't tell
+        // it from a hold of its own, which an end by it would end where
+        // one lives ([`Self::end`]). What such an end passes by is
+        // counted all the same, as it is of a start answered so
+        // ([`Self::held_there`]), so the id goes unsaid.
+        let door = |lane: &Session| {
+            if lane.machine == self.machine {
+                return idle::Door::ByItsHold;
+            }
+            let held = lane.held.as_deref().unwrap_or_default();
+            match hold::lies(&self.held, held) {
+                Ok(false)
+                    if self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str()) =>
+                {
+                    idle::Door::ByItsHold
+                }
+                Ok(false) => idle::Door::Itself,
+                Ok(true) | Err(_) => idle::Door::ItselfUnnamed,
+            }
         };
         let told = &self.idle_told;
-        for notice in idle::notices(&sessions, &self.machine, now, told, (&waiting, ends_here)) {
+        for notice in idle::notices(&sessions, &self.machine, now, told, (&waiting, door)) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],

@@ -1,6 +1,8 @@
 //! What a node told of idle lanes, kept past its own life: a node
 //! started again over the same folder tells no cell of a stretch it
-//! told before, and still tells a stretch that began since.
+//! told before, and still tells a stretch that began since. And what
+//! a node, with its book and its held sessions, tells of a lane
+//! elsewhere whose hold is an id a hold of its own bears.
 
 use super::*;
 
@@ -397,5 +399,223 @@ async fn an_earlier_file_holding_no_stretch_told_is_said_and_left_as_it_stood() 
         said_the_earlier_unread(),
         1,
         "saying no more of the earlier"
+    );
+}
+
+/// The words of each finding of idle lanes `store` holds, in the
+/// order of their ids: by when each was told, and in no sure order
+/// for two told within a millisecond.
+fn idle_findings(store: &Memory) -> Vec<String> {
+    let told = store.message_ids(0).into_iter();
+    told.filter_map(|id| store.message(&id))
+        .filter_map(|body| mesh::message(&body))
+        .map(|told| told.text)
+        .filter(|text| text.contains("sat idle"))
+        .collect()
+}
+
+/// The line of LANE01 in what a cell was `told` of its idle lanes.
+fn lane_line(told: &str) -> &str {
+    let line = told
+        .lines()
+        .find(|line| line.starts_with("- LANE01 on tern"));
+    line.unwrap_or(told)
+}
+
+// The reviewer of risk's row on a presence, of an idle lane: the hold
+// another machine says a session of its own is held as is that
+// machine's word, and it may be an id that a hold on this machine
+// bears. The notice repeated it beside `mycelium holds HELD end`, and
+// this node reads an id as a hold of its own first, so the cell told
+// would end itself, or another lane of its own here, believing it
+// ended tern's. A start answered so is refused since 8 December, but
+// a book older than that names one still, and so may a presence whose
+// own machine booked the start. Such a lane is told by no id, as one
+// that ends only itself.
+#[tokio::test]
+async fn an_idle_lane_elsewhere_held_as_a_hold_that_lies_here_is_told_by_no_id() {
+    const UNSAID: &str = "- LANE01 on tern, held under an id this node can't tell from a hold \
+                          of its own, so it isn't repeated, idle 45 min, titled \"untitled\", \
+                          which ends only itself";
+    for booked in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = a_lane_to_tell_of(dir.path());
+        if !booked {
+            // Tern's own book names the cell, and skiff's names nobody.
+            fs::remove_file(dir.path().join("starts.jsonl")).expect("no book");
+            let now = jiff::Timestamp::now();
+            let ended = now - jiff::SignedDuration::from_mins(45);
+            let mut lane = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                                  "state": "idle", "at": now.to_string(),
+                                  "usage": {"turns": {"last": {"at": ended.to_string()}}}});
+            lane[mesh::HELD_AS] = json!("5e551011");
+            lane[mesh::STARTED_BY_AS] = json!("OAR001");
+            store.start_elsewhere("0e51", "tern", lane);
+        }
+        let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+        let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+        skiff.held = dir.path().join("held");
+        stood_asked::holds(&skiff.held, "5e551011");
+        if !booked {
+            // Its record alone lies here, which no list of the holds
+            // that run names.
+            fs::remove_file(hold::socket(&skiff.held, "5e551011")).expect("its socket goes");
+        }
+        skiff.read_sessions();
+        skiff.tell_idle();
+        let told = idle_findings(&store);
+        assert_eq!(told.len(), 1, "its cell is told of it: {told:?}");
+        assert_eq!(lane_line(&told[0]), UNSAID, "booked here: {booked}");
+        assert!(
+            !told[0].contains("5e551011"),
+            "and nothing of the notice repeats the id: {}",
+            told[0]
+        );
+        assert!(
+            told[0].contains("by asking it to run `mycelium holds self end`"),
+            "which says how one that ends only itself is ended: {}",
+            told[0]
+        );
+    }
+}
+
+// The same row, where this node can't look: what it holds is kept
+// where it can't search, so nothing says the id is none of its own,
+// and the lane is told as one whose id a hold here bears.
+#[tokio::test]
+async fn an_idle_lane_elsewhere_is_told_by_no_id_where_what_is_held_here_cant_be_searched() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    fs::write(&skiff.held, "").expect("a file where the folder would be");
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(told.len(), 1, "its cell is told of it: {told:?}");
+    let line = lane_line(&told[0]);
+    assert!(
+        line.contains("held under an id this node can't tell from a hold of its own")
+            && line.ends_with(", which ends only itself"),
+        "as one that ends only itself, by no id: {line}"
+    );
+    assert!(
+        !told[0].contains("5e551011"),
+        "and nothing of the notice repeats the id: {}",
+        told[0]
+    );
+}
+
+// The same row: it is the hold lying here that keeps the id unsaid.
+// Once nothing here bears it, a lane this node's book started there
+// is told by its hold as it was, at its next idle stretch.
+#[tokio::test]
+async fn an_idle_lane_elsewhere_is_told_by_its_hold_once_none_here_bears_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    stood_asked::holds(&skiff.held, "5e551011");
+    skiff.read_sessions();
+    skiff.tell_idle();
+    assert!(
+        !idle_findings(&store)[0].contains("5e551011"),
+        "unsaid while a hold here bears it"
+    );
+
+    fs::remove_file(skiff.held.join("5e551011.json")).expect("its record goes");
+    fs::remove_file(hold::socket(&skiff.held, "5e551011")).expect("its socket goes");
+    lane_idle(&store, 31);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(told.len(), 2, "told of its next stretch: {told:?}");
+    // Two notices told within a millisecond stand in no sure order,
+    // so the next is found by the stretch it tells of.
+    let mut lines = told.iter().map(|told| lane_line(told));
+    assert_eq!(
+        lines.find(|line| line.contains("idle 31 min")),
+        Some("- LANE01 on tern, held 5e551011, idle 31 min, titled \"untitled\""),
+        "by its hold, which ends it from here: {told:?}"
+    );
+}
+
+// Our council on the row (9 December 2026): the node chooses a
+// lane's door by looking among its own held sessions, and every
+// lane on its own machine is held there. Such a lane is told by its
+// hold and ended from here, as it was.
+#[tokio::test]
+async fn an_idle_lane_here_is_told_by_its_hold_which_lies_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let now = jiff::Timestamp::now();
+    let book = dir.path().join("starts.jsonl");
+    let start = json!({"at": now.as_millisecond(), "by": {"Agent": "fence"},
+                       "started_by": "OAR001", "machine": "skiff", "held": "6f662022"});
+    let booked = fs::read_to_string(&book).expect("the book");
+    fs::write(&book, format!("{booked}{start}\n")).expect("a second start");
+    let ended = now - jiff::SignedDuration::from_mins(45);
+    // A session here is its hold's by the process its presence names.
+    let lane = json!({"session": "0e52", "addresses": ["LANE02"], "groups": [],
+                      "state": "idle", "at": now.to_string(),
+                      "owner": {"pid": std::process::id()},
+                      "usage": {"turns": {"last": {"at": ended.to_string()}}}});
+    store.start_here("0e52", lane, true);
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    stood_asked::holds(&skiff.held, "6f662022");
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(told.len(), 1, "its cell is told of both: {told:?}");
+    let here = told[0].lines().find(|line| line.starts_with("- LANE02"));
+    assert_eq!(
+        here,
+        Some("- LANE02 on skiff, held 6f662022, idle 45 min, titled \"untitled\""),
+        "by its hold, which ends it from here: {}",
+        told[0]
+    );
+    // And the lane elsewhere beside it, whose id is not the one that
+    // lies here, is told by its hold too.
+    let there = told[0].lines().find(|line| line.starts_with("- LANE01"));
+    assert_eq!(
+        there,
+        Some("- LANE01 on tern, held 5e551011, idle 45 min, titled \"untitled\""),
+        "a hold of another id here withholds none: {}",
+        told[0]
+    );
+}
+
+// The same round: a lane elsewhere that this node's book didn't
+// start, whose hold nothing here bears, is told by its hold as one
+// that ends only itself, as it was since 30 November 2026.
+#[tokio::test]
+async fn an_idle_lane_elsewhere_no_book_here_started_is_told_by_its_hold_to_end_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    fs::remove_file(dir.path().join("starts.jsonl")).expect("no book");
+    let now = jiff::Timestamp::now();
+    let ended = now - jiff::SignedDuration::from_mins(45);
+    let mut lane = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                          "state": "idle", "at": now.to_string(),
+                          "usage": {"turns": {"last": {"at": ended.to_string()}}}});
+    lane[mesh::HELD_AS] = json!("5e551011");
+    lane[mesh::STARTED_BY_AS] = json!("OAR001");
+    store.start_elsewhere("0e51", "tern", lane);
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(told.len(), 1, "its cell is told of it: {told:?}");
+    assert_eq!(
+        lane_line(&told[0]),
+        "- LANE01 on tern, held 5e551011, idle 45 min, titled \"untitled\", which ends only \
+         itself",
+        "by its hold, as one that ends only itself"
     );
 }
