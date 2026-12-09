@@ -101,8 +101,11 @@ How this repository keeps Joel's repository standard:
   asks, so a pass of a head's own tests, or of a tip made again,
   counts only where it is laid there too; with the variable unset
   nothing laid there is read, so a head that owes tests then owes
-  them on that room. The gate's yes names the folder it read. The
-  checks left for main are not carried: `--after` is asked on the
+  them on that room. The gate's yes names the folder it read, as
+  does what `--owes` answers, and where the variable names one the
+  gate says so first, on a line of its own, so a folder left named
+  from an earlier carry shows; unset it where no pass was carried.
+  The checks left for main are not carried: `--after` is asked on the
   room that built them, though the gate reads a folder named to it
   there as it does at a merge. The gate can't tell a carried file
   from one made by hand, as it can't in an account's own folder on a
