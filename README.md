@@ -439,3 +439,12 @@ half as a window comes to show it, and is gone with no key
 pressed. From the kept check as it stands at that commit, run
 once. Its own README has the table, the keys and what the run
 doesn't show.
+
+## buffers-1
+
+Core's branch `jitsusama/portal-buffers-apart` at cd2ab1266eca:
+the cells he opened are buffers, listed by `:ls` with vi's
+numbers and marks and gone between by `[b`, and `:Ex` browses
+every cell without making one a buffer. From the kept check as
+it stands at that commit, run once. Its own README has the
+table, the keys and what the run doesn't show.
