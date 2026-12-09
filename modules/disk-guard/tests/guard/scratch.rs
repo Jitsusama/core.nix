@@ -431,3 +431,105 @@ fn what_was_found_young_is_kept_for_a_guard_started_again() {
         "a record from before any was kept gave one"
     );
 }
+
+// On 9 December a laptop's guard read 2.3 GB of quests' scratch at a
+// survey with little of it cached, most of it dating four levels down
+// the 4,723 folders that quests no session worked on had left beside
+// their tmp/, half a day to a week unwritten, though a healthy or
+// filling disk takes none under a week. On a disk no pass reaches past
+// filling for, what a survey offered of them is offered as found until a
+// week from its write: here its times are set back by hand, which only
+// a reading shows. What it never offered is dated, as all is for a pass
+// reaching past filling.
+#[test]
+fn what_a_quest_left_beside_tmp_is_offered_as_found_on_a_calm_disk_and_not_dated() {
+    use crate::survey::{DAY, find, now, real};
+    use crate::survey_spares::{offers_calm, quest_at_work};
+    use std::collections::BTreeSet;
+    const HOUR: f64 = 3_600.0;
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (workspace, config, aged) = quest_at_work(&home);
+    let lab = aged(workspace.join("lab"), 2.0 * DAY);
+    // As a survey names a disk: its pool, on a Mac an APFS container.
+    let device = disk_guard::pool::pool(&workspace).unwrap();
+    let (calm, reached) = (BTreeSet::from([device]), BTreeSet::new());
+    let began = now();
+    let (found, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    assert_eq!(
+        find(&found, &lab).action.surveyed_write(),
+        None,
+        "a calm disk's first survey offered a folder beside tmp/ as one before it found it"
+    );
+    aged(lab.clone(), 8.0 * DAY);
+    let late = aged(workspace.join("late"), 8.0 * DAY);
+    // What each was offered as: whether a week idle, and whether as an
+    // earlier survey found it, to be read again before it goes.
+    let offered = |found: &[disk_guard::survey::Offer], path: &Path| {
+        let offer = find(found, path);
+        let week = offer.candidate.idle >= 7.0 * DAY;
+        (week, offer.action.surveyed_write().is_some())
+    };
+    let (found, _) = offers_calm(&config, began + 4.0 * HOUR, kept, &calm);
+    assert_eq!(
+        [&lab, &late].map(|path| offered(&found, path)),
+        [(false, true), (true, false)],
+        "four hours on, a calm disk's survey offered other than a folder beside tmp/ as \
+         it found it before, and one it never offered as dated"
+    );
+    aged(lab.clone(), 2.0 * DAY);
+    let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    aged(lab.clone(), 8.0 * DAY);
+    let (found, _) = offers_calm(&config, began + HOUR, kept, &reached);
+    assert_eq!(
+        offered(&found, &lab),
+        (true, false),
+        "a pass reaching past filling was offered a folder beside tmp/ as a calm survey found it"
+    );
+    aged(lab.clone(), 2.0 * DAY);
+    let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    aged(lab.clone(), 8.0 * DAY);
+    let (found, _) = offers_calm(&config, began + 5.0 * DAY + HOUR, kept, &calm);
+    assert_eq!(
+        offered(&found, &lab),
+        (true, false),
+        "a week from the write a survey found, a folder beside tmp/ wasn't dated again"
+    );
+}
+
+// No pass a calm disk has takes a folder under a week unwritten, and one
+// offered as an earlier survey found it is under a week from that write.
+// Should one be reached all the same, it's read whole again first, as a
+// live quest's entry is: written since the write its survey kept, it
+// stays.
+// A pass reads who uses what through a `/proc`, a stand-in here as in
+// every test of one, so this runs on Linux alone.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_beside_tmp_offered_as_found_and_written_since_is_kept_at_the_pass() {
+    use crate::host::empty_scan;
+    use crate::survey::{DAY, find, now, real};
+    use crate::survey_spares::{offers_calm, quest_at_work};
+    use disk_guard::host::Reclaim;
+    use disk_guard::pass::{Outcome, Reclaimer};
+    use std::collections::BTreeSet;
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (workspace, config, aged) = quest_at_work(&home);
+    let lab = aged(workspace.join("lab"), 2.0 * DAY);
+    let calm = BTreeSet::from([disk_guard::pool::pool(&workspace).unwrap()]);
+    let began = now();
+    let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+    let (found, _) = offers_calm(&config, began + 3_600.0, kept, &calm);
+    fs::write(lab.join("run.log"), "more").unwrap();
+    let proc = tempfile::tempdir().unwrap();
+    let mut scan = empty_scan(proc.path());
+    let mut reclaim = Reclaim::new(&found, &mut scan);
+    let outcome = reclaim.reclaim(&find(&found, &lab).candidate);
+    assert_eq!(
+        outcome,
+        Outcome::Kept("written since it was surveyed".to_owned()),
+        "a folder beside tmp/ offered as found went though written since"
+    );
+    assert!(lab.exists(), "the folder written since its survey is gone");
+}

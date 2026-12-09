@@ -163,16 +163,16 @@ fn what_a_quest_at_work_left_beside_its_tmp_is_offered_but_what_it_keeps() {
         [&left],
         "only the lab, not tmp/, the handover, the roots, the young or the worked in"
     );
-    let offered = find(&found, &left);
-    assert_eq!(offered.candidate.class, Class::QuestScratch);
+    assert_eq!(find(&found, &left).candidate.class, Class::QuestScratch);
     assert_eq!(
-        offered.action,
+        find(&found, &left).action,
         Action::Scratch {
             root: workspace.clone(),
             ledgers: Ledgers {
                 folders: Vec::new(),
                 quest: "QEST-20200101-ABCDEF".to_owned(),
             },
+            written: None,
         }
     );
 }

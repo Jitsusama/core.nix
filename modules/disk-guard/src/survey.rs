@@ -57,7 +57,13 @@ pub enum Action {
     Entry { root: PathBuf },
     /// A folder beside a quest's `tmp/`, under its workspace `root`, as an
     /// `Entry` then, but kept if the quest's `ledgers` name it by then.
-    Scratch { root: PathBuf, ledgers: Ledgers },
+    /// One offered as an earlier survey found it carries the `written`
+    /// found then, and is read whole again first, as a `LiveEntry` is.
+    Scratch {
+        root: PathBuf,
+        ledgers: Ledgers,
+        written: Option<f64>,
+    },
     /// An entry of a live quest's `tmp/`, read whole again just before it
     /// goes, as an `Entry` then: kept if anything in it was written after
     /// `written`, the newest write its survey found, or it holds work now.
@@ -133,6 +139,7 @@ impl Action {
     pub fn surveyed_write(&self) -> Option<f64> {
         match self {
             Action::LiveEntry { written, .. } => Some(*written),
+            Action::Scratch { written, .. } => *written,
             _ => None,
         }
     }
