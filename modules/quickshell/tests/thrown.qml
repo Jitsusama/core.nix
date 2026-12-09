@@ -58,6 +58,9 @@ QtObject {
             + " a space or not", [placed("TypeError: 255 in constructor"),
                 placed("TypeError: typed@qs:@/qs/x.js:1"), placed("na me@qs:@/qs/x.js:1")].join(),
             "TypeError: thrown,TypeError: thrown,TypeError: thrown");
+        check(failures, "nor is a message with no space in it, shaped as a frame but for the"
+            + " colon after its kind, which no frame's name holds",
+            placed("TypeError:typed@box:22"), "TypeError: thrown");
     }
 
     // The same words are asked of a source again at every refresh while
@@ -93,17 +96,19 @@ QtObject {
         check(failures, "an answer from a source that never threw notes nothing",
             told.clock, undefined);
         // Thirty-two words a source: Thrown.js's thrownKept, written down here.
-        const others = [];
-        for (let other = 0; other < 30; other += 1)
-            others.push(Thrown.newlyThrown(told, "calculator", `other ${other}`));
+        // In a table of its own, so no case above sets how many it starts
+        // with, and judged by what is said new rather than by how the table
+        // holds it, so another way of holding the words passes as this does.
+        const bound = Object.create(null);
+        const kept = [];
+        for (let word = 0; word < 32; word += 1)
+            kept.push(Thrown.newlyThrown(bound, "calculator", `word ${word}`));
         check(failures, "a source's words are remembered up to the bound, the oldest"
-            + " still held at it", [others.every(said => said), told.calculator.length,
-                Thrown.newlyThrown(told, "calculator", `${sums} `)].join(),
-            "true,32,false");
+            + " still held at it", [kept.every(said => said),
+                Thrown.newlyThrown(bound, "calculator", "word 0")].join(), "true,false");
         check(failures, "and one more lets the oldest go, new again when thrown over next",
-            [Thrown.newlyThrown(told, "calculator", "one more"), told.calculator.length,
-                Thrown.newlyThrown(told, "calculator", `${sums} `)].join(),
-            "true,32,true");
+            [Thrown.newlyThrown(bound, "calculator", "one more"),
+                Thrown.newlyThrown(bound, "calculator", "word 0")].join(), "true,true");
     }
 
     // Three sources asked in turn as the launcher asks them, the middle one
@@ -151,13 +156,13 @@ QtObject {
             heardFrom(asked.all, sums, told, say), sums);
         check(failures, "its throw said once by its name, kind and place, never the words",
             [said.length, /^units's answer threw: TypeError: thrown at \S+:\d+$/.test(said[0]),
-                said.join().includes("255")].join(), "1,true,false");
+                said.join().includes("constructor")].join(), "1,true,false");
         check(failures, "two words asked of it at every refresh are each said once, three"
             + " refreshes on", [refresh(), refresh(), refresh(), said.length].join(),
             [`${sums}|${sums} `, `${sums}|${sums} `, `${sums}|${sums} `, 2].join());
         asked.mended.now = true;
         check(failures, "mended, it is asked as any other and nothing is said",
-            [refresh(), said.length, told.units.length].join(), `${sums}|${sums} ,2,0`);
+            [refresh(), said.length].join(), `${sums}|${sums} ,2`);
         asked.mended.now = false;
         check(failures, "and broken again over the same words it is said again, once each",
             [refresh(), refresh(), said.length].join(),
@@ -166,10 +171,13 @@ QtObject {
 
     // Every line of the launcher's source that asks an answer of something:
     // `.answer` called, called if there, called through call, apply or bind,
-    // or read by its name in brackets. Held.js's own `answer` is no
-    // source's. A name read out of a source by its braces is not seen.
+    // those too if there, or read by its name in brackets. Held.js's own
+    // `answer` is no source's. Not seen: a name read out of a source by its
+    // braces, one read into a name and called later (`root.answer` is the
+    // launcher's own property, read so), one called inside brackets after a
+    // comma, and a call whose bracket opens on the next line.
     function bareAsks(source) {
-        const asks = /\.\s*answer\s*(\?\.)?\s*\(|\.\s*answer\s*\.\s*(call|apply|bind)\b/;
+        const asks = /\.\s*answer\s*(\?\.)?\s*\(|\.\s*answer\s*(\?\.|\.)\s*(call|apply|bind)\b/;
         const named = /\[\s*["'`]answer["'`]\s*\]/;
         const helds = /(^|[^\w.$])Held\.answer\(/g;
         return source.split("\n").map((line, at) => `${at + 1}: ${line.trim()}`)
@@ -192,11 +200,20 @@ QtObject {
             + " its line said in the journal", Beside.viewed(address).includes(wired), true);
         check(failures, "and no line of it asks an answer bare",
             bareAsks(Beside.text(address)).join(" ; "), "");
-        check(failures, "a bare ask is seen however it is spelt, Held.js's own left be",
+        // Each spelling by its own line, the lines seen named by their
+        // numbers: counted, two slips that cancelled passed (a council,
+        // 2026-12-09).
+        check(failures, "a bare ask is seen in each spelling the read claims, Held.js's own,"
+            + " a comment and a name only read left be",
             bareAsks(["// source.answer(words)", "a = source.answer(words);",
                 "b = source . answer ?.(words);", "c = source.answer.call(source, words);",
                 "d = source[\"answer\"](words);", "e = Held.answer(made);",
-                "f = unHeld.answer(made);", "g = root.answer;"].join("\n")).length, 5);
+                "f = unHeld.answer(made);", "g = root.answer;",
+                "h = source.answer.apply(source, [words]);", "i = source.answer.bind(source);",
+                "j = source['answer'](words);", "k = source[`answer`](words);",
+                "l = source.answer?.call(source, words);",
+                "m = source.answer ?. apply(source, [words]);"].join("\n"))
+                .map(line => line.split(":")[0]).join(), "2,3,4,5,7,9,10,11,12,13,14");
     }
 
     function run() {
