@@ -41,8 +41,8 @@ fn a_realm_named_by_nothing_is_marked_by_a_dash_alone_and_let_go_by_its_own_resu
         stop.asked,
         resume.asked,
         refused(),
-        stop.told(),
-        resume.told()
+        (stop.ended, stop.told()),
+        (resume.ended, resume.told())
     );
     let _ = fs::remove_dir_all(&home);
 }

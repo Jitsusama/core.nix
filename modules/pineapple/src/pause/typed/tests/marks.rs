@@ -38,7 +38,8 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-1.stopped-",
         "stop-all-4.stopped-",
         "stop-all-4.resumed",
-        // Each of the two let go by the other's resume, and by its own.
+        // A bare mark beside the dash's resume, which doesn't let it
+        // go, and a dash mark beside its own, which does.
         "stop-all-5.stopped",
         "stop-all-5.resumed-",
         "stop-all-6.stopped-",
