@@ -204,11 +204,11 @@ async fn a_starter_whose_address_a_seat_took_can_tell_by_its_hold_it_reads_of_an
     assert_eq!(to, ["peer.oar001"], "the starter the book names");
     assert!(
         said[0].1.contains(
-            "A reader at such an address whose own hold is 5e551011 on skiff, as \
-             `MYCELIUM_HELD` says in its environment, reads here of a connection made from \
-             its own hold, its own earlier one or that of another session its hold ran, \
-             and not of another cell's; any other reader there reads of a session that \
-             answered to its address, and one that can't tell its own hold reads only"
+            "A reader at such an address whose own hold is 5e551011 on skiff reads here of \
+             a connection made from its own hold, its own earlier one or that of another \
+             session its hold ran, which may be another cell's; any other reader there \
+             reads of a session that answered to its address, and one that can't tell its \
+             own hold reads only"
         ),
         "it reads which reader it is by its own hold: {}",
         said[0].1
@@ -493,13 +493,14 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
         assert!(
             text.contains(
                 "By the session's own word its connection answered to OAR001, OWN001. A \
-                 reader at such an address whose own hold is 5e551011 on skiff, as \
-                 `MYCELIUM_HELD` says in its environment, reads here of a connection made \
-                 from its own hold, its own earlier one or that of another session its \
-                 hold ran, and not of another cell's; any other reader there reads of a \
-                 session that answered to its address, and one that can't tell its own \
-                 hold reads only that a session, which may be its own earlier one, \
-                 answered to its address."
+                 reader at such an address whose own hold is 5e551011 on skiff reads here \
+                 of a connection made from its own hold, its own earlier one or that of \
+                 another session its hold ran, which may be another cell's; any other \
+                 reader there reads of a session that answered to its address, and one \
+                 that can't tell its own hold reads only that a session, which may be its \
+                 own earlier one, answered to its address. A reader there reads its own \
+                 hold in `MYCELIUM_HELD` or, on a room, where a fence passes it none, as \
+                 the id of the record `mycelium holds` prints first."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -676,10 +677,10 @@ async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
     assert_eq!(to, ["peer.lead01"], "the one cell, once");
     assert!(
         said[0].1.contains(
-            "whom alone this is told: the book of starts names no other cell to tell for \
-             its hold."
+            "whom alone this is told: the book of starts, this node's own record, names \
+             that address for its hold and no other cell."
         ),
-        "the notice says it is told alone: {}",
+        "the notice says it is told alone, and by the book too: {}",
         said[0].1
     );
     assert_eq!(
@@ -717,4 +718,32 @@ async fn a_lead_a_session_read_answers_to_is_checked_though_the_reading_is_short
         );
     }
     assert_eq!(says("unchecked"), 0, "and the log says none was");
+}
+
+// Council 000080 (F1, F9 and F15): where the orchestrator a seat
+// named is the only cell the book names for its hold, the notice
+// gave the session's word as its one ground, so the reader that is
+// its hold's starter by the node's own record could not tell that
+// from an orchestrator the book never heard of. One cell is told,
+// once, and the notice says the book names it too.
+#[tokio::test(start_paused = true)]
+async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "LEAD01");
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "the one cell, once");
+    assert!(
+        said[0].1.contains(
+            "and so is the orchestrator it named, whom this is told; the book of starts, \
+             this node's own record, names that address for its hold too."
+        ),
+        "the notice says both its grounds: {}",
+        said[0].1
+    );
 }

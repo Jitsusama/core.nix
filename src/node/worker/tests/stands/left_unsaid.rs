@@ -372,9 +372,9 @@ async fn a_lead_its_presence_alone_lists_is_said_as_one_no_other_session_answers
     );
 }
 
-// A reading that came up short says nothing of who answers to a
-// name. A name absent from one was taken as nobody else's, so a
-// listed lead whose presence went unread was the seat's own again
+// A reading that came up short says who answers to a name only of
+// the sessions it read. A name absent from one was taken as nobody
+// else's, so a listed lead whose presence went unread was the seat's own again
 // and the telling was spent on the book alone, or on nobody
 // (council 000056). Short, no name past its id and first address
 // is the seat's own, and its lead and the book's cells are both
