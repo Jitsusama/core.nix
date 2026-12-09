@@ -1880,6 +1880,49 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn words_holding_two_links_or_a_folder_named_begin_as_words_alone_do() {
+        let disk = Held::of(
+            &[
+                "/home/kestrel/src/example.org/owner/skiff",
+                "/home/kestrel/src/tern",
+            ],
+            &[],
+        );
+        let two = words(
+            "compare https://example.org/owner/skiff/pull/7 with \
+             https://example.org/owner/skiff/pull/8",
+        );
+        let refused = folder(asked(None, Path::new("/home/kestrel")), &two, &disk).unwrap_err();
+        assert_eq!(
+            refused.code,
+            Code::NeedsFolder,
+            "two links say no one place"
+        );
+        let one = words("review https://example.org/owner/skiff/pull/7");
+        assert_eq!(
+            folder(
+                asked(Some(Path::new("src/tern")), Path::new("/home/kestrel")),
+                &one,
+                &disk
+            ),
+            Ok(PathBuf::from("/home/kestrel/src/tern")),
+            "a folder named wins over the link"
+        );
+    }
+
+    #[test]
+    fn words_holding_one_link_stay_words_in_the_seed_and_its_hash() {
+        let said = "startup a cell to holistically review https://example.org/owner/skiff/pull/7";
+        let asked: Vec<String> = said.split(' ').map(str::to_owned).collect();
+        assert_eq!(Seed::of(&asked), words(said));
+        assert_eq!(
+            seed_read(&words(said), None),
+            Some(serde_json::json!({ "v": 1, "words": said, "id": ID })),
+            "the seed holds his words whole, so its hash is theirs"
+        );
+    }
+
+    #[test]
     fn a_refusal_says_its_code_in_snake_case() {
         assert_eq!(
             serde_json::to_value([Code::NeedsFolder, Code::SeveralPlaces, Code::NotACell])
