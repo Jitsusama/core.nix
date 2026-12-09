@@ -1737,4 +1737,28 @@ mod tests {
             "what answers for no modes is read by no line"
         );
     }
+
+    /// What each of `bytes` says as it is read in turn ([`heard`]).
+    fn heard_of(bytes: &[u8]) -> Vec<Option<Key>> {
+        let mut spelling = None;
+        (bytes.iter())
+            .map(|byte| heard(&mut spelling, *byte))
+            .collect()
+    }
+
+    #[test]
+    fn ctrl_d_let_go_or_with_another_key_held_closes_nothing() {
+        for spelt in [
+            &b"\x1b[100;5:3u"[..],
+            b"\x1b[100;6u",
+            b"\x1b[100;7u",
+            b"\x1b[100u",
+            b"\x1b[27;6;100~",
+            b"\x1b[100;5~",
+        ] {
+            let said = heard_of(spelt);
+            let spelt = String::from_utf8_lossy(spelt);
+            assert!(said.iter().all(Option::is_none), "{spelt:?} closes nothing");
+        }
+    }
 }
