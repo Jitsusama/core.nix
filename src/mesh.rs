@@ -1167,6 +1167,40 @@ mod tests {
         assert_eq!(here, None, "one of this machine's own is still none");
     }
 
+    // A session's address was the first name its presence says, held
+    // to no shape, so one that said a receptor's name first wrote that
+    // name into its own cell's record and, where it arrived by a
+    // carry, into a network's (our round on #1928, 000057 F1, F10,
+    // F12, F14).
+    #[test]
+    fn a_presence_reads_as_a_session_by_the_first_name_that_is_an_address() {
+        let id = "019a1d04-d581-7000-8000-0000000001a1";
+        let kept = |addresses: &[&str], elsewhere: Option<&str>| Presence {
+            session: id.to_owned(),
+            body: json!({
+                "session": id, "addresses": addresses, "groups": ["#quest/4uhc5q"],
+                "state": "idle", "at": "2026-12-04T08:50:00Z",
+            })
+            .into(),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives: true,
+            unreachable_since: None,
+        };
+        let read = |presence: &Presence| session(presence, "skiff").map(|session| session.address);
+        assert_eq!(
+            read(&kept(&["slack@skiff", "4UHC5Q"], None)).as_deref(),
+            Some("4UHC5Q"),
+            "a name that is no address is passed over for the first that is one"
+        );
+        for machine in [None, Some("kestrel")] {
+            assert_eq!(
+                read(&kept(&["slack@skiff", "receptor:slack", "MAÏL"], machine)).as_deref(),
+                Some(id),
+                "one with no name that is one goes by its id, so it is still a session"
+            );
+        }
+    }
+
     #[test]
     fn a_presence_reads_as_a_session_where_it_runs() {
         let presence = |lives, elsewhere: Option<&str>| Presence {

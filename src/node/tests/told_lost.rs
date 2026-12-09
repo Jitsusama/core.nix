@@ -426,7 +426,8 @@ async fn a_lane_elsewhere_back_again_parked_or_only_out_of_reach_is_no_loss() {
 // A lane elsewhere is known by its presence, which its machine wrote.
 // The cell told is shown its session's id beside words to run, so an
 // id that is no plain word isn't repeated, and an address that is none
-// is left out.
+// is left out: its session goes by its id, so by that where it is a
+// plain word.
 #[tokio::test]
 async fn a_lane_elsewhere_is_named_by_no_word_its_machine_made_up() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -458,10 +459,10 @@ async fn a_lane_elsewhere_is_named_by_no_word_its_machine_made_up() {
         "an id that is no plain word, or opens as an option does, isn't repeated: {text}"
     );
     assert!(
-        text.contains("a lane on tern, held e2,")
+        text.contains("0e52 on tern, held e2,")
             && text.contains("its session is 0e52")
             && !text.contains("gull"),
-        "and an address that is none is left out: {text}"
+        "and an address that is none is left out, its lane told by its id: {text}"
     );
 }
 

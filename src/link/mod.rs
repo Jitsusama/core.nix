@@ -38050,6 +38050,70 @@ mod tests {
         );
     }
 
+    // From the 770th main on (9 December 2026) a room says with its
+    // machine how much each of its cells talked, a count that moves
+    // with each message, and the end that heard it kept it in the
+    // machine's row: so home wrote each room's row nearly every
+    // minute, and each write wakes every watch of the machines and of
+    // the cells there. A node that is nobody's worker reads no such
+    // count, so its end keeps none, and one that moved alone writes
+    // nothing.
+    #[tokio::test]
+    async fn a_count_of_talk_that_moved_alone_writes_no_row_where_none_is_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let starting = Starting {
+            relays: true,
+            shown: None,
+            ..steering(dir.path())
+        };
+        let (_far_reading, mut far_writing) = a_worker_steered_by(&skiff, starting);
+        let tern = tern_undeclared();
+        let talked = |count: f64| {
+            let mut said = serde_json::to_value(&tern).expect("its facts write");
+            said["talked"] = json!({"EASES1": count});
+            serde_json::from_value::<Machine>(said).expect("a machine")
+        };
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[Frame::Machine(Box::new(talked(1.0)))]).await;
+        let kept = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|machine| machine.name == "tern")
+        };
+        until(&skiff, |store| kept(store).is_some()).await;
+        let mut changes = skiff.changes().expect("a memory store tells its changes");
+        // A share said between them, since of machines waiting
+        // together only the newest is taken.
+        let share = Frame::Share(Say::Want {
+            quest: "QEST-20261126-SKIFF1".to_owned(),
+            file: "one".to_owned(),
+            at: None,
+        });
+        let mut measured = talked(4.0);
+        measured.measured_at = "2026-12-09T09:00:00Z".to_owned();
+        let mut frames = Vec::new();
+        for one in [talked(2.0), talked(3.0), measured.clone()] {
+            frames.extend([Frame::Machine(Box::new(one)), share.clone()]);
+        }
+        says(&mut far_writing, &frames).await;
+        until(&skiff, |store| {
+            kept(store).is_some_and(|tern| tern.measured_at == measured.measured_at)
+        })
+        .await;
+        let mut written = 0;
+        while let Ok(change) = changes.changes.try_recv() {
+            written += u32::from(change == Change::Machine("tern".to_owned()));
+        }
+        assert_eq!(written, 1, "only the word measured anew was written");
+        assert_eq!(
+            kept(&skiff).and_then(|tern| tern.talked),
+            None,
+            "and the row holds no count"
+        );
+    }
+
     // A record the store refused is no record: the word is put again
     // as it is said again, though it says no more than it did.
     #[tokio::test]

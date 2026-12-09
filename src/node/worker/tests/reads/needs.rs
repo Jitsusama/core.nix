@@ -464,6 +464,45 @@ async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_ta
     .expect("the reader's run");
 }
 
+// A machine's count was laid over the room's own by address alone
+// (HBZALA's row on #1910; our round 000054 F1, F10, F17): a machine a
+// room links that said a session at an address one of the room's own
+// cells holds, and a count for it, set where that cell of the room's
+// stands among a subject's fits.
+#[tokio::test]
+async fn a_machines_count_orders_no_cell_of_the_rooms_own_at_the_same_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let mut eases = presence("01c3", "EASES1");
+    eases["subjects"] = json!(["mycelium:hubs"]);
+    room.store.start_here("01c3", eases, true);
+    let mut kelp = presence("0e11", "KELP01");
+    kelp["subjects"] = json!(["mycelium:hubs"]);
+    room.store.start_elsewhere("0e11", "kestrel", kelp);
+    // A session of kestrel's at the address the room's own cell holds.
+    room.store
+        .start_elsewhere("0e14", "kestrel", presence("0e14", "EASES1"));
+    room.read_sessions();
+    // The room's own cell talked twice here, and kestrel says its
+    // KELP01 talked less than that and "its" EASES1 not at all.
+    asks(&room, "EASES1", "@OTHER1");
+    asks(&room, "EASES1", "@OTHER1");
+    kestrel_says(&room, &json!({"KELP01": 1.5, "EASES1": 0.0}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "EASES1"]),
+            "the room's own cell stands by the room's own count: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
 // What a machine says its cells talked orders this node's hubs and is
 // served to nobody: a hold that reads the machines here reads no count.
 #[tokio::test]

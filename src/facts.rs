@@ -2757,6 +2757,23 @@ mod tests {
         );
     }
 
+    // Minus nothing is not below nothing, so it was kept as a count
+    // and said on as `-0.0` (our round on #1910, 000054 F18).
+    #[test]
+    fn a_count_of_minus_nothing_is_no_cells_count() {
+        let mut heard =
+            serde_json::to_value(measure("kestrel", &Sources::nowhere())).expect("its facts write");
+        heard["talked"] = serde_json::json!({"KELP01": -0.0, "TERN01": 1});
+        let kept: Machine = serde_json::from_value(heard).expect("a machine");
+        let counted: Vec<String> = kept
+            .talked
+            .into_iter()
+            .flatten()
+            .map(|(cell, _)| cell)
+            .collect();
+        assert_eq!(counted, ["TERN01"], "only a count of none or more is kept");
+    }
+
     // A room counts a cell elsewhere by the part of its talk the room's
     // own store holds, so a need asked on a room found another hub than
     // home's (8 December 2026). A machine says how much its own cells
