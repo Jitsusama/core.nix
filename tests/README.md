@@ -385,8 +385,10 @@ reader.
   ending as a failure, not a panic
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
   program, joining its session elsewhere only while a terminal is
-  joined to its hold, waiting again as the last goes, and ending its
-  hold once the node says the session left
+  joined to its hold, waiting again as the last goes, ending its
+  hold once the node says the session left, and following the
+  session, while no terminal is joined, to the machine the node comes
+  to list it on, by the node's own words that join it there
 - `woven.rs`: ten thousand cells' ties, about eight a cell, woven into
   networks within 5 s at their fastest and within forty times a
   thousand cells' time, each network two cells or more and holding at

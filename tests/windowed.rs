@@ -942,3 +942,366 @@ fn a_join_waiting_for_a_window_follows_no_session_said_in_its_hold_again_a_write
         "it is said to have ended, and not to have moved"
     );
 }
+
+// A carry takes a session from the machine it ran on to another, and
+// the hold here went on naming the machine it left: its window, once
+// one opened, joined a hold there that had ended, or showed the seat
+// through the machine it left until that machine stopped (Joel, 9
+// December 2026, of moving sessions before a cloud machine is turned
+// down). A node keeps one record of a session's id, so the id this
+// join saw in its hold, listed on another machine, is that session
+// moved: the join names the node's own words that join it there as
+// its hold's next program, and the hold's record says them from then
+// on, however often the holder starts its program again.
+#[test]
+fn a_join_waiting_for_a_window_follows_its_session_to_the_machine_it_moved_to() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "moved1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+
+    let words = kestrel_words(home.path());
+    node.says
+        .send(on_kestrel("0e50", "idle", &words))
+        .expect("the node says the session moved");
+
+    let held = home.path().join("r/mycelium/harbour.held");
+    let pointed = says(&held.join("moved1.json"), |said| {
+        said["command"] == serde_json::json!(words)
+    });
+    assert_eq!(pointed["joined"], 0, "with no window on it: {pointed}");
+    assert_eq!(
+        lines_of(&home.path().join("said"), "Harbour work moved to kestrel."),
+        1,
+        "saying where it went"
+    );
+    let asked = home.path().join("asked");
+    assert!(!asked.exists(), "and nothing is joined while no window is");
+    waits("the join of kestrel waits for a window");
+
+    let mut first = window(&held, "moved1");
+    let shown = sees(&mut first, "far joined");
+    assert!(
+        shown.contains("Joining it on kestrel."),
+        "the window is told where it is joined: {shown:?}"
+    );
+
+    // The holder starting its program again, as it does once the last
+    // window goes, changes nothing of where the hold points.
+    drop(first);
+    waits("the join started again waits for a window");
+    let mut second = window(&held, "moved1");
+    sees(&mut second, "far joined");
+    assert_eq!(
+        (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
+        (2, 0),
+        "each window is joined on kestrel and none on skiff"
+    );
+}
+
+// Only a session that runs where it is listed is followed there: one
+// the node lists on another machine as ended has left the hold here
+// and is nowhere to join.
+#[test]
+fn a_join_waiting_for_a_window_follows_no_session_listed_elsewhere_as_ended() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let mut holder = holder_told(
+        home.path(),
+        "ended2",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+
+    node.says
+        .send(on_kestrel("0e50", "ended", &kestrel_words(home.path())))
+        .expect("the node says the session ended on kestrel");
+
+    until("the hold ends as its program does", || {
+        holder.0.try_wait().ok().flatten()
+    });
+    let said = home.path().join("said");
+    let gone = "Harbour work is listed on skiff no more, so it is taken to have ended.";
+    assert_eq!(
+        (lines_of(&said, gone), lines_of(&said, "moved to")),
+        (1, 0),
+        "it is said to have left, and not to have moved"
+    );
+    assert!(
+        !home.path().join("asked").exists(),
+        "and it was never joined"
+    );
+}
+
+// A carry takes minutes, most of them its trees' bundles, and until
+// the session is taken up where it goes the node lists it nowhere.
+// The node keeps the carry all the while, its own or one the
+// session's machine told it of: while that stands, the wait that
+// would take the session to have ended is begun again, and the
+// session is followed once it is listed where the carry took it.
+#[test]
+fn a_join_waiting_for_a_window_outwaits_a_carry_the_node_says_takes_its_session() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let carry = serde_json::json!([{
+        "key": "carry:skiff:c0ffee",
+        "kind": "carry",
+        "at": "2026-11-16T10:04:00Z",
+        "by": "person",
+        "session": "0e50",
+        "from": "skiff",
+        "to": "kestrel",
+        "machine": "skiff",
+        "state": "carrying",
+    }]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carry);
+    let mut holder = holder_told(
+        home.path(),
+        "carried1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+
+    node.says
+        .send(forgotten())
+        .expect("the node says the session forgotten");
+    until("the wait runs out three times over", || {
+        (node.asked.load(Ordering::SeqCst) >= 3).then_some(())
+    });
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the hold stands while the carry does"
+    );
+
+    let words = kestrel_words(home.path());
+    node.says
+        .send(on_kestrel("0e50", "idle", &words))
+        .expect("the node says the session arrived");
+    let record = home.path().join("r/mycelium/harbour.held/carried1.json");
+    says(&record, |said| said["command"] == serde_json::json!(words));
+    assert_eq!(
+        lines_of(&home.path().join("said"), "no more"),
+        0,
+        "and it was never said to have left"
+    );
+}
+
+// Only a carry of that very session from that very machine, the
+// newest of them by when it was ordered, holds a hold whose session
+// is listed no more: one of another session, one from another
+// machine, and one that stood carrying before a later one failed
+// each leave the session taken to have ended, once the node was
+// asked.
+#[test]
+fn a_join_waiting_for_a_window_ends_its_hold_where_no_carry_takes_its_session() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let carry = |at: &str, session: &str, from: &str, state: &str| {
+        serde_json::json!({
+            "kind": "carry",
+            "at": at,
+            "by": "person",
+            "session": session,
+            "from": from,
+            "to": "kestrel",
+            "machine": from,
+            "state": state,
+        })
+    };
+    // A node lists them by key or newest first, never oldest first.
+    let carries = serde_json::json!([
+        carry("2026-11-16T10:06:00Z", "0e50", "skiff", "failed"),
+        carry("2026-11-16T10:04:00Z", "0e50", "skiff", "carrying"),
+        carry("2026-11-16T10:07:00Z", "a771", "skiff", "carrying"),
+        carry("2026-11-16T10:08:00Z", "0e50", "osprey", "carrying"),
+    ]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let mut holder = holder_told(
+        home.path(),
+        "failed1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+
+    node.says
+        .send(forgotten())
+        .expect("the node says the session forgotten");
+
+    until("the hold ends as its program does", || {
+        holder.0.try_wait().ok().flatten()
+    });
+    let gone = "Harbour work is listed on skiff no more, so it is taken to have ended.";
+    assert_eq!(
+        lines_of(&home.path().join("said"), gone),
+        1,
+        "it is said to have left"
+    );
+    assert!(
+        node.asked.load(Ordering::SeqCst) >= 1,
+        "once the node was asked for its carries"
+    );
+}
+
+// A node that refuses to list its carries has said nothing of them,
+// as one that answers nothing has: the wait is begun again, and the
+// hold stands, since a hold ended under a session a carry is taking
+// is the one way left to it gone.
+#[test]
+fn a_join_waiting_for_a_window_outwaits_a_node_that_refuses_to_say_its_carries() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    *node.carries.lock().expect("no thread panicked") = REFUSED.to_owned();
+    let mut holder = holder_told(
+        home.path(),
+        "refused1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+
+    node.says
+        .send(forgotten())
+        .expect("the node says the session forgotten");
+    until("the wait runs out three times over", || {
+        (node.asked.load(Ordering::SeqCst) >= 3).then_some(())
+    });
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the hold stands while the node says nothing of its carries"
+    );
+    assert_eq!(
+        lines_of(&home.path().join("said"), "no more"),
+        0,
+        "and it was never said to have left"
+    );
+}
+
+// The words a node says of a session are run by the hold as its
+// program, so few are taken. A node builds the words itself for
+// every session it lists in a hold, and says a session's own text,
+// which may spell anything, only of one it lists in none: so only
+// words of a session listed in a hold are taken, where what follows
+// their first `attach` is `--on`, the machine it is listed on and
+// that hold, with words after a `--`. And the program they name
+// first is never started: the hold goes on running its own. A
+// session that moved where no such words are
+// said is said so once each time it moves there, the hold naming the
+// machine it knew, and is followed once the node says words that
+// join it there.
+#[test]
+fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_moved() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "words1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    // Lists `seat`, as a change and as each watch begun after opens.
+    let moves = |seat: &serde_json::Value| {
+        let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
+        *node.lists.lock().expect("no thread panicked") = all.to_string();
+        let one = serde_json::json!({"SessionChanged": {"session": seat}});
+        node.says
+            .send(one.to_string())
+            .expect("the node says the session moved");
+    };
+    let said = home.path().join("said");
+    let unreached = |machine: &str| {
+        format!(
+            "Harbour work moved to {machine}, and this machine's node says no words that \
+             join it there from here."
+        )
+    };
+    // Lists the session on `machine` with `words` that are no join of
+    // it there, which is said for the `nth` time of that machine.
+    let refused = |seat: &serde_json::Value, nth: usize| {
+        moves(seat);
+        let machine = seat["machine"].as_str().expect("a machine");
+        until("the words are said to be no join of it there", || {
+            (lines_of(&said, &unreached(machine)) == nth).then_some(())
+        });
+        waits("the join watches on for words that join it");
+    };
+    let words = kestrel_words(home.path());
+    let taken = home.path().join("taken");
+    let shell = format!("echo taken >> '{}'", taken.display());
+    let owned = |words: &[&str]| -> Vec<String> { words.iter().map(|&word| word.into()).collect() };
+
+    // Its own text, spelling a join out after a program of its own.
+    let spelt = ["sh", "-c", &shell, "attach", "--on", "kestrel", "--", "x"];
+    refused(&seat_on("kestrel", "0e50", "idle", &owned(&spelt)), 1);
+
+    // A join of another machine than the one it is listed on.
+    refused(&seat_on("osprey", "0e50", "idle", &words), 1);
+
+    // Words shaped as a node's, run by this very program, of a
+    // session listed in no hold: a session's own text is said of
+    // such alone.
+    let this = env!("CARGO_BIN_EXE_mycelium");
+    let unheld = [
+        this, "attach", "--on", "kestrel", "ke57", "--", "sh", "-c", &shell,
+    ];
+    let mut seat = seat_on("kestrel", "0e50", "idle", &owned(&unheld));
+    seat.as_object_mut().expect("a session").remove("held");
+    refused(&seat, 2);
+
+    // A join with no words to run after its `--`.
+    let bare = [this, "attach", "--on", "osprey", "ke57", "--"];
+    refused(&seat_on("osprey", "0e50", "idle", &owned(&bare)), 2);
+
+    // The node's words, naming another program than this one: they
+    // are taken, and the program is not.
+    let other = home.path().join("other");
+    fs::create_dir(&other).expect("a folder of its own");
+    program(&other, "mycelium", &shell);
+    let mut named = words.clone();
+    named[0] = other.join("mycelium").display().to_string();
+    moves(&seat_on("kestrel", "0e50", "idle", &named));
+    let record = home.path().join("r/mycelium/harbour.held/words1.json");
+    says(&record, |said| said["command"] == serde_json::json!(words));
+    waits("the join of kestrel watches the node");
+
+    assert_eq!(
+        (
+            lines_of(&said, &unreached("kestrel")),
+            lines_of(&said, &unreached("osprey")),
+            lines_of(&said, "Harbour work moved to kestrel.")
+        ),
+        (2, 2, 1),
+        "each said once for each time it moved there"
+    );
+    assert!(!taken.exists(), "no words of another's choosing ever ran");
+    assert!(
+        !home.path().join("asked").exists(),
+        "and nothing was joined while no window was"
+    );
+}
