@@ -36,9 +36,12 @@ pub(super) struct Reader {
     words: Words,
     shadow: bool,
     /// Why the record of each stop it couldn't keep couldn't be, as
-    /// last said, by the stop's key: so each is said once for each
-    /// reason, and its line tried once, however many rounds try to
-    /// keep it again. One kept since is forgotten.
+    /// last said, by the stop's key: so each is said again only
+    /// where why differs from what was last said of it, and its line
+    /// tried once, however many rounds of this run try to keep it
+    /// again. One kept since is forgotten, so a stop weighed again
+    /// once kept, as one no second ask agreed with is each round,
+    /// is said afresh where it can't be kept again.
     unkept: RefCell<HashMap<String, String>>,
 }
 
@@ -236,8 +239,8 @@ fn in_part(
 /// where the stops' folder can't be written or what is in the
 /// record's place can't be read: nothing is known to hold for it, so
 /// it is left to weigh and keep again each round a search still gives
-/// it, however long after it was said. Its line is written in the
-/// first of those rounds alone, where the log can be written then,
+/// it, however long after it was said. Its line is written once in
+/// a run, in the first of those rounds, where the log can be written then,
 /// and again, with its reply where the rules still let one through,
 /// in the round that keeps it or finds it kept, which is when one
 /// kept so late is heard. Each is weighed, and the stop it says kept, before
@@ -580,9 +583,9 @@ fn keep_stop(
         Ok(true) => eprintln!("<5>a stop{shadow}{unagreed}: {at}"),
         // Named as one kept is, so the stop whose reply is held for
         // want of a record can be told from the journal. It is tried
-        // again each round a search still gives it, and said once
-        // for each reason it couldn't be, so one that outlasts what
-        // was mended says why it still does.
+        // again each round a search still gives it, and said again
+        // only where why differs from what was last said of it, so
+        // one that outlasts what was mended says why it still does.
         Err(error) if why.as_deref() != said => {
             eprintln!("<3>couldn't keep a stop's record: {at}: {error}");
         }
@@ -694,9 +697,10 @@ const RESUMED: &str = "resumed-since";
 /// either: it holds what an answer no second ask agreed with said,
 /// which needn't be what this one names. One whose record couldn't
 /// be kept, what is in its place being unreadable among the reasons,
-/// is weighed again each round a search still gives it, and answered
-/// in the round that keeps it or finds it kept. What is there and
-/// reads as no record is written over, so that stop is kept.
+/// is weighed again each round a search still gives it, and
+/// answered, where the rules still let a reply through, in the
+/// round that keeps it or finds it kept. What is there and reads as
+/// no record is written over, so that stop is kept.
 const UNKEPT: &str = "not-kept";
 
 /// The rule held to tell no thread anything, live over a gateway, which

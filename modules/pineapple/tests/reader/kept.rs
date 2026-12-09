@@ -7,9 +7,9 @@
 //! stop with no record in place to read has its reply held for want of
 //! one, as a reply that says no stop is not. One whose record couldn't
 //! be kept, or can't be read where it is, is tried again each round,
-//! written down the once and said once for each reason, and written
-//! down again, with its reply where the rules let one through, in the
-//! round that keeps it or finds it kept.
+//! written down the once and said again only where why has changed,
+//! and written down again, with its reply where the rules let one
+//! through, in the round that keeps it or finds it kept.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -320,7 +320,7 @@ fn a_stop_whose_record_couldnt_be_kept_is_tried_each_round_and_answered_once_it_
     linked_to(&stops, &named);
     rounds_on(&home);
     let (linked, said_linked) = (decisions(&home), told(&home, UNKEPT));
-    // A folder records can be kept in, so the next round keeps each.
+    // A folder records can be kept in, so the rounds after keep each.
     let open = stops.with_file_name("open");
     std::fs::create_dir(&open).expect("a folder to keep records in");
     linked_to(&stops, &open);
@@ -372,7 +372,7 @@ fn a_stop_whose_record_couldnt_be_kept_is_tried_each_round_and_answered_once_it_
             && Some(the_one_reply(&home)["key"].clone()) == answered
             && told(&home, UNKEPT) == (6, 6)
             && told(&home, "<5>a stop, in shadow: https://") == (3, 3),
-        "once the folder can be made each of the three is kept, none of them kept as \
+        "once records can be kept there each of the three is kept, none of them kept as \
          judged while it had no record, and written down again, as heard when its \
          record says and not when it first couldn't be kept; the thread is told once \
          his agents have stopped, now that a record says so; rounds on, nothing more \
