@@ -92,6 +92,11 @@ How this repository keeps Joel's repository standard:
   tip owes of them before the checks it lacks as it lands, too. A
   head never changes, so that pass stands however main moves; a
   folder joins `src/share` there once a red at main is traced to it.
+  A file joins as a folder does: `src/node/hub.rs` and
+  `tests/hubs.rs` did on 9 December 2026, when a change to the
+  first held the hub records past the second's bar at main, so a
+  change to either is held as one under `src/share` is, and what
+  is said of that folder here is said of them.
   A head that is only `git revert -m 1` of one merge on main's own
   line owes no tests where it leaves `src/share` as main held it
   before that merge and as main came to hold it since the branch

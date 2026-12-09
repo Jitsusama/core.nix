@@ -15,36 +15,49 @@ counts=$(realpath "${2:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
-# Each folder the gate names is one the tree this file sits in holds:
-# a change that moves one leaves the gate judging by a folder nothing
-# is under, every later change there merging untested, so it must
-# name where the folder went, which is a change to the gate and read
-# as one.
+# Each folder or file the gate names is one the tree this file sits
+# in holds: a change that moves one leaves the gate judging by a name
+# nothing is under, every later change there merging untested, so it
+# must name where it went, which is a change to the gate and read as
+# one. And each has its reason beside it, one for one, or the refusal
+# would say another's of it.
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 named=$(sed -n 's/^suites_for=(\(.*\))$/\1/p' "${gate}")
 if [[ -z ${named} ]]; then
   echo "FAIL the gate names no folder whose changes wait for the tests" >&2
   failed=1
 fi
+names=0
 for folder in ${named}; do
-  if [[ ! -d ${here}/${folder} ]]; then
-    echo "FAIL the gate holds changes under ${folder} to the tests, and this" \
-      "tree has no such folder: name where it went" >&2
+  names=$((names + 1))
+  if [[ ! -e ${here}/${folder} ]]; then
+    echo "FAIL the gate holds changes to ${folder} to the tests, and this" \
+      "tree has no such folder or file: name where it went" >&2
     failed=1
   fi
 done
+reasons=$(sed -n '/^suites_why=($/,/^)$/p' "${gate}" | grep -c '^  "' || true)
+if ((reasons != names)); then
+  echo "FAIL the gate names ${names} folders and files whose changes wait for" \
+    "the tests, and says why of ${reasons}" >&2
+  failed=1
+fi
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
 cd "${work}/tree"
-mkdir -p nix src/share src/link
+mkdir -p nix src/share src/link src/node tests
 cp "${counts}" nix/counts.sh
 echo "a ledger" > src/share/ledger.rs
 echo "an exchange" > src/share/exchange.rs
 echo "a pace" > src/link/share_pace.rs
 echo "what is shared" > src/shared.rs
 echo "other code" > src/other.rs
-git add nix src
+echo "the hubs" > src/node/hub.rs
+echo "an arrival" > src/node/arrival.rs
+echo "the hubs' bar" > tests/hubs.rs
+echo "what a hub reads" > tests/hubs_read.rs
+git add nix src tests
 main=$(commit main)
 git push -q origin HEAD:main
 
@@ -156,7 +169,7 @@ pass "${train_tip}"
 tested "${train_tip}"
 expect refuses "${train_tip}" "passed at the head that brings it, ${share:0:12}:" \
   "a train tested at its tip alone owes the tests at the head its inner merge lays"
-ran="the tests kept at ${train_tip:0:12} ran on src/share as it holds it, and"
+ran="the tests kept at ${train_tip:0:12} ran on ${named} as it holds it, and"
 ran+=" ${share_tip:0:12}, which lays ${share:0:12} on main under it, holds it otherwise"
 expect refuses "${train_tip}" "${ran}" \
   "and is told which merge holds another folder than the tests ran on"
@@ -251,6 +264,80 @@ expect refuses "${share_tip}" "once they pass there, land ${share_tip} again" \
 expect refuses "${share_tip}" \
   "again. Where main has moved by then, landing it lays its heads onto main again" \
   "and what landing it does where main has moved by then"
+second_process="which ask a second process what the library's own tests don't. Build"
+the_bar="hold the hub records to their bar, which no check a merge waits for does"
+expect refuses "${share_tip}" "in a debug build, ${second_process}" \
+  "and why a change under src/share waits for them"
+# A file the gate names waits as the folder does, and the refusal
+# names which path the tip changes and why that one waits: on 9
+# December 2026 a change to src/node/hub.rs landed on the checks every
+# merge waits for and held the hub records past their bar at main.
+hub=$(head_that hub writes src/node/hub.rs "more")
+hub_tip=$(laid "${main}" "${hub}")
+pass "${hub_tip}"
+expect refuses "${hub_tip}" "${hub_tip:0:12} changes src/node/hub.rs, and nothing kept in" \
+  "a tip that changes src/node/hub.rs with the tests kept nowhere is refused, naming the file"
+expect refuses "${hub_tip}" "${owed}, ${hub:0:12}: a change there waits" \
+  "and the head that brings the change"
+expect refuses "${hub_tip}" "in a debug build, which ${the_bar}. Build" \
+  "and why a change to that file waits for them"
+said=$(bash "${gate}" "${hub_tip}" 2>&1) || true
+if [[ ${said} == *"src/share"* || ${said} == *"second process"* ]]; then
+  echo "FAIL and nothing is said of src/share, which it doesn't change: ${said}" >&2
+  failed=1
+fi
+tested "${hub}"
+expect merges "${hub_tip}" "${yes}" \
+  "and merges once the tests passed at the head that brings it"
+unkept "${hub}"
+# So does the test that holds the bar: a bar moved to pass is the
+# same red unseen.
+bar=$(head_that bar writes tests/hubs.rs "a higher bar")
+bar_tip=$(laid "${main}" "${bar}")
+pass "${bar_tip}"
+expect refuses "${bar_tip}" "${bar_tip:0:12} changes tests/hubs.rs, and nothing kept in" \
+  "a tip that changes tests/hubs.rs owes the tests, naming that file"
+# Changed together, each is named and their one reason said once.
+git checkout -q -B twice "${hub}"
+writes tests/hubs.rs "a higher bar"
+git add tests/hubs.rs
+twice=$(commit "and the bar")
+twice_tip=$(laid "${main}" "${twice}")
+pass "${twice_tip}"
+expect refuses "${twice_tip}" \
+  "${twice_tip:0:12} changes src/node/hub.rs and tests/hubs.rs, and nothing kept in" \
+  "a tip that changes both is told of both"
+expect refuses "${twice_tip}" "in a debug build, which ${the_bar}. Build" \
+  "and their one reason once"
+# With the folder, each is named in the gate's own order, and each
+# reason said.
+git checkout -q -B wide "${share}"
+writes src/node/hub.rs "more"
+git add src/node/hub.rs
+wide=$(commit "and the hubs")
+wide_tip=$(laid "${main}" "${wide}")
+pass "${wide_tip}"
+expect refuses "${wide_tip}" \
+  "${wide_tip:0:12} changes src/share and src/node/hub.rs, and nothing kept in" \
+  "a tip that changes src/share and src/node/hub.rs is told of both"
+expect refuses "${wide_tip}" \
+  "which ask a second process what the library's own tests don't and ${the_bar}. Build" \
+  "and why each waits"
+# A file beside the one named, and one named like the test, wait for
+# no more than every merge does: the names are those two files.
+near=$(head_that near writes src/node/arrival.rs "more")
+writes tests/hubs_read.rs "more"
+git add tests/hubs_read.rs
+near=$(commit "and what a hub reads")
+if git diff --quiet "${main}" "${near}" -- src/node/arrival.rs ||
+  git diff --quiet "${main}" "${near}" -- tests/hubs_read.rs; then
+  echo "FAIL the head of the case below changes both files it names" >&2
+  failed=1
+fi
+near_tip=$(laid "${main}" "${near}")
+pass "${near_tip}"
+expect merges "${near_tip}" "${yes}" \
+  "a change to src/node/arrival.rs and to tests/hubs_read.rs is no change to either"
 # The tests are said first, before the checks every merge waits for
 # are kept at the tip, so they are built beside those and not after.
 unkept "${share_tip}"

@@ -40,7 +40,8 @@
 # train dated as no landing allows, or under another's name. The tip is pushed as train/<its
 # first twelve>, so a builder can fetch it, and said on the last line.
 # Before it pushes, make asks main's gate whether a head owes the
-# tests a change under src/share waits for (merge-gate.sh --owes), and
+# tests a change under src/share, or to a file the gate names with
+# it, waits for (merge-gate.sh --owes), and
 # where one does it makes no train, saying the command that builds
 # them at the head: no build at a tip answers them, so none is begun
 # at one that would wait on them.
@@ -279,8 +280,9 @@ make_train() {
     exit 1
   fi
   # Main's gate is asked of the tip laid here, before anything is
-  # pushed, whether a head owes the tests a change under src/share
-  # waits for: they are built at a head, about 16 minutes, and no
+  # pushed, whether a head owes the tests a change under src/share,
+  # or to a file the gate names with it, waits for: they are built at
+  # a head, about 16 minutes, and no
   # build at a tip answers them, so a train made before they passed
   # had its checks built and was refused as it landed. Until 9
   # December 2026 that refusal was the first said of them, and that

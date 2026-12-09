@@ -219,7 +219,8 @@ let
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
     # The tests pass in a debug build. No merge waits for it since 7
-    # December 2026 but one that changes src/share, which the gate
+    # December 2026 but one that changes src/share, or the hubs' code or
+    # their bar (src/node/hub.rs, tests/hubs.rs), which the gate
     # holds to it at the head that brings the change: it is left for main with the release builds and
     # built there right after a merge, so a join that breaks a test is
     # found before a lock or a node takes that main; scripts/merge-gate.sh
