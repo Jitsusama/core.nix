@@ -93,6 +93,65 @@ fn business_at_a_node_that_weighs_more_than_it_reads_prints_nothing_short() {
     assert_eq!(printed, "", "and prints no row that lost a word");
 }
 
+// Council 000004 (F46, F58, F59): an answer that names nothing it
+// weighed passed the check of what this build reads, as one from a
+// node that says its rows under other words would, and its rows were
+// printed through this build's words: each lost what it couldn't
+// read, and read as a machine weighed and empty.
+#[test]
+fn business_at_a_node_that_names_nothing_it_weighed_prints_no_row() {
+    let home = tempfile::tempdir().expect("a home");
+    for weighs in ["", "\"weighs\":[],"] {
+        let answer: &'static str = format!(
+            "{{\"Ok\":{{\"Business\":{{\"says\":\"one\",{weighs}\
+             \"linked\":[{{\"machine\":\"tern\",\"quests\":1}}]}}}}}}"
+        )
+        .leak();
+        let home = home
+            .path()
+            .join(if weighs.is_empty() { "none" } else { "empty" });
+        std::fs::create_dir(&home).expect("a home of its own");
+
+        let (ran, asked) = asked_of_a_node_answering(&home, answer);
+
+        let (printed, said) = (
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr),
+        );
+        assert_eq!(asked().trim_end(), "\"Business\"", "having asked the node");
+        assert_eq!(
+            printed, "",
+            "it prints no row it can't tell is whole: {said}"
+        );
+        assert!(
+            said.contains("names nothing it weighed"),
+            "saying why: {said}"
+        );
+        assert_ne!(ran.status.code(), Some(0), "and fails");
+    }
+}
+
+// Council 000004 (F47, F63): the failure listed every word the node
+// weighed, those this build reads among them, so its reader had to
+// know this build's own words to find the one that mattered.
+#[test]
+fn business_at_a_node_that_weighs_more_names_the_words_it_reads_none_of() {
+    let home = tempfile::tempdir().expect("a home");
+    let answer = "{\"Ok\":{\"Business\":{\"says\":\"one\",\
+                  \"weighs\":[\"sessions\",\"quests\",\"lends\"],\
+                  \"linked\":[{\"machine\":\"tern\",\"quests\":1}]}}}";
+
+    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(asked().trim_end(), "\"Business\"", "having asked the node");
+    assert!(
+        said.contains("it reads none of quests, lends"),
+        "it names what it can't read, and not what it can: {said}"
+    );
+    assert_ne!(ran.status.code(), Some(0), "and fails");
+}
+
 // Council 000002 (F4, F18): the command is run first right after a
 // build is taken, at a node started before it took the word, which
 // refuses it as no request. Printed as an answer and ended well, a
