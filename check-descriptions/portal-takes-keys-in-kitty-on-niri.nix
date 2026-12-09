@@ -1,6 +1,8 @@
 ''
   the portal, opened in the account's kitty with its own configuration on the account's niri
-  against a node and a cell standing in, titles its window by the cell that needs Joel, goes
+  against a node and a cell standing in, titles its window by the cell that needs Joel, scrolls
+  that cell's lines back at the pointer's wheel turned back over it, the keys taken to Normal to
+  read them by, and on to its newest line at the wheel turned as far on, goes
   to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
   clipboard after a search, V and y, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, selects three rows of the finder's

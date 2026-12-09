@@ -318,9 +318,10 @@ seconds where the same cases took minutes in
 
 A terminal is typed into there too. `portal-takes-keys-in-kitty-on-niri`
 opens the portal in the account's kitty, with its own configuration, and
-types with wtype, Shift+Escape with Shift held as a keyboard sends it, so
-what kitty makes of that chord and what it passes on from the program
-inside it are held as Joel meets them, where the portal's own tests type
+types with wtype, Shift+Escape with Shift held as a keyboard sends it, and
+turns the pointer's wheel over it with wlrctl, so what kitty makes of that
+chord and of the wheel and what it passes on from the program inside it
+are held as Joel meets them, where the portal's own tests type
 through a pseudo-terminal. It asserts through niri's windows, the desktop's
 clipboard and the text kitty says its screen holds, and waits on that text
 before each next key. Its output is the screen after each step, a picture

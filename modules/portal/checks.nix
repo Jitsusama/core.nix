@@ -111,8 +111,9 @@ onLinux {
   # account's kitty, with the account's own configuration, on the
   # account's niri nested in the sandbox (tests/lib/nested-niri.sh),
   # against a node and a cell standing in, and wtype types at it,
-  # Shift+Escape with Shift held as his keyboard sends it: the window is
-  # titled by the cell that needs him, Shift+Escape gives Normal, a
+  # Shift+Escape with Shift held as his keyboard sends it, and wlrctl
+  # turns the pointer's wheel over it: the window is titled by the cell
+  # that needs him, the wheel scrolls its lines, Shift+Escape gives Normal, a
   # search, V and y put the line searched for on the desktop's clipboard,
   # and :q closes the window; then, opened again with no cell named and
   # none needing him, it is on the cell he left, no finder over it
@@ -161,6 +162,7 @@ onLinux {
           pkgs.sway-unwrapped
           pkgs.wl-clipboard
           pkgs.wtype
+          pkgs.wlrctl
         ];
         # Everything draws in software, as the desktop's test machines do.
         __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";

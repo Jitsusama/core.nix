@@ -408,6 +408,21 @@ fn a_resumed_stop_past_a_lock_held_for_reading_is_undone_and_its_unwritten_mark_
     let at_look = thaws(&here);
     here.asked.clear();
     let typed = pause::settle(&plan(), &state, "here", 7, &mut here);
+    // What the typed resume's line makes of the step the undo wrote.
+    let line = typed.as_ref().map_or_else(
+        |_| String::new(),
+        |took| {
+            pause::typed::line(&pause::typed::Typed {
+                resumed: &[],
+                undone: took,
+                left: &[],
+                planned: true,
+                refused: &[],
+                stands: None,
+                unkept: None,
+            })
+        },
+    );
     // The one step not taken is this machine's, and is the mark.
     let told = |took: &[Took]| {
         unwritten(took) == 1 && took[0].machine == "here" && took[0].failed.len() == 1
@@ -419,10 +434,12 @@ fn a_resumed_stop_past_a_lock_held_for_reading_is_undone_and_its_unwritten_mark_
                 && look.took[0].0 == "stop-all-1"
                 && told(&look.took[0].1))
             && typed.as_ref().is_ok_and(|took| told(took))
+            && line.ends_with("; agents carry on within a minute\n")
             && json(&state.join("paused/stop-all-1.json"))["undone"].is_null(),
         "a look, and a resume typed, each thaw what the stop froze and answer, its \
-         mark that couldn't be written the one step this machine couldn't take: \
-         {look:?} {typed:?} {:?}",
+         mark that couldn't be written the one step this machine couldn't take, \
+         which holds nothing, so the typed resume's line says agents carry on: \
+         {look:?} {typed:?} {line:?} {:?}",
         here.asked
     );
     drop(shut);
