@@ -286,7 +286,12 @@ areas sharing one would hide one from a reader:
   stop left untold, as the node's own carry vouches, and tells what
   that came to; of a carry a cell ordered, of one that failed at its
   start and of one started from since it brings none back and says
-  why.
+  why. A carry whose every start this node's own placement answered
+  nowhere is kept as failed at a step of its own and its session
+  brought back, live and at a look, where its last presence says its
+  harness knows that step; where it doesn't, none starts and all are
+  told why. One start refused otherwise, or one that went where it
+  was going, leaves it failed at its start.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

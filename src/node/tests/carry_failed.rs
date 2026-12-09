@@ -1752,7 +1752,7 @@ async fn a_failed_carry_a_stopped_node_told_nobody_of_is_told_by_the_node_starte
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR \
          ({QUEST}, which you orchestrate) to tern, ordered by HARBOR, failed at its push \
-         step, and this machine's node carries it no further: it failed{UNBROUGHT}"
+         step, and this machine's node carries it no further: it failed.{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
     assert!(
@@ -1782,7 +1782,7 @@ async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too(
     };
     let words = format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         this machine's node carries it no further: it failed{UNBROUGHT}"
+         this machine's node carries it no further: it failed.{UNBROUGHT}"
     );
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
@@ -1916,7 +1916,7 @@ async fn who_ordered_and_orchestrates_a_carry_left_untold_hears_once_and_of_none
     };
     let words = format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         this machine's node carries it no further: it failed{UNBROUGHT}"
+         this machine's node carries it no further: it failed.{UNBROUGHT}"
     );
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
@@ -1963,7 +1963,7 @@ async fn the_cell_that_started_a_session_a_failed_carry_left_closed_is_told_why(
     let words = format!(
         "You are told this as the cell that started HARBOR, whose carry ({QUEST}) to tern, \
          ordered by HARBOR, failed at its start step, and this machine's node carries it no \
-         further: it failed A start may have been asked on tern by that step, so this \
+         further: it failed. A start may have been asked on tern by that step, so this \
          machine's node starts nothing again here: `mycelium sessions` shows where each runs."
     );
     assert_eq!(told.text, words);
@@ -1988,7 +1988,7 @@ async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_unt
          {said}, and tells of it now that it runs again. You are told this as the \
          cell that started HARBOR, whose carry ({QUEST}) to tern, ordered by HARBOR, failed \
          at its push step, and this machine's node carries it no further: it \
-         failed{UNBROUGHT}"
+         failed.{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
 }
@@ -2196,7 +2196,7 @@ async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_none_back_and_s
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}) to \
          tern that you ordered failed at its push step, and this machine's node carries it \
-         no further: it failed{UNBROUGHT}"
+         no further: it failed.{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
     assert!(
@@ -2228,7 +2228,7 @@ async fn a_carry_left_untold_that_failed_at_its_start_brings_none_back_at_the_lo
         panic!("its orchestrator is told once: {told:?}");
     };
     let words = "failed at its start step, and this machine's node carries it no further: it \
-                 failed A start may have been asked on tern by that step, so this machine's \
+                 failed. A start may have been asked on tern by that step, so this machine's \
                  node starts nothing again here: `mycelium sessions` shows where each runs.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
@@ -2328,7 +2328,7 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}, which \
          you orchestrate) to tern, ordered by skiff's node to ease that machine, failed at \
-         its push step, and this machine's node carries it no further: it failed HARBOR may \
+         its push step, and this machine's node carries it no further: it failed. HARBOR may \
          rest closed here, on skiff: `mycelium sessions` shows where it runs."
     );
     assert_eq!(told.text, words);
