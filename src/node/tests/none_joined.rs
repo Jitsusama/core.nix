@@ -303,3 +303,135 @@ async fn a_room_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept(
         "a session a hold kept here says a terminal left has its holder told nothing"
     );
 }
+
+// Joel, 9 December 2026: two of his sessions closed their windows and
+// nothing said which, and the list that names them must not grow past
+// his own windows (KP0L6A e9eb3f5e). A session a carry brought to
+// another machine was listed there from its arrival on, its new
+// holder's start being the time none had joined since, whether or not
+// it ever had a window. The node that carries a session away reads
+// the hold it ended in here, as it reads one it takes up again, and
+// says on the arrival it relays where that hold says none ever joined.
+#[tokio::test]
+async fn an_arrival_sent_afar_says_none_ever_joined_a_session_whose_hold_here_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    skiff.held = dir.path().join("held");
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    // A hold over, told none ever joined; and two that live, as a
+    // carried session's does while its carry asks the arrival: one
+    // begun with its session, none joined since, and one told none
+    // ever joined whose holder now runs the join its session named.
+    ended_in(&skiff, "s-kelp", "e0d02", &json!({"joined": 0}));
+    lives_in(
+        &skiff,
+        (MADE[0], "e0d03"),
+        &["pi", "tidy"],
+        (Some(0), Some(BEGAN)),
+    );
+    let joins = [
+        "node",
+        "carried-join.ts",
+        "--session",
+        "s-teal",
+        "--to",
+        "tern",
+    ];
+    lives_in(&skiff, ("s-teal", "e0d04"), &joins, (Some(0), None));
+    for session in ["s-kelp", MADE[0], "s-teal"] {
+        // Whether or not the ask says so, which is never read.
+        let unsaid = arrival(session, "skiff");
+        for start in [unsaid.clone(), saying_none_joined(&unsaid)] {
+            let had = relayed_last(&relayed).0;
+            let began = (skiff.counted((By::Person, None), start, 0, Whither::Placed, None)).await;
+            assert!(
+                began.is_ok(),
+                "tern's node answers it as started: {began:?}"
+            );
+            assert_eq!(
+                relayed_last(&relayed),
+                (had + 1, Some(json!(true))),
+                "{session}'s arrival says none ever joined it, as its hold here does"
+            );
+        }
+    }
+}
+
+// And the node the arrival is relayed to keeps the word by the proof
+// it keeps a starter said by: its holder is told none ever joined, so
+// the session's record says no time it lost a terminal it never had.
+#[tokio::test]
+async fn a_room_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an_arrival() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut link, dir.path(), MAKER);
+    ends_link_with(&mut link, dir.path(), BESIDE);
+    // The room keeps how two holds ended: another session's, which a
+    // terminal left, and one of s-heron's own that none ever joined.
+    // Neither says a terminal joined a session that arrives.
+    link.held = dir.path().join("held");
+    fs::create_dir_all(&link.held).expect("its folder of holds");
+    for (hold, session, counted) in [
+        (
+            "e0d11",
+            "s-pipit",
+            json!({"joined": 0, "unjoined_since": "2026-12-09T07:30:00Z"}),
+        ),
+        ("e0d12", "s-heron", json!({"joined": 0})),
+    ] {
+        let ended = json!({"id": hold, "command": ["pi", "--session", session],
+                           "since": "2026-12-09T07:00:00Z", "at": "2026-12-09T08:00:00Z",
+                           "code": 0, "counted": counted});
+        fs::write(hold::outcome::path(&link.held, hold), ended.to_string())
+            .expect("how a hold here ended");
+    }
+    // An order's arrival, which comes as its maker's relay and is the
+    // person's; the person's carry's, marked, an agent's; and a room
+    // beside's, an agent's always.
+    let ordered = saying_none_joined(&arriving(&fenced, "s-heron", MAKER, Some("WCJQSG")));
+    let persons = Start {
+        carries: true,
+        ..saying_none_joined(&arriving(&fenced, "s-harbour", MAKER, None))
+    };
+    let besides = saying_none_joined(&arriving(&fenced, "s-wren", BESIDE, None));
+    for (marked, start) in [
+        ((MAKER, true, true), ordered),
+        ((MAKER, true, true), persons),
+        ((BESIDE, true, false), besides),
+    ] {
+        let began = relayed_as(&link, dir.path(), marked, start).await;
+        assert!(began.is_ok(), "{marked:?} begins: {began:?}");
+        assert!(
+            holder_told(dir.path()),
+            "{marked:?} has its holder told none ever joined its session"
+        );
+    }
+}
+
+// On the wire the word is said only where it is so, so a node from
+// before it reads every start that says nothing of it as it did.
+#[test]
+fn a_start_says_none_joined_only_where_it_is_so() {
+    let start = arrival("s-kelp", "skiff");
+    let said = |start: &Start| serde_json::to_value(start).expect("a start is JSON");
+    assert_eq!(said(&start).get("none_joined"), None, "left out where not");
+    assert_eq!(
+        said(&saying_none_joined(&start)).get("none_joined"),
+        Some(&json!(true)),
+        "and said where so"
+    );
+    // A word of another shape costs the start that word alone.
+    for other in [
+        json!(false),
+        json!(null),
+        json!(1),
+        json!("yes"),
+        json!([true]),
+    ] {
+        let mut odd = said(&start);
+        odd["none_joined"] = other.clone();
+        let read: Start = serde_json::from_value(odd).expect("it is still a start");
+        assert_eq!(read, start, "{other} says nothing of its joins");
+    }
+}
