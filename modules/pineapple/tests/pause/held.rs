@@ -156,6 +156,36 @@ fn a_stop_whose_note_was_never_written_is_still_taken_away() {
 }
 
 #[test]
+fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
+    let state = scratch("carry-never-noted-unseen");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
+        .expect("a folder in the note's way");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    let given = carry(&mut carrier, &state, 0, &mut here);
+    assert_eq!(
+        given.first(),
+        Some(&gave(C1, "mac", Gift::Stop)),
+        "the Mac takes the stop: {given:?}"
+    );
+    // A file where the stops' folder was: the machine can't say what
+    // is kept, which isn't that nothing is.
+    fs::remove_dir_all(state.join("stops")).expect("the folder goes");
+    fs::write(state.join("stops"), "").expect("a file in its place");
+    let asked = runs_on_mac(&here);
+
+    let unseen = carry(&mut carrier, &state, 5_000, &mut here);
+
+    assert!(
+        unseen.is_empty() && runs_on_mac(&here) == asked,
+        "memory holds that the Mac took it, and nothing says its record is gone, so it \
+         is left there: {unseen:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn an_end_whose_note_cant_be_forgotten_is_given_once() {
     let state = scratch("carry-unforgotten");
     keep(&state, C1, &heard("slack:C1:1.000000"));
