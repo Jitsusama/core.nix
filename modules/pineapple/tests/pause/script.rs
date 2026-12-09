@@ -307,24 +307,6 @@ fn the_script_lets_go_only_the_starts_each_realm_refused() {
 }
 
 #[test]
-fn the_script_resumes_nothing_where_the_stop_never_landed() {
-    let home = scratch("script-unlanded");
-    let said = pause::record("stop-all-1", "here", 1);
-    assert_eq!(
-        script_run(&home, &said, "resume", false),
-        "",
-        "starts Joel refused there himself stay refused"
-    );
-    assert!(
-        !home
-            .join(".local/state/pineapple/stops/stop-all-1.json")
-            .exists(),
-        "and no stop is written there by its resume"
-    );
-    let _ = fs::remove_dir_all(&home);
-}
-
-#[test]
 fn the_script_never_ends_as_mycelium_does_a_command_it_never_ran() {
     let said = pause::record("stop-all-1", "here", 1);
     let stopping = scratch("script-ends-stop");

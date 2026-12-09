@@ -33,27 +33,35 @@ nl='
 
 # A resume of a stop that never reached this machine has nothing to undo
 # here, and letting its starts go would undo Joel's own refusal. It
-# leaves its mark all the same, as each resume that ends well does: a
-# stop is run once on a machine, so one that finds its resume ran here
-# first came late, its run held up on the way or still asking when the
-# resume was sent, and nothing would be sent after it to let go what it
-# refused or to end the record it put back. Such a stop does nothing:
-# the record stays as its resume left it, or unwritten, and no start is
-# refused. One whose resume runs between its look for that mark and its
-# record's write, a few lines on, still leaves the record standing: that
-# is left open. A stop notes that it names its realms before its record
+# leaves its mark all the same where it can, as each resume that ends
+# well does: a stop is run once on a machine, so one that begins after
+# its resume ran here came late, its run held up on the way, and
+# nothing would be sent after it to let go what it refused or to end
+# the record it put back. Such a stop does nothing: the record stays as
+# its resume left it, or unwritten, and no start is refused. It ends as
+# a failure of its own and says why, so whoever still listens, as where
+# the mark isn't its resume's, is told nothing stopped here. The mark of
+# a resume with nothing to undo is left as it can be: one that can't be
+# written fails no resume, and none is synced, so a power loss may take
+# it. Two things are left open. A stop already asking when its resume
+# runs, its asker gone at its limit, still ends with its starts refused
+# under a record resumed, as before: letting them go here could undo a
+# hold placed since. And a resume that runs between a stop's look for
+# the mark and its record's write, a few lines on, leaves the record
+# standing. A stop notes that it names its realms before its record
 # lands, so no stop cut off between them reads as one made before stops
 # noted theirs.
 case ${act:?} in
 resume)
 	if [ ! -e "$d/$file.json" ]; then
-		: >"$resumed"
+		true 2>/dev/null >"$resumed" || :
 		exit 0
 	fi
 	;;
 *)
 	if [ -e "$resumed" ]; then
-		exit 0
+		echo "the stop's resume ran here before it, so it stops nothing here" >&2
+		exit "${own:?}"
 	fi
 	: >"$noted"
 	;;
@@ -257,18 +265,6 @@ resume)
 	ask stop "$@"
 	says true "$a"
 	if [ "$said" = yes ]; then
-		# Its resume ran here while it asked: whether that let the starts
-		# go before this refused them or found none refused yet, they are
-		# refused now and nothing more is sent, so they are let go here,
-		# which is harmless twice. Where they can't be the run ends
-		# failed, after the resume that was answered well.
-		if [ -e "$resumed" ]; then
-			ask resume "$@"
-			says false "$a"
-			if [ "$said" = no ]; then
-				untold "agents' starts, refused after the stop's resume ran, weren't let go" "$a"
-			fi
-		fi
 		exit 0
 	fi
 	# A hold the node refused is kept or forgotten as pineapple does on
