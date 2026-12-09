@@ -19,8 +19,10 @@
 // to words typed over is held, and one asked before the search ended is
 // let go, what's typed after asked anew. Words whose answer is on its
 // way are asked once, whatever they name, and again only past their
-// bound or once refused. It exits 0 once every case
-// holds, and otherwise 1, saying which didn't. Long because every case
+// bound or once refused. An answer that gives way to another, or comes
+// with nothing asked, is kept by its words and found again unasked, the
+// last few of them, till rows move under them or the search ends. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't. Long because every case
 // runs in that one turn, on one borrower and its link, each counting its
 // asks from those the last one made, so a part split from it would need
 // a check, a daemon stood in and a turn of its own.
@@ -307,7 +309,8 @@ ShellRoot {
             // the words last listed or by Backspace to them: the ask on its way is the one
             // awaited, its time kept. Asked over, two keys made four asks, each stamped as a
             // key's. And the answer to the words typed on, come once what's typed was
-            // answered, is let go unsaid, or it stood in that answer's place.
+            // answered, is kept beside it unsaid, or it stood in that answer's place: let
+            // go, a key's own answer come before its listing searched it was asked again.
             const twice = link.asked;
             const first = asked("pla");
             const typedOn = asked("plan");
@@ -330,19 +333,70 @@ ShellRoot {
                     && JSON.stringify(saidOf) === '["pla"]',
                 JSON.stringify([borrower.found.words, borrower.asking, saidOf]));
             typedOn();
-            Expect.expect("one to the words typed on, come with nothing asked, is let go unsaid",
-                borrower.found.words === "pla" && JSON.stringify(saidOf) === '["pla"]',
-                JSON.stringify([borrower.found.words, saidOf]));
-            const anewOn = asked("plan");
-            Expect.expect("and answered, its words are asked anew once typed again",
-                link.asked === twice + 3 && borrower.asking === "plan",
-                JSON.stringify([link.asked - twice, borrower.asking]));
-            anewOn();
-            Expect.expect("whose answer is taken", borrower.found.words === "plan"
-                && JSON.stringify(saidOf) === '["pla","plan"]',
-                JSON.stringify([borrower.found.words, saidOf]));
+            Expect.expect("one to the words typed on, come with nothing asked, is kept unsaid",
+                borrower.found.words === "pla" && JSON.stringify(saidOf) === '["pla"]'
+                    && borrower.foundKept.has("plan"),
+                JSON.stringify([borrower.found.words, saidOf, [...borrower.foundKept.keys()]]));
+            const keptOn = borrower.search("plan");
+            Expect.expect("and its words, typed again, take that answer with nobody asked",
+                link.asked === twice + 2 && keptOn?.words === "plan"
+                    && borrower.found.words === "plan" && borrower.asking === ""
+                    && JSON.stringify(saidOf) === '["pla"]',
+                JSON.stringify([link.asked - twice, keptOn?.words, borrower.found.words,
+                    borrower.asking, saidOf]));
+            // Typed back to words whose answer gave way to another, that answer is found
+            // again: each Backspace over what was answered a moment ago asked the daemon.
+            const keptBack = borrower.search("pla");
+            Expect.expect("words typed back to find the answer that gave way, unasked",
+                link.asked === twice + 2 && keptBack?.words === "pla"
+                    && borrower.found.words === "pla" && borrower.foundKept.has("plan"),
+                JSON.stringify([link.asked - twice, keptBack?.words, borrower.found.words]));
+            // The answer to words typed over, their ask still out as what's typed is found,
+            // takes what's found, as it did; the words typed are found again, unasked.
+            const onwards = asked("plant");
+            borrower.search("pla");
+            onwards();
+            const backAgain = borrower.search("pla");
+            Expect.expect("an answer to words typed over leaves those typed back to unasked",
+                link.asked === twice + 3 && backAgain?.words === "pla"
+                    && JSON.stringify(saidOf) === '["pla","plant"]',
+                JSON.stringify([link.asked - twice, backAgain?.words, saidOf]));
+            // Only the last few are kept, the oldest let go first, and all of them wherever
+            // what's found is: rows moving under them, and the search's end.
+            const keptFrom = link.asked;
+            ["p1", "p2", "p3"].forEach(words => asked(words)());
+            const oldest = borrower.foundKept.has("plan");
+            const oldestAsk = asked("plan");
+            Expect.expect("past the few kept, the oldest is let go and its words asked",
+                !oldest && link.asked === keptFrom + 4 && borrower.foundKept.has("plant"),
+                JSON.stringify([oldest, link.asked - keptFrom, [...borrower.foundKept.keys()]]));
+            borrower.letFoundGo();
+            const letGoAsk = asked("plant");
+            Expect.expect("and what's found let go, so are the answers kept beside it",
+                borrower.foundKept.size === 0 && link.asked === keptFrom + 5,
+                JSON.stringify([borrower.foundKept.size, link.asked - keptFrom]));
+            // Kept with nothing found, an answer landing once rows had moved under the one
+            // found before it, they're let go as a row moves all the same.
+            const lateOne = asked("p4");
+            asked("p5")();
+            borrower.letFoundGo();
+            lateOne();
+            const keptAlone = borrower.foundKept.has("p4") && borrower.found.words === null;
+            borrower.link.took([borrowed("mover", "", 9216)], []);
+            Expect.expect("kept with nothing found, they're let go as a row moves under them",
+                keptAlone && borrower.foundKept.size === 0,
+                JSON.stringify([keptAlone, [...borrower.foundKept.keys()]]));
+            borrower.link.took([], ["row:calendar:mover"]);
+            asked("p4")();
+            asked("p5")();
             borrower.searched.disconnect(heard);
             borrower.ended();
+            Expect.expect("as they are when the search ends",
+                borrower.foundKept.size === 0 && borrower.found.words === null,
+                JSON.stringify([borrower.foundKept.size, borrower.found.words]));
+            [oldestAsk, letGoAsk].forEach(answer => answer());
+            Expect.expect("and an answer asked before the end is kept no more than taken",
+                borrower.foundKept.size === 0, [...borrower.foundKept.keys()].join(" "));
             // What's typed can name a member every object has. Kept in a plain object, such
             // words read as on their way before they were asked, and never were (a council,
             // 2026-12-09).
