@@ -627,7 +627,7 @@ fn a_join_through_a_programs_room_is_tried_again_only_where_the_program_ends_as_
         "it ends as the second try did: {said}"
     );
     assert!(
-        said.contains("Reconnecting to tern."),
+        said.contains("Lost the link to tern at "),
         "the drop is said: {said}"
     );
     let asked = "run sandbox-1 -- mycelium --realm work attach --on tern 5e55aaaa --through-here";
@@ -1160,13 +1160,18 @@ fn a_cell_opened_through_a_room_is_joined_again_when_the_way_drops() {
         "it ends as the second join does: {said}"
     );
     assert!(
-        said.contains("Reconnecting to tern.\n"),
+        said.contains("Lost the link to tern at ")
+            && said.contains(". Trying again (try 1); Ctrl+C closes this window.\n"),
         "its node still reads the session on tern, and that is said: {said}"
     );
     assert_eq!(
         ssh_runs(dir.path()),
-        [ASKED_OF_SKIFF, ASKED_OF_SKIFF],
-        "skiff is asked again in the same words, by a way that ends when it dies"
+        [
+            ASKED_OF_SKIFF.to_owned(),
+            format!("-o LogLevel=FATAL {ASKED_OF_SKIFF}")
+        ],
+        "skiff is asked again in the same words, by a way that ends when it dies, its SSH \
+         told to say only what ends a link for good"
     );
 }
 

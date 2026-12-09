@@ -1317,6 +1317,15 @@ mod tests {
         std::future::pending()
     }
 
+    /// The one line a join keeps of a link to skiff it lost `at`
+    /// seconds into its test, at the try numbered `tries` since.
+    fn lost(at: u64, tries: u32) -> String {
+        format!(
+            "Lost the link to skiff at 00:00:{at:02}. Trying again (try {tries}); \
+             Ctrl+C closes this window."
+        )
+    }
+
     #[tokio::test(start_paused = true)]
     async fn waits_double_from_a_second_to_at_most_thirty() {
         let mut joining = Scripted::ending(&[
@@ -1339,8 +1348,9 @@ mod tests {
             "each wait doubles, up to 30 seconds"
         );
         assert_eq!(
-            joining.said, ["Reconnecting to skiff."; 7],
-            "saying so once for each try again"
+            joining.said,
+            (1..=7).map(|tries| lost(0, tries)).collect::<Vec<_>>(),
+            "saying so once for each try again, each counted"
         );
     }
 
@@ -1362,6 +1372,45 @@ mod tests {
             joining.gaps(),
             [1, 2, 15 + 1, 2],
             "a join that held 15 seconds waits a second once it drops, then doubles again"
+        );
+    }
+
+    // Joel's home (9 December 2026): the network was down some three
+    // minutes and each window on a session elsewhere said a line of
+    // SSH's and a line of its own a try, one beneath the other, none
+    // saying when the link went or how long it had been tried for.
+    // One line says both: when the link was lost, which stays as it
+    // was said first, and the tries since, which count.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_lost_is_said_with_when_it_was_lost_and_a_count_of_the_tries_since() {
+        let mut joining = Scripted::ending(&[(DROPPED, 0), (DROPPED, 3), (DROPPED, 0), (0, 0)]);
+
+        rejoin("skiff", &mut joining, Waits::default(), never())
+            .await
+            .expect("it joins");
+
+        assert_eq!(
+            joining.said,
+            [lost(0, 1), lost(0, 2), lost(0, 3)],
+            "the time is the first drop's, though the second came four seconds on"
+        );
+    }
+
+    // A try that held is a link found again: the drop that ends it is
+    // a link lost anew, with its own time and its tries counted from
+    // one.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_lost_after_a_try_held_is_said_with_its_own_time_and_counted_from_one() {
+        let mut joining = Scripted::ending(&[(DROPPED, 0), (DROPPED, 15), (DROPPED, 0), (0, 0)]);
+
+        rejoin("skiff", &mut joining, Waits::default(), never())
+            .await
+            .expect("it joins");
+
+        assert_eq!(
+            joining.said,
+            [lost(0, 1), lost(16, 1), lost(16, 2)],
+            "the try that held 15 seconds ended 16 seconds in, and its drop is the first of its own"
         );
     }
 
@@ -1419,7 +1468,7 @@ mod tests {
             joining.told,
             [
                 "(reset)",
-                "Reconnecting to skiff.",
+                lost(0, 1).as_str(),
                 "(reset)",
                 "Harbour work has ended."
             ],
@@ -1470,6 +1519,30 @@ mod tests {
             "joined again as Return was pressed, the node given two seconds to say it ended"
         );
         assert_eq!(joining.keys, Some(VecDeque::new()), "Return was read once");
+    }
+
+    // A join that ended otherwise than as a drop, its window staying
+    // until Return joined it again, lost no link: a drop after it is
+    // a link lost anew, counted from one.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_lost_after_return_joined_a_window_again_is_counted_from_one() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::from([Key::Return])),
+            ends_at: Some(8),
+            ..Scripted::ending(&[(DROPPED, 0), (7, 0), (DROPPED, 0), (0, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 0, "its session ended");
+        let lost: Vec<&str> = (joining.said.iter())
+            .filter_map(|line| line.strip_prefix("Lost the link to skiff at "))
+            .filter_map(|line| line.split_once(". ").map(|(_, counted)| counted))
+            .collect();
+        assert_eq!(
+            lost, ["Trying again (try 1); Ctrl+C closes this window."; 2],
+            "a link lost before the window stayed and one lost after, each its first try"
+        );
     }
 
     #[tokio::test(start_paused = true)]

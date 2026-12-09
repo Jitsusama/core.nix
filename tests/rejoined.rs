@@ -87,6 +87,36 @@ fn asked(dir: &Path) -> String {
     fs::read_to_string(dir.join("asked")).expect("ssh was run")
 }
 
+/// What opens the one line a join keeps of a link to skiff it lost.
+const LOST: &str = "Lost the link to skiff at ";
+
+/// The line a join keeps of a link to skiff it lost, at the try
+/// numbered `tries` since, the time of day it says blanked.
+fn lost(tries: u32) -> String {
+    format!("{LOST}HH:MM:SS. Trying again (try {tries}); Ctrl+C closes this window.")
+}
+
+/// `said` with the time of day blanked in each line a join keeps of a
+/// link to skiff it lost, as [`lost`] says it: a time is two digits
+/// three times over with a colon between, and anything else is left
+/// as it was said.
+fn clockless(said: &str) -> String {
+    let mut parts = said.split(LOST);
+    let mut blanked = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (clock, after) = part.split_at_checked(8).unwrap_or((part, ""));
+        let a_time = clock.len() == 8
+            && (clock.bytes().enumerate()).all(|(at, byte)| match at % 3 {
+                2 => byte == b':',
+                _ => byte.is_ascii_digit(),
+            });
+        blanked.push_str(LOST);
+        blanked.push_str(if a_time { "HH:MM:SS" } else { clock });
+        blanked.push_str(after);
+    }
+    blanked
+}
+
 #[test]
 fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -118,10 +148,13 @@ fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
     .expect("mycelium runs");
 
     assert_eq!(
-        String::from_utf8_lossy(&joined.stderr),
-        "Connection to skiff closed.\nReconnecting to skiff.\n\
-         Connection to skiff closed.\nReconnecting to skiff.\n",
-        "each drop says it reconnects, once"
+        clockless(&String::from_utf8_lossy(&joined.stderr)),
+        format!(
+            "Connection to skiff closed.\n{}\nConnection to skiff closed.\n{}\n",
+            lost(1),
+            lost(2)
+        ),
+        "each drop is said once, with when the link was lost and the tries since"
     );
     assert_eq!(
         String::from_utf8_lossy(&joined.stdout),
@@ -133,13 +166,14 @@ fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
         Some(3),
         "passing on how the join there ended"
     );
+    let words = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=5 -t -- \
+                 skiff mycelium --realm work attach 5e55\n";
     assert_eq!(
         asked(dir.path()),
-        "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=5 -t -- skiff \
-         mycelium --realm work attach 5e55\n"
-            .repeat(3),
+        format!("{words}-o LogLevel=FATAL {words}-o LogLevel=FATAL {words}"),
         "each try runs the words it was given, kept alive so a way that dies unsaid drops, \
-         and bound in connecting so a try into a way that is down ends"
+         and bound in connecting so a try into a way that is down ends; and each try after \
+         a drop has SSH say only what ends a link for good"
     );
     // Told to wait two seconds, then four, it can't end before six
     // however loaded the machine; a window's own second and two would
@@ -236,7 +270,7 @@ fn ctrl_c_while_waiting_to_join_again_ends_it() {
     .expect("mycelium runs");
     let mut said = BufReader::new(joining.stderr.take().expect("its error output"));
     let mut line = String::new();
-    while line != "Reconnecting to skiff.\n" {
+    while clockless(&line) != format!("{}\n", lost(1)) {
         line.clear();
         assert_ne!(
             said.read_line(&mut line).expect("it says"),
@@ -254,6 +288,141 @@ fn ctrl_c_while_waiting_to_join_again_ends_it() {
 
     assert_eq!(ended.code(), Some(130), "as a shell says Ctrl+C");
     assert_eq!(asked(dir.path()).lines().count(), 1, "never trying again");
+}
+
+// Joel's home (9 December 2026): with the network down, each try of
+// each window said SSH's own line of why it could not connect, a
+// column of them. A try that fails to connect ends as a dropped way
+// does, which the join's own line counts, so from the first drop on
+// SSH is told to say only what ends a link for good, a key refused
+// among such; the first try says all SSH would, and words that name
+// what SSH says keep their own.
+#[test]
+fn a_try_after_a_link_is_lost_has_ssh_say_only_what_ends_it_unless_its_words_name_what() {
+    let own = [
+        "--",
+        "ssh",
+        "-o",
+        "LogLevel=ERROR",
+        "-t",
+        "--",
+        "skiff",
+        "mycelium",
+        "attach",
+        "5e55",
+    ];
+    for (words, quiet, named) in [(&[][..], [false, true], 1), (&own[..], [false, false], 2)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        stand_ins(dir.path(), 1);
+        let joined = attaching(
+            dir.path(),
+            &dir.path().join("no-node.sock"),
+            &["--on", "skiff", "--first-wait", "10", "5e55"],
+        )
+        .args(words)
+        .output()
+        .expect("mycelium runs");
+
+        assert_eq!(joined.status.code(), Some(3), "it joined at its second try");
+        let asked = asked(dir.path());
+        let told: Vec<bool> = (asked.lines())
+            .map(|tried| tried.starts_with("-o LogLevel=FATAL "))
+            .collect();
+        assert_eq!(
+            told, quiet,
+            "only a try after a drop is told so, ahead of all its words say: {asked}"
+        );
+        assert_eq!(
+            asked.matches("LogLevel=").count(),
+            named,
+            "and each try names what SSH says once at the most: {asked}"
+        );
+    }
+}
+
+// The same morning, by the orchestrator's word of what a window is
+// to show: one line that stays and counts, replaced by the session's
+// screen when a try holds. Where a terminal shows it, the line ends
+// in no new line and the next is said in its place, on its row
+// cleared from the left edge.
+#[test]
+fn a_window_keeps_one_line_of_a_link_it_lost_and_counts_its_tries_in_place() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 2, "stty cols 200\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let before = window.said_before(LOST);
+    let before = before.expect("the window says its link is lost");
+    assert!(
+        before.ends_with("\r\u{1b}[K"),
+        "on a row cleared from its left edge: {before:?}"
+    );
+    // What puts the terminal back after the second drop opens with a
+    // control: all the window said before it is its line.
+    let first = window.said_before("\u{1b}").expect("a second try drops");
+    assert_eq!(
+        clockless(&format!("{LOST}{first}")),
+        lost(1),
+        "the line says when and counts the try, and ends in no new line: {first:?}"
+    );
+    let between = window.said_before(LOST).expect("the window says so again");
+    assert!(
+        !between.contains('\n') && between.ends_with("\r\u{1b}[K"),
+        "the next is said in its place: no new line, and the row cleared: {between:?}"
+    );
+    let second = window.said_before("joined by");
+    let second = second.expect("the third try joins");
+    assert_eq!(
+        clockless(&format!("{LOST}{second}")),
+        lost(2),
+        "counting the second try, with the session's screen after it: {second:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+// A line wider than its window wraps, and a line that wrapped can't
+// be said again in its place without knowing how many rows it took.
+// So the line is kept to one row, its last column left free: whole
+// where it fits, without what Ctrl+C does where only that fits, cut
+// short where neither does; and whole where the terminal says no
+// width at all.
+#[test]
+fn the_line_of_a_lost_link_is_kept_to_one_row_of_the_window_that_shows_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let narrowing = "case $tries in 1) wide=60 ;; 2) wide=40 ;; *) wide=0 ;; esac\n\
+                     stty cols $wide\nexit 255";
+    stand_ins_ending(dir.path(), 3, narrowing);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let mut shown = Vec::new();
+    for ends in ["\u{1b}", "\u{1b}", "joined by"] {
+        assert!(window.says(LOST), "the window says its link is lost");
+        let line = window.said_before(ends).expect("a try follows");
+        shown.push(clockless(&format!("{LOST}{line}")));
+    }
+    assert_eq!(
+        shown,
+        [
+            format!("{LOST}HH:MM:SS. Trying again (try 1)."),
+            format!("{LOST}HH:MM:SS. Try"),
+            lost(3),
+        ],
+        "60 columns hold it less what Ctrl+C does, 40 hold 39 characters of it, and a \
+         terminal that says no width is said all of it"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
 /// How long a window has to say what a step waits for, however loaded
