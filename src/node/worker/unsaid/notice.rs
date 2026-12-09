@@ -23,7 +23,8 @@ pub(super) enum By {
     Lead { book: bool },
     /// That orchestrator and those the book of starts names for its
     /// hold, `book` where it names any: the reading came up short,
-    /// so who answers to the first is not known.
+    /// so who answers to the first is not known, which the notice
+    /// says whether or not the book names any.
     Both { book: bool },
     /// Those the book names, or nobody where it names none;
     /// `unanswered` where its presence named an orchestrator that no
@@ -124,13 +125,15 @@ impl Seat<'_> {
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This is told to that orchestrator and, \
                  since the book of starts is this node's own record, to the starter and \
-                 owner it names for its hold."
+                 owner that book names for its hold."
             ),
             (true, By::Both { book: true }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
-                 this is told to that orchestrator and to {book}."
+                 it did not check that a session answers to that orchestrator. This is told \
+                 to that orchestrator all the same and, since the book of starts is this \
+                 node's own record, to the starter and owner that book names for its hold."
             ),
             (true, By::Both { book: false }) => write!(
                 text,
@@ -179,34 +182,42 @@ impl Seat<'_> {
         };
         format!("titled \"{}\"{cut}", bounded.replace(['"', '`'], "'"))
     }
-}
 
-/// What a notice told to `cells` says of each that `seat`'s own
-/// connection answered to, by the presence it said last or by the
-/// first address it took, which the log says too: such a cell may
-/// be read by that session started again, which must not take the
-/// notice for another cell's. That it answered there is the
-/// session's word, so the notice says so and reads true for any
-/// other reader too, who is not told it is about itself. Nothing
-/// where there is none.
-pub(super) fn itself(seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
-    let names: BTreeSet<String> = (seat.names.iter())
-        .chain(seat.first.iter())
-        .filter_map(|name| address(name))
-        .collect();
-    let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
-    if own.is_empty() {
-        return String::new();
+    /// What a notice of it told to `cells` says of each that the
+    /// connection of `seat`, its own, answered to, by the presence
+    /// it said last or by the first address it took, which the log
+    /// says too: such a cell may be read by that session started
+    /// again, which must not take the notice for another cell's.
+    /// That it answered there is the session's word, so the notice
+    /// says so, and tells the two readers apart by what no session
+    /// shapes: the hold it ran in, which a hold's program started
+    /// again runs in too and the cell an address is kept for does
+    /// not. A reader that does not know its own hold reads as the
+    /// other, of a session that answered to its address. Nothing
+    /// where there is none.
+    pub(super) fn itself(&self, seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
+        let names: BTreeSet<String> = (seat.names.iter())
+            .chain(seat.first.iter())
+            .filter_map(|name| address(name))
+            .collect();
+        let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
+        if own.is_empty() {
+            return String::new();
+        }
+        let own = own.join(", ");
+        said!(
+            "of the cells to be told that {of}, its own connection answered to {own}, by the \
+             session's word"
+        );
+        let machine = forage::one_line(self.machine);
+        let whose = match stood::repeated(self.held) {
+            Some(held) => format!("whose own hold is {held} on {machine}"),
+            None => format!("that runs in that hold on {machine}"),
+        };
+        format!(
+            " By the session's own word its connection answered to {own}. A reader at such \
+             an address {whose} reads here of its own earlier connection, not of another \
+             cell; any other reader there reads of a session that answered to its address."
+        )
     }
-    let own = own.join(", ");
-    said!(
-        "of the cells to be told that {of}, its own connection answered to {own}, by the \
-         session's word"
-    );
-    format!(
-        " By the session's own word its connection answered to {own}. A reader at such an \
-         address that was that session, or is its cell started again, reads here of its \
-         own earlier connection, not of another cell; any other reader there reads of a \
-         session that answered to its address."
-    )
 }

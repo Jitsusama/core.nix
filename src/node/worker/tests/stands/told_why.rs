@@ -109,12 +109,16 @@ async fn a_telling_to_the_lead_alone_on_a_short_reading_is_said_so_in_the_log() 
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(told(&shared).len(), 1, "the lead alone");
-    assert_eq!(says("are both"), 0, "the log names no cell of the book");
+    assert_eq!(
+        says("beside the book's cells"),
+        0,
+        "the log names no cell of the book"
+    );
     assert_eq!(
         says(
-            "this node could not read every presence, so the orchestrator named, the book \
-             naming no other cell to tell, is alone to be told that 05f6, which hung up in \
-             the hold 5e551011"
+            "this node could not read every presence, so the orchestrator named is \
+             unchecked and, the book naming no other cell to tell, is alone to be told that \
+             05f6, which hung up in the hold 5e551011"
         ),
         1,
         "the log says the lead alone is to be told"
@@ -136,11 +140,76 @@ async fn a_telling_to_both_on_a_short_reading_is_said_in_the_log() {
     assert_eq!(told(&shared).len(), 3, "the lead and the book's two");
     assert_eq!(
         says(
-            "this node could not read every presence, so the orchestrator named and the \
-             book's cells are both to be told that 05f6, which hung up in the hold 5e551011"
+            "this node could not read every presence, so the orchestrator named is \
+             unchecked and, beside the book's cells, is to be told that 05f6, which hung up \
+             in the hold 5e551011"
         ),
         1,
-        "the log says why both are told"
+        "the log says both are told, the orchestrator unchecked"
+    );
+}
+
+// On a short reading with a book the notice gave the short reading
+// as why both are told, which it no longer is, the book's cells
+// being told always, and never said what a short reading does
+// mean: that no session is known to answer to the orchestrator
+// named (council 000064, F2). It says that, and why the book's
+// cells are told, as a whole reading's does.
+#[tokio::test(start_paused = true)]
+async fn a_short_reading_tells_the_books_cells_the_orchestrator_went_unchecked() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 3, "the lead and the book's two: {said:?}");
+    for (to, text) in &said {
+        assert!(
+            text.contains(
+                "so is the orchestrator it named, LEAD01. This node could not read every \
+                 presence, so it did not check that a session answers to that orchestrator. \
+                 This is told to that orchestrator all the same and, since the book of \
+                 starts is this node's own record, to the starter and owner that book names \
+                 for its hold."
+            ),
+            "{to} reads what went unchecked, and why each is told: {text}"
+        );
+    }
+}
+
+// A seat that took its hold's starter's address, as a program below
+// a hold may while that starter is away, had the notice tell a
+// reader there whose cell was started since that it reads of its
+// own earlier connection: the real starter, started again since,
+// is such a reader by those words, and would pass over the hang-up
+// as its own (council 000064, F16). The notice tells the
+// two apart by what the seat can't shape: the hold it ran in.
+#[tokio::test(start_paused = true)]
+async fn a_starter_whose_address_a_seat_took_can_tell_by_its_hold_it_reads_of_another() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "OAR001");
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "OAR001"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001"], "the starter the book names");
+    assert!(
+        said[0].1.contains(
+            "A reader at such an address whose own hold is 5e551011 on skiff reads here of \
+             its own earlier connection, not of another cell; any other reader there reads \
+             of a session that answered to its address."
+        ),
+        "it reads which reader it is by its own hold: {}",
+        said[0].1
     );
 }
 
@@ -243,9 +312,12 @@ async fn a_short_reading_where_the_book_names_the_seat_tells_the_lead_and_that_c
     to.sort_unstable();
     assert_eq!(to, ["peer.3wrkr5", "peer.lead01"], "the cell and the lead");
     assert_eq!(
-        says("the orchestrator named and the book's cells are both to be told that 05f6"),
+        says(
+            "the orchestrator named is unchecked and, beside the book's cells, is to be told \
+             that 05f6"
+        ),
         1,
-        "the log says both are told"
+        "the log says both are told, the orchestrator unchecked"
     );
 }
 
@@ -420,9 +492,9 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
         assert!(
             text.contains(
                 "By the session's own word its connection answered to OAR001, OWN001. A \
-                 reader at such an address that was that session, or is its cell started \
-                 again, reads here of its own earlier connection, not of another cell; any \
-                 other reader there reads of a session that answered to its address."
+                 reader at such an address whose own hold is 5e551011 on skiff reads here \
+                 of its own earlier connection, not of another cell; any other reader \
+                 there reads of a session that answered to its address."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -431,8 +503,8 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
 
 // A lead told alone, which another session answers to, read that
 // the notice was not about another cell where the seat had listed
-// the lead's address, and the log said no other reader may hear it
-// (council 000063). The lead reads of a session that answered to
+// the lead's address, and the log said more than it knew of who
+// may read it (council 000063). The lead reads of a session that answered to
 // its address, and the log says whose word that is.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() {
@@ -467,7 +539,38 @@ async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() 
         1,
         "and the log says whose word it is"
     );
-    assert_eq!(says("no other reader may hear it"), 0, "and no more");
+}
+
+// An orchestrator that started its worker is both the lead that
+// worker names and its hold's starter by the book, the commonest
+// shape in a room, and no test told of such a seat (council 000064,
+// F3): the starter is told once, not twice, the owner beside it,
+// and each reads the starter named as the orchestrator.
+#[tokio::test(start_paused = true)]
+async fn a_lead_that_is_the_books_own_starter_is_told_once_and_the_owner_beside_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("OAR001"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(
+        to,
+        ["peer.oar001", "peer.own001"],
+        "the starter once, and the owner"
+    );
+    for (to, text) in &said {
+        assert!(
+            text.contains(
+                "so is the orchestrator it named, OAR001. This is told to that orchestrator \
+                 and, since the book of starts is this node's own record, to the starter"
+            ),
+            "{to} reads who is told and why: {text}"
+        );
+    }
 }
 
 // On a whole reading the orchestrator a seat named was told alone
@@ -498,7 +601,7 @@ async fn a_lead_a_session_answers_to_is_told_beside_the_books_starter_and_owner(
             text.contains(
                 "so is the orchestrator it named, LEAD01. This is told to that orchestrator \
                  and, since the book of starts is this node's own record, to the starter \
-                 and owner it names for its hold."
+                 and owner that book names for its hold."
             ),
             "{to} reads who is told and why: {text}"
         );
@@ -529,15 +632,22 @@ async fn a_finding_held_back_still_says_what_its_seats_connection_answered_to() 
         ["peer.lead01", "peer.lead02", "peer.oar001", "peer.oar001"],
         "one at once and one held back, each to its lead and the starter"
     );
+    // Each by its own session, whatever order their words sort in.
+    let of = |session: &str| -> &str {
+        let its = format!("its session is {session}");
+        let found = (said.iter()).find(|(to, text)| to == "peer.oar001" && text.contains(&its));
+        found.map_or("", |(_, text)| text.as_str())
+    };
+    let first = of("05f6");
     assert!(
-        !said[2].1.contains("connection answered to"),
-        "the first seat never answered to its starter: {}",
-        said[2].1
+        !first.is_empty() && !first.contains("connection answered to"),
+        "the first seat never answered to its starter: {first}"
     );
+    let held = of("06a7");
     for part in [
         "connection answered to OAR001",
         "\nThis node held this back from 20",
     ] {
-        assert!(said[3].1.contains(part), "it says {part:?}: {}", said[3].1);
+        assert!(held.contains(part), "it says {part:?}: {held}");
     }
 }

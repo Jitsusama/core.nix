@@ -1,7 +1,7 @@
 //! A seat whose program hung up and that nothing in its hold said
-//! again, told once to whoever leads it: the orchestrator its last
-//! presence names, else its hold's starter and owner by the book,
-//! else the log alone. Told once it has stood five minutes in a hold
+//! again, told once to its hold's starter and owner by the book and,
+//! beside them, to the orchestrator its last presence names, or in
+//! the log alone. Told once it has stood five minutes in a hold
 //! that lives, and at once where another session presents in its
 //! hold or its hold parks with no word of a park.
 
@@ -97,7 +97,7 @@ pub(super) async fn later(minutes: u64) {
 // which let a seat choose by a name who hears (council 000063):
 // the starter and owner the book names are told beside it.
 #[tokio::test(start_paused = true)]
-async fn a_seat_nothing_says_again_in_its_living_hold_is_told_to_its_lead_once() {
+async fn a_seat_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and_book_once() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();

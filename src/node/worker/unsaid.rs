@@ -44,7 +44,8 @@
 //! Where there is neither, nobody is told, and the log says so.
 //! Where the reading came up short of some presence, who answers to
 //! a name is not known, and the orchestrator named is told
-//! unchecked, which the log says. The notice is a finding, never an
+//! unchecked, which the log and the notice say. The notice is a
+//! finding, never an
 //! order, and grants nothing: the orchestrator is the session's own
 //! word, as its title is, and the notice says so, with no more than
 //! [`notice::TITLE_MOST`] characters of the title, in quotes. The node wakes
@@ -129,7 +130,7 @@ use crate::wire::Draft;
 
 mod notice;
 
-use notice::{By, Seat, itself};
+use notice::{By, Seat};
 
 /// How long a presence stands, its hold living and nothing presenting
 /// in it, before whoever leads its session is told: five minutes,
@@ -528,9 +529,10 @@ impl<S: Store> Present<'_, S> {
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
         if let By::Both { book } = by {
             let whom = if book {
-                "the orchestrator named and the book's cells are both"
+                "the orchestrator named is unchecked and, beside the book's cells, is"
             } else {
-                "the orchestrator named, the book naming no other cell to tell, is alone"
+                "the orchestrator named is unchecked and, the book naming no other cell to \
+                 tell, is alone"
             };
             said!("this node could not read every presence, so {whom} to be told that {of}");
         }
@@ -538,7 +540,7 @@ impl<S: Store> Present<'_, S> {
             said!("nobody is told that {of}: {}", by.nobody(last.as_ref()));
             true
         } else {
-            let text = seat.told(became) + &itself(&answered, &cells, &of);
+            let text = seat.told(became) + &seat.itself(&answered, &cells, &of);
             let new = Finding {
                 cells,
                 text,
