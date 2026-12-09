@@ -42,6 +42,23 @@ const UNTIL_LISTS: &str = ", and no look tries again until the stops' folder lis
 /// What a machine the stop reached is said to wait on beyond that.
 const AND_RESUMED: &str = " lists and that record reads as resumed";
 
+/// The stop on everything that stands under `state` once a resume
+/// typed there took `took`, and that resume's line.
+fn typed_after(state: &Path, took: &[Took]) -> (Option<String>, String) {
+    let (stands, beside) = pause::typed::after(state);
+    let line = pause::typed::line(&pause::typed::Typed {
+        resumed: &[],
+        undone: took,
+        left: &[],
+        unplanned: None,
+        refused: &[],
+        stands: stands.as_deref(),
+        beside: &beside,
+        unkept: None,
+    });
+    (stands, line)
+}
+
 /// Whether the Mac among `took` is said to hold on, asked nothing.
 fn held_on(took: &[Took]) -> bool {
     took.iter()
@@ -315,17 +332,7 @@ fn an_undo_that_read_neither_its_record_nor_its_folder_is_said_to_wait_on_the_fo
     fs::remove_dir_all(state.join("stops")).expect("the stops' folder taken away");
     fs::write(state.join("stops"), "").expect("a file in the folder's place");
     let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
-    let (stands, beside) = pause::typed::after(&state);
-    let line = pause::typed::line(&pause::typed::Typed {
-        resumed: &[],
-        undone: &took,
-        left: &[],
-        unplanned: None,
-        refused: &[],
-        stands: stands.as_deref(),
-        beside: &beside,
-        unkept: None,
-    });
+    let (_, line) = typed_after(&state, &took);
     let waits = "here couldn't read its stop's record, which holds again if it reads as \
                  standing, in a folder that won't list: Not a directory (os error 20), and \
                  no look tries again until the stops' folder lists; ";
@@ -359,6 +366,141 @@ fn an_undo_that_read_neither_its_record_nor_its_folder_is_said_to_wait_on_the_fo
         tried,
         "and the look that lists it, no folder holding no stop, tries the undo again \
          and takes this machine's step: {lists:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothing_here() {
+    let (state, mut here) = stopped("owed-under-heard");
+    fs::remove_file(state.join(RECORD)).expect("the record taken away");
+    // A stop on everything said elsewhere and given to this machine:
+    // its record stands here, and nothing is kept paused for it.
+    let heard = serde_json::json!({"id": "stop-all-9", "reaches": ["everything"], "shadow": false});
+    fs::write(state.join("stops/stop-all-9.json"), heard.to_string()).expect("a stop heard");
+    here.asked.clear();
+    let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
+    let typed = (
+        asked_with(&here, "thaw").len(),
+        asked_with(&here, "machine=mac").len(),
+    );
+    let (stands, line) = typed_after(&state, &took);
+    assert!(
+        typed == (1, 0) && held_on(&took) && stands.as_deref() == Some("stop-all-9"),
+        "a resume typed under a stop on everything that paused nothing here tries the \
+         undo of the stop whose record is gone: this machine's work is thawed, and \
+         the Mac, asked nothing, is said to hold on: {took:?} {stands:?} {:?}",
+        here.asked
+    );
+    assert_eq!(
+        line,
+        format!(
+            "thawing every session on here; mac {HOLDS_ON}; stop-all-9 still stands, so \
+             agents stay stopped at least until it is resumed too\n"
+        ),
+        "and its line says so under the stop that stands, with no minute's try and no \
+         agent said to carry on"
+    );
+    let looked = tended(&plan(), &state, 2 + 60_000, &mut here);
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert!(
+        looked.took.len() == 1
+            && looked.took[0].0 == "stop-all-1"
+            && held_on(&looked.took[0].1)
+            && here.asked.is_empty()
+            && paused["undone"].is_null(),
+        "a look a minute on tries it under that stop too, which holds no undo back as \
+         one kept paused here would: with this machine's work thawed already it asks \
+         nothing, and says the Mac holds on still, the pause not marked undone: \
+         {looked:?} {paused} {:?}",
+        here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn two_stops_whose_records_are_gone_are_counted_on_the_line_a_typed_resume_says() {
+    let (state, mut here) = stopped("owed-two-gone");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
+    for record in [RECORD, "stops/stop-all-2.json"] {
+        fs::remove_file(state.join(record)).expect("the record taken away");
+    }
+    here.asked.clear();
+    let took = pause::settle(&plan(), &state, "here", 4, &mut here).expect("settles");
+    let held = took
+        .iter()
+        .filter(|one| one.machine == "mac" && one.failed == [HOLDS_ON])
+        .count();
+    let (stands, line) = typed_after(&state, &took);
+    assert!(
+        held == 2 && stands.is_none() && asked_with(&here, "machine=mac").is_empty(),
+        "a resume typed where two stops' records are gone asks the Mac nothing for \
+         either, and says for each that it holds on: {took:?} {stands:?} {:?}",
+        here.asked
+    );
+    assert_eq!(
+        line,
+        format!(
+            "resuming every session on here; mac (for each of 2 stops) {HOLDS_ON}; other \
+             agents carry on within a minute\n"
+        ),
+        "and its line names the Mac once, with the two stops whose records are owed \
+         back, counted from what the undo itself took and not from rows made by hand"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
+    let state = scratch("owed-named-twice");
+    let mut here = machine();
+    let twice = Plan {
+        machines: vec!["mac".to_owned(), "mac".to_owned()],
+        ..plan()
+    };
+    pause::stop(&twice, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let kept = state.join("paused/stop-all-1.json");
+    let once = serde_json::json!([{"machine": "mac", "realm": null, "asked": true}]);
+    assert!(
+        asked_with(&here, "machine=mac").len() == 1 && json(&kept)["machines"] == once,
+        "a plan that names the Mac twice has its stop ask the Mac once, and keep it \
+         once: {:?} {}",
+        here.asked,
+        json(&kept)
+    );
+    // A stop kept by a pineapple that told no two namings apart, the
+    // first of them not yet asked, which reached the Mac in a realm too.
+    let mut older = json(&kept);
+    older["machines"] = serde_json::json!([
+        {"machine": "mac", "realm": null, "asked": false},
+        {"machine": "mac", "realm": null, "asked": true},
+        {"machine": "mac", "realm": "work", "asked": true},
+    ]);
+    fs::write(&kept, older.to_string()).expect("the stop as an older one kept it");
+    fs::remove_file(state.join(RECORD)).expect("the record taken away");
+    let mut left = pause::left(&state);
+    left.retain(|one| one.contains("mac"));
+    here.asked.clear();
+    let took = pause::settle(&twice, &state, "here", 2, &mut here).expect("settles");
+    let (_, line) = typed_after(&state, &took);
+    assert_eq!(
+        (left, line, json(&kept)["machines"].clone()),
+        (
+            vec!["mac, mac (in work) not yet resumed".to_owned()],
+            format!(
+                "resuming every session on here; mac and mac (in work) {HOLDS_ON}; other \
+                 agents carry on within a minute\n"
+            ),
+            serde_json::json!([
+                {"machine": "mac", "realm": null, "asked": true},
+                {"machine": "mac", "realm": "work", "asked": true},
+            ])
+        ),
+        "and a stop kept naming it twice is said, where nothing is undone yet, to \
+         leave the Mac and the Mac in its realm not yet resumed, each once; its undo \
+         takes the Mac as one machine, asked if either naming was, and as one more \
+         in the realm it was reached in besides: one stop's record is owed back, so \
+         its line counts no stops, and it is kept once for each to be asked: {took:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
