@@ -80,6 +80,14 @@ printf '%s\\n' \"$1\" \"$3\" \"$4\" \"$5\" \"$6\"
 sleep 300
 ";
 
+/// What stands in for the desktop's shell on the portal's path, as
+/// `qs`: it keeps the words it was told in the home, a line each time
+/// it is run, and answers that it heard, as the shell does.
+const SHELL: &str = "#!/bin/sh
+printf '%s\\n' \"$*\" >> \"$HOME/told\"
+echo heard
+";
+
 /// Runs `portal gate room` against a node whose one session's record is
 /// `session`, in a home with no theme.
 fn opened(session: serde_json::Value) -> Running {
@@ -122,9 +130,10 @@ fn asked_in(
 }
 
 /// A node that holds `cells` and says `session` of each one's session,
-/// and a home for the portal to run in: it holds the stand-in for
-/// `mycelium`, a theme where the test gave one, and a runtime folder
-/// with the node's socket in it as the harbour realm's.
+/// and a home for the portal to run in: it holds the stand-ins for
+/// `mycelium` and the desktop's shell, a theme where the test gave
+/// one, and a runtime folder with the node's socket in it as the
+/// harbour realm's.
 fn at_home(
     cells: serde_json::Value,
     session: serde_json::Value,
@@ -143,20 +152,22 @@ fn at_home(
     }
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-in");
-    // A shell writes the stand-in, so the file is never open for writing
+    // A shell writes each stand-in, so the file is never open for writing
     // in this process, where a join another test starts just then could
     // take the open file with it and have the stand-in refused as busy.
-    let written = Command::new("sh")
-        .args([
-            "-c",
-            "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
-            "sh",
-        ])
-        .arg(MYCELIUM)
-        .arg(tools.join("mycelium"))
-        .status()
-        .expect("a shell to write the stand-in");
-    assert!(written.success(), "the stand-in wasn't written");
+    for (name, script) in [("mycelium", MYCELIUM), ("qs", SHELL)] {
+        let written = Command::new("sh")
+            .args([
+                "-c",
+                "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
+                "sh",
+            ])
+            .arg(script)
+            .arg(tools.join(name))
+            .status()
+            .expect("a shell to write the stand-in");
+        assert!(written.success(), "the stand-in for {name} wasn't written");
+    }
     (node, home)
 }
 
@@ -185,6 +196,9 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         &format!("PATH={}:{path}", tools.display()),
         &format!("SOCKET_GIVEN={}", node.socket.display()),
         "MYCELIUM_REALM=harbour",
+        // The app id its window goes by, as the sessions' kitty gives
+        // one it opens.
+        "MYCELIUM_APP_ID=pi-session.0check",
         "XDG_CONFIG_HOME=",
         // What the portal keeps is kept under the test's own home, and
         // the realm's socket is looked for there.
@@ -230,6 +244,12 @@ impl Running {
         self.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
         self.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(self.ended(), Some(0), "closing it isn't a failure");
+    }
+
+    /// What the shell standing in was told, a line each time, which
+    /// is whole once the portal has ended.
+    fn told(&self) -> String {
+        std::fs::read_to_string(self.home.0.join("told")).unwrap_or_default()
     }
 
     /// What the terminal says next, where it says anything within a
@@ -586,6 +606,45 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     assert!(said.contains("killed by a signal"), "it said: {said}");
 }
 
+/// Runs `portal gate room` on a cell whose session the node says runs
+/// `here` or on another machine, joined by a shell running `script`,
+/// and gives what the shell standing in was told once it ended.
+fn told_of_a_join(here: bool, script: &str) -> String {
+    let running = opened(
+        json!({"key": "session:id-GATE01", "held": "h1", "here": here,
+        "attach": ["sh", "-c", script]}),
+    );
+    running.ended();
+    running.told()
+}
+
+// Joel, 9 December 2026: the windows he had on two rooms' sessions
+// shut under them and nothing said which they were. The shell offers
+// such a session again once it is told its join was cut, and of a
+// portal's window only the portal knows which cell that was.
+#[test]
+fn a_join_that_ends_badly_under_a_cell_another_machine_runs_is_told_to_the_shell() {
+    // Killed, it is said as every shell says a signal's end: by 128
+    // and the signal, with the app id its window was given.
+    assert_eq!(
+        told_of_a_join(false, "kill -TERM $$"),
+        "ipc call sessions joinEnded GATE01 143 pi-session.0check\n"
+    );
+    // A way lost ends a join with ssh's own code.
+    assert_eq!(
+        told_of_a_join(false, "exit 255"),
+        "ipc call sessions joinEnded GATE01 255 pi-session.0check\n"
+    );
+    // A session that ended is no join cut, and the shell offers no
+    // join of a cell this machine runs.
+    assert_eq!(told_of_a_join(false, "exit 0"), "", "a good end was told");
+    assert_eq!(
+        told_of_a_join(true, "kill -TERM $$"),
+        "",
+        "the end of a join to one of this machine's cells was told"
+    );
+}
+
 #[test]
 fn a_session_held_here_with_no_words_is_joined_through_the_node_it_was_read_from() {
     let running = opened(json!({"key": "session:id-GATE01", "held": "h1", "here": true}));
@@ -610,7 +669,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     let running = opened(json!([
         {"key": "session:id-GATE01", "held": "h1", "here": true,
             "attach": ["sh", "-c", "echo ready; sleep 300"]},
-        {"key": "session:id-MIRROR", "held": "h2", "here": true,
+        {"key": "session:id-MIRROR", "held": "h2", "here": false,
             "attach": ["sh", "-c", "echo the mirror; read -r word; echo no $word answers; exit 7"],
             "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
     ]));
@@ -675,6 +734,12 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
         assert!(said.contains(part), "{part:?} wasn't said: {said}");
     }
     assert!(!said.contains("GATE01"), "the cell left was named: {said}");
+    // The shell is told of that cell too, which another machine runs.
+    assert_eq!(
+        running.told(),
+        "ipc call sessions joinEnded MIRROR 7 pi-session.0check\n",
+        "the shell wasn't told which cell's join ended"
+    );
 }
 
 #[test]
