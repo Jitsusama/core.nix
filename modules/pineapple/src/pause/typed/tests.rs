@@ -673,6 +673,7 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-1.stopped-new",
         "stop-all-1.stopped-",
         "stop-all-4.stopped-",
+        "stop-all-4.resumed",
         "stop-all-10.stopped",
         "stop-all-2.stopped",
         "stop-all-2.resumed",
@@ -697,7 +698,7 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
          stop's record or goes on from one past a dot, or holds what no realm's name \
          as a file's does, while a realm named near any of those is still read, the \
          one that stop's id is made of too, and a realm named by nothing reads as \
-         mycelium's own, said once"
+         mycelium's own, said once, which the bare mark's resume doesn't let go"
     );
     assert_eq!(
         refused_here(&stops, &["stop-all-1.stopped-lab".to_owned()]),

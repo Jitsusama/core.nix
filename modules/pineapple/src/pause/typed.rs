@@ -255,10 +255,13 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
 /// the record and marks of another stop, whose id goes on from this
 /// stop's mark. So a realm whose own name ends as a record does is
 /// left unseen, and with it any realm of this stop whose name goes on
-/// past a dot from that one's, or from what such another stop's
-/// record is kept under: a realm the module names holds no dot. And
+/// past a dot from what comes before that ending, or from what such
+/// another stop's record is kept under; and what is by name another
+/// stop's own mark is read as that stop's, though this one wrote it
+/// for a realm holding a dot: a realm the module names holds no dot. And
 /// another stop's marks are told from this one's only while its
-/// record is there.
+/// record is there. A dash mark is let go by its own resume's mark,
+/// a dash alone after it, and not by the bare one's.
 #[must_use]
 pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(stops)
