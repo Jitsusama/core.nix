@@ -448,7 +448,8 @@ Scope {
         placings += 1;
         // What was found was found among the rows before, so it's asked
         // again of these, unless none of them moved (Found.reranks).
-        if (found.words !== null && Found.reranks(before, keys, said.concat(dropped)))
+        if ((found.words !== null || foundKept.size > 0)
+                && Found.reranks(before, keys, said.concat(dropped)))
             letFoundGo();
         if (notes)
             link.noted("placing", placing);
@@ -602,6 +603,16 @@ Scope {
     // answer.
     property var found: Found.foundOf(null, null)
     readonly property var foundMade: ({})
+    // The last few answers that aren't `found`, by their words: one `found` gave way to, and
+    // one that came with nothing asked. Words searched that one of them answered take it
+    // (`foundTakes`) rather than ask again, so typing back over what was typed lists at once,
+    // as the notices' search does (PastNotices' `answers.kept`). Let go, each was asked a
+    // second time: Backspace to words answered a moment ago cost a round trip, and a key's own
+    // answer, come once a refresh's had ended the ask and before the key's listing searched
+    // it, was dropped and its words asked a third time (a council, 2026-12-09). In a Map, as
+    // `onTheirWay` is, and let go wherever `found` is but for another answer taking its place.
+    readonly property var foundKept: new Map()
+    readonly property int foundKeptMost: 4
     property string asking: ""
     // When the words asked were asked, for a place to tell an answer come within a frame of
     // its key from one come late. Stamped once, as the ask is made: a place stamping it at each
@@ -692,6 +703,10 @@ Scope {
         }
         if (found.words === words)
             return found;
+        if (foundKept.has(words)) {
+            foundTakes(foundKept.get(words));
+            return found;
+        }
         const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
@@ -757,23 +772,42 @@ Scope {
         typedAgain();
     }
 
-    // What was found let go, as rows moving under it ask it again; an
-    // answer still to come is taken all the same.
+    // What was found let go, as rows moving under it ask it again, with the answers kept
+    // beside it, found among the same rows; an answer still to come is taken all the same.
     function letFoundGo() {
         found = Found.foundOf(null, null);
+        foundKept.clear();
         for (const key of Object.keys(foundMade))
             delete foundMade[key];
     }
 
+    // An answer kept beside `found`, the newest last and the oldest let go past a few.
+    function foundKeeps(one) {
+        foundKept.delete(one.words);
+        foundKept.set(one.words, one);
+        if (foundKept.size > foundKeptMost)
+            foundKept.delete(foundKept.keys().next().value);
+    }
+
+    // An answer taking `found`'s place, which is kept beside it, the rows made of it let go.
+    function foundTakes(one) {
+        if (found.words !== null)
+            foundKeeps(found);
+        foundKept.delete(one.words);
+        for (const key of Object.keys(foundMade))
+            delete foundMade[key];
+        found = one;
+    }
+
     // An answer taken, even one to words typed over since, while what was
     // typed on is asked, unless it was asked before the search last ended.
-    // One to words typed over that comes with nothing asked is let go, and
-    // nothing said of it: what's typed was answered before it, words asked
-    // before these and typed back to (`onTheirWay`), and taken, it stood in
-    // that answer's place till the words were asked a third time. One that
-    // didn't come, the daemon gone, is asked again once it's back (`lost`),
-    // if it's still what's asked and the rows are drawn, and only once
-    // (`reasked`).
+    // One to words typed over that comes with nothing asked is kept beside
+    // what's found (`foundKept`), and nothing said of it: what's typed was
+    // answered before it, words asked before these and typed back to
+    // (`onTheirWay`), and taken, this one would stand in that answer's
+    // place. One that didn't come, the daemon gone, is asked again once
+    // it's back (`lost`), if it's still what's asked and the rows are
+    // drawn, and only once (`reasked`).
     function answered(words, answer, ending, most, atOnce) {
         if (ending !== searchesEnded)
             return;
@@ -814,10 +848,12 @@ Scope {
             return;
         }
         searchless = false;
-        if (!wanted)
+        const one = Found.foundOf(words, answer);
+        if (!wanted) {
+            foundKeeps(one);
             return;
-        letFoundGo();
-        found = Found.foundOf(words, answer);
+        }
+        foundTakes(one);
         searched(words);
     }
 
