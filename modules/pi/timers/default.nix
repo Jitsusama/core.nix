@@ -55,6 +55,14 @@ let
     "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
     "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
   ];
+  # Whether a night's sweep may start: from 01:00 to 05:00, so one begun
+  # in the last minute still judges its 80 minutes before the day's work.
+  # A condition of its unit's, since a timer fires on waking for an hour
+  # a sleep took, and by day a run that long reads beside Joel.
+  sweepsByNight = pkgs.writeShellScript "pi-sweep-by-night-hours" ''
+    hour=$(${lib.getExe' pkgs.coreutils "date"} +%-H)
+    [ "$hour" -ge 1 ] && [ "$hour" -lt 5 ]
+  '';
   sweepProviders = config.jitsusama.pi.sweep.providerModules;
   # Whether pi's SSH agent proxy runs here, as home.nix and host.nix decide
   # it, so the sweep is pointed at its socket only where there is one.
@@ -206,8 +214,12 @@ in
         # hand's started while a timer's run waits for room, past its one
         # read of the stamp, still sweeps back to back with it, in a
         # window of that wait's 15 minutes. A held run says nothing until
-        # it starts; systemctl --user list-jobs shows it waiting.
-        After = [ "pi-sweep-now.service" ];
+        # it starts; systemctl --user list-jobs shows it waiting. A
+        # night's sweep holds a timer's run back the same way.
+        After = [
+          "pi-sweep-now.service"
+          "pi-sweep-by-night.service"
+        ];
         ConditionPathExists = sweepScript;
         # A switch would otherwise stop a sweep partway through its trees.
         X-SwitchMethod = "keep-old";
@@ -376,7 +388,10 @@ in
     systemd.user.services.pi-sweep-now =
       let
         timed = config.systemd.user.services.pi-sweep;
-        after = lib.remove "pi-sweep-now.service" (lib.toList (timed.Unit.After or [ ]));
+        after = lib.subtractLists [
+          "pi-sweep-now.service"
+          "pi-sweep-by-night.service"
+        ] (lib.toList (timed.Unit.After or [ ]));
       in
       {
         Unit =
@@ -389,6 +404,42 @@ in
           ExecCondition = sweepWaits;
         };
       };
+    # The sweep by hand, three times a night, told it is one: the harness
+    # holds a timer's run to five minutes of judging, so a person at the
+    # keys never waits on it, and a run that says it was asked for
+    # (PI_SWEEP_BY_HAND) judges until its trees are judged or its 80
+    # minutes end. With a rest of about 90 minutes between a timer's
+    # runs, a backlog never drained: on 9 December a run judged 71 trees
+    # and left 175 for the next, with about a thousand standing. So the
+    # backlog is judged while nobody waits: at 01:00, 02:30 and 04:00, a
+    # run still going letting the next pass, and only in the night's
+    # hours, by its first condition. It still waits for room, stands
+    # down for a call and takes the sweep's lock as any run does.
+    systemd.user.services.pi-sweep-by-night =
+      let
+        hand = config.systemd.user.services.pi-sweep-now;
+      in
+      {
+        Unit = hand.Unit // {
+          Description = "Sweeps ended pi sessions' work trees by night, until all are judged";
+        };
+        Service = hand.Service // {
+          ExecCondition = [
+            "${sweepsByNight}"
+            hand.Service.ExecCondition
+          ];
+          Environment = lib.toList hand.Service.Environment ++ [ ''"PI_SWEEP_BY_HAND=1"'' ];
+        };
+      };
+    systemd.user.timers.pi-sweep-by-night = {
+      Unit.Description = "Sweeps ended pi sessions' work trees three times a night";
+      Timer.OnCalendar = [
+        "*-*-* 01:00"
+        "*-*-* 02:30"
+        "*-*-* 04:00"
+      ];
+      Install.WantedBy = [ "timers.target" ];
+    };
     systemd.user.timers.pi-sweep = {
       Unit.Description = "Sweeps ended pi sessions' work trees, each quarter hour past a rest";
       Timer = {

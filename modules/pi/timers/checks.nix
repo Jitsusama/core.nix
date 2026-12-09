@@ -88,7 +88,8 @@ onLinux {
   # Ended sessions' work trees are swept in a unit of their own, among
   # agents' commands, each quarter hour, rather than on a pi host's
   # one thread, or by hand past its rest in a unit that differs from it
-  # by that and the timer's waiting for it alone; a Mac, with no
+  # by that and the timer's waiting for it alone, as it waits for the
+  # night's (pi-sweeps-a-backlog-by-night); a Mac, with no
   # systemd, gets none yet. That the hosts stand down after it is the
   # harness's to prove, in its tests, and that systemd holds a start
   # job back behind one under way, systemd's.
@@ -101,6 +102,7 @@ onLinux {
       # The sweep by hand, which the rest's journal line names, by one
       # name throughout, so a unit renamed but not in the line fails.
       hand = "pi-sweep-now";
+      night = "pi-sweep-by-night";
       handOf = account: account.systemd.user.services.${hand} or { Unit = { }; };
       now = handOf home;
       # A machine's own ordering of the timer's unit, which the hand's
@@ -217,7 +219,7 @@ onLinux {
       ];
     in
     holds "pi-sweeps-work-trees-in-a-unit-of-its-own"
-      "pi's tree sweep doesn't run only each quarter hour by the wall clock, within ten seconds, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest after the last sweep ended, at most 90 minutes, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or it or its sweep by hand reaches a Mac, or its sweep by hand differs from it but by its rest, its name and the timer's run waiting on it, drops an ordering a machine gave the timer's unit, isn't the unit the rest's line names, is run by a timer or wanted by a target, or a timer's run doesn't wait for it to end."
+      "pi's tree sweep doesn't run only each quarter hour by the wall clock, within ten seconds, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest after the last sweep ended, at most 90 minutes, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or it or its sweep by hand reaches a Mac, or its sweep by hand differs from it but by its rest, its name and the timer's run waiting on it, drops an ordering a machine gave the timer's unit, isn't the unit the rest's line names, is run by a timer or wanted by a target, or a timer's run doesn't wait for it, or for the night's sweep, to end."
       (
         lib.elem "timers.target" timer.Install.WantedBy
         &&
@@ -276,11 +278,16 @@ onLinux {
         && !(mac.systemd.user.services ? pi-sweep)
         && !(mac.systemd.user.services ? ${hand})
         && but [ "Description" "After" ] now.Unit == but [ "Description" "After" ] service.Unit
-        && lib.toList (service.Unit.After or [ ]) == [ "${hand}.service" ]
+        &&
+          lib.toList (service.Unit.After or [ ]) == [
+            "${hand}.service"
+            "${night}.service"
+          ]
         && !(now.Unit ? After)
         &&
           lib.sort lib.lessThan givenAfter == [
             "graphical-session.target"
+            "${night}.service"
             "${hand}.service"
           ]
         && lib.toList (givenNow.After or [ ]) == [ "graphical-session.target" ]
@@ -291,6 +298,62 @@ onLinux {
         && !(lib.elem hand timedRuns)
         && lib.elem "pi-sweep" timedRuns
       );
+
+  # A backlog of ended sessions' trees is judged by night: the sweep by
+  # hand, told it is one so the harness lets it judge past a timer's
+  # five minutes, three times a night and only in the night's hours,
+  # differing from the hand's unit by that alone; a Mac gets none.
+  pi-sweeps-a-backlog-by-night =
+    let
+      home = account workstation;
+      mac = account macWorkstation;
+      hand = home.systemd.user.services.pi-sweep-now;
+      night = home.systemd.user.services.pi-sweep-by-night;
+      timer = home.systemd.user.timers.pi-sweep-by-night;
+      but = names: unit: removeAttrs unit names;
+      conditions = lib.toList night.Service.ExecCondition;
+    in
+    holds "pi-sweeps-a-backlog-by-night"
+      "pi's tree sweep by night differs from the sweep by hand by more than its name, its hours and saying it was asked for, doesn't check the night's hours before it waits for room, runs at other times than 01:00, 02:30 and 04:00, catches up by day a night missed, is wanted by a target itself, isn't waited for by a timer's run, or reaches a Mac."
+      (
+        but [ "Description" ] night.Unit == but [ "Description" ] hand.Unit
+        &&
+          but [ "ExecCondition" "Environment" ] night.Service == but [
+            "ExecCondition"
+            "Environment"
+          ] hand.Service
+        &&
+          lib.toList night.Service.Environment
+          == lib.toList hand.Service.Environment ++ [ ''"PI_SWEEP_BY_HAND=1"'' ]
+        && lib.length conditions == 2
+        && lib.hasSuffix "-pi-sweep-by-night-hours" (lib.head conditions)
+        && lib.elemAt conditions 1 == lib.head (lib.toList hand.Service.ExecCondition)
+        &&
+          timer.Timer == {
+            OnCalendar = [
+              "*-*-* 01:00"
+              "*-*-* 02:30"
+              "*-*-* 04:00"
+            ];
+          }
+        && lib.elem "timers.target" timer.Install.WantedBy
+        && !(night ? Install)
+        && lib.elem "pi-sweep-by-night.service" (lib.toList home.systemd.user.services.pi-sweep.Unit.After)
+        && !(mac.systemd.user.services ? pi-sweep-by-night)
+        && !(mac.systemd.user.timers ? pi-sweep-by-night)
+      );
+
+  # The night sweep's hours, the condition its unit starts with, at the
+  # edges of the night and by day (sweep-by-night-hours.sh).
+  pi-sweeps-by-night-only-at-night =
+    let
+      night = (account workstation).systemd.user.services.pi-sweep-by-night;
+      hours = lib.head (lib.toList night.Service.ExecCondition);
+    in
+    pkgs.runCommandLocal "pi-sweeps-by-night-only-at-night" { } ''
+      ${lib.getExe pkgs.bash} ${./sweep-by-night-hours.sh} ${lib.getExe' pkgs.libfaketime "faketime"} ${hours}
+      touch $out
+    '';
 
   # The sweep's room check, the one its unit runs, over readings of a
   # quiet machine, one at each mark, one past each, the worst of several
