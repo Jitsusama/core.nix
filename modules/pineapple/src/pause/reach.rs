@@ -30,11 +30,15 @@ impl Reached {
     }
 
     /// Its machine's name, with its realm in brackets where it has
-    /// one, so the same machine in two realms reads as two.
+    /// one, so the same machine in two realms reads as two. Each is
+    /// said on one short line ([`one_line`]), as where a step it
+    /// couldn't take is told, so neither can break the line it is
+    /// said on or turn it around, whoever says it.
     pub fn named(&self) -> String {
+        let machine = one_line(&self.machine, " ");
         match &self.realm {
-            Some(realm) => format!("{} (in {realm})", self.machine),
-            None => self.machine.clone(),
+            Some(realm) => format!("{machine} (in {})", one_line(realm, " ")),
+            None => machine,
         }
     }
 
@@ -647,8 +651,38 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-    use super::{BEGUN, didnt_run, without_begun};
-    use crate::pause::{Runs, System};
+    use super::{BEGUN, Reached, didnt_run, without_begun};
+    use crate::pause::{Runs, SAID_MOST, System};
+
+    #[test]
+    fn a_machine_reached_is_named_on_one_short_line_with_its_realm() {
+        let named = |machine: &str, realm: Option<&str>| {
+            let reached = Reached {
+                machine: machine.to_owned(),
+                realm: realm.map(str::to_owned),
+                asked: true,
+            };
+            reached.named()
+        };
+        assert_eq!(
+            (named("mac", None), named("mac", Some("work"))),
+            ("mac".to_owned(), "mac (in work)".to_owned()),
+            "a machine is named as it is, its realm in brackets where it has one"
+        );
+        assert_eq!(
+            named("mac\n<3>forged", Some("work\u{1b}[2K\r")),
+            "mac <3>forged (in work [2K)",
+            "what would break the line or turn it around, in the name or the realm, is \
+             told as a blank"
+        );
+        let long = "\u{e9}".repeat(SAID_MOST + 1);
+        let cut = named(&long, Some(&long));
+        assert!(
+            cut.chars().count() < 2 * SAID_MOST + 20 && cut.ends_with("\u{e9})"),
+            "and each is cut to a short line's length, the brackets kept: {} characters",
+            cut.chars().count()
+        );
+    }
 
     /// How a program ending as `line` says ends, run as the stop runs
     /// mycelium, fails.
