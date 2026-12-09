@@ -143,6 +143,20 @@ in
         once.
       '';
     };
+    githubThroughGh = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9](-?[A-Za-z0-9])*");
+      default = [ ];
+      example = [ "someone" ];
+      description = ''
+        The GitHub owners whose changes the built-in program reads through
+        gh's own sign-in rather than the broker's token, which reads only
+        the repositories the GitHub App is installed on, as repos reads
+        those (`jitsusama.repos.throughGh`). Read-only and fixed: gh is
+        asked its token afresh each round, which is held in memory alone
+        and sent with the one query to GitHub's GraphQL endpoint. None by
+        default, and with none gh is never asked.
+      '';
+    };
     hosts = lib.mkOption {
       type = lib.types.attrsOf host;
       default = { };
@@ -212,6 +226,13 @@ in
         # systemd, and its host is then said unread by the reader.
         LoadCredential = credentials;
         TimeoutStartSec = "${toString longest}s";
+        # The owners the built-in program reads through gh, and the gh it
+        # asks, set only where a machine names some, so gh is asked
+        # nowhere else.
+        Environment = lib.optionals (changes.githubThroughGh != [ ]) [
+          "CHANGES_GITHUB_THROUGH_GH=${lib.concatStringsSep "," changes.githubThroughGh}"
+          "CHANGES_GITHUB_GH=${lib.getExe config.programs.gh.package}"
+        ];
         # A node takes what was found only from the person's own login,
         # outside every slice agents run in, so this is the account's
         # daemons' slice. Its programs sign in as the person does, so
