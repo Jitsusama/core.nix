@@ -143,7 +143,10 @@ while it waits stops only the wait, and a run stopped under it ends the ask with
 yes and starts none. On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
-(`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among
+(`tools/merge-net/src/ready/overlap.rs`), but none of them where all that
+reaches the change is files both moved that no build compiles, no nix file
+among them, and the pass is no more than ninety minutes behind main
+(`tools/merge-net/src/ready/weighed/pass.rs`); and where main moved a nix file among
 them it evaluates the checks' names at the pass and at the merge, to build each
 check main has added (`tools/merge-net/src/ready/added.rs`). Once that build passes it isn't
 made again while main moves nothing that reaches the change, as any pass is judged, and no

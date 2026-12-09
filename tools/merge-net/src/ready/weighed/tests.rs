@@ -296,6 +296,7 @@ fn asked_as(
         reached: &reached,
         say: &|_| {},
         through: &|_, _| {},
+        pass: &|| None,
     };
     (speaks(&kept, &asks), asked.into_inner())
 }
@@ -609,6 +610,7 @@ fn weighed_as(
             },
             say: &|line| said.borrow_mut().push(line.to_owned()),
             through: &through,
+            pass: &|| None,
         };
         let _ = merges_by(root, "0123abcd", (&named, "yes"), &asks, &weigh);
         now += 60;
@@ -739,8 +741,8 @@ fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_wa
 #[test]
 fn each_weighing_heard_through_a_landing_is_a_line_that_can_be_counted() {
     let root = scratch("through");
-    heard_through(&root, ("0123", "b2"), "a1", "m, n", 1000);
-    heard_through(&root, ("4567", "c3"), "b2", "p", 1060);
+    heard_through(&root, ("0123", "b2"), ("a1", "weighing"), "m, n", 1000);
+    heard_through(&root, ("4567", "c3"), ("b2", "pass"), "p", 1060);
     let kept = fs::read_to_string(root.join("through.jsonl")).unwrap();
     fs::remove_dir_all(&root).unwrap();
     let lines: Vec<Value> = kept
@@ -750,8 +752,10 @@ fn each_weighing_heard_through_a_landing_is_a_line_that_can_be_counted() {
     assert_eq!(
         lines,
         [
-            json!({"at": 1000, "head": "0123", "main": "b2", "weighed_at": "a1", "moved": "m, n"}),
-            json!({"at": 1060, "head": "4567", "main": "c3", "weighed_at": "b2", "moved": "p"}),
+            json!({"at": 1000, "head": "0123", "main": "b2", "weighed_at": "a1",
+                "moved": "m, n", "on": "weighing"}),
+            json!({"at": 1060, "head": "4567", "main": "c3", "weighed_at": "b2",
+                "moved": "p", "on": "pass"}),
         ],
         "each weighing heard through a landing isn't kept as a line of its own, whole"
     );
