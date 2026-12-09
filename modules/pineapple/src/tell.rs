@@ -19,7 +19,9 @@
 //! one before it didn't, or first wrote live.
 //! Each row says whether it's in shadow, which the server never serves
 //! and only writes down (src/serve.rs): an alert's row is made of what
-//! was written live, and of what was in shadow only where none was.
+//! was written live, and of what was in shadow only where no live
+//! saying is left to show: none was written, or each is answered, a
+//! week old, or no longer found an alert.
 //!
 //! Resume and Approve are served costly, so the launcher asks once
 //! before either: each undoes someone's safe word, which Joel counts as
@@ -320,7 +322,7 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
         .filter_map(|(key, worlds)| {
             let acted = last_act(&key);
             // The live sayings he hasn't answered are the row, and
-            // those in shadow only where none is live.
+            // those in shadow only where no live one is left.
             worlds.into_iter().find_map(|mut said| {
                 said.retain(|(_, heard_at)| acted.is_none_or(|acted| *heard_at > acted));
                 said.sort_by_key(|(_, heard_at)| *heard_at);

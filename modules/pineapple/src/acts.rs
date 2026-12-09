@@ -285,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn stop_on_a_saying_written_down_twice_takes_what_was_written_last() {
+    fn stop_on_a_saying_written_down_again_takes_its_last_live_line() {
         let dir = state("twice");
         let line = |text: &str, reach: &str, heard_at: u64| {
             json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0", "verdict": "waved:joke",

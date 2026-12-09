@@ -217,15 +217,20 @@ fn a_line_in_shadow_takes_nothing_from_a_live_row_and_adds_nothing_to_it() {
     );
     // What a reader in shadow may write after them: the round weighed
     // again, each of its lines or the latest alone; the latest with
-    // other words; a message that was nothing found a joke; and a joke
-    // said since.
-    let after: [&[Value]; 5] = [
+    // other words, or found nothing; a message that was nothing found
+    // a joke; and a joke said since.
+    let after: [&[Value]; 6] = [
         &[shadowed("slack:C1:2.0", 38), shadowed("slack:C1:3.0", 39)],
         &[shadowed("slack:C1:3.0", 39)],
         &[with(
             shadowed("slack:C1:3.0", 39),
             "text",
             json!("pineapple, said another way"),
+        )],
+        &[with(
+            shadowed("slack:C1:3.0", 39),
+            "verdict",
+            json!("nothing"),
         )],
         &[shadowed("slack:C1:1.5", 38)],
         &[shadowed("slack:C1:4.0", 39)],
@@ -339,15 +344,19 @@ fn a_saying_gone_live_is_heard_when_it_did() {
          after: {gone:?}"
     );
     // The reader back in shadow, and live again: live once, it is no
-    // later for the line in shadow between.
+    // later for the lines in shadow between, one of which found
+    // nothing in it.
     kept.decisions.push(shadowed(47));
+    kept.decisions
+        .push(with(shadowed(48), "verdict", json!("nothing")));
     kept.decisions
         .push(line("slack:C1:2.0", thread, "waved:joke", 49));
     let gone = rows(&kept, 50, &words());
     assert!(
         gone.is_empty(),
-        "nor does a line in shadow between two live ones make the later a first \
-         live line, to bring back what he dismissed: {gone:?}"
+        "nor does a line in shadow between two live ones, whatever it found, make \
+         the later a first live line or a new finding, to bring back what he \
+         dismissed: {gone:?}"
     );
 
     // In shadow for more than a week, then live: offered from then.
