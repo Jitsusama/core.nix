@@ -887,4 +887,27 @@ mod tests {
         let lines = std::fs::read_to_string(&file).expect("read");
         assert_eq!(lines, format!("{first}\n{second}\n"), "and keeps each line");
     }
+
+    // One another account could write stays as it stands: shut, a
+    // look would believe what was written into it while it stood
+    // open, which it refuses while the file shows it could be.
+    #[test]
+    fn a_record_of_carries_another_could_write_is_left_as_it_stands() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("carries.jsonl");
+        let first = json!({"by": "WCJQSG", "address": "HARBOR", "why": "its camera"});
+        std::fs::write(&file, format!("{first}\n")).expect("a line kept before");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o664)).expect("its mode");
+        let second = json!({"by": "WM4KSZ", "address": "THREAD", "why": "the Mac"});
+        keep(&file, &second).expect("kept");
+        let mode = std::fs::metadata(&file).expect("it stands").permissions();
+        assert_eq!(mode.mode() & 0o777, 0o664, "its mode is as it was");
+        let lines = std::fs::read_to_string(&file).expect("read");
+        assert_eq!(
+            lines,
+            format!("{first}\n{second}\n"),
+            "and the line is kept"
+        );
+    }
 }
