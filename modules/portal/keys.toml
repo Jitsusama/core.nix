@@ -589,6 +589,56 @@ when = "in the finder's list"
 act = "out"
 group = "finder/list"
 
+# Rows are copied as his editor copies whole lines: y y takes the chosen
+# row, or as many as the count before it says, and V selects from the
+# chosen row, the keys that move the choice then taking the selection's
+# end with it, until y or Ctrl+C copies what's selected. A row has no letters to
+# choose among, so v is V, and either ends what either began. What's
+# copied is each row as it reads, lit a moment as his editor lights what
+# it yanked, and nothing the list holds is changed by it.
+
+[[key]]
+chord = "y y"
+does = "Copy the row chosen"
+when = "in the finder's list"
+act = "copy"
+group = "finder/rows"
+
+[[key]]
+chord = "V"
+does = "Select rows, from the one chosen"
+when = "in the finder's list"
+act = "select-lines"
+group = "finder/rows"
+
+[[key]]
+chord = "v"
+does = "Select rows, from the one chosen"
+when = "in the finder's list"
+act = "select"
+group = "finder/rows"
+
+[[key]]
+chord = "y"
+does = "Copy the rows selected"
+when = "while selecting rows"
+act = "copy-selection"
+group = "finder/rows"
+
+[[key]]
+chord = "Ctrl+C"
+does = "Copy the rows selected"
+when = "while selecting rows"
+act = "copy-selection"
+group = "finder/rows"
+
+[[key]]
+chord = "Escape"
+does = "End the selection"
+when = "while selecting rows"
+act = "back"
+group = "finder/rows"
+
 [[key]]
 chord = "i"
 does = "Type into the finder again"

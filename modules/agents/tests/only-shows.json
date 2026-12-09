@@ -1,0 +1,76 @@
+[
+  {
+    "why": "a yes whose one choice is that it was seen",
+    "wants": {
+      "kind": "approval",
+      "said": "Look: A review",
+      "ask": { "choices": [{ "value": "seen", "label": "Just See" }] }
+    },
+    "shows": true
+  },
+  {
+    "why": "the same, saying it takes no words",
+    "wants": {
+      "kind": "approval",
+      "ask": { "choices": [{ "value": "seen" }], "allowOther": false }
+    },
+    "shows": true
+  },
+  {
+    "why": "one taking his words",
+    "wants": {
+      "kind": "approval",
+      "ask": { "choices": [{ "value": "seen", "label": "Just See" }], "allowOther": true }
+    },
+    "shows": false
+  },
+  {
+    "why": "one with a choice of its own",
+    "wants": { "kind": "approval", "ask": { "choices": [{ "value": "Post It" }] } },
+    "shows": false
+  },
+  {
+    "why": "one with another choice beside seen",
+    "wants": {
+      "kind": "approval",
+      "ask": { "choices": [{ "value": "seen", "label": "Just See" }, { "value": "Hold It" }] }
+    },
+    "shows": false
+  },
+  {
+    "why": "one with another choice ahead of seen",
+    "wants": {
+      "kind": "approval",
+      "ask": { "choices": [{ "value": "Hold It" }, { "value": "seen" }] }
+    },
+    "shows": false
+  },
+  {
+    "why": "one with no choice",
+    "wants": { "kind": "approval", "ask": { "choices": [] } },
+    "shows": false
+  },
+  {
+    "why": "one whose choices are no list",
+    "wants": { "kind": "approval", "ask": { "choices": "seen" } },
+    "shows": false
+  },
+  {
+    "why": "a plain yes",
+    "wants": { "kind": "approval", "said": "May I push?" },
+    "shows": false
+  },
+  {
+    "why": "a question whose one choice is seen",
+    "wants": {
+      "kind": "question",
+      "ask": { "choices": [{ "value": "seen", "label": "Just See" }] }
+    },
+    "shows": false
+  },
+  {
+    "why": "no want",
+    "wants": null,
+    "shows": false
+  }
+]

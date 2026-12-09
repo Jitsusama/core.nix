@@ -272,6 +272,36 @@ impl Crates {
             .collect()
     }
 
+    /// What [`Self::beside`] gives by these crates, the branch's, by
+    /// `mains`, or by the two taken as one tree's, in `main`'s order.
+    /// A branch behind main has two trees. A crate main added since
+    /// that reads the branch's is in main's alone, a reading the
+    /// branch added is in its own alone, and a file can reach another
+    /// through one of each. Each tree is asked alone as well, since a
+    /// folder one holds as a crate inside another crate parts files
+    /// the other tree holds as one crate's.
+    #[must_use]
+    pub fn beside_in_either(
+        &self,
+        mains: &Self,
+        branch: &[String],
+        main: &[String],
+    ) -> Vec<String> {
+        let mut joined = Self::default();
+        for (folder, reads) in self.reads.iter().chain(&mains.reads) {
+            let read = joined.reads.entry(folder.clone()).or_default();
+            read.extend(reads.iter().cloned());
+        }
+        let reached: BTreeSet<String> = [self, mains, &joined]
+            .into_iter()
+            .flat_map(|crates| crates.beside(branch, main))
+            .collect();
+        main.iter()
+            .filter(|file| reached.contains(*file))
+            .cloned()
+            .collect()
+    }
+
     /// The crate `file` is in, its folder the longest that holds it.
     /// What no crate's build reads, its Markdown and the net's quarantine
     /// list, is in none. The list sits in merge-net's folder, but the net

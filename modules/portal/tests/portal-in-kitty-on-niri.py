@@ -20,17 +20,24 @@ by its deadline:
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and then, no key pressed, what the node says it does next, which
   takes the portal watching that cell's session;
-- after Escape and - the finder names each thing it lists, and after j and
+- after Escape, V, j and j the portal's line says three lines are selected,
+  and after y the clipboard holds the list's first three rows as they read,
+  each cell's name and its address, and the line says three lines were
+  yanked, which takes the list's rows being copied as lines of a buffer;
+- after - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him;
   after -, j and Return it lists the two cells the check says a window of
   the realm's showed before the turn each last took, and no other; after j
   and Return on the one whose session ended the portal's line says it has
   nothing to join, and the list gone in to again holds the other alone;
+  after Return on a quest, / and a word it lists the cell of that quest
+  that was told the word with that row under it, and no cell of another
+  quest that goes by it;
   after -, j, j and Return from what he said it lists what every cell says
-  of itself, did and was told by him under each cell, and after / and a
-  word the two cells that say it or were told it with the rows of each that
-  hold it, which takes the portal asking the
-  node for every session's lines; after / and a word past where a row is
+  of itself, did, was told by him and murmured under each cell, and after /
+  and a word the two cells that say it, were told it or murmured it with the
+  rows of each that hold it, which takes the portal asking the node for
+  every session's lines and for what its cells murmured; after / and a word past where a row is
   cut, Escape and j, the preview beside the list says that row whole; and
   `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
@@ -41,7 +48,11 @@ by its deadline:
   where they are; a search for the word in the second box opens them, z and
   a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
-  Return, the window is titled by that cell and the keys are its own;
+  Return, the window is titled by that cell and the keys are its own, and
+  the cell's name said over its screen with its letters set apart is gone
+  with no key pressed; it stands a second and a half, which a busy builder
+  can miss, so it is pictured where a look comes in time and held to
+  nothing else here, the crate's own tests holding it to its moment;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
@@ -56,7 +67,8 @@ is text and what a step waits on before the next key goes. After each step
 the screen is written to PICTURES as a PNG once it holds still, for a person
 to look at: no step is held to what a picture shows. A step that fails says what niri,
 the clipboard and kitty's screen held, since a failed build keeps no
-picture.
+picture. Long because it is one walk of one desktop from the window's
+opening to its close, each step standing on the screen the last one left.
 """
 
 import json
@@ -79,12 +91,17 @@ DEADLINE = 120
 LOOK = 0.2
 # How long, in seconds, the screen has to stay the same to count as still.
 STILL = 0.5
+# How long, in seconds, the portal says a cell's name over its screen.
+MOMENT = 1.5
 # How long, in seconds, a program told to end has before it's killed.
 PATIENCE = 10
 # The scale Joel's laptop runs its screen at, so the pictures are as he sees it.
 SCALE = "1.5"
 # The title the stand-in node gives its one cell that needs Joel.
 NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
+# That cell's name as the portal says it over the cell a window opens on,
+# which is gone a second and a half on and so is waited out, not waited for.
+OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
 # A line the stand-in cell prints, with the end of line a yank of whole
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
@@ -100,6 +117,19 @@ DOES = ("Reading what the build said", "Cutting the next build")
 # the title the stand-in node gives that cell.
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
+# That cell's name as the portal says it over a cell it has just come to
+# show, which stands there a moment.
+LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
+# What the portal's line says while three rows of the finder's list are
+# selected and once they're copied, and those rows as they read: the first
+# three cells the stand-in node lists, each with its address.
+THREE = "3 lines"
+TOOK = "3 lines yanked"
+ROWS = [
+    "The Mirror Builds Every Hour  MIRROR",
+    "A Drawer Draws in Time While Joel Types  DRAWER",
+    "Keys for Rooms, Cut by the Node  KEYS02",
+]
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -128,6 +158,13 @@ SEEN = "ROOMS1 2026-12-08T09:00:00\nOLDONE 2026-12-08T09:00:00\n"
 QUESTS = "each quest with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
+# A word he said to one of that quest's two cells, which neither goes by and
+# a cell of another quest does; the row of what he said; and how the title
+# counts that cell and that row, of the quest's two cells and the eight
+# lines they say.
+LANE = "sandbox"
+LANED = "you said  Run it in the sandbox"
+OF_LANE = " 2 of 10"
 # What the list a level out says of its list of receptors once the choice
 # is on it, what the row of the stand-in node's receptor that fails ends in,
 # and what the portal's line says of that receptor at Return.
@@ -143,24 +180,30 @@ SPOKEN = "occupied"
 # once the choice is on it; the row of the newest thing one of the stand-in
 # node's cells says it did; a word two of its cells say they
 # do now and no cell is named by; the end of what one of them does; what he
-# said to the other, which holds the word too; and how the title counts
-# those two cells and their three rows, with the space before it since
-# the count before the word ends as it does. Before the word, a word of the
+# said to the other and what that one murmured, which hold the word too;
+# and how the title counts those two cells and their four rows, with the
+# space before it since the count before the word ends as it does, and the
+# row of what a cell murmured last. Before the word, a word of the
 # fourth thing that cell did, which is older than the latest it lists, and
 # how the title counts the rows shown of those held.
-SEARCH = "what every cell says, asks and did"
+SEARCH = "what each cell says, asks, did, murmured"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
-LISTED = "35 of 36"
+LISTED = "37 of 39"
 # How the title counts the cell he said the long thing to and that row of
 # it, once its last word is typed; and a word of it past where the row is
 # cut, which only the row's preview has room for.
-PAIR = " 2 of 36"
+PAIR = " 2 of 39"
 WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
-FIVE = " 5 of 36"
+SIX = " 6 of 39"
+MURMURED = "murmured  Cut again, and handed to the rooms"
+# The later of the two things the other cell murmured, and a word of the
+# earlier, which is no row until a word of it is typed.
+LATER = "murmured  The first pair is linked"
+EARLIER = "Linking waits"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -332,12 +375,34 @@ def shot(pictures: Path, name: str) -> None:
     (pictures / f"{name}.png").write_bytes(last)
 
 
+def glimpsed(desk: Desk, pictures: Path, name: str, words: str) -> None:
+    """Picture the screen while it holds words that stand a moment, where a look is in time.
+
+    A builder too busy to look within the moment fails nothing and keeps no picture: the
+    picture is kept only where the words were read both before it and after.
+    """
+    deadline = time.monotonic() + MOMENT
+    while not desk.shows(words):
+        if time.monotonic() > deadline:
+            print(f"{name}: not pictured, since no look came while the screen held {words!r}")
+            return
+        time.sleep(LOOK / 4)
+    seen = asked("grim", "-")
+    if seen.returncode != 0:
+        sys.exit(f"grim couldn't picture the screen as {name}: {seen.stderr.decode()}")
+    if desk.shows(words):
+        (pictures / f"{name}.png").write_bytes(seen.stdout)
+    else:
+        print(f"{name}: not pictured, since {words!r} was gone by the time the picture was")
+
+
 def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Type into the portal's window, holding it to each step and picturing each."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     niri("action", "maximize-column")
+    held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     shot(pictures, "1-opened")
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
@@ -365,8 +430,10 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
     press(CHOSEN)
     press("-k", "Return")
+    glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
     desk.closed()
 
@@ -574,6 +641,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(DOES[1]), "the finder hadn't followed its chosen cell with no key pressed")
     shot(pictures, "7-no-key-pressed")
     press("-k", "Escape")
+    rows_copied(desk, pictures)
     press(*MINUS)
     held(lambda: shows(NEEDING), "- in the finder's list hadn't gone out to what it lists")
     shot(pictures, "8-minus")
@@ -594,6 +662,13 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
         "Return on a quest hadn't gone in to the cells that work on it",
     )
     shot(pictures, "14-return")
+    press(f"/{LANE}")
+    held(
+        lambda: shows(LANED) and shows(OF_LANE),
+        "a word typed over a quest's cells hadn't found what one was told, under it alone",
+    )
+    shot(pictures, "14a-slash-a-word")
+    press("-k", "Escape")
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
@@ -601,6 +676,20 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
+
+
+def rows_copied(desk: Desk, pictures: Path) -> None:
+    """Select the finder's first three rows as lines of a buffer, and copy them as they read."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press("Vjj")
+    held(lambda: opens(LINES) and shows(THREE), "V, j and j hadn't selected three rows")
+    shot(pictures, "7a-escape-capital-v-j-j")
+    press("y")
+    held(
+        lambda: clipboard().splitlines() == ROWS, f"the rows as they read, {ROWS!r}, weren't yanked"
+    )
+    held(lambda: opens(NORMAL) and shows(TOOK), "y hadn't ended the selection and said how many")
+    shot(pictures, "7b-y")
 
 
 def to_the_receptors(desk: Desk, pictures: Path) -> None:
@@ -640,6 +729,11 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY) and shows(HEARD),
         "Return hadn't gone in to what every cell says, did and was told, under each cell",
     )
+    held(lambda: shows(MURMURED), "what a cell murmured last wasn't a row under that cell")
+    held(
+        lambda: shows(LATER) and not shows(EARLIER),
+        "of the two things a cell murmured the later wasn't the one row, nothing typed",
+    )
     held(
         lambda: shows(LISTED) and not shows(OLDER),
         "an older thing a cell did wasn't held back, and counted, until a word is typed",
@@ -656,9 +750,10 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     shot(pictures, "17b-slash-escape-j")
     press(f"/{AGAIN}")
     held(
-        lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE) and not shows(LATELY),
+        lambda: shows(SAYS_IT) and shows(HEARD) and shows(SIX) and not shows(LATELY),
         "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
+    held(lambda: shows(MURMURED), "a word a cell murmured hadn't kept that row under its cell")
     shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
 
@@ -671,6 +766,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
+    desk.held(lambda: not desk.shows(LARGE), "the name of the cell he left was still over it")
     shot(pictures, "30-bare-again")
     desk.closed()
 

@@ -8,6 +8,7 @@
 .pragma library
 .import "ForYou.js" as ForYou
 .import "LookForm.js" as LookForm
+.import "Shows.js" as Shows
 
 // What such a look may be about: a page or a pull request, on the web. A room's path, diff or
 // terminal names something on the room, not here, and any other scheme would have this
@@ -17,8 +18,6 @@ const KINDS = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/]+(?:\/\S*)?$/u;
 // How many of a look's choices are offered, as Looks.js's OFFERED.
 const OFFERED = 4;
-// The choice a look asking nothing back offers, saying it was seen (look-want.ts's SEEN).
-const SEEN = "seen";
 // How the harness words such a want, where it says no look of its own (harness #2650 adds
 // `ask.look`; a room's image before it, and a look whose parts held a secret, say only these).
 const TITLED = "Look: ";
@@ -83,25 +82,18 @@ function offersOf(wants) {
     }));
 }
 
-// Whether a look offers only that it was seen, so it asks nothing back and opening it answers.
-function onlySeen(one) {
-    return one.offers.length === 1 && one.offers[0].value === SEEN;
-}
-
 // The look a want that only shows Joel something is where nothing here opens what it points
 // at, a room's path, diff or terminal, or a page off the web: one that leads to its session,
 // `address`, where it can be read, as a terminal's look does, so it is a thing to read and
-// never what its session asks (Waiting.js's onlyShows; the agents daemon's joels.rs
-// only_shows, which leaves its session needing nobody). Titled by its look, else by its
-// words; null for one with choices of its own, one taking his words, or one saying no title.
+// never what its session asks (Shows.js; the agents daemon's joels.rs only_shows, which
+// leaves its session needing nobody). Titled by its look, else by its words; null for one
+// with choices of its own, one taking his words, or one saying no title.
 function shownThere(wants, address) {
-    const offers = offersOf(wants);
     const said = String(wants.said ?? "");
     const worded = said.startsWith(TITLED) ? said.slice(TITLED.length) : said;
     const called = String(wants.ask?.look?.title ?? worded).trim();
-    const plain = offers.length === 1 && offers[0].value === SEEN
-        && wants.ask?.allowOther !== true;
-    return plain && called !== "" ? { title: called, target: address, kind: "terminal" } : null;
+    return Shows.only(wants) && called !== ""
+        ? { title: called, target: address, kind: "terminal" } : null;
 }
 
 // The look a session's want is, or null for any other want: only an approval, which the
@@ -145,7 +137,13 @@ function look(session) {
         want: { address, asks }
     });
     one.words = LookForm.wordsOf(one);
-    one.asks = one.offers.length > 0 && !onlySeen(one);
+    // One that only shows him something asks nothing back, as one offering nothing does; one
+    // that also takes his words asks, as the daemon says its session does.
+    one.shows = Shows.only(wants);
+    one.asks = one.offers.length > 0 && !one.shows;
+    // Whether its session's machine is out of reach (PiSource.js's `reachable`), which its
+    // row says, and where opening it answers nothing, the answer having nowhere to go.
+    one.unreached = session.reachable === false;
     return one;
 }
 
@@ -163,10 +161,10 @@ function looks(sessions) {
     };
 }
 
-// The value that answers opening look `one`, where opening answers it: one asking nothing back
-// was seen; else null, since a look with choices waits for one of them.
+// The value that answers opening look `one`, where opening answers it: one that only shows him
+// something was seen; else null, since a look with choices, or one taking his words, waits.
 function openAnswers(one) {
-    return one.want !== undefined && onlySeen(one) ? SEEN : null;
+    return one.want !== undefined && one.shows === true ? Shows.SEEN : null;
 }
 
 // The looks of `split`, Looks.js's, with `wanted`'s beside them (looks), so Joel's answer to

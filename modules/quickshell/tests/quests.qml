@@ -262,12 +262,23 @@ ShellRoot {
 
     // The case waiting on an answer said as dropped, and what it does then.
     property var whenDropped: null
+    // Each answer Quests said was dropped, as it said it came, in order.
+    property var dropped: []
+    // How many asks Quests said its daemon left unanswered.
+    property int leftSaid: 0
     Connections {
         target: theQuests
 
+        function onLeftUnanswered() {
+            root.leftSaid += 1;
+        }
+
         function onAnswerDropped(came) {
+            root.dropped = root.dropped.concat([came]);
             const then = root.whenDropped;
-            if (then === null)
+            // Read once nothing is asked still, so one said by an answer to words typed
+            // over, the ask after it yet to be answered, is counted too.
+            if (then === null || theQuests.served.asking !== "")
                 return;
             root.whenDropped = null;
             try {
@@ -414,7 +425,8 @@ ShellRoot {
     Timer {
         running: true
         interval: 30000
-        onTriggered: root.fail(`never came: ${root.waiting}`)
+        onTriggered: root.fail(`never came: ${root.waiting}, said dropped `
+            + JSON.stringify(root.dropped))
     }
 
     function names(rows) {
@@ -523,13 +535,34 @@ ShellRoot {
                     // letter taken off is let go: its answer is searched
                     // again for by nothing, so Quests says it was dropped,
                     // or a key listed without it waited on it for good.
+                    // Two letters are taken off, each asked in its turn, so the
+                    // first's answer is to words typed over: it says nothing, the
+                    // answer to what was asked after still to come, or it ended a
+                    // later key's mark with that key's own answer yet to come.
                     expect("words not answered wait on the daemon",
                         theQuests.awaits("2026100"), "they don't");
+                    expect("and so do words typed over them, asked in their turn",
+                        theQuests.awaits("202610") && theQuests.served.asking === "202610",
+                        theQuests.served.asking);
                     expect("typed back to the words answered, nothing waits",
                         !theQuests.awaits("20261003"), "it waits");
+                    root.dropped = [];
+                    // Named, with what was said dropped, so a drop said only while an ask
+                    // stands, or never, fails by what it waited on.
+                    root.waiting = "an answer said as dropped";
                     root.whenDropped = came => {
-                        expect("an answer typed back from is said as dropped", came === true,
-                            came);
+                        root.waiting = "the first cases";
+                        expect("of two answers typed back from, only the last says it was dropped",
+                            JSON.stringify(root.dropped) === "[true]",
+                            JSON.stringify(root.dropped));
+                        // An ask the daemon went from, which the rows say (documents.qml
+                        // holds when), is passed on, so a key held for Quests or listed
+                        // without it waits on it no longer. The daemon here is the real
+                        // one and stays, so the rows' word is said for it.
+                        const leftBefore = root.leftSaid;
+                        theQuests.served.leftUnanswered();
+                        expect("an ask the rows say was left unanswered is passed on",
+                            root.leftSaid === leftBefore + 1, root.leftSaid - leftBefore);
                         root.acts(laptop, prompt);
                     };
                 });
@@ -653,6 +686,10 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
+            // Read again a stage on, nothing searched since: a drop said after the one
+            // the case above read, by an answer come in another order, is counted here.
+            expect("no answer said itself dropped after the last did",
+                JSON.stringify(root.dropped) === "[true]", JSON.stringify(root.dropped));
             const lines = theQuests.saidKept.worked - root.linesBefore;
             expect("a row told among as many has its line worked out, not every row's, and the"
                 + " launcher is told", root.changes > root.changesBefore && lines > 0

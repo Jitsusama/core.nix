@@ -165,23 +165,31 @@ class Shell:
         # the launcher's words the check gives as CLIPBOARD_WORDS, and Emoji's rows served from
         # the list it gives as CLIPBOARD_EMOJI, where it gives one.
         if "CLIPBOARD" in os.environ:
-            socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "clipboard-history.sock"
-            emoji = os.environ.get("CLIPBOARD_EMOJI")
-            with (self.log.parent / "clipboard-history.log").open("wb") as log:
-                history = subprocess.Popen(
-                    [
-                        os.environ["CLIPBOARD"],
-                        "--socket",
-                        str(socket),
-                        "--vocabulary",
-                        os.environ["CLIPBOARD_WORDS"],
-                        *(["--emoji", emoji] if emoji else []),
-                    ],
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                )
-                self.daemons["clipboard-history"] = history
+            self.history("wb")
         self.launch("wb")
+
+    def history(self, mode: str) -> None:
+        """Start the clipboard's history on its socket, its log written anew or gone on with.
+
+        A socket left by one that was killed is taken away first, as its unit's socket is made
+        anew, so one started again binds it (`history_lost`).
+        """
+        socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "clipboard-history.sock"
+        socket.unlink(missing_ok=True)
+        emoji = os.environ.get("CLIPBOARD_EMOJI")
+        with (self.log.parent / "clipboard-history.log").open(mode) as log:
+            self.daemons["clipboard-history"] = subprocess.Popen(
+                [
+                    os.environ["CLIPBOARD"],
+                    "--socket",
+                    str(socket),
+                    "--vocabulary",
+                    os.environ["CLIPBOARD_WORDS"],
+                    *(["--emoji", emoji] if emoji else []),
+                ],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
 
     def restart(self, while_down: Callable[[], None] | None = None) -> None:
         """End the shell alone and start it again, as a switch restarts its unit.
@@ -1026,6 +1034,25 @@ def notices_stopped() -> contextlib.AbstractContextManager[None]:
 def history_stopped(shell: Shell) -> contextlib.AbstractContextManager[None]:
     """Hold the clipboard's history stopped while what's done inside runs, so it answers late."""
     return stopped(shell.daemons["clipboard-history"].pid)
+
+
+@contextlib.contextmanager
+def history_lost(shell: Shell) -> Iterator[None]:
+    """Hold the clipboard's history stopped while what's done inside runs, then lose it there.
+
+    As a crash takes it with an ask unanswered and its unit brings it back: stopped, it answers
+    nothing asked inside; killed where it stands, every ask the shell awaited of it ends
+    unanswered; and started anew, the shell asks again at its hello. It's killed and started
+    even where what's inside fails, so no later case finds it stopped.
+    """
+    history = shell.daemons["clipboard-history"]
+    os.kill(history.pid, signal.SIGSTOP)
+    try:
+        yield
+    finally:
+        history.kill()
+        history.wait(timeout=10)
+        shell.history("ab")
 
 
 def niri_pid(socket: str) -> int:

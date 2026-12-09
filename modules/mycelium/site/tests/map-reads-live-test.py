@@ -5256,6 +5256,80 @@ def test_a_cell_made_by_the_cell_it_stood_by_through_talk_gains_its_made_line(
         opened.close()
 
 
+# A cell whose start names the cell that asked for it stands by that one
+# on a made line, as one the node's book names a maker for does, and says
+# in its drawer and in Now that this is the asker's word: the book named a
+# starter for 5 of 467 cells on 8 December 2026, so a seat a hub asked
+# for hung by talk alone.
+def test_a_cell_stands_by_the_cell_that_asked_for_it_and_says_so(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        body = page.locator("#panel-body")
+        seats(page, talk=len(TALKING))
+        asked: dict[str, object] = {"key": f"cell:{ON_ITS_OWN}", "made_by": {"cell": "HERON1"}}
+        made_node.tell("cell", changed=[asked])
+        page.wait_for_function(f"{PAINTED}.made === {len(MADE_BY) + 1}", timeout=PACE_MS)
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        expect(body, "a cell didn't say which cell asked for it").to_contain_text(
+            re.compile(
+                f"standing by {re.escape(HEADED['HERON1'])}.*, which is said to have asked for it",
+                re.IGNORECASE,
+            )
+        )
+        said = body.locator("dl.facts > div", has=page.locator("dt", has_text="Asked for by"))
+        expect(said, "the asker was not among a cell's facts").to_contain_text(
+            re.compile(re.escape(HEADED["HERON1"]) + ", as its start said", re.IGNORECASE)
+        )
+        page.keyboard.press("Escape")
+        page.locator("#now-control").click()
+        the_drawer_is(page, "Now", why="Now never opened")
+        expect(body, "Now counted an asking as the node's own knowledge").to_contain_text(
+            "4 stand by the cell that made them or is said to have asked for them, "
+            "1 by a cell they talk with, "
+            "2 by no other and 0 alone. The node says which cell made 3 of the 7, "
+            "1 more name a cell as having asked for them, and the map guesses at none of the rest"
+        )
+        # The cell that asked says so of the cell standing by it, apart
+        # from the one that only talks with it.
+        page.keyboard.press("Escape")
+        page.evaluate("location.hash = '#net=cell.HERON1'")
+        expect(body, "a cell said it made the cell it only asked for").to_contain_text(
+            "A cell with 2 cells standing by it: "
+            "1 it is said to have asked for and 1 that talk with it",
+            timeout=PACE_MS,
+        )
+        page.keyboard.press("Escape")
+        page.locator("#now-control").click()
+        the_drawer_is(page, "Now", why="Now never opened again")
+        # A person asking, said of the same cell, hangs it from none.
+        made_node.tell("cell", changed=[{**asked, "made_by": "person"}])
+        page.wait_for_function(f"{PAINTED}.made === {len(MADE_BY)}", timeout=PACE_MS)
+        expect(body, "Now still counted an asking no cell made").to_contain_text(STANDS)
+        expect(body, "Now still said a cell was asked for").not_to_contain_text("asked for them")
+        # A cell the book names a maker for stays in the node's count
+        # though another is said to have asked for it, and is said once.
+        booked: dict[str, object] = {"key": "cell:TERN02", "made_by": {"cell": "HERON1"}}
+        made_node.tell("cell", changed=[booked])
+        expect(body, "a cell the book names a maker for was counted twice").to_contain_text(
+            "is said to have asked for them, 1 by a cell they talk with, "
+            "2 by no other and 1 alone. The node says which cell made 3 of the 7, "
+            "and the map guesses at none of the rest",
+            timeout=PACE_MS,
+        )
+        made_node.tell("cell", changed=[{**booked, "made_by": None}])
+        expect(body, "an asking taken back was still said").not_to_contain_text(
+            "asked for them", timeout=PACE_MS
+        )
+        made_node.tell("cell", changed=[{**asked, "made_by": None}])
+    finally:
+        opened.close()
+
+
 # How far a mark brought to the middle again may sit from where it was,
 # in pixels: a place is rounded to one, on each side.
 NEAR_PX = 2

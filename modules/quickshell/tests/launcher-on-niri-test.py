@@ -3164,6 +3164,42 @@ def test_an_ask_let_go_inside_an_emoji_group_is_late_by_its_own_answer(shell: Sh
     assert not held, f"Emoji's next answer came late for a key whose ask was let go: {held} ms"
 
 
+# An ask of Emoji's left unanswered after its key was listed without it, with how long after the
+# key it ended (Presented.js's leftUnansweredSaid).
+EMOJI_LEFT = re.compile(r"launcher: emoji left .+? unanswered, (\d+) ms after its key")
+
+
+def test_an_emoji_ask_the_history_went_from_is_left_and_calls_nothing_late(shell: Shell) -> None:
+    """A letter typed in a group as the history goes is said left unanswered, and nothing late.
+
+    The letter's key is listed without the history's answer, which marks it as waiting on one,
+    and then the history goes, as a crash takes it, so no answer is on its way. The going
+    lists the letters as refused and says the rows changed (ReadyRows.qml's typedAnswered),
+    which the launcher took as an answer come: the journal said Emoji answered late, by the
+    time to the crash, of an ask nothing answered (councils, 2026-12-08). The ask is said left
+    unanswered now, first, which ends the mark, so the journal says that once and the answer
+    the history gives once it's back, asked again at its hello, is late for nothing.
+    """
+    answer, count = emoji_found(shell, "gr", FIRST_GROUP)
+    emoji_opened(shell, FIRST_GROUP)
+    shell.type_in("g")
+    emoji_answered(shell, "g")
+    since = shell.mark()
+    with launcher_on_niri.history_lost(shell):
+        shell.send_chars("r")
+        shell.reported("listed without answers", lambda rest: rest == "", since)
+        shell.launcher_until(lambda shown: shown["typed"] == "gr")
+    shell.reported("left unanswered emoji", lambda rest: rest == "", since)
+    # The history back, the letters are asked again and its answer listed, on time.
+    with emojis_search_said(shell):
+        shell.launcher_until(lambda shown: (shown["rows"], shown["count"]) == (answer, count))
+    shell.close_launcher()
+    logged = launcher_on_niri.logged_since(shell, since)
+    left, late = EMOJI_LEFT.findall(logged), EMOJI_LATE.findall(logged)
+    assert len(left) == 1, f"the ask the history went from was said left other than once: {left}"
+    assert not late, f"an answer of Emoji's was said late where its history had gone: {late} ms"
+
+
 # How the head says a find the history answered only in part, in normal: those shown, of all it
 # found (Launcher.qml's narrowed, which showing() gives as `found`).
 FOUND_OF = re.compile(r"(\d+) of (\d+) found")

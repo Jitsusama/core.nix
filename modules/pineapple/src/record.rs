@@ -342,6 +342,22 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
     Ok(true)
 }
 
+/// The record kept under `name` as it stands in place; none where
+/// there is none, or what is there doesn't read as one, whatever its
+/// bytes, as one cut short inside a character doesn't.
+///
+/// # Errors
+///
+/// Why what is there couldn't be read, where that isn't that nothing
+/// is there.
+pub fn in_place(folder: &Path, name: &str) -> std::io::Result<Option<Value>> {
+    match fs::read(folder.join(format!("{}.json", file_name(name)))) {
+        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Takes away the record kept under `name`, if there is one.
 ///
 /// # Errors
@@ -371,6 +387,37 @@ fn file_name(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_record_in_place_is_read_as_it_stands_and_one_that_cant_be_read_says_why() {
+        let folder =
+            std::env::temp_dir().join(format!("pineapple-in-place-{}", std::process::id()));
+        fs::create_dir_all(folder.join("barred.json")).expect("a folder in a record's place");
+        fs::write(folder.join("whole.json"), r#"{"id": "whole"}"#).expect("one whole");
+        fs::write(folder.join("torn.json"), r#"{"id": "to"#).expect("one torn");
+        fs::write(folder.join("cut.json"), b"{\"words\": \"caf\xc3").expect("one cut");
+        fs::write(folder.join("shut.json"), b"{\"words\": \"caf\xc3\"}").expect("one shut");
+        let read = |name: &str| in_place(&folder, name);
+        assert!(
+            matches!(read("whole"), Ok(Some(record)) if record["id"] == "whole")
+                && matches!(read("torn"), Ok(None))
+                && matches!(read("cut"), Ok(None))
+                && matches!(read("shut"), Ok(None))
+                && matches!(read("absent"), Ok(None))
+                && read("barred").is_err(),
+            "a record reads as it stands, a torn one, one cut short inside a character, \
+             one whole but for bytes that are no text, as nothing that lists the stops \
+             reads it, and none at all read as none, and one the machine can't read \
+             says why, not that none is there: {:?} {:?} {:?} {:?} {:?} {:?}",
+            read("whole"),
+            read("torn"),
+            read("cut"),
+            read("shut"),
+            read("absent"),
+            read("barred")
+        );
+        fs::remove_dir_all(&folder).expect("the case's folder goes");
+    }
 
     #[test]
     fn a_key_stays_inside_its_folder() {

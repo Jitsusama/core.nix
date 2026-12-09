@@ -398,17 +398,32 @@ fn restoring_never_overwrites_a_file_that_took_the_name() {
     );
 }
 
+/// A subvolume in what's emptied goes with it, as a folder does: a work
+/// snapshot moved into scratch was put in a trash and left there by every
+/// pass after. A read-only snapshot can't be emptied, so it stays whole.
 #[test]
-fn emptying_never_enters_a_subvolume_or_mount_and_leaves_it_whole() {
+fn emptying_goes_on_into_a_writable_subvolume_and_leaves_a_read_only_one_whole() {
     let root = sandbox();
     let target = target(root.path());
     if !crate::pool::on_btrfs(&target) {
         eprintln!("skipped: {} isn't on Btrfs", target.display());
         return;
     }
+    crate::pool::subvolume(&target.join("debug"), "moved");
+    fs::create_dir_all(target.join("debug/moved/deep")).unwrap();
+    fs::write(target.join("debug/moved/deep/left"), "scratch").unwrap();
+    let dir = Dir::open(&target).unwrap();
+    let detached = dir.detach(&["criterion"]).unwrap();
+    let trash = target.join(detached.name());
+    let emptied = detached.empty();
+    assert!(emptied.is_ok(), "a writable subvolume: {emptied:?}");
+    assert!(!trash.exists(), "the trash goes, the subvolume in it too");
+
+    fs::create_dir_all(target.join("debug")).unwrap();
     crate::pool::subvolume(&target.join("debug"), "held");
     fs::write(target.join("debug/held/precious"), "keep").unwrap();
-    let dir = Dir::open(&target).unwrap();
+    fs::write(target.join("CACHEDIR.TAG"), "").unwrap();
+    crate::pool::read_only(&target.join("debug/held"), true);
     let detached = dir.detach(&["criterion"]).unwrap();
     let trash = target.join(detached.name());
     let emptied = detached.empty();
@@ -416,13 +431,14 @@ fn emptying_never_enters_a_subvolume_or_mount_and_leaves_it_whole() {
         emptied
             .as_ref()
             .is_err_and(|error| error.to_string().contains("another filesystem")),
-        "{emptied:?}"
+        "a read-only snapshot: {emptied:?}"
     );
     assert_eq!(
         fs::read_to_string(trash.join("debug/held/precious")).unwrap(),
         "keep"
     );
     assert!(!trash.join("CACHEDIR.TAG").exists(), "the rest goes");
+    crate::pool::read_only(&trash.join("debug/held"), false);
     fs::remove_dir_all(&trash).unwrap();
 }
 
@@ -442,6 +458,40 @@ fn a_trash_left_behind_is_found_and_never_moved_into_another() {
         trash.empty().unwrap();
     }
     assert_eq!(listing(&target), ["criterion"]);
+}
+
+#[test]
+fn a_size_short_of_what_this_account_may_not_read_missed_nothing() {
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let root = sandbox();
+    let shut = root.path().join("t/deep/shut");
+    fs::create_dir_all(&shut).unwrap();
+    noise(&shut.join("hidden"), MIB);
+    noise(&root.path().join("t/seen"), MIB);
+    let size = || {
+        let mut counted = Counted::default();
+        let size = Dir::open(&root.path().join("t"))
+            .unwrap()
+            .size_counted(&mut counted)
+            .unwrap();
+        (size, counted.missed())
+    };
+    let (whole, missed) = size();
+    assert!(whole >= 2 * MIB, "{whole}");
+    assert!(!missed, "everything beneath it was read");
+    // One that won't open, and one that opens and won't be searched. Each
+    // is left out by every walk until its mode changes, which stamps its
+    // subvolume, so a size without it is one to keep by the stamp.
+    for mode in [0o000, 0o444] {
+        fs::set_permissions(&shut, fs::Permissions::from_mode(mode)).unwrap();
+        let (short, missed) = size();
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(short < whole - MIB / 2, "{short} of {whole} at {mode:o}");
+        assert!(!missed, "a refusal at mode {mode:o} was taken for a fault");
+    }
 }
 
 #[test]

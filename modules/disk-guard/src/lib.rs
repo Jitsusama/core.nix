@@ -16,6 +16,13 @@ pub fn tell(to: &mut impl std::io::Write, line: std::fmt::Arguments<'_>) {
     let _ = writeln!(to, "{line}");
 }
 
+/// A path as a line says one that another process named: quoted, with
+/// what isn't printable escaped, so a name holding a line break stays on
+/// its line rather than writing one that reads as the guard's own.
+pub fn quoted(path: &std::path::Path) -> String {
+    format!("\"{}\"", path.to_string_lossy().escape_debug())
+}
+
 /// What marks a line on the error stream as a warning for systemd's
 /// journal, so `journalctl -p warning` finds it. A Mac's log file would
 /// show it as written, so there it's left off.
@@ -101,6 +108,7 @@ pub mod shared;
 pub mod sizes;
 pub mod snapshots;
 pub mod store_roots;
+pub mod subvolume;
 /// What the machine says about itself, through whichever platform this is.
 #[cfg(target_os = "linux")]
 pub use linux as sys;

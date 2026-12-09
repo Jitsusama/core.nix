@@ -1,4 +1,5 @@
-use disk_guard::holders::{Kind, Owner, Place};
+use disk_guard::holders::{Kind, Offers, Owner, Place, QUEST_BUDGET, holders};
+use disk_guard::ledger::Grown;
 use disk_guard::ledger::{Entry, Growth, grown, last, load, record};
 use std::collections::BTreeMap;
 use std::fs;
@@ -161,4 +162,56 @@ fn a_ledger_that_will_not_read_starts_afresh() {
     record(dir.path(), DAY, &sized(&[("/a", GIB)])).unwrap();
     let at: Vec<f64> = load(dir.path()).iter().map(|entry| entry.at).collect();
     assert_eq!(at, [DAY]);
+}
+
+#[test]
+fn a_quests_scratch_past_its_budget_says_so_and_is_listed_whatever_its_rank() {
+    let quest = |name: &str| Place {
+        path: PathBuf::from(format!("/home/u/.cache/quests/{name}")),
+        owner: Owner {
+            kind: Kind::Quest,
+            name: name.to_owned(),
+        },
+    };
+    // Ten folders bigger than any quest's scratch, and none of them a quest's.
+    let mut measured = sized(&[
+        ("/x/20", 20 * GIB),
+        ("/x/19", 19 * GIB),
+        ("/x/18", 18 * GIB),
+        ("/x/17", 17 * GIB),
+        ("/x/16", 16 * GIB),
+        ("/x/15", 15 * GIB),
+        ("/x/14", 14 * GIB),
+        ("/x/13", 13 * GIB),
+        ("/x/12", 12 * GIB),
+        ("/x/11", 11 * GIB),
+        ("/x/6", 6 * GIB),
+    ]);
+    measured.push((quest("QEST-20261026-OVERIT"), QUEST_BUDGET + 1));
+    measured.push((quest("QEST-20261026-WITHIN"), QUEST_BUDGET));
+    let said = holders(
+        &measured,
+        Some(&Offers::default()),
+        &[],
+        &Grown::new(),
+        None,
+    );
+    let listed: Vec<&str> = said.iter().map(|holder| holder.name.as_str()).collect();
+    assert_eq!(
+        listed.len(),
+        11,
+        "the ten biggest and the one quest past its budget: {listed:?}"
+    );
+    let over = said.last().unwrap();
+    assert_eq!(over.name, "QEST-20261026-OVERIT");
+    assert_eq!(over.over, Some(QUEST_BUDGET));
+    assert_eq!(
+        over.says,
+        "QEST-20261026-OVERIT's workspace holds 5.0 GiB; its quest is still open, or only \
+         just finished. That's past the 5.0 GiB a quest's scratch is meant to stay under."
+    );
+    assert!(
+        said.iter().take(10).all(|holder| holder.over.is_none()),
+        "a folder that is no quest's has no budget to be past, whatever it holds"
+    );
 }

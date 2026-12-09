@@ -65,8 +65,7 @@ impl<Out: Write> Window<Out> {
             let wants = cells::wants(&self.held);
             Some(lines::among(&ordered(""), listed, &wants, &talked()))
         };
-        let said = |typed: &str| {
-            let quests = grouped();
+        let said = |typed: &str, quests: &[Quest]| {
             let quested = |cell: &Cell| {
                 let named = quests.iter().find(|quest| quest.id == cell.quest);
                 named.map(|quest| quest.name.clone()).unwrap_or_default()
@@ -82,7 +81,14 @@ impl<Out: Write> Window<Out> {
             Lists::Changed => all.iter().filter(|cell| changed(cell)).count(),
             Lists::Cells => all.len(),
             Lists::Quests => grouped().len(),
-            Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
+            // A quest's cells, and once a word is typed every row
+            // it could find: what each of them says too.
+            Lists::Quest => {
+                let said = (!typed.trim().is_empty()).then(every).flatten();
+                let said = said.into_iter().flatten().filter(|(cell, _)| works(cell));
+                let said: usize = said.map(|(_, lines)| lines.len()).sum();
+                all.iter().filter(|cell| works(cell)).count() + said
+            }
             Lists::Receptors => sensing().len(),
             Lists::Said => talked().len(),
             Lists::Outline => parted.len(),
@@ -104,7 +110,18 @@ impl<Out: Write> Window<Out> {
                 let answering = grouped().into_iter().filter(within);
                 answering.map(Found::Quest).collect()
             }
-            Lists::Quest => cells().filter(works).map(Found::Cell).collect(),
+            // A word typed is looked for in what a quest's cells say
+            // as in what they go by, each line under its cell: the
+            // search across every cell, kept to this quest's, whose
+            // name stands for none of them here, being every one's.
+            // A cell found by what it goes by unfolds nothing it
+            // says: the list is where he picks a cell of the quest.
+            Lists::Quest => {
+                let lane: Vec<Cell> = ordered("").into_iter().filter(works).collect();
+                let named: Vec<Cell> = cells().filter(works).collect();
+                let within = lines::within(&lane, &named, said(typed, &[]), typed);
+                within.into_iter().flat_map(rows).collect()
+            }
             Lists::Receptors => {
                 let answering = |receptor: &_| receptors::answers(receptor, typed);
                 let answering = sensing().into_iter().filter(answering);
@@ -120,7 +137,7 @@ impl<Out: Write> Window<Out> {
                 let answering = parted.iter().filter(answering).cloned();
                 answering.map(Found::Part).collect()
             }
-            Lists::Search => said(typed).into_iter().flat_map(rows).collect(),
+            Lists::Search => said(typed, &grouped()).into_iter().flat_map(rows).collect(),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.

@@ -16,7 +16,8 @@
 //! to watch, and searching Slack when Joel asks is
 //! [`search`]'s, which that program answers over the socket it holds as
 //! Slack's daemon ([`daemon`]), beside each message wanting Joel, held
-//! until he's read it in Slack ([`messages`]). Each round also says
+//! until he's read it in Slack ([`messages`]), and for a day after as
+//! done, through a restart too ([`done`]). Each round also says
 //! Slack's receptor to the realm's mycelium node, naming each change a
 //! waiting message links to ([`receptor`]), and reads for the node the
 //! units of Slack its cells sense, handing it a stamp, a count and ids
@@ -32,6 +33,7 @@ use serde_json::Value;
 use ureq::Agent;
 
 pub mod daemon;
+pub mod done;
 pub mod message_rows;
 pub mod messages;
 pub mod person;

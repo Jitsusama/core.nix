@@ -42,6 +42,14 @@ pub const TOO_SOON: &str = "too soon: ask at most twice a second";
 /// asker meets by asking again once that one has had time to end.
 pub const WALKING: &str = "another footprint is being walked: ask again soon";
 
+/// The refusal of leftovers handed over while others are emptied, which
+/// an asker meets by leaving its own for its next pass.
+pub const EMPTYING: &str = "other leftovers are being emptied: ask again soon";
+
+/// The refusal of leftovers handed over by anything but an account's own
+/// guard, which alone moved them aside.
+pub const NOT_THE_GUARD: &str = "only an account's guard, in its own unit, hands leftovers over";
+
 /// How the refusal of a request that won't parse opens, as a daemon from
 /// before answers a word it doesn't know.
 pub const WONT_READ: &str = "the request won't read";
@@ -91,6 +99,13 @@ pub enum Request {
         #[serde(with = "crate::state::paths::each")]
         paths: Vec<PathBuf>,
     },
+    /// The trashes a pass of the asker's left in this folder of theirs,
+    /// holding what only root may remove, as the files of a command run
+    /// as root there. Answered once they're emptied.
+    Leftovers {
+        #[serde(with = "crate::state::paths::one")]
+        path: PathBuf,
+    },
 }
 
 impl Request {
@@ -100,6 +115,7 @@ impl Request {
             Request::Watching { .. } => "watching",
             Request::Collect { .. } => "collect",
             Request::Footprint { .. } => "footprint",
+            Request::Leftovers { .. } => "leftovers",
         }
     }
 }
@@ -115,6 +131,8 @@ pub enum Reply {
     /// The bytes on the disk under each path asked about, in order: None
     /// where the asker doesn't own it, or it isn't on Btrfs or is gone.
     Footprints(Vec<Option<u64>>),
+    /// The trashes left in the asker's folder are emptied.
+    Emptied,
     Error(String),
 }
 
@@ -126,6 +144,19 @@ pub struct Responder {
 impl Responder {
     pub fn new(stream: UnixStream) -> Responder {
         Responder { stream }
+    }
+
+    /// The process that asks, as the kernel knew it when it connected, or
+    /// none where the kernel doesn't say, as a Mac's doesn't.
+    pub fn asker(&self) -> Option<u32> {
+        #[cfg(target_os = "linux")]
+        let pid = credentials(&self.stream)
+            .ok()
+            .and_then(|credentials| u32::try_from(credentials.pid).ok())
+            .filter(|pid| *pid != 0);
+        #[cfg(not(target_os = "linux"))]
+        let pid = None;
+        pid
     }
 
     /// Sends the reply and closes the connection. An asker that went away
@@ -216,6 +247,13 @@ impl Server {
 /// The account on the other end of a socket, as the kernel says.
 #[cfg(target_os = "linux")]
 fn peer(stream: &UnixStream) -> io::Result<u32> {
+    Ok(credentials(stream)?.uid)
+}
+
+/// The process on the other end of a socket, its account and its group,
+/// as the kernel took them when it connected.
+#[cfg(target_os = "linux")]
+fn credentials(stream: &UnixStream) -> io::Result<libc::ucred> {
     let mut credentials = libc::ucred {
         pid: 0,
         uid: 0,
@@ -237,7 +275,7 @@ fn peer(stream: &UnixStream) -> io::Result<u32> {
     if done != 0 {
         return Err(io::Error::last_os_error());
     }
-    Ok(credentials.uid)
+    Ok(credentials)
 }
 
 /// The account on the other end of a socket, as macOS's kernel says.

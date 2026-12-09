@@ -230,6 +230,7 @@ Scope {
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
             source.answerDropped.connect(came => root.answerDropped(source, came));
+            source.leftUnanswered.connect(() => root.leftUnanswered(source));
             source.thingsChanged.connect(root.stale);
             // Counted, so a closing can say which sources changed since
             // the last (madeSaid).
@@ -7307,17 +7308,30 @@ Scope {
         const took = Awaited.answerTakes(answersAwaited, answersLate, source);
         lateTold(took.late, source);
         answersLate = took.lateLeft;
-        if (answersAwaited !== null) {
-            if (took.waiting === null)
-                return;
-            answersAwaited.sources = took.waiting;
-            if (took.waiting.length === 0)
-                searchAwaited();
+        if (heldWaitsOn(took.waiting))
             return;
-        }
         if (!open || asking || typed.trim() === "")
             return;
         lateAnswers.found(fresh, typed);
+    }
+
+    // What a source's answer, or its daemon's going, leaves a held key
+    // waiting on (answerTakes' and droppedTakes' `waiting`, null where it
+    // changes nothing): the key is listed once it waits on none. Says
+    // whether a key was held. One place for both, where each had a copy, so
+    // the two can't come apart (a council, 2026-12-09). No case holds the
+    // listing itself: without it the key lists at its bound,
+    // answersWaitedFor on, and the niri check, which times no hold, stays
+    // green (shown so, 2026-12-09).
+    function heldWaitsOn(waiting) {
+        if (answersAwaited === null)
+            return false;
+        if (waiting !== null) {
+            answersAwaited.sources = waiting;
+            if (waiting.length === 0)
+                searchAwaited();
+        }
+        return true;
     }
 
     // An answer come late to a key listed without it (answerTakes' `late`,
@@ -7340,12 +7354,41 @@ Scope {
     // left one in a group of Emoji, in Quests and in the notices, and the
     // next letter's answer, come on time, was journalled as late by however
     // long Joel had paused (councils, 2026-12-08). A key held is left be,
-    // its own answer still to come, and a daemon gone says no answer late.
+    // its own answer still to come. One that never came, its daemon gone
+    // (`came` false), is an ask left unanswered, as below. Which of the two
+    // does what is Awaited.droppedTakes', where cases hold it.
     function answerDropped(source, came) {
-        const took = Awaited.answerTakes(null, answersLate, source);
-        if (came)
-            lateTold(took.late, source);
+        const took = Awaited.droppedTakes(answersAwaited, answersLate, source, came);
+        lateTold(took.late, source);
+        leftTold(took.left, source);
         answersLate = took.lateLeft;
+        heldWaitsOn(took.waiting);
+    }
+
+    // An ask left unanswered after its key was listed without its answer
+    // (droppedTakes' `left`, or null), said in the journal and counted in
+    // the reports, as how long after the key it ended.
+    function leftTold(left, source) {
+        if (left === null)
+            return;
+        const place = source.settings?.name ?? "";
+        console.info(`launcher: ${Presented.leftUnansweredSaid(place, left.text, {
+            after: Date.now() - left.began, whole: Options.reports })}`);
+        Report.say(`left unanswered ${place}`);
+    }
+
+    // A source's daemon went, or wouldn't answer, with the ask for what's
+    // typed still awaited (Provider's leftUnanswered): no answer is on its
+    // way, so a key held for that source waits on it no longer, listed once
+    // it waits on none, and a key listed without it is late for nothing.
+    // The journal says the ask was left, never that an answer came late.
+    // Unsaid, a search's ask ended in silence: a key held ran out its bound
+    // and was marked late, or one marked stayed so, till that source next
+    // answered anything, which was then called late by all the time since;
+    // and inside a row the daemon's going was itself journalled as an
+    // answer come late (councils, 2026-12-08).
+    function leftUnanswered(source) {
+        answerDropped(source, false);
     }
 
     // What sources found after a key's search is taken in once, all
@@ -15453,16 +15496,21 @@ Scope {
         const stallAt = feltTicks.stallAt;
         // With the daemon lines heard in it, whose hearing nothing here
         // spans (Hearing.noted).
-        const heard = Hearing.listen(false);
+        const spans = feltSpans.concat(Hearing.listen(false));
         const ranInto = stalled > 0
-            ? Pacing.stallSpent(feltSpans.concat(heard), stallAt, stallAt + feltTicks.stall) : "";
+            ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
+        // What ran in the stall it was usable only after, worked out only
+        // where the line says that stall apart from its head's (Felt.said).
+        const held = Felt.heldApart(feltWatch, feltFrom);
+        const heldBy = held === null ? ""
+            : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall");
         feltSpans = [];
         console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
-            now, up: cardUp, again: again === true, ranInto, tail }));
+            now, up: cardUp, again: again === true, ranInto, heldBy, tail }));
     }
     Timer {
         id: feltTicking

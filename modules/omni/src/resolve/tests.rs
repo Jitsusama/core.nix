@@ -368,6 +368,37 @@ fn going_to_a_session_runs_the_portal_with_no_word_of_omnis_own() {
 }
 
 #[test]
+fn open_work_is_shown_and_listed_by_open_works_own_words() {
+    // The help test reads the table back, so only this pins the program
+    // and the word each action runs: a misspelt one, or the two swapped,
+    // would fail here. That open-work takes them is the check
+    // omni-runs-only-what-open-work-takes's to say, of the one built
+    // here. The noun is the glossary's word for the record, the
+    // program's own name, so no other word is learnt for it.
+    for (line, command, action) in [
+        ("open-work show", "open-work show", "show"),
+        (
+            "mycelium open-work show --json",
+            "open-work show --json",
+            "show",
+        ),
+        ("open-work list", "open-work list", "list"),
+        (
+            "mycelium open-work list --json",
+            "open-work list --json",
+            "list",
+        ),
+    ] {
+        assert_eq!(planned(line), runs(command, action), "{line}");
+    }
+    // The route's first word, which no machine came to carry, is no old
+    // word of it: it stays free for whatever is next named so.
+    for line in ["work show", "mycelium work list"] {
+        assert_eq!(planned(line), Plan::Kit, "{line}");
+    }
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),

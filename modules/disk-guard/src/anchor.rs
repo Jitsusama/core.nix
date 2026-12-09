@@ -6,8 +6,9 @@
 //! can send the guard somewhere else. A Btrfs subvolume reads as another
 //! device too. One reached through the same mount and writable, as the work
 //! broker clones each tree, is opened on the way down to what's reclaimed,
-//! since the walk that found it went in; emptying never enters one, so one
-//! inside what's emptied is left whole.
+//! since the walk that found it went in, and emptied with what holds it,
+//! as a folder is; a read-only snapshot can't be, so one inside what's
+//! emptied is left whole and the emptying ends saying so.
 
 #[cfg(target_os = "linux")]
 use rustix::fs::ResolveFlags;
@@ -52,14 +53,33 @@ const DEEPEST: usize = 256;
 const SHARED_FROM: u64 = 1 << 20;
 
 /// What a size has counted already: files with several links, by device
-/// and inode, and shared extents, by where they lie on the disk.
+/// and inode, and shared extents, by where they lie on the disk; and
+/// whether a fault had it leave anything out.
 #[derive(Default)]
 pub struct Counted {
     inodes: HashSet<(Dev, u64)>,
     extents: HashSet<u64>,
+    missed: bool,
 }
 
 impl Counted {
+    /// Whether a size counted here left out what a fault kept it from
+    /// reading, so it is short by what lies there and says nothing of
+    /// what the next would find. A name gone since its folder was listed
+    /// is none, and neither is what this account may not read: that is
+    /// left out by every walk until its mode or owner changes, and the
+    /// change stamps its subvolume as a write does.
+    #[must_use]
+    pub fn missed(&self) -> bool {
+        self.missed
+    }
+
+    /// Notes what a size left out for `error`, where it's a fault.
+    pub(crate) fn miss(&mut self, error: &io::Error) {
+        let kind = error.kind();
+        self.missed |= kind != io::ErrorKind::NotFound && kind != io::ErrorKind::PermissionDenied;
+    }
+
     /// How many of a file's bytes lie in shared extents counted already,
     /// counting those that aren't yet.
     fn again(&mut self, file: &OwnedFd) -> u64 {
@@ -156,7 +176,9 @@ fn remove(parent: &Dir, name: &OsStr, depth: usize, unlinked: &mut dyn FnMut()) 
             unlinked,
         );
     }
-    if stat.st_dev != parent.dev {
+    // Where the open itself refuses a mount, a change of device is left to
+    // it: a subvolume has a device of its own too, and goes as a folder.
+    if stat.st_dev != parent.dev && !cfg!(target_os = "linux") {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "another filesystem",
@@ -206,6 +228,13 @@ impl Dir {
         let resolve = ResolveFlags::NO_SYMLINKS;
         let fd = rustix::fs::openat2(rustix::fs::CWD, path, DIRECTORY, Mode::empty(), resolve)?;
         Dir::from_fd(fd)
+    }
+
+    /// The account that owns this directory. Only the machine's guard
+    /// asks, of a folder it's handed, and only Linux runs one.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn owner(&self) -> io::Result<u32> {
+        Ok(rustix::fs::fstat(&self.fd)?.st_uid)
     }
 
     /// The open directory itself, for a call on what lies in it.
@@ -353,8 +382,8 @@ impl Dir {
 
     /// Opens a directory entry to reclaim it whole: on this filesystem, or
     /// a subvolume of its own that `pool::beneath` lets through, as the
-    /// harness makes each quest's scratch. Emptying it still never enters
-    /// another subvolume within, such as a tree cloned there.
+    /// harness makes each quest's scratch. Emptying it goes on into a
+    /// subvolume within by the same test, such as a tree cloned there.
     pub(crate) fn whole_entry(&self, name: &OsStr) -> io::Result<Option<Dir>> {
         let fd = rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())?;
         let child = Dir::from_fd(fd)?;
@@ -407,7 +436,8 @@ impl Dir {
     /// filesystem, with each file counted once however many links it has,
     /// and each extent shared among its files once.
     /// What vanishes or can't be read during the walk, as a running build
-    /// replaces its files, is left out rather than failing the count.
+    /// replaces its files, is left out rather than failing the count, and
+    /// `Counted::missed` says whether a fault left anything out.
     pub fn size(&self) -> io::Result<u64> {
         self.size_counted(&mut Counted::default())
     }
@@ -530,18 +560,44 @@ impl Dir {
         Ok(found)
     }
 
+    /// Opens the directory `name` here to empty it, never through a mount:
+    /// a folder bound into what's emptied is this filesystem seen again,
+    /// with the same device, and emptying went on into it, as into a home
+    /// bound into a root that a command run as root left in scratch.
+    #[cfg(target_os = "linux")]
+    fn unmounted(&self, name: &OsStr) -> Result<OwnedFd, Errno> {
+        let resolve = ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV;
+        rustix::fs::openat2(&self.fd, name, DIRECTORY, Mode::empty(), resolve)
+    }
+
+    /// Opens the directory `name` here to empty it. A Mac's open can't be
+    /// asked to refuse a mount, so there it's told only by its device.
+    #[cfg(not(target_os = "linux"))]
+    fn unmounted(&self, name: &OsStr) -> Result<OwnedFd, Errno> {
+        rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())
+    }
+
     /// Opens a directory entry to change what's in it, making it readable
-    /// and writable by its owner first if it isn't.
+    /// and writable by its owner first if it isn't. A writable subvolume
+    /// reached through no mount is one: on 9 December a laptop's guard had
+    /// three trashes in quests' scratch, each holding a subvolume moved
+    /// there, that it had failed to empty on the 3rd and 4th.
     fn writable(&self, name: &OsStr) -> io::Result<Dir> {
-        let fd = match rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty()) {
+        let fd = match self.unmounted(name) {
             Err(Errno::ACCESS) => {
                 self.chmod_entry(name)?;
-                rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())?
+                self.unmounted(name)?
+            }
+            Err(Errno::XDEV) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "another filesystem",
+                ));
             }
             other => other?,
         };
         let dir = Dir::from_fd(fd)?;
-        if dir.dev != self.dev {
+        if self.foreign(&dir) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "another filesystem",
@@ -622,8 +678,12 @@ impl Dir {
         let mut total = 0;
         for name in self.names()? {
             let name = OsStr::from_bytes(&name);
-            let Ok(stat) = rustix::fs::statat(&self.fd, name, AtFlags::SYMLINK_NOFOLLOW) else {
-                continue;
+            let stat = match rustix::fs::statat(&self.fd, name, AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(stat) => stat,
+                Err(error) => {
+                    counted.miss(&error.into());
+                    continue;
+                }
             };
             if stat.st_dev != self.dev {
                 continue;
@@ -642,15 +702,40 @@ impl Dir {
                 0
             };
             total += blocks.saturating_sub(shared);
-            if kind == FileType::Directory
-                && let Ok(Some(child)) = self.entry(name)
-            {
-                total += match child.size_into(counted, stop) {
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
-                    sized => sized.unwrap_or(0),
-                };
+            if kind != FileType::Directory {
+                continue;
+            }
+            // A folder on another filesystem is no part of this one's size.
+            let within = self
+                .entry(name)
+                .and_then(|child| child.map_or(Ok(0), |child| child.size_into(counted, stop)));
+            match within {
+                Ok(bytes) => total += bytes,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+                Err(error) => counted.miss(&error),
             }
         }
         Ok(total)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Counted;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn a_name_gone_or_refused_is_no_miss_and_a_fault_is() {
+        let mut counted = Counted::default();
+        // A build replaces its files under a walk, and what went takes no
+        // room now.
+        counted.miss(&Error::from(ErrorKind::NotFound));
+        assert!(!counted.missed(), "a name gone since its folder was listed");
+        counted.miss(&Error::from(ErrorKind::PermissionDenied));
+        assert!(!counted.missed(), "a folder this account may not read");
+        counted.miss(&Error::from_raw_os_error(libc::EIO));
+        assert!(counted.missed(), "a read the disk failed");
+        counted.miss(&Error::from(ErrorKind::NotFound));
+        assert!(counted.missed(), "a miss stays one whatever follows");
     }
 }

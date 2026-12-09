@@ -129,18 +129,60 @@ function startedOf(cells: readonly Fields[], forages: Held | undefined): Started
   return [...by].map(([cell, starter]) => ({ cell, by: starter }));
 }
 
-/** Where the node's book says a start was read, which alone names the cell that asked for it. */
+/** Where the node's book says a start was read, which alone names the cell whose hand started it. */
 const BOOK = "book";
 
 /**
+ * The cell each cell's record says asked for it, its `made_by`, by the
+ * name that cell is drawn under: the cell of exactly that name, else,
+ * since the node says the asker's address in capitals and a cell's name
+ * as written, the first told whose name is the same but for its case.
+ * One said to be asked for by a person, by itself or by a cell no record
+ * here is of names nobody, as does anything but the shape the node says.
+ */
+function askedOf(cells: readonly Fields[]): Map<string, string> {
+  const drawn = new Set<string>();
+  const folded = new Map<string, string>();
+  for (const record of cells) {
+    const name = text(record, "name");
+    if (name) {
+      drawn.add(name);
+    }
+    if (name && !folded.has(name.toUpperCase())) {
+      folded.set(name.toUpperCase(), name);
+    }
+  }
+  const named = (asker: string | undefined): string | undefined =>
+    asker === undefined || drawn.has(asker) ? asker : folded.get(asker.toUpperCase());
+  const by = new Map<string, string>();
+  for (const record of cells) {
+    const cell = text(record, "name");
+    const asker = named(text(object(record, "made_by") ?? {}, "cell"));
+    if (cell && asker && asker !== cell) {
+      by.set(cell, asker);
+    }
+  }
+  return by;
+}
+
+/**
  * The cell that made each cell, as far as the node knows it: the one its
- * book says asked for the cell's start, read off the cell's own record,
- * else its forage's, and the cell its purpose split from. A starter read
+ * book says started it, read off the cell's own record, else its
+ * forage's; then the one the cell's record says asked for it, where that
+ * names another cell drawn than its starter; and the cell its purpose
+ * split from. The node says a starter and an asker apart because a cell
+ * that starts cells for others is the hand of each and the maker of
+ * none, so the map hangs a seat a hub asked for from the hub, where that
+ * unseats no other cell (weave.ts). An asking is a word a start carried, which
+ * the node keeps and proves nothing of, so it is said `asked` and the
+ * page says it as that; where the book names the same cell it is said
+ * once, as the book's. A cell asked for by a person draws to no cell,
+ * and hangs from its book's starter where it has one. A starter read
  * from a cell's presence is left out, since that names the orchestrator
  * its quest hangs under, which made nothing: it is where the quest sits,
  * and the map lays nothing out by that. So is a starter a node says
  * without saying where it read it, as an older node does. A split naming
- * the cell that started it is said once, as the start. `cells` are the
+ * the cell that started it or asked for it is said once, as that. `cells` are the
  * records the map draws as cells, and only a making of one of them is
  * said. A split is not the node's own knowledge as a start in its book
  * is: it is what a cell's presence says it split from, so the page says
@@ -166,10 +208,15 @@ function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
   // Only of a cell drawn: a forage can outlast its cell, and a making
   // counted of a cell the map doesn't draw would be one it can't show.
   const drawn = new Set(oneCopyEach(cells).map((record) => text(record, "name")));
+  const asked = askedOf(oneCopyEach(cells));
+  const askings = [...asked].filter(([cell, asker]) => by.get(cell) !== asker);
   const said = [...saidSplitFrom(forages).from].map(([cell, from]) => ({ cell, from }));
-  const split = said.filter((each) => by.get(each.cell) !== each.from);
+  const split = said.filter(
+    (each) => by.get(each.cell) !== each.from && asked.get(each.cell) !== each.from,
+  );
   return [
     ...[...by].map(([cell, maker]) => ({ cell, by: maker })),
+    ...askings.map(([cell, asker]) => ({ cell, by: asker, asked: true as const })),
     ...split.map((each) => ({ cell: each.cell, by: each.from, split: true as const })),
   ].filter((each) => drawn.has(each.cell));
 }

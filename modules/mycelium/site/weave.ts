@@ -29,11 +29,16 @@
 /** How a cell came to hang from its stem: made by it, split from it, or talking with it. */
 type By = "made" | "split" | "talks";
 
-/** A cell and the cell that made it, or that its purpose split from. */
+/**
+ * A cell and the cell that made it, or that its purpose split from. One
+ * `asked` is a making by word alone: the cell its start said asked for
+ * it, which the node keeps as said and proves nothing of.
+ */
 interface Made {
   readonly cell: string;
   readonly by: string;
   readonly split?: true;
+  readonly asked?: true;
 }
 
 /** A tie between two cells, as strong as the node says it is now. */
@@ -50,6 +55,8 @@ interface Talk {
 interface Stem {
   readonly from: string;
   readonly by: By;
+  /** Whether a made stem is by a start's word of who asked, not the node's book. */
+  readonly asked?: true;
   readonly strength?: number;
   readonly most?: boolean;
 }
@@ -164,12 +171,40 @@ function rootOf(stems: ReadonlyMap<string, Stem>, cell: string): string {
 /**
  * Hangs each cell a start made by a cell drawn from its maker: the first
  * said of each, and none that would hang a cell from one hanging from it.
+ * Then each cell another is said to have asked for from that one, in
+ * place of the stem its start gave it, and only where the asker doesn't
+ * hang from it: an asking is a word the node proves nothing of, so it
+ * changes the stem of the cell it is said of alone and unseats no stem
+ * the node's book gave another. The cells hanging from it go where it
+ * goes. In the order of the cells' names, so of a ring of askers the
+ * same one is refused however they were told. A cell hung by its asker
+ * may free a stem refused before it, so both are gone over until a pass
+ * hangs no cell by its asker; each pass before that hangs one more,
+ * which nothing takes back, so this ends.
  */
 function hangMade(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: readonly Made[]) {
-  for (const { cell, by } of made.filter((each) => !each.split)) {
-    const drawn = cells.has(cell) && cells.has(by) && cell !== by;
-    if (drawn && !stems.has(cell) && rootOf(stems, by) !== cell) {
-      stems.set(cell, { from: by, by: "made" });
+  const said = made.filter(
+    (each) => !each.split && cells.has(each.cell) && cells.has(each.by) && each.cell !== each.by,
+  );
+  const book = said.filter((each) => !each.asked);
+  const asked = said
+    .filter((each) => each.asked)
+    .sort((one, other) => collate(one.cell, other.cell) || collate(one.by, other.by));
+  const hung = new Set<string>();
+  let more = true;
+  while (more) {
+    more = false;
+    for (const { cell, by } of book) {
+      if (!stems.has(cell) && rootOf(stems, by) !== cell) {
+        stems.set(cell, { from: by, by: "made" });
+      }
+    }
+    for (const { cell, by } of asked) {
+      if (!(hung.has(cell) || under(stems, by, cell))) {
+        stems.set(cell, { from: by, by: "made", asked: true });
+        hung.add(cell);
+        more = true;
+      }
     }
   }
 }

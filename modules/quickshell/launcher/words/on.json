@@ -412,6 +412,7 @@
         "spanDays": "{count} d",
         "todo": "to-do",
         "look": "to look at",
+        "try": "to try",
         "ended": "session ended",
         "concluded": "quest concluded",
         "takes": "{minutes} min",
@@ -432,6 +433,7 @@
         "unanswered:unsent": "{choice} not answered \u00b7 the node isn't connected",
         "unanswered:unheard": "{choice} not answered yet \u00b7 no answer",
         "asksYou": "asks you",
+        "outOfReach": "out of reach",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
@@ -1083,7 +1085,7 @@
       "verb": "choose",
       "glyph": "dictating",
       "said": {
-        "clears": "you choose by ear, or say no thanks"
+        "clears": "you choose by ear or say no thanks, or a day passes untried"
       },
       "tells": {
         "why-microphone": "Your last call used {microphone}, which you haven't chosen noise cancelling for yet, so it used the one you pick most.",

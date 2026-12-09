@@ -16,9 +16,13 @@ or launchd, and [`home.nix`][2] the account's.
   before the next band arrives. Btrfs pools are one filesystem however many
   subvolumes they hold. A writable subvolume reached through the same mount, as
   the work broker clones each tree, is walked into and reclaimed from as any
-  folder is, and one that is itself what goes, as each quest's scratch is
-  made, goes whole; a mount, a read-only snapshot and a subvolume inside a
-  build or a scratch aren't. A filesystem in an image on another, mounted
+  folder is, and one that is what goes or lies in it, as each quest's
+  scratch is made and as a work snapshot moved into one does, goes whole;
+  a mount and a read-only snapshot aren't, and a removal that meets one
+  ends there, saying "another filesystem". Emptying stopped at every
+  subvolume until 9 December, when a laptop's guard had three trashes,
+  each holding a subvolume, that it had failed to empty on the 3rd and 4th.
+  A filesystem in an image on another, mounted
   from a loop device to discard, as cargo's build disk is, frees its host as
   it frees itself: a pass reaching for room on the host is offered what the
   image holds too, by the host's band, and syncs the image before it
@@ -114,6 +118,36 @@ or launchd, and [`home.nix`][2] the account's.
   than six hours ago is walked again, oldest first, a tenth of the record
   or a minute of walking per survey at most, which is what counts a
   change deeper than the stamp reads.
+- **A tree's stamp is its subvolume's.** A folder that is a Btrfs
+  subvolume of its own holding no other, as every tree a broker clones
+  is, is stamped by the subvolume's record instead (`subvolume::whole`):
+  the time of the last change anywhere in it, which any account may ask
+  for with one question, and so are such folders one and two levels
+  down in a folder that is listed. That is exact at any depth, where a
+  listing misses a target three folders down for a day, and reads
+  nothing of the tree: on 8 December a survey that spared 1,690 trees
+  still read 2.3 GB, and the marks' hourly walk 1.4 GB, stamping them.
+  One that holds a subvolume is listed as before, since a write in that
+  one moves only its own record, which the listing asks for in its
+  place, and so is a folder inside a subvolume,
+  whose record moves with every write beside it. The marks and the
+  surveys stamp roots and the folders under them the same way. Known
+  and left: a machine that went down hard replays what was synced
+  without moving the record, so a tree's stamp can hold over a file
+  synced in the half minute before; its walk comes again for its age
+  within a day and ten hours, and a size within six. The first walk
+  after a guard with this starts goes into every tree once, since a
+  stamp kept from a listing is no record's.
+- **Dating quests' scratch.** An entry of a working quest's scratch is
+  dated by its newest write four levels down, and a survey that finds it
+  too young to offer keeps that date, in `sizes.json` too: only a write
+  moves it, and only later, so the entry is read again only once its
+  window from that date is up, six hours in `tmp/`, twelve beside it, two
+  days where a live session works. On 8 December a laptop's guard read
+  3 GB every hourly survey dating every entry afresh. An entry whose times
+  are set back, or one swapped for an older by its name, stays as young
+  as the one found: kept for longer, never shorter. `src/scratch.rs`
+  holds it.
 - **Windows.** How long a thing has to sit idle before it goes narrows with
   each band, and counts only time the machine was awake. Even while healthy,
   waste goes, and so does what nobody has used for long: a build after a
@@ -397,7 +431,29 @@ or launchd, and [`home.nix`][2] the account's.
 - **Removal.** Everything is reached through directories opened beneath the
   source's root, never through a symlink, another filesystem or `..`. A
   target is renamed into a trash beside it, judged again, then emptied; a
-  disk too full to rename deletes in place. Each step is in the journal,
+  disk too full to rename deletes in place. Emptying goes through no
+  mount either, by `openat2`'s word on Linux: a folder of this filesystem
+  bound into what's emptied has its device, and was emptied through, as a
+  home bound into a root that a command run as root left in scratch would
+  have been. A trash holding what the account may not remove, root's
+  files in a folder of root's, as such a command leaves in a build or a
+  quest's scratch, is handed to the system daemon, which empties as root
+  every trash left in a folder its asker owns, reached by a path with no
+  link on it, one folder at a time: what lies in a folder is its owner's
+  to move or rename already, so root removes nothing its asker couldn't
+  have put out of reach. On 9 December two finished quests' scratch had
+  been kept so for 304 passes. It hears a hand-over only from a process
+  in the account's guard's own unit, by the control group /proc gives
+  for the peer the kernel named (`guards` in `src/serve.rs`): the socket
+  is open to every process of the account, one run fenced among them,
+  which root's reach would let past its fence. It tries each trash, says
+  the first failure, and says in the machine's journal who handed what
+  over, how many trashes went and in how long, or why none did, the
+  folder quoted since any process of the account may name one; the
+  account's guard says why a hand-over was refused. A trash an earlier
+  pass left in a build goes with the next that takes the build, as one
+  left in scratch does. With no system daemon answering, or on a
+  Mac, it's kept and says why. Each step is in the journal,
   stamped when it was done rather than when its pass began, since a pass
   can run for hours, and a guard starting after a crash empties what was
   begun. A path that isn't UTF-8, as a folder unpacked from an old
@@ -462,8 +518,8 @@ or launchd, and [`home.nix`][2] the account's.
   a path (`raw`), a daemon from before refuses the word and is asked
   again without it and never with such a root, the pass's line saying
   the daemon is older, and an asker that didn't say it is refused an
-  answer holding one. The heartbeat, a footprint and a collect send
-  one as it is: misread, it names a disk the daemon collects nothing
+  answer holding one. The heartbeat, a footprint, a collect and a
+  trash handed over send one as it is: misread, it names a disk the daemon collects nothing
   on and a folder holding nothing. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
@@ -1080,12 +1136,47 @@ or launchd, and [`home.nix`][2] the account's.
   with whose it is (a quest, a worktree, a cache, containers or other),
   whether the guard may clear any of it and, when not, why. Sizing them
   reads millions of entries, so a thread at idle priority does it at most
-  every half hour, and while the disks' use has moved less than a
-  gibibyte since the last, only every six hours; `holders_at` says when.
+  every half hour, never sooner than a hundred times as long as the last
+  took, a hundredth of the day, or twelve hours if that is sooner, so the
+  ledger has a measure within the day to read growth from, and while the
+  disks' use has moved less than a gibibyte since the last, only every
+  six hours; `holders_at` says when. At twenty times, a laptop's guard
+  read 98 GB for it in 19.5 hours on 8 December, and a cheaper measure
+  only came round sooner.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have, unless the last didn't finish, which
   it says, or the config names a source the last didn't size. A clear
   measures again at once. `src/holders.rs` holds it.
+- **A measure sizes only what changed.** On Btrfs every tree a broker
+  clones is a subvolume, and Btrfs stamps a subvolume's own record with
+  each change in it as the change is made, before any commit: the
+  transaction and the time. A size never crosses into another subvolume,
+  so a measure reads each place's subvolume's stamp before sizing it,
+  keeps the size by that stamp in the state folder's `sized.json`, and
+  the next takes the size from there while the stamp holds, reading
+  nothing beneath the place. On 8 December four measures read 98 GB in
+  58 minutes though 48 of the 1,183 places that were subvolumes had
+  changed in a day. The measure's `walk` line says how many it `spared`.
+  `src/subvolume.rs` reads the stamp, and the VM test proves on a real
+  disk that a file written, grown, cut short or removed moves it at once
+  and a write in a nested subvolume doesn't. A size is kept only where
+  it is whole: one a failed read cut into is taken again, since the
+  fault passing moves no stamp, while what the account may not read is
+  left out of every walk until a change of mode or owner stamps it.
+  The kept sizes are saved unflushed, since a measure runs on a disk
+  short of room and they need not outlast the boot. Known and left:
+  - A place that is a folder in a busy subvolume, as a cache under the
+    home is, shares that subvolume's stamp, which moves with any write
+    there, so it is walked each time, as before.
+  - A stamp under a tenth of a second old is none, since a second write
+    to one file within the kernel's clock tick stamps nothing until its
+    blocks are written out.
+  - A machine that went down hard replays what was synced without
+    moving the stamp, so sizes kept in another boot are let go, and the
+    first measure after a boot walks everything.
+  - Off Btrfs, and on a Mac, nothing is kept and every place is walked.
+  - Nothing asks for a whole measure, and a kept size has no age: one
+    is taken again only once its stamp moves or the boot changes.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
@@ -1113,7 +1204,12 @@ or launchd, and [`home.nix`][2] the account's.
   an hour old, said in its sentence from a gibibyte, and one that grew
   5 GiB or more is listed beside the ten biggest, so a leak shows by name
   before it's big. A folder that measurement didn't size isn't said to
-  grow. `src/ledger.rs` holds it.
+  grow. `src/ledger.rs` holds it. A quest's scratch holding more than
+  5 GiB is listed beside them too, says in its sentence that it's past
+  what a quest's scratch is meant to stay under, and carries that budget
+  as `over`, for whoever judges the quest to read; nothing is taken for
+  it, since a budget says and never acts. On 9 December five quests'
+  scratch on one laptop held 10 to 19 GB each and read as any holder did.
 - **Keeps.** `disk-guard keeps FOLDER add REASON...` tells the account's
   guard never to clear anything in a folder, or holding one, for Joel's
   reason, every word after `add` kept as typed, so a flag for the command
@@ -1181,7 +1277,11 @@ or launchd, and [`home.nix`][2] the account's.
   hourly marks, which read it for as long: the marks still mark again
   what the last walks kept, which reads nothing, and come to walk as the
   hold ends, not an hour on. A guard's first marks walk whatever, as it
-  hears no build's use without them. A call holds as a
+  hears no build's use without them. A measure under way as a hold
+  begins stands down at the next folder, keeping what it sized, and
+  begins again as the hold ends: on 8 December one read 20 GB in nine
+  minutes at 70 MB a second, and would have read on through a call
+  begun under it. Its `walk` line says `cut_short`. A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
@@ -1277,6 +1377,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
@@ -1296,9 +1397,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
+| `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
-| `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |
+| `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room      |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |

@@ -109,7 +109,33 @@
 # read put back at its end, and one laid on the agents through the call
 # read left there. That day a call's end wrote such a quota to none,
 # and only a VM's systemd, PipeWire and cgroups show a call braking and
-# letting go.
+# letting go, then by 58 that day for the disk guard sizing a holder
+# again only once its Btrfs subvolume changed: that a write stamps its
+# subvolume at once, unsynced, and never the one it is nested in, which
+# only a booted kernel's own Btrfs shows. Its first run failed on what
+# that kernel answers the asking with: 1, the record filled, for any
+# subvolume but the filesystem's first, where the guard took only 0 for
+# an answer, which would have kept each of those unstamped on a
+# workstation, then by 17 on 9 December for that test showing a file
+# grown, cut short or removed moves the stamp as a new one does: it
+# showed a new file alone, and a size kept through any of the others
+# would be wrong until something else was written there, then by 48
+# that day for a tree stamped by its subvolume's record: that an account
+# with no privilege may ask which subvolumes one holds, that a write
+# three folders down moves a tree's stamp and its root's, and that one
+# holding a subvolume is still listed with the one it holds stamped by
+# its own record, which only a booted kernel's Btrfs answers, then by 39
+# that day for root's files in an idle build going by the machine's
+# guard and emptying ending at a mount: only root makes a folder an
+# account can't empty or binds one filesystem into itself, and only a
+# booted machine has both guards, the socket between them and a mount,
+# then by 41 that day for emptying going on into a writable subvolume and
+# ending at a read-only snapshot: that an account with no privilege may
+# remove a subvolume it has emptied, which only a booted kernel's Btrfs
+# answers, and the guard's own cases skip where their folder isn't on it,
+# then by 9 that day for the machine's guard hearing a trash handed over
+# only from the account's guard's own unit and saying what it emptied:
+# only a booted machine's managers put each guard in its unit.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -126,11 +152,11 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46525;
+    vm-test-lines = 46737;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-08";
+    vm-test-lines = "2026-12-09";
   };
 }

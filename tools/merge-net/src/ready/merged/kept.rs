@@ -56,6 +56,51 @@ fn a_head_weighed_at_one_main_is_weighed_by_the_whole_tree_alone_at_one_that_mov
     );
 }
 
+// 9 December: an ask weighed its checks twice, as another writer's
+// merge to files it moved landed while the first weighing ran.
+#[test]
+fn a_weighing_just_kept_is_heard_through_a_landing_git_merges_that_no_build_compiles() {
+    let all = checks().len();
+    // What both moved, what main's landing put there, what each ask
+    // built and whether the second said yes.
+    let landings = [
+        (
+            "kept-through",
+            "h.qml",
+            "both's\n",
+            vec![all + 1, all],
+            true,
+        ),
+        (
+            "kept-tied",
+            "h.rs",
+            "both's\n",
+            vec![all + 1, all + 1],
+            true,
+        ),
+        ("kept-clash", "h.qml", "main's\n", vec![all + 1], false),
+    ];
+    for (name, file, mains_words, builds, yes) in landings {
+        let (repo, main, head) = apart(name, ("m", "main's\n"), (file, "both's\n"));
+        git_in(&repo, &["checkout", "-q", "main"]);
+        let landed = add(&repo, file, mains_words);
+        let root = repo.join(".git").join("state");
+        let mains = [main.as_str(), &landed];
+        let (answers, built) = built_at((&root, &repo), &head, &mains, &|_| Ok(()));
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            built, builds,
+            "{name}: a weighing just kept wasn't heard through a landing on {file}, or \
+             was through one a build compiles or git can't merge"
+        );
+        assert_eq!(
+            format!("{:?}", answers[1]) == format!("{:?}", ExitCode::SUCCESS),
+            yes,
+            "{name}: the ask after the landing on {file} answered otherwise"
+        );
+    }
+}
+
 #[test]
 fn a_build_that_fails_keeps_no_weighing_nor_does_a_head_let_by_on_mains_own_red() {
     let failing = [

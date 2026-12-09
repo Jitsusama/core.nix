@@ -45,6 +45,51 @@ use std::time::Duration;
 pub const OLDER: &str = "it is an older build, which would misread a folder of this account's \
                          whose name isn't UTF-8";
 
+/// How long to wait for the system daemon, which scans every process to
+/// answer, one ask at a time. A scan of 1,900 processes took 1.8 s, and
+/// more at background weight on a loaded machine, so at 2 s the ask failed
+/// in spells: every process this account can't read then counted as maybe
+/// using every target, and nothing short of critically full was freed.
+/// On 14 November 27 targets were kept at nearly full for "process 1
+/// can't be read" while one build filled cargo's filesystem.
+pub(crate) const ASK_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long to go without asking a system daemon that didn't answer, so
+/// one that hangs costs a pass its wait now and then, not every scan.
+pub(crate) const ASK_AGAIN: Duration = Duration::from_secs(30);
+
+/// How long the system daemon is waited on to empty what it's handed. A
+/// trash it's still emptying after that is gone by the next pass.
+const HAND_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Asks again, once, what the daemon refused as too soon: another of the
+/// account's askers, a plan beside the daemon, may have just asked, and
+/// the daemon allows one ask of a kind in a moment.
+fn patiently<T>(once: impl Fn() -> Result<T, String>) -> Result<T, String> {
+    match once() {
+        Err(why) if why == socket::TOO_SOON => {
+            std::thread::sleep(socket::ASK_EVERY);
+            once()
+        }
+        heard => heard,
+    }
+}
+
+/// Hands the system daemon at `at` the trashes a pass left in `folder`,
+/// this account's own, that hold what only root may remove, and waits for
+/// them to be emptied. The folder is named with every link on the way to
+/// it resolved, as a home that is one is, since the daemon follows none.
+pub fn hand(at: &Path, folder: &Path) -> Result<(), String> {
+    let request = socket::Request::Leftovers {
+        path: std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_owned()),
+    };
+    patiently(|| match socket::ask(at, &request, HAND_TIMEOUT) {
+        Ok(socket::Reply::Emptied) => Ok(()),
+        Ok(other) => Err(format!("the system daemon answered {other:?}")),
+        Err(error) => Err(error.to_string()),
+    })
+}
+
 /// Asks the system daemon at `at` what the processes `pids` touch
 /// beneath `roots`, waiting `timeout` for each answer: one, or as many
 /// as three of a daemon from before with another's scan in hand.
@@ -73,15 +118,7 @@ pub fn ask(
             Ok(other) => Err(format!("the system daemon answered {other:?}")),
             Err(error) => Err(error.to_string()),
         };
-        // Another of the account's askers, a plan beside the daemon,
-        // may have just asked: the daemon allows one ask in a moment.
-        match once() {
-            Err(why) if why == socket::TOO_SOON => {
-                std::thread::sleep(socket::ASK_EVERY);
-                once()
-            }
-            heard => heard,
-        }
+        patiently(once)
     };
     match ask(true) {
         Err(why) if why.starts_with(socket::WONT_READ) => {

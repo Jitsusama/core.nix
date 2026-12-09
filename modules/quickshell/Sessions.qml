@@ -46,6 +46,7 @@ import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
+import "launcher/Shows.js" as Shows
 
 Singleton {
     id: root
@@ -154,11 +155,24 @@ Singleton {
             && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
     // Those of them that need him: all but one whose want only shows him
-    // something (Waiting.js's onlyShows), a look to read, which For You
+    // something (launcher/Shows.js), a look to read, which For You
     // lists among his looks from `wanting`. The margin's pi and the marks
     // on windows read this, so a thing to read marks nothing as waiting.
     readonly property var needing: wanting
-        .filter(session => !Waiting.onlyShows(session.presence?.wants))
+        .filter(session => !Shows.only(session.presence?.wants))
+    // Those `wanting` leaves off only for their machine being out of reach
+    // whose want only shows him something: a look to read is his until he
+    // opens or clears it, and asks nothing he could be kept from giving,
+    // so For You lists it still, said out of reach (Now.qml's wantLooks).
+    // His laptop fell from wire to wifi, the rooms were out of reach for
+    // five minutes, and both his looks to read left For You and came back
+    // with them (WCJQSG [76aa7c05], 2026-12-09). Nothing else reads these:
+    // they wait on nobody, ring nothing and mark no window.
+    readonly property var shownBeyondReach: running.concat(parked)
+        .filter(session => session.reachable === false && asks(session)
+            && Shows.only(session.presence?.wants)
+            && !putOff[String(session.address).toUpperCase()])
+        .sort(Waiting.askedBefore)
     // The windows of those that need Joel, as one string, so a session's
     // other changes (working or not, its step) leave it the same and don't
     // remake the windows that read it.
@@ -5403,7 +5417,9 @@ Singleton {
     // Run inside the node's telling of a session's line (PiSource.qml's
     // resort), it says what it took in two parts while an opening listens:
     // working out what moved, and setting it, which runs every reader of
-    // the lists there and then, less what a reader says of itself.
+    // the lists there and then, less what a reader says of itself, with
+    // who's present made again and its ask. Run from a window's line too,
+    // inside no telling, it says neither there (Hearing.read).
     function relive() {
         const from = Hearing.reading();
         // It reads nothing but its record, which Pi.keptBy relies on.

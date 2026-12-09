@@ -579,3 +579,63 @@ fn a_crate_read_through_another_is_reached() {
         "a crate read through another wasn't reached"
     );
 }
+
+/// A tree's crates `a`, `c`, `u` and `z`, with the readings `reads`
+/// names as a reader and what it reads.
+fn tree_of(reads: &[(&str, &str)]) -> Crates {
+    let named = ["a", "c", "u", "z"]
+        .iter()
+        .map(|name| format!("c:{name}/Cargo.toml\x001\x00[package]\n"));
+    let reading = reads.iter().map(|(reader, read)| {
+        format!("c:{reader}/Cargo.toml\x005\x00{read} = {{ path = \"../{read}\" }}\n")
+    });
+    Crates::of(&named.chain(reading).collect::<Vec<_>>().concat())
+}
+
+#[test]
+fn a_file_reached_through_a_reading_of_each_tree_is_reached_by_the_two() {
+    // The branch made `a` read `c`; main added `z`, which reads `a`.
+    let (own, mains) = (tree_of(&[("a", "c")]), tree_of(&[("z", "a")]));
+    let moved = files(&["u/src/lib.rs", "z/src/lib.rs"]);
+    assert_eq!(
+        own.beside_in_either(&mains, &files(&["c/src/lib.rs"]), &moved),
+        files(&["z/src/lib.rs"]),
+        "what main moved in a crate that reads the branch's through a reading of each \
+         tree wasn't reached, or a crate neither tree ties to it was"
+    );
+}
+
+#[test]
+fn a_crate_one_tree_holds_inside_anothers_is_reached_by_the_tree_that_holds_them_as_one() {
+    let outer = Crates::of("c:o/Cargo.toml\x001\x00[package]\n");
+    let parted = Crates::of(
+        "c:o/Cargo.toml\x001\x00[package]\n\
+         c:o/inner/Cargo.toml\x001\x00[package]\n",
+    );
+    let (within, moved) = (files(&["o/inner/x.rs"]), files(&["o/y.rs"]));
+    assert_eq!(
+        outer.beside_in_either(&parted, &within, &moved),
+        moved,
+        "the branch holds a folder as part of a crate main made a crate of its own, \
+         and main's move in the outer one wasn't reached"
+    );
+    assert_eq!(
+        parted.beside_in_either(&outer, &within, &moved),
+        moved,
+        "main folded into a crate one the branch still holds as its own, and main's \
+         move in the outer one wasn't reached"
+    );
+}
+
+#[test]
+fn what_either_tree_reaches_is_named_once_and_in_the_order_main_moved_it() {
+    // The branch made `a` read `c`; main added `z`, which reads `a`.
+    let (own, mains) = (tree_of(&[("a", "c")]), tree_of(&[("z", "a")]));
+    let moved = files(&["z/x.rs", "c/x.rs", "u/x.rs", "a/y.rs"]);
+    assert_eq!(
+        own.beside_in_either(&mains, &files(&["a/src/lib.rs"]), &moved),
+        files(&["z/x.rs", "c/x.rs", "a/y.rs"]),
+        "a file more than one of the askings reach was named twice, one was left out, \
+         or the files came back in another order than main moved them"
+    );
+}

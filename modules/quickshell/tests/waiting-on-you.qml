@@ -451,18 +451,6 @@ QtObject {
         expect("a kind named nowhere, this one misspelt, is still his",
             Waiting.asksJoel(presence("WCJQSG", "secret_ask"), by), true);
         expect("no want is none", Waiting.asksJoel({ wants: null }, by), false);
-        // A look that asks nothing back only shows him something, so it marks nobody as
-        // needing him (joels.rs's only_shows, whose cases these are).
-        const seen = { value: "seen", label: "Just See" };
-        const look = ask => ({ kind: "approval", said: "Look: A review", ask: ask });
-        expect("only a yes whose one choice is that it was seen, taking no words, only shows",
-            [look({ choices: [seen] }), look({ choices: [seen], allowOther: true }),
-                look({ choices: [{ value: "Post It" }] }),
-                look({ choices: [seen, { value: "Hold It" }] }), look({ choices: [] }),
-                { kind: "approval", said: "May I push?" },
-                { kind: "question", ask: { choices: [seen] } }, null, undefined]
-                .map(wants => Waiting.onlyShows(wants)),
-            [true, false, false, false, false, false, false, false, false]);
         // A session elsewhere is his to answer only where he can act on it from here.
         const far = { here: false, attach: null };
         expect("a session here, one elsewhere he can join or go to, or whose want he can answer",

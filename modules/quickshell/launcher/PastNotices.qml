@@ -22,6 +22,8 @@ import qs
 import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
+import "ActsSaid.js" as ActsSaid
+import "Awaited.js" as Awaited
 import "Notice.js" as Notice
 
 Provider {
@@ -579,19 +581,44 @@ Provider {
     // made of them; the words being asked, with theirs; and the words
     // searched last, the only ones an answer is worth searching again for.
     // The last few, so typing back over what was typed finds it at once.
-    readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "" })
+    // `told` is the wanted words an ending has spoken for since a wait last
+    // began (Awaited.js's endSays), or null.
+    readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "",
+        told: null })
     readonly property int answersKept: 8
 
+    // Whether the daemon said it can't search, said once in the journal with
+    // its error, and asked again only a minute on, as ReadyRows' `searchless`
+    // is: a daemon an old shell asked while a switch put a new one in its
+    // place can search once it's back. Unsaid, a daemon refusing every
+    // search left no line at all, its refusal ending a key's wait inside
+    // the hold with nothing called late, and it was asked again at every
+    // listing (a council, 2026-12-08).
+    property bool searchless: false
+    property double searchlessAt: 0
+    readonly property int searchlessFor: 60000
+
     // Asks the daemon what `asked` finds, unless it's being asked already,
-    // and says whether an answer is coming. Named apart from Provider's
+    // and says whether an answer is coming: none is from a daemon that
+    // can't search, till it's asked again. Named apart from Provider's
     // `ask` and `answered`, which are a URL's.
     function searchAsked(asked) {
-        if (asked in answers.asking)
+        // A wait on an ask already out is one no ending has spoken for yet.
+        // Left as `told` stood, what the wanted words' earlier ending said
+        // silenced this ask's own, come once typed back from it, and a key
+        // listed without the notices kept its mark till the daemon next
+        // answered anything, which was called late (a council, 2026-12-09).
+        if (asked in answers.asking) {
+            answers.told = null;
             return true;
+        }
         const link = mixed.link;
         if (!link || link.wire === null)
             return false;
+        if (searchless && Date.now() - searchlessAt <= searchlessFor)
+            return false;
         answers.asking[asked] = mixed.placings;
+        answers.told = null;
         link.find({ ask: "search", words: asked }, answer => provider.searchAnswered(asked, answer));
         return true;
     }
@@ -602,19 +629,41 @@ Provider {
     // it waits on it no longer (Launcher.qml's answerDropped); one to words
     // typed over says nothing, the answer to what was asked after still to
     // come. One the daemon couldn't give is let go, to be asked again by the
-    // next search.
+    // next search, and said as left unanswered where it was for what was
+    // searched last, or was typed back from with nothing asked since, so a
+    // key held for it or listed without it waits on it no longer
+    // (Launcher.qml's leftUnanswered): unsaid, the mark stood till the
+    // daemon next answered anything, which was then called late. Which
+    // ending says what, and that one wait is ended once, is Awaited.js's
+    // endSays, where cases hold it. One the daemon refused, an answer that
+    // came without what it found, is said in the journal the first time
+    // (`searchless`); one that never came, the daemon gone, is the link's
+    // to say.
     function searchAnswered(asked, answer) {
         const at = answers.asking[asked];
         delete answers.asking[asked];
-        if (!Array.isArray(answer?.keys))
-            return;
-        answers.kept = answers.kept.filter(one => one.words !== asked)
-            .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
-                found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
-        if (answers.wanted === asked)
+        const came = Array.isArray(answer?.keys);
+        if (came) {
+            searchless = false;
+            answers.kept = answers.kept.filter(one => one.words !== asked)
+                .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
+                    found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
+        } else if (answer !== null) {
+            if (!searchless)
+                console.warn("launcher: the notices daemon can't search, asked again a minute "
+                    + `on: ${ActsSaid.errorShown(answer.error ?? null, Options.reports)}`);
+            searchless = true;
+            searchlessAt = Date.now();
+        }
+        const ends = Awaited.endSays({ wanted: answers.wanted, asked,
+            out: Object.keys(answers.asking).length, told: answers.told }, came);
+        answers.told = ends.told;
+        if (ends.says === "found")
             provider.foundMore(false);
-        else if (Object.keys(answers.asking).length === 0)
+        else if (ends.says === "dropped")
             provider.answerDropped(true);
+        else if (ends.says === "left")
+            provider.leftUnanswered();
     }
 
     function everything() {
