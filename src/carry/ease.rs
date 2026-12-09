@@ -1092,8 +1092,11 @@ fn carried(
             reading: reading.clone(),
         };
     }
+    // Said of the sessions the look was handed, which leave out one it
+    // chose within the day, so why each machine was left out is still
+    // said after it: that is what whoever reads the line waits on.
     if cells.is_empty() {
-        return nothing(format!("no session runs on {}", here.name));
+        why_not.push(format!("no session runs on {}", here.name));
     }
     if !left_out.is_empty() {
         why_not.push(told(&left_out));
@@ -1119,7 +1122,9 @@ fn carried(
 /// machines among them, so each machine is placed by
 /// name, alone ([`best_alone`]). Why each machine tried refused goes
 /// with the one that takes it, as it goes with the refusal where none
-/// does, so a carry past a room says why the room didn't take it.
+/// does, so a carry past a room placement refused says why the room
+/// didn't take it. One past a machine left out before placing says
+/// nothing of it: that is said only where nothing is carried.
 fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<Taker, String> {
     let (cloud, workers): (Vec<Machine>, Vec<Machine>) = peers
         .iter()
@@ -1401,7 +1406,8 @@ fn off_the_persons_own(
 
 /// Those of `peers` that said their room lately, as placement hears a
 /// room ([`placement::heard`]), and aren't cordoned
-/// ([`placement::CORDONED`]), with why each other is left out added to
+/// ([`placement::CORDONED`], as `prefer_not`), with why each other is
+/// left out added to
 /// `left_out`. A machine that hasn't said its room lately can't show a
 /// start would land there, and one cordoned is being emptied, so a
 /// session carried onto it moves twice: neither takes a session a look
@@ -1413,10 +1419,14 @@ fn heard_and_staying(
     left_out: &mut Vec<String>,
     now: Timestamp,
 ) -> Vec<Machine> {
+    // As placement reads the key: one that would rather not is being
+    // emptied, and one that refuses by it is refused as any taint
+    // refuses, in the machine's own words.
     let cordoned = |machine: &Machine| {
+        use crate::declared::Effect::PreferNot;
         placement::taints(machine)
             .iter()
-            .any(|taint| taint.key == placement::CORDONED)
+            .any(|taint| taint.key == placement::CORDONED && taint.effect == PreferNot)
     };
     peers
         .into_iter()
