@@ -1487,7 +1487,10 @@ fn bringing_any_back(here: Option<&Declared>, peers: &[Machine]) -> (Vec<Machine
 /// end held to no clock, so the look holds it to its own: one whose
 /// end isn't ahead of `now` holds the room no longer, and one whose
 /// end can't be read as a time is held as standing, since nothing
-/// shows the room free.
+/// shows the room free. No node makes or passes on a lending whose
+/// end is no time, so the look meets that one only in a list written
+/// by hand, and a room whose queue wrote such an end reads here as
+/// lent to nobody.
 fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestamp) -> Vec<Machine> {
     peers
         .into_iter()

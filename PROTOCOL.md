@@ -9248,8 +9248,20 @@ until then`, said once, and tries the next: the room
 still declares that it takes carries, since that is its image's
 word and the lending its queue's. A node passes a lending on with
 its end held to no clock, so the look holds it to its own: one
-whose end isn't ahead holds the room no longer, and one whose end
-is no time is held as standing, `until a time that can't be read`.
+whose end isn't ahead holds the room no longer. A lending whose end
+is no time is passed on by no node, so none reaches a look, and
+its room reads there as lent to nobody.
+The look leaves out too, for every session, a machine that holds
+the sessions it holds at most, in the words `tern holds the 1
+sessions it holds at most, so HARBOR isn't carried there`, and
+tries the next. The node counts that as it places a start there:
+by the sessions the machine holds live, the starts this node placed
+there that its room doesn't show yet, and the most it declares or,
+failing that, its make promised. The node's own carry of a session
+bound for such a machine is refused before it is kept, in the same
+words: nobody asks that machine whether it takes the session, as
+the command of an asked carry does, so only the start would say it
+is full, once the session had left.
 
 The carry-on lives in the node's memory and waits an hour for the
 session to leave. Where the node is stopped by then, or the session
@@ -10617,7 +10629,9 @@ out where nobody keeps it: the record is a session's
 word, so its memory, pressure and limits are never read, and of what
 is read only `lacks` places a start, which it can only keep off the
 machine the record is written on: a start, a carry or an eased
-session, and never a run. A start so refused everywhere it could go
+session, and never a run. Its `lent` places no start: it keeps only
+an eased session off that machine, at the look of the node easing
+itself, for as long as it says. A start so refused everywhere it could go
 is a start refused, so it may have a stopped machine started or, where
 the start may cost, a machine made, as any refusal may. Such a record
 is read only as a
