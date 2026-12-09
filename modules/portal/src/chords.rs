@@ -459,6 +459,8 @@ mod tests {
             }
             // The window is to bring back what was last closed.
             "undo" => return Some((vec![Does::Undo(1)], Mode::Listed(typed.to_owned()))),
+            // The window is to ask again as the last close asked.
+            "again" => return Some((vec![Does::Again(None)], Mode::Listed(typed.to_owned()))),
             _ => return None,
         };
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))
@@ -777,8 +779,10 @@ mod tests {
     }
 
     #[test]
-    fn selecting_rows_takes_the_list_s_keys_and_its_own() {
-        says_not_here_but_where_listed(selecting_rows, &[FINDER, LIST, ROWS], &[]);
+    fn selecting_rows_takes_the_list_s_keys_and_its_own_but_the_dot() {
+        // His editor's `.` is no key over a selection, and `d` there
+        // takes the rows selected: the dot is refused over them.
+        says_not_here_but_where_listed(selecting_rows, &[FINDER, LIST, ROWS], &[one(".")]);
     }
 
     #[test]

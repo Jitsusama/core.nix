@@ -63,7 +63,9 @@ by its deadline:
   line says it is back, no key pressed; d twice and Return close it once
   more, and after the name of another close that one, each its own close,
   and 2 and u have the line say both are being brought back, and that both
-  are back once the stand-in node says they run; and `:q` and
+  are back once the stand-in node says they run; a dot then has the line
+  ask whether to close the cell the last close took, as that close asked,
+  and Escape keeps it; and `:q` and
   Return put the finder away;
 - after F1 the finder lists the portal's keys, the first place they work
   in over the key pressed there; after / and words of what a key does the
@@ -292,6 +294,8 @@ ALSO_HAS_CLOSED = "closed The Steward Keeps"
 BRINGING_BOTH = "bringing 2 cells back"
 BOTH_RETURN = "their rows return once they run"
 BOTH_BACK = "2 cells are back"
+# How the line asks again of that second cell at a dot, as its close asked.
+ALSO_CLOSE = "close The Steward Keeps"
 # The first place the list of the portal's keys names, and what the key
 # pressed there does; words of what the two keys that close the window do,
 # and what the line says of the first of them at Return.
@@ -861,6 +865,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     across_what_cells_say(desk, pictures)
     a_cell_closed(desk, pictures)
     two_closes_taken_back(desk, pictures)
+    a_close_asked_again(desk, pictures)
     press(":q")
     press("-k", "Return")
     held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
@@ -1015,6 +1020,19 @@ def two_closes_taken_back(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(ALSO_ROW), "the second cell wasn't listed once the node said it runs")
     held(lambda: shows(BOTH_BACK), "the line hadn't said both cells are back once they ran")
     shot(pictures, "17h2-no-key-pressed")
+
+
+def a_close_asked_again(desk: Desk, pictures: Path) -> None:
+    """Have a dot ask again as the last close asked, on the cell it took, and keep that cell."""
+    held, shows = desk.held, desk.shows
+    press(".")
+    held(lambda: shows(ALSO_CLOSE), "a dot hadn't asked whether to close, as the last close asked")
+    shot(pictures, "17h3-dot")
+    press("-k", "Escape")
+    held(
+        lambda: not shows(ALSO_CLOSE) and shows(ALSO_ROW),
+        "Escape hadn't kept the cell a dot asked about, asking no more",
+    )
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
