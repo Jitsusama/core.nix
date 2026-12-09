@@ -46,6 +46,7 @@ import "../QuestId.js" as QuestId
 import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
+import "AnswerIds.js" as AnswerIds
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
 import "KeysServed.js" as KeysServed
@@ -3692,7 +3693,7 @@ Provider {
         // It names a talk of its own, which its session says how it went on (receiptsHeard).
         answersNamed += 1;
         const sent = Object.assign({}, one,
-            { talk: TalkAnswers.receiptId(Date.now(), answersNamed) });
+            { talk: AnswerIds.minted(Date.now(), answersNamed) });
         keep(sent);
         const named = Object.assign({}, fields, { talk: sent.talk });
         answerWant(address, named, (put, why, unheard) => {

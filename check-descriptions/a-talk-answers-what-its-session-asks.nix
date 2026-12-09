@@ -19,5 +19,7 @@
   one it took reading answered and holding a second Return whatever the node said, only
   the answer whose talk a receipt names turning, its giver told it's answered where its
   session took it first, the journal each turn once, and the words of one the node hadn't
-  put, taken since, named to take back from his field
+  put, taken since, named to take back from his field; and the id an answer's talk is
+  minted by is one the shell's recogniser knows, which knows an id by the agents daemon's
+  rule at its edges and only as text
 ''

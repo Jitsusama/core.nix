@@ -344,6 +344,7 @@
     "launcher/OnSelection.js"
   ];
   "launcher/Orchestrators.qml" = [
+    "launcher/AnswerIds.js"
     "launcher/Order.js"
   ];
   "launcher/Pacing.js" = [
