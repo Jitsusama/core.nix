@@ -135,8 +135,10 @@ fn here(host: &str, failed: Vec<String>) -> Took {
 /// is told no more. Then it says what ends the hold there by hand,
 /// which leaves the telling here as it is; where that is done and the
 /// record brought back after, the resume is asked there once more.
-/// Nothing is told, either, while the record is back standing or a
-/// newer stop on everything stands, since no undo is tried then.
+/// Nothing is told, either, while the record is back standing or
+/// another stop on everything Joel said here stands or can't be
+/// read, since no undo is tried then; under one said elsewhere,
+/// which has no pause here, the undo is tried and this is told.
 /// Starts refused there before the stop are none of the stop's to let
 /// go, and its own are of the realm it was given in
 /// (src/pause/stop.sh).

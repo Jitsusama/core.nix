@@ -12,7 +12,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::words::{and, one_line};
+use super::words::{and, one_line, plain};
 use super::{Took, file_of, said, undoing};
 use crate::resume;
 
@@ -40,7 +40,8 @@ pub struct Typed<'a> {
 }
 
 /// The line, ended. Where a stop on everything stands still, agents
-/// are said to stay stopped until that stop is resumed too, and what
+/// are said to stay stopped at least until that stop is resumed too,
+/// since it is one of however many stand, and what
 /// an undo left or couldn't take is said bare: under Joel's own no
 /// undo is tried while it stands, under another's one is, and the
 /// line says neither. An undo taken under one is said to thaw, since
@@ -48,13 +49,20 @@ pub struct Typed<'a> {
 /// each minute, by the daemon alone where no plan was read here, and
 /// only the agents nothing was left of are said to carry on. What a
 /// stop names came from whoever said it, so each id and each thing
-/// left is made plain, as the machines [`said`] names are.
+/// left is made plain, as the machines [`said`] names are. An id is
+/// kept short as theirs are; a thing left is a whole list, of units
+/// or of machines, so it is said whole, as it was before it was made
+/// plain. Starts a given stop refused in a realm are let go by hand
+/// with that realm named, as its script names it (src/pause/stop.sh);
+/// the line names the realm as its mark does, a file's name.
 #[must_use]
 pub fn line(typed: &Typed) -> String {
-    let plain = |names: &[String]| -> Vec<String> {
+    let short = |names: &[String]| -> Vec<String> {
         names.iter().map(|name| one_line(name, " ")).collect()
     };
-    let resumed = plain(typed.resumed).join(", ");
+    let whole =
+        |lists: &[String]| -> Vec<String> { lists.iter().map(|list| plain(list, " ")).collect() };
+    let resumed = short(typed.resumed).join(", ");
     let unkept = typed
         .unkept
         .map_or_else(String::new, |why| format!("; {why}"));
@@ -75,7 +83,7 @@ pub fn line(typed: &Typed) -> String {
     } else {
         format!(
             "resumed {resumed}; still {}{tried}",
-            plain(typed.left).join(", ")
+            whole(typed.left).join(", ")
         )
     };
     let refused = if typed.refused.is_empty() {
@@ -84,7 +92,8 @@ pub fn line(typed: &Typed) -> String {
         let stops: Vec<&str> = typed.refused.iter().map(String::as_str).collect();
         format!(
             "; agents' starts refused here by {} aren't let go by this resume, only by one \
-             where the stop was said or by mycelium starts resume",
+             where the stop was said or by mycelium starts resume, with --realm for a \
+             realm named",
             and(&stops)
         )
     };
@@ -93,7 +102,7 @@ pub fn line(typed: &Typed) -> String {
         !typed.left.is_empty() || !typed.refused.is_empty() || typed.undone.iter().any(holds);
     let close = match typed.stands {
         Some(id) => format!(
-            "{} still stands, so agents stay stopped until it is resumed too",
+            "{} still stands, so agents stay stopped at least until it is resumed too",
             one_line(id, " ")
         ),
         None if some_left => "other agents carry on within a minute".to_owned(),
@@ -128,6 +137,11 @@ pub fn stop_on_everything(state: &Path) -> Option<String> {
 /// its mark names, as a file's, where it names one. A resume typed
 /// here lets none of them go, and whether Joel has by hand isn't
 /// known here, so the line says only what this resume doesn't do.
+/// The script writes its mark before it asks, so a stop may be named
+/// whose ask the node then failed, which errs toward saying held.
+/// Where the folder can't be listed, or a name in it can't be read,
+/// no mark is seen there and nothing is said refused by it, as a
+/// record that can't be read isn't seen.
 #[must_use]
 pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(stops)
@@ -284,14 +298,24 @@ mod tests {
             (stood(&[], &left), stood(&[], &[])),
             (
                 "resumed stop-all-1; still work-1.scope frozen; stop-all-2 still stands, so \
-                 agents stay stopped until it is resumed too\n"
+                 agents stay stopped at least until it is resumed too\n"
                     .to_owned(),
-                "resumed stop-all-1; stop-all-2 still stands, so agents stay stopped until it \
-                 is resumed too\n"
+                "resumed stop-all-1; stop-all-2 still stands, so agents stay stopped at least \
+                 until it is resumed too\n"
                     .to_owned(),
             ),
             "no agent carries on while another stop on everything stands, and what is \
              left is said bare"
+        );
+        assert_eq!(
+            line(&Typed {
+                stands: Some("stop-all-2"),
+                planned: false,
+                ..typed(&ids, &[], &left)
+            }),
+            stood(&[], &left),
+            "and bare too where no plan was read here, as under a stop on everything \
+             said elsewhere: nothing is said left to the daemon while that stop stands"
         );
         let stuck = [
             took("here", &["couldn't thaw work-1.scope: refused"]),
@@ -305,10 +329,10 @@ mod tests {
             (
                 "resumed stop-all-1; thawing every session on here; here couldn't thaw \
                  work-1.scope: refused; mac couldn't resume there: refused; stop-all-2 still \
-                 stands, so agents stay stopped until it is resumed too\n"
+                 stands, so agents stay stopped at least until it is resumed too\n"
                     .to_owned(),
                 "resumed stop-all-1; thawing every session on here; stop-all-2 still stands, \
-                 so agents stay stopped until it is resumed too\n"
+                 so agents stay stopped at least until it is resumed too\n"
                     .to_owned(),
             ),
             "an undo taken under a stop that stands, as one said elsewhere or said since, \
@@ -328,7 +352,8 @@ mod tests {
             }),
             "resumed stop-all-1; agents' starts refused here by stop-all-1 (in work) aren't \
              let go by this resume, only by one where the stop was said or by mycelium \
-             starts resume; other agents carry on within a minute\n",
+             starts resume, with --realm for a realm named; other agents carry on within \
+             a minute\n",
             "the starts a given stop's script refused here are said left, and only other \
              agents to carry on"
         );
@@ -338,14 +363,36 @@ mod tests {
     fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
         let ids = ["stop\u{1b}]52;c;eA==\u{7}-1\r\u{1b}[2K".to_owned()];
         let left = ["mac\nagents carry on\u{202e} not yet resumed".to_owned()];
-        let said = line(&typed(&ids, &[], &left));
-        assert!(
-            said.ends_with('\n')
-                && !said
+        let refused = ["stop-all-1 (in wo\u{1b}[2Krk\n)".to_owned()];
+        let moves = |said: &str| {
+            !said.ends_with('\n')
+                || said
                     .trim_end_matches('\n')
-                    .contains(|one: char| one.is_control() || one == '\u{202e}'),
-            "an id and what is left, which whoever said the stop or named a machine \
-             wrote, reach Joel's terminal on one line with nothing that moves it: {said:?}"
+                    .contains(|one: char| one.is_control() || one == '\u{202e}')
+        };
+        let said = line(&typed(&ids, &[], &left));
+        let stood = line(&Typed {
+            stands: Some("slack\u{1b}[2K\n-C1-2.0"),
+            refused: &refused,
+            ..typed(&ids, &[], &[])
+        });
+        assert!(
+            !moves(&said)
+                && !moves(&stood)
+                && said.contains("; still mac agents carry on  not yet resumed, tried")
+                && stood.contains("by stop-all-1 (in wo [2Krk ) aren't let go")
+                && stood.contains("; slack [2K -C1-2.0 still stands, so"),
+            "an id and what is left, the stop that stands and a realm a mark names, \
+             which whoever said the stop, named a machine or wrote a file's name chose, \
+             reach Joel's terminal on one line with nothing that moves it, their words \
+             kept: {said:?} {stood:?}"
+        );
+        // A list of what is left is no one name: it is said whole.
+        let units: Vec<String> = (0..40).map(|at| format!("work-{at}.scope")).collect();
+        let long = [format!("{} frozen", units.join(", "))];
+        assert!(
+            long[0].len() > 400 && line(&typed(&ids, &[], &long)).contains(long[0].as_str()),
+            "a long list of units left is said whole, none cut out of its middle"
         );
     }
 
@@ -377,6 +424,15 @@ mod tests {
              agent on every reach"
         );
         keep(
+            "c2.json",
+            json!({"id": "unsaid", "reaches": ["everything"], "resumed": null}),
+        );
+        assert_eq!(
+            stop_on_everything(&state),
+            None,
+            "nor does one whose record doesn't say it is live, read as in shadow"
+        );
+        keep(
             "d.json",
             json!({"id": "slack-C1-2.0", "shadow": false,
                 "reaches": ["pr:example/shop#12", "everything"], "resumed": null}),
@@ -387,11 +443,32 @@ mod tests {
             "a live stop whose record reaches everything stands, though it has no \
              pause on this machine"
         );
+        // Joel's own, with its pause here, is named ahead of it, though
+        // its record is listed after.
+        keep(
+            "stop-all-9.json",
+            json!({"id": "stop-all-9", "shadow": false, "reaches": ["everything"],
+                "resumed": null}),
+        );
+        fs::create_dir_all(state.join("paused")).expect("a folder of pauses");
+        fs::write(
+            state.join("paused/stop-all-9.json"),
+            json!({"id": "stop-all-9", "undone": null}).to_string(),
+        )
+        .expect("a pause is written");
+        assert_eq!(
+            stop_on_everything(&state).as_deref(),
+            Some("stop-all-9"),
+            "Joel's own stop on everything, paused here, is the one named where both \
+             stand"
+        );
+        let _ = fs::remove_dir_all(&state);
     }
 
     #[test]
     fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
-        let stops = state("marks").join("stops");
+        let state = state("marks");
+        let stops = state.join("stops");
         for mark in [
             "stop-all-1.json",
             "stop-all-1.stopped",
@@ -418,5 +495,6 @@ mod tests {
             refused_here(&stops.join("none"), &resumed).is_empty(),
             "where the stops' folder can't be listed, nothing is said refused"
         );
+        let _ = fs::remove_dir_all(&state);
     }
 }
