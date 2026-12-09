@@ -154,6 +154,9 @@ async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
     let listed: Vec<String> = (1..=65).map(|nth| format!("ADDR{nth:02}")).collect();
     said["addresses"] = json!(listed);
     said["orchestratedBy"] = json!("ADDR65");
+    let kept = crate::forage::addresses(&said["addresses"]);
+    assert_eq!(kept.len(), 64, "a connection keeps 64 of them");
+    assert!(!kept.iter().any(|one| one == "ADDR65"), "and not the 65th");
     let answer = seat.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
     seat.leave();
@@ -163,5 +166,35 @@ async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
         told_to(&shared),
         ["peer.oar001", "peer.own001"],
         "its hold's starter and owner, and no address of its own"
+    );
+}
+
+// A presence the store reads that lists no address reads as no
+// session's, and what it named is not known: the log says the node
+// can't read it, as of one the store reads none of, and its lead is
+// not told (council 000055).
+#[tokio::test(start_paused = true)]
+async fn a_seat_whose_presence_lists_no_address_is_said_as_unread_in_the_log() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let seat = connects(&shared, &holdings, Some(500));
+    let mut said = presence("05f6", "3WRKR5");
+    said["addresses"] = json!([]);
+    said["orchestratedBy"] = json!("LEAD01");
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert!(said.is_empty(), "nobody is told: {said:?}");
+    assert_eq!(
+        says(
+            "this node can't read its last presence and the book names no starter or \
+             owner of its hold"
+        ),
+        1,
+        "and the log says it is unread"
     );
 }
