@@ -28,6 +28,7 @@
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
+//! - `shell`: the desktop shell's door that brings a closed cell back.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
 //! - `view`: which rows of a cell's screen show, as Vim's `zt` sets them.
@@ -61,6 +62,7 @@ pub mod receptors;
 pub mod seek;
 pub mod seen;
 pub mod select;
+pub mod shell;
 pub mod talks;
 pub mod theme;
 pub mod verbs;
