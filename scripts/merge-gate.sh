@@ -52,7 +52,9 @@ trap '
 # and why they have no name of their own here), so a red
 # `mycelium-passes-clippy` is clippy's or those tests', its last
 # lines saying which; alone and cold on a shared room that day the
-# check took 209 seconds with them and 206 without. The other
+# check took 209 seconds with them and 206 without. Since 9 December
+# 2026 it runs tests/sources.rs with them, the tests that read the
+# source alone, at no second more. The other
 # tests a change can break are its writer's to run
 # before it merges, and a change under src/share is held to it, as
 # said where the gate reads what a tip changes, below; the debug

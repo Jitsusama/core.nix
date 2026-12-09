@@ -72,7 +72,8 @@ How this repository keeps Joel's repository standard:
   (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. Among
   the checks a merge does wait for, `mycelium-passes-clippy` also
-  runs the command's own tests, those in `src/main.rs`, and no other
+  runs the command's own tests, those in `src/main.rs`, and those of
+  `tests/sources.rs`, which read the source alone, and no other
   test, so a red there is clippy's or those tests', and its last
   lines say which. The other tests a
   change can break are its writer's to run before it merges, and its
@@ -237,7 +238,9 @@ How this repository keeps Joel's repository standard:
   that need none.
 - **Tests:** unit tests beside the code they prove, with the fakes in
   `src/store/memory.rs`; tests of the command as its own process go in
-  `tests/`. A change lands its tests in `test` commits before its fix,
+  `tests/`. A test that reads the source alone lives in
+  `tests/sources.rs`, which every merge's checks run.
+  A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or
   says why it can't judge (exit 2). A test that pins what already

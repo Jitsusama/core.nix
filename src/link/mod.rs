@@ -62439,46 +62439,6 @@ mod tests {
         said_whole();
     }
 
-    /// What says a line on the node's own stderr or stdout other than
-    /// through `said!`, which escapes it first.
-    const RAW: [&str; 8] = [
-        "eprintln!(",
-        "eprint!(",
-        "println!(",
-        "print!(",
-        "dbg!(",
-        "stderr()",
-        "stdout()",
-        "lines::say(",
-    ];
-
-    #[test]
-    fn the_link_prints_only_through_said() {
-        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/link");
-        let mut files: Vec<PathBuf> = std::fs::read_dir(&folder)
-            .expect("the link's folder is read")
-            .map(|entry| entry.expect("a file of the link's").path())
-            .filter(|path| path.extension().is_some_and(|kind| kind == "rs"))
-            .collect();
-        files.sort();
-        assert!(files.len() > 1, "the link's files are found: {files:?}");
-        for path in files {
-            let file = path.display();
-            let source = std::fs::read_to_string(&path).expect("a file of the link's is read");
-            let code = source
-                .split_once("\n#[cfg(test)]\nmod tests {\n")
-                .map_or(source.as_str(), |(code, _)| code);
-            let raw: Vec<&str> = code
-                .lines()
-                .filter(|line| RAW.iter().any(|printing| line.contains(printing)))
-                .collect();
-            assert!(
-                raw.is_empty(),
-                "{file} prints other than through said!: {raw:?}"
-            );
-        }
-    }
-
     /// How a stand-in node answers an end's word of how lines fared.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Noting {
