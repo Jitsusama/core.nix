@@ -15528,18 +15528,26 @@ naming the first held back of a minute alone. It is told so
 whether its hold then lives or not, and one still held back as the
 node stops is told to nobody. It is told to the orchestrator
 its last presence names as `orchestratedBy`, where that reads as an
-address that is none of its own, else to the cells the book of
-starts names as its hold's starter and owner, else to nobody, which
-the log says, and never to the session itself: its own are its id
-and the first address its connection took, and each other name
-its connection answered to or the presence the store reads of it
-lists, where no other session answers to that name, by a presence
-the store reads, on any machine and living or not, or by a
-connection to this node. A presence is its writer's word, so one
-that lists its lead, or its hold's starter or owner, does not make
-that cell the seat's own, and the cell is told. Where the book
-names none but the seat itself the log says that, and how many of
-the seat's names are its presence's word alone. The finding names
+address another session answers to that is none of its own, else to
+the cells the book of starts names as its hold's starter and owner,
+else to nobody, which the log says, and never to the session
+itself: its own are its id and the first address its connection
+took, and each other name its connection answered to or the
+presence the store reads of it lists, where no other session
+answers to that name. Another session answers to its id and each
+address its presence lists, by a presence the store reads, on any
+machine and living or not, and to what its connection to this node
+answers to. A presence is its writer's word, so one that lists its
+lead, or its hold's starter or owner, does not make that cell the
+seat's own, and the cell is told; and one that names an
+orchestrator no other session answers to is told by the book, the
+log saying so where the book names nobody. A reading of the
+presences that came up short says nothing of who answers to a
+name: no name past the session's id and first address is then its
+own, and the orchestrator it named and the book's cells are both
+told, the finding saying so. Where the book names none but the seat
+itself the log says that, and how many of them it names by a name
+that is the seat's on its presence's word alone. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and
