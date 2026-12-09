@@ -20,10 +20,8 @@
   # the mail, the saves and the entry its links open through stood in; and a
   # search, or what's typed inside a row, lost as the daemon goes, is asked
   # again once it says hello. What the cases' daemon and rows say is read
-  # from the log: a connection going with asks in flight says so, a line
-  # that isn't JSON is said once a connection, and a search lost again once
-  # asked again says it waits for the next key each time, since no case in
-  # Qt's engine reads console lines.
+  # from the log, since no case in Qt's engine reads console lines
+  # (modules/quickshell/tests/documents-heard.sh says each line counted).
   a-shut-launcher-makes-no-document-rows =
     let
       # The entry every Google link opens through, as google's home.nix
@@ -84,23 +82,7 @@
       mkdir -m 700 $XDG_RUNTIME_DIR
       ${shellFolderLint}
       timeout 60 ${qs} -p shell.qml 2>&1 | tee log
-      said() {
-        grep -c -E "$1" log || true
-      }
-      if [ "$(said 'the connection went with [0-9]+ asks? unanswered: find-')" = 0 ]; then
-        echo "a connection gone with a search in flight said nothing of it" >&2
-        exit 1
-      fi
-      unread=$(said "a line that isn't JSON let go")
-      if [ "$unread" != 2 ]; then
-        echo "lines that aren't JSON were said $unread times, not once a connection" >&2
-        exit 1
-      fi
-      again=$(said "search went unanswered again once asked again, left for the next key")
-      if [ "$again" != 3 ]; then
-        echo "a search lost twice was said $again times, not each of the 3 times" >&2
-        exit 1
-      fi
+      ${pkgs.runtimeShell} ${../tests/documents-heard.sh} log
       touch $out
     '';
 }
