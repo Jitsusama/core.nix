@@ -8455,7 +8455,7 @@ impl Exchange {
         if self.untaken.keeper.is_some() {
             return !least_sent(key)
                 || crate::node::document::kept_home(&self.places.quests, id)
-                || !a_view_says(quest, key);
+                || !a_view_says(quest, ledger, key);
         }
         if attached && is_attachment(key) {
             return false;
@@ -8565,10 +8565,16 @@ impl Exchange {
     /// keeps copies, one among `home` of quest `id`: for what it
     /// holds, or for its quest's README keeping its documents home.
     /// So whoever finds the copy there lacking a file can see why.
-    fn kept_said(&mut self, id: &str, home: &BTreeMap<String, State>) {
+    /// One gone from the disk that no look has entered as deleted
+    /// yet stays home too, and is none of these: it is kept for
+    /// nothing it holds.
+    fn kept_said(&mut self, id: &str, quest: &Quest, home: &BTreeMap<String, State>) {
+        let here = |key: &str| {
+            shared_of(key).is_some_and(|shared| !matches!(quest.seen_of(&shared), Ok(None)))
+        };
         let named = home
             .iter()
-            .find(|(key, state)| state.hash.is_some() && least_sent(key));
+            .find(|(key, state)| state.hash.is_some() && least_sent(key) && here(key));
         let (Some((key, _)), Some(keeper)) = (named, self.untaken.keeper.as_mut()) else {
             return;
         };
@@ -8620,7 +8626,7 @@ impl Exchange {
         // its link's first line says what it is sent, and a line a
         // quest would be hundreds at each link.
         if keeper {
-            self.kept_said(id, &home);
+            self.kept_said(id, quest, &home);
             return said;
         }
         // Given to write and taken back before a look stood, they stay
@@ -13041,16 +13047,19 @@ pub(super) fn least_sent(key: &str) -> bool {
 /// ([`least_sent`]), holds what a view says of it whole
 /// ([`says_whole`]), read now as it would cross: none past the
 /// longest a view says, none that is no text and none holding
-/// something shaped like a token. It goes by the disk and never by
-/// a ledger, which an ask is weighed against before it has looked
-/// at the file: one that isn't here says nothing a view keeps, so
-/// its deletion is said, and one that can't be read stays home.
-fn a_view_says(quest: &Quest, key: &str) -> bool {
+/// something shaped like a token. One on disk goes by the disk and
+/// never by a ledger, which an ask is weighed against before it has
+/// looked at the file, and one that can't be read stays home. One
+/// that isn't here says nothing a view keeps, so its deletion is
+/// said, once `ledger` holds it as deleted: while the ledger still
+/// holds it as standing it stays home, since what would be said of
+/// it is the hash of a text no look judged.
+fn a_view_says(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
     let Some(shared) = shared_of(key) else {
         return false;
     };
     match quest.seen_of(&shared) {
-        Ok(None) => true,
+        Ok(None) => (ledger.files.get(key)).is_none_or(|entry| entry.hash.is_none()),
         Ok(Some(seen)) => {
             seen.len <= READER_LARGEST
                 && (quest.read(&shared).ok().flatten()).is_some_and(|text| says_whole(&text))
@@ -13083,7 +13092,8 @@ pub fn kept_from_a_keeper(other: &str, id: &str, key: &str) -> String {
         "{} of {} stays home from {other}, the machine that keeps copies of the quests this \
          machine shares, as an open view would keep it: for what it holds, its length among \
          that, or for its quest's README keeping its documents home; so its copy there lacks \
-         it, as it does any other such file, of which no more is said on this link",
+         it or holds it as it last crossed, as with any other such file, of which no more is \
+         said on this link",
         opening_of(key),
         opening_of(id)
     )
@@ -22896,6 +22906,40 @@ mod tests {
             wanted(&mut near, AGAIN, None).is_empty(),
             "and one deleted and written again is judged as it is asked for"
         );
+        // Our council on that change (000045, F14): and it is the
+        // judging that keeps each, since one a view says is sent.
+        kestrel.write("plans/PLAN-20261119-PLAIN1.md", "# A plan\n");
+        assert_eq!(
+            wanted(&mut near, "record/plans/PLAN-20261119-PLAIN1.md", None).len(),
+            1,
+            "where one written since the last look that a view says is sent"
+        );
+        // Our council on that change (000045, F18): one the ledger
+        // holds as standing that is gone from the disk stays home
+        // until a look enters its deletion, so the hash of a text no
+        // look judged is never said in between.
+        assert!(
+            !holds_said(&mut near).contains(AGAIN),
+            "kept home as it stands"
+        );
+        fs::remove_file(&again).expect("deleted again");
+        let judged = |near: &Exchange| {
+            let held = kestrel
+                .places
+                .ledgers()
+                .hold(QUEST)
+                .expect("its ledger held");
+            a_view_says(&near.quest(QUEST, &held.ledger), &held.ledger, AGAIN)
+        };
+        assert!(
+            !judged(&near),
+            "gone, and standing in the ledger, it stays home"
+        );
+        holds_said(&mut near);
+        assert!(
+            judged(&near),
+            "and its deletion is said once a look entered it"
+        );
     }
 
     // Our council on #1997 (000043, F2, F12, F24, F30): what stayed
@@ -22992,8 +23036,8 @@ mod tests {
             "record/plans/PLAN-20261116-PASSED.md of {QUEST} stays home from wren, the machine \
              that keeps copies of the quests this machine shares, as an open view would keep \
              it: for what it holds, its length among that, or for its quest's README keeping \
-             its documents home; so its copy there lacks it, as it does any other such file, \
-             of which no more is said on this link"
+             its documents home; so its copy there lacks it or holds it as it last crossed, \
+             as with any other such file, of which no more is said on this link"
         );
         assert_eq!(
             kept[0], &wanted,
@@ -23058,10 +23102,13 @@ mod tests {
             wren.read("plans/PLAN-20261117-ATEDGE.md")
                 .map(|text| text.len()),
             Some(most),
-            "a document of the longest a view says reaches it, though it is four pieces"
+            "a document of the longest a view says reaches it, though longer than a piece"
         );
+        // Our council on that change (000045, F9): read as text, a
+        // journey that is no text reads as none wherever it stands.
         for kept in ["JOURNEY.md", "plans/PLAN-20261118-PASTIT.md"] {
-            assert_eq!(wren.read(kept), None, "{kept} stays home");
+            let there = wren.places.quests.join(QUEST).join(kept);
+            assert!(!there.exists(), "{kept} stays home");
         }
         kestrel.write(
             "README.md",

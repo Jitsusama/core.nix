@@ -3760,8 +3760,11 @@ Three seams shape a link:
   the machine that keeps copies of the quests this machine shares,
   as an open view would keep it: for what it holds, its length
   among that, or for its quest's README keeping its documents home;
-  so its copy there lacks it, as it does any other such file, of
-  which no more is said on this link`.
+  so its copy there lacks it or holds it as it last crossed, as
+  with any other such file, of which no more is said on this
+  link`. One gone from the disk that no look has entered as
+  deleted stays home until one has, so no hash is said of a text
+  no look judged.
   Nothing else of a quest is sent or named: no attachment,
   the daily files of a journey among them, no file in a folder under
   those four, nothing of its scratch, no folder of scratch and no
@@ -3769,7 +3772,8 @@ Three seams shape a link:
   made that machine beside. A quest shared only for those under it
   is withheld as from any worker, and it is named no machine a
   quest was given or that reaches one. A quest ended here is not
-  stopped for what that end says of it or leaves unsaid.
+  stopped for what that end says of it or leaves unsaid: it stays
+  shared until a machine of the person's own says it ended there.
   Nothing that end says of a quest
   is taken or kept, a file, a deletion or a quest it names, and the
   log says so once a link: `NAME, the machine that keeps copies of
@@ -3780,8 +3784,8 @@ Three seams shape a link:
   by NAME, the machine that keeps copies of the quests this machine
   shares, is not sent it, nor is any other file no open view of a
   quest reads, of which no more is said on this link`, a gate's
-  file among those, and both lines say QUEST and FILE by their
-  first 64 letters.
+  file among those, and each line here that says a QUEST or a
+  FILE says it by its first 64 letters.
   That end is a
   worker in all a worker is refused: it starts, steers and updates
   nothing here. It is given nothing a worker a provider lent is

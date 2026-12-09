@@ -13,7 +13,9 @@
 use mycelium::feed::{Desked, Fed, Item, Named, Reason};
 use mycelium::node::CORES_TAKEN_NOW;
 use mycelium::receptor::Source;
-use mycelium::share::exchange::{LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST};
+use mycelium::share::exchange::{
+    LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST, kept_from_a_keeper,
+};
 
 /// PROTOCOL.md as it reads: the document wraps its lines, so a run of
 /// spaces of any kind counts as one.
@@ -113,5 +115,18 @@ fn what_is_written_of_a_refusal_for_cores_taken_now_is_what_the_node_says() {
     assert!(
         protocol().contains(&format!("`{words}`")),
         "PROTOCOL.md quotes: {words}"
+    );
+}
+
+// PROTOCOL.md quotes the one line a link says of a file kept home
+// from the machine that keeps copies, a copy laid by hand beside the
+// code's (our council on that line, 000045, F2, F11, F21, F28): the
+// two could part with every test passing.
+#[test]
+fn what_is_written_of_a_file_kept_from_the_machine_that_keeps_copies_is_what_the_node_says() {
+    let said = kept_from_a_keeper("NAME", "QUEST", "FILE");
+    assert!(
+        protocol().contains(&format!("`{said}`")),
+        "PROTOCOL.md quotes: {said}"
     );
 }
