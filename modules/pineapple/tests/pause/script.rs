@@ -402,18 +402,22 @@ fn a_typed_resume_reads_each_stop_by_its_own_marks_where_ones_id_goes_on_from_an
     let refused = |id: &str| pause::typed::refused_here(&stops, &[id.to_owned()]);
     // A realm whose name isn't a file's as it stands.
     script_in(&home, &said, "stop", Some("home lab"), false, 0);
-    // A stop whose id goes on from what a mark of the first's would be.
+    // A stop whose id is what the first's mark for a realm is, which
+    // the first then refuses too.
     script_run(&home, &other, "stop", false);
+    script_in(&home, &said, "stop", Some("lab"), false, 0);
     let (first, second) = (refused("stop-all-1"), refused("stop-all-1.stopped-lab"));
     script_in(&home, &said, "resume", Some("home lab"), false, 0);
+    script_in(&home, &said, "resume", Some("lab"), false, 0);
     assert!(
-        first == ["stop-all-1 (in home-lab)"]
+        first == ["stop-all-1 (in home-lab)", "stop-all-1 (in lab)"]
             && second == ["stop-all-1.stopped-lab"]
             && refused("stop-all-1").is_empty(),
         "a realm the script marks under its name as a file's is read by that name, \
          until its resume there lets it go, and what the script leaves for a stop \
-         whose id goes on from such a mark is read as that stop's and no realm of \
-         the first's: {first:?} {second:?} {:?}",
+         whose id is such a mark is read as that stop's and no realm of the \
+         first's, whose own mark of that name is still its realm's: {first:?} \
+         {second:?} {:?}",
         refused("stop-all-1")
     );
     let _ = fs::remove_dir_all(&home);
