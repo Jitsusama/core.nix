@@ -1,9 +1,9 @@
 //! `mycelium claims` as its own process: which trees cut for
 //! sessions are still claimed, read from a folder of claims and
 //! asked of the node at the socket named, each session by its id.
-//! It says of each claim that its tree is kept or may go and why,
-//! and counts them; it removes nothing; and whatever it can't read
-//! or the node can't say keeps the tree.
+//! It says of each claim that its tree is kept, may go or is
+//! neither and why, and counts them; it removes nothing; and
+//! whatever it can't read or the node can't say keeps the tree.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -750,7 +750,7 @@ fn each_claim_is_said_in_a_line_and_the_counts_last() {
              within it by fewer rules than are taken here, as an older node noted it: no \
              other machine's record of that session is held here, and what removes the tree \
              reads its quest's handover first",
-            "4 claims: 1 may go, 1 ended by lesser rules, 2 kept (0 run, 0 parked, 1 carried, \
+            "4 claims: 1 may go, 1 neither kept nor free, 2 kept (0 run, 0 parked, 1 carried, \
              1 unknown, 0 in grace, 0 unjudged, 0 by a seat's end, 0 by rules not taken, 0 \
              by another claim, 0 unnamed, 0 unread)",
         ],
