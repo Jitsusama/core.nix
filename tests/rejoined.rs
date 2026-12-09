@@ -815,6 +815,50 @@ fn a_join_by_host_and_conversation_keeps_its_words_whatever_its_node_lists() {
         "saying nothing of the node's words: {said}"
     );
 }
+// Round council-20261209T215828091-000101 (F15, F20): what answers at
+// a node's socket says the words a join runs from its next drop, and
+// a login that names no runtime folder looks for that socket in the
+// temporary one, where any account could stand a socket of its own
+// and so name a program this account runs. A join takes its node's
+// words only where the socket's folder is this account's alone, as a
+// node's is made; where it is another's, or open to others, it reads
+// whether its session still runs, as ever, and keeps its words.
+#[test]
+fn a_join_keeps_its_words_where_another_account_could_stand_its_nodes_socket() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 2);
+    let node = dir.path().join("work.sock");
+    let listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    node_listing_in_turn(&node, &[listed]);
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))
+        .expect("the folder is opened to others");
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(
+        joined.status.code(),
+        Some(3),
+        "its session is still read as running there, and the third try joins"
+    );
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_NAME, BY_NAME].concat(),
+        "every try runs the words the first did, and none the words said at that socket"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "saying nothing of the node's words: {said}"
+    );
+}
 
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
