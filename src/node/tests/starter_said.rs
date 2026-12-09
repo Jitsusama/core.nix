@@ -1155,3 +1155,69 @@ async fn a_seat_its_makers_node_carried_to_ease_itself_leaves_a_room_by_the_star
          its seat left with, and what the room's next carry of that seat would keep"
     );
 }
+
+// Our rounds on the two pins above (000024, 000026): the first lays
+// the line of a node's own carry by hand and the second asks what a
+// carry would keep without making one, so neither runs the keep that
+// writes the line. An older test here runs that keep as a seat's
+// carry and reads the line as judged. This runs it as the carry a
+// node makes to ease itself and reads the line as kept in the record
+// of carries: of a session in a hold whose line in the book is an
+// agent's start naming who asked it, and of one whose line differs
+// only in being booked as the person's, which names nobody whatever
+// it says of who asked.
+#[tokio::test]
+async fn a_carry_a_node_makes_to_ease_itself_keeps_who_started_the_hold_it_leaves() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut stand_ins = LetGo::default();
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let mut lines = Vec::new();
+    for (case, by) in [("an-agents", agent), ("the-persons", By::Person)] {
+        let socket = dir.path().join(case).join("work.sock");
+        let held = held_of(&socket);
+        let (holder, program) = holds_for_real(&held, "5e551011");
+        stand_ins.0.extend([holder, program]);
+        let woken = json!({"wake": hold::wake(&held, "5e551011")});
+        let mut skiff = easing_skiff_with(&socket, &["remote"], &woken, &harbour_quests()).await;
+        // Its book's one line of the hold the session runs in.
+        let booked = json!({"at": 1, "by": by, "started_by": "KESTRL",
+                            "machine": "skiff", "held": "5e551011"});
+        let book = socket.with_file_name("starts.jsonl");
+        fs::write(&book, format!("{booked}\n")).expect("its book is written");
+        skiff.starts = Arc::new(starts::Starts::at(book));
+        let read = skiff.starts.started("5e551011", "skiff");
+        assert_eq!(
+            read.map(|one| one.by),
+            Some(by),
+            "{case}: the book's line of that hold is read"
+        );
+        let sessions = skiff.lock().state.sessions();
+        let leaving = sessions.iter().find(|one| one.id == "s-harbour");
+        assert_eq!(
+            leaving.and_then(|one| one.held.as_deref()),
+            Some("5e551011"),
+            "{case}: the node sees its session run in that hold"
+        );
+        let carried = skiff.carry_to_ease(&chose("s-harbour", "tern"), None).await;
+        assert_eq!(carried, Ok(()), "{case}: the node carries its session");
+        let kept = carry_kept(&socket);
+        assert_eq!(
+            (&kept["by"], &kept["session"], &kept["from"], &kept["to"]),
+            (
+                &json!(ease::by("skiff")),
+                &json!("s-harbour"),
+                &json!("skiff"),
+                &json!("tern")
+            ),
+            "{case}: kept as the node's own carry of it to tern: {kept}"
+        );
+        lines.push(kept);
+    }
+    let starters: Vec<Option<&Value>> = lines.iter().map(|kept| kept.get("starter")).collect();
+    assert_eq!(
+        starters,
+        [Some(&json!("KESTRL")), None],
+        "the line names the cell the book says started an agent's hold, and none for \
+         the person's: {lines:?}"
+    );
+}
