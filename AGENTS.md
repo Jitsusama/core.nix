@@ -79,6 +79,24 @@ How this repository keeps Joel's repository standard:
   or those tests', and its last lines say which. The other tests a
   change can break are its writer's to run before it merges, and its
   pull's Validation says which it ran.
+  A pass counts where nix-offload's keeper wrote it: in the keeper's
+  folder on a machine that runs one, else in the account's own. The
+  checks may be built on another room and the pass carried home, on
+  five terms. The keeper's file for that very commit is brought
+  unchanged, the carry's sum compared. It is laid in a folder of the
+  writer's own that `MERGE_GATE_PASSED` names to the merge, or in
+  the account's own passed folder, never in a keeper's folder by
+  hand. Its time is kept at each copy (`cp -p`), since the gate
+  dates a pass by its file. The run's name, which holds the commit's
+  full sha, its room and how it ended are kept beside the file and
+  said as the change lands; the file's sum is not, since a pass
+  holds the checks' names alone and its sum is the same at every
+  commit. And where the merge refuses the carried file, the checks
+  are built once on the writer's own room instead, and whoever keeps
+  the rooms is told what was refused. The gate can't tell a carried
+  file from one made by hand, as it can't in an account's own folder
+  on a machine with no keeper, so the terms are the writer's to
+  keep.
   A change under `src/share` is held to that by the gate: those tests
   must be kept as passed at the pull's own head before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD

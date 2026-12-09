@@ -161,14 +161,18 @@ trap '
 # yes only the line said of its tip, that it holds main, whatever the
 # end: the words `SHA holds main` open every yes to a merge, below.
 #
-# Only what nix-offload's keeper kept as passed counts, since only the
-# keeper writes it: its folder where the machine runs a keeper, else the
-# account's own. MERGE_GATE_PASSED names another folder: for this gate's
-# tests, and for a pass a run room's keeper wrote that was carried home,
-# the file unchanged and its time kept (`cp -p`), since a pass is dated
-# by its file. A Mac's build is said, never asked: where no Mac answered,
-# the merge says so, and a Mac builds it before a Mac takes it
-# (AGENTS.md).
+# Only what nix-offload's keeper kept as passed counts: the keeper
+# alone writes a pass, in its folder where the machine runs a keeper,
+# else in the account's own. MERGE_GATE_PASSED names another folder:
+# for this gate's tests, and for a pass carried home from the room
+# whose keeper wrote it, that file brought unchanged, its time kept
+# (`cp -p`, since a pass is dated by its file), to a folder the
+# merging account writes. Such a file the gate can't tell from one
+# made by hand, as it can't in the account's own folder on a machine
+# with no keeper: the terms it is carried on are AGENTS.md's, and
+# the writer's to keep. A Mac's build is said, never asked: where no
+# Mac answered, the merge says so, and a Mac builds it before a Mac
+# takes it (AGENTS.md).
 
 # How the gate ends is its answer to whatever asked, so an end it
 # didn't choose is never read as one it did: 0 is its yes, 1 and 3 its
