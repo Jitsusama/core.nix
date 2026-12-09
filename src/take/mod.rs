@@ -18,9 +18,8 @@
 //! nix with those keys alone trusted, and a node given none takes no
 //! mycelium. A harness is held to the keys nix trusts, and its unit
 //! takes it only by the hash nix's record of the path holds, which
-//! the signature checked here is over ([`harness::hash_said`]). So is pi,
-//! the pi a session on the machine starts, by the same unit under a
-//! profile of its own ([`harness::PI`]).
+//! the signature checked here is over ([`harness::hash_said`]). So is
+//! pi, by the same unit under a profile of its own ([`harness::PI`]).
 //!
 //! Nix asks no signature of a content-addressed path, which its own
 //! content names, so anyone who can add to the store can make one. The
@@ -30,9 +29,9 @@
 //! than the signer's.
 //!
 //! By kind, the node then asks the harness's own unit to move the
-//! harness's profile or pi's ([`harness`]), or points its own link at the build
-//! and restarts on it ([`pointed`]), where the build proves itself or is
-//! pointed back ([`started`]).
+//! harness's profile or pi's ([`harness`]), or points its own link at
+//! the build and restarts on it ([`pointed`]), where the build proves
+//! itself or is pointed back ([`started`]).
 //!
 //! Only a build that would do that is taken as mycelium: its own
 //! `bin/mycelium ssh --acts` must name the take's frame, which a build
@@ -149,9 +148,8 @@ pub enum Kind {
     /// The harness its sessions start with: a session started after
     /// takes it, and those running keep theirs.
     Harness,
-    /// The pi its sessions start, taken as the harness is: a session
-    /// started after takes it, and those running keep theirs. An end of
-    /// a link older than this would end the link at one, so it is asked
+    /// The pi its sessions start, taken as the harness is. An end of a
+    /// link older than this would end the link at one, so it is asked
     /// only of an end that says it takes one.
     Pi,
 }

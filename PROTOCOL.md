@@ -1140,9 +1140,10 @@ The lines are:
    asked to take a signed build (`Take`, below); an end older than it
    is asked none. `takes_pi` says it is asked to take pi too; an end
    older than it reads a take of pi as a `Take` it can't read, which
-   ends its link, so it is asked none. `stood` says it answers how its machine's take went
-   (`Stood`, below); an end older than it would skip the frame unread,
-   so it is asked none. `stays` says it hands its node an ask to lay
+   ends its link, so it is asked none. `stood` says it answers how its
+   machine's take went (`Stood`, below); an end older than it would
+   skip the frame unread, so it is asked none. `stays` says it hands
+   its node an ask to lay
    or lift the mark that keeps its machine on the build it runs
    (`Stays`, below), or refuses it saying why; an end older than it
    would skip the frame, as one it can't read, and its asker would
@@ -13208,8 +13209,9 @@ error and fails.
 
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
 is `mycelium`, the node itself, `harness`, what its sessions start
-with, or `pi`, the pi they start, and `path` is the build's store path. Beside those it names only
-whether the build goes onward and to which rooms, as `to`, or `onward`
+with, or `pi`, the pi they start, and `path` is the build's store
+path. Beside those it names only whether the build goes onward and
+to which rooms, as `to`, or `onward`
 with `to_all` (below): no key, no cache and no command. This machine
 takes it itself,
 and one a
