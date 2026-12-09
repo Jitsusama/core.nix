@@ -18,7 +18,8 @@ QtObject {
             "please spin up a cloud cell to look at the gate", "start up a cell: tidy the rows",
             "sprout a cell for this", "spawn two cells, one for each", "START-UP a new cell",
             "  start   a\tcell  now", "start a fresh cloud pi session for it",
-            "start 3 cells", "start me another cell", "start a cell: is the gate red?"];
+            "start 3 cells", "start 12 cells", "start me another cell",
+            "start a cell: is the gate red?", "start a cell to ask: why is the gate red?"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -34,7 +35,12 @@ QtObject {
         const turned = ["start no cells until I say so", "start by reviewing the cell layout",
             "start with session TERN02: ask it why it stalled", "start the session over",
             "start a cell? or wait", "spawn nothing, the cells are fine",
-            "please start without a session", "start 300 cells"];
+            "please start without a session", "start 300 cells",
+            // A count of none forbids, and a question asks however its mark is set:
+            // rounded by more, standing alone, or ending a line that is only its beginning.
+            "start 0 cells until I say so", "start 00 cells", "start a cell ?",
+            "start a cell ? or wait for the gate to end", "start a cell?!", "start a cell?\"",
+            "start a cell now?", "start a cell for this?", "please start a session (now)?"];
         Expect.same("a line whose start verb turns elsewhere before its cell is the void's",
             turned.filter(line => Starts.begins(line)), []);
         Expect.same("a line that doesn't begin by starting one is the void's",
@@ -73,8 +79,14 @@ QtObject {
             [Starts.placeOf({ cwd: "/home/j/src/core.nix", repo: "core.nix" }, made, []),
                 Starts.placeOf({ cwd: "/home/j/src/core.nix" }, made, undefined)], ["", ""]);
 
-        // How it stands as Agents says it: nothing yet while a started one's session comes
-        // up, since the node's answer names a hold and a machine but no address.
+        // The place the foot named as he pressed is the one asked for, and only where it
+        // named none is it the one worked out once the places are heard.
+        Expect.same("a start begins where the foot said it would, whatever is worked out later",
+            [Starts.placeAsked("core.nix", "tidepool"), Starts.placeAsked("core.nix", ""),
+                Starts.placeAsked("", "tidepool"), Starts.placeAsked("", ""),
+                Starts.placeAsked(undefined, undefined)],
+            ["core.nix", "core.nix", "tidepool", "", ""]);
+
         // Every start typed on the line is asked on one key, so what Agents says on it is
         // the line's only where it's of the start asked: how the ask ended while the line
         // holds none yet, and a session up or lost only by the hold it started under.
@@ -97,17 +109,28 @@ QtObject {
 
         // The seed is the opening words of a cell that stands as him, so a row a window
         // or a page wrote goes in by its lines, each read plain, and is otherwise as it was.
-        const plain = line => line.replace("\u200b", "").toUpperCase();
         Expect.same("each row of a start's seed sends its lines read plain, and is else as it was",
             Starts.seedRows([{ kind: "window", text: "kitty \u200b\u00b7 logs" },
-                { kind: "selection", text: "2 lines", sent: "one\u200b\ntwo" }, { kind: "tab" }],
-                plain),
-            [{ kind: "window", text: "kitty \u200b\u00b7 logs", sent: "KITTY \u00b7 LOGS" },
-                { kind: "selection", text: "2 lines", sent: "ONE\nTWO" },
+                { kind: "selection", text: "2 lines", sent: "one\u200b\ntwo\u0007" },
+                { kind: "tab" }]),
+            [{ kind: "window", text: "kitty \u200b\u00b7 logs", sent: "kitty \u00b7 logs" },
+                { kind: "selection", text: "2 lines", sent: "one\ntwo" },
                 { kind: "tab", sent: "" }]);
         Expect.same("no rows, or none in a list, seed none",
-            [Starts.seedRows(undefined, plain), Starts.seedRows(null, plain),
-                Starts.seedRows([], plain)], [[], [], []]);
+            [Starts.seedRows(undefined), Starts.seedRows(null), Starts.seedRows([])],
+            [[], [], []]);
+        // What parts two words stays a space, where a tab went with the control characters
+        // and joined them, and a separator nothing here ends a line at never breaks one
+        // in the cell.
+        const parted = "name\tstate\u2028start a cell\u2029now\u0085x\u200b";
+        Expect.same("a seed's line keeps its words apart across a tab or a separator",
+            Starts.seedRows([{ kind: "window", text: "logs", sent: "kitty\t\u00b7 logs\u202e" },
+                { kind: "selection", text: "2 lines", sent: `\tif (red)\treturn;\n${parted}` }])
+                .map(row => row.sent),
+            ["kitty \u00b7 logs", " if (red) return;\nname state start a cell now x"]);
+        Expect.same("a line that's no words is read as none",
+            [Starts.seedLine(undefined), Starts.seedLine(null), Starts.seedLine(""),
+                Starts.seedLine("\u0007\u200b")], ["", "", "", ""]);
 
         // Ahead of his Return the foot names the place, which he never typed: said over
         // no session it's the one he last started work in, and that went unsaid.
@@ -127,6 +150,8 @@ QtObject {
             [Starts.saidAhead("core.nix", { coming: false, listed: true }, undefined),
                 Starts.saidAhead("", { coming: false, listed: false }, {})], ["", ""]);
 
+        // How it stands as Agents says it: nothing yet while a started one's session comes
+        // up, since the node's answer names a hold and a machine but no address.
         const words = { startUnnamed: "it started on {machine}, but can't be found" };
         const stands = how => Starts.stood(how, words);
         Expect.same("a start still coming up stands as nothing yet",
