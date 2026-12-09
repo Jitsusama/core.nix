@@ -104,8 +104,8 @@ in
   # by tabs, so a route holding a word no line carries is refused where
   # the file is made: here a route of plain words is made into one, and
   # one with a tab, a line break or an empty word is not.
-  omni-asks-refuse-a-word-no-line-carries =
-    pkgs.runCommandLocal "omni-asks-refuse-a-word-no-line-carries"
+  omni-asks-refuse-a-word-tabs-cant-part =
+    pkgs.runCommandLocal "omni-asks-refuse-a-word-tabs-cant-part"
       {
         made = map (route: lib.boolToString (builtins.tryEval "${asksOf [ route ]}").success) [
           [
