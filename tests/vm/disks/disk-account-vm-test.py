@@ -238,7 +238,9 @@ def test_a_count_asked_for_while_a_balance_moves_the_disk_is_told_to_try_again(
     balance = "$(command -v btrfs) balance start --full-balance /home"
     balancing = f'$(command -v sh) -c "while {balance}; do :; done"'
     laid_out.succeed(f"systemd-run --unit=moves-the-disk {balancing}")
-    refused = f"{GUARD} account --count /home > /run/refused 2>&1; test $? -eq {TRY_AGAIN}"
+    # The driver's shell ends at a command that fails, so how the count ended is kept.
+    count = f"{GUARD} account --count /home > /run/refused 2>&1"
+    refused = f"ended=0; {count} || ended=$?; test $ended -eq {TRY_AGAIN}"
     laid_out.wait_until_succeeds(refused, timeout=SOON)
     said = laid_out.succeed("cat /run/refused")
     assert "balance is moving what a count reads" in said, said
