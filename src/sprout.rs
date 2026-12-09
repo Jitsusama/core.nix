@@ -478,19 +478,31 @@ fn fetches_from(origin: &str, repository: &Repository<'_>) -> bool {
 }
 
 /// The host `origin` fetches from and the path after it, where it is
-/// written as a URL, `<scheme>://[<user>@]<host>[:<port>]/<path>`, or
-/// scp-like, `[<user>@]<host>:<path>`; none where it is neither.
+/// written as a URL, `<scheme>://[<user>@]<host>[:<port>]/<path>`, its
+/// authority ending as a URL reader's does at the first of `/`, `?`
+/// and `#`, or scp-like, `[<user>@]<host>:<path>`; none where it is
+/// neither, or its host or port is no plain one.
 fn host_and_path(origin: &str) -> Option<(&str, &str)> {
     fn without_user(at: &str) -> &str {
         at.rsplit_once('@').map_or(at, |(_, host)| host)
     }
+    fn is_host(host: &str) -> bool {
+        !host.is_empty()
+            && host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+    }
     if let Some((_, rest)) = origin.split_once("://") {
-        let (authority, path) = rest.split_once('/')?;
-        let host = without_user(authority);
-        return Some((host.split_once(':').map_or(host, |(host, _)| host), path));
+        let (authority, path) = rest.split_at(rest.find(['/', '?', '#'])?);
+        let (host, port) = without_user(authority)
+            .split_once(':')
+            .unwrap_or((without_user(authority), ""));
+        let plain = is_host(host) && port.bytes().all(|b| b.is_ascii_digit());
+        return plain.then_some((host, path.strip_prefix('/')?));
     }
     let (before, path) = origin.split_once(':')?;
-    (!before.contains('/')).then(|| (without_user(before), path))
+    let host = without_user(before);
+    (!before.contains('/') && is_host(host)).then_some((host, path))
 }
 
 /// The cell a sprout says it came from, where it is one: a mesh address
@@ -1794,6 +1806,28 @@ pub(crate) mod tests {
                 begun(same),
                 Ok(PathBuf::from("/home/kestrel/src/skiff")),
                 "{same} is the link's"
+            );
+        }
+    }
+
+    // An origin's authority was ended at its first slash alone, so one
+    // whose query or fragment held an `@` before the link's host read
+    // as that host, though git, as any URL reader, goes to the host
+    // before the `?` or `#`.
+    #[test]
+    fn an_origins_host_ends_where_a_url_readers_does() {
+        let pull = link("https://example.org/owner/skiff/pull/7");
+        for other in [
+            "https://other.host#@example.org/owner/skiff",
+            "https://other.host?@example.org/owner/skiff",
+            "https://other.host:x@example.org:22#/owner/skiff",
+            "https://example.org:22x/owner/skiff",
+            "https://exa_mple.org/owner/skiff",
+        ] {
+            let disk = Held::default().fetching("/home/kestrel/src/skiff", other);
+            assert!(
+                folder(asked(None, Path::new("/home/kestrel")), &pull, &disk).is_err(),
+                "{other} isn't the link's"
             );
         }
     }
