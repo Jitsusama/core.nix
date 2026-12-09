@@ -32,7 +32,11 @@ reader.
   a launcher's hello and its one-act carry and running no step,
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
-  machine, or the person's to another, asking no such carry
+  machine, or the person's to another, asking no such carry, but
+  where the node's sessions say the quest's run on one other
+  machine and `--to` names a third, when the person's asks its
+  node; and its own steps running where they run here, on the
+  machine `--to` names, on several machines or unread
 - `claims.rs`: `mycelium claims` reading a folder of the claims a
   harness keeps of the trees it cut and asking the node at the socket
   named how each session they name stands: a tree said free to go only

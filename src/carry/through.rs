@@ -1483,13 +1483,15 @@ struct Refusal {
 }
 
 /// Asks the node at `socket` to carry `quest` to `to`, the machine
-/// that node runs on, in the person's one act, as a launcher asks it
-/// over the daemon interface ([`crate::daemon`]): the node finds the
-/// one machine the quest's sessions run on and has it carried from
-/// there, asking that machine back over its link where it is another.
-/// This is what `mycelium carry` does where it is typed on the
-/// machine it names: a carry's steps run where the sessions are, so
-/// run here they found none of a quest whose sessions run on a room.
+/// that node runs on or another, in the person's one act, as a
+/// launcher asks it over the daemon interface ([`crate::daemon`]):
+/// the node finds the one machine the quest's sessions run on and
+/// has it carried from there, asking that machine over its link
+/// where it is another. This is what `mycelium carry` does where it
+/// is typed on the machine it names, or on one whose node says the
+/// quest's sessions run on one other machine: a carry's steps run
+/// where the sessions are, so run here they found none of a quest
+/// whose sessions run on a room.
 /// The node takes the ask only from the person's own login, so an
 /// agent's process that types it is refused there as at the
 /// launcher's door. Answers where its sessions went, as the node

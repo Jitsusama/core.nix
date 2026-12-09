@@ -230,7 +230,10 @@ enum Action {
     /// Typed on the machine `--to` names, with no `--why`, it runs no
     /// step here: it asks this machine's node to have the quest carried
     /// back from the one machine its sessions run on, as a launcher's
-    /// carry does, which only the person's own login may ask.
+    /// carry does, which only the person's own login may ask. Typed
+    /// with no `--why` where this machine's node says its sessions run
+    /// on one other machine and `--to` names a third, it asks that
+    /// node the same, as from one room to the room beside it.
     /// With `--why`, the quest's orchestrator orders it, and each session
     /// arrives as carried by it for that reason; one that refuses stops
     /// the carry with its own. With `--itself` too, the session asking
@@ -4161,8 +4164,17 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let timings = timings_kept(&here);
             let (_, membership, shares) = open(here, realm)?;
-            if why.is_none() && to == membership.machine {
-                return carry_home(&socket, &quest, &to).map(|()| ExitCode::SUCCESS);
+            if why.is_none() {
+                // A carry's steps find the quest's sessions where they
+                // run, so run here they'd find none of a quest whose
+                // sessions run elsewhere: this machine's node has that
+                // machine carry it.
+                let here = membership.machine.as_str();
+                let from = carried_from(&socket, &quest, here, &to);
+                if to == here || from.is_some() {
+                    return carry_asked(&socket, (&quest, &to), here, from.as_deref())
+                        .map(|()| ExitCode::SUCCESS);
+                }
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
@@ -7868,24 +7880,63 @@ fn timings_folder(here: &Here) -> PathBuf {
         .join(mycelium::timings::FOLDER)
 }
 
-/// Carries `quest` to `here`, this machine, as the person asks where
-/// they type it on the machine it goes to: asked of this machine's
-/// node ([`mycelium::carry::through::asked_back`]), which has it
-/// carried from the one machine its sessions run on. A JSON line on
-/// standard output says so first, and that the carry is the node's,
-/// which ending this command doesn't stop. The last is the node's
-/// answer, where each session went, or a `find` line that failed with
-/// why, as a carry's steps close the step they opened.
-fn carry_home(socket: &Path, quest: &str, here: &str) -> io::Result<()> {
+/// The one other machine `quest`'s sessions run or are parked on, as
+/// the node at `socket` says the realm's sessions
+/// ([`mycelium::carry::runs_on`]), where the person types a carry of
+/// it to `to` on `here` and `to` is a third machine: the one
+/// [`carry_asked`] has the node carry it from. None where `to` is
+/// `here`, which asks the node no sessions, since that carry is the
+/// node's wherever they run; and none where they run on `here`, on
+/// `to`, on several machines or on none, or the node's sessions
+/// can't be read: the carry's own steps then run here and say
+/// which, as before 9 December 2026, when they ran here wherever
+/// the sessions did. A carry to the machine they run on moves no
+/// session, so its steps here carry what the quest left here; the
+/// node, asked it, would give that machine a seat where it had
+/// none and be refused there at the first step.
+fn carried_from(socket: &Path, quest: &str, here: &str, to: &str) -> Option<String> {
+    if to == here {
+        return None;
+    }
+    let sessions = Client::connect(socket).and_then(|mut node| node.ask(&Request::Sessions));
+    let Ok(Ok(Response::Sessions(sessions))) = sessions else {
+        return None;
+    };
+    carry::runs_on(&sessions, quest)
+        .ok()
+        .filter(|from| from != here && from != to)
+}
+
+/// Carries `quest` to `to` as the person asks where they type it on
+/// `here`, the machine it goes to or one its sessions don't run on:
+/// asked of this machine's node
+/// ([`mycelium::carry::through::asked_back`]), which has it carried
+/// from the one machine its sessions run on, `from` where this
+/// command read which ([`carried_from`]), as it does where `to` is
+/// another machine than `here`. A JSON line on standard output says
+/// so first, and that the carry is the node's, which ending this
+/// command doesn't stop. The last is the node's answer, where each
+/// session went, or a `find` line that failed with why, as a carry's
+/// steps close the step they opened.
+fn carry_asked(
+    socket: &Path,
+    (quest, to): (&str, &str),
+    here: &str,
+    from: Option<&str>,
+) -> io::Result<()> {
+    let whither = match from {
+        Some(from) => format!("carried to {to} from {from}, the machine its sessions run on"),
+        None => "carried here from the machine its sessions run on".to_owned(),
+    };
     print_line(&serde_json::json!({
         "step": "find",
         "state": "doing",
         "said": format!(
-            "asking {here}'s node to have {quest} carried here from the machine its \
-             sessions run on; the node carries it, so ending this command doesn't stop it"
+            "asking {here}'s node to have {quest} {whither}; the node carries it, so ending \
+             this command doesn't stop it"
         ),
     }))?;
-    match carry::through::asked_back(socket, quest, here) {
+    match carry::through::asked_back(socket, quest, to) {
         Ok(carried) => print_line(&carried),
         Err(why) => {
             print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
