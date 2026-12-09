@@ -91,14 +91,10 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     let stops = state.join("stops");
     let failed = |error: io::Error| Refused::new("failed", error.to_string());
     let done = match verb {
-        "resume" => {
-            let stop = row["stop"].as_str().unwrap_or_default();
-            let resumed = resume::resume(&stops, stop, now, BY).map_err(failed)?;
-            json!({"resumed": ended(&stops, resumed, &mut false)})
-        }
+        "resume" => resume_row(&stops, key, row["stop"].as_str().unwrap_or_default(), now)?,
         "widen" => {
             let stop = row["stop"].as_str().unwrap_or_default();
-            widen(&stops, stop, now).map_err(failed)?;
+            widen(&stops, key, stop, now)?;
             json!({"widened": stop})
         }
         "stop" => {
@@ -148,18 +144,27 @@ fn gone(kept: &tell::Kept, stops: &Path, verb: &str, key: &str) -> Refused {
     let stop = key
         .strip_prefix(tell::KIND)
         .and_then(|id| id.strip_prefix(':'));
-    let unread = does.zip(stop).and_then(|(does, id)| {
-        let what = record_unread(stops, &kept.unread, &record::file_name(id))?;
-        Some(may_stand(&what, does))
-    });
-    let Some(line) = unread else {
-        return Refused::new("gone", format!("no row {key:?} is offered now"));
-    };
-    journalled(&line);
-    Refused::new(
+    does.zip(stop)
+        .and_then(|(does, id)| unread_stop(stops, &kept.unread, does, key, id))
+        .unwrap_or_else(|| Refused::new("gone", format!("no row {key:?} is offered now")))
+}
+
+/// The refusal of a press on the row `key` that `does` something to
+/// the stop `id`, where a read of `stops` left that stop's record
+/// `unread`, which the journal is warned of; none where it read.
+fn unread_stop(
+    stops: &Path,
+    unread: &resume::Unread,
+    does: &str,
+    key: &str,
+    id: &str,
+) -> Option<Refused> {
+    let what = record_unread(stops, unread, &record::file_name(id))?;
+    journalled(&may_stand(&what, does));
+    Some(Refused::new(
         "unread",
         format!("the record of {key:?} couldn't be read, so its stop may stand"),
-    )
+    ))
 }
 
 /// What a press says in the journal, as a warning, of `what` among
@@ -310,6 +315,21 @@ fn approve(stops: &Path, row: &Value, now: u64) -> io::Result<Vec<String>> {
     Ok(resumed)
 }
 
+/// Resumes the stop `id` of the row `key`, and answers what it ended.
+/// Its row was made of a record that read; where this read of the
+/// stops ends none and leaves that record unread the stop may stand,
+/// so the press is refused as a widen's is ([`widen`]): it isn't
+/// answered as done, which would be kept as acted on.
+fn resume_row(stops: &Path, key: &str, id: &str, now: u64) -> Result<Value, Refused> {
+    let failed = |error: io::Error| Refused::new("failed", error.to_string());
+    let resumed = resume::resume(stops, id, now, BY).map_err(failed)?;
+    let unread = resumed.ended.is_empty().then_some(&resumed.unread);
+    match unread.and_then(|unread| unread_stop(stops, unread, "resumes", key, id)) {
+        Some(refused) => Err(refused),
+        None => Ok(json!({"resumed": ended(stops, resumed, &mut false)})),
+    }
+}
+
 /// The stops a press resumed, its journal saying when the resume couldn't
 /// be kept for a stop heard late, and what of `stops` its read left
 /// unread first, by its path with why: a stop there that couldn't be
@@ -336,15 +356,21 @@ fn ended(stops: &Path, resumed: resume::Resumed, told: &mut bool) -> Vec<String>
 /// narrower, and no less likely to last than before. Once found among
 /// the stops standing its record is read again with the folder held,
 /// and the folder kept so to its place (src/placed/hold.rs), so it
-/// widens the stop as it stands then, not one resumed since.
-fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
-    let gone = || io::Error::new(io::ErrorKind::NotFound, "that stop no longer stands");
-    let stop = resume::standing(stops)
-        .into_iter()
-        .find(|stop| stop.id == id)
-        .ok_or_else(gone)?;
+/// widens the stop as it stands then, not one resumed since. Its
+/// row, `key`, was made of a record that read; where this read of
+/// the stops leaves that record unread the stop may stand, so the
+/// press is refused as one on a row unread is ([`gone`]), and isn't
+/// told that the stop no longer stands.
+fn widen(stops: &Path, key: &str, id: &str, now: u64) -> Result<(), Refused> {
+    let failed = |error: io::Error| Refused::new("failed", error.to_string());
+    let gone = || Refused::new("failed", "that stop no longer stands");
+    let (standing, unread) = resume::read(stops);
+    let Some(stop) = standing.into_iter().find(|stop| stop.id == id) else {
+        return Err(unread_stop(stops, &unread, "widens", key, id).unwrap_or_else(gone));
+    };
     let _alone = placed::alone(stops);
-    let mut record = placed::there(&stop.file)?
+    let mut record = placed::there(&stop.file)
+        .map_err(failed)?
         .filter(|there| !resume::ended(there))
         .ok_or_else(gone)?;
     if let Some(fields) = record.as_object_mut() {
@@ -353,7 +379,7 @@ fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
         fields.insert("reaches".to_owned(), json!(["everything"]));
         fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
     }
-    placed::place(&stop.file, &record, Unsynced::Left)
+    placed::place(&stop.file, &record, Unsynced::Left).map_err(failed)
 }
 
 #[cfg(test)]
@@ -698,7 +724,13 @@ mod tests {
         );
         let dir = state("raced-widened");
         let (resumed, made) = raced(&dir, false, &|| {
-            widen(&dir.join("stops"), "slack:C1:2.0", 8).expect("widened");
+            widen(
+                &dir.join("stops"),
+                "pineapple:slack:C1:2.0",
+                "slack:C1:2.0",
+                8,
+            )
+            .expect("widened");
         });
         assert!(
             resumed == ["a", "slack:C1:2.0"]

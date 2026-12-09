@@ -3,7 +3,9 @@
 //! the press answers, which the answer of a press that resumed another
 //! stop doesn't say. A resume or a widen pressed on the unread stop
 //! itself is refused, and its answer says so by a code of its own; any
-//! other verb pressed on it is refused as gone.
+//! other verb pressed on it is refused as gone. A resume or a widen
+//! whose row was read and whose own read then leaves the record
+//! unread is refused the same way.
 
 use super::*;
 
@@ -243,6 +245,62 @@ fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_ma
              refused as gone and warns of nothing: {verb} on {key}"
         );
     }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_widen_whose_own_read_leaves_its_record_unread_isnt_told_the_stop_no_longer_stands() {
+    let dir = state("unread-widen-late");
+    let stops = dir.join("stops");
+    // Its row was made of a record that read. By the widen's own read
+    // a folder is in that record's place, and nothing in another's.
+    let folder = unreadable(&dir, "s1.json");
+    SAID.take();
+    let late = widen(&stops, "pineapple:s1", "s1", 20).map(|()| Value::Null);
+    let warned = SAID.take();
+    let gone = widen(&stops, "pineapple:s2", "s2", 20);
+    assert_eq!(
+        (late, warned, gone, SAID.take()),
+        (
+            not_read("pineapple:s1"),
+            vec![warned_it("widens", &format!("{folder}: {A_FOLDER}"))],
+            Err(Refused::new("failed", "that stop no longer stands")),
+            Vec::new()
+        ),
+        "a widen whose own read of the stops leaves its stop's record unread is \
+         refused as unread, with the journal warned that the stop may stand, and not \
+         told the stop no longer stands, which is said only of one whose record the \
+         read found gone"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_resume_whose_own_read_leaves_its_record_unread_isnt_answered_as_done() {
+    let dir = state("unread-resume-late");
+    let stops = dir.join("stops");
+    // Its row was made of a record that read. By the resume's own
+    // read a folder is in that record's place, and in another's that
+    // a listing gives ahead of it.
+    let ahead = unreadable(&dir, "ahead.json");
+    let own = unreadable(&dir, "s1.json");
+    SAID.take();
+    let late = resume_row(&stops, "pineapple:s1", "s1", 20);
+    let warned_late = SAID.take();
+    let gone = resume_row(&stops, "pineapple:s2", "s2", 20);
+    assert_eq!(
+        (late, warned_late, gone, SAID.take()),
+        (
+            not_read("pineapple:s1"),
+            vec![warned(&format!("{own}: {A_FOLDER}"))],
+            Ok(json!({"resumed": []})),
+            vec![warned(&format!("{ahead}: {A_FOLDER}"))],
+        ),
+        "a resume whose own read of the stops leaves its stop's record unread is \
+         refused as unread, the journal warned of that record by its own path, and \
+         isn't answered as a resume that ended none, which is what one whose record \
+         the read found gone is answered, warned of what went unread beside it"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
