@@ -303,9 +303,12 @@
     # for a late commit, and the launcher's buffer is that commit, already
     # here, on a frame that costs more than the steady ones its budget is
     # learned from. The patch (renders-a-first-buffer-at-once.patch, made
-    # on the rest) renders at once the frame carrying a layer surface's
-    # first buffer after 100 ms quiet, and stamps that buffer whatever
-    # niri logs at. It adds no setting.
+    # on the rest) renders at once the frame carrying the first buffer
+    # after 100 ms quiet of a layer surface that asks for the keyboard,
+    # as the launcher does while it's up; one that asks for none, the
+    # cat or a clock, keeps the deadline. It stamps that buffer whatever
+    # niri logs at, and the line says where one asked for keys. It adds
+    # no setting.
     package = pkgs.niri.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
         ./touchscreen-gestures.patch
