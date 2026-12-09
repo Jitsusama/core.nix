@@ -2563,9 +2563,11 @@ Provider {
     property int sprouts: 0
     // How the start asked as the act `key` stands, said as it ends (Sprouting.ended's
     // `how`), then, for one that started held, once more: `{ started: true, up: true,
-    // address, machine }` as its session comes up, the address it goes by then, which
-    // the node's answer never names, or `{ started: false, why }` where it wasn't up in
-    // time. For a start asked from outside Start New Work's rows, which no row's state
+    // address, machine, held }` as its session comes up, the address it goes by then,
+    // which the node's answer never names, or `{ started: false, why, held }` where it
+    // wasn't up in time, each by the hold it started under, so a listener that asked
+    // several on one key tells whose it is. For a start asked from outside Start New
+    // Work's rows, which no row's state
     // says: the void's line tells the void by it (TalkLine.qml's startStood).
     signal sproutStood(string key, var how)
     // When each act was last pressed, by its key, so a start still coming
@@ -3007,9 +3009,14 @@ Provider {
     // Whether they were asked since the launcher opened, so its rows made
     // again as the list lands don't ask again.
     property bool startPlacesAsked: false
-    function askPlaces() {
+    // `pressed` asks though they were asked since the launcher opened, where none are
+    // listed: a start typed on the talk line opens no launcher, so one ask the node
+    // didn't answer left every start after it with no place to begin at.
+    function askPlaces(pressed) {
         const daemon = rowsKind ?? null;
-        if (daemon === null || provider.startPlacesAsking || provider.startPlacesAsked)
+        const again = pressed === true && provider.startPlaces.length === 0;
+        if (daemon === null || provider.startPlacesAsking
+            || (provider.startPlacesAsked && !again))
             return;
         provider.startPlacesAsking = true;
         provider.startPlacesAsked = true;
@@ -3184,7 +3191,7 @@ Provider {
         });
         const told = late.concat(stood.gone.map(one => ({ one, text: said(one, "lost") })));
         told.slice(late.length).forEach(lost => sproutStood(lost.one.key,
-            { started: false, why: lost.text }));
+            { started: false, why: lost.text, held: lost.one.held }));
         stood.up.forEach(one => {
             const text = openOne(one);
             if (text !== "")
@@ -3226,7 +3233,7 @@ Provider {
         // Its session's address only with reports on, as main said it.
         Report.say(`new work held ${one.held} is session ${one.session.address}`);
         sproutStood(one.key, { started: true, up: true, address: one.session.address,
-            machine: one.machine });
+            machine: one.machine, held: one.held });
         const waits = Sprouting.waitsOn(launcher, one.key, one.keys, one.letters);
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);

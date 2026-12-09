@@ -205,8 +205,11 @@ fn a_pain_goes_to_its_sessions_cell_else_the_fallback_and_never_the_void() {
 }
 
 /// Sessions as the node prints them on the machine `home`: a window he
-/// opened himself, one an orchestrator leads, one a cell sprouted, a
-/// conversation in a pi host, a seat on a room, and one naming no machine.
+/// opened himself, one an orchestrator leads, one a cell sprouted, one
+/// another cell started with no split, three he began (naming itself as
+/// what started it, naming nothing, and naming an address it went by
+/// before), a conversation in a pi host, a seat on a room, and one naming
+/// no machine.
 const WINDOWS: &str = r#"{"Ok":{"Sessions":[
     {"id":"s-his","address":"HIS001","state":"idle","machine":"home","host":null,
      "working_on":"the work in /home/him","presence":{"hosted":null}},
@@ -214,6 +217,13 @@ const WINDOWS: &str = r#"{"Ok":{"Sessions":[
      "orchestrated_by":"ORCH01"},
     {"id":"s-sprout","address":"SPR001","state":"idle","machine":"home",
      "presence":{"lineage":{"split_from":"ORCH01"}}},
+    {"id":"s-begun","address":"BGN001","state":"idle","machine":"home",
+     "started_by":"ORCH01"},
+    {"id":"s-self","address":"SLF001","state":"idle","machine":"home",
+     "started_by":"slf001"},
+    {"id":"s-blank","address":"BLK001","state":"idle","machine":"home","started_by":""},
+    {"id":"s-moved","address":"MVD002","state":"idle","machine":"home",
+     "started_by":"MVD001","presence":{"addresses":["MVD002","MVD001"]}},
     {"id":"s-hosted","address":"HST001","state":"idle","machine":"home",
      "host":"work-background"},
     {"id":"s-talk","address":"TLK001","state":"idle","machine":"home",
@@ -241,16 +251,40 @@ fn a_pain_typed_in_his_own_window_is_never_sent_back_into_it() {
          at his prompt, or went to no one"
     );
     let kept: Vec<Option<String>> = [
-        "s-led", "s-sprout", "s-hosted", "s-talk", "s-room", "s-bare",
+        "s-led", "s-sprout", "s-begun", "s-hosted", "s-talk", "s-room", "s-bare",
     ]
     .iter()
     .map(|session| own(session, false, &cells, &routes))
     .collect();
     assert_eq!(
         kept,
-        ["LED001", "SPR001", "HST001", "TLK001", "ROOM01", "BARE01"].map(|a| Some(a.to_owned())),
-        "a window an orchestrator leads or a cell sprouted, a conversation in a pi host, a \
-         seat on a room or a session naming no machine lost its own pain"
+        [
+            "LED001", "SPR001", "BGN001", "HST001", "TLK001", "ROOM01", "BARE01"
+        ]
+        .map(|a| Some(a.to_owned())),
+        "a window an orchestrator leads, a cell sprouted or another cell started, a \
+         conversation in a pi host, a seat on a room or a session naming no machine lost \
+         its own pain"
+    );
+    let began: Vec<Option<String>> = ["s-self", "s-blank", "s-moved"]
+        .iter()
+        .map(|session| own(session, false, &cells, &routes))
+        .collect();
+    assert_eq!(
+        began,
+        [None, None, None],
+        "a window naming itself as what started it, as the node writes one he began, by \
+         the address it has now or one it went by, or naming nothing, was sent its own pain"
+    );
+    let apart = Routes {
+        apart: vec!["his001".into()],
+        ..self::routes()
+    };
+    assert_eq!(
+        owner("s-his", false, &cells, &apart),
+        None,
+        "a pain typed in his own window that the routes keep apart left it for another, \
+         or was sent back into it"
     );
     let typed = pain("s-his", "e1", "why is the launcher so slow", 1);
     assert_eq!(

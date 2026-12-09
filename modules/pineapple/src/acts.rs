@@ -123,9 +123,22 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
 /// pressed on a stop whose record under `stops` the read `kept` is of
 /// left unread, or didn't reach in a folder not listed whole, finds no
 /// row while that stop may stand: the journal is warned, by the path
-/// with why, of the same read the refusal is of. A row gone any other
-/// way says nothing more, nor does a record kept under another name
-/// than its stop's id gives.
+/// with why, of the same read the refusal is of, and the refusal's
+/// code is `unread`, so the launcher doesn't say of a stop that may
+/// stand that it moved on, which is what it says of `gone`. The code
+/// is a fixed word and its message names the row alone: no path and
+/// no word of what failed goes in the answer. In a folder that
+/// listed whole, a row gone any other way is `gone` and says nothing
+/// more, as is one whose record is kept under another name than its
+/// stop's id gives. A key is matched by the name its id gives a
+/// record's file, so one that differs from an unread record's id
+/// only in what that name folds is `unread` too. Where the folder
+/// didn't list whole, a stop's record may be among what the listing
+/// didn't come to, so a `resume` or a `widen` on a key of a stop's
+/// shape is `unread` there, whether or not a stop was ever kept by
+/// it, unless the listing read a record under the name the key's id
+/// gives: that key is `gone`, as in a folder that listed whole.
+/// Every other verb is `gone` wherever it finds no row.
 fn gone(kept: &tell::Kept, stops: &Path, verb: &str, key: &str) -> Refused {
     let does = match verb {
         "resume" => Some("resumes"),
@@ -139,10 +152,14 @@ fn gone(kept: &tell::Kept, stops: &Path, verb: &str, key: &str) -> Refused {
         let what = record_unread(stops, &kept.unread, &record::file_name(id))?;
         Some(may_stand(&what, does))
     });
-    if let Some(line) = unread {
-        journalled(&line);
-    }
-    Refused::new("gone", format!("no row {key:?} is offered now"))
+    let Some(line) = unread else {
+        return Refused::new("gone", format!("no row {key:?} is offered now"));
+    };
+    journalled(&line);
+    Refused::new(
+        "unread",
+        format!("the record of {key:?} couldn't be read, so its stop may stand"),
+    )
 }
 
 /// What a press says in the journal, as a warning, of `what` among
@@ -347,6 +364,7 @@ mod tests {
     use std::path::PathBuf;
 
     mod holding;
+    mod offered;
     mod unread;
     mod weighed;
 
@@ -405,66 +423,6 @@ mod tests {
             "link": "https://example.slack.com/archives/C1/p2",
             "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
         decision(dir, &said);
-    }
-
-    #[test]
-    fn resume_and_widen_act_on_the_stop_their_row_names() {
-        let dir = state("stop");
-        stop(&dir, "s1", &["pr:example/shop#12"], false);
-        let words = Words::default();
-        press(&dir, &ask("widen", "pineapple:s1"), 5, &words).expect("widens");
-        let widened = record_of(&dir, "s1");
-        assert_eq!(
-            widened["reaches"],
-            json!(["everything"]),
-            "it reaches everything"
-        );
-        assert_eq!(
-            widened["was_reaching"],
-            json!(["pr:example/shop#12"]),
-            "keeping what it reached"
-        );
-        assert_eq!(
-            press(&dir, &ask("widen", "pineapple:s1"), 6, &words),
-            Err(Refused::new(
-                "not-offered",
-                "\"pineapple:s1\" doesn't offer \"widen\""
-            )),
-            "a stop reaching everything can't be widened again"
-        );
-        press(&dir, &ask("resume", "pineapple:s1"), 7, &words).expect("resumes");
-        assert_eq!(
-            record_of(&dir, "s1")["resumed"],
-            json!({"at": 7, "by": "joel"}),
-            "resumed by Joel"
-        );
-        assert_eq!(
-            press(&dir, &ask("resume", "pineapple:s1"), 8, &words)
-                .expect_err("refused")
-                .code,
-            "gone",
-            "a resumed stop's row is gone"
-        );
-    }
-
-    #[test]
-    fn a_shadow_stop_or_a_made_up_key_is_never_acted_on() {
-        let dir = state("shadow");
-        stop(&dir, "s1", &["everything"], true);
-        let words = Words::default();
-        for key in ["pineapple:s1", "pineapple:nothing"] {
-            assert_eq!(
-                press(&dir, &ask("resume", key), 5, &words)
-                    .expect_err("refused")
-                    .code,
-                "gone",
-                "{key} isn't offered"
-            );
-        }
-        assert!(
-            record_of(&dir, "s1")["resumed"].is_null(),
-            "the shadow stop is untouched"
-        );
     }
 
     #[test]
