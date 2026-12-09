@@ -7,20 +7,29 @@
 //! JSON line each on its input, with a folder to keep its marks in as
 //! `STATE_DIRECTORY`. It asks GitHub with a token from the machine's
 //! GitHub broker, at its socket in the runtime folder, and ends itself
-//! inside the minute the reader gives it (the library's asking.rs).
+//! inside the minute the reader gives it (the library's asking.rs). The
+//! changes of an owner `CHANGES_GITHUB_THROUGH_GH` names, a comma or a
+//! space between each, are asked after with gh's own sign-in instead, as repos asks
+//! after the repositories GitHub's App can't see: gh is the one
+//! `CHANGES_GITHUB_GH` names, or the `gh` on its path, asked afresh each
+//! reading, its token held in memory alone.
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
 
+use std::collections::BTreeSet;
 use std::env;
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
 use changes_github::asking::{Asker, LEAST, TIME};
 use changes_github::ending::ending;
 use changes_github::open::Open;
-use changes_github::read::read;
+use changes_github::read::{Reading, read};
+use repos::broker::NoToken;
+use repos::{gh, github};
 use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use terminal_kit::{Exit, Failure, Help, flags};
@@ -44,7 +53,10 @@ fn help() -> Help {
                 Exit::Failed,
                 "some units weren't read, each refused on a line, or the reading was cut short",
             )
-            .exit(Exit::Unavailable, "GitHub or the broker answered nothing")
+            .exit(
+                Exit::Unavailable,
+                "GitHub, the broker or gh answered nothing",
+            )
             .exit(Exit::Config, "there's no state folder or runtime folder"),
     )
     .example(
@@ -83,7 +95,40 @@ fn wanted() -> Result<(Vec<Unit>, usize), Failure> {
     Ok((units, unread))
 }
 
+/// The owners `CHANGES_GITHUB_THROUGH_GH` names, whose changes are asked
+/// after with gh's own sign-in, as GitHub matches owners: case aside.
+fn through_gh() -> BTreeSet<String> {
+    env::var("CHANGES_GITHUB_THROUGH_GH")
+        .unwrap_or_default()
+        .split(|each: char| each == ',' || each.is_whitespace())
+        .filter(|owner| !owner.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect()
+}
+
+/// Whether `unit` is of a repository one of `owners` holds.
+fn owned(unit: &Unit, owners: &BTreeSet<String>) -> bool {
+    unit.as_str()
+        .split('/')
+        .nth(2)
+        .is_some_and(|owner| owners.contains(&owner.to_ascii_lowercase()))
+}
+
+/// What `asker` reads of `units`, with the marks kept in `kept`, which
+/// are left as this reading keeps them.
+fn reading_of(units: Vec<Unit>, kept: &Path, asker: &mut Asker) -> Reading {
+    let mut open = Open::read(kept);
+    let reading = read(units, &mut open, &mut |query| asker.ask(query));
+    // Marks that can't be kept cost a change's last line, said here, and
+    // never the reading.
+    if let Err(why) = open.keep(kept) {
+        eprintln!("changes-github: {} couldn't be kept: {why}", kept.display());
+    }
+    reading
+}
+
 fn reading() -> Result<(), Failure> {
+    let began = Instant::now();
     let (units, unread) = wanted()?;
     let state = folder(
         "STATE_DIRECTORY",
@@ -91,22 +136,35 @@ fn reading() -> Result<(), Failure> {
     )?;
     let socket =
         folder("XDG_RUNTIME_DIR", "there's no GitHub broker to ask")?.join("github-broker.sock");
-    let kept = Open::file(&state);
-    let mut open = Open::read(&kept);
-    let mut asker = Asker::new(socket, TIME, LEAST);
-    let reading = read(units, &mut open, &mut |query| asker.ask(query));
+    let owners = through_gh();
+    let (by_gh, by_app): (Vec<Unit>, Vec<Unit>) =
+        units.into_iter().partition(|unit| owned(unit, &owners));
+    let asked_app = !by_app.is_empty() || by_gh.is_empty();
+    let mut app = Asker::new(socket, TIME, LEAST);
+    let mut reading = Reading::default();
+    if asked_app {
+        reading = reading_of(by_app, &Open::file(&state), &mut app);
+    }
+    if !by_gh.is_empty() {
+        let gh = env::var_os("CHANGES_GITHUB_GH").unwrap_or_else(|| "gh".into());
+        // The broker's asking may have spent some of the reading's time.
+        let mut signed_in = Asker::through(
+            move || gh::token(gh::command(&gh)).map_err(NoToken::elsewhere),
+            |token, query| github::post(github::GRAPHQL, token, query),
+            TIME.saturating_sub(began.elapsed()),
+            LEAST,
+        );
+        let kept = state.join("open-through-gh.json");
+        reading = reading.and(reading_of(by_gh, &kept, &mut signed_in));
+    }
     let mut out = io::stdout().lock();
     for line in &reading.lines {
         writeln!(out, "{line}").map_err(|why| {
             Failure::new(Exit::Failed, "its lines couldn't be written").because(why.to_string())
         })?;
     }
-    // Marks that can't be kept cost a change's last line, said here, and
-    // never the reading.
-    if let Err(why) = open.keep(&kept) {
-        eprintln!("changes-github: {} couldn't be kept: {why}", kept.display());
-    }
-    ending(&reading, unread, asker.reached())
+    // Nobody is sent to a broker that wasn't asked.
+    ending(&reading, unread, app.reached() || !asked_app)
 }
 
 fn main() -> ExitCode {

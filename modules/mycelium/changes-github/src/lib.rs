@@ -16,7 +16,8 @@
 //! reads and writes nothing (repos' github.rs), in one GraphQL query
 //! for every ten units (query.rs). A repository the
 //! App isn't installed on answers as one that isn't there, and its unit
-//! is refused as such. The asking keeps to a time of its own inside the
+//! is refused as such, unless its owner is one the machine reads with
+//! gh's own sign-in instead (main.rs), as repos reads those. The asking keeps to a time of its own inside the
 //! minute the reader gives the program (asking.rs), so a GitHub that is
 //! slow costs the units still unasked and never those it answered.
 //!
