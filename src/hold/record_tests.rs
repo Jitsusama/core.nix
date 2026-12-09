@@ -272,18 +272,23 @@ async fn a_join_that_dies_has_its_mark_stamped_the_moment_the_kernel_lets_it_go(
         time(&first) >= Some(began),
         "one let go before the watch is stamped as it begins: {first:?}"
     );
-    assert!(!gone_at.exists(), "a mark of no hold that lies there goes");
+    // Removed by the thread that waited on it, whenever that runs.
+    counts_once(dir, "ab12", |_| !gone_at.exists());
 
     let (live, live_at) = joins(dir, "ab12", "n1");
     counts_once(dir, "ab12", |said| *said == (Some(1), None));
-    // Whatever the watch told of the mark's arrival is heard first.
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    while told.try_recv().is_ok() {}
     let left = jiff::Timestamp::now();
     drop(live);
-    let heard = tokio::time::timeout(Duration::from_secs(10), told.recv()).await;
-    assert_eq!(heard, Ok(Some(())), "the watch tells of a join's end");
-    let (_, last) = counts_once(dir, "ab12", |said| said.0 == Some(0));
+    // What reads the holds again at each telling, as the node does,
+    // comes to read the loss: a telling is heard with the mark
+    // stamped, whatever was told of the mark's arrival before it.
+    let last = loop {
+        let heard = tokio::time::timeout(Duration::from_secs(10), told.recv()).await;
+        assert_eq!(heard, Ok(Some(())), "the watch tells of a join's end");
+        if let (Some(0), last) = counts(dir, "ab12") {
+            break last;
+        }
+    };
     assert!(
         time(&last) >= Some(left) && time(&last) > time(&first),
         "stamped as it was let go: {last:?} after {first:?}"
