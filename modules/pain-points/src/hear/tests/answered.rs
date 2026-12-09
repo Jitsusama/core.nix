@@ -52,6 +52,34 @@ fn a_pain_its_session_answered_him_on_is_taken_by_that_cell() {
     assert_eq!((hour.open, hour.taken), (1, 1), "{hour:?}");
 }
 
+/// A window he opened himself answers every prompt he types, and its
+/// pain goes to a holder or the fallback, never back into it: its answer
+/// takes nothing up, so a pain its holder never answers still reads as
+/// open, not as taken by a window that was told nothing.
+#[test]
+fn his_own_windows_answer_takes_no_pain_up() {
+    let place = Place::new("answered-his-own");
+    place.routes();
+    let mut live = vec![user(
+        "a",
+        "2026-11-16T19:10:00.000Z",
+        "no, that's broken again",
+    )];
+    live.extend(tool("bash"));
+    live.push(ended("2026-11-16T19:30:00.000Z", "stop"));
+    place.log("src", "s-live", Path::new("/home/j/src"), &live);
+    let his = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"busy","machine":"home"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    let hour = hear(&place.ears(), his, &mut |_, _| true).expect("a run");
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && heard.iter().all(|h| h.taken_by.is_none()),
+        "his own window's answer took up a pain that goes to another: {heard:?}"
+    );
+    assert_eq!((hour.open, hour.taken), (1, 0), "{hour:?}");
+}
+
 #[test]
 fn an_answer_takes_up_only_what_it_answered_and_never_for_a_refused_cell() {
     let place = Place::new("answered-since");

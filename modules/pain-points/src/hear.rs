@@ -131,7 +131,8 @@ pub struct Ears {
     /// ask: its error, said at once rather than read as a node silent.
     pub unnamed: Option<String>,
     /// The machine this runs on, as the node names it, which says which
-    /// windows are the person's own (`route::spare`); empty where unread.
+    /// windows are the person's own (`route::spare`); empty, or a name no
+    /// session's row holds, where unread.
     pub here: String,
 }
 
@@ -289,12 +290,11 @@ pub fn listen(
         hubless,
         mesh: state.join("pi/agentic-harness.pi"),
         unnamed,
-        // Unread, as on a machine with no /proc, it is empty and no window
-        // is taken as his own, so each pain goes as it did before.
-        here: fs::read_to_string("/proc/sys/kernel/hostname")
-            .unwrap_or_default()
-            .trim()
-            .to_owned(),
+        // The kit's reader, which every tool matching mycelium's machine
+        // names shares: the bare name, cut at its first dot. Where nothing
+        // names the machine it says so in words no session's row holds,
+        // and no window is taken as his own, so each pain goes as before.
+        here: terminal_kit::environment::machine(),
     };
     let hour = hear_putting(&ears, &cells, &mut |to, text| node.send(to, text))?;
     drop(lock);
@@ -923,6 +923,10 @@ fn hear_logs(
         // An answer read while the node names no cell for the session
         // waits in its reading for a run that does; one by a cell the
         // routes refuse, as the void begun elsewhere, takes nothing up.
+        // Nor does one by a window he opened himself, which answers each
+        // prompt he types while its pain goes to another (`route::spare`):
+        // taken by it, a pain its holder never answered read as taken up
+        // (#9260's round, F10).
         // An answer kept before answers held their turn's opening takes,
         // as it did then, the pains from the message it answered, or
         // every pain said before it where none was kept.
@@ -930,7 +934,7 @@ fn hear_logs(
             let asked = log.carried.asked.take().unwrap_or(i64::MIN);
             let older = log.carried.answered.take().map(|at| (asked, at));
             let answers = std::mem::take(&mut log.carried.answers);
-            if !routes.refuses(&cell.address) {
+            if !routes.refuses(&cell.address) && !cell.his_own {
                 for turn in older.into_iter().chain(answers) {
                     answered(kept, &log.session, turn, &cell.address);
                 }
@@ -1102,10 +1106,12 @@ fn owners_for(
     // Nor does a cell kept apart hold another's pain, which would then be
     // hidden from the keeper as its own (#6842's round, F83).
     // Nor does the person's own window, where another's pain would start
-    // a turn at his prompt as surely as its own.
+    // a turn at his prompt as surely as its own: `hubs` names none as a
+    // holder, though a hub that is one still takes its subject.
+    let hubs = route::sparing(&ears.hubs, cells);
     let mut holders: BTreeSet<String> = cells
         .values()
-        .filter(|cell| cell.live && !cell.his_own && !routes.keeps_apart(&cell.address))
+        .filter(|cell| cell.live && !routes.keeps_apart(&cell.address))
         .map(|cell| cell.address.clone())
         .collect();
     let void_sessions = kept
@@ -1170,7 +1176,7 @@ fn owners_for(
             }
             let Some((hub, fit, words)) = route::holder(
                 &said,
-                &ears.hubs,
+                &hubs,
                 &takers,
                 &held,
                 routes,
