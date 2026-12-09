@@ -1136,7 +1136,8 @@ ShellRoot {
             borrower.search("refusedly");
             Expect.expect("a daemon's hello ends the minute, and the next search asks it",
                 greetedAsks && link.asked === awaitedFrom + 29,
-                JSON.stringify([greetedAsks, borrower.searchless, link.asked - awaitedFrom]));
+                JSON.stringify([greetedAsks, borrower.searchless, link.asked - awaitedFrom,
+                    borrower.searchlessFrom - began]));
             // A hello has the daemon asked and ends no refusing: whoever is there says it,
             // the same daemon come back as readily as a new one. Refusing still, it's said
             // so again and the refusing goes on from when it first began: ended at the
@@ -1160,11 +1161,13 @@ ShellRoot {
                     link.asked - awaitedFrom]));
             // Its minute out, a refusing daemon is asked with no hello before, and its
             // answer ends the refusing and has it held as refusing no longer. Every
-            // answer to a refusing daemon came after a hello, which had it held so
-            // already: the answer's own clearing could go and every check stay green,
-            // and a daemon mended with no reconnection went unasked from then by each
-            // place that reads `searchless` alone (a council, 2026-12-09). The refusing
-            // is the launcher's own, begun by a refusal and aged 42 s for the script.
+            // answer to a refusing daemon here came after a hello, which had it held so
+            // already, so nothing held the stamp cleared by the answer's own clearing,
+            // nor its line in the journal: the Quests' case holds the flag alone
+            // (modules/quickshell/tests/quests.qml). With the clearing gone, a daemon
+            // mended with no reconnection went unasked from then by each place that
+            // reads `searchless` alone (a council, 2026-12-09). The refusing is the
+            // launcher's own, begun by a refusal and aged 42 s for the script.
             borrower.search("mended");
             const mendingOf = `find-${link.asked}`;
             link.awaited[mendingOf]({ id: mendingOf, error: no });
