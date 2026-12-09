@@ -3785,8 +3785,11 @@ Three seams shape a link:
   look that would say it, is owed until it can be: that link
   tries it again less and less often, to once a minute, and
   its log names the first such file once. The ledger keeps
-  what it held of the file, so no other link of this machine
-  passes it over or is kept from anything by it.
+  what it held of the file, its size and time among it, so
+  owing it makes no other link of this machine read it or
+  pass it over. One whose size or time moved since the ledger
+  entered it is passed over by every link, as any file this
+  machine may not read is.
   Where the link ends first, the next link's first
   look finds it parted or unread and owes it again.
   An ask for one gone is answered that it is gone.

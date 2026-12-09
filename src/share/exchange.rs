@@ -8831,6 +8831,15 @@ impl Exchange {
         }
     }
 
+    /// How many tries running left a file owed of quest `id` to the
+    /// machine that keeps copies unread, and when the next is due,
+    /// if anything is owed.
+    #[cfg(test)]
+    fn late_tried(&self, id: &str) -> Option<(u32, Instant)> {
+        let keeper = self.untaken.keeper.as_ref()?;
+        keeper.late.get(id).map(|late| (late.tries, late.again))
+    }
+
     /// How long the try after the last waited of what is owed of
     /// quest `id` to the machine that keeps copies, if anything is.
     #[cfg(test)]
@@ -23504,7 +23513,9 @@ mod tests {
         assert_eq!(said(&mut near), None, "home while it can't be read");
         shut.open();
         // A scan finds it as it was, by its size and time, so what
-        // is owed alone reads it, at its next try.
+        // is owed alone reads it, at its next try: set an hour off,
+        // so no stall of this test brings that try due (000055, F2).
+        near.late_due_in(QUEST, Duration::from_secs(3600));
         assert_eq!(said(&mut near), None, "home until it is tried again");
         near.late_due_in(QUEST, Duration::ZERO);
         assert_eq!(
@@ -23718,11 +23729,12 @@ mod tests {
     // Our council on the change that kept such a file owed (000051,
     // F1, F8, F14, F21, F23, F25), and the keeper of the ledger: one
     // that stayed unreadable was tried at every look, each holding
-    // its quest's ledger, and no line said so. It waits now as any
-    // path this machine may not read does: named once, and looked
-    // for again less and less often.
+    // its quest's ledger, and no line said so. It waits now on its
+    // own link alone, as long apart as a path this machine may not
+    // read does and as no such path: named once, and tried again
+    // less and less often (000053, and 000055 for its name).
     #[test]
-    fn a_file_owed_that_stays_unreadable_waits_as_any_path_passed_over_does() {
+    fn a_file_owed_that_stays_unreadable_waits_on_its_own_link_and_is_no_path_passed_over() {
         use super::super::tree::shut::Shut;
         const PLAN: &str = "record/plans/PLAN-20261119-BARRED.md";
         let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
@@ -23749,12 +23761,19 @@ mod tests {
         // file's bits, and its size and time stand (000053, F1).
         let names = |say: &Say| matches!(say, Say::Holds { files, .. } if files.contains_key(PLAN));
         let owed = "is owed to wren";
+        let before = Instant::now();
         let says = near.look().expect("it looks, having heard nothing");
         assert!(
             !says.iter().any(names),
             "home at the look that can't read it: {says:?}"
         );
         let two = Some(Duration::from_secs(2));
+        let late = near.late_tried(QUEST);
+        assert!(
+            late.is_some_and(|(count, again)| count == 1 && again >= before + UNREAD_AGAIN),
+            "one try is counted, and the next is due no sooner than two seconds \
+             after it: {late:?}"
+        );
         assert_eq!(
             (
                 times(&said_holding(owed), PLAN),
@@ -23766,10 +23785,14 @@ mod tests {
              this link alone: no path the looks pass over"
         );
         // A look before that try is due tries nothing and holds no
-        // ledger for it: what it would have counted stands.
+        // ledger for it: what it would have counted stands. The try
+        // is set an hour off, so no stall of this test brings it due
+        // (000055, F2, F12, F21, F27).
+        near.late_due_in(QUEST, Duration::from_secs(3600));
         let says = near.look().expect("it looks, having heard nothing");
+        let count = near.late_tried(QUEST).map(|(count, _)| count);
         assert!(
-            !says.iter().any(names) && near.late_wait(QUEST) == two,
+            !says.iter().any(names) && count == Some(1),
             "no look before the try is due reads it or counts a try: {says:?}"
         );
         // Shut still at the try after: owed yet, and twice as long.
@@ -23779,9 +23802,14 @@ mod tests {
             !says.iter().any(names),
             "home at the try that still can't read it: {says:?}"
         );
+        let count = near.late_tried(QUEST).map(|(count, _)| count);
         assert_eq!(
-            (times(&said_holding(owed), PLAN), near.late_wait(QUEST)),
-            (1, Some(Duration::from_secs(4))),
+            (
+                times(&said_holding(owed), PLAN),
+                near.late_wait(QUEST),
+                count
+            ),
+            (1, Some(Duration::from_secs(4)), Some(2)),
             "named no second time, and tried again twice as long after"
         );
         // Given its bits: a look before the next try reads nothing
@@ -23843,10 +23871,13 @@ mod tests {
             !says.iter().any(names),
             "and at the look after, which tries it: {says:?}"
         );
+        // One try counted: the wait alone reads two seconds before
+        // any try as after the first (000055, F3, F17, F22, F32).
+        let count = near.late_tried(QUEST).map(|(count, _)| count);
         assert_eq!(
-            (near.late_wait(QUEST), near.unread_wait(QUEST)),
-            (Some(Duration::from_secs(2)), None),
-            "owed still, and no path the looks pass over"
+            (near.late_wait(QUEST), count, near.unread_wait(QUEST)),
+            (Some(Duration::from_secs(2)), Some(1), None),
+            "owed still, tried once, and no path the looks pass over"
         );
         shut.open();
         near.late_due_in(QUEST, Duration::ZERO);
