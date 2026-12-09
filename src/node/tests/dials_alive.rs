@@ -127,3 +127,46 @@ async fn a_dial_that_has_named_no_machine_yet_is_counted_until_it_ends() {
          minute on 32 are out and the other eight wait"
     );
 }
+
+// A way that keeps no name, as a destination the node was started
+// with, can't be seen to stand, so its dial is counted for what an
+// end that answers at once is given: were it counted until it
+// ended, each of its links that stands would hold one of the 32
+// for as long as it stood.
+#[tokio::test(start_paused = true)]
+async fn a_dial_of_a_way_that_keeps_no_name_is_counted_thirty_seconds() {
+    assert_eq!(
+        out_a_minute_on(false).await,
+        40,
+        "32 are out inside sixteen seconds, and from thirty the first are counted no \
+         longer, so all forty are dialled inside the minute"
+    );
+}
+
+// A named machine has five minutes to say hello, and a dial of it
+// that hangs past that is given up by its link: counted on, one
+// whose program outlived its link would hold one of the 32 for
+// good.
+#[tokio::test(start_paused = true)]
+async fn a_named_dial_that_hangs_is_counted_five_minutes_and_no_longer() {
+    let began = tokio::time::Instant::now();
+    let hangs = Fails::Dialling(Duration::from_secs(400));
+    let mut node = keeping(40, hangs, Bringing::default());
+    tokio::time::sleep(Duration::from_secs(295)).await;
+    let mut out: BTreeSet<usize> = BTreeSet::new();
+    out.extend(node.dialled(began).iter().map(|(room, _)| *room));
+    assert_eq!(
+        out.len(),
+        32,
+        "each way hangs past six minutes, so 32 are out and none more, five short \
+         of five minutes in: {out:?}"
+    );
+    tokio::time::sleep(Duration::from_secs(25)).await;
+    out.extend(node.dialled(began).iter().map(|(room, _)| *room));
+    assert_eq!(
+        out.len(),
+        40,
+        "five minutes after each of the first began it is counted no longer, though \
+         it hangs still, and the eight that waited are dialled: {out:?}"
+    );
+}
