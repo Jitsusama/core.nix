@@ -7,7 +7,10 @@ each line asked: its hello, the watch of its cells, the watch of what Joel
 said to cells from outside them, the get of a session by
 its key, whose words to join are COMMAND, run as given, the list of its
 sessions with since when each wants Joel, the list of what its cells
-murmured, and the watch of a session by its
+murmured, a recall of what sessions wrote, which it answers for one cell as
+a reader on another machine would, with the lines of that cell's that hold
+the words asked and a count of older ones, and says every other session
+unread, and the watch of a session by its
 key, which is told a few seconds on that what the session does now has moved,
 so a finder left open is seen to follow it. The cells are made up, one needing
 Joel, for two and a half hours by whatever clock the check runs on, and some
@@ -116,6 +119,16 @@ ENDS = 6.0
 # and the addresses of the cells closed, which the node lists no more.
 WATCHING: list[tuple[socket.socket, object]] = []
 CLOSED: set[str] = set()
+# The one cell whose session's log is on another machine, where a reader the
+# node asks finds what it wrote: who wrote each line, the newest first, and
+# how many older lines that reader says hold whatever words it found any of.
+FAR = "ROOMS1"
+FAR_WROTE = [
+    ("model", "It answered on the second knock."),
+    ("person", "Knock twice on the far room"),
+    ("model", "The far room hears no knock yet."),
+]
+FAR_OLDER = 2
 # What the stand-in for the desktop's shell asks, which no node is asked: it
 # brought the sessions it names back.
 REOPENED = "standing-in-reopened"
@@ -318,6 +331,47 @@ def waits(*, needing: bool) -> list[dict[str, object]]:
     ]
 
 
+def words(named: object) -> list[str]:
+    """Give the words a recall names for a session, none where it names no list of them."""
+    return [word for word in named if isinstance(word, str)] if isinstance(named, list) else []
+
+
+def holding(sought: dict[object, object]) -> list[dict[str, object]]:
+    """Give the lines the far cell wrote that hold the words `sought` names, the newest first."""
+    every, some = words(sought.get("all")), words(sought.get("any"))
+    return [
+        {"entry": f"far{nth}", "nth": 0, "who": who, "text": text}
+        for nth, (who, text) in enumerate(FAR_WROTE)
+        if all(word in text.lower() for word in every)
+        and (not some or any(word in text.lower() for word in some))
+    ]
+
+
+def recalled(sessions: object) -> dict[str, object]:
+    """Answer a recall of `sessions` as a node does: the far cell's lines, the rest unread."""
+    found: list[dict[str, object]] = []
+    unread: list[object] = []
+    for sought in sessions if isinstance(sessions, list) else []:
+        if not isinstance(sought, dict):
+            continue
+        if sought.get("id") != f"id-{FAR}":
+            unread.append(sought.get("id"))
+            continue
+        lines = holding(sought)
+        older = FAR_OLDER if lines else 0
+        found.append({"id": sought.get("id"), "lines": lines, "older": older})
+    return {"recalled": found, "unread": unread}
+
+
+def besides(asked: dict[str, object]) -> dict[str, object]:
+    """Give the answer to what is asked of no cell: a recall, or what the stand-in shell says."""
+    if asked.get("ask") == "recall":
+        return recalled(asked.get("sessions"))
+    if asked.get("ask") == REOPENED:
+        return {"reopened": len(shut(asked.get("sessions")))}
+    return {"error": "not here"}
+
+
 def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[str, object]:
     """Give the node's answer to one thing asked of it, none needing Joel once `quiet` is there."""
     said: dict[str, object] = {"id": asked.get("id")}
@@ -346,10 +400,8 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
         said |= {"error": {"code": "not-found", "message": f"no session is at {ENDED}"}}
     elif asked.get("ask") == "steer":
         said |= {"steered": {"machine": MACHINE}}
-    elif asked.get("ask") == REOPENED:
-        said |= {"reopened": len(shut(asked.get("sessions")))}
     else:
-        said |= {"error": "not here"}
+        said |= besides(asked)
     return said
 
 
