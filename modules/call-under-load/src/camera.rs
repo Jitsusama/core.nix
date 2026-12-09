@@ -20,7 +20,7 @@
 //! gives nothing, a notice from Camera says so, with the meeting and how
 //! soon it starts; when PipeWire lists no source for it, the notice says
 //! that instead, as nothing was read. A notice that isn't the day's first
-//! says so.
+//! camera warning says so.
 //!
 //! Long because each way a check can go wrong under load, a relay mending
 //! itself, a camera not there yet, systemd slow to answer, is a case its
@@ -106,7 +106,8 @@ pub enum Fault {
     /// Nothing was read, so it says nothing of the camera's picture.
     Unoffered,
     /// PipeWire couldn't be asked, as under the heaviest load, which camera
-    /// it offers the loopback as. It says nothing of the camera.
+    /// it offers the loopback as, or its answer couldn't be read. It says
+    /// nothing of the camera.
     Unlisted,
     /// The machine slept or stalled, so the read was cut short or never
     /// begun rather than run into the quarter hour before a meeting. It
@@ -317,19 +318,26 @@ fn listed(dump: Result<String, Unheard>) -> Result<String, Fault> {
 }
 
 /// The serial PipeWire offers `camera` to readers by, from `pw-dump`'s
-/// `dump`: the video source its V4L2 node is, as Tuple and Meet choose it.
-pub fn serial(dump: &str, camera: &Path) -> Option<u64> {
-    let objects: Vec<serde_json::Value> = serde_json::from_str(dump).ok()?;
-    objects.iter().find_map(|object| {
+/// `dump`: the video source its V4L2 node is, as Tuple and Meet choose it,
+/// or none where it lists no such source. A dump that can't be read, or a
+/// source listed with no serial to read it by, is PipeWire not asked:
+/// neither says it lists no source (#9287's round, F3).
+pub fn serial(dump: &str, camera: &Path) -> Result<Option<u64>, Fault> {
+    let objects: Vec<serde_json::Value> =
+        serde_json::from_str(dump).map_err(|_| Fault::Unlisted)?;
+    let source = objects.iter().find_map(|object| {
         let props = object.pointer("/info/props")?;
         let source = props.get("media.class")?.as_str()? == "Video/Source";
         let node = props.get("api.v4l2.path")?.as_str()?;
-        if source && Path::new(node) == camera {
-            props.get("object.serial")?.as_u64()
-        } else {
-            None
-        }
-    })
+        (source && Path::new(node) == camera).then_some(props)
+    });
+    let Some(props) = source else {
+        return Ok(None);
+    };
+    let serial = props
+        .get("object.serial")
+        .and_then(serde_json::Value::as_u64);
+    serial.map(Some).ok_or(Fault::Unlisted)
 }
 
 /// What a read came to, given the relay's run before and after it: frames
@@ -602,14 +610,24 @@ pub fn told(
 
 /// How a telling after `earlier` others in a day says it isn't the first,
 /// as the one at 15:41 on 9 December didn't, though the same fault was
-/// told at 09:41: a fault that comes back is a pattern worth his knowing.
+/// told at 09:41: warnings that keep coming are a pattern worth his
+/// knowing. It counts warnings, whatever each found, and says no more
+/// than that: no telling keeps which fault it was (#9287's round, F1).
 pub fn again(earlier: usize) -> Option<String> {
     match earlier {
         0 => None,
-        1 => Some("the second time in a day".to_owned()),
-        2 => Some("the third time in a day".to_owned()),
-        more => Some(format!("{} times now in a day", more + 1)),
+        1 => Some("the day's second camera warning".to_owned()),
+        2 => Some("the day's third camera warning".to_owned()),
+        more => Some(format!("camera warning {} of the day", more + 1)),
     }
+}
+
+/// The journal's line for what a check `found` before the meeting named
+/// `title`, told after `earlier` other warnings in the day, which is said
+/// after the meeting so it doesn't read as its second (#9287's round, F2).
+pub fn journalled(found: &str, title: &str, earlier: usize) -> String {
+    let again = again(earlier).map_or_else(String::new, |nth| format!("; {nth}"));
+    format!("{found} before {title}{again}")
 }
 
 /// The last line `program` said on its errors, for the journal, at most
@@ -694,7 +712,7 @@ pub fn gives(camera: &Path, read: bool, by: u64) -> Result<(), Fault> {
     let before = relay_run();
     let dump = listed(answered("pw-dump", &[], SHOWN, PAUSE))?;
     // A source missing while its relay started again is only between runs.
-    let Some(node) = serial(&dump, camera) else {
+    let Some(node) = serial(&dump, camera)? else {
         return judged(
             Err(Fault::Unoffered),
             before.as_deref(),
@@ -1034,18 +1052,26 @@ mod tests {
         ]"#;
         assert_eq!(
             serial(dump, Path::new("/dev/video33")),
-            Some(84),
+            Ok(Some(84)),
             "the loopback wasn't found as the source PipeWire offers"
         );
         assert_eq!(
             serial(dump, Path::new("/dev/video9")),
-            None,
+            Ok(None),
             "a camera PipeWire doesn't offer was found"
         );
+        // Neither says PipeWire lists no source, which wasn't read.
         assert_eq!(
             serial("not a graph", Path::new("/dev/video33")),
-            None,
-            "a graph that couldn't be read gave a camera"
+            Err(Fault::Unlisted),
+            "a graph that couldn't be read was taken as one listing no source"
+        );
+        let unnumbered = r#"[{"id": 62, "info": {"props": {"media.class": "Video/Source",
+            "api.v4l2.path": "/dev/video33"}}}]"#;
+        assert_eq!(
+            serial(unnumbered, Path::new("/dev/video33")),
+            Err(Fault::Unlisted),
+            "a source listed with no serial to read it by was taken as not listed"
         );
     }
 
@@ -1174,16 +1200,23 @@ mod tests {
             ends,
             [
                 "",
-                "It's the second time in a day.",
-                "It's the third time in a day.",
-                "It's 4 times now in a day."
+                "It's the day's second camera warning.",
+                "It's the day's third camera warning.",
+                "It's camera warning 4 of the day."
             ],
-            "a fault told again in a day read as the day's first: {bodies:?}"
+            "a warning that wasn't the day's first read as the first, or as the same fault \
+             come back, which no telling keeps: {bodies:?}"
         );
         assert_eq!(
-            (again(0), again(1).as_deref()),
-            (None, Some("the second time in a day")),
-            "the journal's line didn't say a telling was the day's second"
+            [
+                journalled("/dev/video33: nothing came", "Hype Up", 0),
+                journalled("/dev/video33: nothing came", "Hype Up", 1),
+            ],
+            [
+                "/dev/video33: nothing came before Hype Up",
+                "/dev/video33: nothing came before Hype Up; the day's second camera warning",
+            ],
+            "the journal's line read as the second warning before this one meeting"
         );
     }
 
