@@ -86,7 +86,7 @@ impl Hold {
 /// leaves a live stop standing all the same; one in shadow, or
 /// Joel's own saying kept as resumed, leaves none, the press
 /// answered as stopped. That window is left open. Where a reader
-/// read one in shadow that nobody resumed, which a live one is kept
+/// read one not live that nobody resumed, which a live one is kept
 /// over (src/record.rs), it holds the folder, reads the record
 /// again and leaves what a resume or a press has made of it since,
 /// so only there does a stop said wait on another's syncs. Nor does

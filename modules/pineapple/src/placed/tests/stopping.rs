@@ -335,7 +335,7 @@ fn a_stop_on_everything_that_cant_be_synced_holds_all_the_same_and_says_so() {
 fn a_stop_on_everything_syncs_no_record_of_the_stop_it_found_already_kept() {
     let state = scratch("stop-all-kept-before");
     fs::create_dir_all(state.join("stops")).expect("a stops folder");
-    let before = json!({"id": "stop-all-1", "resumed": null});
+    let before = json!({"id": "stop-all-1", "shadow": false, "resumed": null});
     fs::write(state.join("stops/stop-all-1.json"), format!("{before}\n")).expect("a record");
     let stop = stopped(&state, None);
     let long = stop.told.map_or(0, |(_, long)| long);

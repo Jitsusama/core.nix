@@ -297,8 +297,8 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// with nothing synced, though another's sync of it may not be done,
 /// since a stop said again is the same stop; what is there and isn't
 /// a record stands for no stop, so the stop said is kept over it, as
-/// a stop said live is, the folder held, over one a reader in shadow
-/// kept and nobody has resumed by then, which holds nothing. A
+/// a stop said live is, the folder held, over one that isn't said
+/// live and nobody has resumed by then, which holds nothing. A
 /// stop that may not last holds where none would hold nothing, so one
 /// that only couldn't be synced is kept all the same, which is said
 /// on the error output. Where this makes the folder, for the first
@@ -313,8 +313,8 @@ pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> 
     kept(folder, name, record, Unsynced::Stands)
 }
 
-/// As [`keep`], with nothing synced, so it answers as soon as the
-/// record is in place: for a stop on everything, which has agents'
+/// As [`keep`], with nothing synced, so it waits on no sync of its
+/// record: for a stop on everything, which has agents'
 /// work to freeze before it waits on the disk, and asks [`sync`] once
 /// that is done. Until then the record may be lost to a power loss.
 ///
@@ -338,10 +338,10 @@ pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
 fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    // A stop that says it is in shadow, which nobody resumed, gives
-    // way to one said live.
+    // A stop that doesn't say it is live, which nobody resumed, holds
+    // nothing wherever it is read, and gives way to one said live.
     let live = record["shadow"] == false;
-    let gives_way = |there: &Value| there["shadow"] == true && !crate::resume::ended(there);
+    let gives_way = |there: &Value| there["shadow"] != false && !crate::resume::ended(there);
     crate::placed::unless(&path, record, unsynced, |there| !(live && gives_way(there)))
 }
 

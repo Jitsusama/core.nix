@@ -1,6 +1,6 @@
-//! A stop said where a reader in shadow kept one before: what is in
-//! shadow holds nothing, so a stop said live is kept over it, unless
-//! it was resumed, and each other record that reads is left.
+//! A stop said where a reader in shadow kept one before: what isn't
+//! said live holds nothing, so a stop said live is kept over it,
+//! unless it was resumed, and each other record that reads is left.
 
 use super::*;
 
@@ -35,7 +35,8 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
         (stop(false, true, 1), stop(false, false, 2), false),
         (stop(true, false, 1), stop(true, false, 2), false),
         (stop(false, false, 1), stop(true, false, 2), false),
-        (wordless(stop(true, false, 1)), stop(false, false, 2), false),
+        (wordless(stop(true, false, 1)), stop(false, false, 2), true),
+        (wordless(stop(true, true, 1)), stop(false, false, 2), false),
         (stop(true, false, 1), wordless(stop(false, false, 2)), false),
         (stop(true, false, 1), stop(false, true, 2), true),
     ];
@@ -51,8 +52,9 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
             "a stop said live is kept, synced, over one a reader in shadow kept that \
              nobody resumed, which holds nothing; one resumed is left as Joel left it, \
              and so is a live one, and whatever is there under a stop said in shadow, \
-             with nothing synced; a record that doesn't say it is in shadow gives way \
-             to none, a stop that doesn't say it is live is kept over none, and one \
+             with nothing synced; a record that doesn't say whether it is in shadow \
+             holds nothing either, wherever it is read, and gives way as one in shadow \
+             does, a stop that doesn't say it is live is kept over none, and one \
              said live that Joel resumed before it was heard is kept as one that \
              stands is: {there} under {said} gave {kept:?}, {left}, {synced:?}"
         );
@@ -99,6 +101,19 @@ fn a_stop_said_live_holds_the_folder_and_reads_again_what_it_is_kept_over() {
         kept.as_ref().is_ok_and(|kept| *kept) && held == [false, false],
         "and where nothing reads there a stop said is kept with no hold taken, \
          waiting on nobody's syncs: {kept:?} {held:?}"
+    );
+    // Another holds the folder while a stop is said over a live one.
+    fs::write(&path, stop(false, false, 1).to_string()).expect("the live record");
+    let other = alone(&folder).sure();
+    let asked = std::rc::Rc::new(std::cell::Cell::new(false));
+    let found = std::rc::Rc::clone(&asked);
+    hold::tests::waiting(move || found.set(true));
+    let kept = keep();
+    drop(other);
+    assert!(
+        kept.as_ref().is_ok_and(|kept| !kept) && !asked.get(),
+        "and a stop said over a record that stays is left with no hold asked for, \
+         so one weighed again waits on no resume's or press's syncs: {kept:?}"
     );
     let _ = fs::remove_dir_all(&folder);
 }

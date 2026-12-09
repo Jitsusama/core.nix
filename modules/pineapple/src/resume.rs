@@ -1,10 +1,12 @@
 //! Ending a stop, which only Joel does: which stops stand, which of them a
 //! scope he names reaches, and marking those resumed.
 //!
-//! A stop's record is never removed, and written over only once it
-//! holds nothing: by Joel's press of Stop (src/acts.rs), or, where it
-//! is one in shadow nobody resumed, by the same stop said live
-//! (src/record.rs). Resuming it writes
+//! A stop's record is never removed. What keeps a stop here writes
+//! over one only once it holds nothing: Joel's press of Stop
+//! (src/acts.rs), or, where it doesn't say it is live and nobody
+//! resumed it, the same stop said live (src/record.rs). A record
+//! another machine gives is put in place as given, whatever is there
+//! (src/pause/stop.sh). Resuming a stop writes
 //! when and by whom into its `resumed`, so the record says afterwards
 //! what stood and for how long, and everything acting on stops (the
 //! harness's write guard, parking and holds) takes a record with
@@ -623,9 +625,10 @@ fn beside(left: &[String], unread: Option<&str>) -> String {
 /// journal names the resume by. `scope` comes from the resume's own
 /// words, so it is said on one short line, and so is each stop's id
 /// ([`beside`]). Where the resume failed,
-/// the line names the scope and the resume and says why, on one short
-/// line too, cut as any long cause is, and after it what it ended
-/// before it failed, left ended ([`after`]), named as stops are.
+/// the line names the scope and the resume and says why, its cause
+/// made one short line too, cut as any long cause is, and after it
+/// what it ended before it failed, left ended ([`after`]), named as
+/// stops are: as many as a line names, and the rest counted.
 #[must_use]
 pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
     let scope = one_line(scope, " ");

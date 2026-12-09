@@ -33,7 +33,7 @@ pub(crate) enum Unsynced {
     /// It takes its place first and is synced there, and that is said
     /// where the sync fails. So a stop being said: it is kept only
     /// where nothing that holds is there to lose (no whole record,
-    /// one in shadow nobody resumed under a stop said live, or
+    /// one not live nobody resumed under a stop said live, or
     /// under Joel's press one resumed, in shadow or no record),
     /// and one that may not last, or doesn't yet, holds where none
     /// would hold nothing, however long the disk takes, which is
