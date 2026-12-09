@@ -76,3 +76,22 @@ async fn what_its_maker_says_of_the_person_is_kept_with_when_this_end_heard_it()
         );
     }
 }
+
+// Only its maker's, and only over a link a key proved: what any
+// other machine says of the person is kept in no record, so a seat
+// reads no room's word of where the person is, nor a desk's.
+#[tokio::test]
+async fn what_any_other_machine_says_of_the_person_is_kept_in_no_record() {
+    let said = json!({"mark": "away", "written": 1_796_835_000_000_i64});
+    for far in [BY_NO_KEY, DESK, SIBLING] {
+        let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+        let (_end, _lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), far).await;
+        says(&mut writing, &[saying(far, "marked", &said)]).await;
+        assert_eq!(
+            kept_once_said(&skiff, far, "marked").await,
+            None,
+            "{} made nothing here by a key's proof",
+            far.machine
+        );
+    }
+}
