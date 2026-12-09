@@ -323,10 +323,9 @@ QtObject {
 
         // What's typed can name a member every object has. Kept in a plain
         // object, a pick for "__proto__" was written onto the prototype every
-        // object shares, and one for "constructor" onto Object itself, which
-        // no file kept (a council, 2026-12-09). Each is a query as any is, in
-        // the table Picks.qml keeps, through a pick, its file, a forgetting
-        // and a latch.
+        // object shares, and one for "constructor" onto Object itself (a
+        // council, 2026-12-09). Each is a query as any is, in the table
+        // Picks.qml keeps, through a pick, its file, a forgetting and a latch.
         const typedAny = Rank.byTyped({});
         for (const query of ["__proto__", "__proto__", "constructor", "constructor"])
             Fading.pickedFor(typedAny, query, "program:members",
@@ -348,9 +347,15 @@ QtObject {
         const relatched = Rank.relatch(Rank.byTyped({ constructor: "program:members" }),
             reread, "__proto__", Rank.standing(memberRows));
         expect("latched at its own name, the latch of another member's left where it was",
-            [relatched["__proto__"], relatched.constructor, Object.keys(relatched).length,
-                Rank.heldAt(relatched, "__proto__"), Rank.heldAt(Rank.byTyped({}), "constructor")],
-            ["program:members", "program:members", 10, "program:members", ""]);
+            [relatched["__proto__"], relatched.constructor, Object.keys(relatched).length],
+            ["program:members", "program:members", 10]);
+        // Asked as a search asks, with the keys of the rows named what's typed,
+        // none here: the names are a table with no prototype too (Joined.js),
+        // where a plain one gave Object itself for them and this threw.
+        expect("and a learnt member's name says its latch, no row named it",
+            ["constructor", "__proto__"].map(typed =>
+                latched(reread, typed, Rank.standing(memberRows), [])),
+            ["program:members", "program:members"]);
 
         // A shorter start counts every word it starts together, so a stray
         // pick for "light" holds neither "light" nor "l", and "l" is what
