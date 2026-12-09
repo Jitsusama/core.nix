@@ -28,5 +28,5 @@ heard "a connection gone with a search in flight" some \
 heard "a line that isn't JSON, once a connection" 2 "a line that isn't JSON let go"
 heard "a search lost twice" 3 \
   "search went unanswered again once asked again, left for the next key"
-heard "an ask made again past its bound" 3 \
+heard "an ask made again past its bound" 5 \
   "search went unanswered, asked [0-9]+ ms ago, and is asked again"
