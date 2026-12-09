@@ -62,12 +62,12 @@ fn spent(over: &str, what: &str) -> String {
 #[test]
 fn a_resume_that_keeps_failing_is_told_hourly_not_each_minute() {
     let mut tending = Tending::default();
-    let line = "resuming every session on here and mac; mac couldn't resume there: \
+    let line = "<4>resuming every session on here and mac; mac couldn't resume there: \
                 nowhere, tried again each minute";
     assert_eq!(
         tending.lines(&stuck("nowhere"), 0),
         vec![rationed(line, 1)],
-        "a resume that couldn't finish is told, saying how it is rationed"
+        "a resume that couldn't finish is told as a warning, saying how it is rationed"
     );
     let quiet: Vec<String> = (1..60)
         .flat_map(|minute| tending.lines(&stuck("nowhere"), minute * MINUTE))
@@ -553,7 +553,7 @@ fn a_new_stops_failing_starts_are_told_afresh() {
 #[test]
 fn a_stop_found_standing_has_its_own_resume_told_again_within_the_hours_lines() {
     let mut tending = Tending::default();
-    let line = "resuming every session on here and mac; mac couldn't resume there: \
+    let line = "<4>resuming every session on here and mac; mac couldn't resume there: \
                 nowhere, tried again each minute";
     assert_eq!(
         tending.lines(&stuck("nowhere"), 0),

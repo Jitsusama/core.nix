@@ -1,0 +1,108 @@
+//! What a resume's line says a machine's steps wait on where its plan
+//! names no mycelium: the plan a try reads naming one, said of the
+//! steps that want leaves and of no step beside them, and only after
+//! any wait a stop's record sets, which holds every look back.
+
+use std::fs;
+
+use pineapple::pause::{self, Plan, Took};
+
+use super::super::{machine, plan, resumed, scratch};
+
+/// The step of starts left for want of a mycelium, and of a machine.
+const STARTS: &str = "this machine names no mycelium to let agents start";
+const THERE: &str = "this machine names no mycelium to reach it";
+
+/// What ends such a wait, after the words that open it.
+const NAMED: &str = " until the plan it reads names one that is there: a resume typed here \
+     reads the plan anew, the daemon only as it starts";
+
+const MINUTE: &str = ", tried again each minute";
+const UNLISTED: &str =
+    "its stop's record wasn't listed and reads as standing, so it holds again once listed";
+const LISTS: &str = ", and no look tries again until the stops' folder lists";
+
+/// The undo of `stop` here, left at each step of `failed`.
+fn left(stop: &str, failed: &[&str]) -> Took {
+    Took {
+        machine: "here".to_owned(),
+        failed: failed.iter().map(|step| (*step).to_owned()).collect(),
+        recorded: false,
+        reached: true,
+        realm: None,
+        stop: stop.to_owned(),
+    }
+}
+
+#[test]
+fn a_want_of_a_mycelium_is_the_wait_said_only_of_the_steps_it_leaves() {
+    let alone = format!(", and no try finds one{NAMED}");
+    let beside = format!("{MINUTE}, and no try finds a mycelium{NAMED}");
+    let in_work = format!("{STARTS} in work");
+    let unread = "couldn't read its stop's record, which holds again if it reads as standing: why";
+    // Words a node or a machine answered, which open with what
+    // couldn't be done, and one that only opens as the step does.
+    let answered = format!("couldn't let agents start: {STARTS}");
+    let there = format!("couldn't resume there: {THERE}");
+    let longer = format!("{STARTS} inside");
+    let rows: [(&[&str], &str); 10] = [
+        (&[STARTS], &alone),
+        (&[&in_work], &alone),
+        (&[THERE], &alone),
+        (&[STARTS, &in_work], &alone),
+        (&["couldn't thaw a.scope: why", STARTS], &beside),
+        (&[STARTS, UNLISTED], LISTS),
+        (
+            &[STARTS, unread],
+            ", and no look tries again until that record reads as resumed, or is taken away, \
+             which undoes what it holds here alone",
+        ),
+        (&[&answered], MINUTE),
+        (&[&there], MINUTE),
+        (&[&longer], MINUTE),
+    ];
+    for (failed, so) in rows {
+        let line = pause::said("resuming", &[left("s1", failed)], None);
+        assert_eq!(
+            line,
+            format!("resuming nothing fully; here {}{so}", failed.join(", ")),
+            "a machine's steps are said with the one wait that is so of them: a stop's \
+             record that may stand first, then the plan naming a mycelium where each \
+             step wants one, and beside the minute's try where only some do; a step \
+             that says another's answer waits on no plan"
+        );
+    }
+    let held = [left("s1", &[UNLISTED]), left("s2", &[STARTS])];
+    assert_eq!(
+        pause::said("resuming", &held, None),
+        format!(
+            "resuming nothing fully; here {UNLISTED}{LISTS}; here {STARTS}, and no look \
+             tries again while a stop's record here is unread or reads as standing"
+        ),
+        "and another stop's record that holds every undo back is the wait said of it"
+    );
+}
+
+#[test]
+fn a_resume_under_a_plan_naming_no_mycelium_says_one_wait_of_starts_and_machines() {
+    let state = scratch("unnamed-whole");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    // The plan read at the resume names no mycelium, as one changed
+    // since the stop, which reached the Mac and refused starts by one.
+    let bare = Plan {
+        mycelium: None,
+        ..plan()
+    };
+    let took = pause::settle(&bare, &state, "here", 2, &mut here).expect("settles");
+    let line = pause::said("resuming", &took, None);
+    let wait = format!(", and no try finds one{NAMED}");
+    assert!(
+        line.ends_with(&format!("; here {STARTS}{wait}; mac {THERE}{wait}")),
+        "the starts here and the machine the stop reached are left for the one cause, \
+         and each is said to wait on the plan, neither as mended by a try each \
+         minute: {line}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}

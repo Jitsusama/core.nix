@@ -358,8 +358,10 @@ impl Tending {
                 self.resuming.remove(stop);
                 lines.push(line);
             } else {
+                // A step left is a warning, as each other line of
+                // something not done is.
                 let told = self.resuming.entry(stop.clone()).or_default();
-                lines.extend(told.tells(line, at));
+                lines.extend(told.tells(format!("<4>{line}"), at));
             }
         }
         lines

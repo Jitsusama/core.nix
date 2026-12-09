@@ -106,6 +106,24 @@ QtObject {
         check(failures, "held again, it says the same", PlaceRow.unfilled(held)[1].side,
             "\u2026");
 
+        // The place the head is in is the innermost step a source made, so one
+        // walked to through a place that only groups others is still read, and
+        // a row stepped into inside it keeps to it.
+        const group = { row: { category: "computer" } };
+        const receptors = { row: { from: { pressing: "not answering" } } };
+        const inside = { row: { nested: true } };
+        const windows = { row: { from: { pressing: "" } } };
+        check(failures, "a place walked to through a group is the one the head is in",
+            [PlaceRow.entered([group, receptors])?.pressing,
+                PlaceRow.entered([receptors])?.pressing,
+                PlaceRow.entered([group, receptors, inside])?.pressing,
+                PlaceRow.entered([receptors, windows])?.pressing].join(" | "),
+            "not answering | not answering | not answering | ");
+        check(failures, "at home, or inside a group alone, the head is in none",
+            [PlaceRow.entered([]), PlaceRow.entered([group]), PlaceRow.entered(undefined),
+                PlaceRow.entered([group, inside])].map(String).join(" "),
+            "null null null null");
+
         for (const failure of failures)
             console.log(`FAIL ${failure}`);
         console.log(`place-row: ${failures.length} of the cases failed`);

@@ -348,13 +348,17 @@ fn asked_in(realm: &str) -> Option<&str> {
 }
 
 /// `what` is done, in `realm` where one is named, so a machine joining
-/// several says which realm's agents a failure leaves free.
+/// several says which realm's agents a failure leaves free. The name
+/// is said on one line ([`one_line`]): a pause's record names it, and
+/// so can't write a journal line of its own.
 fn in_realm(what: &str, realm: Option<&str>) -> String {
-    realm.map_or_else(|| what.to_owned(), |realm| format!("{what} in {realm}"))
+    let named = |realm| format!("{what} in {}", one_line(realm, " "));
+    realm.map_or_else(|| what.to_owned(), named)
 }
 
 /// Lets agents start again in each of `realms`, as [`refuse_starts`] named
-/// them, and answers those it couldn't.
+/// them, and answers those it couldn't, each with why in `failed`: a
+/// realm left with nothing said of it would read as let go.
 pub fn resume_starts(
     plan: &Plan,
     runs: &mut dyn Runs,
@@ -362,6 +366,10 @@ pub fn resume_starts(
     failed: &mut Vec<String>,
 ) -> Vec<String> {
     let Some(mycelium) = &plan.mycelium else {
+        // Refused through a mycelium the plan named at the stop and
+        // names no longer: nothing here can let them go.
+        let unnamed = |realm: &String| in_realm(super::undoing::NO_MYCELIUM, asked_in(realm));
+        failed.extend(realms.iter().map(unnamed));
         return realms.to_vec();
     };
     realms
@@ -634,7 +642,7 @@ pub fn elsewhere(
     let Some(mycelium) = &plan.mycelium else {
         return Took {
             machine: at.machine.clone(),
-            failed: vec!["this machine names no mycelium to reach it".to_owned()],
+            failed: vec![super::undoing::NO_MYCELIUM_THERE.to_owned()],
             recorded: false,
             reached: false,
             realm: at.realm.clone(),

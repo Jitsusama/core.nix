@@ -602,6 +602,7 @@ impl<Out: Write> Window<Out> {
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
+                        Does::OtherEnd => self.joined.other_end(),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,

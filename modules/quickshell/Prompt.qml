@@ -136,8 +136,16 @@ Item {
     // answering": said where a find's count is, ahead of it, in every mode,
     // since it's so whatever's typed (VKCF3Z, 2026-11-10).
     property string placeStands
+    // How it stands in part, where that doesn't press, as one realm's node not
+    // answering beside another's that is: said after the place's ask or what's
+    // typed, giving way to a find's count and to a completion, since the rows
+    // listed are whole (a council, 2026-12-09).
+    property string placeInPart
+    // Whether a completion is there to show after what's typed.
+    readonly property bool ghostWanted: input.text !== "" && ghost !== "" && !secret
     // The note on the head's baseline after what's typed or asked.
-    readonly property string noteSaid: Typing.noteOf(placeStands, narrowed, narrowSaid)
+    readonly property string noteSaid: Typing.noteOf(placeStands, narrowed, narrowSaid,
+        ghostWanted ? "" : placeInPart)
     readonly property bool capitals: secret && Lights.caps
     readonly property string said: capitals ? "caps lock" : aside
     // How wide an aside is at Note, a pixel to spare, so what's measured to
@@ -1776,7 +1784,7 @@ Item {
             anchors.baseline: parent.baseline
             textFormat: Text.PlainText
             text: prompt.ghost
-            visible: input.text !== "" && text !== "" && !prompt.secret && prompt.noteSaid === ""
+            visible: prompt.ghostWanted && prompt.noteSaid === ""
             color: prompt.ghostFlashed ? Theme.on_accent : Theme.muted
             font.family: Theme.level.figure.family
             font.italic: Theme.level.figure.italic
@@ -1789,10 +1797,16 @@ Item {
         // the line holds two levels at most, a place's name and what's typed
         // (VKCF3Z, 2026-11-06: one calm head).
         Text {
-            x: (input.text !== "" ? input.contentWidth : hintText.x) + Theme.space.rung.apart
+            // After what's typed, or after the place's ask where that's shown
+            // with it, as it is beside a note that doesn't press.
+            x: (input.text !== "" ? input.contentWidth
+                : hintText.visible ? hintText.x + hintText.contentWidth : hintText.x)
+                + Theme.space.rung.apart
             width: Math.max(0, input.width - x)
             elide: Text.ElideRight
             anchors.baseline: parent.baseline
+            // A realm's name is the machine's own word, read as text all the same.
+            textFormat: Text.PlainText
             visible: prompt.noteSaid !== ""
             text: `\u00b7 ${prompt.noteSaid}`
             color: Theme.muted
