@@ -4,5 +4,6 @@
   order, and keep them, making none, once it's shut again; and a search, or what's typed inside
   a row, lost as the daemon goes while drawn is asked again once it says hello, still timed from
   its key, lost again left for the next key, its search's state saying each of its sixteen
-  parts
+  parts; and words whose answer is on its way are asked once, whatever they name, and again
+  only past their bound or once refused
 ''

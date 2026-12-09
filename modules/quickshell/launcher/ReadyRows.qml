@@ -618,8 +618,16 @@ Scope {
     // asked, so a refresh of the words last listed, come inside the hold of a key typed
     // on from them, asked those words again and the key's own a second time once its hold
     // ended, four asks for two keys, each stamped as a key's (a council, 2026-12-08), and
-    // Backspace to words still asked did the same. Kept in place, as `typedAsks` is.
-    readonly property var onTheirWay: ({})
+    // Backspace to words still asked did the same. Kept in place, as `typedAsks` is, and
+    // in a Map, each with when it was asked: what's typed can name a member every object
+    // has ("constructor"), which a plain object read as on its way before it was asked,
+    // so such words never were (a council, 2026-12-09).
+    readonly property var onTheirWay: new Map()
+    // How long an ask is taken as on its way. Past it the words are asked again: an ask
+    // a live daemon never answers had no other end, the search's closing apart, and its
+    // words went unasked till the daemon went (the same council). Far past any answer
+    // that comes, the slowest being a history stopped for a second or two.
+    readonly property int onTheirWayFor: 10000
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0
@@ -687,9 +695,9 @@ Scope {
         const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
-            if (onTheirWay[words])
+            if (Date.now() - (onTheirWay.get(words) ?? 0) < onTheirWayFor)
                 return null;
-            onTheirWay[words] = true;
+            onTheirWay.set(words, Date.now());
             // Words still lost here are these words, others having let it go above.
             const keyed = lost === null && reasked !== words;
             lost = null;
@@ -740,8 +748,7 @@ Scope {
     // what was typed inside one is let go too (typedAgain).
     function ended() {
         letFoundGo();
-        for (const words of Object.keys(onTheirWay))
-            delete onTheirWay[words];
+        onTheirWay.clear();
         asking = "";
         lost = null;
         reasked = "";
@@ -770,7 +777,7 @@ Scope {
     function answered(words, answer, ending, most, atOnce) {
         if (ending !== searchesEnded)
             return;
-        delete onTheirWay[words];
+        onTheirWay.delete(words);
         const awaited = asking === words;
         const wanted = awaited || asking !== "";
         if (awaited)
