@@ -478,14 +478,19 @@ impl<Out: Write> Window<Out> {
     /// The window's terminal couldn't be written to.
     pub fn hear(&mut self, told: Told) -> io::Result<Option<Ended>> {
         // A window he comes back to is where he is again, though the
-        // keys never left its cell while he was in another.
-        let came_back = matches!(told, Told::Terminal(Event::FocusGained, _));
+        // keys never left its cell while he was in another, and it
+        // names its cell again: he types as he arrives.
+        let came_back = match &told {
+            Told::Terminal(Event::FocusGained, at) => Some(*at),
+            _ => None,
+        };
         let ended = self.heard(told);
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {
-            if came_back {
+            if let Some(at) = came_back {
                 self.where_he_was.taken();
+                self.names_the_cell(at);
             }
             self.keeps_where_he_is();
         }
@@ -7990,6 +7995,41 @@ mod tests {
         assert!(frames.owed, "it came down in no frame the window owes");
         let stood = heard.elapsed();
         assert!(stood >= Duration::from_millis(1500), "it stood {stood:?}");
+    }
+
+    #[test]
+    fn a_window_he_comes_back_to_names_its_cell_again_for_its_moment() {
+        let (mut opened, _) = come_to_the_rooms((60, 14));
+        let until = opened.window.wakes().expect("it's to be woken");
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
+        // Leaving the window names nothing: he isn't there to read it.
+        let left = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(left).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it's named as he leaves");
+        assert_eq!(opened.window.wakes(), None, "a window left is to be woken");
+        // Coming back names the cell as coming to it did, from when
+        // the window heard he was back and for the same moment.
+        let back = Instant::now();
+        let came = Told::Terminal(Event::FocusGained, back);
+        opened.window.hear(came).expect("it hears");
+        let named = "R o o m s   L i n k   t o   R o o m s";
+        assert_eq!(opened.rows()[5].trim(), named);
+        assert_eq!(opened.rows()[6].trim(), "ROOMS1");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        let over = back + Duration::from_millis(1500);
+        assert_eq!(opened.window.wakes(), Some(over));
+        opened.window.hear(Told::Woke(over)).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
+        // Under the finder it isn't drawn, as no name is, and stands
+        // where the finder is put away within its moment.
+        opened.finds();
+        let again = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(again).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the finder");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("ZZ");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
     }
 
     #[test]

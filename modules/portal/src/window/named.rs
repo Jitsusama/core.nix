@@ -1,9 +1,9 @@
 //! The cell's name said large across its screen for a moment, as the
-//! window opens on a cell and each time it comes to show another. The
-//! window's title and
-//! the line's "opening" both name the cell he is put into, and he
-//! typed into the wrong one all the same: neither is where his eyes
-//! are as he begins to type. So the name is drawn over the middle of
+//! window opens on a cell, each time it comes to show another and
+//! each time he comes back to the window from another. The window's
+//! title and the line's "opening" both name the cell he is put into,
+//! and he typed into the wrong one all the same: neither is where his
+//! eyes are as he begins to type. So the name is drawn over the middle of
 //! the cell's screen in the accent, its letters set apart where the
 //! window has the room, with the cell's address small beneath it, and
 //! is gone by itself. No key puts it out sooner, since the keys he
@@ -20,7 +20,7 @@ use super::Window;
 use crate::frame::{Frame, Looks};
 
 /// How long the name stands over a cell the window has just come to
-/// show: long enough to be read by an eye that wasn't looking for it,
+/// show, or he has just come back to: long enough to be read by an eye that wasn't looking for it,
 /// and gone before he has read what the cell last said.
 const NAMED_FOR: Duration = Duration::from_millis(1500);
 
