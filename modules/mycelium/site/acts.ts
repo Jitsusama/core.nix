@@ -38,6 +38,12 @@ export interface Acting {
   readonly lent?: boolean | undefined;
   /** The quest it is on, as the node says it, where it says one. */
   readonly quest?: string | null | undefined;
+  /**
+   * Whether its holder counts no terminal joined to it (windows.ts), so
+   * going to it opens a window rather than raising one. Not known reads
+   * as false, never as none.
+   */
+  readonly windowless?: boolean | undefined;
 }
 
 /**
@@ -54,6 +60,13 @@ export const ACT_WORDS = {
   sprout: "Start New Work From It",
   forage: "See What It Is For, and Its Plans",
 } as const;
+
+/**
+ * What going to a cell reads as where its holder counts no terminal
+ * joined: the same act and link as Go to It, worded for what the
+ * launcher then does, so it is no act of its own.
+ */
+export const GO_OPENS_WORDS = "Open a Window on It";
 
 /**
  * The link that goes to the cell at `address`: its window raised, or one
@@ -83,14 +96,17 @@ export const carryLink = (address: string, host?: string | null): string | null 
  * receptor offers only its forage, since there is no window to go to and
  * nothing to talk with. A cell away on a machine of no basin is offered no
  * carry here, since the map can't tell that machine from home; its row in
- * the launcher offers it.
+ * the launcher offers it. Go to It reads Open a Window on It where the
+ * cell's holder counts no terminal joined, the link the same, since the
+ * launcher opens a window where the cell has none.
  */
 export const cellActs = (s: Acting): readonly Act[] => {
   const acts: Act[] = [];
   const talk = cellLink(s.address, s.host);
   const go = goLink(s.address, s.host);
   if (!s.receptor && go !== null && talk !== null) {
-    acts.push({ act: "go", words: ACT_WORDS.go, href: go });
+    const words = s.windowless === true ? GO_OPENS_WORDS : ACT_WORDS.go;
+    acts.push({ act: "go", words, href: go });
     acts.push({ act: "talk", words: ACT_WORDS.talk, href: talk });
     const away = s.lent === true && QUEST.test(s.quest ?? "");
     const carry = away ? carryLink(s.address, s.host) : null;
