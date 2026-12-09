@@ -77,6 +77,10 @@ areas sharing one would hide one from a reader:
   arrival is noted, so it stands as the cell it left as, only on the
   proofs that machine can check, and renames nothing that stands
   there.
+- `fares_listed.rs`: who may say how lines fare, and carry a node's
+  asks, where a listing tells a machine's processes, as on a Mac: the
+  end an ssh login runs, judged the person's, and the step a refusal
+  there names.
 - `far.rs`: a start another machine's node answered as started. Where
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,

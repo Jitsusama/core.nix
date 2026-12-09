@@ -28239,6 +28239,8 @@ mod tests {
     mod starter_said;
     // And a line that reached nobody.
     mod nowhere;
+    // And who says how lines fare where a listing tells processes.
+    mod fares_listed;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
