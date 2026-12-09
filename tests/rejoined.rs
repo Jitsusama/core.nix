@@ -666,6 +666,106 @@ fn words_a_node_says_that_join_another_hold_or_machine_or_run_nothing_are_never_
     );
 }
 
+// A window's join was served its words once, by the provider its
+// node ran then, and ran those same words again at every drop: a
+// window that stood through its node's restart dialled by the old
+// provider's words until its person made a new one (Joel's home, 9
+// December 2026, where a cure to the provider's words reached only
+// the windows made after it). The node says the words that join
+// each session in the listing a join already asks for at every drop,
+// so the try after a drop runs the words it says now, said once as
+// they change.
+#[test]
+fn a_join_dials_by_the_words_its_node_says_now_from_the_try_after_a_drop() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 3);
+    let node = dir.path().join("work.sock");
+    let first = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2222")));
+    let later = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    node_listing_in_turn(&node, &[first.clone(), first, later]);
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    let by_port = |port: &str| {
+        format!(
+            "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -p {port} \
+             -t -- skiff mycelium --realm work attach 5e55\n"
+        )
+    };
+    assert_eq!(
+        asked(dir.path()),
+        [
+            BY_NAME,
+            &by_port("2222"),
+            &by_port("2222"),
+            &by_port("2200")
+        ]
+        .concat(),
+        "the first try runs the words it was given, and each try after a drop the words the \
+         node said at that drop, kept alive and bound in connecting as its own are"
+    );
+    let closed = "Connection to skiff closed.\n";
+    assert_eq!(
+        clockless(&String::from_utf8_lossy(&joined.stderr)),
+        format!(
+            "{closed}{}\n{BY_THE_NODES_WORDS}\n{closed}{}\n{closed}{}\n{BY_THE_NODES_WORDS}\n",
+            lost(1),
+            lost(2),
+            lost(3)
+        ),
+        "it says so beneath the line of the lost link as the try that first runs them \
+         begins, and never where they are the words it ran last"
+    );
+    assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
+}
+
+// A node says no words that join a session while no link of its own
+// reaches the session's machine, which is often what a drop is; and
+// one that is down says nothing. The words last taken of it stand.
+#[test]
+fn words_taken_of_a_node_stand_while_it_says_none_or_lists_the_session_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 3);
+    let node = dir.path().join("work.sock");
+    node_listing_in_turn(
+        &node,
+        &[
+            harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2222"))),
+            harbour_work_joined_by(None),
+            serde_json::json!([]),
+        ],
+    );
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    let taken = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -p 2222 \
+                 -t -- skiff mycelium --realm work attach 5e55\n";
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, taken, taken, taken].concat(),
+        "each try after the first drop runs the words the node said then"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert_eq!(
+        said.matches(BY_THE_NODES_WORDS).count(),
+        1,
+        "said once, as they were taken: {said}"
+    );
+    assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.
