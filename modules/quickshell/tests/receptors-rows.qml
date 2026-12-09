@@ -13,12 +13,16 @@ pragma ComponentBehavior: Bound
 // has its row alone made again; one that starts failing joins those
 // listed first; with the node gone every row is held as it last stood and
 // says the node isn't answering, until it answers again; and a realm
-// whose node was never there says so rather than that it holds none. It
-// exits 0 once every case holds, and otherwise 1, saying which didn't.
+// whose node was never there says so rather than that it holds none, at
+// home's right by the rule home's row is said with (launcher/PlaceRow.js)
+// and inside in place of its sentence for holding none, and beside what
+// another realm lists, by its name. It exits 0 once every case holds, and
+// otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
+import "launcher/PlaceRow.js" as PlaceRow
 import "Watch.js" as Watch
 
 PlaceCase {
@@ -93,6 +97,54 @@ PlaceCase {
 
         launcher: root.launcher
         settings: ({ name: "receptors", realms: ["absent"] })
+    }
+
+    // A second realm's node, serving one receptor and telling no more.
+    SocketServer {
+        active: true
+        path: `${root.runtime}/mycelium/beside.sock`
+        handler: Socket {
+            id: besideAsked
+
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    const answer = Object.assign({ id: ask.id }, ask.ask === "hello"
+                        ? { version: 1, domain: "mycelium", state: "running" }
+                        : ask.ask === "watch" && ask.kind === "receptor"
+                            ? { records: [root.receptor("slack", "reading", {})] }
+                            : { ok: true });
+                    besideAsked.write(`${JSON.stringify(answer)}\n`);
+                    besideAsked.flush();
+                }
+            }
+        }
+    }
+
+    // Two realms, one's node serving a receptor and the other's never there.
+    Launcher.Receptors {
+        id: beside
+
+        launcher: root.launcher
+        settings: ({ name: "receptors", realms: ["beside", "absent"] })
+    }
+
+    // How often the unserved place said it changed, as home's row is said
+    // again by.
+    property int unservedChanged: 0
+    Connections {
+        target: unserved
+        function onChanged() {
+            root.unservedChanged += 1;
+        }
+    }
+
+    // What home's row says of a place at its right, by the rule
+    // Launcher.qml's `whole` says it with: what the place says itself, else
+    // its word for holding none while it holds nothing, else its count.
+    function atHome(place) {
+        return PlaceRow.side(place.homeSays(), place.counted(),
+            place.all.length === 0 ? place.collection.none ?? "" : "");
     }
 
     Until {
@@ -225,7 +277,8 @@ PlaceCase {
         root.serving = false;
         root.watch.socket.connected = false;
         waits.until("the node gone", () => theReceptors.all.length === 4
-            && theReceptors.all.every(row => row.hue === "muted"), () => root.nodeGone());
+            && theReceptors.all.every(row => row.hue === "muted")
+            && beside.records.length === 1 && beside.unheard !== "", () => root.nodeGone());
     }
 
     // With the node gone its rows are held as they last stood, each saying
@@ -243,6 +296,19 @@ PlaceCase {
             theReceptors.search("not answering").rows.length, 4);
         same("a realm whose node was never there says so, not that it holds none",
             [unserved.all.length, unserved.counted()], [0, "not answering"]);
+        same("home's row says so at its right, where a place holding none says none",
+            [atHome(unserved), PlaceRow.side(null, unserved.counted(), "none")],
+            ["not answering", "none"]);
+        expect("and is said again as the node is found gone", root.unservedChanged > 0,
+            `${root.unservedChanged} changes`);
+        same("stepped into, it says so in place of that no receptor is listed",
+            [unserved.collection.empty, theReceptors.collection.empty],
+            ["Not answering.", "No receptor is listed."]);
+        same("a node never there beside a realm that lists one is said after its count, by"
+            + " its realm", [beside.counted(), atHome(beside), beside.homeSays()],
+            ["1 reading, absent not answering", "1 reading, absent not answering", null]);
+        same("a node gone with its rows held says it on them, never beside the count too",
+            [theReceptors.unheard, theReceptors.homeSays()], ["", null]);
         root.watch = null;
         root.serving = true;
         waits.until("the node answering again", () => root.watch !== null

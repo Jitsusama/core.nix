@@ -12,7 +12,9 @@
 // value, and its drawer says the same, off or not: an off one's figures are
 // how he sees since when. A realm whose node isn't answering has its rows
 // held as they last stood and said so, first of all, rather than left
-// saying "reading" for as long as it is down. The node says counts and
+// saying "reading" for as long as it is down; one with none held, as a
+// node that was never there, is said at home's right and inside, where a
+// place holding none would say none. The node says counts and
 // times alone, never what was read, so no row here can show a message.
 // ReceptorRows.js says each row and drawer.
 pragma ComponentBehavior: Bound
@@ -29,7 +31,10 @@ Provider {
 
     what: Words.of("receptors").what
 
-    collection: Words.collection("receptors")
+    // With nothing listed because no node answers, the place stepped into
+    // says that, rather than that no receptor is listed.
+    collection: Words.collection("receptors",
+        unheardAll ? { empty: Words.of("receptors", "silent").empty } : {})
 
     // The realms this machine's nodes run, as its mycelium configuration
     // names them (home.nix), each node's socket by its realm's name.
@@ -211,14 +216,31 @@ Provider {
         return standing("all", all).slice();
     }
 
-    // "1 failing, 5 reading, 1 quiet", those that want a look first. With
-    // none listed, a node that isn't answering is said, rather than a realm
-    // nothing was heard of reading as one with no receptors.
+    // The realms whose node isn't answering with no receptor held to say
+    // so on (ReceptorRows.js's unheard), a line each: a string, which says
+    // it changed only as the realms do, where a list would at every record.
+    readonly property string unheard: Listed.unheard(silentRealms, records).join("\n")
+    // Whether that's every realm this machine runs, so nothing is listed.
+    readonly property bool unheardAll: realms.length > 0
+        && unheard.split("\n").length === realms.length && unheard !== ""
+    // Home's row says it again as a node goes or answers with none listed.
+    onUnheardChanged: changed()
+
+    // "1 failing, 5 reading, 1 quiet", those that want a look first, then
+    // each realm whose node isn't answering with no row to say so on.
     function counted() {
         const said = Words.of("receptors").said ?? {};
-        const told = Listed.counted(provider.records, said);
-        if (told !== "")
-            return told;
-        return provider.silentRealms.length > 0 ? said.silent ?? "empty" : "empty";
+        const told = Listed.counted(provider.records, said, {
+            unheard: unheard === "" ? [] : unheard.split("\n"), realms: realms.length });
+        return told !== "" ? told : "empty";
+    }
+
+    // With none listed and a node not answering, home's row says so at its
+    // right: a place's count gives way to its word for holding none while
+    // it holds nothing (PlaceRow.js's side), so said only where it's asked
+    // how many it holds, a realm whose node was never there still read
+    // "none" on the screen (a council, 2026-12-09).
+    function homeSays() {
+        return records.length === 0 && unheard !== "" ? counted() : null;
     }
 }
