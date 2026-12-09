@@ -54,10 +54,11 @@ impl Row {
 
     /// A key's row, its chord given `wide` squares.
     fn pressed(place: &str, chord: &str, does: &str, wide: usize) -> Self {
-        let (inset, gap) = (" ".repeat(INSET), " ".repeat(INSET));
+        let inset = " ".repeat(INSET);
+        let gap = " ".repeat(wide.saturating_sub(width(chord)) + INSET);
         Self {
             key: format!("{place}\n{chord}"),
-            says: format!("{inset}{chord:<wide$}{gap}{does}"),
+            says: format!("{inset}{chord}{gap}{does}"),
             place: place.to_owned(),
             pressed: Some((chord.to_owned(), does.to_owned())),
             holds: 0,
