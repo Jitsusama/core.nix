@@ -768,6 +768,11 @@ pub struct Easing {
     acts_on_sleep: bool,
     /// Each session a look chose to carry, with when.
     gone: BTreeMap<String, Timestamp>,
+    /// Whether its node makes the carries its looks choose, as the
+    /// first carry line it handed back acted says
+    /// ([`Easing::after_act`]). Until then each session a look chose is
+    /// one nothing carried, still here to be put to sleep.
+    carries: bool,
     /// Each session whose carry was refused as it was told, with when,
     /// until [`Easing::on_way`] finds it older than any carry that can
     /// still be on its way.
@@ -829,6 +834,7 @@ impl Easing {
             unwritten: BTreeMap::new(),
             acts_on_sleep: false,
             gone: BTreeMap::new(),
+            carries: false,
             refused: BTreeMap::new(),
             on_way_unread: None,
             said: None,
@@ -970,10 +976,18 @@ impl Easing {
     /// kept (`kept` false) was no carry, and is forgotten as one
     /// ([`History::unkept`]); one whose line says it was kept, or
     /// doesn't say, stays as the look remembered it.
+    ///
+    /// A carry line handed back acted (`would` false), however it
+    /// went, is its node's word that it makes the carries its looks
+    /// choose, so from then on a session chosen is handed to no look
+    /// within the day ([`Easing::look`]).
     pub fn after_act(&mut self, line: &Value, at: Timestamp) {
         let Some(chosen) = chosen(line) else {
             return;
         };
+        if line["would"] == false {
+            self.carries = true;
+        }
         if line.get("refused").is_none() {
             return;
         }
@@ -1043,9 +1057,14 @@ impl Easing {
         self.gone
             .retain(|_, chosen| now.duration_since(*chosen) < ease::PIN);
         let handed = cells.len();
+        // Where its node makes carries, one chosen has a carry on its
+        // way or is gone, and is handed to no look. Where it makes none
+        // the session never left: it is handed on as chosen, to be put
+        // to sleep as any waiting session and chosen to carry by none.
+        let carries = self.carries;
         let cells: Vec<Cell> = cells
             .into_iter()
-            .filter(|cell| !self.gone.contains_key(&cell.session.id))
+            .filter(|cell| !carries || !self.gone.contains_key(&cell.session.id))
             .map(|mut cell| {
                 cell.asleep |= self.asleep.contains(&cell.session.id);
                 cell
@@ -1054,6 +1073,14 @@ impl Easing {
         // Told so a look with none left to choose never says that none
         // runs here.
         self.history.passed_over(handed - cells.len());
+        self.history.chose(
+            cells
+                .iter()
+                .map(|cell| &cell.session.id)
+                .filter(|id| self.gone.contains_key(*id))
+                .cloned()
+                .collect(),
+        );
         let choice = ease::choose(here, &cells, &reading, &self.history, now);
         let mut line = json!({"at": now.to_string(), "would": true});
         match &choice {
@@ -3273,6 +3300,70 @@ mod tests {
             lines.last().expect("a line")["why"],
             "no session runs on skiff",
             "said where none was passed over"
+        );
+    }
+
+    // The order of the work's ruling on sessions a look only would
+    // carry (9 December 2026) changes nothing on a node that carries:
+    // there one chosen has a kept carry on its way or is gone, and is
+    // handed to no look within the day, so none puts it to sleep.
+    #[test]
+    fn a_session_chosen_on_a_node_that_carries_is_handed_to_no_look() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        let mut made = json!({"at": ago(90).to_string(), "choice": "carry",
+                              "session": "s0", "to": "tern", "why": "skiff is over"});
+        acted(&mut made, &Ok(()));
+        easing.after_act(&made, ago(90));
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        let chose = chosen(&lines);
+        assert!(
+            chose.iter().all(|&one| one == "nothing"),
+            "neither put to sleep nor carried: {chose:?}"
+        );
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            "no session on skiff is one a look may choose, each of the 1 it chose within \
+             the day being passed over"
+        );
+    }
+
+    // Found on the person's laptop on 9 December 2026: its node only
+    // looks, and each of the sixteen sessions its looks would have
+    // carried that day was handed to no later look, so none could be
+    // put to sleep though it never left. Where the node makes no
+    // carry, one chosen is still put to sleep as any waiting session,
+    // and is chosen to carry by none.
+    #[test]
+    fn a_session_a_look_only_would_carry_is_still_put_to_sleep() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        let slept: Vec<&Value> = lines
+            .iter()
+            .filter(|line| line["choice"] == "sleep")
+            .collect();
+        let [slept] = slept.as_slice() else {
+            panic!("one sleep: {lines:?}");
+        };
+        assert_eq!(slept["sessions"], json!(["s1"]));
+        assert!(
+            lines.iter().all(|line| line["choice"] != "carry"),
+            "and no look chooses it to carry again: {lines:?}"
+        );
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            "no session on skiff is one a look may choose, each of the 1 it chose within \
+             the day being passed over",
+            "counted as passed over, as it was"
         );
     }
 
