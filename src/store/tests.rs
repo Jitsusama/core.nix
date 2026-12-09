@@ -6,6 +6,7 @@ mod beat;
 mod held;
 mod laid;
 mod reached;
+mod removed;
 mod stopped;
 mod unrecorded;
 
