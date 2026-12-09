@@ -231,8 +231,10 @@ areas sharing one would hide one from a reader:
   that failed, never one ordered since. One whose done file another
   carry holds has no word left and is started by nobody, nor has
   one started from before the node held it; the node holds the done
-  file until its own start is answered, and goes on without the
-  hold where it can't be asked for. One that runs here again, by
+  file of a session it brings back from its word until its own
+  start is answered, its wait between them, and goes on without the
+  hold where it can't be asked for, asking again as its wait ends.
+  One that runs here again, by
   that start or its own holder, has its done file marked, so no
   carry starts from it as its log opens, but for one written afresh
   since its word.
