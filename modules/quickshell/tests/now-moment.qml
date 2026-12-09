@@ -183,8 +183,9 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
-        // Why answerKept refuses an answer (a walk's, or a second to an ask), keeping nothing,
-        // or "" where it takes it.
+        // Why answerKept refuses an answer (a walk's, or a second to an ask), or "" where it
+        // takes it. Agents' own keeps one refused for its ask having moved, to show in its
+        // Talk (TalkAnswers.refusedKept); this keeps none, since no case here reads a Talk.
         property string refuses: ""
         // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
         // once one went there unheard, refusing it as answered already; and when each went.
@@ -193,7 +194,7 @@ ShellRoot {
         property var unheardAt: ({})
 
         // As Agents' answerKept, which keeps the answer among the session's before it goes,
-        // or refuses it, keeping and sending nothing.
+        // or refuses it, sending nothing.
         function answerKept(address, fields, chose, then) {
             const went = unheardAt[address];
             if (refuses !== "" || (holds && went !== undefined && Date.now() - went < heldFor)) {

@@ -3630,17 +3630,21 @@ Provider {
         // One refused so is the exception to nothing being kept: they're his words, pressed
         // for an ask that went as he pressed, so its Talk shows them not delivered
         // (TalkAnswers.refusedKept), and the journal says it happened, never what he said.
+        // Its line there says why in words of its own, short and true whatever the session
+        // asks later, where the foot's whole sentence said twice that it wasn't sent.
         const asksNow = TalkAnswers.asksOf(wantOf(to));
         const says = chose.answers.says ?? asksNow;
         const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
             says: says, drawn: chose.answers, asksNow: asksNow };
         const fromJoel = Sprouting.fromJoel(launcher);
-        const refused = TalkAnswers.answerRefused(fromJoel, asked,
-            Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
+        const refusals = Words.of("verb:agent:talk").said ?? {};
+        const refused = TalkAnswers.answerRefused(fromJoel, asked, refusals,
+            sessionAt(address)?.title ?? to);
         const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
             chose.typed), { says: says });
         if (refused !== null) {
-            const unsent = TalkAnswers.refusedKept(one, fromJoel, asked, refused);
+            const unsent = TalkAnswers.refusedKept(one, fromJoel, asked,
+                refusals.answerMovedWhy ?? refused);
             if (unsent !== null) {
                 answeredTo = Object.assign({}, answeredTo, { [to]: unsent });
                 console.info(`launcher: an answer to ${to} wasn't sent, as it asks something`
