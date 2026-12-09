@@ -311,7 +311,11 @@ mod tests {
 
     /// A join whose tries end as scripted, each with its code after
     /// running as long as it says, and whose node says the session ended
-    /// at the ask numbered `ends_at`, if any.
+    /// at the ask numbered `ends_at`, if any, or lists no such session
+    /// where `unlisted`. Nobody is at its terminal while `keys` is
+    /// none; somebody is otherwise, who answers each time it stays
+    /// with the next of them, Return as true and a terminal gone as
+    /// false, and presses nothing once none is left.
     #[derive(Default)]
     struct Scripted {
         tries: VecDeque<(i32, Duration)>,
@@ -320,6 +324,8 @@ mod tests {
         told: Vec<String>,
         asked: usize,
         ends_at: Option<usize>,
+        unlisted: bool,
+        keys: Option<VecDeque<bool>>,
     }
 
     impl Scripted {
@@ -352,7 +358,9 @@ mod tests {
 
         fn still(&mut self) -> impl Future<Output = Still> {
             self.asked += 1;
-            std::future::ready(if Some(self.asked) == self.ends_at {
+            std::future::ready(if self.unlisted {
+                Still::Unknown
+            } else if Some(self.asked) == self.ends_at {
                 Still::Ended("Harbour work".to_owned())
             } else {
                 Still::Runs
@@ -481,6 +489,93 @@ mod tests {
             ],
             "so a line isn't drawn on the screen the join there left, and Ctrl+C reads as itself"
         );
+    }
+
+    /// What a window says as it stays on a session still running whose
+    /// join ended with 7.
+    const STAYS: &str = "Harbour work still runs on skiff, and its join ended with 7. Return \
+                         joins it again, Ctrl+C closes this window.";
+
+    // Joel (2026-12-09): two windows on sessions in rooms closed
+    // themselves, the sessions still running, and nothing was left to
+    // say which sessions they had been.
+    #[tokio::test(start_paused = true)]
+    async fn a_join_ended_while_its_session_runs_stays_until_return_joins_it_again() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::from([true])),
+            ends_at: Some(6),
+            ..Scripted::ending(&[(7, 0), (0, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            0,
+            "as the join that Return asked for ended, its session ended too"
+        );
+        assert_eq!(
+            joining.told,
+            ["(reset)", STAYS],
+            "saying which session it was and how its join ended, on a terminal put back"
+        );
+        assert_eq!(
+            joining.gaps(),
+            [2],
+            "joined again as Return was pressed, the node given two seconds to say it ended"
+        );
+        assert_eq!(joining.keys, Some(VecDeque::new()), "Return was read once");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ctrl_c_closes_a_window_that_stays() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as a shell says Ctrl+C"
+        );
+        assert_eq!(joining.said, [STAYS], "having said what it stayed for");
+        assert_eq!(joining.tried.len(), 1, "never joining again");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ctrl_c_closes_a_window_still_asking_whether_its_session_runs() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(1));
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as a shell says Ctrl+C"
+        );
+        assert_eq!(joining.said, [""; 0], "with nothing yet to say");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_window_whose_terminal_went_as_it_stayed_ends_as_its_join_did() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::from([false])),
+            ..Scripted::ending(&[(7, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
+        assert_eq!(joining.said, [STAYS], "having said what it stayed for");
+        assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
     }
 
     fn words(words: &[&str]) -> Vec<String> {
