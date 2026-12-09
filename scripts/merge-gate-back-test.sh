@@ -914,9 +914,10 @@ expect merges "${poise_tip}" \
 # such a name as none, the gate asks each commit that begins with
 # it, and neither is one main held. The slip is made over, its
 # words alone differing, until two of its makings share four
-# letters, as two of 65537 must. Letters a commit main held begins
-# with are passed over: the gate would count that commit, rightly,
-# and the case would fail by chance, five times in 65536.
+# letters. Letters a commit main held begins with are passed over:
+# the gate would count that commit, rightly, and the case would
+# fail by chance, five times in 65536. Of the makings not passed
+# over, two of any 65537 must share.
 held_listed=$(git rev-list "${plinthed}")
 declare -A held_four=()
 while read -r held_one; do
@@ -951,17 +952,93 @@ pass "${settle_tip}"
 expect merges "${settle_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a taking back of the head's own commit, named by letters another shares, is spared"
+# And so is one whose name only files share, or one file alone
+# begins: the gate asks what each is, passes it over, and names
+# nothing by it, with no word of git's above its yes. A file is
+# made over until two of its makings share four letters that no
+# commit and no tag begins with, and another until its four letters
+# begin nothing else.
+#
+# Whether the gate, asked of `$1`, says a word of git's beside its
+# own.
+gits_words() {
+  local said
+  said=$(bash "${gate}" ${gate_flag:+"${gate_flag}"} "$1" 2>&1) || true
+  if [[ ${said} == *"error:"* || ${said} == *"fatal:"* || ${said} == *"warning:"* || ${said} == *"hint:"* ]]; then
+    echo "FAIL git says something beside the gate's answer, $2: ${said}" >&2
+    failed=1
+  fi
+}
+files_only=0
+only_files() {
+  local listed each kind
+  files_only=1
+  listed=$(git rev-parse --disambiguate="$1")
+  while read -r each; do
+    [[ -n ${each} ]] || continue
+    kind=$(git cat-file -t "${each}")
+    [[ ${kind} == blob || ${kind} == tree ]] || files_only=0
+  done <<< "${listed}"
+}
+declare -A leaves=()
+leaf_of=""
+pace=0
+while [[ -z ${leaf_of} ]]; do
+  pace=$((pace + 1))
+  leaf=$(git hash-object -w --stdin <<< "a leaf, made ${pace} times")
+  leaf_of=${leaves[${leaf:0:4}]:-}
+  leaves[${leaf:0:4}]=${leaf}
+  [[ -n ${leaf_of} ]] || continue
+  only_files "${leaf:0:4}"
+  ((files_only)) || leaf_of=""
+done
+lone=""
+lone_listed=""
+pace=0
+while [[ ${lone_listed} != "${lone:-none}" ]]; do
+  pace=$((pace + 1))
+  lone=$(git hash-object -w --stdin <<< "a lone leaf, made ${pace} times")
+  lone_listed=$(git rev-parse --disambiguate="${lone:0:4}")
+done
+# The case, of a taking back that names `$1`, letters `$2`.
+files_spared() {
+  git checkout -q -B head "${plinthed}"
+  echo "a drift" >> src/share/ledger.rs
+  git add src/share/ledger.rs
+  drift=$(commit "a drift")
+  git revert --no-commit "${drift}" > /dev/null
+  git commit -q -m "Take a drift back" -m "This reverts commit $1."
+  echo "and what was meant" >> src/share/exchange.rs
+  git add src/share/exchange.rs
+  veer=$(commit "what was meant, after a drift")
+  veered=$(lands "${plinthed}" "${veer}")
+  calm=$(taken_back "${veered}" "${veered}")
+  calm_tip=$(laid "${veered}" "${calm}")
+  pass "${calm_tip}"
+  expect merges "${calm_tip}" \
+    "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+    "a taking back of the head's own commit, named by letters $2, is spared"
+  gits_words "${calm_tip}" "of a name by letters $2"
+}
+files_spared "${leaf:0:4}" "only files share"
+files_spared "${lone:0:4}" "one file alone begins"
 # A branch or a tag named as a taking back names its commit is read
-# ahead of any sha, and spares nothing by its name: where it names
-# no commit main held, the taking back is held by what it undid,
-# here a commit of its head's own.
+# ahead of any sha, the commits that begin with its letters asked
+# besides, and spares nothing by its name: where none of them is a
+# commit main held, the taking back is held by what it undid, here
+# a commit of its head's own. The tag takes a word no commit main
+# held begins with, or the case would fail by chance.
+tag_word=""
+for held_one in fade cafe face bead deaf; do
+  [[ -n ${tag_word} || -n ${held_four[${held_one}]:-} ]] || tag_word=${held_one}
+done
 git checkout -q -B head "${plinthed}"
 echo "a trip" >> src/share/ledger.rs
 git add src/share/ledger.rs
 trip=$(commit "a trip")
-git tag fade "${trip}"
+git tag "${tag_word}" "${trip}"
 git revert --no-commit "${trip}" > /dev/null
-git commit -q -m "Take a trip back" -m "This reverts commit fade."
+git commit -q -m "Take a trip back" -m "This reverts commit ${tag_word}."
 echo "and what was meant" >> src/share/exchange.rs
 git add src/share/exchange.rs
 sway=$(commit "what was meant, after a trip")
@@ -972,7 +1049,8 @@ pass "${still_tip}"
 expect merges "${still_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a taking back that names a tag, having undone the tag's commit alone, is spared"
-git tag -d fade > /dev/null
+gits_words "${still_tip}" "of a name that is a tag's"
+git tag -d "${tag_word}" > /dev/null
 # Main moves between a head's cutting and its landing more often
 # than not: a head that took back a commit of its own is spared
 # where it was cut on any main since the folder came to stand so.
@@ -1281,6 +1359,21 @@ while [[ -z ${echo_of} ]]; do
   echo_of=${echoes[${echoed:0:4}]:-}
   echoes[${echoed:0:4}]=${echoed}
 done
+# Whether `$2` is the one commit `$1` holds that begins with its
+# first four letters, left in `sole`. Where another does, and it
+# changed the folder, the gate may name that one as the commit the
+# letters found, rightly, so the words that name one are asked for
+# only where it is the one: six runs in 65536 would fail otherwise.
+sole=0
+sole_of() {
+  local listed one count=0
+  listed=$(git rev-list "$1")
+  while read -r one; do
+    [[ ${one:0:4} != "${2:0:4}" ]] || count=$((count + 1))
+  done <<< "${listed}"
+  sole=0
+  ((count != 1)) || sole=1
+}
 # The case, main laid on the merge `$1`, which shares its letters
 # with the merge `$2`.
 shared_refused() {
@@ -1304,6 +1397,12 @@ shared_refused() {
   expect refuses "${reblur_tip}" \
     "${reblur:0:12} says it takes back ${blurred:0:12}, ${other} ${rebraced:0:12}" \
     "and one whose words name the merge by letters two commits share, git listing it ${listed}"
+  sole_of "${reblur_tip}" "$1"
+  if ((sole)); then
+    expect refuses "${reblur_tip}" \
+      "brought, which names ${1:0:12} by letters another name shares, and what" \
+      "and its refusal says which commit those letters found, git listing it ${listed}"
+  fi
 }
 shared_refused "${echo_of}" "${echoed}"
 shared_refused "${echoed}" "${echo_of}"
@@ -1359,7 +1458,68 @@ pass "${retare_tip}"
 expect refuses "${retare_tip}" \
   "${retare:0:12} says it takes back ${tared:0:12}, ${other} ${braced:0:12}" \
   "and one whose words name the merge by a tag"
+expect refuses "${retare_tip}" \
+  "brought, and what main went back from" \
+  "and its refusal names no commit found by shared letters, the tag read as one"
 git tag -d fade > /dev/null
+# A branch or a tag adds its commit to what a name names and hides
+# none: one named by the merge's own letters, marking a commit main
+# never held, leaves the merge those letters begin still asked.
+git tag "${snagged:0:4}" "${slither_of}"
+git checkout -q -B head "${braced}"
+git revert --no-commit -m 1 "${snagged}" > /dev/null
+git checkout -q HEAD -- src/share
+git commit -q -m "Take one back" -m "This reverts commit ${snagged:0:4}."
+git checkout -q "${unsnag}" -- src/share
+veil=$(commit "the snag out by hand, its merge's letters a tag's name too")
+tests_kept "${veil}"
+veiled=$(lands "${braced}" "${veil}")
+reveil=$(taken_back "${veiled}" "${veiled}")
+reveil_tip=$(laid "${veiled}" "${reveil}")
+pass "${reveil_tip}"
+expect refuses "${reveil_tip}" \
+  "${reveil:0:12} says it takes back ${veiled:0:12}, ${other} ${braced:0:12}" \
+  "and one whose words name the merge by letters that are a tag's name too"
+sole_of "${reveil_tip}" "${snagged}"
+if ((sole)); then
+  expect refuses "${reveil_tip}" \
+    "brought, which names ${snagged:0:12} by letters another name shares, and what" \
+    "and its refusal says which commit those letters found, a tag ahead of it"
+fi
+gits_words "${reveil_tip}" "of letters that are a tag's name too"
+git tag -d "${snagged:0:4}" > /dev/null
+# A tag that begins with the letters is asked by the commit it
+# marks: a mark of the merge is made over until two of its makings
+# share four letters, and a taking back that names those is one of
+# the merge.
+declare -A marks=()
+mark_of=""
+lap=0
+while [[ -z ${mark_of} ]]; do
+  lap=$((lap + 1))
+  mark=$(printf 'object %s\ntype commit\ntag mark-%s\ntagger A Tester <a@example.test> 0 +0000\n\na mark\n' \
+    "${snagged}" "${lap}" | git mktag)
+  mark_of=${marks[${mark:0:4}]:-}
+  marks[${mark:0:4}]=${mark}
+done
+# Those marks stay in the store, some three hundred of them, each
+# marking the merge: a case below that names a commit by four
+# letters and means to be spared must pass over the letters in
+# `marks`, or one run in two hundred asks the merge by it.
+git checkout -q -B head "${braced}"
+git revert --no-commit -m 1 "${snagged}" > /dev/null
+git checkout -q HEAD -- src/share
+git commit -q -m "Take one back" -m "This reverts commit ${mark:0:4}."
+git checkout -q "${unsnag}" -- src/share
+score=$(commit "the snag out by hand, its merge named by a mark's letters")
+tests_kept "${score}"
+scored=$(lands "${braced}" "${score}")
+rescore=$(taken_back "${scored}" "${scored}")
+rescore_tip=$(laid "${scored}" "${rescore}")
+pass "${rescore_tip}"
+expect refuses "${rescore_tip}" \
+  "${rescore:0:12} says it takes back ${scored:0:12}, ${other} ${braced:0:12}" \
+  "and one whose words name the merge by letters two tags of it share"
 # Every commit a taking back names is asked, not the first alone:
 # one that names a commit main never held ahead of the break.
 git checkout -q -B back "${both}"

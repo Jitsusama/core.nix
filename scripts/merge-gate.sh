@@ -867,7 +867,9 @@ green_at() {
 # later commit of the line brought a commit that says it takes
 # one back, as
 # `takes_back` below reads it, left in `gone_by` beside the commit
-# of the line that brought it, in `gone_in`: a break taken back
+# of the line that brought it, in `gone_in`, and in `gone_for` the
+# commit it counted for where its words name that one only by
+# letters another name shares: a break taken back
 # with another change beside it left standing leaves folders main
 # never held, and until the change after 7 December 2026 that
 # reads those words a head that took such a taking back away was
@@ -891,6 +893,7 @@ at_which=""
 ran_where=""
 gone_by=""
 gone_in=""
+gone_for=""
 folder=""
 folder_at() {
   if ! folder=$(git ls-tree "$1" -- "${suites_for[@]}"); then
@@ -1061,10 +1064,69 @@ parent_of() {
   fi
   ((code == 0)) || parent=""
 }
+# The commits the name `$1` names, each on a line of `meant`, where
+# `$2` says it takes that name back and `$3` brought `$2`, and in
+# `read_as` the one git reads the name as, where it reads it as one.
+# A name cut short may be one several commits share, which git
+# reads as none: any commit made after a name was cut comes to
+# share four letters of it one time in 65536, and on 9 December
+# 2026 a commit the gate's own test made did. It may be a branch's
+# or a tag's too, which git reads ahead of any sha. So a name short
+# of a whole sha names the commit git reads it as and every commit
+# that begins with it besides, a tag that does by the commit it
+# marks: the break among them is still asked what it changed, and
+# a branch or a tag can add a commit and never hide one. A tree or
+# a file that begins with it is passed over, asked what it is
+# before it is asked for as a commit, so that git says nothing of
+# it above a gate that goes on. Of a tree or a file that alone
+# begins with it git speaks though asked to be quiet, so what it
+# says of a name it reads as no commit is kept from above the
+# gate's answer; where it fails outright it is asked once more, to
+# be heard.
+meant=""
+read_as=""
+names_commits() {
+  local code=0 full all each kind
+  meant=""
+  read_as=""
+  full=$(git rev-parse --verify --quiet "$1^{commit}" 2> /dev/null) || code=$?
+  if ((code > 1)); then
+    git rev-parse --verify --quiet "$1^{commit}" > /dev/null || true
+    echo "merge-gate: git couldn't say what commit ${1:0:12} names, which" \
+      "${2:0:12} says it takes back and ${3:0:12} brought, ending ${code} as" \
+      "it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  if ((code == 0)); then
+    meant=${full}$'\n'
+    read_as=${full}
+  fi
+  ((${#1} < 40)) || return 0
+  if ! all=$(git rev-parse --disambiguate="$1"); then
+    echo "merge-gate: git couldn't list what begins with ${1:0:12}, which" \
+      "${2:0:12} says it takes back and ${3:0:12} brought, failing as it says" \
+      "above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  while read -r each; do
+    [[ -n ${each} ]] || continue
+    if ! full=$(git rev-parse --verify "${each}^{}") || ! kind=$(git cat-file -t "${full}"); then
+      echo "merge-gate: git couldn't say what ${each:0:12} is, one that" \
+        "begins with ${1:0:12}, which ${2:0:12} says it takes back and ${3:0:12}" \
+        "brought, failing as it says above, so the gate judged nothing." \
+        "Ask once more." >&2
+      exit 4
+    fi
+    [[ ${kind} == commit && ${full} != "${read_as}" ]] || continue
+    meant+="${full}"$'\n'
+  done <<< "${all}"
+}
 # Whether a commit `$3` brought onto `$2`, main before it, took back
 # something the folders were made of, left in `took`, with the
-# commit that says so in `took_by`. `$1` is the last main that held
-# the folders asked of and `$4` the main they came to stand so at.
+# commit that says so in `took_by` and, where it counted only for a
+# commit its words name by letters another name shares, that commit
+# in `took_for`. `$1` is the last main that held the folders asked
+# of and `$4` the main they came to stand so at.
 #
 # A commit it brought that says it takes one back took something
 # where a commit it names is one `$1` holds and either of the two
@@ -1075,11 +1137,11 @@ parent_of() {
 # took nothing of them.
 #
 # A name is read from four of a sha's letters on, as short as git
-# cuts one, and as git reads it but where commits share it: one
-# this checkout holds no commit for, or a tree or a file, names
-# nothing, a branch or a tag of that name is read ahead of a sha,
-# and one several commits share names each of them, as
-# `names_commits` below finds them. Until the second
+# cuts one: one this checkout holds no commit for, or a tree or a
+# file, names nothing, and one short of a whole sha names the
+# commit git reads it as, a branch's or a tag's ahead of a sha's,
+# and each commit that begins with it besides, as `names_commits`
+# above finds them. Until the second
 # change after 7 December 2026 that reads those words any commit
 # `$2` held counted, so a change laid after main came to the
 # folders, taken back, read as main going back from them, and so
@@ -1100,60 +1162,17 @@ parent_of() {
 # ninth a name several commits share named nothing, as git reads
 # one: a taking back that left the folders to another commit and
 # named a break by letters a later commit had come to share was
-# passed over.
+# passed over. Until the tenth a branch or a tag of the name was
+# read in place of the commits that begin with it, so one that
+# marked a commit main never held hid a break named by its letters.
 took=0
 took_by=""
-# The commits the name `$1` names, each on a line of `meant`, where
-# `$2` says it takes that name back and `$3` brought `$2`. A name
-# git reads as one commit names that one. A name cut short that git
-# reads as none may be one several commits share, which git won't
-# choose among: any commit made after a name was cut comes to
-# share four letters of it one time in 65536, and on 9 December
-# 2026 a commit the gate's own test made did. Such a name names
-# every commit that begins with it, a tag by the commit it marks,
-# so that the break among them is still asked what it changed. A
-# tree or a file that begins with it is passed over, asked what it
-# is before it is asked for as a commit, so that git says nothing
-# of it above a gate that goes on.
-meant=""
-names_commits() {
-  local code=0 full all each kind
-  meant=""
-  full=$(git rev-parse --verify --quiet "$1^{commit}") || code=$?
-  if ((code > 1)); then
-    echo "merge-gate: git couldn't say what commit ${1:0:12} names, which" \
-      "${2:0:12} says it takes back and ${3:0:12} brought, ending ${code} as" \
-      "it says above, so the gate judged nothing. Ask once more." >&2
-    exit 4
-  fi
-  if ((code == 0)); then
-    meant=${full}
-    return 0
-  fi
-  ((${#1} < 40)) || return 0
-  if ! all=$(git rev-parse --disambiguate="$1"); then
-    echo "merge-gate: git couldn't list what begins with ${1:0:12}, which" \
-      "${2:0:12} says it takes back and ${3:0:12} brought, failing as it says" \
-      "above, so the gate judged nothing. Ask once more." >&2
-    exit 4
-  fi
-  while read -r each; do
-    [[ -n ${each} ]] || continue
-    if ! full=$(git rev-parse --verify "${each}^{}") || ! kind=$(git cat-file -t "${full}"); then
-      echo "merge-gate: git couldn't say what ${each:0:12} is, one that" \
-        "begins with ${1:0:12}, which ${2:0:12} says it takes back and ${3:0:12}" \
-        "brought, failing as it says above, so the gate judged nothing." \
-        "Ask once more." >&2
-      exit 4
-    fi
-    [[ ${kind} == commit ]] || continue
-    meant+="${full}"$'\n'
-  done <<< "${all}"
-}
+took_for=""
 takes_back() {
-  local revs rev said taken undid full counts
+  local revs rev said taken undid full counts plainly shared
   took=0
   took_by=""
+  took_for=""
   if ! revs=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' "$2..$3"); then
     echo "merge-gate: git couldn't read what ${3:0:12} brought onto ${2:0:12}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
@@ -1171,6 +1190,8 @@ takes_back() {
     touched "${rev}" "a taking back ${3:0:12} brought"
     undid=${touches}
     counts=0
+    plainly=0
+    shared=""
     while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{4,40}) ]]; do
       taken=${BASH_REMATCH[1]}
       said=${said#*"This reverts commit ${taken}"}
@@ -1182,7 +1203,13 @@ takes_back() {
         if ((!undid)); then
           touched "${full}" "which ${3:0:12} brought a taking back of"
         fi
-        ((!undid && !touches)) || counts=1
+        ((undid || touches)) || continue
+        counts=1
+        if [[ ${full} == "${read_as}" ]]; then
+          plainly=1
+        else
+          shared=${full}
+        fi
       done <<< "${meant}"
     done
     if ((undid && !counts)); then
@@ -1192,6 +1219,8 @@ takes_back() {
     if ((counts)); then
       took=1
       took_by=${rev}
+      took_for=""
+      ((plainly)) || took_for=${shared}
     fi
   done <<< "${revs}"
 }
@@ -1276,6 +1305,7 @@ stood_at() {
   ran_where=""
   gone_by=""
   gone_in=""
+  gone_for=""
   folder_at "$1"
   want=${folder}
   if ! line=$(git rev-list --first-parent --reverse --parents "${green}..${main}"); then
@@ -1335,6 +1365,7 @@ stood_at() {
     left_at=0
     gone_by=""
     gone_in=""
+    gone_for=""
     if [[ -z ${ran_where} ]]; then
       unstood=unrun
       continue
@@ -1349,6 +1380,7 @@ stood_at() {
           left_at=${j}
           gone_by=${took_by}
           gone_in=${commits[j]}
+          gone_for=${took_for}
         fi
       fi
     done
@@ -1424,6 +1456,9 @@ way_back() {
       said+=" at ${at_which:0:12},"
       if [[ -n ${gone_by} ]]; then
         said+=" by ${gone_by:0:12}, a taking back ${gone_in:0:12} brought,"
+        if [[ -n ${gone_for} ]]; then
+          said+=" which names ${gone_for:0:12} by letters another name shares,"
+        fi
       fi
       said+=" and what main went back from isn't laid"
       said+=" again without the tests"
