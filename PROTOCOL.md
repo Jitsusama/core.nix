@@ -10222,6 +10222,10 @@ drops. SSH's words are given `-o ServerAliveInterval=5 -o
 ServerAliveCountMax=3` after `ssh`, served so and added to words that
 name neither, so a way that dies saying nothing, as a dock's address
 does when it is undocked, ends within 15 seconds rather than never.
+The join itself adds `-o ConnectTimeout=5` to SSH's words that name
+no such bound, served or not, so a try begun while the way is down
+ends as a dropped link does within 5 seconds rather than when the
+system gives up on the connection.
 Each time it puts back the terminal modes the program there left set
 (the kitty keyboard flags, the alternate screen, a hidden cursor, a
 wrap at the last column turned off, mouse and focus reports and

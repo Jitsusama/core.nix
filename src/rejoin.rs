@@ -88,11 +88,22 @@ pub fn served(on: &str, joins: &[String], there: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// `words` that join over SSH, with [`KEPT_ALIVE`]'s options given
-/// after `ssh` where the words give none of that name, so a way that
-/// dies unsaid ends within seconds and is joined again, even by words a
-/// node served before it gave them itself. Words that run anything but
-/// `ssh` are as they are.
+/// What bounds how long SSH has to reach a machine and open its
+/// session with it, where the words that join give no bound of their
+/// own: the bound a node's own asks over SSH carry. A try begun while
+/// the way is down then ends as a dropped way does within seconds,
+/// and the next follows it, where it waited as long as the system
+/// lets a connection wait, minutes after the way was back (Joel's
+/// home, 9 December 2026). A machine slower than this to answer is
+/// tried again too, where it was waited for.
+const CONNECTS_WITHIN: &str = "ConnectTimeout=5";
+
+/// `words` that join over SSH, with [`KEPT_ALIVE`]'s options and
+/// [`CONNECTS_WITHIN`] given after `ssh` where the words give none of
+/// that name, so a way that dies unsaid ends within seconds and is
+/// joined again, and a try into a way that is down ends too, even by
+/// words a node served before it gave them itself. Words that run
+/// anything but `ssh` are as they are.
 #[must_use]
 pub fn kept_alive(mut words: Vec<String>) -> Vec<String> {
     let ssh = words.first().is_some_and(|program| {
@@ -115,6 +126,7 @@ pub fn kept_alive(mut words: Vec<String>) -> Vec<String> {
         .collect();
     let adding: Vec<String> = KEPT_ALIVE
         .iter()
+        .chain([&CONNECTS_WITHIN])
         .filter(|option| !given.contains(&named(option)))
         .flat_map(|option| ["-o".to_owned(), (*option).to_owned()])
         .collect();
@@ -1890,6 +1902,8 @@ mod tests {
                 "ServerAliveInterval=5",
                 "-o",
                 "ServerAliveCountMax=3",
+                "-o",
+                "ConnectTimeout=5",
                 "-t",
                 "--",
                 "skiff",
@@ -1909,6 +1923,8 @@ mod tests {
             ])),
             words(&[
                 "/usr/bin/ssh",
+                "-o",
+                "ConnectTimeout=5",
                 "-oserveraliveinterval=30",
                 "-o",
                 "ServerAliveCountMax 9",
@@ -1923,6 +1939,8 @@ mod tests {
             "ServerAliveInterval=5",
             "-o",
             "ServerAliveCountMax=3",
+            "-o",
+            "ConnectTimeout=5",
             "--",
             "skiff",
             "mycelium",
@@ -1939,6 +1957,59 @@ mod tests {
             kept_alive(program.clone()),
             program,
             "nor any program but SSH"
+        );
+    }
+
+    // Joel's home, 9 December 2026: power blips took the network away
+    // for three minutes, and each of four windows came back a minute
+    // after it did. A try begun while packets went nowhere waits in
+    // SSH's connecting for as long as the system lets one, minutes,
+    // and no try follows until it ends. The cause is read, not shown:
+    // these hold the words run, and SSH's own bound is SSH's.
+    #[test]
+    fn words_over_ssh_are_bound_in_connecting_unless_they_say_otherwise() {
+        let bound = words(&["-o", "ConnectTimeout=5"]);
+        let served = words(&[
+            "ssh",
+            "-t",
+            "-o",
+            "ServerAliveInterval=5",
+            "-o",
+            "ServerAliveCountMax=3",
+            "--",
+            "skiff",
+            "mycelium",
+            "attach",
+            "5e55",
+        ]);
+        let kept = kept_alive(served.clone());
+        assert_eq!(
+            (&kept[..1], &kept[1..3], &kept[3..]),
+            (&served[..1], &bound[..], &served[1..]),
+            "words a node serves, which name no bound, are given one before all they say"
+        );
+        for own in [
+            &["ssh", "-o", "ConnectTimeout=20", "skiff"][..],
+            &["ssh", "-oconnecttimeout=20", "skiff"],
+            &["/usr/bin/ssh", "-o", "connecttimeout 20", "--", "skiff"],
+        ] {
+            let kept = kept_alive(words(own));
+            assert!(
+                !kept.contains(&"ConnectTimeout=5".to_owned()),
+                "a bound the words give is theirs to keep: {kept:?}"
+            );
+        }
+        let after = words(&["ssh", "--", "skiff", "ssh", "-o", "ConnectTimeout=1"]);
+        assert_eq!(
+            kept_alive(after)[5..7],
+            bound,
+            "words after the destination are the command's, not SSH's"
+        );
+        let program = words(&["aquifer-link", "run", "sandbox-1", "--", "ssh"]);
+        assert_eq!(
+            kept_alive(program.clone()),
+            program,
+            "nor is any program but SSH given one"
         );
     }
 
