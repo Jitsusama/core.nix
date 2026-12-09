@@ -6866,7 +6866,12 @@ def power_said_late(shell: Shell, machine: StandIn) -> Iterator[StandIn]:
     """Open a shell started with Power's watch held, its first spots made without the battery.
 
     Gives the stand-in that holds it, for the case to let. The shell's making is waited on
-    from a mark made once the old shell has ended, so only the new one's is read.
+    from a mark made between the two shells, once the old one has ended and before the new
+    one starts, so only the new one's is read and none of it is missed: made once restart
+    returned, the mark fell behind that making wherever the shell took longer to come up
+    than it waits to make its spots, and the wait read nothing (the round on #9186). Made
+    with `later`, the stand-in is closed in a finally, as any must be: its held watch
+    waits until it's let or closed and no longer.
     """
     said = "92% of design"
     row = {
@@ -6884,8 +6889,9 @@ def power_said_late(shell: Shell, machine: StandIn) -> Iterator[StandIn]:
     back = StandIn(machine.path, later=("place:power",))
     try:
         back.told([*battery(80), {"key": "row:power:health", "kind": "row", "row": row}], [])
-        shell.restart()
-        shell.reported("spots made while closed", lambda _: True, shell.mark())
+        marks: list[int] = []
+        shell.restart(while_down=lambda: marks.append(shell.mark()))
+        shell.reported("spots made while closed", lambda _: True, marks[0])
         shell.unshared()
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
