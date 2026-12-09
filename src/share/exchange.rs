@@ -23302,7 +23302,7 @@ mod tests {
     // hashed it once it could be read.
     #[test]
     fn a_file_home_as_parted_that_cannot_be_read_is_owed_until_it_can() {
-        use std::os::unix::fs::PermissionsExt as _;
+        use super::super::tree::shut::Shut;
         const PLAN: &str = "record/plans/PLAN-20261118-UNREAD.md";
         let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
         let hash = |text: &str| Some(content(text.as_bytes()).hash);
@@ -23321,12 +23321,13 @@ mod tests {
         assert_eq!(said(&mut near), None, "home as parted");
         let plan = kestrel.places.quests.join(QUEST);
         let plan = plan.join("plans/PLAN-20261118-UNREAD.md");
-        let moded = |mode: u32| {
-            fs::set_permissions(&plan, fs::Permissions::from_mode(mode)).expect("set");
+        // Nothing where whoever runs this reads past a file's bits,
+        // as root does.
+        let Some(shut) = Shut::at(&plan) else {
+            return;
         };
-        moded(0o000);
         assert_eq!(said(&mut near), None, "home while it can't be read");
-        moded(0o644);
+        shut.open();
         assert_eq!(
             said(&mut near),
             Some(hash(second)),
@@ -23371,13 +23372,19 @@ mod tests {
         }
         let waits = kestrel.places.ledgers().read(QUEST).expect("read");
         assert!(waits.aside, "kestrel's record waits to move aside");
-        states_said(&mut kept);
+        let said = states_said(&mut kept);
+        assert!(
+            !said.contains_key(PLAN),
+            "nothing of the record that waits is said: {said:?}"
+        );
         let ledger = kestrel.places.ledgers().read(QUEST).expect("read");
-        let entered = ledger.files.get(PLAN).and_then(|entry| entry.hash.clone());
-        assert_ne!(
-            entered,
-            Some(content(second.as_bytes()).hash),
-            "the record that waits is not read, so its plan is entered as no change made here"
+        assert!(
+            !ledger.files.contains_key(PLAN),
+            "nor is it read, so its plan is entered as no change made here"
+        );
+        assert!(
+            !states_said(&mut kept).contains_key(PLAN),
+            "and it is let go, so the look after says nothing of it either"
         );
     }
 
@@ -23450,6 +23457,116 @@ mod tests {
             ledger.files.get(PLAN).and_then(|entry| entry.hash.clone()),
             kept,
             "though the ledger holds it as the disk does"
+        );
+    }
+
+    // Our council on the change that kept such a file owed (000051,
+    // F1, F8, F14, F21, F23, F25), and the keeper of the ledger: one
+    // that stayed unreadable was tried at every look, each holding
+    // its quest's ledger, and no line said so. It waits now as any
+    // path this machine may not read does: named once, and looked
+    // for again less and less often.
+    #[test]
+    fn a_file_owed_that_stays_unreadable_waits_as_any_path_passed_over_does() {
+        use super::super::tree::shut::Shut;
+        const PLAN: &str = "record/plans/PLAN-20261119-BARRED.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let hash = |text: &str| Some(content(text.as_bytes()).hash);
+        let said = |near: &mut Exchange| {
+            let all = states_said(near);
+            all.get(PLAN).map(|state| state.hash.clone())
+        };
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261119-BARRED.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), Some(hash(first)), "said as first written");
+        written_long_since(&kestrel, "plans/PLAN-20261119-BARRED.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), None, "home as parted");
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261119-BARRED.md");
+        let Some(shut) = Shut::at(&plan) else {
+            return;
+        };
+        assert_eq!(said(&mut near), None, "home at the look that can't read it");
+        assert_eq!(
+            said(&mut near),
+            None,
+            "and at the look again that passes it over"
+        );
+        let path = plan.to_str().expect("a path in words");
+        let naming = said_holding(path);
+        assert_eq!(
+            (times(&naming, "may not read"), near.unread_wait(QUEST)),
+            (1, Some(Duration::from_secs(2))),
+            "it is named once as a path this machine may not read, and looked for \
+             again as one is: {naming:?}"
+        );
+        // Given its bits, of which nothing is heard: a look that
+        // isn't the look again reads nothing of it.
+        shut.open();
+        near.unread_due_in(QUEST, Duration::from_secs(3600));
+        let says = near.look().expect("it looks, having heard nothing");
+        let names = |say: &Say| matches!(say, Say::Holds { files, .. } if files.contains_key(PLAN));
+        assert!(
+            !says.iter().any(names),
+            "no look before then says it: {says:?}"
+        );
+        near.unread_due_in(QUEST, Duration::ZERO);
+        let says = near.look().expect("it looks again");
+        let said = says.into_iter().find_map(|say| match say {
+            Say::Holds { quest, mut files } if quest == QUEST => files.remove(PLAN),
+            _ => None,
+        });
+        assert_eq!(
+            said.map(|state| state.hash),
+            Some(hash(second)),
+            "the look again reads it, and it is said as the disk holds it"
+        );
+        assert_eq!(
+            near.unread_wait(QUEST),
+            None,
+            "and nothing is looked for again"
+        );
+    }
+
+    // Our council on the same change (000051, F4, F15, F22): a file
+    // that couldn't be read at the look that would say it stayed
+    // home as one a view keeps does, owed to no look, so nothing
+    // said it once it could be read until its quest's README
+    // changed or the link was made again.
+    #[test]
+    fn a_file_shut_at_the_look_that_would_say_it_is_owed_until_it_can_be_read() {
+        use super::super::tree::shut::Shut;
+        const PLAN: &str = "record/plans/PLAN-20261119-LOCKED.md";
+        let text = "# A plan a seat made for itself alone\n";
+        let hash = Some(content(text.as_bytes()).hash);
+        let said = |near: &mut Exchange| {
+            let all = states_said(near);
+            all.get(PLAN).map(|state| state.hash.clone())
+        };
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("plans/PLAN-20261119-LOCKED.md", text);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), Some(hash.clone()), "said while it reads");
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261119-LOCKED.md");
+        let Some(shut) = Shut::at(&plan) else {
+            return;
+        };
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), None, "home at a link's first look, shut");
+        assert_eq!(said(&mut near), None, "and at the look after");
+        shut.open();
+        near.unread_due_in(QUEST, Duration::ZERO);
+        assert_eq!(
+            said(&mut near),
+            Some(hash),
+            "said once it can be read, as it is held, its README unchanged"
         );
     }
 
