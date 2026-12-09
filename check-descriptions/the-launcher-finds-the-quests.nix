@@ -23,6 +23,7 @@
   out, each line it keeps the line its row would say now, and a step below a row and its
   letting go said whole from what was told last, telling nothing where nothing moved, a row that
   moved told at the first telling after, and a step below a row told since, as another's moved,
-  told as out of sight; and a refresh listing answered words inside a held key's wait leaves
-  that key's answer said as found
+  told as out of sight; and answered words listed over an ask leave that ask's
+  answer said as dropped, while a listing that asks has its own said as found, each with
+  nothing weighed before it
 ''

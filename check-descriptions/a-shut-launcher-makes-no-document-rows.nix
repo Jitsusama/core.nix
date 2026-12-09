@@ -10,8 +10,11 @@
   one made in its place though stamped alike, and an ask made again that goes unanswered too
   left a minute from its making, words typed inside a row weighed by the same bound and no
   key held for one left; and the last few answers are kept by their
-  words, so words typed back to are found unasked till a row moves under them, the search ends, its
-  rows go undrawn or a daemon says hello; and a
+  words, so words typed back to are found unasked till a row moves under them, the search ends
+  or is told to rest, its rows go undrawn or a daemon says hello, what was typed inside a row
+  going at a closing with them; and at a hello with its rows drawn the words found, for as
+  many rows as they were asked for, and the words answered inside a row are asked of the
+  daemon come, never over an ask still out, their rows standing till it answers; and a
   daemon that refused a search is left unasked for a minute from its last refusal, asked
   where that is stamped ahead of the clock, and asked once a daemon says hello or answers
 ''
