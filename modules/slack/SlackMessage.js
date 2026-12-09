@@ -60,10 +60,13 @@ function note(one, words) {
 }
 
 // Its drawer's eyebrow, where it is: "in #deploys · message", or "direct
-// message" (`said`, words.json's slack:message).
+// message" (`said`, words.json's slack:message). The place is put in by a
+// function: it's the conversation's name as Slack gives it, and given as
+// it is, replace reads "$&" or "$$" in one as a pattern of its own (a
+// council, 2026-12-09).
 function eyebrow(one, said) {
     return direct(one) ? String(said.direct ?? "")
-        : String(said.where ?? "").replace("{place}", String(one.place ?? ""));
+        : String(said.where ?? "").replace("{place}", () => String(one.place ?? ""));
 }
 
 // Where Return takes Joel: the message itself, where Slack shows it, else
