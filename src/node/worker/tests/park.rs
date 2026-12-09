@@ -388,6 +388,37 @@ async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
     assert_eq!(told(&seat).await, of_no_asker());
 }
 
+// The council on this change, in its second round: a naming refused
+// for its command's shape is turned away before its hold is found,
+// so it marks nothing. Nothing was written and no program can have
+// begun, so its hold's seat is still told who asked.
+#[tokio::test]
+async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = room(dir.path(), Some("\"fence\""));
+    booked(&seat, vouched(), "skiff", "5e551011");
+    let before = told(&seat).await;
+    assert_eq!(
+        before["Ok"]["StartedOwn"]["asked"]["from"],
+        json!("kestrel"),
+        "told who asked: {before}"
+    );
+    let most = "a command named may be 64 words and 8192 bytes at most";
+    for (command, why) in [
+        (json!([]), "a command names a program"),
+        (Value::from(vec!["pi"; 65]), most),
+        (
+            json!(["pi", "a\u{0}b"]),
+            "a command's words hold no NUL, which no program is started with",
+        ),
+    ] {
+        let naming = json!({"AgainOwn": {"command": command}});
+        let (_, refused) = asked(client_with(&seat, &Holdings::default()), naming).await;
+        assert_eq!(refused, json!({"Err": why}));
+        assert_eq!(told(&seat).await, before, "after one refused so: {why}");
+    }
+}
+
 // The council on this change: a node that couldn't read its seats
 // knows of no mark and marks each hold only as it looks, so a hold
 // that named its next before such a node began was told its first
