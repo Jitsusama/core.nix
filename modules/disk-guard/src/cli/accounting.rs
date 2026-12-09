@@ -4,7 +4,9 @@
 
 use super::{Env, failed};
 use crate::accounting::Account;
+use crate::swap::Peaks;
 use crate::units::{float, shown as size};
+use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;
 use terminal_kit::layout::{self, Align};
@@ -45,6 +47,33 @@ fn share(part: u64, whole: u64) -> String {
     format!("{:.1}%", float(part) / float(whole) * 100.0)
 }
 
+/// Each day's most swap, as the answer's `swap_peaks` holds them.
+fn peaks_said(peaks: &Peaks) -> Vec<Value> {
+    peaks
+        .iter()
+        .map(|(day, peak)| {
+            json!({"day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk})
+        })
+        .collect()
+}
+
+/// The most swap in use and the most written to the disk over the days
+/// kept, each with its day, or nothing where no day is kept.
+fn peaks_in_words(peaks: &Peaks) -> Option<String> {
+    let (used_on, used) = peaks.iter().max_by_key(|(_, peak)| peak.used)?;
+    let (disk_on, disk) = peaks.iter().max_by_key(|(_, peak)| peak.on_disk)?;
+    let over = match peaks.len() {
+        1 => "On the one day kept".to_owned(),
+        days => format!("Over the {days} days kept"),
+    };
+    Some(format!(
+        "{over}, the most swap in use was {} ({used_on}) and the most written to the \
+         disk was {} ({disk_on}).",
+        size(used.used),
+        size(disk.on_disk),
+    ))
+}
+
 /// The account of the disk `path` is on.
 pub(super) fn account(
     env: &Env,
@@ -59,8 +88,12 @@ pub(super) fn account(
             failed(error)
         }
     })?;
+    // What the account's guard kept of swap's most each day, if it runs.
+    let peaks = crate::swap::load(&env.state);
     if context.format().is_json() {
-        return context.answer_to(out, &account.json()).map_err(failed);
+        let mut answer = account.json();
+        answer["swap_peaks"] = peaks_said(&peaks).into();
+        return context.answer_to(out, &answer).map_err(failed);
     }
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
     let opening = format!(
@@ -133,6 +166,9 @@ pub(super) fn account(
         })
         .collect();
     blocks.push(swapping);
+    if let Some(most) = peaks_in_words(&peaks).filter(|_| !account.swap.is_empty()) {
+        blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
+    }
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
 }

@@ -10,7 +10,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::{in_agents_cgroup, pineapple, record, scratch};
+use super::{agents_run_this, pineapple, record, scratch};
 
 #[test]
 fn it_resumes_what_a_scope_names_out_of_pis_reach() {
@@ -43,12 +43,12 @@ fn it_resumes_what_a_scope_names_out_of_pis_reach() {
 /// pi's reach; none where this case runs within it, which is checked to
 /// refuse and leave the stop standing.
 fn typed_resume_says(state: &Path, case: &str) -> Option<String> {
-    let under_pi = std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup(case);
+    let under_pi = agents_run_this(case);
     let said = pineapple(state, &["resume", "pr:example/shop#12"], false);
     if under_pi {
         // An agent running this case is under pi, or where only agents
         // and services run, whatever it clears.
-        assert!(!said.status.success(), "refused under pi: {said:?}");
+        assert_eq!(said.status.code(), Some(77), "refused under pi: {said:?}");
         assert_eq!(
             record(state)["resumed"],
             Value::Null,
@@ -216,7 +216,7 @@ fn a_typed_resume_with_no_plan_leaves_joels_stop_on_everything_standing() {
     .expect("Joel's stop on everything is written");
     paused(&state);
     let case = "the resume under Joel's stop on everything with no plan";
-    let under_pi = std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup(case);
+    let under_pi = agents_run_this(case);
     let said = pineapple(&state, &["resume", "all"], false);
     let kept: Value =
         serde_json::from_str(&fs::read_to_string(&stop).expect("kept")).expect("json");
@@ -231,11 +231,14 @@ fn a_typed_resume_with_no_plan_leaves_joels_stop_on_everything_standing() {
     );
     let why = String::from_utf8_lossy(&said.stderr);
     assert!(
-        under_pi
-            || (said.status.code() == Some(78)
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(78)
                 && why.contains("this machine has no pause plan")
-                && why.contains("no-plan.json")),
+                && why.contains("no-plan.json")
+        },
         "out of pi's reach it is the missing plan that refuses it, named with its \
-         file: {said:?}"
+         file; under pi it is refused as any resume is: {said:?}"
     );
 }

@@ -5,5 +5,9 @@
   chunks, saying files must go only when the last finished or failed for want of room,
   whatever an earlier step met, ending well when left short only by full chunks or 06:00, and
   failing when no step finished, the half-full one was killed by day or failed for anything
-  but room, or its usage can't be read
+  but room, or its usage can't be read; and with enough in no chunk its metadata chunks are
+  packed only while they hold empty more than half of what's in them and more than 8 GiB,
+  stopping at the first step that leaves a quarter of it, 4 GiB at least, or at chunks 70%
+  full, ending well there or at 06:00, and failing when no step finished, the last one
+  didn't or the usage says nothing of them
 ''
