@@ -252,8 +252,11 @@ fn what_a_far_machine_says_or_calls_itself_reaches_joels_line_plain() {
         .collect();
     let line = pause::said("stopping", &many, None);
     assert!(
-        line.chars().count() <= pause::LINE_MOST + 5 && line.ends_with("so its agents run on"),
-        "forty machines with long names keep the line under journald's bound, and its \
+        line.chars().count() <= pause::LINE_MOST + 5
+            && line.starts_with("stopping nothing fully; 0\u{e9}")
+            && line.ends_with("so its agents run on"),
+        "forty machines with long names, none of which took the stop, keep the line \
+         under journald's bound, its opening that nothing was stopped fully, and its \
          end: {} characters",
         line.chars().count()
     );

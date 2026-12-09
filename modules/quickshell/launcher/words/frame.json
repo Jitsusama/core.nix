@@ -64,7 +64,8 @@
         "cameras",
         "light",
         "firmware",
-        "machines"
+        "machines",
+        "receptors"
       ],
       "commands": [
         "command:brightness",

@@ -85,6 +85,8 @@
   "launcher/Held.js"
   "launcher/RowsKept.js"
   "launcher/Order.js"
+  # How a place whose rows say a note and a side is searched.
+  "launcher/NameOrWords.js"
   "launcher/RowsTold.js"
   "launcher/Shared.js"
   "launcher/PlaceRow.js"

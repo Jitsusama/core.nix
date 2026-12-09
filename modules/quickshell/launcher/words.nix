@@ -43,6 +43,7 @@ let
     "location" = ./words/location.json;
     "machine" = ./words/machine.json;
     "machines" = ./words/machines.json;
+    "receptors" = ./words/receptors.json;
     "mail" = ./words/mail.json;
     "media" = ./words/media.json;
     "meet" = ./words/meet.json;
