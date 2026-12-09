@@ -18,16 +18,16 @@ pub(super) const TITLE_MOST: usize = 80;
 /// Whom the book of starts names for a seat's hold, beside the
 /// orchestrator its last presence named.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Book {
+pub(super) enum Names {
     /// No cell.
     Nobody,
     /// That orchestrator and no other cell.
-    Lead,
+    Same,
     /// A cell that is not that orchestrator.
     Others,
 }
 
-impl Book {
+impl Names {
     /// What the book's `cells` are beside `lead`.
     pub(super) fn beside(cells: &BTreeSet<String>, lead: &str) -> Self {
         if cells.iter().any(|cell| cell != lead) {
@@ -35,7 +35,7 @@ impl Book {
         } else if cells.is_empty() {
             Self::Nobody
         } else {
-            Self::Lead
+            Self::Same
         }
     }
 }
@@ -45,13 +45,13 @@ pub(super) enum By {
     /// The orchestrator its last presence named, which another
     /// session answers to, beside those the book of starts names
     /// for its hold, `book` saying whom.
-    Lead { book: Book },
+    Lead { book: Names },
     /// That orchestrator and those the book of starts names for its
     /// hold, `book` saying whom: the reading came up short and no
     /// session it did read answers to the first, so whether one
     /// does is not known, which the notice says whomever the book
     /// names.
-    Both { book: Book },
+    Both { book: Names },
     /// Those the book names, or nobody where it names none;
     /// `unanswered` where its presence named an orchestrator that no
     /// other session this node reads of answers to.
@@ -154,25 +154,40 @@ impl Seat<'_> {
         let book = "the starter and owner the book of starts names for its hold";
         // Writing to a string can't fail.
         let _ = match (self.last.is_some(), self.by) {
-            (true, By::Lead { book: Book::Nobody }) => write!(
+            (
+                true,
+                By::Lead {
+                    book: Names::Nobody,
+                },
+            ) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, whom this is told."
             ),
-            (true, By::Lead { book: Book::Lead }) => write!(
+            (true, By::Lead { book: Names::Same }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, whom this is told; the book of starts, this \
                  node's own record, names that address for its hold too."
             ),
-            (true, By::Lead { book: Book::Others }) => write!(
+            (
+                true,
+                By::Lead {
+                    book: Names::Others,
+                },
+            ) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This is told to that orchestrator and, \
                  since the book of starts is this node's own record, to the starter and \
                  owner that book names for its hold."
             ),
-            (true, By::Both { book: Book::Others }) => write!(
+            (
+                true,
+                By::Both {
+                    book: Names::Others,
+                },
+            ) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
@@ -180,14 +195,19 @@ impl Seat<'_> {
                  to that orchestrator all the same and, since the book of starts is this \
                  node's own record, to the starter and owner that book names for its hold."
             ),
-            (true, By::Both { book: Book::Nobody }) => write!(
+            (
+                true,
+                By::Both {
+                    book: Names::Nobody,
+                },
+            ) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
                  it did not check that a session answers to that orchestrator, whom alone \
                  this is told: the book of starts names no other cell to tell for its hold."
             ),
-            (true, By::Both { book: Book::Lead }) => write!(
+            (true, By::Both { book: Names::Same }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
@@ -201,7 +221,7 @@ impl Seat<'_> {
                  orchestrator, {lead}, that no other session this node reads of answers \
                  to, so this is told to {book}."
             ),
-            (true, _) => write!(
+            (true, By::Book { unanswered: false }) => write!(
                 text,
                 " The address and title are the session's own words; this is told to {book}."
             ),
