@@ -2,6 +2,9 @@
 # the realm's node serves, and asking a fresh pi, which the folder's checks.nix
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
+#
+# Long because Agents is the launcher's largest place: its 25 checks are
+# declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
   copied,
