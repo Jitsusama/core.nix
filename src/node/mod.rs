@@ -38746,7 +38746,18 @@ esac
 
     /// Links `skiff` to `tern`, the room [`easing_a_room_beside`] has
     /// beside it, whose stand-in node in `dir` says it started the one
-    /// start relayed to it.
+    /// start relayed to it, once `skiff`'s store reads of `tern` what
+    /// the stand-in says of the carries it takes and starts. The room
+    /// stands in that store before its link does, as
+    /// [`easing_a_room_beside`] kept it, so the link's reaching it
+    /// ([`linked_to_one_answering`]) says nothing of whether its own
+    /// word has come over that link. Where the stand-in says more of
+    /// carries than was kept, a carry asked before that word came
+    /// was kept and then failed at its share step, which read tern,
+    /// a worker by its booking, as declaring no carries: two gates
+    /// of 9 December 2026 went red so. Where the two say the same
+    /// of carries this waits on nothing, and the link's word may
+    /// come after.
     async fn tern_starting_one(
         skiff: &Shared<Memory>,
         dir: &Path,
@@ -38759,7 +38770,20 @@ esac
             attach: Vec::new(),
         };
         let answers = vec![Ok(Response::Started(began))];
-        linked_to_one_answering((skiff, &skiff.store), dir, tern, answers).await
+        let carries = |one: &facts::Machine| {
+            let said = one.declared.as_ref();
+            said.map(|said| (said.takes_carries, said.starts_carried.is_none()))
+        };
+        let told = carries(&tern);
+        let linked = linked_to_one_answering((skiff, &skiff.store), dir, tern, answers).await;
+        comes_of_looking("what tern says of carries is heard over its link", || {
+            let heard = skiff.store.machines();
+            heard
+                .iter()
+                .any(|one| one.name == "tern" && carries(one) == told)
+        })
+        .await;
+        linked
     }
 
     /// A room, as [`fenced`] has one, that says it is paid for.
@@ -39428,6 +39452,14 @@ esac
         );
         let relayed = || relayed_to(dir, "tern");
         comes_of_looking("its start is asked of tern", || {
+            // A carry that fails before then asks no start: said at
+            // once, with what the node kept of it, where it was
+            // waited out as a start that never came.
+            let kept = carries_kept(&socket);
+            assert!(
+                kept.len() < 2,
+                "the carry failed before its start was asked of tern: {kept:?}"
+            );
             tern_says_it_holds_harbours(skiff);
             !relayed().is_empty()
         })
