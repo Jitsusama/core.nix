@@ -23,8 +23,12 @@
 // given up on, answering late, leaves the mark of the one made in its
 // place. An answer that gives way to another, or comes
 // with nothing asked, is kept by its words and found again unasked, the
-// last few of them, till rows move under them or the search ends. It
-// exits 0 once every case holds, and otherwise 1, saying which didn't. Long because every case
+// last few of them, till rows move under them, the search ends or is told
+// to rest, the rows go undrawn or a daemon says hello. What was typed
+// inside a row goes at a closing too, and at a hello with the rows drawn
+// the words found and those answered inside a row are asked of the daemon
+// come, their rows standing till it answers. It exits 0 once every case
+// holds, and otherwise 1, saying which didn't. Long because every case
 // runs in that one turn, on one borrower and its link, each counting its
 // asks from those the last one made, so a part split from it would need
 // a check, a daemon stood in and a turn of its own.
@@ -81,6 +85,17 @@ ShellRoot {
 
         launcher: standIn
         settings: ({ name: "documents" })
+    }
+
+    // A place that searches its daemon through the borrower's rows and says
+    // nothing of its own about a search resting, as Programs, Code, Capture
+    // and Tabs are.
+    Launcher.Provider {
+        id: searcher
+
+        launcher: standIn
+        settings: ({ name: "calendar" })
+        searchedThrough: borrower
     }
 
     // Another place's rows, as a meeting's attachments are served, each
@@ -426,23 +441,110 @@ ShellRoot {
                 JSON.stringify([link.asked - reopened, borrower.asking]));
             borrower.drawn = false;
             openedAnew();
+            // A terminal's `launcher find` asks with the launcher shut, so no rows go undrawn
+            // after it to end the search: the launcher tells each place its search rests
+            // (Provider.qml's searchRests), and one that searches through its rows and says
+            // nothing more of it, as Programs, Code, Capture and Tabs do, ends that search.
+            // It held the find's answers till the next opening, and listed their words from
+            // them unasked (a council, 2026-12-09).
+            ["f1", "f2"].forEach(words => asked(words)());
+            const foundShut = !borrower.drawn && borrower.found.words === "f2"
+                && borrower.foundKept.has("f1");
+            searcher.searchRests();
+            Expect.expect("a search told to rest lets go what a find took with the rows undrawn",
+                foundShut && borrower.found.words === null && borrower.foundKept.size === 0,
+                JSON.stringify([foundShut, borrower.found.words,
+                    [...borrower.foundKept.keys()]]));
+            const restedFrom = link.asked;
+            borrower.drawn = true;
+            const afterRest = asked("f2");
+            Expect.expect("so the find's words are asked at the next opening",
+                link.asked === restedFrom + 1 && borrower.asking === "f2",
+                JSON.stringify([link.asked - restedFrom, borrower.asking]));
+            borrower.drawn = false;
+            afterRest();
             // A daemon's hello lets them go too: one come back that serves the same rows
             // moves none, so the answers of the daemon before stood, and words typed back to
-            // were listed from them with the new one never asked.
-            ["h1", "h2"].forEach(words => asked(words)());
+            // were listed from them with the new one never asked. Run as a restart is, the
+            // rows drawn and the link gone first: let go and no more, the rows drawn of the
+            // words found stood till the next key, so the one come is asked them, and its
+            // answer tells the place to list again.
+            const greeting = () => link.said(JSON.stringify({ id: "hello", state: link.state,
+                sources: link.sources, kinds: link.offered }));
+            borrower.drawn = true;
+            asked("h1")();
+            // Asked for at most two rows, as Capture asks for no more than it shows.
+            borrower.search("h2", 2);
+            const h2Ask = `find-${link.asked}`;
+            link.awaited[h2Ask]({ id: h2Ask, words: "h2", keys: ["row:calendar:own"] });
             const heldBefore = borrower.found.words === "h2" && borrower.foundKept.has("h1");
-            link.said(JSON.stringify({ id: "hello", state: link.state, sources: link.sources,
-                kinds: link.offered }));
+            link.gone();
+            const sentAtHello = [];
+            link.wire = { write: line => sentAtHello.push(JSON.parse(line)), flush: () => {} };
+            const greetedFrom = link.asked;
+            // Its key as long ago as a restart, so an ask stamped as a key's would be seen.
+            borrower.askedAt = 1;
+            greeting();
             Expect.expect("a daemon's hello lets go what the one before it found and kept",
                 heldBefore && borrower.found.words === null && borrower.foundKept.size === 0,
                 JSON.stringify([heldBefore, borrower.found.words,
                     [...borrower.foundKept.keys()]]));
-            const greetedFrom = link.asked;
+            Expect.expect("and asks the one come the words found, their rows being drawn",
+                link.asked === greetedFrom + 1 && borrower.asking === "h2"
+                    && borrower.askedAt === 1,
+                JSON.stringify([link.asked - greetedFrom, borrower.asking, borrower.askedAt]));
+            Expect.expect("for as many rows as they were asked for",
+                sentAtHello.length === 1 && sentAtHello[0].words === "h2"
+                    && sentAtHello[0].most === 2, JSON.stringify(sentAtHello));
+            link.wire = { write: line => {}, flush: () => {} };
+            let listedAgain = "";
+            const relists = words => {
+                listedAgain = words;
+            };
+            borrower.searched.connect(relists);
+            const helloAsk = `find-${link.asked}`;
+            link.awaited[helloAsk]({ id: helloAsk, words: "h2", keys: ["row:calendar:own"] });
+            borrower.searched.disconnect(relists);
+            Expect.expect("whose answer is taken and said, for the place to list again",
+                borrower.found.words === "h2" && listedAgain === "h2",
+                JSON.stringify([borrower.found.words, listedAgain]));
             const askedOfNew = asked("h1");
-            Expect.expect("and words it answered are asked of the one come",
-                link.asked === greetedFrom + 1 && borrower.asking === "h1",
+            Expect.expect("and words it answered and kept are asked of the one come",
+                link.asked === greetedFrom + 2 && borrower.asking === "h1",
                 JSON.stringify([link.asked - greetedFrom, borrower.asking]));
             askedOfNew();
+            // An ask already out at the hello is the one come's own, and its answer the
+            // newer words': the words found aren't asked over it.
+            const outAtHello = asked("h3");
+            const outFrom = link.asked;
+            greeting();
+            Expect.expect("words found aren't asked over an ask already out at the hello",
+                link.asked === outFrom && borrower.asking === "h3",
+                JSON.stringify([link.asked - outFrom, borrower.asking]));
+            outAtHello();
+            // Words lost as the daemon went are the ones typed last: the hello asks them,
+            // never the older words found before them.
+            borrower.search("h5");
+            link.gone();
+            link.wire = { write: line => {}, flush: () => {} };
+            const lostFrom = link.asked;
+            greeting();
+            Expect.expect("words lost are asked at the hello, rather than older ones found",
+                link.asked === lostFrom + 1 && borrower.asking === "h5",
+                JSON.stringify([link.asked - lostFrom, borrower.asking]));
+            const h5Ask = `find-${link.asked}`;
+            link.awaited[h5Ask]({ id: h5Ask, words: "h5", keys: ["row:calendar:own"] });
+            // With the rows undrawn nobody reads them: what a find took is let go and the
+            // one come is asked nothing.
+            borrower.drawn = false;
+            asked("h4")();
+            const undrawnFrom = link.asked;
+            greeting();
+            Expect.expect("undrawn, a hello lets go what was found and asks nothing",
+                borrower.found.words === null && link.asked === undrawnFrom
+                    && borrower.asking === "",
+                JSON.stringify([borrower.found.words, link.asked - undrawnFrom,
+                    borrower.asking]));
             borrower.ended();
             // What's typed can name a member every object has. Kept in a plain object, such
             // words read as on their way before they were asked, and never were (a council,
@@ -970,9 +1072,13 @@ ShellRoot {
             link.wire = { write: line => {}, flush: () => {} };
             const greeted = link.asked;
             hello();
-            Expect.expect("and is asked again once the daemon says hello",
-                link.asked === greeted + 1 && borrower.asking === "road",
-                JSON.stringify([link.asked - greeted, borrower.asking]));
+            // With it, the words a row's daemon couldn't answer, typed before the rows were
+            // drawn and so never kept as lost: refused, they're still what the row lists.
+            Expect.expect("and is asked again once the daemon says hello, as are the words a "
+                + "row's daemon couldn't answer",
+                link.asked === greeted + 2 && borrower.asking === "road"
+                    && borrower.typedAsking === `${move}\nlunches`,
+                JSON.stringify([link.asked - greeted, borrower.asking, borrower.typedAsking]));
             const again = `find-${link.asked}`;
             link.awaited[again]({ id: again, words: "road", keys: ["row:calendar:own"] });
             Expect.expect("its answer taken", borrower.found.words === "road",
@@ -1020,10 +1126,20 @@ ShellRoot {
                 hello();
                 Expect.expect(what, link.asked === before, link.asked - before);
             };
-            unasked("one typed back from to words whose answer is held isn't asked again", () => {
-                borrower.search("roads");
-                borrower.search("road");
-            });
+            // Typed back from to words whose answer is held, the lost ones are let go: what
+            // the hello asks is the words found, once, as it asks any found with rows drawn.
+            link.wire = null;
+            borrower.search("roads");
+            borrower.search("road");
+            link.wire = { write: line => {}, flush: () => {} };
+            const typedBackFrom = link.asked;
+            hello();
+            Expect.expect("one typed back from to words whose answer is held is asked as the "
+                + "words found, never as the lost ones",
+                link.asked === typedBackFrom + 1 && borrower.asking === "road",
+                JSON.stringify([link.asked - typedBackFrom, borrower.asking]));
+            const roadFound = `find-${link.asked}`;
+            link.awaited[roadFound]({ id: roadFound, words: "road", keys: ["row:calendar:own"] });
             unasked("one whose search ended isn't asked again", () => {
                 borrower.search("rows");
                 borrower.ended();
@@ -1212,6 +1328,77 @@ ShellRoot {
             Expect.expect("the search and what's typed in a row, both lost, are both asked again",
                 link.asked === bothLost + 2 && borrower.asking === "tue"
                     && borrower.typedAsking === `${move}\nwed`, typedState());
+            // What was typed inside a row goes with a closing, as what was found does: Code's
+            // files by name are found this way alone, and left, the last opening's answer
+            // listed the same words at the next unasked, a file deleted since among them (a
+            // council, 2026-12-09). An answer still out at the closing is let go with it.
+            borrower.ended();
+            const typedNamed = words => borrower.typedIn(move, words)?.map(made => made.name)
+                .join(", ");
+            // The last ask made answered, as `answer` says it but for what `otherwise` holds.
+            const typedAnswers = (words, otherwise) => {
+                const id = `find-${link.asked}`;
+                link.awaited[id](Object.assign(answer(words), { id }, otherwise));
+            };
+            borrower.typedIn(move, "thu 5");
+            typedAnswers("thu 5", {});
+            const listedOpen = typedNamed("thu 5");
+            borrower.typedIn(move, "thu 6");
+            const outAtShut = `find-${link.asked}`;
+            borrower.drawn = false;
+            link.awaited[outAtShut](Object.assign(answer("thu 6"), { id: outAtShut }));
+            Expect.expect("rows going undrawn let go what was typed inside a row, and an "
+                + "answer still out",
+                listedOpen === "Thursday" && borrower.typing.words === null
+                    && borrower.typedAsking === "", `${listedOpen} ${typedState()}`);
+            borrower.drawn = true;
+            const reopenedTyped = link.asked;
+            const listedAnew = typedNamed("thu 5");
+            Expect.expect("so the same words inside the same row are asked at the next opening",
+                link.asked === reopenedTyped + 1 && listedAnew === ""
+                    && borrower.typedAsking === `${move}\nthu 5`,
+                `${link.asked - reopenedTyped} ${listedAnew} ${typedState()}`);
+            typedAnswers("thu 5", {});
+            // At a hello it's the daemon before's finding, as what was found is, and no
+            // refresh asks answered words again: the one come is asked them, the rows
+            // standing till its answer takes their place, still timed from their key.
+            link.gone();
+            link.wire = { write: line => {}, flush: () => {} };
+            const typedHello = link.asked;
+            borrower.typedAt = 1;
+            hello();
+            Expect.expect("answered inside a row, its words are asked of a daemon come, the "
+                + "rows standing",
+                borrower.typedAsking === `${move}\nthu 5` && borrower.typedAt === 1
+                    && typedNamed("thu 5") === "Thursday" && link.asked === typedHello + 1,
+                `${link.asked - typedHello} ${borrower.typedAt} ${typedState()}`);
+            typedAnswers("thu 5", { keys: [] });
+            Expect.expect("till its answer takes their place", typedNamed("thu 5") === "",
+                typedState());
+            // Answered again, they're asked of the next daemon come as well.
+            const typedNext = link.asked;
+            hello();
+            Expect.expect("and are asked of the next one come too",
+                link.asked === typedNext + 1 && borrower.typedAsking === `${move}\nthu 5`,
+                `${link.asked - typedNext} ${typedState()}`);
+            // An ask still out at a hello is the one come's own: it isn't asked over.
+            const typedOut = link.asked;
+            hello();
+            Expect.expect("words still asked inside a row aren't asked over at a hello",
+                link.asked === typedOut, link.asked - typedOut);
+            typedAnswers("thu 5", {});
+            // An answer taken with the rows undrawn is read by nobody: a hello lets it go,
+            // and its words are asked as they're next typed.
+            borrower.drawn = false;
+            borrower.typedIn(move, "thu 7");
+            typedAnswers("thu 7", {});
+            const typedShut = link.asked;
+            const heldShut = borrower.typing.words;
+            hello();
+            Expect.expect("undrawn, a hello lets go what was typed inside a row and asks nothing",
+                heldShut === "thu 7" && borrower.typing.words === null
+                    && link.asked === typedShut, `${heldShut} ${typedState()}`);
+            borrower.drawn = true;
             borrower.ended();
             borrower.drawn = false;
             link.wire = null;
