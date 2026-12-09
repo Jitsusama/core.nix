@@ -244,6 +244,12 @@ areas sharing one would hide one from a reader:
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
   is carried nowhere still; the word crosses the wire as it is read.
+- `lent_line.rs`: what a carry's own line lends its arrival. It is
+  the bookings of the address that line names and nothing wider, so
+  no weighing of the start takes a room for agents that another's
+  make booked; a machine nobody booked is lent nothing; and the log
+  says once when a line read ahead of a start's waits lends it
+  nothing at its placing.
 - `treeless.rs`: a start that names a zone on a machine whose cut of a
   tree fails. An agent's at home for want of its folder runs nothing
   and says why last, its maker's relay begins where it would have, and

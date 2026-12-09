@@ -8434,6 +8434,13 @@ enum Admits {
     /// taken as every admits take it, so what holds that run to its room
     /// is the one machine it names.
     Rooms,
+    /// Of the machines booked here, only those booked for this
+    /// address, a room made for agents to share or not: what the line
+    /// of a carry this node kept lends that carry's arrival
+    /// ([`Shared::admits_arriving`]). It reads no room as every
+    /// agent's, so however late the start is weighed, a machine let
+    /// go and made again by another meanwhile takes none of it.
+    Lent(String),
 }
 
 impl Admits {
@@ -8454,6 +8461,7 @@ impl Admits {
         match self {
             Self::All => true,
             Self::Asker(told) if told == made::PERSON => the_persons,
+            Self::Lent(told) => told != made::UNKNOWN && booked == Some(told.as_str()),
             _ if room => true,
             Self::Rooms => false,
             Self::Granted => named && the_persons,
@@ -22624,18 +22632,33 @@ impl<S: Store> Shared<S> {
     /// It places the start alone: a machine stopped or to be made is
     /// still started and made for who asks.
     ///
+    /// What it lends is that address's bookings and nothing wider
+    /// ([`Admits::Lent`]): no room for agents that another's make
+    /// booked, whenever the start is weighed by them.
+    ///
     /// The carry's line is read once, ahead of every wait the start
     /// makes (`by`, [`Self::carried_as`]), and each look ahead of the
     /// start reads the same ([`Self::admits_ahead`]), saying nothing.
+    /// Where the machine is booked by then for another than that
+    /// address, and for no start of who asks, the line lends nothing
+    /// and the log says so, once, as the start is placed.
     fn admits_arriving(&self, asked: &Start, by: &WeighedBy, admits: Admits) -> Admits {
-        let Some((to, session, address)) = self.lent(asked, by, &admits) else {
+        let Some((to, session, address, lends)) = self.lent(asked, by, &admits) else {
             return admits;
         };
+        if !lends {
+            said!(
+                "the arrival of {session:?} on {to} is lent no booking: {to} is booked for \
+                 another than {address}, which the carry this node kept of it names, and for no \
+                 start of who asks it, so it is placed as who asks it alone"
+            );
+            return admits;
+        }
         said!(
             "the arrival of {session:?} on {to} may be placed as {address}, which the carry this \
              node kept of it names, since {to} is booked for no start of who asks it"
         );
-        Admits::Asker(address.to_owned())
+        Admits::Lent(address.to_owned())
     }
 
     /// [`Self::admits_arriving`] for a look ahead of the start
@@ -22644,34 +22667,42 @@ impl<S: Store> Shared<S> {
     /// the machine the start will be placed on.
     fn admits_ahead(&self, asked: &Start, by: &WeighedBy, admits: Admits) -> Admits {
         match self.lent(asked, by, &admits) {
-            Some((_, _, address)) => Admits::Asker(address.to_owned()),
-            None => admits,
+            Some((_, _, address, true)) => Admits::Lent(address.to_owned()),
+            Some(_) | None => admits,
         }
     }
 
     /// The one machine `asked` names, with the session and the
-    /// address a carry's line lends its arrival there (`by`), where
-    /// `admits`, its asker's, doesn't take that machine and it is
-    /// booked for that address. Both are asked as each look and the
-    /// placing are made: the line was read ahead of the waits, and a
-    /// machine let go and made again under its name meanwhile is
-    /// its new maker's, a room for agents too, which no line opens.
+    /// address a carry's line names for its arrival there (`by`),
+    /// where that machine is booked and `admits`, its asker's,
+    /// doesn't take it; and whether the line lends it that address's
+    /// bookings, which it does where the machine is booked for that
+    /// address ([`Admits::Lent`]). Both are asked of one reading of
+    /// the booking, as each look and the placing are made: the line
+    /// was read ahead of the waits, and a machine let go and made
+    /// again under its name meanwhile is its new maker's, a room for
+    /// agents too, which no line opens.
     fn lent<'a>(
         &self,
         asked: &'a Start,
         by: &'a WeighedBy,
         admits: &Admits,
-    ) -> Option<(&'a str, &'a str, &'a str)> {
+    ) -> Option<(&'a str, &'a str, &'a str, bool)> {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
         };
         let (session, address) = by.carried.as_ref()?;
-        let no_rooms = std::collections::BTreeSet::new();
-        let booked_for_it =
-            self.admitted_among(to, &Admits::Asker(address.clone()), &no_rooms, true);
-        let lends =
-            booked_for_it && !self.admitted_among(to, admits, &self.book.agent_rooms(), true);
-        lends.then_some((to.as_str(), session.as_str(), address.as_str()))
+        // Read ahead of the lock, as a file is.
+        let room = self.book.agent_rooms().contains(to);
+        let lends = {
+            let inner = self.lock();
+            let (_, booked) = inner.booked.get(to)?;
+            if admits.takes(booked.as_deref(), room, true) {
+                return None;
+            }
+            Admits::Lent(address.clone()).takes(booked.as_deref(), room, true)
+        };
+        Some((to.as_str(), session.as_str(), address.as_str(), lends))
     }
 
     /// Where `asked` is word for word the arrival of a carry this
@@ -30196,6 +30227,8 @@ mod tests {
     mod lends_beside;
     // And a carry to a lent machine that says it starts one.
     mod lent;
+    // And what a carry's own line lends its arrival.
+    mod lent_line;
     // And who a link's end says asked for a quest.
     mod named;
     // And who a room keeps as having asked a start relayed to it.
