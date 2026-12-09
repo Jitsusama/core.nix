@@ -10227,19 +10227,20 @@ is a terminal, says `Lost the link to MACHINE at HH:MM:SS. Trying
 again (try N); Ctrl+C closes this window.` and waits 1
 second, then twice as long each time up to 30, back to 1 after a join
 that held 45 seconds, which is longer than a try that died connecting
-at each of two addresses. `HH:MM:SS` is when the link was lost, by this
-machine's clock, and stays as first said; `N` counts the tries since,
-from 1; both begin anew at the drop that ends a join that held 45
-seconds, or one that ended otherwise. On a terminal the line ends in
-no new line and the next line said takes its row, so one line stays
-and counts; it is kept to one row, the last column left free: whole
-where it fits, without `; Ctrl+C closes this window` where only that
-fits, cut short where neither does, and whole where the terminal says
-no width. Elsewhere each is a line of its own. From the first drop
-on, the join gives SSH's words that name no `LogLevel` `-o
-LogLevel=FATAL` after `ssh`, so a try that cannot connect says
-nothing of its own, and SSH still says what ends a link for good, as
-a key refused. Before each try it asks this node's `Sessions`, and once they
+at each of two addresses. `HH:MM:SS` is when the join's SSH ended, by
+this machine's clock, and stays as first said; `N` counts the tries
+since, from 1; both begin anew at the drop that ends a join that held
+45 seconds, or one that ended otherwise. On a terminal that says its
+height the line is kept alone at the window's top. At try 1 the join
+puts the cursor on the last row and writes as many new lines as the
+window has rows, so what the window showed moves up whole and none of
+it is erased. Then, at every try, it clears the window from its first
+row down and says the line there, ended. What a try says, SSH or a
+program that makes SSH's connection, shows beneath the line until the
+next try clears it, as does what a session drew whose join dropped
+within the 45 seconds; SSH is given no `LogLevel`. Elsewhere, and on a
+terminal that says no height, each is a line of its own.
+Before each try it asks this node's `Sessions`, and once they
 list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is
 tried again. It exits with any other code the join ends with, and 130

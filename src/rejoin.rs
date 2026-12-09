@@ -24,12 +24,13 @@
 //!
 //! While a link is down the join keeps one line of it ([`Lost`]):
 //! when the link was lost, and the tries since, which count. Where a
-//! terminal shows it, each is said in the place of the one before,
-//! and SSH is told to say of a try only what ends a link for good.
-//! With the network down some three minutes, each try of each window
-//! had added a line of SSH's and a line of the join's beneath the
-//! last, none saying when the link went (Joel's home, 9 December
-//! 2026).
+//! terminal shows it, what the window showed is moved up whole once
+//! and the line is kept alone at the window's top, all beneath it
+//! cleared before each count, so what a try says, SSH or a program
+//! that makes its connection, shows only until the next. With the
+//! network down some three minutes, each try of each window had added
+//! a line of SSH's and a line of the join's beneath the last, none
+//! saying when the link went (Joel's home, 9 December 2026).
 //!
 //! Long because its tests, over half of it, each walk a window through
 //! its tries, what the node said of its session and the keys pressed.
@@ -126,19 +127,6 @@ pub fn kept_alive(words: Vec<String>) -> Vec<String> {
     over_ssh_with(words, &[interval, count, CONNECTS_WITHIN])
 }
 
-/// What SSH is told to say while a join tries again for a link it
-/// lost: only what ends a link for good, as a key refused does. A try
-/// that cannot connect ends as a dropped way does, which the line of
-/// [`Lost`] counts; SSH's own line of why, said each try, stood
-/// between that line and the next, so neither could stay in place.
-const QUIET: &str = "LogLevel=FATAL";
-
-/// `words` that join over SSH, with [`QUIET`] given after `ssh` where
-/// they name no such level themselves.
-fn quieted(words: Vec<String>) -> Vec<String> {
-    over_ssh_with(words, &[QUIET])
-}
-
 /// `words` that run `ssh`, with each of `options` they give none of
 /// that name given after `ssh`, ahead of all they say. Words that run
 /// anything but `ssh` are as they are.
@@ -187,33 +175,38 @@ impl Lost {
     /// The line, whole.
     #[must_use]
     pub fn said(&self) -> String {
-        format!("{}; Ctrl+C closes this window.", self.counted())
-    }
-
-    /// The line up to what Ctrl+C does, unended.
-    fn counted(&self) -> String {
         let Self { on, at, tries } = self;
-        format!("Lost the link to {on} at {at}. Trying again (try {tries})")
+        format!(
+            "Lost the link to {on} at {at}. Trying again (try {tries}); Ctrl+C closes \
+             this window."
+        )
     }
 
-    /// The line as one row of a terminal `columns` wide holds it, the
-    /// last column left free so nothing wraps: whole where it fits,
-    /// without what Ctrl+C does where only that fits, and cut short
-    /// where neither does. A line that wrapped could not be said
-    /// again in its place without the count of rows it took, which a
-    /// window resized between two tries changes.
-    #[must_use]
-    pub fn fitted(&self, columns: usize) -> String {
-        let room = columns.saturating_sub(1);
-        let whole = self.said();
-        if whole.chars().count() <= room {
-            return whole;
+    /// What keeps the line alone at the top of a terminal `rows` high,
+    /// or none where the terminal says no height. At the first try,
+    /// what the terminal shows is moved up whole first, by as many new
+    /// lines from its last row as it has rows, so its scrollback keeps
+    /// what an erase would lose. Then, at every try, the terminal is
+    /// cleared from its first row down and the line said there, ended:
+    /// what the try before said beneath it is gone, and what this one
+    /// says follows it.
+    ///
+    /// A line kept in place on a row of its own could not be. A
+    /// program that makes SSH's connection says what it will each time
+    /// it starts, at no level of SSH's, and SSH's own word of a
+    /// connection closed is of the level that ends a link for good;
+    /// and a row that scrolled is not where it was.
+    fn kept(&self, rows: u16) -> Option<String> {
+        if rows == 0 {
+            return None;
         }
-        let counted = format!("{}.", self.counted());
-        if counted.chars().count() <= room {
-            return counted;
-        }
-        counted.chars().take(room).collect()
+        let up = if self.tries == 1 {
+            format!("\x1b[{rows};1H{}", "\n".repeat(usize::from(rows)))
+        } else {
+            String::new()
+        };
+        let line = crate::declared::controls_escaped(&self.said());
+        Some(format!("{up}\x1b[H\x1b[J{line}\r\n"))
     }
 }
 
@@ -341,10 +334,10 @@ pub trait Joining {
     fn now(&self) -> String;
 
     /// Says the line of `lost` to the person before a try for the
-    /// link again: where a terminal shows it, in the place of the
-    /// line said before the try that just dropped, and ending in no
-    /// new line, so one line stays and counts and the next thing said
-    /// takes its row.
+    /// link again: where a terminal shows it, alone at the top of the
+    /// window, all the try that just dropped said cleared from beneath
+    /// it, so one line stays and counts; and elsewhere as a line of
+    /// its own.
     fn counts(&mut self, lost: &Lost);
 
     /// Whether somebody is there to ask what to do once a try has
@@ -1072,24 +1065,13 @@ impl Joining for Over {
     }
 
     fn counts(&mut self, lost: &Lost) {
-        // Each try from here is one for a link already lost: what SSH
-        // would say of it failing again is what this line counts.
-        self.words = quieted(std::mem::take(&mut self.words));
-        if !crate::lines::read_at_a_terminal() {
-            said!("{}", lost.said());
-            return;
+        match lost.kept(crate::lines::terminal_rows()) {
+            Some(kept) => crate::lines::to_terminal(&kept),
+            // Nothing is kept in place where no terminal reads it, or
+            // one that says no height, which can't be told how far to
+            // move up what it shows: a line of its own a try.
+            None => self.say(&lost.said()),
         }
-        // A terminal that says no width is said the whole line.
-        let line = rustix::termios::tcgetwinsize(io::stderr())
-            .ok()
-            .map(|size| usize::from(size.ws_col))
-            .filter(|columns| *columns > 0)
-            .map_or_else(|| lost.said(), |columns| lost.fitted(columns));
-        let line = crate::declared::controls_escaped(&line);
-        // The row is cleared from its left edge, as before any line
-        // said, and the line left unended on it: the next line said,
-        // this one's own next among them, clears it the same way.
-        crate::lines::to_terminal(&format!("\r\x1b[K{line}"));
     }
 
     fn stays(&self, code: i32) -> bool {

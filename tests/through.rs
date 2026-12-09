@@ -1166,12 +1166,8 @@ fn a_cell_opened_through_a_room_is_joined_again_when_the_way_drops() {
     );
     assert_eq!(
         ssh_runs(dir.path()),
-        [
-            ASKED_OF_SKIFF.to_owned(),
-            format!("-o LogLevel=FATAL {ASKED_OF_SKIFF}")
-        ],
-        "skiff is asked again in the same words, by a way that ends when it dies, its SSH \
-         told to say only what ends a link for good"
+        [ASKED_OF_SKIFF.to_owned(), ASKED_OF_SKIFF.to_owned()],
+        "skiff is asked again in the same words, by a way that ends when it dies"
     );
 }
 
