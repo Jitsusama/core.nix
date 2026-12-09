@@ -409,6 +409,25 @@ in
       touch $out
     '';
 
+  # A source whose answer to what's typed throws costs only its own answer,
+  # said once in the journal, as modules/quickshell/tests/thrown.qml holds
+  # launcher/Thrown.js and the launcher's own source to it in Qt's own engine.
+  the-launcher-outlives-a-sources-throw =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-launcher-outlives-a-sources-throw" { } ''
+      cp ${../tests/thrown.qml} thrown.qml
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../Launcher.qml} launcher-view.txt
+      cp ${../launcher/Thrown.js} Thrown.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml thrown.qml
+      touch $out
+    '';
+
   # copied's walk and guard, by what it makes of tables given it, so nothing
   # is built: it copies every file a root reaches, walked here apart from it,
   # and nothing else; a row past the root in another order copies the same;

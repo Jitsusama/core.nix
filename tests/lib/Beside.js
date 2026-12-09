@@ -12,6 +12,20 @@ function text(address) {
     return request.responseText;
 }
 
+const SPACES = /\s+/u;
+
+// A file of the shell's own source a check copied beside a test, as the
+// launcher's, read without its comment lines, each run of spaces and line
+// ends as one space, so a wiring read from it holds however it's wrapped.
+function viewed(address) {
+    return text(address)
+        .split("\n")
+        .filter((line) => !line.trim().startsWith("//"))
+        .join(" ")
+        .split(SPACES)
+        .join(" ");
+}
+
 function json(address) {
     return JSON.parse(text(address));
 }

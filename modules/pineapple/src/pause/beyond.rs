@@ -62,9 +62,10 @@ pub(super) fn asked(
     for machine in &asked {
         let one = reach::elsewhere(plan, runs, machine, said, "stop");
         // A machine mycelium never ran the stop on is kept as not asked:
-        // its resume is tried once, which does nothing there if the stop
-        // never landed, and is let go if mycelium never runs that either,
-        // rather than tried each minute.
+        // its resume is tried once, which undoes nothing there if the stop
+        // never landed, leaving only the mark that has the stop do
+        // nothing should it land after, and is let go if mycelium never
+        // runs that either, rather than tried each minute.
         kept.push(
             Reached {
                 asked: one.reached,

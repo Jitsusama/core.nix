@@ -260,6 +260,30 @@ fn ripe_in(candidate: &Candidate, band: Band) -> Option<f64> {
     (candidate.idle < window).then_some(window - candidate.idle)
 }
 
+/// How long a `class` whose windows don't turn on what it is must idle
+/// before a disk no worse than filling takes it, if one ever does: the
+/// sooner of what a healthy and a filling disk wait for it, before which
+/// a survey for such a disk needn't date its kind again.
+pub fn calm_window(class: Class) -> Option<f64> {
+    let kind = Candidate {
+        path: PathBuf::new(),
+        class,
+        idle: 0.0,
+        size: 0,
+        occupied: false,
+        spent: false,
+        checkout: None,
+    };
+    let (_, windows) = windows(&kind);
+    match (
+        windows[Band::Healthy as usize],
+        windows[Band::Filling as usize],
+    ) {
+        (Some(healthy), Some(filling)) => Some(healthy.min(filling)),
+        (healthy, filling) => healthy.or(filling),
+    }
+}
+
 /// The group a band takes a candidate in, if it takes it at all.
 pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
     let (group, windows) = windows(candidate);

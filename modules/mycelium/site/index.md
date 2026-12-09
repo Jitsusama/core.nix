@@ -180,6 +180,18 @@ Nothing on it acts on the network.
   the whole map. The node keeps no link from an answer to its question,
   so any word since counts as one. The panel lists them under Answers
   Owed, oldest first, with who asked.
+- **A small empty ring at a cell's shoulder is a lost window.** A cell
+  whose record counts the terminals joined to it, which had one joined
+  and has none now, wears it, whoever shut the window. Now lists each
+  such cell, the latest first, and its drawer's first act reads Open a
+  Window on It. A cell nobody has joined on its first start wears
+  none. A session started again and not joined since reads as lost,
+  whether or not it had a window before, until somebody joins it: its
+  record can't yet tell the two apart.
+  Where a record says no count, as of a session started before
+  terminals were counted or one out of reach, the map marks nothing:
+  the cell's drawer says it is not known, and Now says once for how
+  many cells that is.
 - **Small grounds fold.** Where the cells standing by one cell would
   be drawn under 5 px across, or past 400 cells where they sit off the
   map, they draw as their ground alone, a shade fuller; they unfold as

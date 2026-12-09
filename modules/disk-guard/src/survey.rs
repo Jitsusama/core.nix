@@ -299,6 +299,11 @@ pub struct World<'a> {
     /// the roots on them spare a folder an hour and no longer: a build
     /// no walk has found is one the pass such a disk needs can't take.
     pub pressed: &'a std::collections::BTreeSet<u64>,
+    /// The devices of the disks no pass reaches past filling for, by
+    /// their band or a forecast's: on them what of quests' `tmp/` no such
+    /// pass takes is offered as an earlier survey found it, undated
+    /// (`sources::dated_after`).
+    pub calm: &'a std::collections::BTreeSet<u64>,
     /// The folders those walks couldn't list, or list all of, which the
     /// journal names: what lies past one is offered by nobody.
     pub unread: Vec<PathBuf>,

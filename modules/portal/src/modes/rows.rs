@@ -31,7 +31,7 @@ impl Modes {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::slice::from_ref;
 
     use crossterm::event::KeyCode;
@@ -42,7 +42,7 @@ mod tests {
     use crate::pressed::{CONTROL, NONE, key, pressed};
 
     /// The finder's list over nothing typed, its keys the list's.
-    fn over_the_list() -> Modes {
+    pub(in crate::modes) fn over_the_list() -> Modes {
         let mut modes = normal();
         let finds = [letter(' '), letter('f'), key(KeyCode::Esc, NONE)];
         pressed(&mut modes, &finds);

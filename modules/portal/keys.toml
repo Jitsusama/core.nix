@@ -89,13 +89,13 @@ goes = "next"
 # His own keys for `:bn` and `:bp`, the cells being the portal's buffers.
 [[key]]
 chord = "] b"
-does = "Open the next cell by name, as :bn does"
+does = "Open the next cell down the finder's list, as :bn does"
 act = "next-file"
 group = "cells/going"
 
 [[key]]
 chord = "[ b"
-does = "Open the cell before by name, as :bp does"
+does = "Open the cell before in the finder's list, as :bp does"
 act = "previous-file"
 group = "cells/going"
 
@@ -636,6 +636,41 @@ group = "finder/rows"
 chord = "Escape"
 does = "End the selection"
 when = "while selecting rows"
+act = "back"
+group = "finder/rows"
+
+# Cells are closed as his editor deletes whole lines: d d takes the chosen
+# row, or as many as the count before it says, and d the rows V selected.
+# It is his launcher's Close, which only he sends, so neither closes
+# anything: the line asks once, naming the cell and what stays, and only
+# the next key answers. Return closes what it named; Escape keeps it, and
+# so does any other key, which then does what it always does. A row that
+# is no cell has nothing to close. u brings no closed cell back yet.
+
+[[key]]
+chord = "d d"
+does = "Close the cell chosen, after asking"
+when = "in the finder's list"
+act = "ending"
+group = "finder/rows"
+
+[[key]]
+chord = "d"
+does = "Close the cells selected, after asking"
+when = "while selecting rows"
+act = "delete-motion"
+group = "finder/rows"
+
+[[key]]
+chord = "Return"
+does = "Close what the line asks about"
+when = "while the line asks whether to close"
+group = "finder/rows"
+
+[[key]]
+chord = "Escape"
+does = "Keep what the line asks about"
+when = "while the line asks whether to close"
 act = "back"
 group = "finder/rows"
 

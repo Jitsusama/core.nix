@@ -32,12 +32,24 @@ pub fn entries(dir: &Path) -> Vec<Entry> {
 
 /// The path of every entry of a scratch directory, none of them dated.
 pub fn listed(dir: &Path) -> Vec<PathBuf> {
+    listed_links(dir)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect()
+}
+
+/// The path of every entry of a scratch directory and whether it's a
+/// link, as its listing says, which reads no entry: none of them dated.
+pub fn listed_links(dir: &Path) -> Vec<(PathBuf, bool)> {
     let Ok(listing) = fs::read_dir(dir) else {
         return Vec::new();
     };
     listing
         .filter_map(Result::ok)
-        .map(|entry| entry.path())
+        .map(|entry| {
+            let link = entry.file_type().is_ok_and(|kind| kind.is_symlink());
+            (entry.path(), link)
+        })
         .collect()
 }
 
@@ -81,14 +93,19 @@ impl Young {
     /// Whether `path` was found last written less than `unwritten` awake
     /// seconds before `now`, so it needn't be dated to know it stays.
     pub fn still(&mut self, path: &Path, unwritten: f64, awake: &Awake, now: f64) -> bool {
-        let young = self
+        self.since(path, unwritten, awake, now).is_some()
+    }
+
+    /// The last write `path` was found with, while that is less than
+    /// `unwritten` awake seconds before `now`, as [`Young::still`] asks.
+    pub fn since(&mut self, path: &Path, unwritten: f64, awake: &Awake, now: f64) -> Option<f64> {
+        let written = self
             .written
             .get(path)
-            .is_some_and(|written| awake.since(written.min(now), now) < unwritten);
-        if young {
-            self.asked.insert(path.to_owned());
-        }
-        young
+            .copied()
+            .filter(|written| awake.since(written.min(now), now) < unwritten)?;
+        self.asked.insert(path.to_owned());
+        Some(written)
     }
 
     /// Keeps `entry` as found too young to offer at `now`. One with more
@@ -154,17 +171,18 @@ pub const QUEST_UNWRITTEN: f64 = 6.0 * 3_600.0;
 /// The candidate an entry of a quest at work's `tmp/` makes, once it's
 /// gone `QUEST_UNWRITTEN` awake with nothing written; none before.
 /// `size` is asked only then, as sizing is a walk of all of it. A link
-/// into the store is a root of a build, and goes by its own windows.
+/// into the store is a root of a build, and goes by its own windows;
+/// `link` is whether its listing says it's one, so no other is read.
 pub fn quest_candidate(
-    entry: &Entry,
+    (entry, link): (&Entry, bool),
     size: impl FnOnce() -> u64,
     awake: &Awake,
     now: f64,
 ) -> Option<Candidate> {
     let idle = idle(entry, awake, now);
     (idle >= QUEST_UNWRITTEN).then(|| {
-        let class = if std::fs::read_link(&entry.path)
-            .is_ok_and(|target| target.starts_with("/nix/store"))
+        let class = if link
+            && std::fs::read_link(&entry.path).is_ok_and(|target| target.starts_with("/nix/store"))
         {
             Class::QuestRoot
         } else {

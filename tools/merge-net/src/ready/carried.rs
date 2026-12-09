@@ -341,7 +341,7 @@ pub(super) fn forget(folder: &Path, old: &dyn Fn(&str) -> bool) {
 /// the net then fails on main, is one of a few dozen merges to
 /// revert, and `ready`'s own weighings never use up the time a writer
 /// had when it asked.
-const STANDS_FOR: u64 = 90 * 60;
+pub(super) const STANDS_FOR: u64 = 90 * 60;
 
 /// How far ahead of this machine's clock main's merge may be dated and
 /// still be read as made now, in seconds: two clocks drift by seconds,
@@ -361,6 +361,38 @@ fn parted_at(repo: &Path, commit: &str, main: &str) -> Option<u64> {
     let asked = ["log", "--first-parent", "--reverse", "--format=%ct", &since];
     let said = crate::git_at(repo, &asked).ok()?;
     said.lines().next()?.trim().parse().ok()
+}
+
+/// How many minutes behind `main` the commit `passed` was when `ready`
+/// first weighed a pass of its that may stand, kept and counted as a
+/// VM test's is, under the state folder `weighed.0` as of `weighed.1`
+/// seconds since the epoch: why its pass doesn't stand, where that or
+/// the weighing's own age is past [`STANDS_FOR`], or git didn't say
+/// when main made the first merge it lacks.
+pub(super) fn minutes_behind(
+    repo: &Path,
+    (passed, main): (&str, &str),
+    weighed: (&Path, u64),
+) -> Result<u64, String> {
+    let ((root, now), within) = (weighed, STANDS_FOR / 60);
+    let unknown = "how long it has been behind origin's main isn't known";
+    let parted = parted_at(repo, passed, main).ok_or(unknown)?;
+    let first = first_weighed(root, passed, parted, now);
+    let behind = since(parted, first).ok_or(unknown)? / 60;
+    let weighing = now.saturating_sub(first) / 60;
+    if behind > within {
+        return Err(format!(
+            "it was {behind} minutes behind origin's main when ready first weighed it, \
+             past the {within} a pass stands for"
+        ));
+    }
+    if weighing > within {
+        return Err(format!(
+            "ready first weighed it {weighing} minutes ago, past the {within} that \
+             weighing holds for"
+        ));
+    }
+    Ok(behind)
 }
 
 /// What comes of a head `commit` whose VM tests main's moves reach, as

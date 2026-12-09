@@ -228,6 +228,9 @@ pub struct Window<Out: Write> {
     /// its prompt, on a third thread, so neither of the others' asks
     /// gives way to it nor it to them.
     gathers: Sender<Asked>,
+    /// Where the cells Joel said to close are sent to be closed, on a
+    /// thread where nothing gives way: each one sent is closed.
+    closing: Sender<Vec<Cell>>,
     /// What places the cells in the finder's list, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
@@ -253,6 +256,14 @@ pub struct Window<Out: Write> {
     /// them, so a cell that can't be opened hides none after it and
     /// isn't asked for over and over.
     passed: Vec<String>,
+    /// The addresses of the cells `:bn` and `:bp` go round, in the
+    /// order the finder's list had them when the first of a run was
+    /// asked, until Joel does anything but go on to another cell: a
+    /// cell that takes a turn while he goes round moves in the list
+    /// and not under his feet, so the same command over and over
+    /// still visits every cell once. Empty while he isn't going
+    /// round.
+    ring: Vec<String>,
     /// The addresses of the cells that couldn't be opened when last
     /// asked for, each until it opens: the line names the key to the
     /// next only while a cell needs him that isn't one of them.
@@ -336,7 +347,11 @@ impl<Out: Write> Window<Out> {
             let _ = answers.send(Told::Reach(answered));
         });
         let answers = tell.clone();
-        let gathers = reach::asking(opens.reach, move |answered| {
+        let gathers = reach::asking(opens.reach.clone(), move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
+        let answers = tell.clone();
+        let closing = reach::closing(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
         let order = Order::of(&opens.held, opens.waits.clone());
@@ -363,6 +378,7 @@ impl<Out: Write> Window<Out> {
             looks,
             reads,
             gathers,
+            closing,
             order,
             waiting,
             clock: cells::now,
@@ -372,6 +388,7 @@ impl<Out: Write> Window<Out> {
             by: By::Back,
             before: None,
             passed: Vec::new(),
+            ring: Vec::new(),
             shut: opens.shut,
             unread: matches!(opens.came, Came::Needing | Came::Back),
             leaves: opens.leaves,
@@ -430,6 +447,7 @@ impl<Out: Write> Window<Out> {
             self.keeps_where_he_is();
         }
         self.rows_kept();
+        self.ends_kept();
         self.stand();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
@@ -517,6 +535,7 @@ impl<Out: Write> Window<Out> {
                 let naming = matches!(self.modes.mode, Mode::Command(_));
                 if his && !goes_on && !naming && !self.modes.goes() {
                     self.passed.clear();
+                    self.ring.clear();
                 }
                 for does in does {
                     match does {
@@ -529,6 +548,8 @@ impl<Out: Write> Window<Out> {
                         Does::Yank => self.yanks()?,
                         Does::Pick => self.picks(),
                         Does::Copy(count) => self.copies(count)?,
+                        Does::End(count) => self.ends(count),
+                        Does::Close => self.closes(),
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -1290,6 +1311,8 @@ mod tests {
         read: Receiver<Asked>,
         /// Each time it asks the node for every cell's lines.
         gathered: Receiver<Asked>,
+        /// The cells it has the node's thread close, each time it does.
+        closed: Receiver<Vec<Cell>>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1362,6 +1385,8 @@ mod tests {
         window.reads = reads;
         let (gathers, gathered) = mpsc::channel();
         window.gathers = gathers;
+        let (closing, closed) = mpsc::channel();
+        window.closing = closing;
         window.clock = || NOW;
         Opened {
             window,
@@ -1370,6 +1395,7 @@ mod tests {
             looked,
             read,
             gathered,
+            closed,
         }
     }
 
@@ -1618,6 +1644,16 @@ mod tests {
                 Asked::Lines => "lines".to_owned(),
             });
             looked.chain(asked).collect()
+        }
+
+        /// The cells the window has had the node close since this was
+        /// last read, by address, each time it did apart.
+        fn closes(&self) -> Vec<String> {
+            let named = |cells: Vec<Cell>| {
+                let addresses: Vec<String> = cells.into_iter().map(|cell| cell.address).collect();
+                addresses.join(" ")
+            };
+            self.closed.try_iter().map(named).collect()
         }
 
         /// How many times the window has asked the node for every
@@ -3853,12 +3889,13 @@ mod tests {
     }
 
     #[test]
-    fn bn_and_bp_go_round_every_cell_by_name_and_keep_the_keys() {
+    fn bn_and_bp_go_round_every_cell_and_keep_the_keys() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
-        // By name the four go Busy Elsewhere, Gate on a Room, lanes Are
-        // Woven, The Mirror Builds, whichever needs him and whatever
-        // the node holds them as. The gate is the one shown.
+        // As the list has them the four go The Mirror Builds, which
+        // needs him, and then, none saying a turn, by name: Busy
+        // Elsewhere, Gate on a Room, lanes Are Woven, whatever the
+        // node holds them as. The gate is the one shown.
         let more = [
             says("NEARBY", "lanes Are Woven", "quiet"),
             says("MOVING", "Busy Elsewhere", "moving"),
@@ -3909,6 +3946,118 @@ mod tests {
         assert_eq!(opened.asked(), ["join NEARBY"]);
     }
 
+    /// A window on the gate with the keys its own, the node holding
+    /// four cells: the mirror, which needs him, and three that have
+    /// taken turns, the lanes last, the rooms before them and the gate
+    /// before those, which isn't how their names would place them.
+    fn among_turns() -> Opened {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let turns = [
+            turned("GATE01", "Gate on a Room", "moving", 10),
+            turned("ROOMS1", "Rooms Link to Rooms", "moving", 20),
+            turned("NEARBY", "lanes Are Woven", "quiet", 30),
+        ];
+        node_says(&mut opened, &turns);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened
+    }
+
+    #[test]
+    fn bn_goes_down_the_list_as_the_finder_has_it_and_bp_up_it() {
+        let mut opened = among_turns();
+        // The list has the mirror, the lanes, the rooms and the gate.
+        // From the gate, its last, the next is round to the mirror; by
+        // name it would be the lanes.
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "NEARBY");
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "ROOMS1");
+        runs(&mut opened, "bp");
+        asked_for_and_shown(&mut opened, "NEARBY");
+        // His own keys for them go the same way.
+        opened.type_in("]b");
+        asked_for_and_shown(&mut opened, "ROOMS1");
+        opened.type_in("[b");
+        asked_for_and_shown(&mut opened, "NEARBY");
+    }
+
+    #[test]
+    fn a_turn_taken_while_he_goes_round_moves_no_cell_under_him() {
+        let mut opened = among_turns();
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        // The gate he left takes a turn, which puts it second in the
+        // list, under the mirror. He goes on round the cells as they
+        // stood when he set out: the lanes, the rooms, and only then
+        // the gate, each once.
+        let later = [turned("GATE01", "Gate on a Room", "moving", 40)];
+        node_says(&mut opened, &later);
+        for next in ["NEARBY", "ROOMS1", "GATE01"] {
+            runs(&mut opened, "bn");
+            asked_for_and_shown(&mut opened, next);
+        }
+        // Once he does anything else, a scroll here, he sets out anew
+        // by the list as it now stands, where the lanes are under the
+        // gate; as it stood before, the mirror was round from it.
+        let later = Instant::now() + Duration::from_secs(2);
+        opened.struck_at(KeyCode::Char('e'), KeyModifiers::CONTROL, later);
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "NEARBY");
+    }
+
+    #[test]
+    fn a_cell_the_node_let_go_while_he_goes_round_is_gone_past() {
+        let mut opened = among_turns();
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        // The lanes were next as he set out; the node holds them no
+        // more, so the next is the rooms.
+        let gone = json!({"gone": ["cell:NEARBY"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "ROOMS1");
+    }
+
+    #[test]
+    fn from_a_cell_the_node_let_go_bn_is_the_list_s_first_and_bp_its_last() {
+        // The node lets the gate go while it is the cell shown, so the
+        // cells gone round are the mirror, the lanes and the rooms,
+        // and he is on none of them.
+        let let_go = |opened: &mut Opened| {
+            let gone = json!({"gone": ["cell:GATE01"]});
+            let heard = Told::Node(Heard::Answer(gone));
+            opened.window.hear(heard).expect("it hears");
+        };
+        let mut opened = among_turns();
+        let_go(&mut opened);
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        let mut opened = among_turns();
+        let_go(&mut opened);
+        runs(&mut opened, "bp");
+        asked_for_and_shown(&mut opened, "ROOMS1");
+    }
+
+    #[test]
+    fn a_cell_that_came_while_he_goes_round_is_met_once_no_other_is_left() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "bn");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_refused("MIRROR");
+        // The lanes come to the node after he set out, so the cells he
+        // goes round don't hold them; the one they did hold can't be
+        // opened, and the lanes are met rather than none.
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "NEARBY");
+    }
+
     #[test]
     fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
@@ -3918,9 +4067,9 @@ mod tests {
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join MIRROR"]);
         opened.hears_refused("MIRROR");
-        // He is still on the gate, the first by name, so the one
-        // before it is the last: the mirror, refused or not. Gone on
-        // from the mirror, it would be the lanes.
+        // He is still on the gate, and the one over it in the list is
+        // the mirror, which needs him, refused or not. Gone on from
+        // the mirror, it would be round to the lanes.
         runs(&mut opened, "bp");
         assert_eq!(opened.asked(), ["join MIRROR"]);
     }
@@ -4047,8 +4196,9 @@ mod tests {
     #[test]
     fn tab_after_b_writes_each_cell_that_could_be_meant_and_return_opens_the_one_written() {
         let mut opened = among_lanes();
-        // The cells whose names hold what's typed, by name, each
-        // written by its address with its name at the line's right.
+        // The cells whose names hold what's typed, as the list has
+        // them, which is by name where none says a turn, each written
+        // by its address with its name at the line's right.
         opened.type_in(":b LA");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         written_and_said(&opened, "b LANES2", "Lanes \u{b7} 1 of 2");
@@ -4068,10 +4218,15 @@ mod tests {
         written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 1 of 1");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // With nothing said every cell could be meant, the one shown
-        // among them.
+        // among them, as the list has them: the one that needs him
+        // first, and back from nothing the last by name.
+        opened.type_in(":b ");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 1 of 5");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(":b ");
         opened.press(KeyCode::BackTab, KeyModifiers::SHIFT);
-        written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 5 of 5");
+        written_and_said(&opened, "b ROOM07", "Room 7 Holds \u{b7} 5 of 5");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // What no cell fits is said, and the line is left as typed.
         opened.type_in(":b zebra");
@@ -4682,6 +4837,39 @@ mod tests {
             !opened.rows().iter().any(|row| row.contains("MIRROR")),
             "a cell the node dropped is still listed"
         );
+    }
+
+    #[test]
+    fn tab_after_b_offers_the_cells_as_the_finder_s_list_has_them() {
+        let mut opened = among_turns();
+        // With nothing said: the mirror, which needs him, then the
+        // lanes, the rooms and the gate by the turns they took, the
+        // newest first, which isn't how their names would place them.
+        opened.type_in(":b ");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 1 of 4");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b NEARBY", "lanes Are Woven \u{b7} 2 of 4");
+        // A turn taken while he goes through them moves none: the
+        // gate, now the list's second, is still the fourth offered.
+        let later = [turned("GATE01", "Gate on a Room", "moving", 40)];
+        node_says(&mut opened, &later);
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b ROOMS1", "Rooms Link to Rooms \u{b7} 3 of 4");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b GATE01", "Gate on a Room \u{b7} 4 of 4");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // With a word said, the cell whose address starts with it,
+        // then those whose names hold it as the list has them: the
+        // mirror, which needs him, before the gate, which its name
+        // would put first.
+        opened.type_in(":b ro");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b ROOMS1", "Rooms Link to Rooms \u{b7} 1 of 3");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 2 of 3");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b GATE01", "Gate on a Room \u{b7} 3 of 3");
     }
 
     /// A cell as the node says one that last took a turn at a minute
@@ -6474,7 +6662,13 @@ mod tests {
     /// the keys the list's and the choice on its first row, the
     /// mirror's, with the row of the window that row is on.
     fn over_three_cells() -> (Opened, u16) {
-        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        over_three_cells_in(60)
+    }
+
+    /// The same in a window `columns` wide, whose line has the room
+    /// to say a note whole.
+    fn over_three_cells_in(columns: u16) -> (Opened, u16) {
+        let mut opened = opened_in("echo ready; sleep 30", (columns, 24));
         opened.until("ready");
         node_says(&mut opened, &all_turned(10));
         opened.finds();
@@ -6512,6 +6706,270 @@ mod tests {
     /// "Gate on a Room  GATE01\nRooms Link to Rooms  ROOMS1\n".
     const LAST_TWO: &str = "\u{1b}]52;c;R2F0ZSBvbiBhIFJvb20gIEdBVEUwMQpSb29tcyBMaW5rIHRv\
         IFJvb21zICBST09NUzEK\u{1b}\\";
+
+    /// What the line says at its right, whole, in a window wide
+    /// enough to say it so.
+    fn line_says(opened: &Opened) -> String {
+        at_right(&opened.rows()[23]).to_owned()
+    }
+
+    #[test]
+    fn d_d_asks_once_naming_the_cell_and_what_stays_and_only_return_closes_it() {
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.asked();
+        // The node has said the mirror's session, which works in a
+        // worktree: the ask says what stays as his launcher's does.
+        let seen = json!({"presence": {"cwd": "/home/joel/world/trees/mirror-1"}});
+        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        opened.type_in("dd");
+        assert_eq!(
+            line_says(&opened),
+            "close The Mirror Builds? \u{b7} its worktree and branch stay \u{b7} it still needs \
+             you \u{b7} Return closes it \u{b7} Escape keeps it"
+        );
+        assert_eq!(opened.closes(), [""; 0], "asking closed it");
+        assert!(
+            opened.rested_on().contains("The Mirror Builds"),
+            "asking moved the choice"
+        );
+        // Return closes that cell by the node, and opens nothing.
+        let answered = Instant::now();
+        opened.returns(answered);
+        assert_eq!(opened.closes(), ["MIRROR"]);
+        assert_eq!(opened.asked(), [""; 0], "Return opened the cell too");
+        assert_eq!(
+            line_says(&opened),
+            "closing The Mirror Builds \u{b7} its row goes once it has ended"
+        );
+        // Held, it does no more: the row under it isn't opened.
+        opened.returns(answered + Duration::from_millis(40));
+        assert_eq!(opened.closes(), [""; 0], "a held Return closed again");
+        assert_eq!(opened.asked(), [""; 0], "a held Return opened a cell");
+        // The node took it, which says nothing more, and the row
+        // goes as the node says the cell has ended.
+        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+        let took = Answered::Closed {
+            asked: vec![(mirror, Ok(()))],
+            unasked: Vec::new(),
+        };
+        opened.window.hear(Told::Reach(took)).expect("it hears");
+        assert_eq!(
+            line_says(&opened),
+            "closing The Mirror Builds \u{b7} its row goes once it has ended"
+        );
+        let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:MIRROR"]})));
+        opened.window.hear(gone).expect("it hears");
+        let listed = opened.rows()[..23].join("\n");
+        assert!(
+            !listed.contains("The Mirror Builds"),
+            "a cell that ended is still listed: {listed}"
+        );
+        // And the line, which said it was closing, says it closed.
+        assert_eq!(line_says(&opened), "closed The Mirror Builds");
+    }
+
+    /// Has the node say the cell at `address` has gone.
+    fn node_lets_go(opened: &mut Opened, address: &str) {
+        let gone = json!({"gone": [format!("cell:{address}")]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    #[test]
+    fn the_line_says_cells_closed_once_the_node_holds_none_of_them() {
+        let (mut opened, _) = over_three_cells_in(160);
+        // A fourth cell, listed under the three by its older turn.
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        node_says(&mut opened, &[keys]);
+        opened.type_in("jj2dd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["ROOMS1 KEYS02"]);
+        let closing = "closing 2 cells \u{b7} their rows go once they have ended";
+        node_lets_go(&mut opened, "ROOMS1");
+        assert_eq!(line_says(&opened), closing, "one of the two is held still");
+        node_lets_go(&mut opened, "KEYS02");
+        assert_eq!(line_says(&opened), "closed 2 cells");
+        // Words that took the line since are left as they are.
+        opened.type_in("ggdd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR"]);
+        opened.type_in("u");
+        let unbuilt = line_says(&opened);
+        node_lets_go(&mut opened, "MIRROR");
+        assert_eq!(line_says(&opened), unbuilt, "the line's words were taken");
+    }
+
+    #[test]
+    fn an_ask_about_several_is_let_go_once_other_cells_lie_on_its_rows() {
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("2dd");
+        // A cell listed under the rows asked over moves none of them,
+        // and the ask stands.
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        node_says(&mut opened, &[keys]);
+        assert!(
+            line_says(&opened).starts_with("close 2 cells?"),
+            "the ask went though its rows hold the same cells: {}",
+            line_says(&opened)
+        );
+        // That cell comes to need him and is listed among them, no
+        // key pressed: the line named neither cell, so it asks no
+        // more, and Return closes nothing.
+        let keys = turned("KEYS02", "Keys for Rooms", "needs-you", 11);
+        node_says(&mut opened, &[keys]);
+        assert_eq!(
+            line_says(&opened),
+            "the list moved under these rows \u{b7} nothing closed"
+        );
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), [""; 0], "cells it never named closed");
+    }
+
+    #[test]
+    fn escape_or_any_other_key_keeps_the_cell_and_return_is_then_the_list_s() {
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.asked();
+        opened.type_in("dd");
+        assert!(
+            line_says(&opened).starts_with("close The Mirror Builds?"),
+            "nothing asked: {}",
+            line_says(&opened)
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(at_right(&opened.rows()[23]).find("close"), None);
+        assert!(
+            opened.rested_on().contains("The Mirror Builds"),
+            "Escape did more than keep it"
+        );
+        // Return after it opens the row, as it does with nothing asked.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), [""; 0], "a cell kept was closed");
+        assert_eq!(opened.asked(), ["look away", "join MIRROR"]);
+        // A key that moves the choice keeps the cell too, and Return
+        // then is of the row it moved to: the rooms', two down.
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("ddj");
+        assert_eq!(at_right(&opened.rows()[23]).find("close"), None);
+        opened.type_in("j");
+        opened.asked();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), [""; 0], "a cell kept was closed");
+        assert_eq!(opened.asked(), ["look away", "join ROOMS1"]);
+        // A cell kept is no part of what is asked after it: Return
+        // then closes the cell that ask names, and it alone.
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("dd");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("jdd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["GATE01"], "a cell kept was closed");
+    }
+
+    #[test]
+    fn a_count_or_rows_selected_are_asked_about_once_naming_how_many() {
+        let (mut opened, top) = over_three_cells_in(160);
+        opened.type_in("2dd");
+        assert_eq!(
+            line_says(&opened),
+            "close 2 cells? \u{b7} their worktrees and folders stay \u{b7} 1 turn is cut short \
+             \u{b7} Return closes them \u{b7} Escape keeps them"
+        );
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR GATE01"]);
+        assert_eq!(
+            line_says(&opened),
+            "closing 2 cells \u{b7} their rows go once they have ended"
+        );
+        // V selects rows and one d asks about them, as it takes a
+        // selection of his editor's: the selection ends as it asks.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("jjd");
+        assert!(
+            line_says(&opened).starts_with("close 3 cells? \u{b7} their worktrees"),
+            "the three selected aren't asked about: {}",
+            line_says(&opened)
+        );
+        assert_eq!(
+            rows_looking(&opened, top, Looks::INVERSE),
+            [2],
+            "rows are selected still"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), [""; 0], "cells kept were closed");
+    }
+
+    #[test]
+    fn return_closes_the_cell_asked_about_whatever_the_list_lays_under_it() {
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("dd");
+        // The mirror ends by itself while the line asks, so the
+        // choice rests on another cell's row: Return is still of the
+        // cell the line names, and the node says what became of it.
+        let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:MIRROR"]})));
+        opened.window.hear(gone).expect("it hears");
+        assert!(
+            !opened.rested_on().contains("The Mirror Builds"),
+            "the mirror is listed still"
+        );
+        assert!(
+            line_says(&opened).starts_with("close The Mirror Builds?"),
+            "the ask went with the row: {}",
+            line_says(&opened)
+        );
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR"], "another cell was closed");
+    }
+
+    #[test]
+    fn a_cell_the_node_won_t_close_is_said_in_its_words_and_takes_a_standing_ask() {
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("dd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR"]);
+        // He asks about another cell before the node has answered.
+        opened.type_in("jjdd");
+        assert!(
+            line_says(&opened).starts_with("close Rooms Link to Rooms?"),
+            "the rooms aren't asked about: {}",
+            line_says(&opened)
+        );
+        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+        let refused = Failure::new(Exit::Refused, "the node refused to close MIRROR")
+            .because("it answered: only its person closes it");
+        let answered = Answered::Closed {
+            asked: vec![(mirror, Err(refused))],
+            unasked: Vec::new(),
+        };
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        assert_eq!(
+            line_says(&opened),
+            "can't close The Mirror Builds \u{b7} it answered: only its person closes it"
+        );
+        // Return under those words answers no ask: the rooms are
+        // kept, and their row is opened as Return opens any.
+        opened.asked();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), [""; 0], "closed under other words");
+        assert_eq!(opened.asked(), ["look away", "join ROOMS1"]);
+    }
+
+    #[test]
+    fn a_row_that_is_no_cell_has_nothing_to_close_and_u_brings_nothing_back_yet() {
+        let (mut opened, _) = over_three_cells_in(160);
+        // A level out the rows are lists, which nothing closes.
+        opened.type_in("-dd");
+        assert_eq!(line_says(&opened), "no cell on this row to close");
+        opened.type_in("2dd");
+        assert_eq!(line_says(&opened), "no cell among these rows to close");
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "u can't bring a closed cell back yet \u{b7} the launcher's :reopen can"
+        );
+        assert_eq!(opened.closes(), [""; 0], "something was closed");
+    }
 
     #[test]
     fn rows_selected_stay_the_rows_he_chose_as_the_node_lays_the_list_again() {
