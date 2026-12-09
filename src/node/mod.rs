@@ -28416,6 +28416,8 @@ mod tests {
     mod who_asked;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
+    // And that none ever joined a carried session, said and kept.
+    mod none_joined;
     // And a line that reached nobody.
     mod nowhere;
     // And who says how lines fare where a listing tells processes.

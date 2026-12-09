@@ -34,7 +34,7 @@ fn saying_starter(start: &Start, starter: &Value) -> Start {
 
 /// The arrival at skiff of `session`, carried from `from` in [`QUEST`]
 /// by the order of `by` or by nobody's, declaring what `fenced` does.
-fn arriving(fenced: &Start, session: &str, from: &str, by: Option<&str>) -> Start {
+pub(super) fn arriving(fenced: &Start, session: &str, from: &str, by: Option<&str>) -> Start {
     let ordered = by.map(|by| crate::carry::Ordered {
         by: by.to_owned(),
         why: WHY.to_owned(),
@@ -80,7 +80,7 @@ fn booked_last(dir: &Path) -> Value {
 /// `machine`, as the end of the link `machine` dialled does while it
 /// runs: the claim's file open and locked whole, under a state folder
 /// in `dir` that the node is made to say it keeps.
-fn ends_link_with(room: &mut Shared<Memory>, dir: &Path, machine: &str) {
+pub(super) fn ends_link_with(room: &mut Shared<Memory>, dir: &Path, machine: &str) {
     use std::os::unix::fs::MetadataExt;
     let state = dir.join("state");
     let mut keeps = (*room.keeps).clone().expect("it says its folders");
