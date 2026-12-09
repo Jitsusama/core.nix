@@ -84,7 +84,7 @@ fn a_resume_that_fails_part_way_names_what_it_ended_before_it_failed() {
 }
 
 #[test]
-fn a_resume_that_failed_is_told_with_each_stop_it_ended_after_its_cause_cut_short() {
+fn a_resume_that_failed_is_told_with_the_stops_it_ended_after_its_cause_cut_short() {
     let ids: Vec<String> = (10..22)
         .map(|at| format!("slack:C0ONE00001:17000000{at}.000100"))
         .collect();
@@ -101,8 +101,23 @@ fn a_resume_that_failed_is_told_with_each_stop_it_ended_after_its_cause_cut_shor
             ))
             && !line.contains('\n'),
         "a journal line cuts a long cause as any is cut, on one line, and names after \
-         it each stop the resume ended before it failed, none cut with the cause: \
+         it the stops the resume ended before it failed, none cut with the cause: \
          {line}"
+    );
+    let many: Vec<String> = (0..41).map(|nth| format!("s{nth}")).collect();
+    let line = told(
+        &Err(after(io::Error::other("why"), &many)),
+        "all",
+        false,
+        "there",
+    );
+    assert!(
+        line.ends_with(&format!(
+            ": why; ended before that and left so: {} and 1 more",
+            many[..40].join(", ")
+        )),
+        "past as many as a line names, the rest it ended are counted, as stops are \
+         named wherever a line names them: {line}"
     );
 }
 

@@ -204,6 +204,39 @@ fn a_stop_weighed_again_has_its_reply_aged_counted_and_dated_by_the_readers_cloc
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
+#[test]
+fn a_reader_in_shadow_weighs_a_reply_that_went_out_as_one_it_would_have_sent() {
+    let (origin, _) = stand_in();
+    let (home, state) = weighed_once(&origin);
+    // The ledger as a live reader leaves it: its reply's line says
+    // it went out.
+    let ledger = state.join("replies.jsonl");
+    let went: Vec<String> = std::fs::read_to_string(&ledger)
+        .expect("the ledger of the first weighing")
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .map(|mut line| {
+            line["shadow"] = json!(false);
+            format!("{line}\n")
+        })
+        .collect();
+    std::fs::write(&ledger, went.concat()).expect("the ledger of replies that went");
+    let again = weighed_again(&home, &origin);
+    assert!(
+        went.len() == 1
+            && each(&again, "gate")
+                == [
+                    "held:too-old",
+                    "held:repeat-in-thread",
+                    "held:repeat-in-thread"
+                ],
+        "a reader in shadow weighs each line of the ledger, so a reply that went \
+         out holds back the one it would send in that thread, as one it only would \
+         have sent does: {again:?} {went:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
 /// A link to nowhere at `stops`: no record is kept through it, and
 /// none is there to read.
 fn a_link_to_nowhere(stops: &Path) {

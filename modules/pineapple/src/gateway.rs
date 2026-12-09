@@ -180,7 +180,8 @@ fn listed(results: &str) -> Result<(usize, Vec<Message>, String), String> {
 /// The timestamps the results in `each` give, so the journal can say
 /// which message typed a result into its text, and none of its words:
 /// each is said no further than its digits and points, and one that
-/// opens with neither is left out.
+/// opens with neither, or whose digits and points run past
+/// [`NAME_MOST`], is left out.
 fn stamps(each: &[&str]) -> String {
     let stamps: Vec<&str> = each
         .iter()
@@ -195,7 +196,7 @@ fn stamps(each: &[&str]) -> String {
     stamps.join(", ")
 }
 
-/// The most characters of an id, a stamp or a thread that names a
+/// The most bytes of an id, a stamp or a thread that names a
 /// message. Slack's ids are a dozen or so and its stamps seventeen.
 /// One longer is none Slack gave: a result may be typed, and a key
 /// made of a long one would pass what a file's name may hold, so its

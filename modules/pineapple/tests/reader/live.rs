@@ -428,7 +428,7 @@ fn let_go_live_a_stop_kept_in_shadow_stands_for_real_unless_joel_resumed_it() {
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    let first = as_said(&stops).swap_remove(1).1["id"].clone();
+    let answered = as_said(&stops).swap_remove(1).1["id"].clone();
     let mut reading = reader_with(&home, &origin, &["--live"]);
     until_decided(&home, 8);
     until_a_line_and_a_round(&state.join("replies.jsonl"), &asked, "no reply was said");
@@ -447,7 +447,7 @@ fn let_go_live_a_stop_kept_in_shadow_stands_for_real_unless_joel_resumed_it() {
         .collect();
     assert!(
         kept == [(true, false), (true, false), (false, true)]
-            && would.iter().any(|line| line["key"] == first)
+            && would.iter().any(|line| line["key"] == answered)
             && would.iter().all(|line| line["shadow"] == true)
             && threads == [json!("1700000000.000001")],
         "a stop said live is kept over the record a reader in shadow kept of it, which \
