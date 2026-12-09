@@ -166,7 +166,7 @@ fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
         Some(3),
         "passing on how the join there ended"
     );
-    let words = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=5 -t -- \
+    let words = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -t -- \
                  skiff mycelium --realm work attach 5e55\n";
     assert_eq!(
         asked(dir.path()),
@@ -249,7 +249,7 @@ fn a_join_ends_well_once_the_node_says_the_session_has_ended() {
     );
     assert_eq!(
         asked(dir.path()),
-        "-o ConnectTimeout=5 -t -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -- skiff \
+        "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -- skiff \
          mycelium --realm work attach 5e55\n",
         "with no words given, it joins over SSH to the machine by its name, kept alive and \
          bound in connecting"

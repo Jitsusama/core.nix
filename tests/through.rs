@@ -1079,7 +1079,7 @@ fn attach(dir: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
 /// What skiff is asked, by the way kestrel's node says there, whole:
 /// with a terminal asked of skiff, whose line for its maker's key
 /// gives one (round council-20261206T224446246-000069, F12).
-const ASKED_OF_SKIFF: &str = "-o ConnectTimeout=5 -t -o ServerAliveInterval=5 -o \
+const ASKED_OF_SKIFF: &str = "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -o \
                               ServerAliveCountMax=3 -- worker@192.0.2.7 mycelium --realm work \
                               attach --on tern 5e55aaaa";
 

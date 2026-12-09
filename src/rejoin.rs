@@ -99,13 +99,20 @@ pub fn served(on: &str, joins: &[String], there: Vec<String>) -> Vec<String> {
 
 /// What bounds how long SSH has to reach a machine and open its
 /// session with it, where the words that join give no bound of their
-/// own: the bound a node's own asks over SSH carry. A try begun while
+/// own, three times the bound a node's own asks over SSH carry, which
+/// open no window. A try begun while
 /// the way is down then ends as a dropped way does within seconds,
 /// and the next follows it, where it waited as long as the system
 /// lets a connection wait, minutes after the way was back (Joel's
 /// home, 9 December 2026). A machine slower than this to answer is
-/// tried again too, where it was waited for.
-const CONNECTS_WITHIN: &str = "ConnectTimeout=5";
+/// tried again too, where it was waited for: so the bound is some ten
+/// times what the slowest of twenty connects from that home took to
+/// the end of SSH's key exchange through a tunnel's own program
+/// (1.45 seconds), since many windows that lose one link start as
+/// many tunnels at once, and a try cut short after the far SSH let
+/// it in counts there against every later one from the same
+/// address.
+const CONNECTS_WITHIN: &str = "ConnectTimeout=15";
 
 /// `words` that join over SSH, with [`KEPT_ALIVE`]'s options and
 /// [`CONNECTS_WITHIN`] given after `ssh` where the words give none of
@@ -218,7 +225,9 @@ pub struct Waits {
     /// The longest, however many tries in a row dropped.
     pub most: Duration,
     /// How long a try must have run to count as joined, so the drop that
-    /// ends it waits only `first` again.
+    /// ends it waits only `first` again: longer than a try that died
+    /// connecting at each of two addresses, [`CONNECTS_WITHIN`] at
+    /// each, which joined nothing.
     pub held: Duration,
     /// How long the node has to say a session ended whose join ended
     /// otherwise than as a dropped way does, before its window stays: a
@@ -234,7 +243,7 @@ impl Default for Waits {
         Self {
             first: Duration::from_secs(1),
             most: Duration::from_secs(30),
-            held: Duration::from_secs(10),
+            held: Duration::from_secs(45),
             settles: Duration::from_secs(2),
         }
     }
@@ -1496,7 +1505,7 @@ mod tests {
         let mut joining = Scripted::ending(&[
             (DROPPED, 0),
             (DROPPED, 0),
-            (DROPPED, 15),
+            (DROPPED, 50),
             (DROPPED, 0),
             (0, 0),
         ]);
@@ -1507,8 +1516,8 @@ mod tests {
 
         assert_eq!(
             joining.gaps(),
-            [1, 2, 15 + 1, 2],
-            "a join that held 15 seconds waits a second once it drops, then doubles again"
+            [1, 2, 50 + 1, 2],
+            "a join that held 50 seconds waits a second once it drops, then doubles again"
         );
     }
 
@@ -1562,7 +1571,7 @@ mod tests {
     // one.
     #[tokio::test(start_paused = true)]
     async fn a_link_lost_after_a_try_held_is_said_with_its_own_time_and_counted_from_one() {
-        let mut joining = Scripted::ending(&[(DROPPED, 0), (DROPPED, 15), (DROPPED, 0), (0, 0)]);
+        let mut joining = Scripted::ending(&[(DROPPED, 0), (DROPPED, 50), (DROPPED, 0), (0, 0)]);
 
         rejoin("skiff", &mut joining, Waits::default(), never())
             .await
@@ -1570,8 +1579,8 @@ mod tests {
 
         assert_eq!(
             joining.said,
-            [lost(0, 1), lost(16, 1), lost(16, 2)],
-            "the try that held 15 seconds ended 16 seconds in, and its drop is the first of its own"
+            [lost(0, 1), lost(51, 1), lost(51, 2)],
+            "the try that held 50 seconds ended 51 seconds in, and its drop is the first of its own"
         );
     }
 
@@ -2137,7 +2146,7 @@ mod tests {
                 "-o",
                 "ServerAliveCountMax=3",
                 "-o",
-                "ConnectTimeout=5",
+                "ConnectTimeout=15",
                 "-t",
                 "--",
                 "skiff",
@@ -2158,7 +2167,7 @@ mod tests {
             words(&[
                 "/usr/bin/ssh",
                 "-o",
-                "ConnectTimeout=5",
+                "ConnectTimeout=15",
                 "-oserveraliveinterval=30",
                 "-o",
                 "ServerAliveCountMax 9",
@@ -2174,7 +2183,7 @@ mod tests {
             "-o",
             "ServerAliveCountMax=3",
             "-o",
-            "ConnectTimeout=5",
+            "ConnectTimeout=15",
             "--",
             "skiff",
             "mycelium",
@@ -2202,7 +2211,7 @@ mod tests {
     // these hold the words run, and SSH's own bound is SSH's.
     #[test]
     fn words_over_ssh_are_bound_in_connecting_unless_they_say_otherwise() {
-        let bound = words(&["-o", "ConnectTimeout=5"]);
+        let bound = words(&["-o", "ConnectTimeout=15"]);
         let served = words(&[
             "ssh",
             "-t",
@@ -2228,9 +2237,12 @@ mod tests {
             &["/usr/bin/ssh", "-o", "connecttimeout 20", "--", "skiff"],
         ] {
             let kept = kept_alive(words(own));
-            assert!(
-                !kept.contains(&"ConnectTimeout=5".to_owned()),
-                "a bound the words give is theirs to keep: {kept:?}"
+            let bounds = (kept.iter())
+                .filter(|word| named(word.strip_prefix("-o").unwrap_or(word)) == "connecttimeout")
+                .count();
+            assert_eq!(
+                bounds, 1,
+                "a bound the words give is theirs to keep, and the only one: {kept:?}"
             );
         }
         let after = words(&["ssh", "--", "skiff", "ssh", "-o", "ConnectTimeout=1"]);

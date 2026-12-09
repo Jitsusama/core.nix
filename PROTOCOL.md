@@ -10210,12 +10210,15 @@ drops. SSH's words are given `-o ServerAliveInterval=5 -o
 ServerAliveCountMax=3` after `ssh`, served so and added to words that
 name neither, so a way that dies saying nothing, as a dock's address
 does when it is undocked, ends within 15 seconds rather than never.
-The join itself adds `-o ConnectTimeout=5` to SSH's words that name
+The join itself adds `-o ConnectTimeout=15` to SSH's words that name
 no such bound, served or not: SSH's own bound on each address it
-tries, the lookup of the name aside, so a try begun while the way is
-down ends as a dropped link does within seconds rather than when the
-system gives up on the connection. A bound on the line outranks one
-the person's SSH configuration names.
+tries, the lookup of the name aside, and, where a program of the
+person's SSH configuration makes the connection, on that program's
+start and the far SSH's first word together. So a try begun while the
+way is down ends as a dropped link does within seconds rather than
+when the system gives up on the connection, and one slower than the
+bound is tried again. A bound on the line outranks one the person's
+SSH configuration names.
 Each time it puts back the terminal modes the program there left set
 (the kitty keyboard flags, the alternate screen, a hidden cursor, a
 wrap at the last column turned off, mouse and focus reports and
@@ -10223,9 +10226,10 @@ bracketed paste) when its standard error
 is a terminal, says `Lost the link to MACHINE at HH:MM:SS. Trying
 again (try N); Ctrl+C closes this window.` and waits 1
 second, then twice as long each time up to 30, back to 1 after a join
-that held 10 seconds. `HH:MM:SS` is when the link was lost, by this
+that held 45 seconds, which is longer than a try that died connecting
+at each of two addresses. `HH:MM:SS` is when the link was lost, by this
 machine's clock, and stays as first said; `N` counts the tries since,
-from 1; both begin anew at the drop that ends a join that held 10
+from 1; both begin anew at the drop that ends a join that held 45
 seconds, or one that ended otherwise. On a terminal the line ends in
 no new line and the next line said takes its row, so one line stays
 and counts; it is kept to one row, the last column left free: whole
