@@ -53,6 +53,8 @@ pub fn token(mut command: Command) -> Result<Token, String> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     /// A token planted where a real one would be, to be looked for after.
@@ -80,16 +82,13 @@ pub(crate) mod tests {
     #[test]
     fn gh_is_asked_with_no_token_standing_in_for_its_sign_in() {
         let command = command(OsStr::new("gh"));
-        let removed: Vec<&OsStr> = command
+        let removed: BTreeSet<&OsStr> = command
             .get_envs()
             .filter(|(_, value)| value.is_none())
             .map(|(word, _)| word)
             .collect();
-        assert_eq!(
-            removed,
-            STANDS_IN.map(OsStr::new),
-            "a token word would reach gh"
-        );
+        let named = BTreeSet::from(["GH_TOKEN", "GITHUB_TOKEN"].map(OsStr::new));
+        assert_eq!(removed, named, "a token word would reach gh");
     }
 
     #[test]

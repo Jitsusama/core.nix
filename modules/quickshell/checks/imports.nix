@@ -280,12 +280,14 @@
   "launcher/Machines.qml" = [
     "Fuzzy.js"
     "When.js"
+    "launcher/NameOrWords.js"
     "launcher/RealmMachines.js"
   ];
   "launcher/Makings.js" = [ "launcher/Pacing.js" ];
   "launcher/Media.js" = [ "Music.js" ];
   "launcher/Moment.js" = [ "launcher/Numbers.js" ];
   "launcher/Most.js" = [ "launcher/Order.js" ];
+  "launcher/NameOrWords.js" = [ "Fuzzy.js" ];
   "launcher/Nearby.js" = [ "launcher/Order.js" ];
   "launcher/NeedsYou.js" = [ "launcher/Ago.js" ];
   "launcher/Networks.qml" = [
@@ -403,6 +405,12 @@
   "launcher/RealmMachines.js" = [
     "launcher/Machine.js"
     "launcher/Order.js"
+  ];
+  "launcher/Receptors.qml" = [
+    "Fuzzy.js"
+    "When.js"
+    "launcher/NameOrWords.js"
+    "launcher/ReceptorRows.js"
   ];
   "launcher/Recent.js" = [ "launcher/Order.js" ];
   "launcher/Recents.qml" = [ "launcher/Recents.js" ];
