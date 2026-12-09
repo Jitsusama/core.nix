@@ -65,30 +65,33 @@ impl Hold {
 /// kept. Whoever reads a record there and then puts one in its place
 /// holds it from that read to the place, so none of them writes the
 /// copy it read over what another placed since: Joel's press of
-/// Stop, a widening, and each record of a resume, a reader's own of
-/// a resume Joel typed among them. A press so waits only while
+/// Stop, a widening, each record of a resume, a reader's own of a
+/// resume Joel typed among them, and a reader's live stop kept over
+/// a record that reads. A press so waits only while
 /// another such record is read and put in place, its syncs included;
 /// a resume of several lets go between them, for less long than a
 /// folder found held is asked for again, so a press may wait through
 /// all of them.
 ///
-/// Whoever keeps a stop said takes no hold, so a stop said waits on
-/// no other record's syncs. Joel's own stop on everything is kept so,
-/// by the daemon or his command, under an id of its own moment that
-/// no alert offers a press under, so it meets none. A reader keeping
-/// one said writes only where it read no record, or a live one
-/// where it read one in shadow that nobody resumed (src/record.rs),
-/// and nothing holds it off a press of the same saying, or a resume
-/// of the one in shadow, between that read and its place. A reader
-/// seldom
+/// Whoever keeps a stop said where no record reads takes no hold,
+/// so a stop said waits on no other record's syncs. Joel's own stop
+/// on everything is kept so, by the daemon or his command, under an
+/// id of its own moment that no alert offers a press under, so it
+/// meets none. A reader keeping one said where it read no record
+/// writes unheld, and nothing holds it off a press of the same
+/// saying between that read and its place. A reader seldom
 /// keeps a stop under a saying whose alert offers the press, as it
 /// does one weighed again as a stop; where both fall in that moment
 /// the reader's record lands over the press's. A live reader's
 /// leaves a live stop standing all the same; one in shadow, or
 /// Joel's own saying kept as resumed, leaves none, the press
-/// answered as stopped. That window is left open. Nor does the
-/// script that keeps a stop another machine gave this one
-/// (src/pause/stop.sh). And every writer of a record writes it
+/// answered as stopped. That window is left open. Where a reader
+/// read one in shadow that nobody resumed, which a live one is kept
+/// over (src/record.rs), it holds the folder, reads the record
+/// again and leaves what a resume or a press has made of it since,
+/// so only there does a stop said wait on another's syncs. Nor does
+/// the script that keeps a stop another machine gave this one
+/// (src/pause/stop.sh) take a hold. And every writer of a record writes it
 /// through the one file beside it, so two writing one record at
 /// once, as one gone on unheld and the holder it waited for, may
 /// each put the other's bytes in place, or fail at its rename and
