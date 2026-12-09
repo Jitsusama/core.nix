@@ -1683,6 +1683,31 @@ Provider {
             console.info(`Now: look ${Presented.quoted(one.id)} was answered already`);
             return;
         }
+        // A row held still on screen (Steady.js) can offer a want-look's choices after its
+        // session lowered its want, its machine went out of reach or he put it off, so one
+        // is answered only while For You still lists it. One read away is off his list
+        // while it's held, so it's asked of those heard. One listed under its id that reads
+        // otherwise is another look of its session's, which an answer to this one would
+        // answer where it offers the same choice. A file's look told as another showing
+        // than the row was drawn at is one its session would refuse the answer for, and
+        // it's read as told, whether or not an answer to it is kept (LookWants.js's
+        // staleAs). Each is said on his foot where the press was his, since a Return that
+        // did nothing and said nothing read as one unheard; it's asked before anything is
+        // kept, so a stale press lays nothing over the answer kept for what now stands. A
+        // send made since, at no Return of his, is of a look drawn from those heard as it's
+        // sent (looksSeenBack), so it's never one of these.
+        const stale = LookWants.staleAs(one,
+            (listed => listed.waiting.concat(listed.reading))(
+                looksSeenAway[one.id] === undefined ? looks : wantLooksHeard),
+            looksSplit.waiting.concat(looksSplit.reading));
+        if (stale !== "") {
+            console.info(`Now: look ${Presented.quoted(one.id)} `
+                + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
+                + ", so it wasn't answered");
+            provider.launcher?.say([[waitingSaid(stale === "again" ? "shownAgain"
+                : "offList", {}), ""]], true);
+            return;
+        }
         answersSent += 1;
         const sent = answersSent;
         const at = Date.now();
@@ -1702,28 +1727,6 @@ Provider {
                 + ` quest ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers,
                 { [one.id]: keeping({ failed: "nobody" }) });
-            return;
-        }
-        // A row held still on screen (Steady.js) can offer a want-look's choices after its
-        // session lowered its want, so one is answered only while For You still lists it. A
-        // file's look is settled by its file, which Looks.answer reads, so it isn't asked.
-        // One read away is off his list while it's held, so it's asked of those heard. One
-        // listed under its id that reads otherwise is another look of its session's, which
-        // an answer to this one would answer where it offers the same choice. A file's
-        // look shown again since the row was drawn is another showing, which its session
-        // would refuse the answer for. Each is said on his foot where the press was his,
-        // since a Return that did nothing and said nothing read as one unheard.
-        const listed = looksSeenAway[one.id] === undefined ? looks : wantLooksHeard;
-        const now = listed.waiting.concat(listed.reading).find(each => each.id === one.id);
-        const gone = one.want !== undefined && now === undefined;
-        const again = now !== undefined && (one.want !== undefined
-            ? LookWants.saysOf(now) !== says : LookWants.shownAt(now) !== shown);
-        if (gone || again) {
-            console.info(`Now: look ${Presented.quoted(one.id)} was `
-                + `${gone ? "taken back" : "shown again as another"}, so it wasn't answered`);
-            if (later !== true)
-                provider.launcher?.say([[waitingSaid(gone ? "takenBack" : "shownAgain", {}),
-                    ""]], true);
             return;
         }
         const before = lookAnswers[one.id];
