@@ -569,7 +569,7 @@ ShellRoot {
                         theQuests.served.leftUnanswered();
                         expect("an ask the rows say was left unanswered is passed on",
                             root.leftSaid === leftBefore + 1, root.leftSaid - leftBefore);
-                        root.refreshedInAHold(laptop, prompt);
+                        root.listedOverAnAsk(laptop, prompt);
                     };
                 });
             });
@@ -578,32 +578,49 @@ ShellRoot {
         }
     }
 
-    // A refresh lists the words last listed, inside the wait of a key typed on from
-    // them. Listed from an answer held it asks nothing, and the key's words stay the
-    // ones searched last: moved to the refresh's, the key's own answer was said as
-    // dropped, which ends no held key's wait, so the key waited out its bound with its
-    // answer come (a council, 2026-12-09).
-    function refreshedInAHold(laptop, prompt) {
+    // The words a listing gives are the ones wanted from then, whether it asks or lists
+    // an answer held, and with no `awaits` before it, as Return's listing inside a key's
+    // turn has none. The launcher lists nothing but a held key's own words while one is
+    // held (awaited.qml holds that), so a listing's words are never ones typed over.
+    // Each is read by what Quests then says of an answer, found or dropped, since that
+    // is all the words searched last decide.
+    function listedOverAnAsk(laptop, prompt) {
         const foundBefore = root.saidFound;
         const droppedBefore = root.dropped.length;
-        expect("a key's words wait on the daemon", theQuests.awaits("retune"), "they don't");
-        const relisted = names(theQuests.search("20261003").rows);
-        root.waiting = "a held key's answer";
+        expect("words not answered wait on the daemon", theQuests.awaits("retune"),
+            "they don't");
+        // Typed back to words answered and listed with nothing weighed: the ask typed
+        // over is wanted no longer, so its answer is said as dropped. Left as the words
+        // wanted, it was said as found, and what's typed was listed once more for
+        // nothing (a council, 2026-12-09).
+        const back = names(theQuests.search("20261003").rows);
+        root.waiting = "an answer to words typed back from";
         root.pending = { words: "retune", then: () => {
-            root.waiting = "the first cases";
-            expect("a refresh listing answered words leaves a held key's answer said as found",
-                relisted === "Retune the prompt" && root.saidFound === foundBefore + 1
-                    && root.dropped.length === droppedBefore,
-                JSON.stringify([relisted, root.saidFound - foundBefore,
+            expect("answered words listed over an ask leave that ask's answer said as dropped",
+                back === "Retune the prompt" && root.saidFound === foundBefore
+                    && JSON.stringify(root.dropped.slice(droppedBefore)) === "[true]",
+                JSON.stringify([back, root.saidFound - foundBefore,
                     root.dropped.slice(droppedBefore)]));
-            // With nothing asked, a listing of words answered is what was searched last,
-            // as any search's words are.
-            theQuests.search("20261003");
-            expect("answered words listed with nothing asked are the words searched last",
-                theQuests.searchedLast === "20261003", theQuests.searchedLast);
-            root.acts(laptop, prompt);
+            // A listing that asks, with nothing weighed before it, wants its own answer:
+            // said as found, so what's typed is listed again with it. With the words left
+            // where they were it was said as dropped and never listed.
+            theQuests.search("laptop");
+            root.waiting = "an answer to words a listing asked";
+            root.pending = { words: "laptop", then: () => {
+                root.waiting = "the first cases";
+                expect("a listing that asks with nothing weighed has its answer said as found",
+                    root.saidFound === foundBefore + 1
+                        && root.dropped.length === droppedBefore + 1,
+                    JSON.stringify([root.saidFound - foundBefore,
+                        root.dropped.slice(droppedBefore)]));
+                root.droppedByThen = root.dropped.length;
+                root.acts(laptop, prompt);
+            } };
         } };
     }
+
+    // How many answers Quests had said dropped once the cases above had read theirs.
+    property int droppedByThen: 0
 
     // What Return and the right arrow do on an open quest.
     function acts(laptop, prompt) {
@@ -719,10 +736,12 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
-            // Read again a stage on, nothing searched since: a drop said after the one
-            // the case above read, by an answer come in another order, is counted here.
+            // Read again a stage on, nothing searched since the cases that list over an
+            // ask read theirs: a drop said after those, by an answer come in another
+            // order, is counted here.
             expect("no answer said itself dropped after the last did",
-                JSON.stringify(root.dropped) === "[true]", JSON.stringify(root.dropped));
+                root.dropped.length === root.droppedByThen,
+                JSON.stringify(root.dropped.slice(root.droppedByThen)));
             const lines = theQuests.saidKept.worked - root.linesBefore;
             expect("a row told among as many has its line worked out, not every row's, and the"
                 + " launcher is told", root.changes > root.changesBefore && lines > 0

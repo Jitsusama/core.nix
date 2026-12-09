@@ -561,11 +561,17 @@ mod tests {
         fs::remove_dir(&stops).expect("no stops' folder");
         let mine = json!({"id": "s1", "shadow": false, "heard_at": 20, "resumed": null});
         let later = json!({"id": "s1", "shadow": false, "heard_at": 21, "resumed": null});
-        let (stands, said) = stood(&stops, "s1", &mine);
+        let ((stands, said), held) = placed::held(|| stood(&stops, "s1", &mine));
         assert!(
             stands.is_ok() && said.is_empty() && record_of(&dir, "s1") == mine,
             "it stands where no folder was, nothing there to say anything of: \
              {stands:?} {said:?}"
+        );
+        assert_eq!(
+            held,
+            [true, true],
+            "its folder made before it is asked for, so held as any is, from the \
+             read to the record's place"
         );
         let (stands, said) = stood(&stops, "s1", &later);
         assert!(
@@ -671,6 +677,19 @@ mod tests {
         assert!(
             resumed == ["a"] && made["resumed"] == json!({"at": 8, "by": "another"}),
             "one resumed since the listing keeps the resume it was given: {resumed:?} {made}"
+        );
+        let dir = state("raced-live");
+        let (resumed, made) = raced(&dir, true, &|| {
+            // Heard the same moment as the one listed, and live.
+            let live = json!({"id": "slack:C1:2.0", "shadow": false, "reaches": ["everything"],
+                "heard_at": 5, "resumed": null});
+            fs::write(dir.join("stops/slack-C1-2.0.json"), live.to_string()).expect("one live");
+        });
+        assert!(
+            resumed == ["a"] && made["shadow"] == false && made["resumed"].is_null(),
+            "what is there is picked again as it reads with the folder held, so one a \
+             resume of shadow stops listed in shadow and finds live is left standing: \
+             {resumed:?} {made}"
         );
     }
 

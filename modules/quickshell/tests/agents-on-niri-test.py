@@ -69,6 +69,8 @@ STEER = STATE / "pi/agentic-harness.pi/steer"
 # reads to call one whose owner is gone parked rather than closed.
 PARKS = STATE / "pi/agentic-harness.pi/park-workflow/parked"
 NODE = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
+# The node's process once the shell's fixture started it, for a case that holds it stopped.
+NODE_RAN: list[int] = []
 # Where the agents daemon serves Agents' rows, as its unit's socket is.
 ROWS = Path(os.environ["XDG_RUNTIME_DIR"]) / "daemons" / "agents.sock"
 # The realm's map as the daemon is told of it, as the account's unit tells it where local-sites
@@ -380,6 +382,7 @@ def shell() -> Iterator[Shell]:
         assert rows.poll() is None, (logs / "agents.log").read_text()
         assert time.monotonic() < deadline, "the agents daemon never listened"
         time.sleep(0.1)
+    NODE_RAN.append(node.pid)
     started = launcher_on_niri.started()
     yield started
     started.stop()
@@ -6045,6 +6048,26 @@ def test_the_first_opening_at_home_after_a_start_owes_none_of_agents_rows(shell:
     finally:
         shell.close_launcher()
     assert ended[-1].startswith("none of 0 "), f"the first opening owed Agents' rows: {ended}"
+
+
+def test_agents_top_rows_are_made_ahead_only_once_the_nodes_sessions_are_heard(
+    shell: Shell,
+) -> None:
+    """The top level's rows are made ahead only once the shell has heard the node's sessions.
+
+    A session's row takes what its Return does from its session as the row is made, so one
+    made before the shell heard the node's sessions kept the daemon's own Go To, which does
+    nothing, until the daemon told the row again (the round on #9114). The node is held
+    stopped as the shell starts, the agents daemon serving what it held, so the shell warms
+    with no session heard; the rows are said made only once the node goes on, after the mark,
+    which this waits on and on no time.
+    """
+    shell.launcher_closed()
+    with launcher_on_niri.stopped(NODE_RAN[-1]):
+        shell.restart()
+        launcher_on_niri.warmed(shell)
+        since = shell.mark()
+    shell.reported("top rows made as the shell started: ", lambda rest: int(rest) > 0, since)
 
 
 def wrap_quiet_for(shell: Shell, ms: int) -> str:

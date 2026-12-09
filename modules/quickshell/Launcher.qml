@@ -7470,6 +7470,10 @@ Scope {
     function moreFoundNow(fresh, text) {
         if (text !== typed || !open || asking || typed.trim() === "")
             return;
+        // Taken in after a key was held, it's for the words before that
+        // key's, which the key's own listing leaves behind.
+        if (!Awaited.listsAgain(answersAwaited))
+            return;
         // Rows held still take what was found in their order, waiting.
         if (fresh && !holdingRows)
             search(typed);
@@ -7503,6 +7507,10 @@ Scope {
     // or one whose late answer takes the place of what stood for it,
     // a selection on the first row, or one whose row went, is on the first.
     function reshow(count, ordered) {
+        // Not under a held key, whose own listing says it all afresh within
+        // its bound (Awaited.listsAgain says what listing again then cost).
+        if (!Awaited.listsAgain(answersAwaited))
+            return;
         const was = current >= 0 && selected ? pairedId(selected) : "";
         const at = current;
         // Rows alike in it above the selection, so it stays on the second of
