@@ -288,6 +288,36 @@ async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed()
     );
 }
 
+// G2E0EI's finding (30cc017b, 9 December 2026): a hold held here that
+// two living sessions claim is ended for no starter, since the book
+// can't say which of them it started, and a lane sprouted beside was
+// read without that and sent to its room to end for the cell.
+#[tokio::test]
+async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    lane_present(&room.store, "tern", "7e7e7e7e", false);
+    let mut twin = presence("lane-twin", "TWIN01");
+    twin[crate::mesh::HELD_AS] = json!("7e7e7e7e");
+    room.store.start_elsewhere("lane-twin", "tern", twin);
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(
+        ended["Err"],
+        "7e7e7e7e is held on tern, and more than one session there claims it, so this \
+         node's book can't say which of them 4UHC5Q started, and nothing is ended",
+        "{ended}"
+    );
+    assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
+    assert!(
+        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        "so no end is noted as relayed"
+    );
+}
+
 // Our council 000128, 7 December 2026: the end noted was the machine
 // and hold the lane's room answered, not the one asked of it. A room
 // answering by another machine's name had this node keep a pair no

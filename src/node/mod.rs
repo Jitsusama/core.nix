@@ -28787,6 +28787,8 @@ mod tests {
     mod lost_clock;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
+    // And a hold elsewhere two sessions claim, ended for no starter.
+    mod shared_afar;
     // And what the kinds a watch is sent are made of, read once.
     mod shared_once;
     // And whose a name is where two sessions say it.
