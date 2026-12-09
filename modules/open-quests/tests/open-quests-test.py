@@ -90,12 +90,17 @@ class Kept:
             (folder / kind / f"{file}.md").write_text(text)
         return folder
 
-    def run(self, *more: str) -> subprocess.CompletedProcess[str]:
-        """Run a pass, as the timer does."""
+    def run(self, *more: str, as_one: bool = False) -> subprocess.CompletedProcess[str]:
+        """Run a pass, as the timer does: all it says as one, as a unit's log holds it, or not."""
         asked = [self.program, "write", "--quests", str(self.quests), "--into", str(self.into)]
         # A pass that does not end is a failure here, as it is under the timer.
         return subprocess.run(
-            [*asked, *more], capture_output=True, text=True, check=False, timeout=LONGEST
+            [*asked, *more],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if as_one else subprocess.PIPE,
+            text=True,
+            check=False,
+            timeout=LONGEST,
         )
 
     def index(self) -> Json:
@@ -990,7 +995,7 @@ def what_a_pass_didnt_ask_after_stays_kept_while_its_file_is_there(kept: Kept) -
     assert kept.run(*seen).returncode == 0
     # A pass asks after no document of a quest that has ended, as one may for a while.
     (folder / "README.md").write_text(readme(OPEN, "Watched", status="concluded"))
-    assert kept.run(*seen).returncode == 0
+    assert (kept.run(*seen).returncode, kept.index()["ended"]) == (0, 1)
     (folder / "README.md").write_text(readme(OPEN, "Watched", "- [ ] 1. First"))
     assert kept.run(*seen).returncode == 0
     assert (kept.index()["files_read"], kept.listed()[OPEN]["open"]) == (1, 1 + 2)
@@ -1016,7 +1021,7 @@ def what_a_pass_didnt_ask_after_stays_kept_while_its_file_is_there(kept: Kept) -
     damaged = json.loads(record.read_text())
     damaged["files"]["no\x00name"] = {"mark": [], "holds": {}}
     record.write_text(json.dumps(damaged))
-    assert kept.run(*seen).returncode == 0
+    assert (kept.run(*seen).returncode, kept.index()["files_read"]) == (0, 0)
     held = sorted(json.loads(record.read_text())["files"])
     assert held == [str(folder / "README.md"), str(other / "README.md")], held
 
@@ -1177,12 +1182,38 @@ def one_pass_writes_at_a_time(kept: Kept) -> None:
     assert unkept.returncode == 1
     assert "another pass is writing it" in unkept.stderr
     assert "what this pass read can't be kept" in unkept.stderr
+    assert "its list is laid" not in unkept.stderr, unkept.stderr
     # What the pass that laid nothing read, it kept, so the next lists it and reads nothing.
     assert kept.run(*seen).returncode == 0
     assert (kept.listed()[OPEN]["open"], kept.index()["files_read"]) == (1 + 1, 0)
-    # A pass that can't keep what it read lays its list and then fails, so that it is seen.
-    unkept = kept.run(*nowhere)
-    assert (unkept.returncode, kept.index()["files_read"]) == (1, 1)
+
+
+def a_pass_that_cant_keep_what_it_read_lays_its_list_and_fails(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. First"))
+    assert kept.run(*seen).returncode == 0
+    # Something in the way of the record, where the folder it is kept in is there: each
+    # pass reads again what the last did, lays what it read, and is failed, so it is seen.
+    record.unlink()
+    record.mkdir()
+    for boxes in (2, 3):
+        kept.quest(OPEN, readme(OPEN, "Listed", *["- [ ] 1. Open"] * boxes))
+        unkept = kept.run(*seen, as_one=True)
+        assert (unkept.returncode, kept.index()["files_read"]) == (1, 1), unkept.stdout
+        assert kept.listed()[OPEN]["open"] == boxes
+        assert "what this pass read can't be kept" in unkept.stdout
+        # Its last word, after all it says of its list, is why it failed and where that was
+        # to be kept, and it leaves no half of a record behind.
+        assert " files read\n" in unkept.stdout, unkept.stdout
+        last = unkept.stdout.splitlines()[-1]
+        assert last.endswith(f"it is failed for what it couldn't keep: {record}"), last
+        assert [path.name for path in record.parent.iterdir()] == [record.name]
+    # Nor can it where the folder it would be kept in is no folder.
+    (kept.root / "full").write_text("")
+    kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. Open"))
+    unkept = kept.run("--seen", str(kept.root / "full" / "seen.json"))
+    assert (unkept.returncode, kept.listed()[OPEN]["open"]) == (1, 1)
     assert "what this pass read can't be kept" in unkept.stderr
 
 
@@ -1236,6 +1267,7 @@ def main() -> None:
         a_document_that_cant_be_read_is_counted_as_unread,
         no_quests_to_read_is_a_failure_that_writes_nothing,
         one_pass_writes_at_a_time,
+        a_pass_that_cant_keep_what_it_read_lays_its_list_and_fails,
         a_linked_folder_is_no_quests_own,
     ]
     for case in cases:
