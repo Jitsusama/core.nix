@@ -11,12 +11,14 @@
 use super::*;
 
 /// `made`, as a dial held to a file of keys makes a connection: its
-/// far end is the machine that keeps copies.
+/// far end is the machine that keeps copies, which this node was
+/// told is kestrel.
 fn held(made: Connection) -> Connection {
     Connection {
         worker: true,
         keeps_copies: Some(dial::Held {
             keys: PathBuf::from("/keys/known"),
+            name: "kestrel".to_owned(),
         }),
         ..made
     }

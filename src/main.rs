@@ -1315,9 +1315,11 @@ struct Node {
     /// An SSH option for every link, as `-o` takes it.
     #[arg(long = "ssh-option")]
     options: Vec<String>,
-    /// The one `--ssh` destination that is the machine that keeps
-    /// copies of the quests this node shares, and the one file the
-    /// key it answers SSH with is read from, as `DEST=KNOWN_HOSTS`.
+    /// The machine that keeps copies of the quests this node shares:
+    /// the name it says in its hello, the one `--ssh` destination it
+    /// is reached at, and the one file the key it answers SSH with
+    /// is read from, as `NAME=DEST=KNOWN_HOSTS`. A far end of that
+    /// dial that says hello under another name is refused.
     /// That dial reads no configuration file and says, before all
     /// else, that it proves the key itself and takes none but one in
     /// that file ([`Held`]).
@@ -1325,8 +1327,8 @@ struct Node {
     /// none of its `--ssh` destinations, or a file it doesn't take as
     /// its own to read or that names no key, doesn't start.
     /// PROTOCOL.md says what a node does with it.
-    #[arg(long = "ssh-keeps-copies", value_name = "DEST=KNOWN_HOSTS", value_parser = keeper_said)]
-    keeps_copies: Option<(String, PathBuf)>,
+    #[arg(long = "ssh-keeps-copies", value_name = "NAME=DEST=KNOWN_HOSTS", value_parser = keeper_said)]
+    keeps_copies: Option<Keeper>,
     /// The `mycelium` command on the other machines.
     #[arg(long, default_value = "mycelium")]
     remote_command: String,
@@ -1674,21 +1676,48 @@ fn words_of(said: &str) -> Result<Words, String> {
     Ok(words)
 }
 
-/// What `--ssh-keeps-copies` says, as `DEST=KNOWN_HOSTS`: the
-/// destination and the file its key is read from.
+/// What `--ssh-keeps-copies` names: the machine that keeps copies of
+/// the quests this node shares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Keeper {
+    /// The name that machine says in its hello.
+    name: String,
+    /// The `--ssh` destination it is reached at.
+    destination: String,
+    /// The one file the key it answers SSH with is read from.
+    known: PathBuf,
+}
+
+/// What `--ssh-keeps-copies` says, as `NAME=DEST=KNOWN_HOSTS`: the
+/// machine's name, the destination and the file its key is read from.
 ///
 /// # Errors
 ///
-/// When it names no destination or no file, a file not whole from the
-/// root, since SSH would read it from wherever it runs, or one whose
-/// name SSH would read as more than a name: an SSH from before 8.7
-/// cuts an option at every `=`.
-fn keeper_said(said: &str) -> Result<(String, PathBuf), String> {
-    let shape = "DEST=KNOWN_HOSTS, one of the node's --ssh destinations and the one file \
-                 its key is read from";
-    let Some((keeper, known)) = said.split_once('=') else {
+/// When it names no machine, or one whose name holds a space, no
+/// destination or no file, a file not whole from the root, since SSH
+/// would read it from wherever it runs, or one whose name SSH would
+/// read as more than a name: an SSH from before 8.7 cuts an option at
+/// every `=`.
+fn keeper_said(said: &str) -> Result<Keeper, String> {
+    let shape = "NAME=DEST=KNOWN_HOSTS, the name the machine says in its hello, one of the \
+                 node's --ssh destinations and the one file its key is read from";
+    let mut parts = said.splitn(3, '=');
+    let (Some(name), Some(keeper), known) = (parts.next(), parts.next(), parts.next()) else {
         return Err(format!("{shape}: it says no `=`"));
     };
+    let Some(known) = known else {
+        return Err(format!(
+            "{shape}: it says one `=`, so it names no machine ahead of its destination"
+        ));
+    };
+    if name.is_empty() {
+        return Err(format!("{shape}: it names no machine"));
+    }
+    if name.contains(char::is_whitespace) {
+        return Err(format!(
+            "{shape}: {name:?} holds a space, which no machine's name does"
+        ));
+    }
     if keeper.is_empty() || known.is_empty() {
         return Err(format!("{shape}: it names no destination, or no file"));
     }
@@ -1705,7 +1734,11 @@ fn keeper_said(said: &str) -> Result<(String, PathBuf), String> {
              SSH reads as more than a file's name"
         ));
     }
-    Ok((keeper.to_owned(), PathBuf::from(known)))
+    Ok(Keeper {
+        name: name.to_owned(),
+        destination: keeper.to_owned(),
+        known: PathBuf::from(known),
+    })
 }
 
 /// Readies this process to run `node`: it may hold as many open files as
@@ -1832,7 +1865,12 @@ impl Node {
     /// start line asked wrongly, or a file that isn't taken or that
     /// holds no line that could name a key.
     fn keeper_held(&self) -> io::Result<()> {
-        let Some((keeper, known)) = &self.keeps_copies else {
+        let Some(Keeper {
+            destination: keeper,
+            known,
+            ..
+        }) = &self.keeps_copies
+        else {
             return Ok(());
         };
         if !self.destinations.contains(keeper) {
@@ -1868,9 +1906,10 @@ impl Node {
     /// carries, and no other.
     fn held(&self, destination: &str) -> Option<Held> {
         (self.keeps_copies.iter())
-            .find(|(keeper, _)| keeper == destination)
-            .map(|(_, known)| Held {
-                keys: known.clone(),
+            .find(|keeper| keeper.destination == destination)
+            .map(|keeper| Held {
+                keys: keeper.known.clone(),
+                name: keeper.name.clone(),
             })
     }
 
@@ -10967,7 +11006,7 @@ mod tests {
             "--ssh-option",
             "ControlPath=/run/master",
             "--ssh-keeps-copies",
-            "mycelium@192.0.2.7=/keys/known",
+            "kestrel=mycelium@192.0.2.7=/keys/known",
             "--remote-command",
             "/opt/mycelium",
         ];
@@ -10998,13 +11037,14 @@ mod tests {
         };
         let mark = Held {
             keys: Path::new("/keys/known").to_owned(),
+            name: "kestrel".to_owned(),
         };
         assert_eq!(
             keeper.held.as_ref().map(Held::options),
             Some(held.map(str::to_owned)),
             "the dial carries what holds it as its own mark, which says the ten"
         );
-        assert_eq!(keeper.held, Some(mark), "by the file its word names");
+        assert_eq!(keeper.held, Some(mark), "by its word's file and name");
         assert_eq!(
             keeper.options, given,
             "apart from the options the node was given"
@@ -11116,7 +11156,7 @@ mod tests {
             ("/keys/kn'own", "more than a file's name"),
             ("/keys/kn\\own", "more than a file's name"),
         ] {
-            let word = format!("mycelium@192.0.2.7={file}");
+            let word = format!("kestrel=mycelium@192.0.2.7={file}");
             let Err(refused) = node(&["--ssh-keeps-copies", word.as_str()]) else {
                 panic!("{word} is refused");
             };
@@ -11127,7 +11167,7 @@ mod tests {
             );
             assert!(refused.to_string().contains(why), "{word}: {refused}");
         }
-        let word = "mycelium@192.0.2.7=/keys/known";
+        let word = "kestrel=mycelium@192.0.2.7=/keys/known";
         assert!(
             node(&["--ssh-keeps-copies", word]).is_ok(),
             "a plain name whole from the root is taken"
@@ -11159,7 +11199,7 @@ mod tests {
             file.display().to_string()
         };
         let kept = |destination: &str, known: &str| {
-            let word = format!("{destination}={known}");
+            let word = format!("kestrel={destination}={known}");
             let line = [
                 "mycelium",
                 "node",
@@ -11230,7 +11270,7 @@ mod tests {
             std::fs::write(&file, said).expect("a file of keys");
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode))
                 .expect("who may write it");
-            let word = format!("mycelium@192.0.2.7={}", file.display());
+            let word = format!("kestrel=mycelium@192.0.2.7={}", file.display());
             let line = [
                 "mycelium",
                 "node",

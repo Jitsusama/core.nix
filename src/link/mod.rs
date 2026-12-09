@@ -789,6 +789,37 @@ impl Reached {
     }
 }
 
+/// Holds the far end of the dial of the machine that keeps copies of
+/// the quests this machine shares, `held`, to the name this node was
+/// told for that machine, where it said hello as `said`: that dial
+/// proves a key in its file and no name, so whoever holds such a key
+/// would else be let in under whichever name it chose, and whatever
+/// goes by that machine's name would go by the far end's word. Why
+/// it is refused is kept under the name the node was told, for
+/// health to say; no other way in is asked anything here.
+fn told_keeps_copies(
+    store: &impl Store,
+    held: Option<&dial::Held>,
+    address: Option<&str>,
+    said: &str,
+) -> io::Result<()> {
+    let Some(held) = held.filter(|held| held.name != said) else {
+        return Ok(());
+    };
+    let why = crate::declared::controls_escaped(&format!(
+        "the machine reached at {} by the dial held to the keys in {} said hello as {said}, \
+         and this node is told that the machine that keeps copies of the quests this machine \
+         shares is {}",
+        address.unwrap_or("an address unsaid"),
+        held.keys.display(),
+        held.name
+    ));
+    if let Err(error) = store.refuse_link(&held.name, &why) {
+        said!("why {} was refused isn't kept: {error}", held.name);
+    }
+    Err(refusal(why))
+}
+
 /// What the log is told as a link is taken with `machine`, reached at
 /// `address`, as the machine that keeps copies of the quests this
 /// machine shares: once a link, so which machine is sent them, by
@@ -1654,6 +1685,13 @@ async fn run_paced(
         hello_within,
     )
     .await
+    .map_err(turned_away)?;
+    told_keeps_copies(
+        &store,
+        keeps_copies.as_ref(),
+        reached.as_deref(),
+        &other.machine,
+    )
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let other = taken(other, starting.as_ref());
@@ -27797,6 +27835,7 @@ mod tests {
         let kept = kestrel.clone();
         let held = dial::Held {
             keys: PathBuf::from("/keys/known"),
+            name: "skiff".to_owned(),
         };
         let _far_end = tokio::spawn(async move {
             let connection = Connection {
@@ -27822,6 +27861,7 @@ mod tests {
             worker: true,
             keeps_copies: Some(dial::Held {
                 keys: PathBuf::from("/keys/known"),
+                name: "kestrel".to_owned(),
             }),
             ..made
         };
