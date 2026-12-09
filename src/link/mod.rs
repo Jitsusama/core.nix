@@ -6988,8 +6988,26 @@ impl<S: Store> End<S> {
     }
 
     /// Hands the other end's `reply` to `ask` to its asker; one that has
-    /// given up on it is answered to nobody.
+    /// given up on it is answered to nobody. A refusal that opens
+    /// with [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) is
+    /// handed on so only from an end that said it reads and says
+    /// those words (`seats` in its hello): an older end sends its
+    /// node's words back as they came and promises nothing by them,
+    /// so from one they are handed on as that end's words, which no
+    /// asker reads as the promise. What it gives: the node that asked
+    /// may run a session again where it was on those words alone,
+    /// and never on an end that didn't mean them.
     fn started(&mut self, ask: u64, reply: Reply) {
+        let reply = reply.map_err(|why| {
+            if !self.said.seats && crate::wire::nothing_started(&why) {
+                format!(
+                    "{} answered, promising nothing by the words: {why}",
+                    self.other
+                )
+            } else {
+                why
+            }
+        });
         self.carrying_back.answered(ask);
         if let Some(answer) = self.asks.remove(&ask) {
             let _ = answer.send(reply);

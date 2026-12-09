@@ -5703,8 +5703,8 @@ const HELD_HERE_WITHIN: Duration = through::HELD_ASKED;
 
 /// What became of the starts a carry asked of this node as it was
 /// carried on, counted as each is answered, so a carry that fails at
-/// its start step with no start of it gone off this machine is told
-/// from one whose start may have been asked where it went
+/// its start step with no start of it begun anywhere is told from
+/// one whose start may have begun where it went
 /// ([`Self::none_left`]). A carry asks its starts one after another,
 /// on the one task it runs on.
 #[derive(Debug, Default)]
@@ -5715,13 +5715,18 @@ struct CarryStarts(Mutex<StartsCame>);
 struct StartsCame {
     /// The starts asked and answered.
     asked: u32,
-    /// Those of them that didn't start and that placement here
-    /// answered nowhere.
+    /// Those of them that didn't start and began nowhere: placement
+    /// here answered nowhere, or the link it went to answered that
+    /// nothing began where it goes.
     nowhere: u32,
-    /// Whether placement here has answered nowhere for the start
-    /// being asked now.
-    placing_nowhere: bool,
-    /// Whether any went to a link, answered or not.
+    /// Whether the start being asked now began nowhere by what is
+    /// known of it so far: placement here answered nowhere for it,
+    /// or the link it went to answered that nothing began where it
+    /// goes ([`Shared::start_went`]).
+    nowhere_yet: bool,
+    /// Whether any went to a link and may have begun where it goes:
+    /// answered otherwise than that nothing began, or not at all, or
+    /// asked again under a name an earlier ask went unanswered by.
     sent: bool,
     /// Whether any started.
     started: bool,
@@ -5740,16 +5745,22 @@ impl CarryStarts {
     /// of the carry asked for counted the next start as answered
     /// nowhere, though it was refused for another reason.
     fn asking(&self) {
-        self.came().placing_nowhere = false;
+        self.came().nowhere_yet = false;
     }
 
     /// Placement here answered nowhere for the start being asked.
     fn placed_nowhere(&self) {
-        self.came().placing_nowhere = true;
+        self.came().nowhere_yet = true;
     }
 
-    /// A start went to a link, so it may have been done where the
-    /// link goes whatever is answered.
+    /// The start being asked went to a link, or would have, and what
+    /// came back proves nothing began where it goes.
+    fn refused_unbegun(&self) {
+        self.came().nowhere_yet = true;
+    }
+
+    /// A start went to a link and what came back doesn't prove that
+    /// nothing began: it may have been done where the link goes.
     fn sent(&self) {
         self.came().sent = true;
     }
@@ -5759,10 +5770,10 @@ impl CarryStarts {
         let mut came = self.came();
         came.asked += 1;
         came.started |= started;
-        if !started && came.placing_nowhere {
+        if !started && came.nowhere_yet {
             came.nowhere += 1;
         }
-        came.placing_nowhere = false;
+        came.nowhere_yet = false;
     }
 
     /// Whether a start of the carry began. One that went to a link
@@ -5772,11 +5783,21 @@ impl CarryStarts {
         self.came().started
     }
 
-    /// Whether the carry asked a start and no start of it left this
-    /// machine: each one it asked was refused with this node's own
-    /// placement answering nowhere, and none went to a link. A start
-    /// refused otherwise proves nothing, as one refused under a name
-    /// an earlier ask went out by, so one such leaves this unsaid.
+    /// Whether the carry asked a start and no start of it began
+    /// anywhere: each one it asked was refused with this node's own
+    /// placement answering nowhere, or by the link it went to in
+    /// words that prove nothing began where it goes
+    /// ([`Shared::start_went`]), and none went to a link that
+    /// answered otherwise or not at all. A start refused otherwise
+    /// proves nothing, as one asked again under a name an earlier
+    /// ask went out by, so one such leaves this unsaid.
+    ///
+    /// Until 9 December 2026 any start that went to a link left it
+    /// unsaid, whatever came back, so a room beside that refused a
+    /// session's arrival left that session closed where it had run
+    /// and started nowhere, which the steward's bar of that day names
+    /// as what must never be. What it gives: a session a room beside
+    /// turns away runs again where it was.
     ///
     /// It counts the starts of this carrying alone. A start an
     /// earlier carry of the same done file asked goes by the same
@@ -19268,12 +19289,14 @@ impl<S: Store> Shared<S> {
     /// It keeps the failure beside each carry's line, so the carry
     /// stands failed and its session is no longer read as on its way
     /// ([`Self::keep_failed`]). One that failed at its start step
-    /// with no start of it gone off this machine
+    /// with no start of it begun anywhere
     /// ([`CarryStarts::none_left`]) it keeps by the step that says so
     /// ([`crate::carry::START_UNSENT`]): until 9 December 2026 a room
     /// stopped after the share left its carry failed at a start this
-    /// node's own placement had answered nowhere, and the session
-    /// closed here and started nowhere. What it gives: that session
+    /// node's own placement had answered nowhere, and a room beside
+    /// that refused the arrival left it failed at a start that began
+    /// nothing there, and either way the session closed here and
+    /// started nowhere. What it gives: that session
     /// runs here again. At a step by which a start may have
     /// been asked on `to` it does no more, and the log says so with
     /// the step. Where the step asked none
@@ -21415,12 +21438,38 @@ impl<S: Store> Shared<S> {
         answered
     }
 
-    /// Notes, for a carry this node carries on, that a start asked of
-    /// a link went to it, as `answered` says: answered, or unanswered
-    /// once the link took it ([`CarryStarts::sent`]).
-    fn start_sent(&self, answered: &Result<Reply, Unsent>) {
-        let unsent = matches!(answered, Err(Unsent { sent: false, .. }));
-        if let (Some(starts), false) = (&self.carry_starts, unsent) {
+    /// Notes, for a carry this node carries on, what became of a
+    /// start naming `folder` asked of the link to `machine`, as
+    /// `answered` says. It began nothing there
+    /// ([`CarryStarts::refused_unbegun`]) only by a reading this
+    /// node already goes by, and by no guess:
+    ///
+    /// - no link took the ask, so nothing was said to that machine;
+    /// - the end of the link answered in the wire's words that the
+    ///   ask started nothing ([`crate::wire::nothing_started`]): it
+    ///   refused before it handed its node anything. This node's own
+    ///   end hands those words on only from an end that said it
+    ///   reads and says them (`seats`), wording them otherwise from
+    ///   any other ([`crate::link`]);
+    /// - that machine's own node refused it before it began it, in
+    ///   the words a start past room is placed elsewhere on with
+    ///   nothing begun twice ([`began_nowhere`]): it takes none now,
+    ///   or lacks what would begin one. Its end had by then marked
+    ///   the quest's handover as taken from this machine, which
+    ///   stands until a person takes the quest back there, and lets
+    ///   that end take what this machine holds under its own folder
+    ///   of that quest's handover and nothing more.
+    ///
+    /// Any other answer, and one lost once the link took the ask, may
+    /// have begun it there ([`CarryStarts::sent`]).
+    fn start_went(&self, answered: &Result<Reply, Unsent>, machine: &str, folder: Option<&Path>) {
+        let Some(starts) = &self.carry_starts else {
+            return;
+        };
+        let refused = matches!(answered, Ok(Err(why)) if crate::wire::nothing_started(why));
+        if refused || began_nowhere(answered, machine, folder) {
+            starts.refused_unbegun();
+        } else {
             starts.sent();
         }
     }
@@ -25285,7 +25334,7 @@ impl<S: Store> Shared<S> {
             // told from one whose answer was lost.
             cloud.work.fence = declaring_at_least(cloud.work.fence, fenced);
             let answered = self.asks.ask_within(machine, cloud, within).await;
-            self.start_sent(&answered);
+            self.start_went(&answered, machine, asked.folder.as_deref());
             answered
         };
         if began_nowhere(&answered, machine, asked.folder.as_deref()) {
@@ -26175,13 +26224,13 @@ impl<S: Store> Shared<S> {
         reopens: bool,
         within: Duration,
     ) -> Reply {
-        let there = asked.once.clone();
+        let (there, folder) = (asked.once.clone(), asked.folder.clone());
         let answered = if reopens {
             self.asks.reopen_within(machine, asked, within).await
         } else {
             self.asks.ask_within(machine, asked, within).await
         };
-        self.start_sent(&answered);
+        self.start_went(&answered, machine, folder.as_deref());
         answered.unwrap_or_else(|unsent| {
             if let Some(there) = there {
                 self.onces.unanswered(&there, machine, unsent.sent, reopens);
@@ -26208,6 +26257,13 @@ impl<S: Store> Shared<S> {
         asked: Start,
         at: i64,
     ) -> Reply {
+        // The first ask under this name went to a link and was never
+        // answered, so it may have been handed on there: whatever
+        // this one is answered, a carry counts its start as gone
+        // ([`CarryStarts::none_left`]).
+        if let Some(starts) = &self.carry_starts {
+            starts.sent();
+        }
         let unfenced = self.unfenced_asking(by, asked.work.fence).await;
         let fence = starts_in(fence_of(by), held_or_run(unfenced.is_some(), by));
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
