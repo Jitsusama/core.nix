@@ -36,8 +36,10 @@
 # terminal, set to its width: how much is open and where it sits, or
 # all of it (open-work/src/main.rs); omni runs it as `omni mycelium open-work`.
 # Where the page is laid and the account has the launcher, the launcher
-# has a row, Open Work, whose Return opens the page (OpenWork.qml): the
-# record reached by a press, with nothing typed in a terminal.
+# has a row, Open Work, whose Return opens the page and whose side says
+# how many items no live cell holds, as each pass that lays the page
+# writes it in its state (OpenWork.qml): the record reached by a press,
+# with nothing typed in a terminal.
 {
   config,
   lib,
@@ -135,10 +137,11 @@ let
             "--into"
             page
           ]
-        } --kept %S/open-work-page/open-work.txt";
+        } --kept %S/open-work-page/open-work.txt --count %S/open-work-page/count.json";
         Slice = "background.slice";
         # The last whole record, which the page is laid from when the one
-        # sent since can't be shown. It holds what the page shows.
+        # sent since can't be shown, and the count the launcher's row
+        # says. It holds what the page shows.
         StateDirectory = "open-work-page";
         StateDirectoryMode = "0700";
         # The record is another machine's words, so what reads it is held
@@ -167,6 +170,13 @@ let
     timers.open-work-page = {
       Unit.Description = "Lays the record of open work as a page as it comes";
       Timer = {
+        # And once as the timer itself starts, at a login and at the
+        # switch that first lays it, so a pass lays the page within
+        # seconds of the launcher's row first appearing rather than up to
+        # a quarter of an hour after, when Return on it opened the sites'
+        # "not found". Within a second, not anywhere in systemd's minute.
+        OnActiveSec = 0;
+        AccuracySec = "1s";
         # The record is written each half hour and comes within minutes.
         OnCalendar = "*:07/15";
         Persistent = true;
@@ -176,6 +186,19 @@ let
     # The page's folder, which the unit can write and can't make.
     tmpfiles.rules = [ "d ${page} 0755 - - -" ];
   };
+  # The same folder made at a switch before the account's units are
+  # started, so the pass the timer runs as it first starts finds it.
+  # The rule above is applied at a switch too, but in no set order with
+  # the units' start. Something in its way that is no folder is said and
+  # stops no switch: the pass then fails, saying so, as it did before.
+  unmade = "open-work: the page's folder couldn't be made at ${page}, so no page is laid";
+  folder =
+    lib.hm.dag.entryBetween
+      [ "reloadSystemd" ]
+      [
+        "writeBoundary"
+      ]
+      "run mkdir -p ${lib.escapeShellArg page} || warnEcho ${lib.escapeShellArg unmade}";
 in
 {
   # The launcher's providers, declared for an account without the shell
@@ -213,14 +236,17 @@ in
     # Where the record is kept for the page, the command that reads the
     # kept record is on the path.
     home.packages = lib.mkIf paged [ (pkgs.callPackage ./open-work/package.nix { }) ];
+    home.activation.openWorkPageFolder = lib.mkIf paged folder;
     # And the launcher has a row that opens the page, at the address the
-    # sites say they serve it from. After the receptors' rows, since it
-    # is one more row typing finds and nothing else.
+    # sites say they serve it from, its side the count each pass writes
+    # beside the record it keeps. After the receptors' rows, since it is
+    # one more row typing finds and nothing else.
     jitsusama.quickshell.launcher.providers = lib.mkIf paged {
       open-work = {
         order = 48;
         source = ./OpenWork.qml;
         page = "${sites.address}open-work/";
+        count = "${config.xdg.stateHome}/open-work-page/count.json";
       };
     };
   };

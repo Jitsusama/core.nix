@@ -50,6 +50,25 @@ function said(named, runs) {
         : `sessions: each starts ${path}`;
 }
 
+// Whether a hand-over asks that its session open no window: only the
+// word `"window": false` itself, so one that leaves it out, or says it
+// as text or a number, opens a window as every hand-over did before the
+// word was. The portal's u hands back a cell closed there so: Joel lives
+// in the portal's one window, where a window of the session's own was
+// one more to find and close (2026-12-09).
+function opensNone(handed) {
+    return handed?.window === false;
+}
+
+// How `one` comes back: held with no window where its hand-over asked
+// for none (`windowless`, as Sessions.qml's handedOver keeps it), said
+// as `asked` so the journal says whose word it was, whatever place was
+// kept for it; else as `otherwise`, the walk's own reading
+// (Reopening.broughtBack), says.
+function backFor(one, otherwise) {
+    return one?.windowless === true ? { window: false, home: true, asked: true } : otherwise;
+}
+
 // What starts the session `id` again with `pi`, the word above: where
 // it left off, or under its own id where it was never saved (`fresh`),
 // on `model` where its record says one.

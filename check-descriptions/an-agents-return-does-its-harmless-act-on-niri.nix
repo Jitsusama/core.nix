@@ -19,7 +19,8 @@
   them making no row; and an opening at home says its wrapping ended though it owed no row;
   and the first opening at home after the shell restarts owes none of the top level's rows,
   the shell having made them as it started and said how many, and with the node held
-  stopped as the shell starts it says them made only once the node goes on;
+  stopped as the shell starts it says them made only once the node goes on, and a row an
+  opening made meanwhile is let go then, so its Go To, a step inside, goes to its session;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a
   session come while shut and gives no turn away, where one after an arrow the launcher
@@ -39,5 +40,7 @@
   up puts another session there, and d on Sessions to Reopen there puts the last boot's off; and a
   follow refused from Super+S's thread says why on the thread's own foot, the thread and the
   launcher left as they were, a tell too long for the foot is drawn within its room, and an
-  orchestration's drawer names its own acts and none of the lines said to it
+  orchestration's drawer names its own acts and none of the lines said to it; and a Talk on a
+  cell asking him sends his first answer and refuses a second to that ask, while his answer
+  to its next ask, said under the same want, is sent too
 ''

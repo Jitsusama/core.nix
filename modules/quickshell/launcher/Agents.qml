@@ -193,6 +193,23 @@ Provider {
         topWarming.turns = 0;
         topWarming.start();
     }
+    // A row an opening made before the sessions were heard, in the shell's first
+    // moments or while the node was down, kept that Go To as well, and nothing made
+    // it again: Go To on a session's row said "not done" until the daemon next told the
+    // row (the round on #9124; older than the rows made ahead). As the sessions are
+    // first heard, the rows made by then are let go, so each is made again with its
+    // session known, ahead by the timer below or as it's next drawn.
+    Connections {
+        target: Sessions
+
+        function onHeardChanged() {
+            const early = Object.keys(top.made).length;
+            if (!Sessions.heard || early === 0)
+                return;
+            top.remade();
+            Report.say(`top rows let go as the sessions were heard: ${early}`);
+        }
+    }
 
     // The top level's rows, which only home reads, are made as the shell
     // starts too, a few milliseconds a frame while the launcher's shut, so
@@ -3214,8 +3231,17 @@ Provider {
     // Made of what Sessions offers and how it words each, Not Now's last
     // boot read as it's stepped into.
     readonly property var toReopen: reopenRead ? ownKept("toReopen", [Words.all, provider.weight,
-        Sessions.toReopen, Sessions.reopenRows, Sessions.reopenPlace], toReopenMade)
+        Sessions.toReopen, Sessions.reopenRows, Sessions.reopenPlace, reopenMinute], toReopenMade)
         : madeBefore("toReopen")
+    // The minute the launcher last opened in while a row says when its window was lost, so
+    // its "12 min ago" is said anew at each opening and no clock runs for it while shut; 0
+    // while none says so, when nothing is made again for the time.
+    property int reopenMinute: 0
+    function reopenTimed() {
+        const timed = Object.values(Sessions.reopenRows)
+            .some(row => ReopenTally.lostAt(row) !== null);
+        reopenMinute = timed ? Math.floor(Date.now() / 60000) : 0;
+    }
     function toReopenMade() {
         const lost = Sessions.toReopen;
         if (lost.length === 0)
@@ -3262,13 +3288,26 @@ Provider {
         // be reopened anyway, so d does it at once, though :forget is costly.
         const forget = one => act("forget", { run: () => Sessions.forgetReopen(one),
             costly: false });
-        const worded = (one, fields) => Object.assign({
-            key: `agents:to-reopen:${one.id}`,
-            name: String(rowOf(one).name ?? one.id),
-            side: String(rowOf(one).side ?? ""),
-            note: String(rowOf(one).note ?? ""),
-            glyph: Theme.glyph.agent
-        }, fields, hostOf(one));
+        // One whose window shut says what it worked on and when it was lost before its
+        // machine, the part kept least as the row narrows: its name and a room's whole name
+        // alone didn't tell him which it was (Joel, 2026-12-09: "i don't remember what they
+        // were"). When is worded here, against this clock, as mail says when it came.
+        const times = Object.assign({ date: (date, format) => Qt.formatDate(date, format) },
+            Words.field.times ?? {});
+        const lostSaid = one => {
+            const at = ReopenTally.lostAt(rowOf(one));
+            return at === null ? "" : String(When.came(at, Date.now(), times) ?? "");
+        };
+        const worded = (one, fields) => {
+            const items = ReopenTally.sided(rowOf(one), lostSaid(one));
+            return Object.assign({
+                key: `agents:to-reopen:${one.id}`,
+                name: String(rowOf(one).name ?? one.id),
+                side: ReopenTally.sideSaid(items),
+                note: String(rowOf(one).note ?? ""),
+                glyph: Theme.glyph.agent
+            }, items.length > 1 ? { sideItems: items } : {}, fields, hostOf(one));
+        };
         const unreopened = one => thingRow(worded(one, { alerts: true, hue: "alert" }),
             () => [forget(one)]);
         const closed = one => goneHere(one) ? unreopened(one) : thing(worded(one, {
@@ -3336,6 +3375,7 @@ Provider {
             if (provider.launcher.open) {
                 provider.startPlacesAsked = false;
                 provider.askOffers();
+                provider.reopenTimed();
             }
             // Shut, no drawer shows, so none is watched.
             if (!provider.launcher.open) {
@@ -3552,8 +3592,12 @@ Provider {
         // An answer goes as Joel's, so it goes only from his own Return, whichever row gives it
         // (Sprouting.fromJoel), and only his first to an ask, For You's choices too. Refused,
         // nothing is kept, so its Talk shows no words he didn't send; a walk is told why
-        // (Launcher.qml's walkedRun), and `then` hears it refused, its row saying why.
-        const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now() };
+        // (Launcher.qml's walkedRun), and `then` hears it refused, its row saying why. His
+        // first to an ask, not to its id: a session's next ask of a kind is said under the
+        // id of the last while that one stands, so what it asks is kept beside the id.
+        const says = TalkAnswers.asksOf(wantOf(to));
+        const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
+            says: says };
         const refused = TalkAnswers.answerRefused(Sprouting.fromJoel(launcher), asked,
             Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
         if (refused !== null) {
@@ -3561,7 +3605,8 @@ Provider {
             then(false, refused, false, true);
             return;
         }
-        const one = TalkAnswers.said(chose.label, Date.now(), chose.answers.want, chose.typed);
+        const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
+            chose.typed), { says: says });
         const keep = changed => {
             answeredTo = Object.assign({}, answeredTo,
                 { [to]: TalkAnswers.kept(answeredTo[to], changed) });

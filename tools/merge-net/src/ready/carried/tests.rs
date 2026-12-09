@@ -336,6 +336,14 @@ fn of_tests_named_whole_only_the_pace_tests_pass_stands_and_only_at_a_head_known
         ),
         "a test a revert comes too late for stood on its pass behind main: {early:?}"
     );
+    // The pace area's other half, named whole beside the first.
+    let halves = ["vm-desktop-keeps-pace", "vm-desktop-keeps-pace-in-places"];
+    let both = weighed(&halves, &two, "halves", PARTED + 30 * 60);
+    assert!(
+        matches!(&both, Ok(Some(said)) if said.contains("is 30 minutes behind")),
+        "the pace area's two tests, each named whole, didn't both stand on their passes \
+         at a head half an hour behind main: {both:?}"
+    );
     let drifted = weighed(&pace, &one, "drifted", PARTED - AHEAD);
     let ahead = weighed(&pace, &one, "ahead", PARTED - AHEAD - 1);
     // The clock set right a minute on: what it kept while wrong is

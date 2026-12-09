@@ -146,8 +146,8 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
         SAID_NONE.set(Some(Instant::now()));
         unheld(
             why,
-            "; that is said here once and then no more for a minute, or until a folder \
-             is taken",
+            "; the command or connection that asked says no more of one that can't be \
+             held at all, this or another, for a minute or until it holds a folder",
         )
     };
     let held = match File::open(folder) {
@@ -227,21 +227,30 @@ pub(crate) mod tests {
         /// How often a folder was asked for on this thread and found
         /// held, each time one ask asked again counted.
         static ASKED: Cell<usize> = const { Cell::new(0) };
-        /// Whether the next ask for a folder on this thread is refused.
-        static REFUSING: Cell<bool> = const { Cell::new(false) };
+        /// How many of the next asks for a folder on this thread are
+        /// refused.
+        static REFUSING: Cell<usize> = const { Cell::new(0) };
     }
 
     /// Has the next ask for a folder on this thread refused, as by a
     /// disk that holds nothing so.
     pub(in crate::placed) fn refusing_the_ask() {
-        REFUSING.set(true);
+        refusing_asks(1);
     }
 
-    /// The refusal a case asked for, once, where it asked for one.
+    /// Has the next `asks` for a folder on this thread refused, in
+    /// place of however many it had refused before.
+    pub(crate) fn refusing_asks(asks: usize) {
+        REFUSING.set(asks);
+    }
+
+    /// The refusal a case asked for, for as many asks as it asked.
     pub(super) fn ask_refused() -> Option<TryLockError> {
-        REFUSING
-            .replace(false)
-            .then(|| TryLockError::Error(std::io::Error::other("a case refuses it")))
+        let left = REFUSING.get().checked_sub(1)?;
+        REFUSING.set(left);
+        Some(TryLockError::Error(std::io::Error::other(
+            "a case refuses it",
+        )))
     }
 
     /// How often a folder was asked for on this thread and found held

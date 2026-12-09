@@ -113,10 +113,10 @@ Provider {
                 return found.failed ? missed("Open-Meteo didn't answer.")
                     : plain("\u2026", "asking Open-Meteo");
             const place = (found.value.results ?? [])[0];
-            const zone = place ? zones.zones[place.timezone] : null;
+            const zone = place ? Zones.zoneOf(zones, place.timezone) : null;
             if (!zone)
                 return missed(`Open-Meteo knows no ${asked}.`);
-            const mine = here ? zones.zones[here] ?? null : null;
+            const mine = Zones.zoneOf(zones, here);
             told = Zones.tell(zone, now, mine, local, place.name);
             const where = [place.name, place.country].filter(part => part).join(", ");
             note = `${where} \u00b7 Open-Meteo`;
@@ -137,7 +137,7 @@ Provider {
             stays: true,
             run: () => Location.putBack()
         })] : [];
-        const parts = ours ? [zoneThing(told, zones.zones[here] ?? null, now)].concat(figures(now))
+        const parts = ours ? [zoneThing(told, Zones.zoneOf(zones, here), now)].concat(figures(now))
             : told.rows.map(row => copyRow({
                 name: Words.name(`time:${row.part}`),
                 side: row.text,

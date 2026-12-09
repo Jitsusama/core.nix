@@ -1,7 +1,8 @@
 ''
   sums, bases and bits, addresses, subnets, characters, measures, zones, colours, the machine's
   figures and its parts' heat answer, a word every object has a member by taken for no unit,
-  base or zone, and a place whose cases throw said by its file; and WARP says how its link
+  base or zone, typed, named by a lookup's reply or the machine's own, and a place whose
+  cases throw said by its file; and WARP says how its link
   stands from the record warp
   prints, connected, degraded, down, not answering or unreadable, and nothing with no warp-cli,
   every figure of the record a part in its own unit and in words.json's words, its settings
