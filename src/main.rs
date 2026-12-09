@@ -10510,6 +10510,125 @@ mod tests {
         }
     }
 
+    // Round council-20261209T001848267-000033 (F12, F14): what holds
+    // the dial of the machine that keeps copies is proved where a
+    // merge waits for it, the words a window's join runs among it,
+    // since a join built some other way would ride the account's own
+    // known hosts unseen.
+    #[test]
+    fn the_dial_of_the_machine_that_keeps_copies_and_its_join_open_with_what_holds_them() {
+        use mycelium::link::dial::{Dial as _, Ssh, Way};
+        let line = [
+            "mycelium",
+            "node",
+            "--ssh",
+            "mycelium@192.0.2.7",
+            "--ssh",
+            "mycelium@192.0.2.8",
+            "--ssh-option",
+            "IdentityAgent=/run/agent",
+            "--ssh-option",
+            "ControlPath=/run/master",
+            "--ssh-keeps-copies",
+            "mycelium@192.0.2.7=/keys/known",
+        ];
+        let Ok(Some(Action::Node(node))) = Command::try_parse_from(line).map(|asked| asked.action)
+        else {
+            panic!("a node may be told which machine keeps copies");
+        };
+        let held = [
+            "StrictHostKeyChecking=yes",
+            "VerifyHostKeyDNS=no",
+            "KnownHostsCommand=none",
+            "UserKnownHostsFile=/keys/known",
+            "GlobalKnownHostsFile=/dev/null",
+            "UpdateHostKeys=no",
+            "NoHostAuthenticationForLocalhost=no",
+            "ControlPath=none",
+            "ControlMaster=no",
+        ];
+        let given = ["IdentityAgent=/run/agent", "ControlPath=/run/master"];
+        let over_ssh = |way: Way| {
+            if let Way::Ssh(ssh) = way {
+                Some(ssh)
+            } else {
+                None
+            }
+        };
+        let dials: Vec<Ssh> = node.dials().into_iter().filter_map(over_ssh).collect();
+        let [keeper, other] = dials.as_slice() else {
+            panic!("it dials the two it names over SSH");
+        };
+        assert_eq!(
+            keeper.options,
+            [held.as_slice(), &given].concat(),
+            "what holds the dial comes before every option the node was given"
+        );
+        assert_eq!(other.options, given, "and no other dial says it");
+        let opens: Vec<String> = ["ssh", "-t"]
+            .into_iter()
+            .chain(held.into_iter().flat_map(|option| ["-o", option]))
+            .chain(["-o", "ControlPath=/run/master"])
+            .map(str::to_owned)
+            .collect();
+        let join = keeper.there(&["mycelium".to_owned()]);
+        assert_eq!(
+            join.get(..opens.len()),
+            Some(opens.as_slice()),
+            "the words of a window's join of a session there open with the same, the key \
+             the node signs with left to the terminal's own"
+        );
+        assert!(
+            !other.there(&[]).iter().any(|word| word == held[0]),
+            "and a join of any other machine says none of it"
+        );
+    }
+
+    // Round council-20261209T001848267-000033 (F6, F11): each letter
+    // SSH would read as more than a file's name is refused by itself,
+    // as the word's own wrong value, and the word is given once.
+    #[test]
+    fn a_word_of_copies_ssh_would_read_as_more_than_a_name_is_a_wrong_start_line() {
+        let node = |words: &[&str]| {
+            let dials = ["mycelium", "node", "--ssh", "mycelium@192.0.2.7"];
+            Command::try_parse_from([dials.as_slice(), words].concat())
+        };
+        for (file, why) in [
+            ("known", "is not whole from the root"),
+            ("", "names no destination, or no file"),
+            ("/keys/kn own", "more than a file's name"),
+            ("/keys/kn\town", "more than a file's name"),
+            ("/keys/%h", "more than a file's name"),
+            ("/keys/$HOME", "more than a file's name"),
+            ("/keys/a=b", "more than a file's name"),
+            ("/keys/\"known\"", "more than a file's name"),
+            ("/keys/kn'own", "more than a file's name"),
+            ("/keys/kn\\own", "more than a file's name"),
+        ] {
+            let word = format!("mycelium@192.0.2.7={file}");
+            let Err(refused) = node(&["--ssh-keeps-copies", word.as_str()]) else {
+                panic!("{word} is refused");
+            };
+            assert_eq!(
+                refused.kind(),
+                clap::error::ErrorKind::ValueValidation,
+                "{word} is the word's own wrong value: {refused}"
+            );
+            assert!(refused.to_string().contains(why), "{word}: {refused}");
+        }
+        let word = "mycelium@192.0.2.7=/keys/known";
+        assert!(
+            node(&["--ssh-keeps-copies", word]).is_ok(),
+            "a plain name whole from the root is taken"
+        );
+        let twice = node(&["--ssh-keeps-copies", word, "--ssh-keeps-copies", word]);
+        assert_eq!(
+            twice.err().map(|error| error.kind()),
+            Some(clap::error::ErrorKind::ArgumentConflict),
+            "one machine keeps copies, so the word is given once"
+        );
+    }
+
     #[test]
     fn a_via_marks_naming_no_via_is_asked_wrongly() {
         let marks = mycelium::made::Via::of("nowhere={}").expect("marks");
