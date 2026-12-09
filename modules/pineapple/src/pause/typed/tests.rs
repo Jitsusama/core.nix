@@ -654,10 +654,22 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-1.resumed-work",
         "stop-all-1.starts-kept-lab",
         "stop-all-1.stoppedness",
+        // Another stop's record and marks, its id going on from a
+        // mark of this one's, and one whose record is being written.
         "stop-all-1.stopped-lab.json",
-        "stop-all-1.stopped-lab.new",
+        "stop-all-1.stopped-lab.realms-noted",
+        "stop-all-1.stopped-lab.stopped",
+        "stop-all-1.stopped-lab.stopped-work",
+        "stop-all-1.stopped-den.new",
+        "stop-all-1.stopped-den.realms-noted",
+        // Names no realm is written under.
+        "stop-all-1.stopped-",
         "stop-all-1.stopped-home lab",
         "stop-all-1.stopped-home_lab",
+        // Realms named near what is left out.
+        "stop-all-1.stopped-home.lab",
+        "stop-all-1.stopped-labs",
+        "stop-all-1.stopped-new",
         "stop-all-10.stopped",
         "stop-all-2.stopped",
         "stop-all-2.resumed",
@@ -667,11 +679,23 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
     let resumed = ["stop-all-1", "stop-all-2", "stop-all-3"].map(str::to_owned);
     assert_eq!(
         refused_here(&stops, &resumed),
-        ["stop-all-1", "stop-all-1 (in home)"],
+        [
+            "stop-all-1",
+            "stop-all-1 (in home)",
+            "stop-all-1 (in home.lab)",
+            "stop-all-1 (in labs)",
+            "stop-all-1 (in new)"
+        ],
         "a stop is named for each realm its script refused starts in and no resume \
          has let go: not one let go since, one whose starts were refused before it, \
-         another stop's, or one with no marks; nor is a name a mark that ends as a \
-         record does or holds what no realm's name as a file's does"
+         another stop's, or one with no marks; nor is a name a mark that is another \
+         stop's record or goes on from one, or holds what no realm's name as a \
+         file's does, while a realm named near any of those is still read"
+    );
+    assert_eq!(
+        refused_here(&stops, &["stop-all-1.stopped-lab".to_owned()]),
+        ["stop-all-1.stopped-lab", "stop-all-1.stopped-lab (in work)"],
+        "and the stop whose id goes on from that mark is read by its own"
     );
     assert!(
         refused_here(&stops.join("none"), &resumed).is_empty(),
