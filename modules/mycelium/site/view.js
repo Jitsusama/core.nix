@@ -73,6 +73,7 @@ import {
   sowSaid,
 } from "./layout.js";
 import { askedOf, cellActs } from "./acts.js";
+import { joinedOf } from "./found.js";
 import { grewWords, grownOf, oneCopyEach, originsOf, splitSaid } from "./lineage.js";
 import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
@@ -776,9 +777,9 @@ import {
     // Who each cell's node found asking for it, read off its own book:
     // said and drawn apart from who its start said, and nothing is laid
     // out by it (lineage.ts).
-    const foundBy = new Map((now.found || []).filter((x) => x.by).map((x) => [x.cell, x.by]));
+    const foundAsking = new Map((now.found || []).filter((x) => x.by).map((x) => [x.cell, x.by]));
     const foundPerson = new Set((now.found || []).filter((x) => x.person).map((x) => x.cell));
-    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, askedBy, askedOnly, foundBy, foundPerson, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell) && !askedBy.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
+    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, askedBy, askedOnly, foundAsking, foundPerson, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell) && !askedBy.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
   };
 
   // ---- Places that never move. ----
@@ -1065,8 +1066,10 @@ import {
     sowings,
     cords: groundLayers.flat().filter((l) => l.cls.includes("m-cord") && !l.cls.includes("m-made")).length,
     hyphae: groundLayers.flat().filter((l) => l.cls.includes("m-hypha") && !l.cls.includes("m-made") && !l.cls.includes("m-found")).length,
-    // The lines from a cell to the one its node found asking for it.
-    found: groundLayers.flat().filter((l) => l.cls.includes("m-found")).length,
+    // The lines to a cell from the one its node found asking for it,
+    // and those of them the canvas strokes in dashes, by its own ink.
+    foundAsking: groundLayers.flat().filter((l) => l.cls.includes("m-found")).length,
+    foundDashed: groundLayers.flat().filter((l) => l.cls.includes("m-found") && inkOf(l.tag, l.cls, l.parent).dash.length > 0).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1397,6 +1400,7 @@ import {
         at: (id) => pos.get(id),
         home: homeOf,
         net: (s) => netOf(s)?.key,
+        found: (s) => (BY_QUESTS ? undefined : m.foundAsking.get(s.address)),
         machines: shownMachines().map((x) => x.name),
       },
     );
@@ -1611,16 +1615,23 @@ import {
         hyphae.push({ tag: "path", ...inked("m-hypha", () => (near.ids.has(idb) || (ida && near.ids.has(ida))) && near.hyphae.has(idb), "", true), line: opens(curve(points[a], points[b], 0.1), "cell", cellKey(idb).slice(2), true) });
       }
     }
-    // Who a cell's node found asking for it, where that cell is drawn
-    // and the cell doesn't already stand by it on a made line: a line of
-    // its own run, faint until the choice touches either end. It places
-    // nothing and joins nothing for the keys, since the node's reading
-    // is no proof and the map is laid out by none of it (lineage.ts).
-    for (const [cell, by] of BY_QUESTS ? [] : m.foundBy) {
-      const [s, asker] = [m.byAddress.get(cell), m.byAddress.get(by)];
-      if (!s || !asker || !pos.has(s.id) || !pos.has(asker.id)) continue;
-      if (s.stem?.from === by && s.stem.by === "made") continue;
-      hyphae.push({ tag: "path", ...inked("m-hypha m-found", () => near.ids.has(s.id) || near.ids.has(asker.id), "", true, true), line: opens(curve(pos.get(asker.id), pos.get(s.id), 0.14), "cell", s.address, true) });
+    // Who a cell's node found asking for it, where both are drawn and
+    // the cell doesn't already hang from that one on a made line
+    // (found.ts): a line of its own run, faint until one of its two
+    // cells is chosen. A cell folded into its ground has no mark for a
+    // line to end on. It places nothing and joins nothing for the keys,
+    // since the node's reading is no proof and the map is laid out by
+    // none of it (lineage.ts); and since a node may say it of every
+    // cell, it opens nothing and keeps no name off it, so a map of
+    // such lines is touched and named as the map without them.
+    const marked = (address) => {
+      const s = m.byAddress.get(address);
+      return !!s && pos.has(s.id) && !isFolded(s);
+    };
+    for (const [cell, by] of BY_QUESTS ? [] : joinedOf(m.foundAsking, (address) => m.byAddress.get(address)?.stem, marked)) {
+      const s = m.byAddress.get(cell);
+      const [p, q] = [pos.get(m.byAddress.get(by).id), pos.get(s.id)];
+      hyphae.push({ tag: "path", ...inked("m-hypha m-found", () => near.found.has(s.id), "", true, true), line: [p, control(p, q, 0.14), q] });
     }
     // Cross-hyphae: the cells of each shared network, joined by the
     // shortest tree, from its knot where it has one, and a cell on a
@@ -2991,6 +3002,8 @@ import {
     const ids = new Set();
     const hubs = new Set();
     const hyphae = new Set();
+    // The cells whose line from the one found asking for them is lit.
+    const found = new Set();
     const shared = new Set();
     let root = false;
     const machines = new Set();
@@ -3032,7 +3045,21 @@ import {
           if (at) hubs.add(at.key);
         }
         talkedWith([s], ids, hubs);
-        return { ids, hubs, hyphae, shared, root, machines, builders };
+        // The line in to it from the cell its node found asking for
+        // it, and each out to a cell it was found asking for, are its
+        // own, and the cell at each one's far end is touched.
+        const asker = m.byAddress.get(m.foundAsking.get(s.address));
+        if (asker) {
+          found.add(s.id);
+          ids.add(asker.id);
+        }
+        for (const [cell, by] of m.foundAsking) {
+          const o = by === s.address && m.byAddress.get(cell);
+          if (!o) continue;
+          found.add(o.id);
+          ids.add(o.id);
+        }
+        return { ids, hubs, hyphae, found, shared, root, machines, builders };
       }
       for (const h of s.also) hubs.add(h.key);
       for (const n of m.shared) {
@@ -3090,7 +3117,7 @@ import {
         }
       }
     }
-    return { ids, hubs, hyphae, shared, root, machines, builders };
+    return { ids, hubs, hyphae, found, shared, root, machines, builders };
   };
 
   // Bring the chosen thing to the middle of the map: a cell close up, a
@@ -3591,7 +3618,7 @@ import {
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub family"><circle class="m-hub" r="12"/></g><circle class="m-membrane" r="7"/><circle class="m-quiet" r="3.5"/></svg></dt><dd>A cell others stand by: a thin ring round it, and round them the ground they share, which a click opens</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made or is said to have asked for</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made m-split" d="M-13,0H13"/></svg></dt><dd>Split: the same line in long dashes, to a cell that says its purpose split from that one, which is the cell's word</dd></div>` +
-    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha m-found" d="M-13,0H13"/></svg></dt><dd>Found asking: a thin line in short dashes, to a cell from the one its node found asking for it, where it stands by another; faint until either is chosen</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha m-found" d="M-13,0H13"/></svg></dt><dd>Found asking: a thin line in short dashes, to a cell from the one its node found asking for it, where it doesn't hang from that one already; faint until one of the two is chosen</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm0" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>A dashed arc: talk gone nearly quiet, still drawn where a cell stands by a cell it talks with</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk m-strand warm2" d="M-13,0H13"/></svg></dt><dd>A strand: the talk between the cells of two rings as one line from ring to ring, wider the more it carries, beside the arc a ring stands by; choosing it draws each two cells that talk</dd></div>`;
   // How the cells stand, counted: by the cell that made them, by the one
@@ -3825,7 +3852,7 @@ import {
       ["Asked for by", m.askedBy.has(s.address) ? `${m.byAddress.get(m.askedBy.get(s.address))?.short || m.askedBy.get(s.address)}, as its start said` : ""],
       // Who its node found asking for it, read off that node's own book:
       // a node's reading, said beside the start's word, never in its place.
-      ["Found asking", m.foundPerson.has(s.address) ? "you, by its node's book" : m.foundBy.has(s.address) ? `${m.byAddress.get(m.foundBy.get(s.address))?.short || m.foundBy.get(s.address)}, by its node's book` : ""],
+      ["Found asking", m.foundPerson.has(s.address) ? "you, by its node's book" : m.foundAsking.has(s.address) ? `${m.byAddress.get(m.foundAsking.get(s.address))?.short || `${m.foundAsking.get(s.address)}, a cell not on the map`}, by its node's book` : ""],
       // What its purpose split from, as its forage says, where it names a
       // cell its start doesn't or says it once the start is let go: a split
       // from the cell that started it or asked for it is said once, as that.

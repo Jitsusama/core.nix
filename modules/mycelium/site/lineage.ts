@@ -8,6 +8,7 @@
 // which network grows out of which, as a hypha branches from another, and
 // how the drawers say where a branch and a cell came from.
 
+import { addressIn } from "../../local-sites/kit/cell.ts";
 import { type Fields, type Held, object, text } from "../../local-sites/kit/records.ts";
 import type { Made } from "./weave.ts";
 import { NUMBER, plural } from "./words.ts";
@@ -168,7 +169,9 @@ function drawnAs(cells: readonly Fields[]): (address: string | undefined) => str
  * Who the node that counted each cell's start found asking it, its
  * record's `asked_by`: the person, or a cell, by the name it is drawn
  * under where a record here is of it and else by its address as the
- * node said it, since the cell that asked may have ended. The node
+ * node said it, since the cell that asked may have ended; what is no
+ * address in shape names nobody, so no record's writer has its own
+ * words said as the node's reading. The node
  * reads it off its own book, never the asker's word, and says it beside
  * `made_by`, never in its place, so the map says each apart and lays
  * nothing out by this one: it is a node's reading and no proof. One
@@ -182,7 +185,7 @@ function foundOf(cells: readonly Fields[]): Found[] {
   for (const record of once) {
     const cell = text(record, "name");
     const asker = text(object(record, "asked_by") ?? {}, "cell");
-    const by = named(asker) ?? asker;
+    const by = named(asker) ?? (asker && addressIn(asker) === asker ? asker : undefined);
     if (cell && record["asked_by"] === "person") {
       found.push({ cell, person: true });
     } else if (cell && by && by !== cell) {

@@ -513,7 +513,9 @@ body {
    map lays nothing out by, so its line is a hypha's, thin in the
    hypha's own ink, in short even dashes: told from a split's long
    dashes and a made line by its weight and ink, from quiet talk by its
-   ink, and faint until a choice touches either end. */
+   ink, and faint until one of its two cells is chosen. Chosen, it
+   keeps the hypha's ink (below, after the lit hypha's rule): in a
+   making's strong ink it would read as one. */
 .m-hypha.m-found {
   stroke-dasharray: 3 3;
   stroke-linecap: butt;
@@ -780,6 +782,11 @@ body {
 .m-hypha.lit {
   stroke: var(--strong);
   stroke-width: 2;
+}
+
+.m-hypha.m-found.lit {
+  stroke: var(--hyphae);
+  stroke-width: 1.75;
 }
 
 /* Talk of the last ten minutes stays drawn: an arc straight from one

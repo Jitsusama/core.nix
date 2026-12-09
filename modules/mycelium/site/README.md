@@ -27,6 +27,7 @@ which leaves this note behind.
 | `reach.ts`     | whether the drawing reaches every cell, said when asked     |
 | `lineage.ts`   | who started each cell, what it split from, and its branches |
 | `weave.ts`     | which cell each stands by: its maker, else its most talk    |
+| `found.ts`     | which cells a line joins to the one found asking for them   |
 | `balance.ts`   | the realm's balance, and each machine's share of the work   |
 | `sprout.ts`    | new work handed to the Launcher: link, words, offer, Return |
 | `acts.ts`      | what a cell's drawer offers, in order, and what it asks     |
@@ -66,8 +67,11 @@ as a cell's start says of the cell that asked for it,
 and as a cell says itself of what it split from, and which cells talk,
 as its ties say. Who a cell's node found asking for it, read off that
 node's own book (`asked_by`), lays out nothing: it is said in the cell's
-drawer, and drawn as a thin line in short dashes where the cell doesn't
-stand by that one on a made line. A cell stands
+drawer, and drawn as a thin line in short dashes where both are drawn
+and the cell doesn't hang from that one on a made line, a split's among
+them (found.ts). The line is faint until one of its two cells is chosen,
+keeps the hypha's ink when it is, and neither opens anything nor keeps
+a name off it. A cell stands
 by the cell that made it, else by the one it talks with most where that
 one carries more talk, else by none; a ring is drawn round a cell others
 stand by, every making is one solid line, and a tie is an arc where a
