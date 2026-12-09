@@ -12,7 +12,12 @@
 //! ([`crate::wire::Request::Shown`], [`Shown::beside`]): each client
 //! that judges by the node's sessions asks for those, which hold none
 //! of these. A room gone wrong can so add false rows to a list and
-//! nothing more.
+//! nothing more, but this: the node counts a room's rows as it says
+//! which links it would let rest ([`Shown::told_by`]), and a room
+//! that tells of one is kept linked, since its rows go with its
+//! link. A false row so keeps its teller's own link, which the
+//! teller could as well keep by saying it holds a program, and rests
+//! none.
 //!
 //! A row is taken only from a link reached as a worker's, of a machine
 //! that worker said it links itself, that is neither the worker nor
@@ -123,7 +128,11 @@ impl Shown {
     /// none of `linked`, those a link of this node's own reaches: the
     /// rows that hang on its link alone, and go as that link ends. A
     /// row of a machine linked since it was told stays kept, and is
-    /// listed no longer ([`Self::beside`]), so it is none of them.
+    /// listed no longer ([`Self::beside`]), so it is none of them. A
+    /// row [`Self::beside`] leaves out for another reason, as one of
+    /// a session this node has come to hold, is counted still, until
+    /// its teller says the session again: the count errs toward a
+    /// link kept.
     #[must_use]
     pub fn told_by(&self, teller: &str, linked: &BTreeSet<String>) -> usize {
         let told = self.told();

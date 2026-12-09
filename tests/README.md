@@ -254,8 +254,9 @@ reader.
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before
-  it took the word, at an answer that names nothing it weighed, and
-  at one that weighs what this build reads none of
+  it took the word, at an answer that names nothing it weighed, at
+  one that weighs what this build reads none of, and at one that
+  weighs less than this build does
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
   owner's alone, and each word it refuses, so nothing a receptor read can
   reach the file, each ending 64 but a process that isn't running;

@@ -297,16 +297,19 @@ enum Action {
     /// a sentence, `weighs` names what the node weighed, and
     /// `machines` names each machine this node links itself with
     /// what `keeps` its link: a session there, a program its node
-    /// holds, a heavy run in hand, a leaving it declares, a session
-    /// it tells of, its own word gone old, no room beside it naming it as
-    /// one its own link stands with (`named_by` counts those), or
-    /// its place among the few kept as ground. A machine said with
-    /// `rests` is one whose link would rest by what was weighed;
-    /// more is to be weighed before any does, which `says` names. Nothing is rested or
-    /// dialled by asking. A node started before it took this word
-    /// refuses it, an answer that names nothing it weighed is not
-    /// printed, and one that weighs more than this build reads is
-    /// not printed short: each fails, saying why.
+    /// holds, a heavy run in hand or no word of its runs, a leaving
+    /// it declares, a session it tells of, a start on its way, a run
+    /// handed on, a carry in hand, its own word gone old, no room
+    /// beside it naming it as one its own link stands with
+    /// (`named_by` counts those), or its place among the few kept as
+    /// ground. A machine said with `rests` is one whose link would
+    /// rest by what was weighed; more is to be weighed before any
+    /// does, which `says` names. Nothing is rested or dialled by
+    /// asking. A node started before it took this word refuses it,
+    /// an answer that names nothing it weighed is not printed, one
+    /// that weighs more than this build reads is not printed short,
+    /// and neither is one that weighs less than this build does:
+    /// each fails, saying why.
     #[command(after_help = "Example:\n  mycelium rests")]
     Rests(Lines),
     /// Prints the questions and holds the mesh waits on.
@@ -7088,7 +7091,10 @@ fn print_business(socket: &Path) -> io::Result<()> {
 /// answer that names nothing it weighed; and at one that weighs what
 /// this build reads none of, naming those words, since a machine
 /// kept by one of them alone would be printed as one whose link
-/// would rest.
+/// would rest. It fails for one reason more: at a node that weighs
+/// less than this build does, naming what it weighs none of and
+/// saying to restart it, since that node says a rest of a machine
+/// this build would keep.
 fn print_rests(socket: &Path) -> io::Result<()> {
     use mycelium::wire::Rest;
     let unread = |said: &mycelium::wire::Rests| -> Vec<String> {

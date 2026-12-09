@@ -9377,34 +9377,44 @@ measured within the three minutes before, was measured more than a
 minute ahead of the node's clock, or it is out of reach; `holds`, that
 `Machine` says its node holds a program running, or doesn't say;
 `runs`, that `Machine` says a room whose harness has a heavy run
-running or waiting, or says none of its harness's runs, which is not
-told and never none; `leaving`, its `Machine`, however old, declares a
-leaving before the year 3000, since one from then on is a provider's
-word that it keeps the machine for good; `tells`, it tells the node of
-a session on a machine the node's own process links none of, a row
-that hangs on its link; `unnamed`, no room whose own link is kept
-names it in `stands`; and `ground`, it is one of the three rooms
-nothing on them keeps that are kept linked, named or not, so work
-placed from the node has a room whose word is fresh, those that say
-they have room, under their limits and not saturated, first, then
-those with the most memory free, then by name. `keeps` is left out of
-a machine nothing weighed keeps, and `rests` is true of that machine
-and left out of each other: the verdict is said, never read from a
-word left out. `named_by` counts the rooms that name the machine in
-`stands`, left out where none does: only a worker of the node's that
-the node links itself counts, by a `Machine` of its own that is not
-`unheard`, since a room's names are its reading of its own marks, only
-such a room's way in is the node's own, and a room unheard for minutes
-may have dropped each link it named; and only where the node keeps
-that room's own link, for what is on it or as ground, since a room
-whose link would rest takes its word with its link, so two empty rooms
-that name only each other are both kept. A room that declares its
-leaving names still, until it goes. What a room names decides nothing
-but this: no session, readiness or fact of the room named is read from
-the room that names it. `weighs` names what the node weighed, by the
-names of `keeps`: a start on its way to the machine, a run the node
-handed on to it, a quest shared with it and a program its node holds
-parked are not weighed yet, and no link rests until they are. `says`
+running or waiting; `untold`, it says none of its harness's runs,
+which is not told and never none, whether the loop that writes them
+ended or never ran there; `leaving`, its `Machine`, however old,
+declares a leaving before the year 3000, since one from then on is a
+provider's word that it keeps the machine for good; `tells`, it tells
+the node of a session on a machine the node's own process links none
+of, a row that hangs on its link; `starting`, a start the node placed
+there is still on its way, for as long as it counts toward that
+machine's load; `handed`, a run the node handed on runs there;
+`carries`, a carry the node asked and has no answer to names the
+machine, as the one carried to or the one asked, or the machine holds
+a seat on a quest given for a carry, or the marks that would say so
+can't be listed, where the node shares quests; `unnamed`, no room
+whose own link is kept names it in `stands`; and `ground`, it is one
+of the three rooms nothing on them keeps that are kept linked, named
+or not, so work placed from the node has a room whose word is fresh,
+those that say they have room, under their limits and not saturated,
+first, then those with the most memory free, then by name. `keeps` is
+left out of a machine nothing weighed keeps, and `rests` is true of
+that machine and left out of each other: the verdict is said, never
+read from a word left out. `named_by` counts the rooms that name the
+machine in `stands`, left out where none does: only a worker of the
+node's that the node links itself counts, by a `Machine` of its own
+that is not `unheard`, since a room's names are its reading of its own
+marks, only such a room's way in is the node's own, and a room unheard
+for minutes may have dropped each link it named; and only where the
+node keeps that room's own link, for what is on it or as ground, since
+a room whose link would rest takes its word with its link, so two
+empty rooms that name only each other are both kept. A room that
+declares its leaving names still, until it goes. What a room names
+decides nothing but this: no session, readiness or fact of the room
+named is read from the room that names it. `weighs` names what the
+node weighed, by the names of `keeps`: a quest shared with the machine
+keeps no link while nothing of it moves, since with no session or
+program there nothing reads its copy; a carry asked back of the
+machine, a lend that goes through it, a program its node holds parked
+and the machine's own load are not weighed yet, and no link rests
+until they are. `says`
 is the whole in one line, which names what is not weighed yet. The
 reply is made apart from the node's one thread. `mycelium rests`
 prints it, and fails, printing no machine, as `mycelium business`

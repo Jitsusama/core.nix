@@ -145,38 +145,6 @@ fn rests_prints_a_machine_whose_link_would_rest_with_the_word_that_says_so() {
     );
 }
 
-// A node started on the build before this one takes the word and
-// weighs less: it says a machine whose link would rest as a row with
-// nothing that keeps it, where this build says so in a word. Printed
-// through this build's words, no machine of it would read as one to
-// rest while its line counts some: so it prints none and says to
-// restart the node (council 000012).
-#[test]
-fn rests_at_a_node_that_weighs_less_than_this_build_prints_no_machine() {
-    let home = tempfile::tempdir().expect("a home");
-    let answer = answer_weighing(
-        &[
-            "lasting", "sessions", "parked", "unheard", "holds", "unnamed", "ground",
-        ],
-        "{\"machine\":\"tern\",\"keeps\":[\"sessions\"]},\
-         {\"machine\":\"wren\",\"named_by\":2}",
-    );
-
-    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
-
-    let (printed, said) = (
-        String::from_utf8_lossy(&ran.stdout),
-        String::from_utf8_lossy(&ran.stderr),
-    );
-    assert_ne!(ran.status.code(), Some(0), "it fails: {said}");
-    assert!(
-        said.contains("weighs none of runs, leaving, tells") && said.contains("restart it"),
-        "saying what the node weighs none of, and what to do: {said}"
-    );
-    assert_eq!(printed, "", "and prints no machine");
-    assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
-}
-
 // A node started on a build before this one takes the word and
 // weighs less: it says a rest of a machine this build would keep, for
 // a start on its way or a carry in hand. Printed through this build's
