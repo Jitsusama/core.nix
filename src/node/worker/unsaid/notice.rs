@@ -430,6 +430,25 @@ mod tests {
         );
     }
 
+    // Our council on those words (000088, F1, F15 and F17): the
+    // command says them off a room too, where the account that
+    // asks is its node's own and the folder it lists holds the
+    // reader's own hold, so a record printed under them may be
+    // the reader's own, and the notice said each is another's.
+    #[test]
+    fn a_record_printed_where_the_hold_was_not_read_may_be_the_readers_own() {
+        let said = of_itself("5e551011");
+
+        assert!(
+            said.contains("any record it prints may be another hold's, and that reader"),
+            "it says what may be, not what is: {said}"
+        );
+        assert!(
+            !said.contains("is another hold's"),
+            "and of no record that it is another's: {said}"
+        );
+    }
+
     // Councils 000082 (F4 and F18) and 000085 (F15 and F20): a
     // reader left neither variable, told of no hold, was told it
     // reads as one in no hold does, one that reads of another

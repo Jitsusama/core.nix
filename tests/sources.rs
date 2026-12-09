@@ -422,3 +422,18 @@ fn a_notice_repeats_what_the_command_says_of_a_hold_its_node_did_not_answer() {
         );
     }
 }
+
+// Our council on the command's second place for those words (000088,
+// F3 and F8): each place spelt them out, so the test above passed
+// where either drifted from the notice. The command writes them
+// once.
+#[test]
+fn the_command_writes_the_words_of_a_hold_its_node_did_not_answer_once() {
+    let words = "the hold this runs in wasn't read of its node";
+    let text = std::fs::read_to_string(src().join("main.rs")).expect("a source");
+    assert_eq!(
+        before_its_tests(&text).matches(words).count(),
+        1,
+        "written once in main.rs"
+    );
+}
