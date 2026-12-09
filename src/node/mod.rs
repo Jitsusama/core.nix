@@ -38277,8 +38277,8 @@ esac
     // placement gave that start no machine booked here, and the
     // session ended here and started nowhere. The arrival of the
     // newest carry this node kept of a session is placed as the
-    // address that line names, the asker the carry was judged by,
-    // and its quest's own trees' arrival with it, which our placement
+    // address that line names, its session's as this node read it at
+    // the keep, and its quest's own trees' arrival with it, which our placement
     // reader asked for: the session would else land and its trees be
     // refused.
     #[tokio::test]
@@ -38665,6 +38665,33 @@ esac
             (&json!("carry"), &json!("tern")),
             "named for agents, it is chosen: {chose}"
         );
+    }
+
+    // Our council on the lift (9 December 2026): the test that drove
+    // the node's own carry into the floor's refusal went with the
+    // refusal it held, and the one the floor still makes was held at
+    // the look alone. A look written by hand that names such a room is
+    // refused at the act in the floor's words, before anything is
+    // kept.
+    #[tokio::test]
+    async fn a_nodes_own_carry_to_a_room_made_for_another_asker_is_refused_before_it_is_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        over_its_processor(&socket);
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("P9R1KI".to_owned());
+        shared.book_for(&made);
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        let why = "tern was made for another asker and isn't named in agent-rooms, so HARBOR \
+                   isn't carried there";
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (&json!(why), &json!(false)),
+            "refused before anything is kept: {acted}"
+        );
+        assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
     }
 
     // The node asks the start of a carry it made itself, and shows no
