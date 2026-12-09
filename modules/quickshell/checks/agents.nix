@@ -414,9 +414,8 @@
   # kept only as an address; and nothing for a link naming none of them, or a
   # second within a few seconds. Each function it calls must be one the
   # launcher's IpcHandler has, taking as many arguments as it passes, since qs
-  # refuses any other
-  # (modules/quickshell/tests/mycelium-links-open-in-the-launcher.sh). Its tests
-  # run as it builds.
+  # refuses any other (../tests/mycelium-links-open-in-the-launcher.sh). Its
+  # tests run as it builds.
   mycelium-links-open-in-the-launcher =
     let
       home = account graphical;

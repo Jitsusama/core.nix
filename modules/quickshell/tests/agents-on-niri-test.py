@@ -2309,7 +2309,7 @@ def test_machine_opens_on_its_row_in_machines_selected_and_on_nothing_none_has(
 
 # What the foot says of a carry step naming a session whose row offers no Carry Home.
 NO_CARRY_HOME = (
-    "the link named a session with no Carry Home to open: Agents lists one only while it"
+    "the link named a session with no Carry Home to open: one is listed only while it"
     " runs on another machine in reach, on a quest, and a session runs on this machine"
 )
 NOT_HERE = "its session isn't here: it has ended, or runs where this launcher can't see it"
@@ -2346,7 +2346,7 @@ def test_carry_to_a_session_offering_none_or_gone_opens_agents_saying_why_and_ca
     for said in ("LISTEN", "listen carry it now"):
         did = followed(shell, "carryTo", said)
         assert did == {"done": False, "said": NO_CARRY_HOME}, did
-        told_in_agents(shell, "Agents lists one only while it runs on another machine")
+        told_in_agents(shell, "one is listed only while it runs on another machine")
         # The foot keeps each phrase whole with no-break spaces.
         foot = " ".join(shell.showing()["saying"]).replace("\xa0", " ")
         assert "carry it now" not in foot, shell.showing()
