@@ -2951,6 +2951,9 @@ mod tests {
         /// The sessions, by id, whose done files are started from as
         /// this carry takes hold of what it gathered.
         started_as_held: Vec<String>,
+        /// The done files that start nothing by the time this carry
+        /// holds what it gathered, each with why.
+        spoils_as_held: Vec<(String, String)>,
         /// The sessions, by id, for which a failed carry's word stands
         /// in the handover as this carry comes to start each.
         worded: Vec<String>,
@@ -7457,6 +7460,58 @@ mod tests {
         let words = "BUSY01's done file is held by another carry, which starts it where it \
                      goes or fails saying so, so this carry goes no further";
         assert!(said.contains(words), "{words}: {said}");
+    }
+
+    // The trees no session held go with a whole carry or it fails:
+    // held by another carry, the quest's own done file was left to
+    // it unsaid and the carry said whole without them (council 000006
+    // of 9 December 2026).
+    #[test]
+    fn a_whole_carry_whose_quests_own_done_file_another_holds_fails_at_its_push() {
+        let mut realm = Realm {
+            held_elsewhere: vec![QUEST.to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails before anything is shared or started"
+        );
+        assert!(realm.started.is_empty(), "nothing is started");
+        let said = last_said(&lines);
+        let words = format!(
+            "{QUEST}'s own done file, which names the trees no session held, is held by \
+             another carry, so this carry goes no further rather than be said whole \
+             without them"
+        );
+        assert!(said.contains(&words), "{words}: {said}");
+    }
+
+    // The look a carry takes once it holds is its last, and what it
+    // lost was judged by nobody: a told session's done file that
+    // starts nothing by then was passed over unsaid, its session
+    // ended here and started nowhere (council 000006 of 9 December
+    // 2026).
+    #[test]
+    fn a_told_sessions_done_file_that_starts_nothing_once_held_fails_the_carry() {
+        let mut realm = Realm {
+            spoils_as_held: vec![left_out("s-busy01", NO_CARRYS)],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails before anything is shared or started"
+        );
+        assert!(realm.started.is_empty(), "nothing is started");
+        let said = last_said(&lines);
+        let words = format!(
+            "BUSY01 carried its work, but nothing starts from its done file now, since \
+             {NO_CARRYS}"
+        );
+        assert!(said.contains(&words), "{words}: {said}");
     }
 
     // A carry read the handover as it gathered and never again, so

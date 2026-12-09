@@ -8356,6 +8356,94 @@ mod tests {
         );
     }
 
+    /// Asks for the hold on `session`'s done file in `handover`, as a
+    /// carry or the node does, and answers it, or none where another
+    /// has it.
+    fn hold_asked(handover: &Path, session: &str) -> std::io::Result<Option<fs::File>> {
+        // Tells nothing yet: a hold is asked for through a carry's
+        // hands alone.
+        let _ = (handover, session);
+        Ok(None)
+    }
+
+    // The file a done file is held by stands in a handover the
+    // sessions write too: a link at its name was followed and what it
+    // led to made and locked, outside the handover, and a pipe there
+    // was waited on for good, by a carry and by the node bringing a
+    // session back (council 000006 of 9 December 2026).
+    #[test]
+    fn a_hold_is_asked_of_a_plain_file_alone_and_waits_on_nothing() {
+        let quest = "QEST-20261115-HARBOR";
+        let (dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let elsewhere = dir.path().join("elsewhere");
+        std::os::unix::fs::symlink(&elsewhere, handover.join(".s-link.carry-held"))
+            .expect("a link");
+        assert!(
+            hold_asked(&handover, "s-link").is_err(),
+            "a link at its name is no hold"
+        );
+        assert!(!elsewhere.exists(), "and nothing is made where it leads");
+        fs::create_dir(handover.join(".s-folder.carry-held")).expect("a folder");
+        assert!(
+            hold_asked(&handover, "s-folder").is_err(),
+            "nor is a folder"
+        );
+        let made = std::process::Command::new("mkfifo")
+            .arg(handover.join(".s-pipe.carry-held"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe is made");
+        let (says, hears) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = says.send(hold_asked(&handover, "s-pipe").is_err());
+        });
+        assert_eq!(
+            hears.recv_timeout(Duration::from_secs(10)),
+            Ok(true),
+            "and a pipe nobody reads is asked nothing of, waited on by nobody"
+        );
+    }
+
+    // Another account's carry, or the node, may have made the file
+    // first, which this one then can't write.
+    #[test]
+    fn a_hold_whose_file_cant_be_written_is_held_as_read() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let theirs = handover.join(".s-theirs.carry-held");
+        fs::write(&theirs, "").expect("the file another made");
+        fs::set_permissions(&theirs, fs::Permissions::from_mode(0o444)).expect("read alone");
+        let first = hold_asked(&handover, "s-theirs").expect("it is asked");
+        assert!(first.is_some(), "it is held though it can't be written");
+        let second = hold_asked(&handover, "s-theirs").expect("it is asked again");
+        assert!(second.is_none(), "and held from every other so");
+    }
+
+    // A handover that takes no hold stops no carry: one whose hold
+    // can't be asked for is carried as every one was before.
+    #[test]
+    fn a_done_file_whose_hold_cant_be_asked_for_is_left_to_its_carry() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut first = hands_over(&places, quest);
+        let mut second = hands_over(&places, quest);
+        fs::create_dir_all(first.handover.join(".s-odd.carry-held")).expect("a folder");
+        assert_eq!(
+            held_alone(&mut first, &["s-told"]),
+            Vec::<String>::new(),
+            "one carry holds a done file"
+        );
+        assert_eq!(
+            held_alone(&mut second, &["s-odd", "s-told"]),
+            ["s-told"],
+            "another is told of that one, and not of the one nobody can hold"
+        );
+    }
+
     /// Marks `session`'s done file in `handover` as the one its
     /// session was brought back here from.
     fn brought_back(handover: &Path, session: &str) {
@@ -8382,13 +8470,12 @@ mod tests {
         );
         // Carried again, it writes its done file afresh, newer than
         // the mark, which is set back so no clock's grain hides it.
-        if let Ok(mark) = fs::File::options()
+        let before = SystemTime::now() - Duration::from_secs(10);
+        fs::File::options()
             .write(true)
             .open(handover.join("s-back.carry-back"))
-        {
-            let before = SystemTime::now() - Duration::from_secs(10);
-            mark.set_modified(before).expect("its time is set back");
-        }
+            .and_then(|mark| mark.set_modified(before))
+            .expect("its mark's time is set back");
         write("s-back");
         assert_eq!(
             super::unstarted_in(&handover),
