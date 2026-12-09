@@ -11,7 +11,7 @@ use std::path::Path;
 use pineapple::pause;
 
 use super::super::scratch;
-use super::super::shell::{listing, script_against, script_in, script_run};
+use super::super::shell::{listing, script_against, script_bare_with, script_in, script_run};
 use super::{HELD, OPEN, REFUSAL};
 
 /// Whether the stop `stop-all-1` left its own mark in the stops of
@@ -56,6 +56,13 @@ fn starts_a_stop_refused_are_let_go_though_an_older_run_kept_them_as_refused_bef
     // As a stop before this one left it, run a second time: the starts
     // its first run refused, kept as refused before the stop.
     fs::write(stops.join("stop-all-1.starts-kept-work"), "").expect("the older run's mark");
+    // The mark is planted under the name the script keeps by, as a stop
+    // elsewhere that finds that realm's starts refused shows.
+    let probe = scratch("script-twice-older-named");
+    script_in(&probe, &said, "stop", Some("work"), true, 0);
+    let named = probe
+        .join(".local/state/pineapple/stops/stop-all-1.starts-kept-work")
+        .exists();
     // This script's stop, run there again where the list doesn't say,
     // asks its hold and leaves the two as they are.
     let unlisted = listing(&[(HELD, 1)], HELD, 0);
@@ -67,6 +74,7 @@ fn starts_a_stop_refused_are_let_go_though_an_older_run_kept_them_as_refused_bef
     assert!(
         stop.asked == "starts list --realm work\nstarts stop --realm work\n"
             && again.asked == stop.asked
+            && named
             && both
             && resume.asked == "starts resume --realm work\n"
             && after.asked.is_empty()
@@ -75,11 +83,38 @@ fn starts_a_stop_refused_are_let_go_though_an_older_run_kept_them_as_refused_bef
         "where a stop's own mark says it asked a realm's starts refused, its resume \
          lets them go whatever says they were refused before it, and once, a run of \
          the stop since leaving both marks as an older one left them: {:?} {:?} \
-         {both} {:?} {:?}",
+         {named} {both} {:?} {:?}",
         (&stop.asked, stop.ended),
         (&again.asked, again.ended, again.told()),
         (&resume.asked, resume.ended, resume.told()),
         (&after.asked, after.ended)
+    );
+    let _ = fs::remove_dir_all(&home);
+    let _ = fs::remove_dir_all(&probe);
+}
+
+#[test]
+fn a_stop_whose_list_shows_a_hold_marked_as_it_was_asked_keeps_none_of_it_as_refused_before() {
+    let home = scratch("script-twice-meanwhile");
+    let said = pause::record("stop-all-1", "here", 1);
+    // A mycelium whose list answers with the hold of another run of the
+    // stop, which marked it while the list was asked.
+    let marking = format!(
+        "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\ncase $2 in\nlist)\n\
+         : >\"$HOME/.local/state/pineapple/stops/stop-all-1.stopped\"\n\
+         echo '{HELD}'\n;;\n*) echo '{OPEN}' ;;\nesac\n"
+    );
+    let stop = script_bare_with(&home, &said, "stop", None, &[("mycelium", &marking)]);
+    let left = marks(&home);
+    let resume = script_run(&home, &said, "resume", false);
+    assert!(
+        (stop.asked.as_str(), stop.ended) == ("starts list\n", Some(0))
+            && left == (true, false)
+            && resume == "starts resume\n",
+        "a stop looks for its own mark once its list has answered, so a hold \
+         marked by another run while it asked isn't kept as refused before the \
+         stop, and its resume lets it go: {:?} {left:?} {resume:?}",
+        (&stop.asked, stop.ended, stop.told())
     );
     let _ = fs::remove_dir_all(&home);
 }
