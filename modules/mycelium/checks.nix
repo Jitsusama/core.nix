@@ -7003,22 +7003,35 @@ onLinux {
           # changes above its tests, read in each line it
           # changes: `held`, `dials` and `given` are the
           # same line for line. A node told which machine
-          # keeps copies refuses to start where that name
-          # is one no machine's record is kept under
-          # (`keeper_held`), and keeps the name in its
-          # store as it starts, where a link that comes in
-          # reads it; one started without the word takes
-          # away a name kept there and says so
-          # (`copies_name_kept`, read whole). The rest is
-          # words of one comment and how long a join waits
-          # for a session to say its presence again, ten
-          # minutes by its comment. src/link/mod.rs changes
+          # keeps copies refuses to start where the name it
+          # is told is not one a machine's record can be
+          # kept under (`keeper_held`; what judges the name
+          # is `copies_name` of src/store/folders.rs, not
+          # read). Started, it keeps the name in its store,
+          # where a link that comes in reads it; one
+          # started without the word takes away a name kept
+          # there and says so; and where the store can
+          # neither keep the name nor take it away, the
+          # node does not start (`copies_name_kept`, read
+          # whole; what the store does was not read). The
+          # rest is words of one comment and how long a
+          # join waits for a session to say its presence
+          # again: `LEFT_AFTER` of src/rejoin.rs, 600
+          # seconds, that line alone read, where it was
+          # thirty first waits, 30 seconds by the comment
+          # it replaces; a first wait given, as only a test
+          # gives one by the comment, keeps the thirty.
+          # src/link/mod.rs changes
           # above its tests, read in each line it changes.
           # The far end of a dial held to a file of keys is
           # asked its name in `greet`, ahead of the
           # membership's admission, where `run_paced` asked
           # it after: so nothing is kept under a name only
-          # that far end said. The far end of any other way
+          # that far end said. `told_keeps_copies`, which
+          # asks it, changes with that, read: it is handed
+          # what holds the dial, where it was handed that
+          # or none, and asks what it asked. The far end of
+          # any other way
           # that says the name a node is told that machine
           # goes by is refused there, with nothing kept
           # (`its_own_dial_alone` of src/link/copies.rs,
@@ -7026,8 +7039,9 @@ onLinux {
           # node started without `--ssh-keeps-copies` is
           # told none and refuses none so, and a link that
           # comes in and can't read the name is let in,
-          # said in the log. And ahead of the admission
-          # `run_paced` takes away the record an earlier
+          # said in the log. And ahead of its call of
+          # `let_in`, where a link is let in, `run_paced`
+          # takes away the record an earlier
           # link left under the name the node was told for
           # that machine (`earlier_record_taken_away`, read
           # whole); one that can't be taken away is said
@@ -7042,7 +7056,10 @@ onLinux {
           # `keeps_copies` of `Homed` and `Reached::by` are
           # the same line for line, as are `dialled`,
           # `keep_linked`, `keep_up` and `rest_marked` of
-          # src/node/mod.rs. The two searches, made again
+          # src/node/mod.rs; `linking`, which `keep_up`
+          # calls and where a way is dialled, changes, as
+          # the record over `frame Start` says. The two
+          # searches, made again
           # there, find the lines they found at a6933860
           # and no other, and the four lines of
           # src/node/mod.rs above its tests that say
@@ -11485,20 +11502,35 @@ onLinux {
         # src/wire.rs changes in 51 lines added, read:
         # the node answers one ask more, `DialTurn`, for
         # a turn to dial a machine, and nothing else of
-        # that file changes. By the lines of
-        # src/node/mod.rs read, it is answered at the
-        # node's own socket alone and refused where a
-        # link carries it (`serve`, `answer`); what
-        # answers it is src/node/dial_turn.rs, a new
-        # file, not read. Seven files of that main say
-        # its name, searched as text whatever the case of
-        # its letters: two documents, src/wire.rs,
-        # src/node/mod.rs, src/node/dial_turn.rs and two
-        # of the node's tests; so by that search no
-        # program of that lock's own asks it.
+        # that file changes. By its comment there, a
+        # window's join asks it after its connection
+        # dropped and before it dials again; the node
+        # answers how long from now the dial may start,
+        # or not yet, and it changes nothing but the
+        # count of the node's one budget of dials and
+        # that the machine is one a window watches, whose
+        # link goes ahead of others as the network
+        # returns. By the lines of src/node/mod.rs read,
+        # `serve` answers it as it reads it off the
+        # node's socket, and `answer` refuses it in words
+        # that say it is asked at a node's own socket
+        # alone; which asks reach `answer` was not
+        # traced, so that no link carries one to an
+        # answer rests on those words. What answers it is
+        # src/node/dial_turn.rs, a new file, not read.
+        # Seven files of that main say its name, searched
+        # as text whatever the case of its letters: two
+        # documents, src/wire.rs, src/node/mod.rs,
+        # src/node/dial_turn.rs and two of the node's
+        # tests; no file of core says it, searched so. So
+        # by that search no program of that lock's own
+        # or of core asks it; a word built from parts
+        # would pass, and what src/rejoin.rs asks was not
+        # read.
         # src/carry/mod.rs changes, read in each line it
-        # changes above its tests. A carry is kept by one
-        # word more, `person`, where the person asked it
+        # changes above its tests. Mycelium keeps a carry
+        # by one word more, `person`, where the person
+        # asked it
         # and a room's node carries it on
         # (`BY_THE_PERSON`); no cell goes by that word,
         # by its comment. A carry the person asks from a
@@ -11508,7 +11540,7 @@ onLinux {
         # of those itself; what it says of that names
         # what the node does where nothing starts. And a
         # node that carries the person's carry on starts
-        # its seat naming nobody as having ordered it
+        # its session naming nobody as having ordered it
         # (`carry_told`). `said_whole`, `sibling_arrival`,
         # `unordered_arrival`, `asked_no_start` and `lays`
         # are the same line for line. src/node/mod.rs was
@@ -11522,17 +11554,17 @@ onLinux {
         # machine that made it; and where the carry goes
         # to a machine its maker named a room beside it,
         # neither this machine nor its maker
-        # (`carries_beside`). It carries the seat in the
+        # (`carries_beside`). It carries the session in the
         # quest the quests' record holds it in, its
         # quest's own trees with it, or, where no record
         # holds it, in the quest it says it runs, a plain
         # name, with its own work alone; a quest with
         # another session standing here is left to the
         # command. Why one is left is said in the log
-        # once in ten minutes for a seat and a cause, 64
+        # once in ten minutes for a session and a cause, 64
         # of them remembered (`beside_left_said`, read
         # whole). Where nothing starts on that room the
-        # node runs the seat again here, by its comment
+        # node runs the session again here, by its comment
         # and that of `carry_failed`, not read. Its line
         # is kept by `person`, and how it ended is told
         # to no cell. The machine that asked a room for
@@ -11541,14 +11573,16 @@ onLinux {
         # on, for an hour by the line its log says
         # (`tell_handed`), in memory alone: by its
         # comment the room it goes to lets the arrival by
-        # that telling, so a node started again within
-        # the hour tells none and that arrival is
-        # refused. A machine nothing made carries none on
+        # that telling. A node started again within the
+        # hour tells none, read, and by that comment the
+        # arrival is then refused; none of it was run. A
+        # machine nothing made carries none on
         # so, and a carry home is carried as it was.
         # Core's reader of carries,
         # modules/agents/src/carries.rs, reads a line
-        # kept by `person` as the person's own, read; no
-        # check holds the two words together. A carry's
+        # kept by `person` as the person's own, read, as
+        # it did ahead of this lock; no check holds the
+        # two words together. A carry's
         # line keeps as its starter the cell this node's
         # book names for the hold the process proved to
         # own the session runs in, where that look was
@@ -11588,7 +11622,10 @@ onLinux {
         # but this one says `--here-mark`,
         # `--ssh-keeps-copies` or `--rests-links`,
         # searched again as text, with the limits said
-        # above. Not read: the tests; src/rejoin.rs,
+        # above. No Mac built that lock, and this check
+        # builds for Linux alone: a Mac that takes it may
+        # fail to build mycelium. Not read: the tests;
+        # src/rejoin.rs,
         # src/link/budget.rs, src/link/refused.rs,
         # src/node/dial_turn.rs, src/node/laying.rs,
         # src/node/asker.rs, src/node/start_unread.rs,
@@ -11598,14 +11635,14 @@ onLinux {
         # say was read at it; what the runs named here
         # call; who may ask a turn to dial, and what a
         # node at an older lock answers that ask; whether
-        # a seat is brought back where the room beside
-        # refuses its arrival; what a node at an older
-        # lock makes of a carry's line kept by `person`,
-        # or of what one at this lock wrote to its store,
-        # where the lock is taken back; and whether a Mac
-        # builds it: no Mac built that lock, and by the
-        # word of the seat that builds there the lock
-        # before it does not compile on one.
+        # a session is brought back where the room beside
+        # refuses its arrival; and what a node at an
+        # older lock makes of a carry's line kept by
+        # `person`, or of what a program of this lock
+        # wrote to its store, both where a node runs on
+        # as it was started while the machine's programs
+        # move to this lock, and where the lock is taken
+        # back.
         "frame Start"
         "frame Steer"
         "frame Update"
