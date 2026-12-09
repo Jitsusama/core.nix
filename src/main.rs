@@ -9379,6 +9379,9 @@ fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Re
         target: held,
         words: opened.words,
         closes,
+        // The way through the room may stand where no link of the
+        // node's own reaches the machine, so it is never swapped.
+        keeps: true,
     };
     let ended = joined_on(realm, socket, joined, waits)?;
     if plainly {
@@ -9716,6 +9719,7 @@ fn attach_on(
         target,
         words,
         closes: Vec::new(),
+        keeps: false,
     };
     joined_on(realm, socket, joined, waits).map(ExitCode::from)
 }
@@ -9731,6 +9735,9 @@ struct Far<'a> {
     /// The codes a try ends with that close the window though its
     /// session still runs ([`rejoin::Over::closes`]).
     closes: Vec<i32>,
+    /// Whether every try runs those words, whatever the node comes to
+    /// say joins it ([`rejoin::Over::keeps`]).
+    keeps: bool,
 }
 
 /// What [`attach_on`] does, answering the code its last try ended
@@ -9741,6 +9748,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         target,
         words,
         closes,
+        keeps,
     } = joined;
     let words = if words.is_empty() {
         let joins = match &target {
@@ -9780,6 +9788,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
             waits.first * 30
         },
         reached: None,
+        keeps,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {

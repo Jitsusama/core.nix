@@ -1203,7 +1203,8 @@ fn reaching<'words>(words: &'words [String], on: &str, held: &str) -> Option<&'w
 /// own reaches the machine; where the words are no join of that
 /// hold on that machine ([`reaching`]), which leaves out all a
 /// session could spell itself; and for a session joined by its host
-/// and conversation, which keeps the words it was given.
+/// and conversation, which keeps the words it was given, as a join
+/// through a room does ([`Over::keeps`]).
 fn reached_now(sessions: &[Session], on: &str, target: &Target) -> Option<Vec<String>> {
     let Target::Held(held) = target else {
         return None;
@@ -1342,6 +1343,13 @@ pub struct Over {
     /// it still runs and taken by the try that follows; none until
     /// it says some, and none once they are taken.
     pub reached: Option<Vec<String>>,
+    /// Whether it runs the words it was given at every try, whatever
+    /// its node comes to say reach the session, as a join through a
+    /// room does: the way to the room may stand where no link of the
+    /// node's own reaches the session's machine, and the node says
+    /// no words once that link goes, so a way swapped for them would
+    /// leave the window on words that reach nothing.
+    pub keeps: bool,
 }
 
 impl Over {
@@ -1548,7 +1556,9 @@ impl Joining for Over {
         });
         match answered.await {
             Ok(Ok(Ok(Response::Sessions(sessions)))) => {
-                if let Some(reached) = reached_now(&sessions, &self.on, &self.target) {
+                if !self.keeps
+                    && let Some(reached) = reached_now(&sessions, &self.on, &self.target)
+                {
                     self.reached = Some(reached);
                 }
                 still(&sessions, &self.on, &self.target)
@@ -2953,6 +2963,7 @@ mod tests {
             watches_again: Waits::default().most,
             returns_within: Waits::default().most,
             reached: None,
+            keeps: false,
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

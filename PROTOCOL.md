@@ -10333,7 +10333,11 @@ long as it stood. The words it has stand where the node doesn't
 answer, lists no such session, says no words for it, as while no link
 of its own reaches the machine, or says words that are no such join;
 and a session joined by `--host` and `--session` keeps the words it
-was given. It exits with any other code the join ends with, and 130
+was given. So does one opened through a room (`attach --through`),
+whose way to that room may stand where no link of this node's own
+reaches the session's machine: the node says no words once such a
+link goes, and a way swapped for them would be left reaching nothing.
+It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
 `Sessions` five times over 2 seconds, and where each time they list
