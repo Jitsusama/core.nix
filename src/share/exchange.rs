@@ -5328,6 +5328,39 @@ impl Exchange {
         }
     }
 
+    /// This end's talk with the machine that keeps copies of the
+    /// quests this machine shares, which its link is by the dial
+    /// that made it and nothing either end says. It is a worker in
+    /// all that is refused one ([`Self::for_worker`]) and in nothing
+    /// that is given one by a mark ([`Self::lent`]): every quest
+    /// this machine shares in its own right is said and served to
+    /// it with no mark read or written, and of each only what an
+    /// open view of the quest reads ([`least_sent`]), whatever a
+    /// person gave it beside, whatever it asks by name and whatever
+    /// a gate or a gift of attachments would bring a worker. Nothing
+    /// it says of any quest is taken or kept, a deletion included,
+    /// no quest it names is taken up, and it is told no folder of a
+    /// quest's scratch and no clone.
+    #[must_use]
+    pub fn for_keeper(self) -> Self {
+        let untaken = Untaken {
+            keeper: Some(Keeper::default()),
+            ..Untaken::default()
+        };
+        Self {
+            untaken,
+            ..self.for_worker()
+        }
+    }
+
+    /// Whether the other end is a worker that holds quests by this
+    /// machine's marks, as one a provider lent it does: any worker
+    /// but the machine that keeps copies ([`Self::for_keeper`]),
+    /// which holds every quest by its link and none by a mark.
+    const fn lent(&self) -> bool {
+        self.worker && self.untaken.keeper.is_none()
+    }
+
     /// This end's talk with an end served as a worker ([`Self::for_worker`])
     /// that never said it is one and is none by its way in: one that
     /// spoke of a quest having declared nothing, as a machine of the
@@ -5391,7 +5424,7 @@ impl Exchange {
     /// [`MOST_FILES`] and [`MOST_BYTES`]
     /// ([`Self::room_in_handover`]).
     fn handed_home(&self, id: &str, key: &str) -> bool {
-        self.worker
+        self.lent()
             && key.starts_with(&handover_of(&self.other))
             && self.places.takes_home(&self.other, id)
     }
@@ -5401,13 +5434,15 @@ impl Exchange {
     /// ([`Places::began`]), which is here by its word alone.
     #[must_use]
     pub fn gives(&self, id: &str) -> bool {
-        self.worker && self.places.given(&self.other, id) && !self.places.began(&self.other, id)
+        self.lent() && self.places.given(&self.other, id) && !self.places.began(&self.other, id)
     }
 
     /// Whether quest `id` is said and served to the other end: a
-    /// worker, made by this machine or beside it, only one given to it.
+    /// worker, made by this machine or beside it, only one given to
+    /// it, and the machine that keeps copies every one, as a machine
+    /// that is no worker is.
     fn serves(&self, id: &str) -> bool {
-        !(self.worker || self.sibling()) || self.places.given(&self.other, id)
+        !(self.lent() || self.sibling()) || self.places.given(&self.other, id)
     }
 
     /// The quests this machine shares that are said and served to the
@@ -5421,7 +5456,7 @@ impl Exchange {
     /// still, one by one of every quest shared, so a fault of the
     /// disk leaves served, and says, what it did.
     fn served(&self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
-        let listed = if self.worker || self.sibling() {
+        let listed = if self.lent() || self.sibling() {
             self.places.given_named(&self.other).ok()
         } else {
             None
@@ -5447,7 +5482,7 @@ impl Exchange {
     /// ([`Self::take_whole`]).
     fn writes(&self, id: &str) -> bool {
         let to = &self.other;
-        self.worker && (self.places.given_to_write(to, id) || self.places.given_a_seat(to, id))
+        self.lent() && (self.places.given_to_write(to, id) || self.places.given_a_seat(to, id))
     }
 
     /// Whether quest `id` was given to the other end, a worker, whole
@@ -5456,7 +5491,7 @@ impl Exchange {
     /// ([`Self::stays_home`]): a worker given a seat on it
     /// ([`Places::give_a_seat`]) writes it and is sent what a reader is.
     fn sent_whole(&self, id: &str) -> bool {
-        self.worker && self.places.given_to_write(&self.other, id)
+        self.lent() && self.places.given_to_write(&self.other, id)
     }
 
     /// Whether file `key` of quest `id`'s record, which the worker says
@@ -5922,6 +5957,15 @@ impl Exchange {
         // which is taken on the mark alone.
         if self.sibling() {
             return self.takes_carry(id);
+        }
+        if let Some(keeper) = self.untaken.keeper.as_mut() {
+            // Said once a link and of no quest after: this machine
+            // shares hundreds, and its copy speaks of each at every
+            // link.
+            if !std::mem::replace(&mut keeper.spoke, true) {
+                said!("{}", untaken_of_a_keeper(&self.other, id));
+            }
+            return false;
         }
         if !self.worker || self.writes(id) {
             self.untaken.forget(id);
@@ -7889,7 +7933,10 @@ impl Exchange {
                 holds.extend(holds_of(&id, files));
             }
             let reads = self.worker && !self.sent_whole(&id);
-            shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
+            // The machine that keeps copies is told no folder of a
+            // quest's scratch, as an end sent its README alone isn't.
+            let bare = carried.readme_alone || self.untaken.keeper.is_some();
+            shares.insert(id, told_of(&ledger, (bare, reads), ended));
         }
         let reached = self.name_given(&mut shares);
         // Which folders are shared is said first, so the other end carries
@@ -8220,7 +8267,7 @@ impl Exchange {
         // ([`Self::look_quests`]), so a look that fails says them again.
         // A worker given a seat is left what a reader is.
         let reads = self.worker && !self.sent_whole(id);
-        let attached = reads && self.places.given_attachments(&self.other, id);
+        let attached = reads && self.lent() && self.places.given_attachments(&self.other, id);
         let given = self.home.get_mut(id).map(|home| {
             if reads {
                 let owed = |key: &&String| attached && is_attachment(key);
@@ -8377,6 +8424,12 @@ impl Exchange {
         key: &str,
         attached: bool,
     ) -> bool {
+        // The machine that keeps copies is sent what an open view
+        // reads and no more: no gift of attachments, name asked,
+        // result of a gate or word that it holds a file brings another.
+        if self.untaken.keeper.is_some() {
+            return !least_sent(key);
+        }
         if attached && is_attachment(key) {
             return false;
         }
@@ -8437,6 +8490,12 @@ impl Exchange {
     /// asks go unanswered can see.
     fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
         let stands = |entry: &Entry| entry.hash.is_some();
+        if let Some(keeper) = self.untaken.keeper.as_mut() {
+            if !std::mem::replace(&mut keeper.asked, true) {
+                said!("{}", unsent_to_a_keeper(&self.other, id, key));
+            }
+            return;
+        }
         if self.worker
             && !self.sent_whole(id)
             && ledger.files.get(key).is_some_and(stands)
@@ -8481,10 +8540,21 @@ impl Exchange {
         said: BTreeMap<String, State>,
         attached: bool,
     ) -> BTreeMap<String, State> {
+        // A deletion is said a worker all the same, as it sends
+        // nothing; the machine that keeps copies isn't told even the
+        // name of a file no open view reads.
+        let keeper = self.untaken.keeper.is_some();
         let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) =
             said.into_iter().partition(|(key, state)| {
-                state.hash.is_some() && self.stays_home_from(id, quest, ledger, key, attached)
+                (keeper || state.hash.is_some())
+                    && self.stays_home_from(id, quest, ledger, key, attached)
             });
+        // Nothing is kept or said of what stays home from that
+        // machine: its link's first line says what it is sent, and a
+        // line a quest would be hundreds at each link.
+        if keeper {
+            return said;
+        }
         // Given to write and taken back before a look stood, they stay
         // home again.
         if let Some(kept) = self.home.get_mut(id) {
@@ -8700,7 +8770,7 @@ impl Exchange {
     /// worker is withheld nothing for its size, so its ask changes
     /// nothing.
     fn hear_name(&mut self, id: &str, key: &str) -> io::Result<()> {
-        if !self.worker {
+        if !self.lent() {
             return Ok(());
         }
         let secret = self.names_a_secret_kept(id, key);
@@ -8887,7 +8957,7 @@ impl Exchange {
     /// What a worker says of a gate's files, answered here, or `None`
     /// when it is anything else, or the other end is no worker.
     fn heard_of_gate(&mut self, say: &Say) -> Option<io::Result<Vec<Say>>> {
-        if !self.worker {
+        if !self.lent() {
             return None;
         }
         match say {
@@ -9623,7 +9693,7 @@ impl Exchange {
 
     /// Takes what the other end said, returning what this end says back.
     fn answer(&mut self, say: Say) -> io::Result<Vec<Say>> {
-        if self.worker && !self.undeclared {
+        if self.lent() && !self.undeclared {
             self.begin_theirs(&say);
         }
         let say = self.over_ungiven(say);
@@ -11095,7 +11165,7 @@ impl Exchange {
         // Only one of a file a worker may write is, since no other is
         // ever asked of it, and none past the most a file crosses whole
         // in, which isn't sent.
-        let sent = self.worker
+        let sent = self.lent()
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
@@ -12848,6 +12918,64 @@ pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> b
         && (seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large))
 }
 
+/// Whether file `key` of a quest is one an open view of the quest
+/// reads, which is all the machine that keeps copies is sent
+/// ([`Exchange::for_keeper`]): its README, its journey, and a `.md`
+/// file standing in one of its folders of documents
+/// ([`crate::forage::DOCUMENTS`]), never one in a folder under
+/// those. Nothing of its scratch is, nor any attachment, the daily
+/// files of a journey among them.
+pub(super) fn least_sent(key: &str) -> bool {
+    if key == README || key == JOURNEY {
+        return true;
+    }
+    let Some(shared) = shared_of(key).filter(|shared| shared.place == Place::Record) else {
+        return false;
+    };
+    let mut parts = shared.path.split('/');
+    let (Some(kind), Some(file), None) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    crate::forage::DOCUMENTS.contains(&kind)
+        && Path::new(file).extension().is_some_and(|kind| kind == "md")
+}
+
+/// What the log was told, on one link, of the machine that keeps
+/// copies of the quests this machine shares
+/// ([`Exchange::for_keeper`]): each line once, whatever the number
+/// of quests.
+#[derive(Debug, Default)]
+struct Keeper {
+    /// That it spoke of a quest and nothing it says is taken.
+    spoke: bool,
+    /// That it asked for a file no open view reads and wasn't sent it.
+    asked: bool,
+}
+
+/// What the log is told the first time on a link that `other`, the
+/// machine that keeps copies, speaks of a quest, here `id`.
+fn untaken_of_a_keeper(other: &str, id: &str) -> String {
+    format!(
+        "{other}, the machine that keeps copies of the quests this machine shares, spoke of \
+         {}, and nothing it says of a quest is taken: no file, no deletion and no quest it \
+         names, of which no more is said on this link",
+        crate::declared::controls_escaped(id)
+    )
+}
+
+/// What the log is told the first time on a link that `other`, the
+/// machine that keeps copies, asks for a file no open view reads,
+/// here `key` of quest `id`.
+fn unsent_to_a_keeper(other: &str, id: &str, key: &str) -> String {
+    format!(
+        "{} of {}, asked for by {other}, the machine that keeps copies of the quests this \
+         machine shares, is not sent it, nor is any other file no open view of a quest \
+         reads, of which no more is said on this link",
+        crate::declared::controls_escaped(key),
+        crate::declared::controls_escaped(id)
+    )
+}
+
 /// Whether file `key` of a quest is one of its record's attachments,
 /// which a worker given them whole is sent whatever their size
 /// ([`Places::give_attachments`]).
@@ -13728,6 +13856,11 @@ struct Untaken {
     /// The READMEs of the worker's not taken for the mark that keeps a
     /// quest's documents home, each put beside this end's.
     mark: MarkKept,
+    /// Where the other end is the machine that keeps copies of the
+    /// quests this machine shares ([`Exchange::for_keeper`]), of
+    /// which nothing is taken whatever the quest: what the log was
+    /// told of it on this link. None for every other end.
+    keeper: Option<Keeper>,
 }
 
 impl Untaken {

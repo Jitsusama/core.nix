@@ -199,7 +199,12 @@ reader.
   SSH links naming the same destination dialling it no second time;
   and one whose word names none of its destinations, a file it doesn't
   take or that names no key, or a file SSH would read as more than a
-  name, not starting, dialling nothing and saying why
+  name, not starting, dialling nothing and saying why; and two nodes
+  linked over that dial, the far one sent what an open view of a
+  quest reads and no more, nothing it says of a quest taken, and the
+  log saying once a link which machine is linked so, by which dial
+  and on which keys, where a link with no such word shares a quest
+  whole
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C

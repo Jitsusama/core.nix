@@ -320,6 +320,7 @@ mod tests {
             said: None,
             releases: false,
             worker: false,
+            keeps_copies: None,
             named: named.then(|| Arc::new(OnceLock::from("wren".to_owned()))),
             booked: None,
             way: Some("provider wren".to_owned()),

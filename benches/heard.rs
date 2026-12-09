@@ -259,6 +259,7 @@ async fn end(store: Folders, machine: &str, stream: tokio::io::DuplexStream) -> 
         releases: false,
         hello_within: Some(link::dial::HELLO_WITHIN),
         worker: false,
+        keeps_copies: None,
         named: None,
         booked: None,
         way: None,
