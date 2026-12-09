@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 /// Puts `body` in place as the program `name` in `dir`, by a child
@@ -148,16 +148,31 @@ fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
 
 /// Answers each ask at `socket` as a node listing `sessions` does.
 fn node_listing(socket: &Path, sessions: &serde_json::Value) {
+    drop(node_relisting(socket, sessions));
+}
+
+/// What a node listing `sessions` answers.
+fn listing(sessions: &serde_json::Value) -> String {
+    serde_json::json!({"Ok": {"Sessions": sessions}}).to_string()
+}
+
+/// Answers each ask at `socket` as a node listing `sessions` does,
+/// until the answer this hands back is put another, as [`listing`]
+/// says one.
+fn node_relisting(socket: &Path, sessions: &serde_json::Value) -> Arc<Mutex<String>> {
     let listener = UnixListener::bind(socket).expect("the node's socket");
-    let reply = serde_json::json!({"Ok": {"Sessions": sessions}}).to_string();
+    let reply = Arc::new(Mutex::new(listing(sessions)));
+    let says = Arc::clone(&reply);
     std::thread::spawn(move || {
         for client in listener.incoming() {
             let Ok(client) = client else { return };
             let mut asked = String::new();
             let _ = BufReader::new(&client).read_line(&mut asked);
+            let reply = says.lock().expect("what it answers").clone();
             let _ = writeln!(&client, "{reply}");
         }
     });
+    reply
 }
 
 #[test]
@@ -254,7 +269,19 @@ impl Window {
     /// output, what it says there read on a thread of its own so a
     /// wait for it can end.
     fn on(command: Command) -> Self {
+        Self::on_a_terminal(command, false)
+    }
+
+    /// [`Window::on`], where `at_once` on a terminal that answers a
+    /// read at once though nothing is typed, as a program that joined
+    /// may leave the one it shares with what ran it.
+    fn on_a_terminal(command: Command, at_once: bool) -> Self {
         let (terminal, its) = pty_process::blocking::open().expect("a terminal");
+        if at_once {
+            let flags = rustix::fs::fcntl_getfl(&its).expect("the terminal's flags");
+            rustix::fs::fcntl_setfl(&its, flags | rustix::fs::OFlags::NONBLOCK)
+                .expect("the terminal answers at once");
+        }
         let runs = pty_process::blocking::Command::from(command)
             .spawn(its)
             .expect("mycelium runs");
@@ -302,6 +329,26 @@ impl Window {
             .write_all(keys.as_bytes())
             .expect("the keys are typed");
     }
+
+    /// The code the window's command ended with, or none where it
+    /// hasn't ended, with all it started, before [`PATIENCE`] does: a
+    /// window that fails to close fails its test, and hangs none.
+    fn ends(&mut self) -> Option<i32> {
+        let until = Instant::now() + PATIENCE;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            match self.heard.recv_timeout(left) {
+                Ok(more) => self.said.push_str(&String::from_utf8_lossy(&more)),
+                // Its terminal reads as closed: nothing runs on it.
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    let _ = self.runs.kill();
+                    return None;
+                }
+            }
+        }
+        self.runs.wait().ok()?.code()
+    }
 }
 
 // Joel (2026-12-09): two windows on sessions in rooms closed themselves,
@@ -330,8 +377,8 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
 
     assert!(
         window.says(
-            "\"Harbour work\" is still listed running on skiff, and its join ended with 7. \
-             Return joins it again, Ctrl+C closes this window."
+            "\"Harbour work\" is still listed on skiff, and its join ended with 7. Return \
+             joins it again, Ctrl+C closes this window."
         ),
         "the window says which session it was and how its join ended, and stays: {:?}",
         window.said
@@ -348,19 +395,115 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
         window.said
     );
     assert!(
-        window
-            .says("\"Harbour work\" is still listed running on skiff, and its join ended with 3."),
+        window.says("\"Harbour work\" is still listed on skiff, and its join ended with 3."),
         "it stays again as that join ends, the session running still: {:?}",
         window.said
     );
     // Ctrl+C as the terminal hands it on: a signal to what runs there.
     window.press("\u{3}");
-    let ended = window.runs.wait().expect("it ends");
+    let ended = window.ends();
 
-    assert_eq!(ended.code(), Some(130), "as a shell says Ctrl+C");
+    assert_eq!(ended, Some(130), "as a shell says Ctrl+C");
     assert_eq!(
         asked(dir.path()).lines().count(),
         2,
         "joined once more, as Return was pressed once"
     );
+}
+
+// Round council-20261209T032200000-000021 (F16, F27; F23): a join's
+// program shares the window's terminal, and one that left it answering
+// a read at once closed the window as it said it stayed, the first
+// read of a key failing; and a session on another machine is listed
+// until its end is carried out and then listed no more, never as
+// ended, so a window that stayed went on saying it was listed.
+#[test]
+fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session_is_unlisted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    let lists = node_relisting(
+        &node,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    );
+    let words = attaching(dir.path(), &node, &["--on", "skiff", "5e55"]);
+
+    let mut window = Window::on_a_terminal(words, true);
+
+    assert!(
+        window.says("Return joins it again, Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    *lists.lock().expect("what the node answers") = listing(&serde_json::json!([]));
+    assert!(
+        window.says(
+            "This machine's node no longer says whether \"Harbour work\" runs on skiff; it may \
+             have ended. Return joins it again, Ctrl+C closes this window."
+        ),
+        "it is there still, no key read, and takes back what it said: {:?}",
+        window.said
+    );
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "Return joins it again: {:?}",
+        window.said
+    );
+    assert_eq!(
+        window.ends(),
+        Some(3),
+        "as that join ended, the node saying nothing of its session: {:?}",
+        window.said
+    );
+}
+
+// Round council-20261209T032200000-000021 (F2, F9): the key that closes
+// a window that stays was proved only on a terminal that hands Ctrl+C
+// on as a signal, and a join whose way dropped leaves it handing each
+// key on as typed.
+#[test]
+fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_its_join_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    );
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Return joins it again, Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+
+    assert_eq!(
+        window.ends(),
+        Some(7),
+        "as the join there ended, no signal having ended it: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }

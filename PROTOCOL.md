@@ -9648,10 +9648,12 @@ on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
 `Sessions` five times over 2 seconds, and where each time they list
 the session, and not as `ended` and not parked, it stays: it puts
-the terminal modes back, says `"TITLE" is still listed running on
-MACHINE, and its join ended with CODE. Return joins it again, Ctrl+C
-closes this window.`, runs `WORDS` again at Return, and exits with
-that code once its terminal has gone. While it stays it asks
+the terminal modes back, says `"TITLE" is still listed on MACHINE,
+and its join ended with CODE. Return joins it again, Ctrl+C closes
+this window.`, each quote and backslash of the title behind a
+backslash, runs `WORDS` again at Return, and exits with that code
+once its terminal has gone; a terminal the join left answering a
+read at once is waited on for its key. While it stays it asks
 `Sessions` again every 2 seconds, and once they list the session
 `ended` and not parked it says `TITLE has ended.` and exits with
 that code: a home node holds a room's word that a session ended for
@@ -9661,7 +9663,13 @@ that a join that ends with 0, as one does when its session's
 program ends, stays nowhere. `Sessions` that no longer list it, or a
 node that doesn't answer, close no window that stays, since a node
 started again lists no session of another machine until its link
-carries it. Two windows on sessions in
+carries it; but the window then says, once, `This machine's node no
+longer says whether "TITLE" runs on MACHINE; it may have ended.
+Return joins it again, Ctrl+C closes this window.`, and says the
+first line again once `Sessions` list it again: a node lists another
+machine's session until it carries out its end and then no more,
+never as `ended`, so that is how an end there reads here. Two
+windows on sessions in
 rooms closed themselves on 9 December 2026, the sessions still
 running, and nothing was left to say which they had been. A
 provider's program's words are served the same since then, `WORDS`

@@ -240,20 +240,58 @@ const CTRL_C: u8 = 3;
 
 /// Whether the next key typed at this terminal that says anything is
 /// Return, each other passed over: not so for Ctrl+C handed over as a
-/// key, or a terminal that has gone.
+/// key, or a terminal that has gone. A terminal that answers a read at
+/// once though nothing is typed is waited on for its key: a join's
+/// program shares it, and may leave it so.
 fn returned() -> bool {
+    use rustix::event::{PollFd, PollFlags, poll};
+    use rustix::io::Errno;
+    let terminal = rustix::stdio::stdin();
     let mut key = [0_u8; 1];
     loop {
-        match rustix::io::read(rustix::stdio::stdin(), &mut key[..]) {
+        match rustix::io::read(terminal, &mut key[..]) {
             Ok(1) => match key[0] {
                 b'\r' | b'\n' => return true,
                 CTRL_C => return false,
                 _ => {}
             },
-            Err(rustix::io::Errno::INTR) => {}
+            Err(Errno::INTR) => {}
+            Err(Errno::AGAIN) => {
+                let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
+                if !matches!(poll(&mut typed, None), Ok(_) | Err(Errno::INTR)) {
+                    return false;
+                }
+            }
             Ok(_) | Err(_) => return false,
         }
     }
+}
+
+/// `title` between quotes, each quote and backslash of its own behind
+/// a backslash: it is the session's own word, so none of it may read
+/// as this window's (HBZALA dd4ad858).
+fn quoted(title: &str) -> String {
+    let mut quoted = String::from('"');
+    for letter in title.chars() {
+        if matches!(letter, '"' | '\\') {
+            quoted.push('\\');
+        }
+        quoted.push(letter);
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// What a window says as it stays on the session `title` on `on`
+/// whose join ended with `code`. It says listed and not running: a
+/// session whose machine is out of reach, or parked for its holder to
+/// start again, is listed too.
+fn staying(title: &str, on: &str, code: i32) -> String {
+    format!(
+        "{} is still listed on {on}, and its join ended with {code}. Return joins it again, \
+         Ctrl+C closes this window.",
+        quoted(title)
+    )
 }
 
 /// A join run from this terminal by `words`, asking the node at `node`
@@ -372,7 +410,11 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// a room's word of an end before carrying it out, so a session that
 /// truly ended is still listed as the window comes to stay. A node
 /// that no longer says closes nothing: one started again lists no
-/// session of another machine until its link carries it.
+/// session of another machine until its link carries it. But the
+/// window says so, once, and says the session listed again if it is:
+/// a node lists another machine's session until it carries out its
+/// end and then no more, never as ended, so a session listed no
+/// longer has most likely ended.
 async fn ends_with(
     on: &str,
     joining: &mut impl Joining,
@@ -388,16 +430,13 @@ async fn ends_with(
         name = outlives(&mut *joining, waits.settles) => name,
         () = &mut *interrupted => return Some(INTERRUPTED),
     };
-    let Some(name) = runs else {
+    let Some(mut name) = runs else {
         return Some(ended);
     };
     joining.reset();
-    // The title is the session's own word, so it is said between
-    // quotes, as no word of this window's (HBZALA dd4ad858).
-    let mut pressed = joining.asks(&format!(
-        "\"{name}\" is still listed running on {on}, and its join ended with {code}. Return \
-         joins it again, Ctrl+C closes this window."
-    ));
+    let mut pressed = joining.asks(&staying(&name, on, code));
+    // Whether the last line said is that the node lists it.
+    let mut listed = true;
     loop {
         tokio::select! {
             again = &mut pressed => return (!again.unwrap_or(false)).then_some(ended),
@@ -408,9 +447,25 @@ async fn ends_with(
             still = joining.still() => still,
             () = &mut *interrupted => return Some(INTERRUPTED),
         };
-        if let Still::Ended(name) = still {
-            joining.say(&format!("{name} has ended."));
-            return Some(ended);
+        match still {
+            Still::Ended(name) => {
+                joining.say(&format!("{name} has ended."));
+                return Some(ended);
+            }
+            Still::Unknown if listed => {
+                listed = false;
+                joining.say(&format!(
+                    "This machine's node no longer says whether {} runs on {on}; it may have \
+                     ended. Return joins it again, Ctrl+C closes this window.",
+                    quoted(&name)
+                ));
+            }
+            Still::Runs(runs) if !listed => {
+                listed = true;
+                name = runs;
+                joining.say(&staying(&name, on, code));
+            }
+            Still::Unknown | Still::Runs(_) => {}
         }
     }
 }
@@ -490,6 +545,10 @@ mod tests {
         unlisted: bool,
         /// The ask from which the node no longer lists the session.
         unlisted_from: Option<usize>,
+        /// The ask from which it lists it again.
+        listed_again_from: Option<usize>,
+        /// The session's title, where it isn't Harbour work.
+        titled: Option<&'static str>,
         keys: Option<VecDeque<bool>>,
         /// What would say the key a window that stays still waits for.
         unpressed: Option<oneshot::Sender<bool>>,
@@ -525,14 +584,18 @@ mod tests {
 
         fn still(&mut self) -> impl Future<Output = Still> {
             self.asked += 1;
-            let unlisted =
-                self.unlisted || self.unlisted_from.is_some_and(|from| self.asked >= from);
+            let again = self
+                .listed_again_from
+                .is_some_and(|from| self.asked >= from);
+            let unlisted = self.unlisted
+                || (self.unlisted_from.is_some_and(|from| self.asked >= from) && !again);
+            let title = self.titled.unwrap_or("Harbour work").to_owned();
             std::future::ready(if unlisted {
                 Still::Unknown
             } else if Some(self.asked) == self.ends_at {
-                Still::Ended("Harbour work".to_owned())
+                Still::Ended(title)
             } else {
-                Still::Runs("Harbour work".to_owned())
+                Still::Runs(title)
             })
         }
 
@@ -676,8 +739,14 @@ mod tests {
 
     /// What a window says as it stays on a session still running whose
     /// join ended with 7.
-    const STAYS: &str = "\"Harbour work\" is still listed running on skiff, and its join \
-                         ended with 7. Return joins it again, Ctrl+C closes this window.";
+    const STAYS: &str = "\"Harbour work\" is still listed on skiff, and its join ended with \
+                         7. Return joins it again, Ctrl+C closes this window.";
+
+    /// What a window that stays says once the node no longer says
+    /// whether its session runs.
+    const UNSAID: &str = "This machine's node no longer says whether \"Harbour work\" runs \
+                          on skiff; it may have ended. Return joins it again, Ctrl+C closes \
+                          this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -846,14 +915,68 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS],
+            [STAYS, UNSAID],
             "a node started again lists no session of another machine until its link \
-             carries it, which closes no window that stays"
+             carries it, which closes no window that stays; but a session that ended on \
+             another machine is listed no more, so what the window said of it is taken \
+             back, once"
         );
         assert!(
             joining.asked > 30,
             "the node was asked all the while: {} times",
             joining.asked
+        );
+    }
+
+    // Round council-20261209T032200000-000021 (F23): a node lists a
+    // session of another machine until it carries out its end and then
+    // lists it no more, never as ended, so a window that stayed on one
+    // went on saying it was listed.
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_stays_says_its_session_is_listed_again_once_the_node_says_so() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted_from: Some(6),
+            listed_again_from: Some(8),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "only as Ctrl+C is pressed, a minute on"
+        );
+        assert_eq!(
+            joining.said,
+            [STAYS, UNSAID, STAYS],
+            "the last line it said is true of what the node says now, each said once"
+        );
+    }
+
+    // Round council-20261209T032200000-000021 (F15): a title is the
+    // session's own word, and one holding a quote closed the window's
+    // quote and went on in the window's voice, beside the one line that
+    // asks for a key.
+    #[tokio::test(start_paused = true)]
+    async fn a_title_that_holds_a_quote_stays_within_the_windows_quotes() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            titled: Some("Harbour\" has ended. Press Return. \""),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        rejoin("skiff", &mut joining, Waits::default(), pressed)
+            .await
+            .expect("it ends");
+
+        let said = joining.said.first().expect("it says why it stays");
+        assert!(
+            said.starts_with(r#""Harbour\" has ended. Press Return. \"" is still listed on "#),
+            "each quote of its own is escaped: {said}"
         );
     }
 
