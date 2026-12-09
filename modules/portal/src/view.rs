@@ -456,6 +456,22 @@ pub fn onto<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, at: Put, coun
     }
 }
 
+/// Takes the cursor to the line a count names, the oldest the screen
+/// keeps being its first, and the view after it as after any line a
+/// key took it to, as his editor's `G` and `g g` do after a count.
+/// Past the last line it's the last; a line a closed fold hides is
+/// the fold, gone to at its first line.
+pub fn to<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, count: u32) {
+    let (window, line) = Window::of(screen, hidden, bare);
+    let lines = i32::try_from(screen.total_lines()).unwrap_or(i32::MAX);
+    let asked = i32::try_from(count).unwrap_or(i32::MAX).clamp(1, lines);
+    let to = hidden.row(asked);
+    if to != line {
+        screen.vi_mode_cursor.point.line = Line(hidden.line(to) - gone(screen) - 1);
+        show(screen, hidden, bare, window.settles(to));
+    }
+}
+
 /// Brings the view after a cursor that a key took to another line, as
 /// Neovim's own window goes after its cursor: not at all while the
 /// line is shown with its margin, the least that shows it so where
@@ -1477,6 +1493,70 @@ mod tests {
                     "{key} in {rows} rows from row {top}"
                 );
             }
+        }
+    }
+
+    /// Where Neovim's cursor and window came to after `G` or `g g`
+    /// with a count, on forty lines with his margin: the window's
+    /// rows, the line it stood on and the first shown, the count,
+    /// and the line it went to and the first shown then, each as Vim
+    /// counts lines. A window of five or seven rows is too short to
+    /// keep the margin on both sides.
+    const COUNTED: [(usize, i32, i32, u32, i32, i32); 29] = [
+        (10, 1, 1, 5, 5, 1),
+        (10, 1, 1, 6, 6, 1),
+        (10, 1, 1, 7, 7, 2),
+        (10, 1, 1, 12, 12, 7),
+        (10, 1, 1, 20, 20, 16),
+        (10, 1, 1, 40, 40, 31),
+        (10, 1, 1, 99, 40, 31),
+        (10, 1, 1, 1, 1, 1),
+        (10, 40, 31, 5, 5, 1),
+        (10, 40, 31, 36, 36, 31),
+        (10, 40, 31, 30, 30, 26),
+        (10, 40, 31, 26, 26, 22),
+        (10, 40, 31, 20, 20, 16),
+        (10, 20, 16, 20, 20, 16),
+        (10, 20, 16, 22, 22, 17),
+        (5, 1, 1, 4, 4, 2),
+        (5, 1, 1, 6, 6, 4),
+        (5, 1, 1, 20, 20, 18),
+        (5, 20, 18, 16, 16, 14),
+        (5, 20, 18, 22, 22, 20),
+        (5, 40, 36, 30, 30, 28),
+        (5, 40, 36, 38, 38, 36),
+        (7, 1, 1, 4, 4, 1),
+        (7, 1, 1, 6, 6, 3),
+        (7, 1, 1, 20, 20, 17),
+        (7, 20, 17, 16, 16, 13),
+        (7, 20, 17, 22, 22, 19),
+        (7, 40, 34, 30, 30, 27),
+        (7, 40, 34, 38, 38, 34),
+    ];
+
+    #[test]
+    fn a_count_takes_the_cursor_to_its_line_and_the_view_where_neovim_s_goes() {
+        for (rows, stood, top, count, line, shows) in COUNTED {
+            let (mut screen, bare) = (written(40, rows), Bare::default());
+            from(&mut screen, &bare, top - 1);
+            stand(&mut screen, stood - 1);
+            to(&mut screen, &Hidden::default(), &bare, count);
+            assert_eq!(
+                first_and_cursor(&screen, &bare),
+                (shows - 1, line - 1),
+                "{count}G in {rows} rows from line {stood} shown from {top}"
+            );
+        }
+        // A line a closed fold hides is the fold, gone to at its
+        // first line, and one under the fold is counted with the
+        // lines it hides: lines 11 to 15 of thirty are one here.
+        let hidden = Hidden::of([(10, 5)].into_iter());
+        for (count, line) in [(13, 11), (15, 11), (16, 16), (20, 20), (10, 10)] {
+            let (mut screen, bare) = (long(10), Bare::default());
+            stand(&mut screen, 29);
+            to(&mut screen, &hidden, &bare, count);
+            let stands = screen.vi_mode_cursor.point.line.0 + gone(&screen) + 1;
+            assert_eq!(stands, line, "{count}G with lines 11 to 15 folded");
         }
     }
 

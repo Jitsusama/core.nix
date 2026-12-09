@@ -321,15 +321,18 @@ does = "Up a screen"
 act = "screen-up"
 group = "scrolling"
 
+# To an end of what the screen keeps, or after a count to the line of
+# that number, the oldest it keeps being the first, as his editor's two
+# go: the cursor keeps its column, as his does with startofline off.
 [[key]]
 chord = "g g"
-does = "To the top of what the cell has scrolled off"
+does = "To the top of what the cell has scrolled off; after a count, to that line"
 act = "first"
 group = "scrolling"
 
 [[key]]
 chord = "G"
-does = "To the bottom, where the cell is now"
+does = "To the bottom, where the cell is now; after a count, to that line"
 act = "last"
 group = "scrolling"
 
