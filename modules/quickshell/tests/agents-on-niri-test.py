@@ -2307,6 +2307,88 @@ def test_machine_opens_on_its_row_in_machines_selected_and_on_nothing_none_has(
     shell.close_launcher()
 
 
+# What the foot says of a carry step naming a session whose row offers no Carry Home.
+NO_CARRY_HOME = (
+    "the link named a session with no Carry Home: its row offers one only while it runs on"
+    " another machine in reach, on a quest"
+)
+NOT_HERE = "its session isn't here: it has ended, or runs where this launcher can't see it"
+
+
+def told_in_agents(shell: Shell, said: str) -> None:
+    """Wait for Agents open at its top, its foot saying `said`, a phrase of the launcher's."""
+    shell.launcher_until(
+        lambda shown: (
+            shown["open"]
+            and shown["held"] == ["agents"]
+            # The foot keeps each phrase whole with no-break spaces.
+            and said in " ".join(shown["saying"]).replace("\xa0", " ")
+        )
+    )
+
+
+def test_carry_to_a_session_offering_none_or_gone_opens_agents_saying_why_and_carries_nothing(
+    shell: Shell,
+) -> None:
+    """A carry step naming a session with no Carry Home opens Agents, its foot saying so.
+
+    The realm's map offers Carry It Home on a cell a room holds, a link at the cell's carry
+    step (modules/mycelium/site/acts.ts), since the page can't carry anything. Every session
+    here runs on this machine, so its row offers no Carry Home: the click opens Agents and
+    says so in Carry Home's own words, never the link's, and one no longer here is said gone
+    as a Go To's is, so neither goes nowhere unsaid. Only the first word names one. The walk
+    to a row that does offer it is tests/carry-back.qml's, over rows as the daemon serves
+    them, and that the call does no more than walk is
+    tests/mycelium-links-open-in-the-launcher.sh's: no check lays a session on a second
+    machine, so no case here presses Carry Home on one a link landed on.
+    """
+    since = shell.mark()
+    for said in ("LISTEN", "listen carry it now"):
+        did = followed(shell, "carryTo", said)
+        assert did == {"done": False, "said": NO_CARRY_HOME}, did
+        told_in_agents(shell, "its row offers one only while it runs on another machine")
+        assert "carry it now" not in " ".join(shell.showing()["saying"]), shell.showing()
+        shell.close_launcher()
+    did = followed(shell, "carryTo", "GONE42")
+    assert did == {"done": False, "said": NOT_HERE}, did
+    told_in_agents(shell, "its session isn't here")
+    assert "GONE42" not in " ".join(shell.showing()["saying"]), shell.showing()
+    shell.close_launcher()
+    # A carry asked makes its row read as carrying, which the shell reports.
+    carrying = [said for said in shell.said_since(since)[0] if said.startswith("becoming ")]
+    assert carrying == [], carrying
+
+
+def test_what_a_carry_step_opens_takes_no_return_before_a_key(shell: Shell) -> None:
+    """What carryTo opens takes no Return until Joel has typed a key in it.
+
+    A page picks the moment its link is followed, so a Return he meant for another window
+    would otherwise do the act of whichever row the link left under it (ISXEG8, 2026-11-15
+    [dd375f5e]). Here it opens on Agents' first row, whose Return opens its Talk: a Return
+    at once does nothing, and one after a key does what the row it's then on does. That
+    its first moment drops every key is the talk link's case, the same hold (Prompt.qml's
+    linked).
+    """
+    did = followed(shell, "carryTo", "LISTEN")
+    assert not did["done"], did
+    told_in_agents(shell, "its row offers one only while it runs on another machine")
+    shell.launcher_until(lambda shown: shown["keys"])
+    was = shell.showing()
+    shell.send_key("ret")
+    # A Return taken would act at once; this gives it the time to.
+    time.sleep(0.3)
+    shown = shell.showing()
+    kept = ("open", "held", "typed", "asking")
+    assert [shown[one] for one in kept] == [was[one] for one in kept], (was, shown)
+    shell.send_key("down")
+    shell.send_key("up")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: shown["asking"] or shown["held"] != ["agents"] or not shown["open"]
+    )
+    shell.close_launcher()
+
+
 def test_look_opens_on_its_row_in_for_you_selected_and_on_nothing_it_lacks(
     shell: Shell,
 ) -> None:
@@ -2554,16 +2636,19 @@ def test_a_chord_while_a_look_link_waits_takes_its_word_from_the_foot(shell: She
 
 
 def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: Shell) -> None:
-    """A link while Joel has the launcher or the line up opens nothing: talkTo, network, machine.
+    """A link while Joel has the launcher or the line up opens nothing, whichever it asks.
 
     A page picks when its link is followed, so one followed while he's typing would take his
     place and his words (ISXEG8, 2026-11-15 [dd375f5e]): what he's typed and where he is stay
     as they are, and the link is told the launcher's in use. A machine no node lists is asked
-    too, since its miss opens Machines and says why, and must not do so over him either.
+    too, since its miss opens Machines and says why, and must not do so over him either; so
+    are a carry step's two misses, which open Agents to say why.
     """
     in_use = {"done": False, "said": "the launcher is in use, so the link opened nothing"}
     links = (
         ("talkTo", "LISTEN"),
+        ("carryTo", "LISTEN"),
+        ("carryTo", "GONE42"),
         ("network", "repo.core-nix"),
         ("machine", here()),
         ("machine", "skiff.gone"),

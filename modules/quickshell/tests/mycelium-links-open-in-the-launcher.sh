@@ -161,6 +161,17 @@ if [ "$calls" != "$passed" ]; then
   echo "mycelium-link calls $calls; say here how many arguments each is passed"
   failed=1
 fi
+# A carry step's call only shows the act's row: what the launcher does for
+# it walks there and says so, and never does the row's act, asks anything
+# for it or carries, which is his own Return's on the row.
+shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
+if [ -z "$shows" ]; then
+  echo "the launcher has no carryTo for a carry step to ask"
+  failed=1
+elif grep -qE '(^|[^A-Za-z])(run|ask|returned)\(|carryHome|carryBack' <<< "$shows"; then
+  echo "the launcher's carryTo does more than show the row: $shows"
+  failed=1
+fi
 while read -r function count; do
   if ! grep -qxF "$function $count" <<< "$handles"; then
     echo "mycelium-link calls $function with $count, which the launcher's IpcHandler hasn't"

@@ -367,5 +367,42 @@ QtObject {
         Expect.same("a carried row is keyed by the daemon that served it, as ReadyRows keyed it",
             served.told.slice(0, 1),
             [["becomes", "program:firefox", side, "Firefox", "carry"]]);
+        walks();
+    }
+
+    // The rows a link's walk takes to a session's Carry Home, as `qs ipc
+    // call launcher carryTo` asks them (Launcher.qml's carryTo), over
+    // the rows the agents daemon serves Agents' top level: an
+    // orchestration, a fold in it, and sessions here and on a room.
+    function walks() {
+        const carry = { key: "verb:agent:carry",
+            ask: { ask: "carry", quest: "QEST-20261115-HARBOR", to: "skiff", address: "AWAY01" } };
+        const talk = { key: "verb:agent:talk", ask: { ask: "talk", address: "HERE01" } };
+        const rows = {
+            "row:agents-top:HEAD01": { acts: [talk] },
+            "row:agents-top:fold:HEAD01": { parent: "row:agents-top:HEAD01", acts: [] },
+            "row:agents-top:AWAY01": { parent: "row:agents-top:fold:HEAD01", acts: [talk, carry] },
+            "row:agents-top:HERE01": { parent: "row:agents-top:HEAD01", acts: [talk] },
+            "row:agents-top:LONE01": { acts: [carry] },
+            "row:agents-top:LOOP01": { parent: "row:agents-top:LOOP02", acts: [carry] },
+            "row:agents-top:LOOP02": { parent: "row:agents-top:LOOP01", acts: [] },
+            "row:agents-top:LOST01": { parent: "row:agents-top:GONE", acts: [carry] }
+        };
+        const served = key => rows[key] ?? null;
+        const to = address => CarryBack.walkedTo(address, "agents-top", served);
+        Expect.same("a session its row serves Carry Home is walked to from the top, itself last",
+            to("AWAY01"), ["row:agents-top:HEAD01", "row:agents-top:fold:HEAD01",
+                "row:agents-top:AWAY01"]);
+        Expect.same("one at the top is its own row alone", to("LONE01"),
+            ["row:agents-top:LONE01"]);
+        Expect.same("a session here, served no Carry Home, is walked to by no row",
+            to("HERE01"), []);
+        Expect.same("nor is one the top level serves no row of", to("GONE42"), []);
+        Expect.same("nor one served under a row that is none, which no step would reach",
+            to("LOST01"), []);
+        Expect.same("rows that name each other as parent end the walk where it began",
+            to("LOOP01"), []);
+        Expect.same("only its own address names it, no part of another's",
+            [to("AWAY"), to("AWAY01:carry"), to("")], [[], [], []]);
     }
 }
