@@ -8,7 +8,8 @@
 //! found. A stop on less that stands still holds what it names,
 //! and is counted whether or not another went unread. A step the
 //! undo couldn't take holds what it names, but for the one that only
-//! couldn't write down what was undone. And
+//! couldn't write down what was undone. What a stop paused here
+//! that couldn't be read is undone by nothing, so it is named. And
 //! a stop that another machine gave this one leaves refused the
 //! starts its script refused here, which no resume typed here lets
 //! go. So the line says of each no more than is so.
@@ -62,6 +63,21 @@ pub struct Beside {
     /// undo back until a look reads it, or finds it gone from a
     /// folder that lists.
     pub held: bool,
+    /// The record of what a stop paused here that gave none, by its
+    /// path with why, the first of them: nothing undoes what it froze
+    /// or stopped while it reads so.
+    pub unpaused: Option<String>,
+}
+
+/// What [`line`] says of what a stop paused that couldn't be read.
+fn unpaused(beside: &Beside) -> String {
+    beside.unpaused.as_deref().map_or_else(String::new, |what| {
+        format!(
+            "; what a stop paused here couldn't be read ({}), so what it froze, stopped \
+             or refused here may stay so until it reads",
+            plain(what, " ")
+        )
+    })
 }
 
 /// The line, ended. Where a stop on everything stands still, agents
@@ -89,7 +105,9 @@ pub struct Beside {
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
-/// plain. Starts a given stop refused in a realm are let go by hand
+/// plain. What a stop paused that couldn't be read is named by its
+/// record's path with why, and counts as something left. Starts a
+/// given stop refused in a realm are let go by hand
 /// with that realm named, as its script names it (src/pause/stop.sh);
 /// the line names the realm as its mark does, a file's name.
 #[must_use]
@@ -145,8 +163,9 @@ pub fn line(typed: &Typed) -> String {
         )
     };
     let holds = |one: &Took| one.failed.iter().any(|step| !undoing::only_unwritten(step));
-    let some_left =
-        !typed.left.is_empty() || !typed.refused.is_empty() || typed.undone.iter().any(holds);
+    let unpaused = unpaused(typed.beside);
+    let some_left = !(typed.left.is_empty() && typed.refused.is_empty() && unpaused.is_empty())
+        || typed.undone.iter().any(holds);
     let unseen = |one: &Took| one.failed.iter().any(|step| undoing::may_stand(step));
     let narrower = match typed.beside.narrower {
         0 => None,
@@ -180,7 +199,7 @@ pub fn line(typed: &Typed) -> String {
         (None, None) if some_left => "other agents carry on within a minute".to_owned(),
         (None, None) => "agents carry on within a minute".to_owned(),
     };
-    format!("{body}{refused}{unkept}; {close}\n")
+    format!("{body}{refused}{unpaused}{unkept}; {close}\n")
 }
 
 /// What stands under `state` after a resume, from one read of its
@@ -212,7 +231,8 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
     let whole = |stop: &&resume::Standing| resume::reaches(&stop.record).contains(&"everything");
     let stands =
         super::stands_among(state, &ids).or_else(|| live().find(whole).map(|stop| stop.id.clone()));
-    let holds = super::pauses(state).iter().find_map(|(_, paused)| {
+    let (paused, unpaused) = super::pauses_read(state);
+    let holds = paused.iter().find_map(|(_, paused)| {
         let missed = undoing::unread_of(paused, &unread).filter(|_| paused["undone"].is_null())?;
         let file = file_of(paused["id"].as_str().unwrap_or_default());
         Some(match missed {
@@ -227,6 +247,7 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
         narrower,
         unread,
         held,
+        unpaused: unpaused.into_iter().next(),
     };
     (stands, beside)
 }

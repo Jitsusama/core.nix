@@ -16,7 +16,7 @@ mod unread;
 
 pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
 use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
-pub(super) use unread::unread;
+pub(super) use unread::{unpaused, unread};
 
 use super::system::unanswered;
 use super::{
@@ -552,16 +552,23 @@ fn note(
 /// for resumed. Each such stop tells its own under this.
 const UNREAD: &str = "stop's record";
 
+/// What the records of what a stop paused that gave none at a look
+/// are told as being of, in one line for them all: with one unread
+/// the look takes its stop for none, so holds nothing again for it
+/// and undoes nothing of it.
+const UNPAUSED: &str = "pause's record";
+
 /// Whether what was told of `what` is kept once none of the last
 /// look's stops stands, where the rest is told afresh: so of a stop's
-/// own record unread alone. The look that reads it may find its stop
+/// own record unread, and of what a stop paused unread, whose stop no
+/// look counts among those standing. The look that reads it may find its stop
 /// resumed, and so none standing, and the end is still to be said
 /// there; and a record that reads by turns, of a stop resumed whose
 /// undo isn't done, has no stop standing at each look that reads it,
 /// so its lines of the last hour must still count, or it would be
 /// told at every other look.
 pub(super) fn outlasts_its_stop(what: &str) -> bool {
-    what == UNREAD
+    what == UNREAD || what == UNPAUSED
 }
 
 /// What agents' work and timers started since the stop are told as being
@@ -599,6 +606,7 @@ pub(super) fn each_look(what: &str) -> bool {
         TIMERS,
         FROZEN,
         UNREAD,
+        UNPAUSED,
     ]
     .contains(&what)
 }
@@ -628,7 +636,7 @@ fn rests_on(what: &str) -> &'static [&'static str] {
         FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK],
         WORK_SHOWN => &[WORK_LISTED],
         WORK_PARTED => &[WORK_LISTED, WORK_SHOWN],
-        RECORD | WORK_LISTED | TIMERS_LISTED | UNREAD => &[],
+        RECORD | WORK_LISTED | TIMERS_LISTED | UNREAD | UNPAUSED => &[],
         _ => &[RECORD],
     }
 }
@@ -676,6 +684,7 @@ pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<Str
         RECORD => "what a stop notes of agents' starts can be written again",
         SYNC => "the folder a stop's record is kept in is synced again",
         UNREAD => "no stop's own record is left unread",
+        UNPAUSED => "no record of what a stop paused here is left unread",
         starts if starts == "starts" || starts.starts_with("starts in ") => {
             return Some(format!("agents' {starts} stand refused"));
         }

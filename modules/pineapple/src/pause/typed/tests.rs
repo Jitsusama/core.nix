@@ -10,12 +10,14 @@ use super::{Beside, Took, Typed, after, first_unread, line, unfound, unseen};
 use crate::resume;
 
 mod marks;
+mod unpaused;
 
 /// Nothing standing beside a resume, and nothing unread.
 static ALONE: Beside = Beside {
     narrower: 0,
     unread: None,
     held: false,
+    unpaused: None,
 };
 
 fn took(machine: &str, failed: &[&str]) -> Took {
@@ -201,6 +203,7 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
         narrower: 0,
         unread: Some("the stops' folder: Permission\ndenied (os error 13)".to_owned()),
         held: false,
+        unpaused: None,
     };
     let may = "; a stop that couldn't be read here may stand still, so agents may stay \
                stopped\n";
@@ -346,6 +349,7 @@ fn beside(narrower: usize, unread: Option<&str>) -> Beside {
         narrower,
         unread: unread.map(str::to_owned),
         held: false,
+        unpaused: None,
     }
 }
 
@@ -489,11 +493,20 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
     // A state that is a file: its stops' folder is there to no one.
     let unlisted = stops.join("a.json/stops");
     let unread = format!("{}: Not a directory (os error 20)", unlisted.display());
+    let unpaused = stops.join("a.json/paused");
+    let unlisted = Beside {
+        unpaused: Some(format!(
+            "{}: Not a directory (os error 20)",
+            unpaused.display()
+        )),
+        ..beside(0, Some(&unread))
+    };
     assert_eq!(
         after(&stops.join("a.json")),
-        (None, beside(0, Some(&unread))),
+        (None, unlisted),
         "where the stops' folder can't be listed, and not for want of one, a stop \
-         may stand unseen, and the folder is what is named"
+         may stand unseen, and the folder is what is named; so is the folder of \
+         what stops paused, which lists no more than it"
     );
     let _ = fs::remove_dir_all(&state);
 }

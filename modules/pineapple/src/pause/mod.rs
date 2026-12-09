@@ -280,7 +280,9 @@ fn tend_minding(
     let standing: Vec<String> = stops.into_iter().map(|stop| stop.id).collect();
     let mut tended = Tended::default();
     let mut starts = standing::Gathered::default();
-    let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
+    let (paused, unpaused) = pauses_read(state);
+    tended.unheld.extend(standing::unpaused(&unpaused));
+    let mut records: Vec<Value> = paused.into_iter().map(|one| one.1).collect();
     // What the look couldn't read of a record's stop. One that was
     // read is held or undone as it reads, whatever of its folder went
     // unread.
@@ -462,21 +464,48 @@ fn standing_ids(state: &Path) -> Vec<String> {
 
 /// What each stop-all under `state` paused, from its `.json` files only.
 fn pauses(state: &Path) -> Vec<(PathBuf, Value)> {
-    let Ok(entries) = fs::read_dir(state.join(PAUSED)) else {
-        return Vec::new();
+    pauses_read(state).0
+}
+
+/// As [`pauses`], and beside them each such file that gave no record
+/// of a pause, by its path with why, in the files' order: one that
+/// couldn't be read, or that reads and isn't one; and the folder
+/// itself where it is there and couldn't be listed. What a stop
+/// paused under such a file no look holds again and nothing undoes
+/// (`tend_minding`, [`settle`]), so whoever tells of the pauses says
+/// it.
+fn pauses_read(state: &Path) -> (Vec<(PathBuf, Value)>, Vec<String>) {
+    let folder = state.join(PAUSED);
+    let entries = match fs::read_dir(&folder) {
+        Ok(entries) => entries,
+        Err(why) if why.kind() == io::ErrorKind::NotFound => return (Vec::new(), Vec::new()),
+        Err(why) => return (Vec::new(), vec![format!("{}: {why}", folder.display())]),
     };
-    let mut found: Vec<(PathBuf, Value)> = entries
+    let mut files: Vec<PathBuf> = entries
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .filter_map(|path| {
-            let paused = serde_json::from_str::<Value>(&fs::read_to_string(&path).ok()?).ok()?;
-            paused["id"].as_str()?;
-            Some((path, paused))
-        })
         .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    files.sort();
+    let (mut found, mut unread) = (Vec::new(), Vec::new());
+    for path in files {
+        match read_paused(&path) {
+            Ok(paused) => found.push((path, paused)),
+            Err(why) => unread.push(format!("{}: {why}", path.display())),
+        }
+    }
+    (found, unread)
+}
+
+/// The record of a pause kept at `path`, or why it gave none.
+fn read_paused(path: &Path) -> Result<Value, String> {
+    let text = fs::read_to_string(path).map_err(|why| why.to_string())?;
+    let paused: Value =
+        serde_json::from_str(&text).map_err(|why| format!("it holds no record: {why}"))?;
+    if paused["id"].as_str().is_none() {
+        return Err("it names no stop".to_owned());
+    }
+    Ok(paused)
 }
 
 fn names(value: &Value, key: &str) -> Vec<String> {

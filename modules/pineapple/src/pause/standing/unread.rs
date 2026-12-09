@@ -1,7 +1,9 @@
-//! What a look tells of a stop whose own record it couldn't read.
+//! What a look tells of a stop whose own record it couldn't read, and
+//! of what a stop paused that it couldn't.
 
+use super::super::words::plain;
 use super::super::{Unheld, couldnt, file_of, one_line};
-use super::UNREAD;
+use super::{UNPAUSED, UNREAD};
 use crate::resume::Missed;
 
 /// The stop `id`, of whose own record a look `missed` the record or
@@ -46,4 +48,28 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
              read: one that then reads as standing holds again until resumed"
         ),
     }
+}
+
+/// The records of what a stop paused that a look couldn't read, each
+/// `unread` by its path with why, as what that look couldn't hold:
+/// the first is named and the rest counted, in one line however many
+/// they are, since each is a file's name and anything may be left in
+/// that folder. None where each read.
+pub(in super::super) fn unpaused(unread: &[String]) -> Option<Unheld> {
+    let first = unread.first()?;
+    let more = match unread.len() - 1 {
+        0 => String::new(),
+        more => format!(", and {more} more"),
+    };
+    Some(Unheld {
+        what: UNPAUSED.to_owned(),
+        why: format!(
+            "couldn't read what a stop paused here ({}{more}); no look holds for that stop \
+             or undoes what it paused until it reads, so what it froze, stopped or \
+             refused here may stay so once its stop is resumed; it is read again at \
+             each look, and a file that will never read ends this once it is taken \
+             away, which undoes nothing",
+            plain(first, " ")
+        ),
+    })
 }
