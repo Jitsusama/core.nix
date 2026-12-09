@@ -372,6 +372,13 @@ const _: () = assert!(
     "a start's hold outlasts the longest its answer is waited on"
 );
 
+/// How long after a carry was kept its arrival is placed as the
+/// address its line names ([`Shared::admits_arriving`]): a carry the
+/// node carries on asks its start only once its session has left,
+/// which it waits [`CARRIED_ON_WITHIN`] for, and its quest is shared,
+/// so that long again.
+const ARRIVES_PLACED_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_hours(2);
+
 /// How long a carry the node carries on itself waits, all told, for its
 /// session to carry and then to end. Longer than a command's, since no
 /// one waits on it, and a session in a long turn took 18 minutes to carry
@@ -20069,27 +20076,95 @@ impl<S: Store> Shared<S> {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
         };
-        let (carried_by, why) = match crate::carry::ordered_arrival(&asked.command) {
+        let asked_by = match crate::carry::ordered_arrival(&asked.command) {
             Some(ordered) => (ordered.by, Some(ordered.why)),
             None if by == By::Person => ("person", None),
             None => return None,
         };
+        let within = crate::carry::ORDERED_ARRIVES_WITHIN;
+        let kept = self.carries_arriving(&arrives, asked_by, to, within);
+        let starter = kept.first()?.said("starter");
+        (!starter.is_empty()).then(|| starter.to_owned())
+    }
+
+    /// The carries this node kept that `arrives` is the arrival of, as
+    /// [`Self::started_what_it_carries`] says one is: each session's
+    /// newest alone, from here to `to`, in the arrival's quest, kept
+    /// `within` and never dated ahead of now, by `carried_by` and,
+    /// where it gave one, for the reason `why`. A session's arrival
+    /// is its own newest carry's, so one at most; the quest's own
+    /// trees', whose session is the quest, is that of each of the
+    /// quest's sessions, newest first, as [`Self::carried_by_order`]
+    /// holds it.
+    fn carries_arriving(
+        &self,
+        arrives: &crate::carry::Arrives<'_>,
+        (carried_by, why): (&str, Option<&str>),
+        to: &str,
+        within: jiff::SignedDuration,
+    ) -> Vec<kept::Kept> {
+        let own = arrives.session == arrives.quest;
         let now = jiff::Timestamp::now();
-        let since = now
-            .checked_sub(crate::carry::ORDERED_ARRIVES_WITHIN)
-            .unwrap_or(now);
-        let kept = settle::newest_each(self.carries_looked_at())
-            .into_iter()
-            .find(|carry| carry.said("session") == arrives.session)?;
-        let its_arrival = (since..=now).contains(&kept.at)
-            && kept.said("by").eq_ignore_ascii_case(carried_by)
-            && arrives.from == self.machine
-            && kept.said("from") == self.machine
-            && kept.said("to") == to.as_str()
-            && kept.said("quest") == arrives.quest
-            && why.is_none_or(|why| kept.said("why") == why);
-        let starter = kept.said("starter");
-        (its_arrival && !starter.is_empty()).then(|| starter.to_owned())
+        let since = now.checked_sub(within).unwrap_or(now);
+        let mut kept = settle::newest_each(self.carries_looked_at());
+        kept.retain(|carry| {
+            (own || carry.said("session") == arrives.session)
+                && (since..=now).contains(&carry.at)
+                && carry.said("by").eq_ignore_ascii_case(carried_by)
+                && arrives.from == self.machine
+                && carry.said("from") == self.machine
+                && carry.said("to") == to
+                && carry.said("quest") == arrives.quest
+                && why.is_none_or(|why| carry.said("why") == why)
+        });
+        kept
+    }
+
+    /// The booked machines the start `asked` may be placed on: `admits`,
+    /// as its asker is told; or, where `admits` doesn't take the one
+    /// machine `asked` names and `asked` is word for word the arrival
+    /// of a carry this node kept ([`Self::carries_arriving`], within
+    /// [`ARRIVES_PLACED_WITHIN`]), those booked for the address that
+    /// carry's line names, the asker the carry was judged by as it
+    /// was kept ([`Self::carry_fenced_at_least`]), where they take
+    /// that machine. An ordered carry's arrival is held to the one
+    /// its words name, whoever asks it; the person's only where the
+    /// person asks (`persons`).
+    ///
+    /// A carry asks its start once the session it carries has ended,
+    /// and one the node carries on with no client at all, so who asks
+    /// it reads as nobody a make knows, or as whoever ordered the
+    /// carry: a room the session's own make booked, which the carry
+    /// was let through to as it runs, then took no start of it, and
+    /// the session had ended here and started nowhere. The address
+    /// is read off this node's own line and never off the asker, and
+    /// only where it reads as one ([`address_told`]), so it opens no
+    /// machine the session's own start couldn't take, none where no
+    /// such carry was kept, and narrows nothing its asker would take.
+    /// It places the start alone: a machine stopped or to be made is
+    /// still started and made for who asks.
+    fn admits_arriving(&self, persons: bool, asked: &Start, admits: Admits) -> Admits {
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return admits;
+        };
+        let rooms = self.book.agent_rooms();
+        if self.admitted_among(to, &admits, &rooms, true) {
+            return admits;
+        }
+        let (arrives, asked_by) = match crate::carry::ordered_arrival(&asked.command) {
+            Some(ordered) => (ordered.arrives, (ordered.by, Some(ordered.why))),
+            None if persons => match crate::carry::unordered_arrival(&asked.command) {
+                Some(arrives) => (arrives, ("person", None)),
+                None => return admits,
+            },
+            None => return admits,
+        };
+        self.carries_arriving(&arrives, asked_by, to, ARRIVES_PLACED_WITHIN)
+            .iter()
+            .filter_map(|kept| address_told(kept.said("address")))
+            .map(Admits::Asker)
+            .find(|judged| self.admitted_among(to, judged, &rooms, true))
+            .unwrap_or(admits)
     }
 
     /// The starter the line kept of `asked` names its session as
@@ -22047,6 +22122,9 @@ impl<S: Store> Shared<S> {
             Some(who) => self.admits_as(who),
             None => self.admits().await,
         };
+        // A carry's arrival is the person's only where the person
+        // asks it as no reopening, which no fence marks.
+        let admits = self.admits_arriving(fence.is_none() && !reopens, &asked, admits);
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
         let (decision, weighed) = match taken {
             Some(taken) => taken,
