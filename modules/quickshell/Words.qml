@@ -129,7 +129,7 @@ Singleton {
     // one, unless it says which, as the weather's "forecast" is only asked
     // whole, so "for" doesn't ask the weather. A name it had is among them
     // to be asked whole, and the launcher never asks one by its start
-    // (Launcher.qml's oldWords).
+    // (`oldWords`).
     function started(id) {
         const entry = of(id);
         return (entry.started ?? entry.answers).concat(olds(entry));
@@ -138,6 +138,31 @@ Singleton {
     // The names it had, as a question is typed.
     function olds(entry) {
         return (entry.once ?? []).map(old => old.toLowerCase());
+    }
+
+    // What each word asking an answer names it, as the thing it is ("load"
+    // is Processor), and the names things had, by how each is typed, each
+    // as it was written. The launcher reads both by what's typed, so
+    // neither has a prototype: from a plain object "constructor?" read the
+    // constructor every object has, a function taken as the answer's title
+    // and as a name it once had, and the launcher's path, made of each
+    // step's title, threw as that answer was stepped into (a council,
+    // 2026-12-09).
+    readonly property var answerNames: {
+        const out = Object.create(null);
+        for (const id of Object.keys(things)) {
+            const entry = of(id);
+            for (const asked of entry.answers)
+                out[asked] = entry.name;
+        }
+        return out;
+    }
+    readonly property var oldWords: {
+        const out = Object.create(null);
+        for (const entry of Object.values(things))
+            for (const old of entry.once ?? [])
+                out[old.toLowerCase()] = old;
+        return out;
     }
 
     // A typed command, by its id: its start, form and the verb Return does

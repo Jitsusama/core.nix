@@ -8,8 +8,12 @@
 # which a stall's line couldn't tell apart, and where a node's socket is
 # named outside any connection other than where it's made up or asked
 # whether it's there: a connection given its socket by another name is
-# one this can't place, and went by uncounted (#8991's round). None found
-# at all fails too, since the reading would then hold nothing.
+# one this can't place, and went by uncounted (#8991's round). Where it's
+# made up is the line that declares nodePath and one line its value runs
+# on to, which opens with an operator and doesn't name it again; where
+# it's asked is the words `nodePath !== ""` alone, so a line that asks
+# and then hands it on is refused for what else it says (#9016's round).
+# None found at all fails too, since the reading would then hold nothing.
 # node-readers-planted.sh sees it end each of those ways.
 #
 # Usage: node-readers.sh SHELL, SHELL being the folder of the shell's QML.
@@ -37,9 +41,13 @@ awk '
   }
   inside || /^[ \t]*\/\// { next }
   /property string nodePath/ { made = FNR; next }
-  /nodePath|\/mycelium\/.*\.sock/ {
-    if (made == FNR - 1 || /nodePath !== ""/) next
-    print FILENAME ":" FNR ": a node socket is named outside any connection"
+  {
+    rest = $0
+    gsub(/nodePath !== ""/, "", rest)
+    if (made == FNR - 1 && rest ~ /^[ \t]*[?:+&|]/ && rest !~ /nodePath/) next
+    if (rest !~ /nodePath|\/mycelium\/.*\.sock/) next
+    print FILENAME ":" FNR ": a node socket is named outside any connection:" \
+      " name it in a Daemon of its own, which says who reads it"
     strayed++
   }
   END {
