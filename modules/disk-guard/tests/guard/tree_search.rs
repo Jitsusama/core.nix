@@ -4,7 +4,8 @@
 //! kernel, are the VM test's to prove.
 
 use disk_guard::tree_search::{
-    EXTENT_DATA, INODE_EXTREF, INODE_REF, Item, Key, Lies, ROOT_BACKREF, ROOT_ITEM, Root, items,
+    EXTENT_DATA, INODE_EXTREF, INODE_REF, Item, Key, Lies, MOVES, ROOT_BACKREF, ROOT_ITEM, Root,
+    items,
 };
 use std::ffi::OsString;
 
@@ -168,6 +169,21 @@ fn a_root_is_a_subvolume_that_stands_with_its_stamp_and_its_trees_size() {
     }
     let short = result(key(257, ROOT_ITEM, 0), &root(88, 4096, 4096, 1)[..200]);
     assert_eq!(only(&short).root(), None, "one that ends before its count");
+}
+
+#[test]
+fn the_tree_runs_are_moved_through_gives_its_stamp_and_no_other_tree_does() {
+    let moves = result(key(MOVES, ROOT_ITEM, 0), &root(88, 5 << 30, 16_384, 1));
+    let stamp = only(&moves).moves();
+    assert_eq!(stamp, Some((88, 5 << 30)), "its transaction and its top");
+    let subvolume = result(key(257, ROOT_ITEM, 0), &root(88, 5 << 30, 16_384, 1));
+    assert_eq!(
+        only(&subvolume).moves(),
+        None,
+        "a subvolume is no such tree"
+    );
+    let short = result(key(MOVES, ROOT_ITEM, 0), &root(88, 4096, 4096, 1)[..170]);
+    assert_eq!(only(&short).moves(), None, "one that ends before its top");
 }
 
 #[test]

@@ -157,7 +157,9 @@
 # placing, the tally and the kept runs are the guard's own cases, then
 # by 25 that day for a count beside a balance that moves the disk, by
 # hand and by night: only a mounted Btrfs disk has the kernel name one
-# under way.
+# under way, then by 25 that day for a count after a balance that no
+# look met: only the kernel stamps its tree of moves, moves the runs
+# and leaves each subvolume's own stamp for the count to read by.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -174,7 +176,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 47005;
+    vm-test-lines = 47030;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

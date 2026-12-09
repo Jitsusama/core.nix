@@ -3,8 +3,14 @@
 //! lie and writes them elsewhere. A count beside one reads a run where
 //! it was and again where it went, so it counts it twice. The kernel
 //! names the operation under way in the disk's `exclusive_operation`,
-//! and a count asks it before it begins, as it goes and as it ends.
+//! which a count looks at before it begins, as it goes and as it ends.
+//! Its looks as it goes are only as frequent as its asks whether to
+//! stop, so a move too brief for any of them is found by what it
+//! leaves: every move goes through one tree of the disk, whose stamp a
+//! count takes first and compares last.
 
+use crate::counting::{Asked, Count};
+use crate::places::Trees;
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::io;
@@ -24,33 +30,33 @@ pub fn operation(said: &str) -> Option<&str> {
     }
 }
 
-/// What the kernel's `line` says is moving its disk. A line that isn't
-/// there names nothing, since a kernel before 5.10 has none and neither
-/// has a disk taken away. One that won't read is taken as an operation:
+/// The kernel's line in a Btrfs disk's sysfs folder.
+const LINE: &str = "exclusive_operation";
+
+/// What the kernel's `line` says is moving its disk, and `absent` where
+/// the line isn't there. One that won't read is taken as an operation:
 /// a count that can't tell waits.
-fn said(line: &Path) -> Option<String> {
+fn said(line: &Path, absent: Option<&str>) -> Option<String> {
     match fs::read_to_string(line) {
         Ok(said) => operation(&said).map(str::to_owned),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => absent.map(str::to_owned),
         Err(error) => Some(format!("operation, which wouldn't read: {error}")),
     }
 }
 
-/// The kernel's line for the Btrfs disk `path` is on: none for another
-/// kind of disk, or a path that isn't there, which a count refuses for
-/// itself.
-fn line(path: &Path) -> Option<PathBuf> {
-    let pool = crate::pool::btrfs_sysfs(path).ok()??;
-    Some(pool.join("exclusive_operation"))
-}
-
-/// The operation moving the Btrfs disk `path` is on now, where one is.
+/// The operation moving the Btrfs disk `path` is on now, where one is:
+/// what the guard asks before it begins a count. None for another kind
+/// of disk, a path that isn't there, a disk that couldn't be asked or a
+/// kernel before 5.10, which has no line: a count begun on any of those
+/// refuses it for itself and says why.
 #[must_use]
 pub fn moving(path: &Path) -> Option<String> {
-    said(&line(path)?)
+    let pool = crate::pool::btrfs_sysfs(path).ok()??;
+    said(&pool.join(LINE), None)
 }
 
-/// How often a count looks at its disk's line as it goes.
+/// How long a count leaves between two looks at its disk's line as it
+/// goes, at the least.
 const LOOKED_EVERY: Duration = Duration::from_millis(200);
 
 /// A count's watch for an operation moving the disk it reads. Asked as
@@ -59,27 +65,44 @@ const LOOKED_EVERY: Duration = Duration::from_millis(200);
 /// goes on saying so, since what was read beside one stays doubtful
 /// after it ends.
 pub struct Watch {
-    line: Option<PathBuf>,
+    line: PathBuf,
     every: Duration,
+    clock: Box<dyn Fn() -> Instant>,
     looked: Cell<Instant>,
     seen: RefCell<Option<String>>,
 }
 
 impl Watch {
-    /// Over the disk `path` is on, looked at now.
-    #[must_use]
-    pub fn on(path: &Path) -> Watch {
-        Watch::over(line(path), LOOKED_EVERY)
+    /// Over the Btrfs disk whose sysfs folder is `pool`, looked at now.
+    /// Fails where the kernel keeps no line there, as before Linux
+    /// 5.10: a count on it couldn't tell.
+    pub fn on(pool: &Path) -> io::Result<Watch> {
+        let line = pool.join(LINE);
+        if !line.try_exists()? {
+            return Err(io::Error::other(
+                "this kernel doesn't say what moves its disks, which Linux does from \
+                 5.10, so a count couldn't tell whether its disk was moved",
+            ));
+        }
+        Ok(Watch::over(line, LOOKED_EVERY))
     }
 
     /// Over the file `line`, looked at now and then no more than once
     /// in `every`.
     #[must_use]
-    pub fn over(line: Option<PathBuf>, every: Duration) -> Watch {
+    pub fn over(line: PathBuf, every: Duration) -> Watch {
+        Watch::timed(line, every, Box::new(Instant::now))
+    }
+
+    /// As `over`, with the time read from `clock`: what a case hands a
+    /// watch to prove how often it looks.
+    #[must_use]
+    pub fn timed(line: PathBuf, every: Duration, clock: Box<dyn Fn() -> Instant>) -> Watch {
         let watch = Watch {
             line,
             every,
-            looked: Cell::new(Instant::now()),
+            looked: Cell::new(clock()),
+            clock,
             seen: RefCell::new(None),
         };
         watch.look();
@@ -87,17 +110,20 @@ impl Watch {
     }
 
     fn look(&self) {
-        self.looked.set(Instant::now());
+        self.looked.set((self.clock)());
         let mut seen = self.seen.borrow_mut();
         if seen.is_none() {
-            *seen = self.line.as_deref().and_then(said);
+            // A line gone from under a watch is a disk taken away, or
+            // a folder worked out wrong: either way it can't tell.
+            *seen = said(&self.line, Some("operation, whose line is gone,"));
         }
     }
 
     /// Whether an operation has been seen moving the disk, looking again
     /// where the last look is old enough.
     pub fn seen(&self) -> bool {
-        if self.looked.get().elapsed() >= self.every {
+        let since = (self.clock)().saturating_duration_since(self.looked.get());
+        if since >= self.every {
             self.look();
         }
         self.seen.borrow().is_some()
@@ -109,6 +135,40 @@ impl Watch {
         self.look();
         self.seen.borrow().clone()
     }
+}
+
+/// Counts the filesystem `trees` reads as `crate::counting::count`
+/// does, with `watch` over its disk: busy where an operation was moving
+/// the disk as the count began, went or ended, or where the disk was
+/// moved beside it unseen, and nothing is then tallied. The subvolumes
+/// read by then are kept, under the stamps they had as the count began,
+/// so each is read again if what moved was its.
+pub fn watched<T: Trees>(trees: &T, asked: &Asked, watch: &Watch) -> io::Result<Option<Count>> {
+    // Taken before the line is looked at: an operation under way at
+    // the look is seen by it, and one that begins after it makes
+    // another stamp before it moves a run.
+    let before = trees.moves()?;
+    if let Some(operation) = watch.ended() {
+        return Err(moved(&operation));
+    }
+    let stopped = || (asked.stop)() || watch.seen();
+    let looking = Asked {
+        classes: asked.classes,
+        marks: asked.marks.clone(),
+        declared: asked.declared,
+        folder: asked.folder,
+        stop: &stopped,
+    };
+    let counted = crate::counting::count(trees, &looking);
+    // Asked before a failure is looked at: a count moved under may fail
+    // of that alone.
+    if let Some(operation) = watch.ended() {
+        return Err(moved(&operation));
+    }
+    if trees.moves()? != before {
+        return Err(moved("relocation, which no look met,"));
+    }
+    counted
 }
 
 /// The failure a count ends with for `operation` moving its disk.

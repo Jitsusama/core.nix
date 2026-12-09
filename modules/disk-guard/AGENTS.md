@@ -1196,16 +1196,31 @@ or launchd, and [`home.nix`][2] the account's.
   balance or another operation that moves its blocks
   (`exclusive_operation`; a paused balance moves nothing), since a run
   read where it was and again where it went would be counted twice. It
-  looks before it begins, five times a second as it reads and tallies,
-  and once more as it ends; an operation seen at any look ends it
-  failed, with nothing tallied or kept but the subvolumes it finished,
-  and each of those is read again if what moved was its, since a
-  relocation restamps the subvolume. The guard begins no count while a
-  root's disk is being moved nor until five minutes after it last was,
-  since a night's balance is a dozen short ones (`src/moving.rs`); an
-  operation on one disk holds back the count of every disk. A balance
-  of the metadata gives every subvolume a new stamp, so the count after
-  it reads them all once. It
+  looks before it begins, as it reads and tallies, and once more as it
+  ends. Its looks as it goes are no more than five a second and only
+  as frequent as its own asks whether to stop, so a move that begins
+  and ends between two of them is found by what it leaves: every
+  relocation makes a file in one tree of the disk before it moves a
+  run, and the count takes that tree's stamp first and compares it
+  last. An operation seen at any look, or a stamp that changed, ends
+  the count failed, with nothing tallied or kept but the subvolumes it
+  finished, and each of those is read again if what moved was its,
+  since a relocation restamps the subvolume; the VM test holds a real
+  kernel to both. The kernel's own reclaim of nearly empty chunks
+  (`modules/btrfs`) takes the same word as a balance, at any hour, so
+  on a disk freed and filled all night a count may be stood down each
+  time it begins: nothing wrong is kept, and the account says how old
+  it is. The guard begins no count while a root's disk is being moved
+  nor until five minutes after it last saw it so, since a night's
+  balance is a dozen short ones (`src/moving.rs`). It asks only while
+  a count is otherwise due, so the first count after a hold, the start
+  of its hours or a start of the guard may begin straight after a
+  move and be stood down by its own watch; it says the wait as it
+  begins and each hour it goes on. An operation on one disk holds back
+  the count of every disk. A root that is a link names no disk, so a
+  disk no other root is on isn't counted by night, which the guard
+  says once. A balance of the metadata gives every subvolume a new
+  stamp, so the count after it reads them all once. It
   journals a `walk` line for step `account` with what it read, cut short
   where it stood down or failed; one that failed is tried again the
   next night. `sudo disk-guard account --count` counts at once: a count

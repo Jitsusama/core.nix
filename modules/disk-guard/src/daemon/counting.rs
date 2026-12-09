@@ -61,18 +61,27 @@ mod by_night {
     /// How a count of the disks ended.
     #[derive(Clone, Copy, PartialEq, Eq)]
     pub(super) enum Ended {
-        /// Every disk was counted whole.
+        /// Every disk was tried, each counted or failed as another try
+        /// tonight wouldn't mend: the next count waits most of a day.
         Whole,
-        /// It was told to stop, or a disk's count failed where it began.
+        /// The guard told it to stop, for a writers' hold or the end of
+        /// its hours: it goes on at the next step it may.
         Short,
-        /// An operation moved a disk as it was read.
+        /// An operation moved a disk as it was read: it begins again
+        /// once the disk has been still.
         Moved,
     }
 
     /// How long a disk has to have been still before a count of it
     /// begins: a night's balance is a dozen short ones a moment apart,
-    /// and a count begun between two is read for nothing.
+    /// and a count begun between two is read for nothing. Measured in
+    /// wall seconds from when the guard last saw the disk moved, which
+    /// it asks only while a count is due.
     const STILL_FOR: f64 = 300.0;
+
+    /// How long a wait for a disk to be still goes on before it is said
+    /// again, so a wait of nights leaves a line in each.
+    const SAID_EVERY: f64 = 3600.0;
 
     /// The guard's counts of its disks.
     #[derive(Default)]
@@ -87,10 +96,12 @@ mod by_night {
         began: f64,
         last: Option<f64>,
         looked: bool,
-        /// When a disk was last found being moved, in wall seconds, and
-        /// whether the wait for it has been said.
+        /// When a disk was last found being moved, and when the wait for
+        /// it was last said, in wall seconds.
         moved: Option<f64>,
-        waits: bool,
+        waited: Option<f64>,
+        /// The roots passed over as links, each said once.
+        linked: BTreeSet<PathBuf>,
         /// What counts a disk, where a case gave its own.
         counter: Option<Counter>,
         /// What says a disk is being moved, where a case gave its own.
@@ -98,17 +109,20 @@ mod by_night {
     }
 
     /// The first of the `classes`' roots on each disk, which a count of
-    /// that disk is asked through. A root that isn't there is on none,
-    /// and one that is a link, or reached through one, is no root: who
-    /// owns a folder on the way could aim it at any disk.
-    fn first_on_each(classes: &BTreeMap<String, Class>) -> Vec<&PathBuf> {
+    /// that disk is asked through, and the roots passed over as links. A
+    /// root that isn't there is on no disk. One that stands as a link,
+    /// or is reached through one, is no root, so a disk no other root is
+    /// on isn't counted by night: a count marks nothing for a link
+    /// (`crate::counting`), and a path whoever owns a folder on the way
+    /// aims elsewhere names no disk the machine declared.
+    fn first_on_each(classes: &BTreeMap<String, Class>) -> (Vec<&PathBuf>, Vec<&PathBuf>) {
         let mut seen = BTreeSet::new();
-        let real = |root: &&PathBuf| !matches!(crate::linux::rooted(root), Ok(Rooted::Linked));
         let roots = classes.values().flat_map(|class| &class.roots);
-        roots
-            .filter(real)
-            .filter(|root| crate::pool::pool(root).is_ok_and(|disk| seen.insert(disk)))
-            .collect()
+        let (linked, real): (Vec<_>, Vec<_>) =
+            roots.partition(|root| matches!(crate::linux::rooted(root), Ok(Rooted::Linked)));
+        let mut first = real;
+        first.retain(|root| crate::pool::pool(root).is_ok_and(|disk| seen.insert(disk)));
+        (first, linked)
     }
 
     /// Counts the disk each of the `classes`' roots is on, once each,
@@ -131,7 +145,7 @@ mod by_night {
             .map(|swap| swap.path)
             .collect();
         let mut lines = Vec::new();
-        for root in first_on_each(classes) {
+        for root in first_on_each(classes).0 {
             let walk = Walk::start();
             let counted = by(root, classes, &swaps, state, stop);
             let walked = walk.end();
@@ -205,17 +219,32 @@ mod by_night {
         }
 
         /// Whether a count has to wait at `now` for a disk that is being
-        /// moved, or was within the last few minutes, saying the first
-        /// time which disk and what moves it.
+        /// moved, or was seen so within the last few minutes, saying as
+        /// the wait begins and each hour it goes on which disk and what
+        /// moves it. A clock set back ends the wait: the count's own
+        /// watch then stands it down where the disk still moves.
         fn waits_for_stillness(&mut self, classes: &BTreeMap<String, Class>, now: f64) -> bool {
             let real: Moving = Arc::new(crate::moving::moving);
             let moving = self.counts.moving.as_ref().unwrap_or(&real);
-            let found = first_on_each(classes)
+            let (first, linked) = first_on_each(classes);
+            for root in linked {
+                if self.counts.linked.insert(root.clone()) {
+                    say!(
+                        "disk-guard: {} is reached through a link, so by night the disk \
+                         it leads to isn't counted through it: declare the path the link \
+                         leads to",
+                        root.display()
+                    );
+                }
+            }
+            let found = first
                 .into_iter()
                 .find_map(|root| Some((root, moving(root)?)));
             if let Some((root, operation)) = found {
                 self.counts.moved = Some(now);
-                if !std::mem::replace(&mut self.counts.waits, true) {
+                let said = self.counts.waited;
+                if !said.is_some_and(|said| (0.0..SAID_EVERY).contains(&(now - said))) {
+                    self.counts.waited = Some(now);
                     say!(
                         "disk-guard: the count of the disks for their account waits for the \
                          {operation} of the disk that {} is on to end, and for the disk to \
@@ -234,8 +263,10 @@ mod by_night {
         /// stands, the last count is most of a day old, the machine is
         /// `powered`, on the charger or well charged and not saving power,
         /// no disk is nearly full, since a count keeps its runs on one, and
-        /// none is being moved, as by a balance, or was in the last five
-        /// minutes; one under way is stopped as a hold begins or the hours
+        /// none is being moved, as by a balance, or was seen so in the last
+        /// five minutes, which the guard asks only once the rest holds, so
+        /// a count begun straight after a move it never saw is stood down
+        /// by its own watch; one under way is stopped as a hold begins or the hours
         /// end, stops itself when its disk is moved, and goes on from the
         /// subvolumes it finished the next time one may start.
         pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
@@ -274,7 +305,7 @@ mod by_night {
             if self.waits_for_stillness(&classes, now) {
                 return;
             }
-            self.counts.waits = false;
+            self.counts.waited = None;
             let state = self.state().to_owned();
             let swaps = self.processes.join("swaps");
             let stop = Arc::new(AtomicBool::new(false));

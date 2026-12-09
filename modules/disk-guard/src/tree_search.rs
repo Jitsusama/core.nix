@@ -33,6 +33,10 @@ pub const FIRST: u64 = 5;
 pub const TOP: u64 = 256;
 /// The last id a subvolume may have; the ids past it are Btrfs's own.
 const LAST: u64 = u64::MAX - 256;
+/// The tree the kernel moves the disk's runs through: a balance, or any
+/// other relocation of a block of the disk, makes a file in it before
+/// it moves a run.
+pub const MOVES: u64 = u64::MAX - 8;
 
 /// A search result's header: transid, objectid and offset, each a u64,
 /// then the item's type and length, each a u32.
@@ -191,6 +195,17 @@ impl Item<'_> {
         })
     }
 
+    /// The stamp of the tree runs are moved through, where this item is
+    /// its root: the transaction it last changed in and where its top
+    /// block lies, as a subvolume's stamp is.
+    #[must_use]
+    pub fn moves(&self) -> Option<(u64, u64)> {
+        if self.key.kind != ROOT_ITEM || self.key.objectid != MOVES {
+            return None;
+        }
+        Some((le64(self.body, 160)?, le64(self.body, 176)?))
+    }
+
     /// Where the subvolume this item is of lies: the subvolume and the
     /// folder in it, and its name there. None for any other item.
     #[must_use]
@@ -235,7 +250,7 @@ pub use search::Search;
 
 #[cfg(target_os = "linux")]
 mod search {
-    use super::{INODE_EXTREF, INODE_REF, Item, Key, ROOTS, items};
+    use super::{INODE_EXTREF, INODE_REF, Item, Key, MOVES, ROOT_ITEM, ROOTS, items};
     use crate::places::{Entry, Subvolume, Trees};
     use rustix::fs::{Mode, OFlags};
     use std::cell::RefCell;
@@ -361,6 +376,23 @@ mod search {
                 Ok(true)
             })?;
             Ok(found)
+        }
+
+        fn moves(&self) -> io::Result<(u64, u64)> {
+            let root = |offset: u64| Key {
+                objectid: MOVES,
+                kind: ROOT_ITEM,
+                offset,
+            };
+            let mut args = self.small.borrow_mut();
+            let count = self.ask(&mut args, ROOTS, (root(0), root(u64::MAX)), 1)?;
+            let found = items(&args[ARGS..], count);
+            found.first().and_then(Item::moves).ok_or_else(|| {
+                io::Error::other(
+                    "the disk has no tree its runs are moved through, so a count \
+                     couldn't tell whether one was",
+                )
+            })
         }
 
         fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {

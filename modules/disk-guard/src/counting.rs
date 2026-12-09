@@ -576,10 +576,10 @@ fn marked(
 /// where it is on this disk. The runs read are kept beneath the state
 /// folder `state`. None where `stop` said to stop; unsupported where
 /// the disk isn't Btrfs, and busy where an operation is moving it
-/// (`crate::moving`), each before anything is made. Busy too where one
-/// began to move it while it was read: a run may then have been read
-/// where it was and again where it went, so nothing is tallied, and the
-/// subvolumes finished are kept, each read again if what moved was its.
+/// (`crate::moving`), each before anything is made. Busy too where the
+/// disk was moved while it was read, as `crate::moving::watched` finds:
+/// a run may then have been read where it was and again where it went,
+/// so nothing is tallied.
 #[cfg(target_os = "linux")]
 pub fn disk(
     path: &Path,
@@ -591,7 +591,7 @@ pub fn disk(
     use crate::accounting::{Counted, SWAP};
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let walk = crate::disk_reads::Walk::start();
-    if crate::pool::btrfs_sysfs(path)?.is_none() {
+    let Some(sysfs) = crate::pool::btrfs_sysfs(path)? else {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
             format!(
@@ -599,8 +599,9 @@ pub fn disk(
                 path.display()
             ),
         ));
-    }
-    let watch = crate::moving::Watch::on(path);
+    };
+    // Over the folder just found, so the disk watched is the one asked.
+    let watch = crate::moving::Watch::on(&sysfs)?;
     if let Some(operation) = watch.ended() {
         return Err(crate::moving::moved(&operation));
     }
@@ -641,21 +642,14 @@ pub fn disk(
         _ => path,
     };
     let trees = crate::tree_search::Search::through(through)?;
-    let stopped = || stop() || watch.seen();
     let asked = Asked {
         classes: &names,
         marks: marks.into_iter().collect(),
         declared: declared_as,
         folder: &folder,
-        stop: &stopped,
+        stop,
     };
-    let counted = count(&trees, &asked);
-    // Asked before a failure is looked at: a count moved under may fail
-    // of that alone.
-    if let Some(operation) = watch.ended() {
-        return Err(crate::moving::moved(&operation));
-    }
-    let Some(count) = counted? else {
+    let Some(count) = crate::moving::watched(&trees, &asked, &watch)? else {
         return Ok(None);
     };
     let_go(&account, &folder, std::time::SystemTime::now());

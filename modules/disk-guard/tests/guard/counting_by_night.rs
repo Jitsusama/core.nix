@@ -169,11 +169,28 @@ fn no_count_begins_while_a_disk_is_moved_nor_until_it_has_been_still_five_minute
     let moved = Arc::new(AtomicBool::new(true));
     moving(&mut guard, &moved);
     assert!(!begins(&mut guard, NIGHT), "none beside a balance");
+    let on = begins(&mut guard, STILL + 100.0);
+    assert!(!on, "nor beside one that goes on past five minutes");
     moved.store(false, Ordering::Relaxed);
-    let in_a_gap = begins(&mut guard, STILL - 1.0);
-    assert!(!in_a_gap, "nor in a gap between two of a night's balances");
-    assert!(begins(&mut guard, STILL), "one does once it has been still");
-    until(&mut guard, STILL, &|| asked.load(Ordering::Relaxed) == 1);
+    let in_a_gap = begins(&mut guard, STILL + 399.0);
+    assert!(!in_a_gap, "nor until five minutes after it was last seen");
+    let after = STILL + 400.0;
+    assert!(begins(&mut guard, after), "one does once it has been still");
+    until(&mut guard, after, &|| asked.load(Ordering::Relaxed) == 1);
+}
+
+#[test]
+fn a_clock_set_back_ends_the_wait_for_a_disk_to_be_still() {
+    let home = Home::new();
+    let mut guard = home.guard(declaring(&home));
+    let asked = Arc::new(AtomicUsize::new(0));
+    counting(&mut guard, &asked, false);
+    let moved = Arc::new(AtomicBool::new(true));
+    moving(&mut guard, &moved);
+    assert!(!begins(&mut guard, NIGHT), "none beside a balance");
+    moved.store(false, Ordering::Relaxed);
+    let back = begins(&mut guard, NIGHT - 10.0);
+    assert!(back, "a wait is never as long as a clock was set back");
 }
 
 #[test]
@@ -189,14 +206,18 @@ fn a_count_its_disk_is_moved_under_keeps_nothing_and_begins_again_once_it_is_sti
     });
     guard.count_with(counter);
     still(&mut guard);
-    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    assert!(begins(&mut guard, NIGHT), "it begins on a still disk");
+    // Taken up a while after it began: the wait runs from then.
+    let ended = NIGHT + 100.0;
+    until(&mut guard, ended, &|| !walks(&home, "account").is_empty());
     let cut = walks(&home, "account")[0]["cut_short"].clone();
     assert_eq!(cut, true, "what it read by then is journalled as cut short");
     assert_eq!(kept(&home.root.join("state")), [], "and nothing is kept");
-    let too_soon = begins(&mut guard, STILL - 1.0);
+    let too_soon = begins(&mut guard, ended + 299.0);
     assert!(!too_soon, "none begins until the disk has been still");
-    assert!(begins(&mut guard, STILL), "one does once it has been");
-    until(&mut guard, STILL, &|| walks(&home, "account").len() == 2);
+    let after = ended + 300.0;
+    assert!(begins(&mut guard, after), "one does once it has been");
+    until(&mut guard, after, &|| walks(&home, "account").len() == 2);
     assert_eq!(kept(&home.root.join("state")).len(), 1, "then it is kept");
 }
 
@@ -228,6 +249,19 @@ fn a_disk_is_asked_about_through_its_first_real_root_and_never_through_a_link() 
     let of = of.lock().unwrap();
     let first = std::slice::from_ref(&home.root);
     assert_eq!(of.as_slice(), first, "one root, and not the link");
+}
+
+#[test]
+fn a_disk_named_only_through_a_link_isnt_counted_by_night() {
+    let home = Home::new();
+    let mut config = declaring(&home);
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&home.root, &link).unwrap();
+    for class in config.account.classes.values_mut() {
+        class.roots = vec![link.join("state")];
+    }
+    fs::create_dir_all(home.root.join("state")).unwrap();
+    assert_eq!(begun(&home, config, &CALM), 0, "a link names no disk");
 }
 
 /// Steps a guard of `config` sensing `senses` for a while, and gives
