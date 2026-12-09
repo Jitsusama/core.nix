@@ -298,8 +298,11 @@ areas sharing one would hide one from a reader:
   that its harness knows that step, as its presence said while it
   ran; where it doesn't, none starts and all are told why. One
   start refused otherwise, or one that went where it was going,
-  leaves it failed at its start. A carry's line keeps the steps its
-  session's harness says it believes, over any word handed it.
+  leaves it failed at its start, as does a nowhere answered to no
+  start of the carry, and a start that went on after one has left.
+  A carry's line keeps the steps its session's harness says it
+  believes, over any word handed it, and of them only those this
+  node knows.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

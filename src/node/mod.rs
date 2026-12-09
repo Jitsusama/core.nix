@@ -5332,6 +5332,23 @@ const HARNESS_UNSAID: &str = "the harness it last ran under here never said it o
                               it would only be refused; the word stays in its handover for a \
                               harness that knows it";
 
+/// The steps of a failed carry's word that `presence` says its
+/// session's harness believes, of those this node writes such a word
+/// at, each once and in this node's order; none where it says no
+/// list. Until 9 December 2026 the node kept on a carry's line
+/// whatever stood under that name, of any shape and length (two
+/// keepers' row of that day).
+///
+/// What it gives: the node's record of carries takes from a session
+/// at most three words this node chose, whatever the session says.
+fn steps_believed(presence: &serde_json::Value) -> Option<Vec<&'static str>> {
+    use crate::carry::{START_UNSENT, Step};
+    let said = presence.get("carryFailedSteps")?.as_array()?;
+    let known = [Step::Push.name(), Step::Share.name(), START_UNSENT];
+    let believed = |step: &&str| said.iter().any(|one| one.as_str() == Some(*step));
+    Some(known.into_iter().filter(believed).collect())
+}
+
 /// What follows of a done file held elsewhere, or started from.
 const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
 
@@ -5385,6 +5402,15 @@ impl CarryStarts {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// A start is asked now, of which nothing is known yet. Until 9
+    /// December 2026 the mark of a nowhere was cleared only as a
+    /// start was answered, so one left by a placing that no start
+    /// of the carry asked for counted the next start as answered
+    /// nowhere, though it was refused for another reason.
+    fn asking(&self) {
+        self.came().placing_nowhere = false;
+    }
+
     /// Placement here answered nowhere for the start being asked.
     fn placed_nowhere(&self) {
         self.came().placing_nowhere = true;
@@ -5411,6 +5437,17 @@ impl CarryStarts {
     /// placement answering nowhere, and none went to a link. A start
     /// refused otherwise proves nothing, as one refused under a name
     /// an earlier ask went out by, so one such leaves this unsaid.
+    ///
+    /// It counts the starts of this carrying alone. A start an
+    /// earlier carry of the same done file asked goes by the same
+    /// name, so while this node runs the later ask goes where the
+    /// first went and placement isn't asked, and one that landed
+    /// before this node last started is refused by its book of
+    /// starts, with no nowhere ([`Shared::named`]). One sent and
+    /// never answered before this node last started is in neither:
+    /// a later carry answered nowhere reads as never sent though
+    /// the first may run where it went, as after a push or a share
+    /// that failed then. Nothing holds that today.
     fn none_left(&self) -> bool {
         let came = self.came();
         came.asked > 0 && came.asked == came.nowhere && !came.sent
@@ -19434,8 +19471,9 @@ impl<S: Store> Shared<S> {
             // The steps of a failed carry's word its harness believes,
             // as its presence says them now: one hosted is forgotten
             // as it closes, before its start is asked
-            // ([`Self::opens_on`]).
-            "carryFailedSteps": target.presence.get("carryFailedSteps"),
+            // ([`Self::opens_on`]). Only those this node knows
+            // ([`steps_believed`]).
+            "carryFailedSteps": steps_believed(&target.presence),
         });
         // Its hold here where no person works, which its session marks
         // parked as it leaves ([`Self::let_go_carried`]); never a join
@@ -20243,6 +20281,9 @@ impl<S: Store> Shared<S> {
     /// One asked as a carry this node carries on is counted as it is
     /// answered ([`CarryStarts`]).
     async fn start(&self, asked: Start) -> Reply {
+        if let Some(starts) = &self.carry_starts {
+            starts.asking();
+        }
         let answered = self.started(asked, START_WAITS_MOST).await;
         if let Some(starts) = &self.carry_starts {
             starts.answered(answered.is_ok());

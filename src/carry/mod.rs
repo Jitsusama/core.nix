@@ -737,13 +737,17 @@ pub fn step_said(step: &str) -> &str {
 /// sentence of its own. Until 9 December 2026 words that ended in
 /// none, as a failed pi-carry's end in a path, ran into the next
 /// («it failed Nothing was started on tern», a lead's row of that
-/// day), and words that ended in one were given a second.
+/// day), and words that ended in one were given a second. The stop
+/// is looked for before any quote or bracket the words close with,
+/// so «tern said "no room."» gains none after it (a keeper's row of
+/// that day).
 fn said_whole(said: &str) -> String {
     let mut said = through::escaped_and_cut_between(said, FAILED_SAID);
     if said.trim().is_empty() {
         return "it said nothing of why.".to_owned();
     }
-    if !said.ends_with(['.', '!', '?']) {
+    let closes = ['"', '\'', ')', ']', '»', '\u{201d}', '\u{2019}'];
+    if !said.trim_end_matches(closes).ends_with(['.', '!', '?']) {
         said.push('.');
     }
     said
@@ -7703,6 +7707,27 @@ mod tests {
             after.ends_with("on skiff: its hold stands."),
             "nor does why a session doesn't run again: {after}"
         );
+    }
+
+    // A keeper's row of 9 December 2026: the stop was looked for at
+    // the words' last character alone, so words that close their
+    // sentence inside a quote or a bracket («tern said "no room."»)
+    // were given a second stop after it.
+    #[test]
+    fn words_that_close_inside_a_quote_or_a_bracket_gain_no_second_stop() {
+        let places = (QUEST, "BUSY01", "tern");
+        for (said, ends) in [
+            ("tern said \"no room.\"", "tern said \"no room.\""),
+            ("it failed (see its log.)", "it failed (see its log.)"),
+            ("is it 'up?'", "is it 'up?'"),
+            ("it failed (see its log)", "it failed (see its log)."),
+            ("tern said \"no room\"", "tern said \"no room\"."),
+        ] {
+            let failed = ("push".to_owned(), said.to_owned());
+            let told = ended_said(places, Err(Some(&failed)));
+            let ends = format!("carries it no further: {ends}");
+            assert!(told.ends_with(&ends), "{said:?} ends {ends:?}: {told}");
+        }
     }
 
     // A reader's read of 9 December 2026: a room stopped after the
