@@ -1537,3 +1537,66 @@ async fn a_time_past_any_clock_said_of_a_session_stops_no_look() {
         "the look went on, and the one that went on is no end"
     );
 }
+
+// Our round on the word `leaving`
+// (council-20261209T033502624-000038, F24): the command always names
+// a scratch folder of quests, so a node whose folder is absent, as
+// on a machine where no quest was ever loaded, or one it can't open,
+// read every handover as empty and said the word. A look that can't
+// open that folder read no handover: its ends say the two words.
+#[tokio::test]
+async fn a_node_whose_scratch_folder_cant_be_opened_says_no_leaving_of_an_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    skiff.scratch = Some(dir.path().join("no-such-scratch"));
+    looked_through(&skiff, 60, 24);
+    runs_here(&store, "0e98", &json!({}));
+    looked_through(&skiff, 20, 16);
+    session(&store, "0e98", false, 15, &json!({}));
+    looked_through(&skiff, 12, 0);
+    looks(&skiff);
+    let line = kept_line(dir.path(), "0e98").expect("its end is kept");
+    assert_eq!(
+        (&line["why"], &line["by"]),
+        (&json!("ended"), &json!(["own", "seen"])),
+        "ended, by the two words and no more: {line}"
+    );
+}
+
+// The same round (F2): a session's presence may stand and name its
+// quest no more, as one whose process went does, and the quest it
+// named before was read under only once that presence was gone. So
+// a done file there the node couldn't read went unseen, and the end
+// said the word. The quest a presence last named is read under
+// whatever the presence says since.
+#[tokio::test]
+async fn a_done_file_is_looked_for_under_the_quest_a_standing_presence_named_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = yet_to_look(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let scratch = dir.path().join("scratch");
+    skiff.scratch = Some(scratch.clone());
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    looked_through(&skiff, 60, 24);
+    runs_here(&store, "0e99", &json!({"quest": QUEST}));
+    looked_through(&skiff, 20, 16);
+
+    // Its process goes, its presence naming no quest now, and what
+    // stands at its done file's name is a folder.
+    fs::create_dir_all(handover.join("0e99.done.json")).expect("a folder there");
+    session(&store, "0e99", false, 15, &json!({}));
+    looked_through(&skiff, 12, 0);
+    looks(&skiff);
+    let line = kept_line(dir.path(), "0e99").expect("its end is kept");
+    assert_eq!(
+        (&line["why"], &line["by"]),
+        (&json!("ended"), &json!(["own", "seen"])),
+        "ended, by the two words and no more: {line}"
+    );
+}

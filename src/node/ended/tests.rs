@@ -586,3 +586,106 @@ fn the_time_a_session_was_seen_running_is_let_go_once_nothing_names_it() {
         "one that neither runs nor is named is let go"
     );
 }
+
+/// A time `minutes` after the tests stand.
+fn minutes_on(minutes: i64) -> jiff::Timestamp {
+    jiff::Timestamp::from_millisecond(NOW + minutes * 60_000).expect("a time in this age")
+}
+
+/// Whether `ran` watches `session`, as an end judged of it now
+/// would say.
+fn watched(ran: &Ran, session: &str) -> bool {
+    ran.with_left(session, every::Leaving::default()).watched
+}
+
+/// `ran` after a look every four minutes from the tests' time to
+/// `until` minutes on, each seeing `session` running.
+fn seen_until(session: &str, until: i64) -> Ran {
+    let ran = Ran::default();
+    for minutes in (0..=until).step_by(4) {
+        ran.saw([session].into_iter(), minutes_on(minutes));
+    }
+    ran
+}
+
+// Our round on the word `leaving`
+// (council-20261209T033502624-000038, F3, F17 and F25): the times
+// that say a look read nothing are this machine's clock, and a clock
+// set back made a look after a sighting read as one before it, so
+// the word stood through a look that read nothing. A look timed
+// before the last one is itself taken as one that couldn't read, at
+// the later of the two, so a session is watched again only once it
+// is seen running a quarter of an hour past what the fast clock said.
+#[test]
+fn a_look_by_a_clock_that_went_back_watches_no_session_seen_before_it() {
+    let ran = seen_until("0e94", 40);
+    assert!(
+        watched(&ran, "0e94"),
+        "seen for forty minutes, each look in time"
+    );
+
+    // The clock goes back twenty minutes, and the node looks on.
+    ran.saw(std::iter::empty(), minutes_on(21));
+    assert!(
+        !watched(&ran, "0e94"),
+        "a look by a clock that went back read nothing"
+    );
+    for minutes in [25, 29, 33, 37, 41, 45, 49, 53] {
+        ran.saw(["0e94"].into_iter(), minutes_on(minutes));
+        assert!(
+            !watched(&ran, "0e94"),
+            "nor at {minutes}, inside the fast clock's quarter hour"
+        );
+    }
+    ran.saw(["0e94"].into_iter(), minutes_on(57));
+    assert!(watched(&ran, "0e94"), "seen running a quarter hour past it");
+}
+
+// The same round: nor does a later look that couldn't read, or that
+// left a session's done file unread, timed earlier by such a clock,
+// move what an earlier one took away back before the sighting.
+#[test]
+fn what_took_the_word_away_is_not_moved_back_by_a_clock_that_went_back() {
+    let ran = seen_until("0e95", 40);
+    ran.blind(minutes_on(41));
+    assert!(!watched(&ran, "0e95"), "a look that couldn't read");
+    ran.blind(minutes_on(10));
+    assert!(
+        !watched(&ran, "0e95"),
+        "nor after one timed half an hour before it"
+    );
+
+    let ran = seen_until("0e96", 40);
+    let unread = every::Leaving {
+        unread: true,
+        ..every::Leaving::default()
+    };
+    ran.took("0e96", &unread, minutes_on(41));
+    assert!(
+        !watched(&ran, "0e96"),
+        "a look that left its done file unread"
+    );
+    ran.took("0e96", &unread, minutes_on(10));
+    assert!(
+        !watched(&ran, "0e96"),
+        "nor after one timed half an hour before it"
+    );
+}
+
+// The same round (F8): the node's first look must be earlier than a
+// quarter of an hour before it last saw the session running, as its
+// dark looks must, and one exactly then is not.
+#[test]
+fn a_first_look_exactly_a_quarter_hour_before_the_sighting_watches_nothing() {
+    let ran = Ran::default();
+    for minutes in [0, 4, 8, 12] {
+        ran.saw(std::iter::empty(), minutes_on(minutes));
+    }
+    ran.saw(["0e97"].into_iter(), minutes_on(15));
+    assert!(
+        !watched(&ran, "0e97"),
+        "its first look was no earlier than that"
+    );
+    ran.saw(["0e97"].into_iter(), minutes_on(16));
+    assert!(watched(&ran, "0e97"), "a minute on it was");
+}
