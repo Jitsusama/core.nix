@@ -2746,18 +2746,25 @@ pub(crate) fn seats_why_holds(why: &str) -> bool {
     why.len() <= SEATS_WHY_MOST && !why.chars().any(crate::declared::escaped)
 }
 
-/// The cell that ordered `asked`, where `start` asks it as the
-/// arrival of a seat that carried itself from the room beside, which
-/// no maker told of ([`told_by_its_maker`]): it names the cell that
-/// ordered it by a cell's address ([`crate::forage::is_address`]),
-/// never as the person, whose carry only its maker tells of, with a
-/// reason that holds ([`seats_why_holds`]), since both are the asking
-/// room's words alone and go to what runs; and it is
-/// not marked the person's carry, which only an arrival the maker
-/// told of may be, so it starts as an agent's and stands as a new
-/// cell. Or which of these it misses. What lets it start is not
-/// judged here: the maker's word that the asking room was given its
-/// quest, which the end that hears it reads.
+/// Who ordered `asked`, where `start` asks it as the arrival of a
+/// seat carried from the room beside by a carry no maker told of
+/// ([`told_by_its_maker`]). `asked` is one [`sibling_arrival`] let,
+/// so the machine it says it left is the room that asks. A seat that
+/// carried itself names the cell that ordered it by a cell's address
+/// ([`crate::forage::is_address`]), never as the person, whose carry
+/// only its maker tells of. One the room's own node carried to ease
+/// its machine names that node ([`ease::by`]), letter for letter,
+/// and the node of no other machine; until 9 December 2026 that
+/// name, being no address, was refused here. Nothing tells the two
+/// apart but the name, and nothing proves it: it is the asking
+/// room's word. Either comes with a reason that holds
+/// ([`seats_why_holds`]), since both are the asking room's words
+/// alone and go to what runs; and it is not marked the person's
+/// carry, which only an arrival the maker told of may be, so it
+/// starts as an agent's and stands as a new cell. Or which of these
+/// it misses. What lets it start is not judged here: the maker's
+/// word that the asking room was given its quest, which the end
+/// that hears it reads.
 pub(crate) fn seats_own_arrival<'a>(
     start: &Start,
     asked: &SiblingArrival<'a>,
@@ -2768,11 +2775,15 @@ pub(crate) fn seats_own_arrival<'a>(
     if start.carries {
         return Err("it is marked the person's carry, which no seat's own arrival is".to_owned());
     }
-    if !crate::forage::is_address(by) || by.eq_ignore_ascii_case("person") {
+    // The room's own word either way, so its node's name lets no
+    // more than a cell's address it could as well have said.
+    let its_node = by == ease::by(asked.arrives.from);
+    let a_cell = crate::forage::is_address(by) && !by.eq_ignore_ascii_case("person");
+    if !its_node && !a_cell {
         let most = crate::forage::ADDRESS_MOST;
         return Err(format!(
-            "the cell it says ordered it isn't a cell's address, letters and digits, {most} \
-             at most"
+            "who it says ordered it is neither a cell's address, letters and digits, {most} \
+             at most and never the person, nor the node of the room that asks"
         ));
     }
     if !seats_why_holds(why) {
@@ -4336,8 +4347,8 @@ mod tests {
                 why.len()
             );
         }
-        let no_cell = "the cell it says ordered it isn't a cell's address, letters and digits, 32 \
-                       at most";
+        let no_cell = "who it says ordered it is neither a cell's address, letters and digits, \
+                       32 at most and never the person, nor the node of the room that asks";
         for by in [
             "", "a cell", "-ORCH", "ORCH-01", "ORCH_01", "person", "Person", &wider,
         ] {

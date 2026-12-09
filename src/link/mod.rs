@@ -11215,9 +11215,11 @@ impl<S: Store> End<S> {
     /// and the log says either way, naming the room that asked and,
     /// where it is let, on whose word, as the end or the machine
     /// that made this one and never by name. The log's words are
-    /// this end's own but for a quest, a session and a cell, each held
-    /// to an id's letters; what this machine's node then answers of
-    /// one let goes to the room that asked.
+    /// this end's own but for a quest and a session, each held to an
+    /// id's letters, and who it says ordered it: a cell's address,
+    /// or the asking room's node by that room's name, which the line
+    /// says already. What this machine's node then answers of one
+    /// let goes to the room that asked.
     ///
     /// Where the room's end said it carries a seat's own arrival
     /// (`seats` in its hello), one its maker told of no carry that
@@ -11367,7 +11369,8 @@ impl<S: Store> End<S> {
     /// carried itself from the room at the other end, which the end
     /// that made this machine told of no carry for, or why none does.
     /// It is such an arrival by what it says
-    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell and
+    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell, or
+    /// carried by that room's own node to ease its machine, and
     /// never marked the person's carry, so this machine's node starts
     /// it as an agent's, in its agent fence or stricter. And the
     /// machine kept as having made this one said that room was given
@@ -57519,13 +57522,13 @@ mod tests {
             ),
             (
                 seats_own("s1", "a cell", "its room is full"),
-                "the cell it says ordered it isn't a cell's address, letters and digits, 32 at \
-                 most",
+                "who it says ordered it is neither a cell's address, letters and digits, 32 at \
+                 most and never the person, nor the node of the room that asks",
             ),
             (
                 seats_own("s1", "person", "its room is full"),
-                "the cell it says ordered it isn't a cell's address, letters and digits, 32 at \
-                 most",
+                "who it says ordered it is neither a cell's address, letters and digits, 32 at \
+                 most and never the person, nor the node of the room that asks",
             ),
             (
                 seats_own("s1", "ORCH01", &long),
