@@ -3782,10 +3782,12 @@ Three seams shape a link:
   that link enters it, hashing the file whatever its size and
   time say, and judges it again, so it is said then where a
   view would say it. One that can't be read, then or at the
-  look that would say it, is owed until it can be: it waits
-  as any path this machine may not read does, named once in
-  the log and looked for again less and less often, to once
-  a minute. Where the link ends first, the next link's first
+  look that would say it, is owed until it can be: that link
+  tries it again less and less often, to once a minute, and
+  its log names the first such file once. The ledger keeps
+  what it held of the file, so no other link of this machine
+  passes it over or is kept from anything by it.
+  Where the link ends first, the next link's first
   look finds it parted or unread and owes it again.
   An ask for one gone is answered that it is gone.
   Nothing else of a quest is sent or named: no attachment,

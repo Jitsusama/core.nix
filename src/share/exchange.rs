@@ -4198,9 +4198,16 @@ impl Unread {
     /// after each that still couldn't read them, to
     /// [`UNREAD_AT_MOST`].
     fn wait(&self) -> Duration {
-        let twice = 2_u32.saturating_pow(self.tries);
-        UNREAD_AGAIN.saturating_mul(twice).min(UNREAD_AT_MOST)
+        waits_after(self.tries)
     }
+}
+
+/// How long a look again waits after `tries` before it that still
+/// couldn't read what they looked for: [`UNREAD_AGAIN`], and twice
+/// as long after each, to [`UNREAD_AT_MOST`].
+fn waits_after(tries: u32) -> Duration {
+    let twice = 2_u32.saturating_pow(tries);
+    UNREAD_AGAIN.saturating_mul(twice).min(UNREAD_AT_MOST)
 }
 
 /// How long after a look first passes over a path the quest is looked at
@@ -8475,7 +8482,7 @@ impl Exchange {
     /// quest that keeps its documents home, its README among them,
     /// nor a file whose text a view would keep. Nothing where it
     /// goes; where it stays, whether that is only for this machine
-    /// not being let to read it now, which a look owes to the looks
+    /// failing to read it now, which a look owes to the looks
     /// after ([`Self::leaves_home`]) as it would say one a view
     /// reads.
     fn home_from_keeper(&self, id: &str, quest: &Quest, key: &str) -> Option<bool> {
@@ -8485,7 +8492,7 @@ impl Exchange {
         match a_view_says(quest, key) {
             Ok(true) => None,
             Ok(false) => Some(false),
-            Err(error) => Some(error.kind() == io::ErrorKind::PermissionDenied),
+            Err(_) => Some(true),
         }
     }
 
@@ -8670,7 +8677,9 @@ impl Exchange {
             // either again, since that machine asks for no file it
             // isn't told of.
             if let (false, Some(keeper)) = (late.is_empty(), self.untaken.keeper.as_mut()) {
-                keeper.late.entry(id.to_owned()).or_default().extend(late);
+                let owed = keeper.late.entry(id.to_owned()).or_insert_with(Late::new);
+                owed.keys.extend(late);
+                owed.again = Instant::now();
             }
             return said;
         }
@@ -8741,15 +8750,16 @@ impl Exchange {
     /// again: one written again is said as the disk holds it, and
     /// one come back to what the ledger held is said as it was.
     ///
-    /// One this machine may not read now stays owed and waits as
-    /// any such path does ([`Self::passes_over`]): the
-    /// ledger keeps its size and time no longer, so the look again,
-    /// due at once, reads it as a scan does one it never saw, names
-    /// it in the log and looks for it again less and less often.
-    /// While the looks pass it over it costs no look a hold of the
-    /// ledger, and the first look that finds it read enters it here.
-    /// One that fails to read for another fault is let go, as it was
-    /// before it was owed: a scan that meets the fault says it.
+    /// One that can't be read now, for whatever fault, stays owed
+    /// and is tried again less and less often, as long apart as the
+    /// looks again at a path this machine may not read
+    /// ([`waits_after`]): between two tries no look reads it or
+    /// holds its quest's ledger for it, and the log names the first
+    /// such file of a link once. The wait is this link's alone. The
+    /// ledger keeps the size and time it held of the file, so no
+    /// other link of this machine passes it over for it, is kept
+    /// from saying it has handed over, or fails a wait for the
+    /// quest to reach a machine.
     ///
     /// A record that waits to move aside is neither read nor said,
     /// so none of its files is entered and they are let go. Where
@@ -8763,66 +8773,85 @@ impl Exchange {
         ledger: Arc<Ledger>,
         changed: &mut BTreeSet<String>,
     ) -> io::Result<Arc<Ledger>> {
-        let late = (self.untaken.keeper.as_mut()).and_then(|keeper| keeper.late.remove(id));
-        let Some(late) = late else {
+        let now = Instant::now();
+        let due = |keeper: &mut Keeper| {
+            let due = keeper.late.get(id).is_some_and(|late| late.again <= now);
+            due.then(|| keeper.late.remove(id)).flatten()
+        };
+        let Some(mut late) = self.untaken.keeper.as_mut().and_then(due) else {
             return Ok(ledger);
         };
-        let (mut owed, late): (BTreeSet<_>, BTreeSet<_>) =
-            late.into_iter().partition(|key| self.waits_unread(id, key));
-        if late.is_empty() {
-            self.owes_late(id, owed);
-            return Ok(ledger);
-        }
-        let kept = match self.reads_late(ledgers, id, &late) {
+        let kept = match self.reads_late(ledgers, id, &late.keys) {
             Ok(Some(LateRead { ledger, unread })) => {
-                if let Some(first) = unread.values().next() {
-                    let first = || Unread::heard_first(first.clone());
-                    let waits = self.unread.entry(id.to_owned()).or_insert_with(first);
-                    waits.again = Instant::now();
+                let read = |key: &String| !unread.contains_key(key);
+                changed.extend(late.keys.iter().filter(|key| read(key)).cloned());
+                if let Some((key, fault)) = unread.iter().next() {
+                    self.late_waits_said(id, key, fault);
+                    late.tries = late.tries.saturating_add(1);
+                    late.again = now + late.wait();
                 }
-                changed.extend(late.into_iter().filter(|key| !unread.contains_key(key)));
-                owed.extend(unread.into_keys());
+                late.keys = unread.into_keys().collect();
                 Ok(ledger)
             }
             Ok(None) => {
-                owed.clear();
+                late.keys.clear();
                 Ok(ledger)
             }
-            Err(error) => {
-                owed.extend(late);
-                Err(error)
-            }
+            Err(error) => Err(error),
         };
-        self.owes_late(id, owed);
+        if let (false, Some(keeper)) = (late.keys.is_empty(), self.untaken.keeper.as_mut()) {
+            keeper.late.insert(id.to_owned(), late);
+        }
         kept
     }
 
-    /// Whether file `key` of quest `id` is one the looks pass over
-    /// now as not to be read, itself or in a folder that is
-    /// ([`Self::passes_over`]).
-    fn waits_unread(&self, id: &str, key: &str) -> bool {
-        let over = |unread: &Unread| {
-            let holds = |over: &String| over == key || lies_under(key, over);
-            unread.keys.iter().any(holds)
+    /// Counts a try that left file `key` of quest `id`, owed to the
+    /// machine that keeps copies, unread, which `fault` says, and
+    /// says the first of a link in the log
+    /// ([`Self::late_entered`]).
+    fn late_waits_said(&mut self, id: &str, key: &str, fault: &str) {
+        let Some(keeper) = self.untaken.keeper.as_mut() else {
+            return;
         };
-        self.unread.get(id).is_some_and(over)
+        let before = keeper.unread_tries;
+        keeper.unread_tries = before.saturating_add(1);
+        if before == 0 {
+            said!("{}", owed_unread_by_a_keeper(&self.other, id, key, fault));
+        }
     }
 
-    /// Keeps `owed`, files of quest `id` left home from the machine
-    /// that keeps copies, for a later look to enter
-    /// ([`Self::late_entered`]).
-    fn owes_late(&mut self, id: &str, owed: BTreeSet<String>) {
-        if let (false, Some(keeper)) = (owed.is_empty(), self.untaken.keeper.as_mut()) {
-            keeper.late.insert(id.to_owned(), owed);
+    /// Has what is owed of quest `id` to the machine that keeps
+    /// copies tried again `wait` from now, for a test that can't
+    /// wait for it.
+    #[cfg(test)]
+    fn late_due_in(&mut self, id: &str, wait: Duration) {
+        let keeper = self.untaken.keeper.as_mut();
+        if let Some(late) = keeper.and_then(|keeper| keeper.late.get_mut(id)) {
+            late.again = Instant::now() + wait;
         }
+    }
+
+    /// How long the try after the last waited of what is owed of
+    /// quest `id` to the machine that keeps copies, if anything is.
+    #[cfg(test)]
+    fn late_wait(&self, id: &str) -> Option<Duration> {
+        let keeper = self.untaken.keeper.as_ref()?;
+        keeper.late.get(id).map(Late::wait)
     }
 
     /// Enters in quest `id`'s ledger, held, what the disk holds of
     /// each of `late` ([`Self::late_entered`]), answering the ledger
-    /// as it is kept and each this machine may not read, by its
-    /// key, with where it is on this machine; or nothing where the
-    /// quest is shared no longer. One it may not read is kept with
-    /// no size and time, so the next scan reads it.
+    /// as it is kept and each that can't be read now, by its key,
+    /// with the fault in words; or nothing where the quest is
+    /// shared no longer. Of one that can't be read the ledger
+    /// keeps what it held, its size and time among it: the try
+    /// took them so as to hash the file whatever they say, and
+    /// left without them every scan of this machine would read
+    /// the file and pass it over, on every link. So the ledger
+    /// owes no hash of such a file: what keeps that owed is this
+    /// link's own list, each try of which comes here and hashes
+    /// the file whatever its size and time say, never a scan,
+    /// which would find one written again under them as it was.
     fn reads_late(
         &self,
         ledgers: &Ledgers,
@@ -8841,19 +8870,16 @@ impl Exchange {
             let Some(shared) = read else {
                 continue;
             };
+            let stood = held.ledger.files.get(key).and_then(|entry| entry.seen);
             match held.ledger.rescan_one(&quest, &shared, &self.machine) {
                 Ok(Sight::Same) => {}
                 Ok(_) => entered = true,
-                Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                Err(error) => {
                     if let Some(entry) = held.ledger.files.get_mut(key) {
-                        entry.seen = None;
-                        entered = true;
+                        entry.seen = stood;
                     }
-                    unread.insert(key.clone(), at_of(&quest, key));
+                    unread.insert(key.clone(), error.to_string());
                 }
-                // Another fault is the scan's to say where it
-                // meets it, and fails that look.
-                Err(_) => {}
             }
         }
         if entered {
@@ -13292,8 +13318,8 @@ fn said_as_it_stands(quest: &Quest, key: &str, state: &State) -> bool {
 struct LateRead {
     /// Their quest's ledger as it is kept.
     ledger: Arc<Ledger>,
-    /// Each this machine may not read, by its key, with where it is
-    /// on this machine.
+    /// Each that couldn't be read, by its key, with the fault in
+    /// words.
     unread: BTreeMap<String, String>,
 }
 
@@ -13309,11 +13335,59 @@ struct Keeper {
     asked: bool,
     /// That a file a view reads by its name stayed home from it.
     kept: bool,
-    /// The files of each quest that a look left home from it as
-    /// parted from what the ledger holds of them
-    /// ([`said_as_it_stands`]), for the next look to enter as the
-    /// disk holds them ([`Exchange::late_entered`]).
-    late: BTreeMap<String, BTreeSet<String>>,
+    /// How many tries left a file owed it unread: the log names
+    /// the first.
+    unread_tries: u64,
+    /// What a look left home from it of each quest and owes to a
+    /// later look ([`Exchange::late_entered`]).
+    late: BTreeMap<String, Late>,
+}
+
+/// The files of one quest that a look left home from the machine
+/// that keeps copies and owes to a later look
+/// ([`Exchange::late_entered`]): each parted from what the ledger
+/// holds of it ([`said_as_it_stands`]), or one that couldn't be
+/// read as it would be said.
+#[derive(Debug)]
+struct Late {
+    /// Their keys.
+    keys: BTreeSet<String>,
+    /// How many tries running left one of them unread.
+    tries: u32,
+    /// When they are next tried.
+    again: Instant,
+}
+
+impl Late {
+    /// Nothing owed yet, and a try due at once.
+    fn new() -> Self {
+        Self {
+            keys: BTreeSet::new(),
+            tries: 0,
+            again: Instant::now(),
+        }
+    }
+
+    /// How long the try after the last waits: as long as a look
+    /// again at a path this machine may not read does
+    /// ([`waits_after`]), on this link alone.
+    fn wait(&self) -> Duration {
+        waits_after(self.tries.saturating_sub(1))
+    }
+}
+
+/// What the log is told the first time on a link that a file owed
+/// to `other`, the machine that keeps copies, here `key` of quest
+/// `id`, can't be read now, which `fault` says.
+fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> String {
+    format!(
+        "{} of {} is owed to {other}, the machine that keeps copies of the quests this \
+         machine shares, and can't be read now ({fault}), so it is tried again less and \
+         less often, to once a minute, and said once it reads, as is any other such file, \
+         of which no more is said on this link",
+        opening_of(key),
+        opening_of(id)
+    )
 }
 
 /// What the log is told the first time on a link that a file an open
@@ -23429,10 +23503,14 @@ mod tests {
         };
         assert_eq!(said(&mut near), None, "home while it can't be read");
         shut.open();
+        // A scan finds it as it was, by its size and time, so what
+        // is owed alone reads it, at its next try.
+        assert_eq!(said(&mut near), None, "home until it is tried again");
+        near.late_due_in(QUEST, Duration::ZERO);
         assert_eq!(
             said(&mut near),
             Some(hash(second)),
-            "entered and said at the first look that can read it"
+            "entered and said at the first try that can read it"
         );
     }
 
@@ -23561,6 +23639,82 @@ mod tests {
         );
     }
 
+    // Our council on the change that had such a file wait as a path
+    // passed over does (000053, F3, F11, F19, F23): to have a scan
+    // read it, the ledger kept it with no size and time, and the
+    // ledger is the machine's. So every other link of this machine
+    // read the file too and passed it over, was kept from saying it
+    // had handed over, and failed a wait for the quest to reach a
+    // machine, for a file that one link alone was owed.
+    #[test]
+    fn a_file_owed_that_cannot_be_read_costs_no_other_link_of_this_machine() {
+        use super::super::tree::shut::Shut;
+        const PLAN: &str = "record/plans/PLAN-20261120-BESIDE.md";
+        const NEAR: &str = "record/plans/PLAN-20261120-NEARBY.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        let skiff = Machine::new("skiff");
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261120-BESIDE.md", first);
+        written_long_since(&kestrel, "plans/PLAN-20261120-NEARBY.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let said = states_said(&mut near);
+        assert!(
+            said.contains_key(PLAN) && said.contains_key(NEAR),
+            "both said at first: {said:?}"
+        );
+        // Two files owed, so the try that can't read the one enters
+        // the other and keeps the ledger they share.
+        written_long_since(&kestrel, "plans/PLAN-20261120-BESIDE.md", second);
+        written_long_since(&kestrel, "plans/PLAN-20261120-NEARBY.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let said = states_said(&mut near);
+        assert!(
+            !said.contains_key(PLAN) && !said.contains_key(NEAR),
+            "both home as parted, and owed to the next look: {said:?}"
+        );
+        let seen = || {
+            let ledger = kestrel.places.ledgers().read(QUEST).expect("read");
+            ledger.files.get(PLAN).and_then(|entry| entry.seen)
+        };
+        let stood = seen();
+        assert!(stood.is_some(), "the ledger holds its size and time");
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261120-BESIDE.md");
+        let Some(shut) = Shut::at(&plan) else {
+            return;
+        };
+        let says = near.look().expect("it looks, having heard nothing");
+        let holds = |say: &Say, key: &str| matches!(say, Say::Holds { files, .. } if files.contains_key(key));
+        assert!(
+            !says.iter().any(|say| holds(say, PLAN)) && says.iter().any(|say| holds(say, NEAR)),
+            "the one that can't be read stays home and the other is entered and said: {says:?}"
+        );
+        // Another link of this machine, an ordinary one, looks at
+        // the quest whole.
+        let mut other = kestrel.exchange(&skiff);
+        other.watch.hear_anything();
+        other.look().expect("the other link looks");
+        let path = plan.to_str().expect("a path in words");
+        let naming = said_holding(path);
+        assert_eq!(
+            times(&naming, "may not read"),
+            0,
+            "no link passes the file over for what that one link is owed: {naming:?}"
+        );
+        assert!(
+            !other.keeps_unsaid(),
+            "and none is kept from saying it has handed over"
+        );
+        assert_eq!(
+            seen(),
+            stood,
+            "the ledger keeps the size and time it held of the file"
+        );
+        shut.open();
+    }
+
     // Our council on the change that kept such a file owed (000051,
     // F1, F8, F14, F21, F23, F25), and the keeper of the ledger: one
     // that stayed unreadable was tried at every look, each holding
@@ -23591,32 +23745,56 @@ mod tests {
         let Some(shut) = Shut::at(&plan) else {
             return;
         };
-        assert_eq!(said(&mut near), None, "home at the look that can't read it");
-        assert_eq!(
-            said(&mut near),
-            None,
-            "and at the look again that passes it over"
-        );
-        let path = plan.to_str().expect("a path in words");
-        let naming = said_holding(path);
-        assert_eq!(
-            (times(&naming, "may not read"), near.unread_wait(QUEST)),
-            (1, Some(Duration::from_secs(2))),
-            "it is named once as a path this machine may not read, and looked for \
-             again as one is: {naming:?}"
-        );
-        // Given its bits, of which nothing is heard: a look that
-        // isn't the look again reads nothing of it.
-        shut.open();
-        near.unread_due_in(QUEST, Duration::from_secs(3600));
-        let says = near.look().expect("it looks, having heard nothing");
+        // No look from here hears anything: nothing is heard of a
+        // file's bits, and its size and time stand (000053, F1).
         let names = |say: &Say| matches!(say, Say::Holds { files, .. } if files.contains_key(PLAN));
+        let owed = "is owed to wren";
+        let says = near.look().expect("it looks, having heard nothing");
+        assert!(
+            !says.iter().any(names),
+            "home at the look that can't read it: {says:?}"
+        );
+        let two = Some(Duration::from_secs(2));
+        assert_eq!(
+            (
+                times(&said_holding(owed), PLAN),
+                near.late_wait(QUEST),
+                near.unread_wait(QUEST)
+            ),
+            (1, two, None),
+            "it is named once as owed and unread and tried again two seconds on, by \
+             this link alone: no path the looks pass over"
+        );
+        // A look before that try is due tries nothing and holds no
+        // ledger for it: what it would have counted stands.
+        let says = near.look().expect("it looks, having heard nothing");
+        assert!(
+            !says.iter().any(names) && near.late_wait(QUEST) == two,
+            "no look before the try is due reads it or counts a try: {says:?}"
+        );
+        // Shut still at the try after: owed yet, and twice as long.
+        near.late_due_in(QUEST, Duration::ZERO);
+        let says = near.look().expect("it tries again");
+        assert!(
+            !says.iter().any(names),
+            "home at the try that still can't read it: {says:?}"
+        );
+        assert_eq!(
+            (times(&said_holding(owed), PLAN), near.late_wait(QUEST)),
+            (1, Some(Duration::from_secs(4))),
+            "named no second time, and tried again twice as long after"
+        );
+        // Given its bits: a look before the next try reads nothing
+        // of it.
+        shut.open();
+        near.late_due_in(QUEST, Duration::from_secs(3600));
+        let says = near.look().expect("it looks, having heard nothing");
         assert!(
             !says.iter().any(names),
             "no look before then says it: {says:?}"
         );
-        near.unread_due_in(QUEST, Duration::ZERO);
-        let says = near.look().expect("it looks again");
+        near.late_due_in(QUEST, Duration::ZERO);
+        let says = near.look().expect("it tries again");
         let said = says.into_iter().find_map(|say| match say {
             Say::Holds { quest, mut files } if quest == QUEST => files.remove(PLAN),
             _ => None,
@@ -23624,13 +23802,9 @@ mod tests {
         assert_eq!(
             said.map(|state| state.hash),
             Some(hash(second)),
-            "the look again reads it, and it is said as the disk holds it"
+            "the try that reads it enters it, and it is said as the disk holds it"
         );
-        assert_eq!(
-            near.unread_wait(QUEST),
-            None,
-            "and nothing is looked for again"
-        );
+        assert_eq!(near.late_wait(QUEST), None, "and nothing is owed");
     }
 
     // Our council on the same change (000051, F4, F15, F22): a file
@@ -23650,7 +23824,9 @@ mod tests {
         };
         let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
         kestrel.write("README.md", "# Shared\n");
-        kestrel.write("plans/PLAN-20261119-LOCKED.md", text);
+        // Long since, as nearly every file is: a scan finds it as
+        // it was by its size and time, and reads nothing of it.
+        written_long_since(&kestrel, "plans/PLAN-20261119-LOCKED.md", text);
         share(&kestrel, QUEST);
         let mut near = kestrel.exchange(&wren).for_keeper();
         assert_eq!(said(&mut near), Some(hash.clone()), "said while it reads");
@@ -23661,11 +23837,26 @@ mod tests {
         };
         let mut near = kestrel.exchange(&wren).for_keeper();
         assert_eq!(said(&mut near), None, "home at a link's first look, shut");
-        assert_eq!(said(&mut near), None, "and at the look after");
-        shut.open();
-        near.unread_due_in(QUEST, Duration::ZERO);
+        let names = |say: &Say| matches!(say, Say::Holds { files, .. } if files.contains_key(PLAN));
+        let says = near.look().expect("it looks, having heard nothing");
+        assert!(
+            !says.iter().any(names),
+            "and at the look after, which tries it: {says:?}"
+        );
         assert_eq!(
-            said(&mut near),
+            (near.late_wait(QUEST), near.unread_wait(QUEST)),
+            (Some(Duration::from_secs(2)), None),
+            "owed still, and no path the looks pass over"
+        );
+        shut.open();
+        near.late_due_in(QUEST, Duration::ZERO);
+        let says = near.look().expect("it tries again, having heard nothing");
+        let said = says.into_iter().find_map(|say| match say {
+            Say::Holds { quest, mut files } if quest == QUEST => files.remove(PLAN),
+            _ => None,
+        });
+        assert_eq!(
+            said.map(|state| state.hash),
             Some(hash),
             "said once it can be read, as it is held, its README unchanged"
         );
