@@ -10503,9 +10503,10 @@ here.` and watches on; where the hold can't be named them it says
 WHY.` and watches no more. The id outlives the join, which ends each
 time the last window on its hold goes: it is kept beside the hold's
 record as `<id>.seat`, three words and a new line, the session's id,
-the machine and the hold it was seen in, written whole under
-`.<id>.seat` first, and the join started in its place reads it as it
-begins to wait, so a session a carry took while a window was on the
+the machine and the hold it was seen in (for a join by host and
+conversation the conversation's id, the host not kept), written
+whole under `.<id>.seat` first, and the join started in its place
+reads it as it begins to wait, so a session a carry took while a window was on the
 hold is followed once that window has closed (9 December 2026): the
 session the join knew as that window opened, since one the hold came
 to list after is not learnt while the window stays. A join keeps it
@@ -10524,6 +10525,10 @@ title, and nothing is kept of which machine was said to have no words
 that join it, so that line is said again by each join started. The
 holder takes the file away as it starts and as it ends, and an end
 asked of a hold whose holder was killed takes both names away. A join
+cut between its write and the rename, as one that ends while its
+node's answer is being kept, leaves `.<id>.seat`, which the holder
+does not take away as it ends: an end asked of the hold does, and
+the next session a join keeps there is written over it. A join
 that kept nothing, as one whose first try began before the node
 listed its session and whose window then stayed, leaves the join
 after it to follow nothing that left the hold before it began. A session

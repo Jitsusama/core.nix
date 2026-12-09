@@ -42,10 +42,12 @@ pub fn again(dir: &Path, id: &str) -> PathBuf {
 }
 
 /// The file a join that is the program held as `id` in `dir` keeps
-/// the id of the session it last saw in the hold it joins in
-/// ([`crate::rejoin`]): the join ends each time the last terminal on
-/// the hold goes, and the one started in its place reads it here.
-/// Its holder takes it away as it starts and as it ends.
+/// the session it last saw in the hold it joins in, by its id, the
+/// machine and that hold, or the conversation of a join by host and
+/// conversation ([`crate::rejoin`]): the join ends each time
+/// the last terminal on the hold goes, and the one started in its
+/// place reads it here. Its holder takes it away as it starts and as
+/// it ends.
 #[must_use]
 pub fn seat(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.seat"))
