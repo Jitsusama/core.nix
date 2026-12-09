@@ -12,10 +12,14 @@
   by starting a cell or a session, with only how many and what kind between, is his own
   start, begun where the session it's said over works or where he last started work, asked
   for at the place named as he pressed where one was, the words the foot says ahead of
-  Return naming that place or that nothing would start and why, its seed's rows each read
+  Return naming that place or that nothing would start and why, which said over a session
+  working in no place listed is that and never to say it over one, its seed's rows each read
   by its lines with what's never seen left out and a tab or a separator a space, heard only
   by the hold it started under, the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
   word or by a count of none, asks however its mark is set, or speaks of a session there
-  already among them, is the void's
+  already among them, is the void's; and a line said over a window the agents daemon names
+  no session for is said over the one cell the node says is joined from the kitty drawing
+  it, where that window is a portal's or its kitty's only one, and over nobody where two
+  could be
 ''

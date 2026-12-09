@@ -149,6 +149,26 @@ QtObject {
         Expect.same("words it wasn't given say nothing",
             [Starts.saidAhead("core.nix", { coming: false, listed: true }, undefined),
                 Starts.saidAhead("", { coming: false, listed: false }, {})], ["", ""]);
+        // Said over a session that works in no place listed, as a hosted one whose folder
+        // is his home, it was told to say it over a session's window, which he had.
+        const unread = Object.assign({ startsUnread: "starts nothing: its session's unlisted" },
+            feet);
+        const over = (coming, listed) => Starts.saidAhead("", { coming, listed, over: true },
+            unread);
+        Expect.same("over a session working in no place listed it says that, not to find one",
+            [over(false, true), over(false, false), over(true, true),
+                Starts.saidAhead("core.nix", { coming: false, listed: true, over: true }, unread)],
+            ["starts nothing: its session's unlisted", "starts nothing: no list", "starts",
+                "starts in core.nix"]);
+        const whys = { startUnplaced: "say it over a session",
+            startUnread: "its session's unlisted", startUnlisted: "not listed: {why}" };
+        Expect.same("the void is told the same of a start with no place to begin at",
+            [Starts.whyNowhere({ over: true, unlisted: "" }, whys),
+                Starts.whyNowhere({ over: false, unlisted: "" }, whys),
+                Starts.whyNowhere({ over: true, unlisted: "$& none answers" }, whys),
+                Starts.whyNowhere({ over: false }, whys), Starts.whyNowhere({ over: true }, {})],
+            ["its session's unlisted", "say it over a session", "not listed: $& none answers",
+                "say it over a session", ""]);
 
         // How it stands as Agents says it: nothing yet while a started one's session comes
         // up, since the node's answer names a hold and a machine but no address.
