@@ -203,6 +203,37 @@ fn a_session_whose_own_address_is_no_address_has_no_name_folded_to_it() {
     );
 }
 
+// A reader's row of 9 December 2026 (our round 000060 F1, F15, F22):
+// a name a session listed was folded to that session with no test, the
+// last to list it winning, so a session that listed another's own
+// address had that cell's talk told as its own.
+#[test]
+fn no_name_another_session_lists_folds_a_sessions_own_address_away() {
+    let session = |id: &str, names: &[&str]| -> Session {
+        serde_json::from_value(json!({
+            "id": id,
+            "address": names[0],
+            "machine": "kestrel",
+            "groups": [],
+            "state": "busy",
+            "at": "2026-11-17T11:59:00Z",
+            "presence": {"addresses": names},
+        }))
+        .expect("a session")
+    };
+    let own = session("01c3", &["EASES1", "EASES2"]);
+    let later = session("0e14", &["FAR002", "eases1", "EASES2", "SPARE1"]);
+    let fold = aliases([&own, &later]);
+    assert_eq!(fold["EASES1"], "EASES1", "its own address is its own");
+    assert_eq!(fold["EASES2"], "EASES1", "a name is the first's to list it");
+    assert_eq!(fold["SPARE1"], "FAR002", "a name nobody else lists folds");
+    assert_eq!(fold["FAR002"], "FAR002");
+    // In whatever order they are read.
+    let fold = aliases([&later, &own]);
+    assert_eq!(fold["EASES1"], "EASES1", "its own address is its own");
+    assert_eq!(fold["EASES2"], "FAR002", "a name is the first's to list it");
+}
+
 #[test]
 fn a_name_holding_the_key_separator_is_no_cell() {
     let messages = [

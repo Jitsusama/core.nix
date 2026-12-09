@@ -542,6 +542,53 @@ async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_rooms_ho
     .expect("the reader's run");
 }
 
+// A cell of this machine's is counted by what the node itself heard of
+// it, under the name the fold of its sessions' names gives it, and
+// that fold took any name a session listed as that session's (a
+// reader's row of 9 December 2026; our round 000060 F1, F15, F22). So
+// a machine that said a session listing a name of the room's own cell
+// had that cell's talk folded to its session: the cell read as never
+// heard, and stood first among its subject's fits.
+#[tokio::test]
+async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_rooms_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let hubbing = |session: &str, address: &str| {
+        let mut one = presence(session, address);
+        one["subjects"] = json!(["mycelium:hubs"]);
+        one
+    };
+    let mut eases = hubbing("01c3", "EASES1");
+    eases["addresses"] = json!(["EASES1", "EASES2"]);
+    room.store.start_here("01c3", eases, true);
+    room.store
+        .start_elsewhere("0e11", "kestrel", hubbing("0e11", "KELP01"));
+    // One read before the room's own cell lists the cell's second
+    // name, and one read after it lists its first.
+    for (session, own, listed) in [("00a1", "FAR001", "EASES2"), ("0e14", "FAR002", "EASES1")] {
+        let mut far = presence(session, own);
+        far["addresses"] = json!([own, listed]);
+        room.store.start_elsewhere(session, "kestrel", far);
+    }
+    room.read_sessions();
+    asks(&room, "EASES1", "@OTHER1");
+    asks(&room, "EASES2", "@OTHER1");
+    kestrel_says(&room, &json!({"KELP01": 1.5}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "EASES1"]),
+            "the room's own cell is heard twice, under each name it lists: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
 // One session held an address for the hubs by its own address alone,
 // chosen before any was asked whether it holds a subject (our round
 // 000059 on #1939: F2, F11, F15, F20; F1, F9, F16, F21). So a machine
@@ -603,7 +650,9 @@ async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subje
         room.store.start_elsewhere(session, "kestrel", far);
     }
     room.read_sessions();
-    kestrel_says(&room, &json!({"KELP01": 1.5, "QUEST1": 0.5}));
+    // The room heard nothing of the code, so by its own fold the lane
+    // would read as never heard and stand first.
+    kestrel_says(&room, &json!({"KELP01": 1.5, "QUEST1": 2.5}));
     let lists = client_of(&room);
     tokio::task::spawn_blocking(move || {
         let mut lists = lists;
@@ -611,7 +660,7 @@ async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subje
         let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
         assert_eq!(
             hubs["records"][0]["fits"],
-            json!(["QUEST1", "KELP01"]),
+            json!(["KELP01", "QUEST1"]),
             "the lane elsewhere stands by the code, as its own machine counts it: {hubs}"
         );
     })
