@@ -9114,7 +9114,21 @@ fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Re
         .words
         .last()
         .is_some_and(|word| word == "--through-here");
-    let ended = joined_on(realm, socket, &opened.on, held, opened.words, waits)?;
+    // A room that reads `--through-here` as asked wrongly ends the
+    // same asked again, so its code closes the window, and what
+    // [`ended_plainly`] says of it is said.
+    let closes = if plainly {
+        vec![i32::from(Exit::Usage.code())]
+    } else {
+        Vec::new()
+    };
+    let joined = Far {
+        on: &opened.on,
+        target: held,
+        words: opened.words,
+        closes,
+    };
+    let ended = joined_on(realm, socket, joined, waits)?;
     if plainly {
         ended_plainly(room, ended);
     }
@@ -9123,8 +9137,8 @@ fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Re
 
 /// What is said and put back once a join through `room`, reached by a
 /// provider's program, ended with the code `ended`. Such a program
-/// names no code for a way that dropped, so a join that ended in
-/// anything but 0 may have been cut off with the session's modes
+/// needn't end as SSH does when its way drops, so a join that ended
+/// in anything but 0 may have been cut off with the session's modes
 /// still set on this terminal, which are put back as after a drop.
 /// And a room whose build is from before `--through-here` reads it as
 /// a usage error, which would read here as this command's own (round
@@ -9401,19 +9415,37 @@ fn attach_on(
     words: Vec<String>,
     waits: rejoin::Waits,
 ) -> io::Result<ExitCode> {
-    joined_on(realm, socket, on, target, words, waits).map(ExitCode::from)
+    let joined = Far {
+        on,
+        target,
+        words,
+        closes: Vec::new(),
+    };
+    joined_on(realm, socket, joined, waits).map(ExitCode::from)
+}
+
+/// A session joined from this terminal on another machine.
+struct Far<'a> {
+    /// The machine it runs on.
+    on: &'a str,
+    /// Which session it is.
+    target: rejoin::Target,
+    /// The words that join it, or none for SSH to its machine by name.
+    words: Vec<String>,
+    /// The codes a try ends with that close the window though its
+    /// session still runs ([`rejoin::Over::closes`]).
+    closes: Vec<i32>,
 }
 
 /// What [`attach_on`] does, answering the code its last try ended
 /// with.
-fn joined_on(
-    realm: &str,
-    socket: &Path,
-    on: &str,
-    target: rejoin::Target,
-    words: Vec<String>,
-    waits: rejoin::Waits,
-) -> io::Result<u8> {
+fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) -> io::Result<u8> {
+    let Far {
+        on,
+        target,
+        words,
+        closes,
+    } = joined;
     let words = if words.is_empty() {
         let joins = match &target {
             rejoin::Target::Held(id) => hold::start::attach_here(realm, id),
@@ -9438,6 +9470,7 @@ fn joined_on(
         node: socket.to_owned(),
         on: on.to_owned(),
         target,
+        closes,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {

@@ -1,8 +1,15 @@
 //! A session on another machine joined from a terminal here, and joined
 //! again each time the way there drops: `mycelium attach --on MACHINE`,
-//! the words a node serves for a session elsewhere that it reaches over
-//! SSH. One dropped link closed 17 windows on 2026-11-16, each on a
-//! session still running on the other machine.
+//! the words a node serves for a session elsewhere, reached over SSH or
+//! by a provider's program. One dropped link closed 17 windows on
+//! 2026-11-16, each on a session still running on the other machine.
+//!
+//! A join that ends otherwise ends its window with the code it ended
+//! with, but for one somebody is at whose session the node still lists
+//! running: that window stays, says which session it was and how its
+//! join ended, joins again at Return and closes at Ctrl+C. Two windows
+//! on sessions in rooms closed themselves on 2026-12-09, the sessions
+//! still running, and nothing was left to say which they had been.
 
 use std::io;
 use std::os::unix::process::ExitStatusExt;
@@ -101,6 +108,10 @@ pub struct Waits {
     /// How long a try must have run to count as joined, so the drop that
     /// ends it waits only `first` again.
     pub held: Duration,
+    /// How long the node has to say a session ended whose join ended
+    /// otherwise than as a dropped way does, before its window stays: a
+    /// session's end reaches the node here after its join has ended.
+    pub settles: Duration,
 }
 
 impl Default for Waits {
@@ -109,6 +120,7 @@ impl Default for Waits {
             first: Duration::from_secs(1),
             most: Duration::from_secs(30),
             held: Duration::from_secs(10),
+            settles: Duration::from_secs(2),
         }
     }
 }
@@ -116,8 +128,9 @@ impl Default for Waits {
 /// Whether a session joined still runs, as this machine's node knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Still {
-    /// It runs, or its machine is out of reach, so it may.
-    Runs,
+    /// It runs, or its machine is out of reach, so it may; said by its
+    /// title or else its id.
+    Runs(String),
     /// It has ended, said by its title or else its id.
     Ended(String),
     /// The node doesn't say: it lists no such session, or didn't answer.
@@ -171,16 +184,17 @@ pub fn still(sessions: &[Session], on: &str, target: &Target) -> Still {
     else {
         return Still::Unknown;
     };
-    let parked = session.presence.get("state").and_then(Value::as_str) == Some("parked");
-    if session.state != State::Ended || parked {
-        return Still::Runs;
-    }
     let title = session
         .title
         .as_deref()
         .map(str::trim)
         .filter(|title| !title.is_empty());
-    Still::Ended(title.unwrap_or(target.id()).to_owned())
+    let name = title.unwrap_or(target.id()).to_owned();
+    let parked = session.presence.get("state").and_then(Value::as_str) == Some("parked");
+    if session.state != State::Ended || parked {
+        return Still::Runs(name);
+    }
+    Still::Ended(name)
 }
 
 /// A session joined over a way that drops.
@@ -198,6 +212,37 @@ pub trait Joining {
 
     /// Says `line` to the person.
     fn say(&mut self, line: &str);
+
+    /// Whether somebody is there to ask what to do once a try has
+    /// ended with `code`, which no dropped way ends with.
+    fn stays(&self, code: i32) -> bool;
+
+    /// Says `line` to the person and waits for a key of theirs,
+    /// answering whether it was Return, which joins again; not so
+    /// where the terminal has gone, or hands over Ctrl+C as a key.
+    fn asks(&mut self, line: &str) -> impl Future<Output = bool>;
+}
+
+/// Ctrl+C as a terminal hands it over where a join left it passing
+/// keys on as they are typed, rather than as a signal.
+const CTRL_C: u8 = 3;
+
+/// Whether the next key typed at this terminal that says anything is
+/// Return, each other passed over: not so for Ctrl+C handed over as a
+/// key, or a terminal that has gone.
+fn returned() -> bool {
+    let mut key = [0_u8; 1];
+    loop {
+        match rustix::io::read(rustix::stdio::stdin(), &mut key[..]) {
+            Ok(1) => match key[0] {
+                b'\r' | b'\n' => return true,
+                CTRL_C => return false,
+                _ => {}
+            },
+            Err(rustix::io::Errno::INTR) => {}
+            Ok(_) | Err(_) => return false,
+        }
+    }
 }
 
 /// A join run from this terminal by `words`, asking the node at `node`
@@ -211,6 +256,10 @@ pub struct Over {
     pub on: String,
     /// Which session it is.
     pub target: Target,
+    /// The codes a try ends with that close the window whatever the
+    /// node says of the session, as one that says it was asked wrongly:
+    /// asked again, it would end the same.
+    pub closes: Vec<i32>,
 }
 
 impl Joining for Over {
@@ -256,13 +305,57 @@ impl Joining for Over {
         // the join still ends with its own code rather than a panic.
         said!("{line}");
     }
+
+    fn stays(&self, code: i32) -> bool {
+        use std::io::IsTerminal as _;
+        !self.closes.contains(&code) && io::stdin().is_terminal() && io::stderr().is_terminal()
+    }
+
+    async fn asks(&mut self, line: &str) -> bool {
+        // What was typed at a join that has ended answers nothing asked
+        // since. Where it can't be dropped it is read, and a Return
+        // among it joins again unasked.
+        let _ = rustix::termios::tcflush(
+            rustix::stdio::stdin(),
+            rustix::termios::QueueSelector::IFlush,
+        );
+        self.say(line);
+        let (answer, answered) = tokio::sync::oneshot::channel();
+        // Read on a thread of its own that nothing waits for, so Ctrl+C
+        // ends the command while it still reads.
+        std::thread::spawn(move || {
+            let _ = answer.send(returned());
+        });
+        answered.await.unwrap_or(false)
+    }
+}
+
+/// The name of the session `joining` joins, where the node still lists
+/// it running once `settles` has passed, asked five times over that
+/// long; none as soon as the node says it ended or doesn't say.
+async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<String> {
+    let asked = tokio::time::Instant::now();
+    loop {
+        let Still::Runs(name) = joining.still().await else {
+            return None;
+        };
+        if asked.elapsed() >= settles {
+            return Some(name);
+        }
+        tokio::time::sleep(settles / 4).await;
+    }
 }
 
 /// Joins over `joining` until a try ends otherwise than as a dropped way
-/// does, answering the code it ended with. After each drop it asks
-/// whether the session still runs and puts the terminal back, answering
-/// 0 once it has ended, and otherwise says it reconnects to `on` and
-/// tries again after a wait:
+/// does, answering the code it ended with. Such a try ends it at once
+/// where Ctrl+C ended the try or nobody [stays](Joining::stays), and
+/// otherwise only if the node says the session ended, or doesn't say,
+/// within `waits.settles`: a session still listed running then keeps
+/// the window, which puts the terminal back, says so and the code, and
+/// joins again at Return, answering the code once the terminal has
+/// gone. After each drop it asks whether the session still runs and
+/// puts the terminal back, answering 0 once it has ended, and
+/// otherwise says it reconnects to `on` and tries again after a wait:
 /// `waits.first`, doubling with each drop in a row up to `waits.most`,
 /// and `first` again after a try that held. Ctrl+C, as `interrupted`
 /// resolves, ends it with [`INTERRUPTED`].
@@ -281,7 +374,31 @@ pub async fn rejoin(
             () = &mut interrupted => return Ok(INTERRUPTED),
         };
         if code != DROPPED {
-            return Ok(u8::try_from(code).unwrap_or(1));
+            let ended = u8::try_from(code).unwrap_or(1);
+            if code == i32::from(INTERRUPTED) || !joining.stays(code) {
+                return Ok(ended);
+            }
+            let runs = tokio::select! {
+                name = outlives(&mut *joining, waits.settles) => name,
+                () = &mut interrupted => return Ok(INTERRUPTED),
+            };
+            let Some(name) = runs else {
+                return Ok(ended);
+            };
+            joining.reset();
+            let stays = format!(
+                "{name} still runs on {on}, and its join ended with {code}. Return joins it \
+                 again, Ctrl+C closes this window."
+            );
+            let again = tokio::select! {
+                again = joining.asks(&stays) => again,
+                () = &mut interrupted => return Ok(INTERRUPTED),
+            };
+            if !again {
+                return Ok(ended);
+            }
+            wait = waits.first;
+            continue;
         }
         if began.elapsed() >= waits.held {
             wait = waits.first;
@@ -363,7 +480,7 @@ mod tests {
             } else if Some(self.asked) == self.ends_at {
                 Still::Ended("Harbour work".to_owned())
             } else {
-                Still::Runs
+                Still::Runs("Harbour work".to_owned())
             })
         }
 
@@ -374,6 +491,21 @@ mod tests {
         fn say(&mut self, line: &str) {
             self.said.push(line.to_owned());
             self.told.push(line.to_owned());
+        }
+
+        fn stays(&self, _code: i32) -> bool {
+            self.keys.is_some()
+        }
+
+        fn asks(&mut self, line: &str) -> impl Future<Output = bool> {
+            self.say(line);
+            let key = self.keys.as_mut().and_then(VecDeque::pop_front);
+            async move {
+                match key {
+                    Some(key) => key,
+                    None => std::future::pending().await,
+                }
+            }
         }
     }
 
@@ -794,13 +926,13 @@ mod tests {
         let parked = serde_json::json!({"state": "ended", "presence": {"state": "parked"}});
         assert_eq!(
             still(&[session(&parked)], "skiff", &held),
-            Still::Runs,
+            Still::Runs("5e55".to_owned()),
             "a parked session starts again as it is joined"
         );
         let unreachable = serde_json::json!({"state": "unreachable"});
         assert_eq!(
             still(&[session(&unreachable)], "skiff", &held),
-            Still::Runs,
+            Still::Runs("5e55".to_owned()),
             "a session out of reach may run"
         );
         assert_eq!(
