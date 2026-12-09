@@ -114,6 +114,40 @@ async fn an_end_is_answered_with_the_rules_it_was_noted_by() {
     }
 }
 
+// What purges trees (`mycelium claims`, src/claims.rs) frees one
+// only on an end by exactly the rules it takes, and a node notes
+// its own by `ended::every::OWN`. When `seen` joined `own` there on
+// 9 December 2026 the reader still took `own` alone, so it would
+// have kept every tree for good and said only `rules`. The node's
+// own answer of an end it noted is judged by the reader's own code
+// here, so the two lists can't part unseen again.
+#[tokio::test]
+async fn an_end_this_node_notes_of_its_own_is_one_the_claims_reader_takes() {
+    use crate::claims::{Claim, Is, Why};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e5c", false, 0, &json!({}));
+    let skiff = started(dir.path(), &store);
+    looks(&skiff);
+    let asked = serde_json::from_value(json!({"Stands": ["0e5c"]})).expect("an ask the node knows");
+    let Ok(crate::wire::Response::Stands(stands)) = skiff.answer(asked) else {
+        panic!("the node answered nothing of how its session stands");
+    };
+    let claim = Claim {
+        claim: "harbor.json".to_owned(),
+        tree: Some("/trees/harbor".to_owned()),
+        sessions: Some(vec!["0e5c".to_owned()]),
+    };
+    let now = jiff::Timestamp::now();
+    let judged = crate::claims::all(&[claim], &stands, now, jiff::SignedDuration::ZERO);
+    assert_eq!(
+        (judged[0].is, judged[0].why),
+        (Is::Free, Why::Ended),
+        "an end the node noted by its own rules, given no grace: {judged:?}"
+    );
+}
+
 // A purger reads the rules an end was judged by as its node said
 // them, whichever build of this program the purger is.
 #[test]
