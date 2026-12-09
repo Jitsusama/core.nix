@@ -89,6 +89,10 @@ by its deadline:
   with no key pressed; it stands a second and a half, which a busy builder
   can miss, so it is pictured where a look comes in time and held to
   nothing else here, the crate's own tests holding it to its moment;
+- after niri is told to go to the workspace below and back, the name is
+  pictured again where a look comes in time, the window having heard the
+  desktop's focus come back to it, and is gone with no key pressed, the
+  keys still the cell's;
 - after Page Up, pressed and let go while the keys are that cell's, the
   cell's screen holds the key as kitty spells it for a cell that asked for
   its keyboard protocol, pressed and then let go, each ended once, which
@@ -555,6 +559,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+    away_and_back(desk, pictures)
     press(*PAGE_UP)
     held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
     shot(pictures, "29a-page-up")
@@ -567,6 +572,16 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     )
     shot(pictures, "29b-bracket-b")
     desk.closed()
+
+
+def away_and_back(desk: Desk, pictures: Path) -> None:
+    """Take the desktop's focus from the window and give it back, which names its cell again."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    niri("action", "focus-workspace-down")
+    niri("action", "focus-workspace-up")
+    glimpsed(desk, pictures, "29-focus-come-back", LARGE)
+    held(lambda: not shows(LARGE), "the cell's name was still over it once he had come back")
+    held(lambda: opens(CELL), "the keys weren't the cell's once he had come back to its window")
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
