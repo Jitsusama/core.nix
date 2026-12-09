@@ -300,6 +300,118 @@ async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
     assert_eq!(kept["0e71"]["why"], "ended", "its hold is over: {kept:?}");
 }
 
+/// Stands `id` as a session running here, its presence saying
+/// `more` beside.
+fn runs_here(store: &Memory, id: &str, more: &Value) {
+    let mut says = json!({"session": id, "addresses": [id.to_ascii_uppercase()],
+                          "groups": [], "busy": false, "state": "listening",
+                          "at": jiff::Timestamp::now().to_string(),
+                          "owner": {"pid": std::process::id()}});
+    for (key, value) in more.as_object().into_iter().flatten() {
+        says[key] = value.clone();
+    }
+    store.start_here(id, says, true);
+}
+
+/// A hold in skiff's folder of holds, as `hold`, with `own` running
+/// in it as its own session and the hosted session `joined` in it
+/// by a window's join, which runs on in its host whatever becomes of
+/// the other; with what lets the hold go.
+fn joined_hold(dir: &Path, store: &Memory, hold: &str, (own, joined): (&str, &str)) -> LetGo {
+    let folder = dir.join("held");
+    let (holder, program) = holds_for_real(&folder, hold);
+    let joins = folder.join(format!("{hold}.json"));
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&joins).expect("its record")).expect("a hold");
+    record["command"] = json!(["node", "join.ts", "--session", joined]);
+    fs::write(&joins, record.to_string()).expect("it runs the join");
+    runs_here(
+        store,
+        own,
+        &json!({"wake": folder.join(format!("{hold}.wake"))}),
+    );
+    let hosted = json!({"hosted": {"host": "h1", "conversation": "c1"}});
+    runs_here(store, joined, &hosted);
+    LetGo(vec![holder, program])
+}
+
+/// A look skiff takes `minutes` ago, by its own clock, as it takes
+/// one each minute.
+fn looked(skiff: &Shared<Memory>, minutes: i64) {
+    skiff.read_sessions();
+    let sessions = skiff.lock().state.sessions();
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+    skiff.tell_lost(&sessions, at);
+    skiff.note_ends(&sessions, at);
+}
+
+/// Orders `session` carried from skiff to kestrel `minutes` ago.
+fn carried_away(skiff: &Shared<Memory>, session: &str, minutes: i64) {
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+    let carry = json!({"at": at.to_string(), "by": "person", "session": session,
+                       "address": session.to_ascii_uppercase(), "quest": QUEST,
+                       "from": "skiff", "to": "kestrel"});
+    ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+}
+
+/// Ends `hold` here now, as its holder keeps an end it was asked for.
+fn hold_ends(dir: &Path, hold: &str) {
+    let record = dir.join("held").join(format!("{hold}.json"));
+    fs::remove_file(record).expect("its record goes");
+    ended_here(dir, hold, 0, &json!({"code": 0, "asked": true}));
+}
+
+/// The line skiff's file of ends keeps of `session`, if any.
+fn kept_line(dir: &Path, session: &str) -> Option<Value> {
+    let kept = fs::read_to_string(dir.join("ends-work.jsonl")).expect("the file");
+    (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["session"] == session)
+}
+
+// A cell's reading for what purges trees, 8 December 2026: where
+// sessions run as the node's own account a hold's end was taken as
+// when the session last seen running in it last said anything. A
+// hold may outlive the session it ran, as one a hosted session
+// stays joined to does: a session carried away two hours before
+// that hold ended was noted ended, unless another machine's word of
+// it reached this node at that look, and what purges trees reads
+// the record. The node saw when it last ran there, before its
+// carry's hour was out, so it left.
+#[tokio::test]
+async fn a_holds_end_is_no_word_of_a_session_that_left_it_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let _let_go = joined_hold(dir.path(), &store, "5e551074", ("0e74", "0e75"));
+    looked(&skiff, 180);
+
+    // It is carried away two hours ago, and its hold stands on with
+    // the join in it.
+    carried_away(&skiff, "0e74", 120);
+    store
+        .remove_own_presence("0e74")
+        .expect("its presence goes");
+    looked(&skiff, 30);
+    assert!(ended(&skiff).is_empty(), "none ended while its hold stands");
+
+    hold_ends(dir.path(), "5e551074");
+    looks(&skiff);
+    let kept = ends(&skiff);
+    assert!(
+        !kept.contains_key("0e74"),
+        "one last seen in its hold before its carry's hour was out left by it, \
+         whenever that hold ended: {kept:?}"
+    );
+    let line = kept_line(dir.path(), "0e74").expect("the one carried away is kept");
+    assert!(
+        line["why"].is_null() && line["left"].is_string(),
+        "as having left when its carry was ordered, and as no end: {line}"
+    );
+}
+
 // Which session is away on a carry can't be told while the carries
 // can't be read, so none is noted as ended until they read.
 #[tokio::test]
