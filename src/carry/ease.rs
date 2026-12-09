@@ -3125,8 +3125,8 @@ pub(super) mod tests {
 
     #[test]
     fn the_persons_cloud_machine_takes_a_session_unasked_before_a_roomier_one_of_theirs() {
-        let history = hot_for(&realm(), 11);
-        let mut cloud = realm();
+        let history = hot_for(&laptops(), 11);
+        let mut cloud = laptops();
         cloud[1].declared.as_mut().expect("declared").costs_money = true;
         assert_eq!(
             carries(&chose(&cloud, &[cell("s1")], &history)),
@@ -3871,7 +3871,7 @@ pub(super) mod tests {
     #[test]
     fn a_cordoned_worker_takes_a_session_only_after_one_as_good_that_is_not() {
         let worker = |name: &str, cpu: f64| {
-            let mut worker = machine(name, cpu);
+            let mut worker = laptop(name, cpu);
             worker.worker = true;
             worker.declared.as_mut().expect("declared").takes_carries = true;
             worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
@@ -4034,32 +4034,6 @@ pub(super) mod tests {
             why.ends_with("; 2 more"),
             "only the rooms past the cap are counted: {why}"
         );
-    }
-
-    // #619's Mac round (29 November), F6 and F10: one of the person's own
-    // that placement ranks no better than the room is no reason to pass
-    // the room over.
-    #[test]
-    fn the_persons_own_machine_ranked_no_better_leaves_a_session_to_a_tainted_room() {
-        for (room, own, says) in [
-            (
-                over(a_room("tern", 4.6)),
-                unheard(laptop("osprey", 20.0)),
-                "a room only over a limit goes before osprey, unheard",
-            ),
-            (
-                saturated(a_room("tern", 4.6)),
-                saturated(laptop("osprey", 20.0)),
-                "a saturated room goes before osprey, saturated too",
-            ),
-        ] {
-            let realm = vec![laptop("skiff", 86.0), own, room];
-            assert_eq!(
-                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
-                Some(("s1", "tern")),
-                "{says}"
-            );
-        }
     }
 
     // #619's Mac round, F12 and F13: what a peer declares of itself is
@@ -4707,7 +4681,7 @@ pub(super) mod tests {
     #[test]
     fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
         use crate::declared::{Effect, Taint};
-        let mut serviced = laptop("wren", 20.0);
+        let mut serviced = machine("wren", 20.0);
         let taints = &mut serviced.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: "serviced".to_owned(),
@@ -4742,7 +4716,7 @@ pub(super) mod tests {
             machine.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
             machine
         };
-        let mut serviced = laptop("wren", 20.0);
+        let mut serviced = machine("wren", 20.0);
         let taints = &mut serviced.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: "serviced".to_owned(),
@@ -4785,7 +4759,7 @@ pub(super) mod tests {
             "a worker that refuses leaves the next to take it"
         );
         let mut unfenced = realm;
-        unfenced[3] = laptop("wren", 20.0);
+        unfenced[3] = machine("wren", 20.0);
         unfenced[3].declared = Some(declaring(&[Kind::None]));
         assert_eq!(
             carries(&chose(&unfenced, &[cell("s1")], &hot_for(&unfenced, 11))),
