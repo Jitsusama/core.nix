@@ -4,6 +4,10 @@
 //! It says of each claim that its tree is kept, may go or is
 //! neither and why, and counts them; it removes nothing; and
 //! whatever it can't read or the node can't say keeps the tree.
+//!
+//! Long because each test writes a folder of claims of its own,
+//! stands a node in to answer for their sessions, and says the
+//! whole answer it expects, a line for each claim.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
