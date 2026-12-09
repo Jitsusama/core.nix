@@ -366,7 +366,7 @@ fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
 }
 
 #[test]
-fn an_undo_whose_mark_a_folder_in_its_way_leaves_unwritten_says_that_one_step_whoever_runs_it() {
+fn a_daemon_that_minded_none_of_a_typed_undo_left_unmarked_takes_the_whole_of_it_again() {
     let state = scratch("locked-mark-in-the-way");
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
@@ -403,18 +403,17 @@ fn an_undo_whose_mark_a_folder_in_its_way_leaves_unwritten_says_that_one_step_wh
         here.asked
     );
     fs::remove_dir(&way).expect("the way cleared");
-    here.asked.clear();
-    let looked = super::looked(&state, 7 + 60_000, &mut here).expect("tends");
+    let (told, asks) = minded(&mut Tending::default(), &state, 7 + 60_000, &mut here);
     assert!(
-        looked.took.len() == 1
-            && looked.took[0].1.iter().all(|one| one.failed.is_empty())
-            && asked_with(&here, "--user thaw").len() == 1
+        told == ["resuming every session on here and mac"]
+            && asks == WHOLE
             && asked_with(&here, "machine=mac").len() == 1
             && json(&paused)["undone"] == 7 + 60_000,
-        "and a look, which here keeps nothing from one look to the next, takes the \
-         whole undo again once the record can be written, as the record still says \
-         all of it is owed: it thaws and asks the Mac anew, each of which changes \
-         nothing done already, and marks the pause undone: {looked:?} {} {:?}",
+        "and a daemon's look, which minded nothing of an undo it didn't take, takes \
+         the whole of it again once the record can be written, as the record still \
+         says all of it is owed: it starts the timers, thaws and asks the Mac anew, \
+         each of which changes nothing done already, marks the pause undone and says \
+         the resume in one line: {told:?} {asks:?} {} {:?}",
         json(&paused),
         here.asked
     );
