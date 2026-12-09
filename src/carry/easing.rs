@@ -3276,6 +3276,35 @@ mod tests {
         );
     }
 
+    // The order of the work's ruling on sessions a look only would
+    // carry (9 December 2026) changes nothing on a node that carries:
+    // there one chosen has a kept carry on its way or is gone, and is
+    // handed to no look within the day, so none puts it to sleep.
+    #[test]
+    fn a_session_chosen_on_a_node_that_carries_is_handed_to_no_look() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        let mut made = json!({"at": ago(90).to_string(), "choice": "carry",
+                              "session": "s0", "to": "tern", "why": "skiff is over"});
+        acted(&mut made, &Ok(()));
+        easing.after_act(&made, ago(90));
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        let chose = chosen(&lines);
+        assert!(
+            chose.iter().all(|&one| one == "nothing"),
+            "neither put to sleep nor carried: {chose:?}"
+        );
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            "no session on skiff is one a look may choose, each of the 1 it chose within \
+             the day being passed over"
+        );
+    }
+
     #[test]
     fn a_carry_refused_as_it_was_told_holds_back_no_other() {
         let going = |at: Timestamp| Moved {
