@@ -797,7 +797,9 @@ pub struct Start {
     /// says its own, or none, and a node it is relayed to keeps it
     /// only of a carry's arrival from the machine that relayed it,
     /// asked by the end holding its claim on that machine over a
-    /// link whose key proved that one. One left out says nothing, as
+    /// link whose key proved that one, or where its own carry of
+    /// that session there kept the same cell. One left out says
+    /// nothing, as
     /// a node from before it says nothing, and anything but a cell
     /// that could be an address is read as none, costing the start
     /// this word alone.

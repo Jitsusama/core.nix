@@ -12458,8 +12458,16 @@ arrival of a session a carry brings from the machine that relayed it,
 a link's key proved that machine, and the asker that relayed it is
 the end holding this node's claim on that machine, where its sessions
 run as an account of their own: the proof by which it books a relay
-as `relay_proven`. Of every other relay it drops it, so a machine
-whose sessions run as its node's account keeps none. Anything but a
+as `relay_proven`. Of such an arrival relayed with no such proof it
+keeps the word only where its own record says the same: the newest
+carry it kept of that session, as far back as it looks at its
+carries, a week, went from this machine to the one relaying, in the
+arrival's quest, and names that cell the session's starter. So a
+machine whose sessions run as its node's account, which proves no
+asker a link's end, names the starter of a session it carried away
+and takes back where the machine it went to says the cell it left
+with, and names none the session gained while away. Of every other
+relay it drops it. Anything but a
 cell that could be an address is read as none,
 as a `made_by` is, costing the start this word alone, and one left
 out says nothing: a node older than `starter` relays an arrival
@@ -21704,10 +21712,14 @@ The node says that cell on the arrival it relays (a start's
 `starter`), and the node that takes the arrival names it in its own
 book where it keeps that word, so that book says it the starter of
 the hold there to whatever reads it, and a carry on from there keeps
-it on its line in turn. It lets no session there ask that hold's
-end: the word is kept only where sessions run as an account of their
-own and ask the worker socket, which ends for a session its own hold
-and a lane it sprouted beside (The Worker Socket).
+it on its line in turn. Where sessions run as an account of their
+own it lets no session there ask that hold's end: they ask the
+worker socket, which ends for a session its own hold and a lane it
+sprouted beside (The Worker Socket). Where they run as the node's
+account the word is kept only of a session that node itself carried
+to the machine relaying it, naming that cell, so its book names the
+starter of the hold the session comes back to as its carry's line
+did when it left, to whatever reads it there.
 The cell the book
 names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends

@@ -206,7 +206,9 @@ pub struct Kept {
     /// line. Of one relayed here it is what the relaying node said
     /// of its own book ([`crate::wire::Start::starter`]), kept only
     /// of that machine's carry's arrival, relayed over a link a key
-    /// proved by the end holding this node's claim on that machine.
+    /// proved by the end holding this node's claim on that machine,
+    /// or, with no such proof, where this node's own newest carry
+    /// of that session to that machine kept the same cell.
     /// A carry moves a session and starts none, so the book names
     /// this cell the starter of the start that brings it in
     /// ([`Starts::starters`]), in place of the cell that asked it.
