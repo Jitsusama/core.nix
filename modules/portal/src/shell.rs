@@ -1,11 +1,13 @@
 //! The desktop shell's door for sessions, by which a cell Joel closed
 //! from the finder's list is brought back: `qs ipc call sessions
 //! reopen`, which the harness hands the sessions it restores over by
-//! (modules/quickshell/Sessions.qml, `handedOver`). The shell opens
-//! each one handed over where it left off, in a window of its own in
-//! its folder, as its launcher's Recent does; so only a session that
+//! (modules/quickshell/Sessions.qml, `handedOver`). The shell begins
+//! each one handed over where it left off, in its folder; and one
+//! that says `"window": false`, as each does here, it begins held
+//! with no window of its own (`SessionStarts.opensNone`), since the
+//! portal's one window is where Joel joins it. Only a session that
 //! ran on this machine, in a folder the node said, is handed over,
-//! and the portal's line says a window opens. Besides the words that
+//! and the portal's line says its row returns. Besides the words that
 //! join a cell, and `getconf` where no variable names a runtime
 //! folder, it is the one program the portal runs: by its own words,
 //! through no `sh`, what a session's record says of itself going as
@@ -91,11 +93,12 @@ pub fn back(cell: &Cell, session: Option<&Value>) -> Result<Back, String> {
 
 /// The words after the shell's command that hand sessions over to
 /// reopen: an object that lists them, since the shell's command
-/// doesn't pass a bare list through whole. One that ran under a
-/// fence is started with that fence again, and with nothing else.
+/// doesn't pass a bare list through whole. Each asks for no window
+/// of its own. One that ran under a fence is started with that
+/// fence again, and with nothing else.
 fn words(backs: &[Back]) -> [String; 5] {
     let session = |back: &Back| {
-        let mut said = json!({"id": back.id, "cwd": back.folder});
+        let mut said = json!({"id": back.id, "cwd": back.folder, "window": false});
         if let Some(fence) = back.fence {
             said["env"] = json!({ FENCE: fence });
         }
@@ -106,8 +109,8 @@ fn words(backs: &[Back]) -> [String; 5] {
     ["ipc", "call", "sessions", "reopen", &handed].map(str::to_owned)
 }
 
-/// Has the shell reopen sessions, each where it left off, in a
-/// window of its own.
+/// Has the shell reopen sessions, each where it left off, held
+/// with no window of its own.
 ///
 /// # Errors
 ///
@@ -308,8 +311,8 @@ mod tests {
         assert_eq!(
             handed,
             json!({"sessions": [
-                {"id": "0d6c", "cwd": "/home/joel/world/trees/gate-1"},
-                {"id": "0e7d", "cwd": "/home/joel/my \"notes\"",
+                {"id": "0d6c", "cwd": "/home/joel/world/trees/gate-1", "window": false},
+                {"id": "0e7d", "cwd": "/home/joel/my \"notes\"", "window": false,
                     "env": {"PI_SANDBOX": "strict"}},
             ]})
         );

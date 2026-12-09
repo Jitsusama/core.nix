@@ -4,9 +4,11 @@
 //! of them closed, and `u` again those of the one before. What
 //! brings a cell back is its session's id and folder, as the node
 //! said them just before it was closed, handed to the desktop's
-//! shell (shell.rs), which opens each in a window of its own: the
-//! line says so, so he doesn't look for it in the portal alone, and
-//! says the cell is back once the node holds it again. A cell isn't
+//! shell (shell.rs), which begins each with no window of its own:
+//! the line says its row returns once it runs, which is where he
+//! joins it, and that the cell is back once the node holds it
+//! again. The closes are the window's, kept through every list and
+//! every finder floated in it. A cell isn't
 //! brought back before it has ended, nor one that ran on another
 //! machine, which nothing reopens yet; and with nothing closed from
 //! this window the line says that, in words no close that failed
@@ -79,21 +81,15 @@ fn unended(cells: &[&Cell]) -> Vec<String> {
 }
 
 /// What the line says as the shell is handed `coming` to bring back:
-/// that a window opens for each, which is where to look for it, and
+/// that each one's row returns, which is where to look for it, and
 /// how many more of that close can't come back.
 fn bringing(coming: &[&Cell], staying: usize) -> Vec<String> {
-    let (opens, returns) = match coming {
-        [_] => (
-            "it opens in a window of its own",
-            "its row returns once it runs",
-        ),
-        _ => (
-            "each opens in a window of its own",
-            "their rows return once they run",
-        ),
+    let returns = match coming {
+        [_] => "its row returns once it runs",
+        _ => "their rows return once they run",
     };
     let mut said = vec![format!("bringing {} back", named(coming))];
-    said.extend([opens, returns].map(str::to_owned));
+    said.push(returns.to_owned());
     if staying > 0 {
         said.push(format!("{staying} can't come back"));
     }
@@ -128,7 +124,7 @@ impl<Out: Write> Window<Out> {
 
     /// Brings back the cells the last close from here took, `u`
     /// having asked: the shell is handed each that ran here, on a
-    /// thread of its own, and the line says a window opens for it.
+    /// thread of its own, and the line says its row returns.
     /// Nothing is handed over while one of them hasn't ended, and
     /// that close stays the one `u` takes back.
     pub(in crate::window) fn undoes(&mut self) {
@@ -309,25 +305,17 @@ mod tests {
     }
 
     #[test]
-    fn the_line_says_a_window_opens_for_each_cell_brought_back_and_how_many_can_t_come() {
+    fn the_line_says_each_cell_s_row_returns_once_it_runs_and_how_many_can_t_come_back() {
         let (gate, rooms) = (cell("gate"), cell("rooms"));
         assert_eq!(
             bringing(&[&gate], 0),
-            [
-                "bringing gate back",
-                "it opens in a window of its own",
-                "its row returns once it runs"
-            ]
+            ["bringing gate back", "its row returns once it runs"]
         );
         assert_eq!(
             bringing(&[&gate, &rooms], 0),
-            [
-                "bringing 2 cells back",
-                "each opens in a window of its own",
-                "their rows return once they run"
-            ]
+            ["bringing 2 cells back", "their rows return once they run"]
         );
-        assert_eq!(bringing(&[&gate], 2)[3], "2 can't come back");
+        assert_eq!(bringing(&[&gate], 2)[2], "2 can't come back");
     }
 
     #[test]

@@ -7070,7 +7070,7 @@ mod tests {
     }
 
     #[test]
-    fn u_brings_back_the_cell_last_closed_once_it_has_ended_and_says_a_window_opens() {
+    fn u_brings_back_the_cell_last_closed_once_it_has_ended_and_says_its_row_returns() {
         let (mut opened, _) = over_three_cells_in(160);
         closes_with(&mut opened, "dd", works_here);
         // The node holds it still: it hasn't ended, so nothing is
@@ -7088,8 +7088,7 @@ mod tests {
         node_lets_go(&mut opened, "MIRROR");
         opened.type_in("u");
         assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
-        let bringing = "bringing The Mirror Builds back \u{b7} it opens in a window of its own \
-            \u{b7} its row returns once it runs";
+        let bringing = "bringing The Mirror Builds back \u{b7} its row returns once it runs";
         assert_eq!(line_says(&opened), bringing);
         // The shell took it, which says nothing more.
         let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);
@@ -7153,8 +7152,8 @@ mod tests {
         assert_eq!(opened.reopens(), ["ROOMS1 /home/joel/world/trees/rooms1"]);
         assert_eq!(
             line_says(&opened),
-            "bringing Rooms Link to Rooms back \u{b7} it opens in a window of its own \u{b7} its \
-             row returns once it runs \u{b7} 1 can't come back"
+            "bringing Rooms Link to Rooms back \u{b7} its row returns once it runs \u{b7} 1 can't \
+             come back"
         );
         // And u again brings back what the close before it took.
         opened.type_in("u");
@@ -7246,8 +7245,7 @@ mod tests {
         node_lets_go(&mut opened, "MIRROR");
         node_lets_go(&mut opened, "GATE01");
         opened.type_in("u");
-        let bringing = "bringing 2 cells back \u{b7} each opens in a window of its own \u{b7} \
-            their rows return once they run";
+        let bringing = "bringing 2 cells back \u{b7} their rows return once they run";
         assert_eq!(line_says(&opened), bringing);
         // One of the two runs again: the line waits for the other.
         let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);

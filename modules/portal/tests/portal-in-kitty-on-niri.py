@@ -50,9 +50,10 @@ by its deadline:
   twice the line asks whether to close it, Escape keeps it, and d twice
   and Return close it: the line says it is closing, and once the stand-in
   node says it has ended its row goes and the line says it closed, no key
-  pressed; then u has the line say the cell is being brought back in a
-  window of its own, which takes the portal handing its session, its folder
-  and the fence it ran under to the `qs` on the path, a stand-in for the
+  pressed; then u has the line say the cell is being brought back and its
+  row returns once it runs, which takes the portal handing its session, its
+  folder, the fence it ran under and the word that it opens no window of
+  its own to the `qs` on the path, a stand-in for the
   desktop's shell that tells the stand-in node the session runs again under
   that fence, and its row returns and the
   line says it is back, no key pressed; and `:q` and
@@ -250,7 +251,7 @@ HAS_CLOSED = "closed The Launcher Finds"
 # How the line says that cell is being brought back, where it opens, and
 # that it is back.
 BRINGING = "bringing The Launcher Finds"
-OPENS = "it opens in a window of its own"
+RETURNS = "its row returns once it runs"
 IS_BACK = " is back"
 # The later of the two things the other cell murmured, and a word of the
 # earlier, which is no row until a word of it is typed.
@@ -882,8 +883,8 @@ def a_cell_closed(desk: Desk, pictures: Path) -> None:
     shot(pictures, "17f-no-key-pressed")
     press("u")
     held(
-        lambda: shows(BRINGING) and shows(OPENS) and not shows(ITS_ROW),
-        "u hadn't said the cell closed is being brought back in a window of its own",
+        lambda: shows(BRINGING) and shows(RETURNS) and not shows(ITS_ROW),
+        "u hadn't said the cell closed is being brought back, its row to return once it runs",
     )
     shot(pictures, "17g-u")
     held(lambda: shows(ITS_ROW), "the cell brought back wasn't listed once the node said it runs")
