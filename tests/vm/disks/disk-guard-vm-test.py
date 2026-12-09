@@ -520,36 +520,49 @@ def test_emptying_goes_on_into_a_subvolume_and_leaves_a_read_only_snapshot(
     A subvolume has a device number of its own, as a mount does, and emptying stopped at every
     change of device: a work snapshot moved into scratch was put in a trash and left there by
     each pass after. A writable one reached through no mount is emptied and removed as a folder
-    is, by the account that owns it. A read-only snapshot can't be, so its removal ends there.
+    is, by the account that owns it, and one of root's by the machine's guard, handed it as a
+    folder of root's is. A read-only snapshot can't be, so its removal ends there, said as that.
     """
     joel, machine, src = on_test_bands, on_test_bands.machine, "/home/joel/src"
     moved, held = f"{src}/nested/target/debug/moved", f"{src}/frozen/target/debug/held"
-    for name in ("nested", "frozen"):
+    roots = f"{src}/sealed/target/debug/roots"
+    for name in ("nested", "frozen", "sealed"):
         joel.built(name, 50)
-    for subvolume, file in ((moved, "deep/left"), (held, "deep/precious")):
-        machine.succeed(f"btrfs subvolume create {subvolume} && chown joel:users {subvolume}")
-        joel.run(f"mkdir {subvolume}/deep && echo scratch > {subvolume}/{file}")
+    for subvolume, file in ((moved, "deep/left"), (held, "deep/precious"), (roots, "deep/ran")):
+        machine.succeed(
+            f"btrfs subvolume create {subvolume}",
+            f"mkdir {subvolume}/deep && echo scratch > {subvolume}/{file}",
+        )
+    machine.succeed(f"chown -R joel:users {moved} {held}")
     # Built a day ago: past a filling disk's six hours.
-    machine.succeed(f"find {src}/nested {src}/frozen -exec touch -h -d '1 day ago' {{}} +")
+    trees = f"{src}/nested {src}/frozen {src}/sealed"
+    machine.succeed(f"find {trees} -exec touch -h -d '1 day ago' {{}} +")
     machine.succeed(f"btrfs property set {held} ro true")
     failed = f'.event == "action" and .path == "{src}/frozen/target" and .outcome == "failed"'
+    handed = "journalctl -u disk-guard --no-pager | grep -qE 'handed over in .{}/target.'"
     try:
         filling(0.26)
-        machine.wait_until_fails(f"find {src}/nested -name left | grep -q .", timeout=FOLLOWING)
-        machine.wait_until_fails(
-            f"ls -a {src}/nested/target | grep -q disk-guard-trash", timeout=FOLLOWING
-        )
+        for tree, file in (("nested", "left"), ("sealed", "ran")):
+            machine.wait_until_fails(
+                f"find {src}/{tree} -name {file} | grep -q .", timeout=FOLLOWING
+            )
+            machine.wait_until_fails(
+                f"ls -a {src}/{tree}/target | grep -q disk-guard-trash", timeout=FOLLOWING
+            )
+        # Joel's own went by his guard alone, and root's by the machine's.
+        machine.fail(handed.format(f"{src}/nested"))
+        machine.succeed(handed.format(f"{src}/sealed"))
         machine.wait_until_succeeds(
             f"jq -es 'any(.[]; {failed})' {STATE}/journal.jsonl", timeout=FOLLOWING
         )
         last = f"jq -rs 'map(select({failed})) | last | .reason' {STATE}/journal.jsonl"
         why = machine.succeed(last)
-        assert "another filesystem" in why, why
+        assert "a read-only snapshot" in why, why
         machine.succeed(f"find {src}/frozen -name precious | grep -q .")
     finally:
         machine.succeed(
             f"find {src}/frozen -type d -inum 256 -exec btrfs property set {{}} ro false ';'",
-            f"rm -rf {src}/nested {src}/frozen",
+            f"rm -rf {trees}",
         )
 
 
