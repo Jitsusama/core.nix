@@ -1171,6 +1171,61 @@ fn a_cell_opened_through_a_room_is_joined_again_when_the_way_drops() {
     );
 }
 
+/// What kestrel's node says once a link of its own reaches tern too:
+/// the words that join tern's hold over that link, beside those that
+/// join skiff's.
+const ON_KESTREL_REACHING_TERN: &str = concat!(
+    r#"{"id":"02f9","address":"FAR001","machine":"tern","groups":[],"state":"busy","#,
+    r#""held":"5e55aaaa","attach":["mycelium","--realm","work","attach","--on","tern","#,
+    r#""5e55aaaa","--","ssh","-t","--","worker@192.0.2.9","mycelium","--realm","work","#,
+    r#""attach","5e55aaaa"],"at":"2026-12-06T21:00:00Z"},"#,
+    r#"{"id":"04b2","address":"NEAR01","machine":"skiff","groups":[],"state":"busy","#,
+    r#""held":"5e551111","attach":["mycelium","--realm","work","attach","--on","skiff","#,
+    r#""5e551111","--","ssh","-t","-o","ServerAliveInterval=5","-o","#,
+    r#""ServerAliveCountMax=3","--","worker@192.0.2.7","mycelium","--realm","work","#,
+    r#""attach","5e551111"],"at":"2026-12-06T21:00:00Z"}"#,
+);
+
+// A session opened through a room is joined by the way to that room,
+// which may stand where no link of this machine's node reaches the
+// session's machine. Were the way swapped for the node's own words
+// once it says some, the window would be left on them when that link
+// went, the node then saying none, where the way through the room
+// still reached it. So a join through a room keeps its way, whatever
+// its node comes to say joins the session.
+#[test]
+fn a_cell_opened_through_a_room_keeps_its_way_though_the_node_says_words_that_join_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let reaching = Node {
+        sessions: ON_KESTREL_REACHING_TERN,
+        ..KESTREL
+    };
+    let (socket, _) = stood(dir.path(), reaching);
+    // The node's folder is its account's alone, as a node makes its
+    // own, so nothing but the join's own way keeps it from the words
+    // said there.
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))
+        .expect("the folder is made this account's alone");
+    fs::write(dir.path().join("drops"), "").expect("the way drops once");
+
+    let (ran, said) = attach(dir.path(), &socket, &["--through", "skiff", "FAR001"]);
+
+    assert_eq!(
+        ran.status.code(),
+        Some(7),
+        "it ends as the second join does: {said}"
+    );
+    assert_eq!(
+        ssh_runs(dir.path()),
+        [ASKED_OF_SKIFF.to_owned(), ASKED_OF_SKIFF.to_owned()],
+        "skiff is asked again in the same words, and tern is dialled by none of the node's"
+    );
+    assert!(
+        !said.contains("the node's words"),
+        "and nothing is said of the node's words: {said}"
+    );
+}
+
 #[test]
 fn a_room_named_with_no_cell_or_with_one_nothing_goes_by_says_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
