@@ -4,6 +4,7 @@
 //! and `y` or Ctrl+C copies what's selected; `yy` copies the chosen row, or as
 //! many as the count before it. A row has no letters to choose among,
 //! so `v` is `V`, and either ends what either began, as Escape does.
+//! `g v` selects again the rows last selected, which the window holds.
 //! A selection is the list's: it's gone once the keys type again, go
 //! in to a row or come up out of the list, and once the window takes
 //! the keys from the list itself.
@@ -17,6 +18,12 @@ impl Modes {
     /// Whether rows of the finder's list are being selected.
     pub fn selects_rows(&self) -> bool {
         self.rows && matches!(self.mode, Mode::Listed(_))
+    }
+
+    /// Selects no rows after all: the window found none selected
+    /// before for `g v` to select again.
+    pub fn selects_no_rows(&mut self) {
+        self.rows = false;
     }
 
     /// Copies rows of the finder's list: those selected, which ends
@@ -174,5 +181,36 @@ pub(super) mod tests {
         pressed(&mut modes, &[letter('V')]);
         modes.relisted("gate".to_owned());
         assert!(!modes.selects_rows(), "another list kept the selection");
+    }
+
+    #[test]
+    fn g_v_has_the_window_select_the_last_rows_again_and_is_no_key_over_rows_selected() {
+        let mut modes = over_the_list();
+        // The g waits for its pair, and the v after it selects rows:
+        // which ones is the window's to say.
+        assert_eq!(pressed(&mut modes, &[letter('g')]), []);
+        assert_eq!(pressed(&mut modes, &[letter('v')]), [Does::Repick]);
+        assert!(modes.selects_rows(), "g v selected no rows");
+        // Over rows selected the pair is no key, and they stay so.
+        assert_eq!(pressed(&mut modes, &[letter('g'), letter('v')]), []);
+        assert_eq!(noted(&modes), ["g v not here", "i types", ":q closes"]);
+        assert!(modes.selects_rows(), "g v over rows selected ended them");
+        // Where the window found none to select again, none are.
+        modes.selects_no_rows();
+        assert!(!modes.selects_rows(), "rows stayed selected with none to");
+        assert_eq!(
+            modes.mode,
+            Mode::Listed(String::new()),
+            "the list lost the keys"
+        );
+        // A count before the pair is spent and names nothing.
+        let counted = [letter('3'), letter('g'), letter('v')];
+        assert_eq!(pressed(&mut modes, &counted), [Does::Repick]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Choose(Step::By(1))],
+            "a count before g v went on to the next key"
+        );
     }
 }

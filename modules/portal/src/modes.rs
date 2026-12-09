@@ -242,6 +242,9 @@ pub enum Does {
     Yank,
     /// A selection of the finder's rows begins at its choice.
     Pick,
+    /// The rows of the finder's list last selected are selected
+    /// again, as his editor's `gv` selects its last area again.
+    Repick,
     /// Rows of the finder's list are copied to his clipboard: those
     /// selected, or with none selected the chosen one and as many
     /// after it as make the count.
@@ -1210,6 +1213,13 @@ impl Modes {
             (Some('y'), KeyCode::Char('y')) if plain => return self.copies(now, count),
             (Some('d'), KeyCode::Char('d')) if plain => return self.ends(count),
             (Some('g'), KeyCode::Char('g')) if plain => row(i32::MIN),
+            // The rows last selected, selected again: the window
+            // holds which, and says so where none were. Over rows
+            // selected the pair is no key here.
+            (Some('g'), KeyCode::Char('v')) if plain && !self.rows => {
+                self.rows = true;
+                return vec![Does::Repick];
+            }
             (Some('Z'), KeyCode::Char('Z')) if plain => {
                 // Held, it would go on to close the window, which the
                 // same pair closes once no finder floats.

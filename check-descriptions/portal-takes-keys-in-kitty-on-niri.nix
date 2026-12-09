@@ -8,7 +8,7 @@
   took a turn, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, selects three rows of the finder's
   list at V, j and j and puts them on the clipboard at y as they read, each cell's name and
-  its address, goes out at - to what the finder lists
+  its address, selects those rows again at g and v, goes out at - to what the finder lists
   and in at Return to the cell that needs him with what it asks, and out and in again to the
   two cells he was in that took a turn since, where Return on the one that ended says it has
   nothing to join and takes it off that list, to the
