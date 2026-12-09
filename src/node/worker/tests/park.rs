@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
@@ -15,6 +16,7 @@ use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
 use super::reads::{client_with, room, room_below, started};
+use crate::node::ended::seats;
 use crate::node::starts::Kept;
 use crate::store::memory::Memory;
 
@@ -276,6 +278,133 @@ async fn a_rooms_seat_is_told_who_its_makers_node_said_asked_its_start() {
         told(&naming_none).await,
         json!({"Ok": {"StartedOwn": {"held": "5e551011", "by": "unknown", "at": AT}}}),
         "a line naming no machine that relayed it tells of no asker"
+    );
+}
+
+// The council on the change that told a seat who asked its start (its
+// second round, F3): a hold outlives its first program, and a process
+// below it may name what the hold starts next, any session's. The
+// book writes no line for that program, so the session that came up
+// there was told who asked the hold's first start as if it were its
+// own. A hold whose program named its next is told of no asker from
+// then on, and the rest of what the book keeps of it as before;
+// another hold's naming takes nothing from it.
+#[tokio::test]
+async fn a_seat_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = room(dir.path(), Some("\"fence\""));
+    booked(&seat, vouched(), "skiff", "5e551011");
+    seat.named_own("b0b0d1ce");
+    let first = told(&seat).await;
+    assert_eq!(
+        first["Ok"]["StartedOwn"]["asked"]["from"],
+        json!("kestrel"),
+        "its first program is told who asked: {first}"
+    );
+    let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}});
+    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    assert_eq!(
+        named,
+        json!({"Ok": {"Named": {"held": "5e551011"}}}),
+        "its program names what the hold starts next"
+    );
+    assert_eq!(
+        told(&seat).await,
+        of_no_asker(),
+        "from then on the hold is told of no asker, and the rest as before"
+    );
+}
+
+/// A start as a room's book keeps one its maker's node relayed,
+/// saying the person asked it.
+fn vouched() -> Value {
+    let asked = json!({"by": "person", "at": AT - 40, "words": "c0".repeat(32)});
+    json!({
+        "at": AT,
+        "by": "Person",
+        "started_by": null,
+        "relayed_from": "kestrel",
+        "asked": asked,
+    })
+}
+
+/// What a seat in the hold [`vouched`] is booked for is told of its
+/// start where it is told of no asker.
+fn of_no_asker() -> Value {
+    json!({"Ok": {"StartedOwn": {
+        "held": "5e551011",
+        "by": "unknown",
+        "at": AT,
+        "relayed_from": "kestrel",
+    }}})
+}
+
+// The council on this change, twice: the seats mark a hold once it
+// and its agent fence are found for a naming, before the command is
+// judged as pi's or anything is written, and no ask unmarks it. So
+// a naming refused as no command of pi's leaves the hold told of no
+// asker, though nothing was written: which naming began another
+// program is not the node's to tell, and a later change that moved
+// the mark would otherwise change this answer unseen.
+#[tokio::test]
+async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = room(dir.path(), Some("\"fence\""));
+    booked(&seat, vouched(), "skiff", "5e551011");
+    let naming = json!({"AgainOwn": {"command": ["bash"]}});
+    let (_, refused) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    assert!(
+        refused["Err"]
+            .as_str()
+            .is_some_and(|why| why.starts_with("a command named for a hold is pi")),
+        "refused once its hold was found, as no command of pi's: {refused}"
+    );
+    assert!(
+        !seat.held.join("5e551011.again").exists(),
+        "and nothing is written"
+    );
+    assert_eq!(told(&seat).await, of_no_asker());
+}
+
+// The same finding's other half: a naming written and then taken
+// back leaves nothing a holder reads, and its hold told of no asker
+// all the same.
+#[tokio::test]
+async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = room(dir.path(), Some("\"fence\""));
+    booked(&seat, vouched(), "skiff", "5e551011");
+    let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}});
+    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+    assert!(
+        seat.held.join("5e551011.again").exists(),
+        "its naming is written"
+    );
+    let taking_back = json!({"UnnameOwn": {}});
+    let (_, unnamed) = asked(client_with(&seat, &Holdings::default()), taking_back).await;
+    assert_eq!(unnamed, json!({"Ok": {"Unnamed": {"held": "5e551011"}}}));
+    assert!(!seat.held.join("5e551011.again").exists(), "and taken back");
+    assert_eq!(told(&seat).await, of_no_asker());
+}
+
+// The council on this change: a node that couldn't read its seats
+// knows of no mark and marks each hold only as it looks, so a hold
+// that named its next before such a node began was told its first
+// start's asker until a look came. It tells no seat of an asker,
+// from before its first look.
+#[tokio::test]
+async fn a_node_whose_seats_cant_be_read_tells_no_seat_who_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut unread = room(dir.path(), None);
+    let folder = dir.path().join("seats-unread.jsonl");
+    fs::create_dir(&folder).expect("a folder where the seats are kept");
+    unread.seats = Arc::new(seats::kept_in(&folder));
+    booked(&unread, vouched(), "skiff", "5e551011");
+    assert_eq!(
+        told(&unread).await,
+        of_no_asker(),
+        "with no look yet and no hold marked"
     );
 }
 
