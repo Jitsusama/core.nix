@@ -7988,10 +7988,20 @@ ended, and the `failed` line keeps it as `asked`: the node starts
 the session again as that asker, a cell's or the person's. The
 record is the node's own, in its state folder, and is trusted as it
 stands, so whoever can write there says as whom a session starts
-again. Where the line keeps no `asked`, as one kept before 9
-December 2026, or one that doesn't read whole as the node writes
-it, the node brings no session back and
-the finding says so, with why. Nor does it bring one back at a step
+again, but for this: an `asked` that would start a session looser
+than the strict fence, the person's, an agent's in no fence or the
+plain one, or any shown unfenced, is believed only where the record
+is a plain file of the node's own account, no link, that no group
+and no other may write, in a folder of that account's none of them
+may write in. That guards a machine whose sessions run as another
+account than its node's; where they run as the node's own, the
+fence over that folder is the guard. Each session it takes to
+bring back by a kept `asked` the node says in its log as it takes
+it, with as whom. Where the line keeps no
+`asked`, as one kept before 9 December 2026, where what it keeps
+doesn't read whole as the node writes it, or where it isn't
+believed, the node brings no session back and
+the finding says so, with which. Nor does it bring one back at a step
 by which a start may have been asked where the carry went, nor
 where the line names no quest or no session by a name of one. The
 finding ends as one told when a carry fails does, with what the node

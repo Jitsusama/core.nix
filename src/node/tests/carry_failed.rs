@@ -30,6 +30,11 @@ pub(super) fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff
                        "to": "tern", "why": "skiff is short of memory",
                        "fence": "none"});
     ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    // As a node keeps it: its own account's alone to write, whatever
+    // this run's mask would leave open.
+    for (path, mode) in [(dir, 0o700), (skiff.carries.as_path(), 0o600)] {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("it is closed");
+    }
     let session = (skiff.lock().state.sessions().into_iter())
         .find(|one| one.id == "s-harbour")
         .expect("its session stands here as it is told");
@@ -2901,9 +2906,18 @@ async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session
     assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
 }
 
+/// What a node started again adds for whoever it tells of a carry of
+/// HARBOR's session beside whose failure its record keeps something
+/// of who asked that doesn't read as the node writes it.
+const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+                      skiff: this machine's node was stopped before it brought it back, and \
+                      what its record keeps of who asked its carry doesn't read as this node \
+                      writes it.";
+
 // What the node keeps of who asked is read whole or not at all: a
 // line it can't read as a judgement it wrote brings none back, as
-// one kept before any was, and whoever is told hears why.
+// one kept before any was, and whoever is told hears that it is
+// kept and doesn't read, not that none is kept.
 #[tokio::test]
 async fn a_kept_judgement_the_node_cant_read_brings_none_back_at_the_look() {
     for asked in [
@@ -2923,7 +2937,7 @@ async fn a_kept_judgement_the_node_cant_read_brings_none_back_at_the_look() {
         let [told] = told.as_slice() else {
             panic!("its orderer is told once of {asked}: {told:?}");
         };
-        assert!(told.text.ends_with(UNBROUGHT), "of {asked}: {}", told.text);
+        assert!(told.text.ends_with(UNREAD), "of {asked}: {}", told.text);
         assert!(
             !dir.path().join("given").exists(),
             "no holder is given anything to start of {asked}"
@@ -2949,4 +2963,205 @@ async fn the_nodes_own_carry_comes_back_by_its_line_whatever_judgement_is_kept_b
             && given_after(&given, "--within").contains("\"PI_SANDBOX=fence\""),
         "as the node's own carry vouches, within the agent fence: {given:?}"
     );
+}
+
+/// Leaves skiff's record of carries where an account other than its
+/// node's could write it, as `how` says: the `file` itself open to
+/// its group, its `folder` open to all, or the file a `link` to one
+/// kept elsewhere.
+fn record_opened(skiff: &Shared<Memory>, how: &str) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let folder = skiff.carries.parent().expect("its folder");
+    let open = |path: &Path, mode: u32| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("it is opened");
+    };
+    match how {
+        "file" => open(&skiff.carries, 0o620),
+        "folder" => open(folder, 0o702),
+        _ => {
+            let elsewhere = folder.join("elsewhere");
+            fs::create_dir(&elsewhere).expect("a folder elsewhere");
+            let kept = elsewhere.join("carries.jsonl");
+            fs::rename(&skiff.carries, &kept).expect("it is kept elsewhere");
+            std::os::unix::fs::symlink(&kept, &skiff.carries).expect("a link to it");
+        }
+    }
+}
+
+/// What a node started again adds for whoever it tells of a carry of
+/// HARBOR's session whose asker its record keeps as one that starts
+/// looser than the strict fence, where another account could write
+/// that record.
+const UNBELIEVED: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+                          skiff: this machine's node was stopped before it brought it back, \
+                          and its record of carries, which keeps who asked this one, is one \
+                          another account could write, so it isn't believed for a start \
+                          looser than the strict fence.";
+
+// A security reader's finding of 9 December 2026: the judgement
+// kept beside a failure stands in the same file as the carry's own
+// fence, so whoever writes that file says both, and with the person
+// or an unfenced agent kept there a session starts in no fence; an
+// agent kept as fenced where it was strictly so starts looser too. A
+// node believes a judgement looser than the strict fence only off a
+// record no account but its own could write: the file, its folder,
+// and no link between.
+#[tokio::test]
+async fn a_start_looser_than_strict_isnt_believed_off_a_record_another_account_could_write() {
+    for asked in [
+        json!({"by": "Person"}),
+        json!({"by": {"Agent": "strict"}, "unfenced": [["s-osprey", "QEST-20261120-KESTRL"]]}),
+        json!({"by": {"Agent": "none"}}),
+        json!({"by": {"Agent": "fence"}, "charged": "s-osprey"}),
+    ] {
+        for how in ["file", "folder", "link"] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+            asked_and_stopped(&skiff, began, &asked);
+            record_opened(&skiff, how);
+            skiff.settle_carries();
+            let told = said_to(&skiff, "OSPREY");
+            let [told] = told.as_slice() else {
+                panic!("its orderer is told at the look of {asked}, its {how} open: {told:?}");
+            };
+            assert!(
+                told.text.ends_with(UNBELIEVED),
+                "of {asked}, its {how} open: {}",
+                told.text
+            );
+            assert!(
+                !dir.path().join("given").exists(),
+                "no holder is given anything to start of {asked}, its {how} open"
+            );
+            assert_eq!(word_left(&skiff, "s-harbour"), None, "nor a word left");
+        }
+    }
+}
+
+// And where it believes one, it says so in its log, once, with the
+// session and as whom: a line written into the record by another
+// hand leaves that trace of the start it made.
+#[tokio::test]
+async fn a_look_says_in_its_log_as_whom_its_record_has_it_bring_a_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    asked_and_stopped(&skiff, began, &json!({"by": "Person"}));
+    skiff.settle_carries();
+    let said = crate::lines::said();
+    let read: Vec<&String> = (said.iter())
+        .filter(|line| line.contains("as its record of carries keeps who asked"))
+        .collect();
+    let [line] = read.as_slice() else {
+        panic!("said once at the look: {said:?}");
+    };
+    assert!(
+        line.contains("\"s-harbour\"") && line.contains("back as the person"),
+        "the session and as whom: {line}"
+    );
+    let (_given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+}
+
+// The guard is no wider than what it gives: an agent in the strict
+// fence, shown unfenced by nothing, starts in that fence or not at
+// all, and no line can say a stricter, so its judgement is believed
+// whoever could write the record.
+#[tokio::test]
+async fn a_strict_agents_judgement_is_believed_whoever_could_write_the_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    let asked = json!({"by": {"Agent": "strict"}, "charged": "s-osprey"});
+    asked_and_stopped(&skiff, began, &asked);
+    record_opened(&skiff, "file");
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert!(
+        given.iter().any(|word| word == "--within")
+            && given_after(&given, "--within").contains("\"PI_SANDBOX=strict\""),
+        "as the agent that ordered it was judged, within the strict fence: {given:?}"
+    );
+}
+
+// An agent the kept judgement says was shown unfenced comes back as
+// that agent, in no fence of its asker's, where its session ran in
+// none: what it was shown by is carried through the look.
+#[tokio::test]
+async fn an_agent_kept_as_shown_unfenced_comes_back_in_no_fence_at_the_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    let asked = json!({"by": {"Agent": "fence"}, "charged": "s-osprey",
+                       "unfenced": [["s-osprey", "QEST-20261120-KESTRL"]]});
+    asked_and_stopped(&skiff, began, &asked);
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    assert!(
+        !given.iter().any(|word| word == "--within"),
+        "within no fence, as one shown unfenced starts: {given:?}"
+    );
+}
+
+// The names a line gives are looked at before any judgement kept
+// beside its failure: a cell's carry whose line names no quest's id
+// brings none back whatever is kept of who asked it.
+#[tokio::test]
+async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    let mut line: Value = serde_json::from_str(kept.trim()).expect("its one line");
+    line["quest"] = json!("../harbour");
+    fs::write(&skiff.carries, line.to_string() + "\n").expect("its record is written");
+    asked_and_stopped(&skiff, began, &json!({"by": "Person"}));
+    skiff.settle_carries();
+    let told = said_to(&skiff, "OSPREY");
+    let [told] = told.as_slice() else {
+        panic!("its orderer is told once: {told:?}");
+    };
+    let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+                 the line this node keeps of its carry names no quest or no session it can \
+                 look for here.";
+    assert!(told.text.ends_with(words), "{words}: {}", told.text);
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+}
+
+// An agent's is said as an agent's, with the fence it was judged in
+// and whether it was shown unfenced: what a reader of the log needs
+// to tell a start in no fence from one in a fence.
+#[tokio::test]
+async fn a_look_says_an_agents_fence_and_whether_it_was_shown_unfenced_in_its_log() {
+    for (asked, as_whom) in [
+        (
+            json!({"by": {"Agent": "fence"}, "charged": "s-osprey"}),
+            "back as an agent fenced, as its record",
+        ),
+        (
+            json!({"by": {"Agent": "strict"},
+                   "unfenced": [["s-osprey", "QEST-20261120-KESTRL"]]}),
+            "back as an agent strictly fenced, shown unfenced, as its record",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+        runs_commands(&mut skiff, dir.path());
+        declares_agent_fence(&skiff.declared, |_| {});
+        asked_and_stopped(&skiff, began, &asked);
+        skiff.settle_carries();
+        let said = crate::lines::said();
+        assert!(
+            (said.iter()).any(|line| line.contains("\"s-harbour\"") && line.contains(as_whom)),
+            "{as_whom}: {said:?}"
+        );
+        let (_given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    }
 }
