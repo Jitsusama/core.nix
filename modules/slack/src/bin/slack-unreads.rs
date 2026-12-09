@@ -16,7 +16,10 @@
 //! Slack's read mark passes it (lib's `messages`), so nothing more is
 //! asked of Slack than once a round, and nothing while nothing comes.
 //! The account says when those held are all there are, so one missing
-//! after a restart is known read. A few more of the conversations he's
+//! after a restart is known read. Those done with are kept in the file
+//! `SLACK_DONE` names, where the service names one, and read back as it
+//! starts, so a restart, as a switch brings, loses none of the day's
+//! (lib's `done`). A few more of the conversations he's
 //! read are named each round too, so each one's read mark is said by its
 //! name and Slack's own notices of it are read once he's read past them.
 //!
@@ -68,6 +71,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use slack_people::done::DoneFile;
 use slack_people::messages::Messages;
 use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals, Turn};
 use slack_people::rows::Words;
@@ -170,6 +174,10 @@ fn serve(
     let mut nameless = HashSet::new();
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
+    // What an earlier run said done is held from the start, and what's
+    // done is kept as each round ends.
+    let mut done = DoneFile::at(std::env::var_os("SLACK_DONE").map(PathBuf::from));
+    messages.take(done.read(millis()));
     let mut misses = 0;
     let mut sense = sensing();
     let mut receptor = Telling::declared();
@@ -200,6 +208,7 @@ fn serve(
                 Ok((conversations, recent, seen, Listed::new(direct)))
             },
         );
+        done.keep(&messages.raised());
         // The messages wanting Joel are kept through Slack refusing or out
         // of reach, since none was seen read (lib's `daemon::records`), but
         // not said whole, since what came meanwhile isn't known.
