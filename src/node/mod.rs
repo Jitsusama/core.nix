@@ -5234,6 +5234,23 @@ impl FailedHere {
 /// that one look tells of ([`Shared::tell_failed_untold`]).
 const TOLD_STOPPED_EACH: usize = 16;
 
+/// Why a node started again brings back no session of a failed carry
+/// a stopped run left untold that it didn't make itself
+/// ([`Shared::stopped_here`]). What it gives: no session starts
+/// again as an asker nobody judged.
+const ASKER_UNKEPT: &str = "this machine's node was stopped before it brought it back, and \
+                            who asked its carry, as whom it would start again, was judged as \
+                            that ran and isn't kept";
+
+/// Why it brings back none whose kept line names no quest or no
+/// session by a name of one ([`Shared::stopped_here`]).
+const UNNAMED_KEPT: &str = "the line this node keeps of its carry names no quest or no \
+                            session it can look for here";
+
+/// Why it brings back none where no task can be started to wait on
+/// the session ([`Shared::tell_failed_untold`]).
+const NO_TASK: &str = "this machine's node could start no task to bring it back on";
+
 /// Why a session whose carry failed before any start isn't started
 /// here once its done file is no longer one nothing has started from.
 const STARTED_FROM: &str = "its done file has been started from, or is gone, so it may run \
@@ -17953,10 +17970,33 @@ impl<S: Store> Shared<S> {
     ) -> FailedHere {
         let (step, why) =
             failed.map_or(("unsaid", ""), |(step, why)| (step.as_str(), why.as_str()));
-        let mut here = FailedHere {
+        let here = FailedHere {
             kept: self.keep_failed(sessions, to, began, (step, why)),
             ..FailedHere::default()
         };
+        let left: Vec<(&str, &str)> = (sessions.iter())
+            .map(|one| (easing::id(one), one.address.as_str()))
+            .collect();
+        self.back_failed(&left, (quest, to), began, (step, why), here)
+            .await
+    }
+
+    /// What [`Self::carry_failed`] does here of `sessions`, each by
+    /// its id and address, once their carry is kept as failed at
+    /// `step`, which said `why`, added to `here`: nothing but the
+    /// log's line at a step by which a start may have been asked, and
+    /// else its word in the handover and each session that left
+    /// brought back. It is apart from the keeping so that a node
+    /// started again does it of a carry a stopped run kept as failed
+    /// ([`Self::back_stopped`]).
+    async fn back_failed(
+        &self,
+        sessions: &[(&str, &str)],
+        (quest, to): (&str, &str),
+        began: jiff::Timestamp,
+        (step, why): (&str, &str),
+        mut here: FailedHere,
+    ) -> FailedHere {
         if !crate::carry::asked_no_start(step) {
             said!(
                 "a carry to {to} failed at its {step} step, by which a start may have been \
@@ -17974,26 +18014,25 @@ impl<S: Store> Shared<S> {
         };
         let left = through::left_since(&handover, began);
         let mut back = Vec::new();
-        for session in sessions {
-            let id = easing::id(session);
+        for &(id, address) in sessions {
             if !left.iter().any(|one| one == id) {
                 continue;
             }
             // One that just wrote its done file may still be closing.
             match self.waits_here(id, |runs, _| !runs).await {
-                Ok((false, _)) => back.push(session),
+                Ok((false, _)) => back.push((id, address)),
                 Ok((true, _)) => said!(
                     "{}, whose carry to {to} failed at its {step} step, left for it and \
                      still runs here, so it is left as it is",
-                    session.address.escape_debug()
+                    address.escape_debug()
                 ),
                 Err(why) => {
                     said!(
                         "{}, whose carry to {to} failed at its {step} step, is left as it \
                          is: {why}",
-                        session.address.escape_debug()
+                        address.escape_debug()
                     );
-                    here.not.push((session.address.clone(), why));
+                    here.not.push((address.to_owned(), why));
                 }
             }
         }
@@ -18001,11 +18040,10 @@ impl<S: Store> Shared<S> {
         // The hold each word was written under is kept for a session
         // brought back, and let go here for one only at rest.
         let mut said = self.say_failed(&handover);
-        said.retain(|(id, _)| back.iter().any(|one| easing::id(one) == id));
-        for session in back {
-            let address = session.address.clone();
+        said.retain(|(id, _)| back.iter().any(|(one, _)| one == id));
+        for (id, address) in back {
+            let address = address.to_owned();
             let shown = address.escape_debug();
-            let id = easing::id(session);
             let word = said.iter().position(|(one, _)| one == id);
             let came = match word.map(|at| said.swap_remove(at).1) {
                 Some(Ok(held)) => self.back_here(id, &handover, held).await,
@@ -18294,24 +18332,134 @@ impl<S: Store> Shared<S> {
     /// across a take too. One this run kept as failed is its own task's
     /// to tell of, and is passed over; so is one a node kept before it
     /// kept why, which may have been told of long since. What the
-    /// stopped run did here of the carry isn't kept, so nothing is
-    /// done here of it again: no session is brought back. At most
-    /// [`TOLD_STOPPED_EACH`] are told of at a look, the rest at later
-    /// ones, so a record nobody trimmed can't flood a cell.
+    /// stopped run did here of the carry isn't kept, and until 9
+    /// December 2026 nothing was done here of it again, so a session
+    /// a stop caught between its carry's failure and its start here
+    /// rested closed. Before it tells, the node now does of it what
+    /// it does as a carry fails ([`Self::back_failed`]), off its
+    /// loop, where it can say as whom the session starts again
+    /// ([`Self::stopped_here`]), and tells what that came to; where
+    /// it can't, it tells at once and says why none is brought back.
+    /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
+    /// at later ones, so a record nobody trimmed can't flood a cell.
     fn tell_failed_untold(&self) {
         let now = jiff::Timestamp::now();
         let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
         let Ok(untold) = kept::untold(&self.carries, since) else {
             return;
         };
-        let stopped = (untold.iter())
+        let stopped = (untold.into_iter())
             .filter(|one| one.carry.said("from") == self.machine)
             .filter(|one| self.own_failed(&one.carry.id))
             .take(TOLD_STOPPED_EACH);
+        let mut back = Vec::new();
         for one in stopped {
-            self.tell_stopped(one);
-            self.keep_failed_told(std::slice::from_ref(&one.carry.id));
+            match self.stopped_here(&one) {
+                Ok(vouched) => back.push((one, vouched)),
+                Err(here) => self.tell_stopped_kept(&one, &here),
+            }
         }
+        if back.is_empty() {
+            return;
+        }
+        // It waits on each session and on its holder: off the loop.
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                let (node, within) = (self.clone(), runtime.clone());
+                drop(runtime.spawn_blocking(move || within.block_on(node.back_stopped(back))));
+            }
+            Err(_) => {
+                for (one, _) in &back {
+                    let address = one.carry.said("address").to_owned();
+                    let here = FailedHere {
+                        not: vec![(address, NO_TASK.to_owned())],
+                        ..FailedHere::default()
+                    };
+                    self.tell_stopped_kept(one, &here);
+                }
+            }
+        }
+    }
+
+    /// As whom a node started again brings back the session of the
+    /// failed carry `one`, which a stopped run left untold, or what
+    /// stands here of it where it brings none back. A carry fails in
+    /// the task that carried it on, which starts its session again as
+    /// who asked the carry, judged while that ran
+    /// ([`Vouched`]); a stop ends the task and that judgement with
+    /// it. Of a carry this node made to ease its machine the line
+    /// itself says who asked: the node, as an agent in the fence the
+    /// line keeps, its starts counted toward the session
+    /// ([`Self::carry_eased_on`]). Of any other carry nothing kept
+    /// says, and a start judged anew would be this node's own, as no
+    /// asker's: none is brought back, and whoever is told hears why.
+    /// Nor is one of a carry that failed at a step by which a start
+    /// may have been asked where it went, as when it fails, nor one
+    /// whose line names a quest or a session that is no name of one,
+    /// since both name files here.
+    fn stopped_here(&self, one: &kept::Untold) -> Result<Vouched, FailedHere> {
+        let carry = &one.carry;
+        let step = kept::failed_at(carry).unwrap_or("unsaid");
+        if !crate::carry::asked_no_start(step) {
+            return Err(FailedHere {
+                asked: true,
+                ..FailedHere::default()
+            });
+        }
+        let session = carry.said("session");
+        let named = forage::is_quest_id(carry.said("quest"))
+            && Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
+        let why = if carry.said("by") != ease::by(&self.machine) {
+            ASKER_UNKEPT
+        } else if named {
+            let fence = carry.line.get("fence");
+            let fence = fence.and_then(|said| serde_json::from_value(said.clone()).ok());
+            return Ok(Vouched {
+                by: By::Agent(fence.unwrap_or(crate::declared::Kind::Strict)),
+                charged: Some(session.to_owned()),
+                unfenced: None,
+                sprouted_from: None,
+            });
+        } else {
+            UNNAMED_KEPT
+        };
+        Err(FailedHere {
+            not: vec![(carry.said("address").to_owned(), why.to_owned())],
+            ..FailedHere::default()
+        })
+    }
+
+    /// Does here of each failed carry of `back`, which a stopped run
+    /// of this node left untold, what a node does as a carry fails
+    /// ([`Self::back_failed`]), asked as the one beside it vouches
+    /// ([`Self::stopped_here`]), then tells what that came to and
+    /// keeps that it told ([`Self::tell_stopped_kept`]): one after
+    /// another, on a blocking task of its own, as a carry's end is.
+    async fn back_stopped(self, back: Vec<(kept::Untold, Vouched)>) {
+        for (one, vouched) in back {
+            let mut asking = self.clone();
+            asking.client = None;
+            asking.client_started = None;
+            asking.vouched = Some(Arc::new(vouched));
+            let carry = &one.carry;
+            let step = kept::failed_at(carry).unwrap_or("unsaid");
+            let left = [(carry.said("session"), carry.said("address"))];
+            let places = (carry.said("quest"), carry.said("to"));
+            let failed = (step, one.why.as_str());
+            let here = FailedHere::default();
+            let here = asking
+                .back_failed(&left, places, carry.at, failed, here)
+                .await;
+            self.tell_stopped_kept(&one, &here);
+        }
+    }
+
+    /// Tells of the failed carry `one`, which a stopped run of this
+    /// node left untold, with what was done `here` of it since
+    /// ([`Self::tell_stopped`]), and keeps that it told.
+    fn tell_stopped_kept(&self, one: &kept::Untold, here: &FailedHere) {
+        self.tell_stopped(one, here);
+        self.keep_failed_told(std::slice::from_ref(&one.carry.id));
     }
 
     /// Tells whoever ordered the failed carry `one`, where that is a
@@ -18319,10 +18467,15 @@ impl<S: Store> Shared<S> {
     /// as the session's starter ([`Self::tell_starter`]) and the cell
     /// that orchestrates its quest ([`Self::tell_orchestrating`]), each
     /// once, what the node would have told as the carry failed, behind
-    /// the words that it was stopped before it did and no longer knows
-    /// what it did here of it. What it reads of the record it says
-    /// escaped, since a line there is whatever was written to the file.
-    fn tell_stopped(&self, one: &kept::Untold) {
+    /// the words that it was stopped before it did, and before what it
+    /// did `here` of it once started again
+    /// ([`crate::carry::failed_here_said`]), or, where that is
+    /// nothing, that the session may rest closed here. As when a
+    /// carry fails, the starter and the orchestrator hear nothing of a
+    /// session that runs here again. What it reads of the record it
+    /// says escaped, since a line there is whatever was written to
+    /// the file.
+    fn tell_stopped(&self, one: &kept::Untold, here: &FailedHere) {
         let said = |field: &str| one.carry.said(field).escape_debug().to_string();
         let (quest, name, to) = (said("quest"), said("address"), said("to"));
         let by = one.carry.said("by");
@@ -18330,11 +18483,22 @@ impl<S: Store> Shared<S> {
         let failed = (step.escape_debug().to_string(), one.why.clone());
         let before = format!(
             "This machine's node was stopped before it told of a carry it kept as failed at \
-             {}, so what it did here of it by then isn't known, and {name} may rest closed \
-             here, on {}: `mycelium sessions` shows where it runs. ",
-            one.said.escape_debug(),
-            self.machine
+             {}, and tells of it now that it runs again. ",
+            one.said.escape_debug()
         );
+        let shown = |address: &String| address.escape_debug().to_string();
+        let again: Vec<String> = here.again.iter().map(shown).collect();
+        let not: Vec<(String, String)> = (here.not.iter())
+            .map(|(address, why)| (shown(address), why.clone()))
+            .collect();
+        let places = (self.machine.as_str(), to.as_str());
+        let mut after = crate::carry::failed_here_said(places, (&again, &not), here.asked);
+        if after.is_empty() {
+            after = format!(
+                " {name} may rest closed here, on {}: `mycelium sessions` shows where it runs.",
+                self.machine
+            );
+        }
         let places = (quest.as_str(), name.as_str(), to.as_str());
         let ordered = by != "person"
             && by != ease::by(&self.machine)
@@ -18342,7 +18506,11 @@ impl<S: Store> Shared<S> {
         if ordered {
             let mut told = before.clone();
             told.push_str(&crate::carry::ended_said(places, Err(Some(&failed))));
+            told.push_str(&after);
             self.tell_carried(by, told);
+        }
+        if here.told(one.carry.said("address")) {
+            return;
         }
         let orchestrator = self.orchestrator_of(one.carry.said("quest"));
         let known = orchestrator.as_ref().ok().and_then(Option::as_deref);
@@ -18355,7 +18523,7 @@ impl<S: Store> Shared<S> {
             places,
             (Some(by), &heard),
             Some(&failed),
-            (&before, ""),
+            (&before, &after),
         );
         if matches!(orchestrator, Ok(None)) {
             said!(
@@ -18366,7 +18534,7 @@ impl<S: Store> Shared<S> {
         }
         let heard = [by, one.carry.said("address")];
         let told = &heard[usize::from(!ordered)..];
-        self.tell_orchestrating(places, (Some(by), told), Some(&failed), (&before, ""));
+        self.tell_orchestrating(places, (Some(by), told), Some(&failed), (&before, &after));
     }
 
     /// Whether the session `id` runs here, or waits parked to run
