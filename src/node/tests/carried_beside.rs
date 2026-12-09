@@ -148,6 +148,65 @@ async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
     );
 }
 
+// A node that answered that it carries the carry on and carried
+// nothing on would leave its seat as the hazard does: told, its work
+// carried, ended, and started nowhere. So the carry it says it
+// carries on is seen to run here to its end: its seat refuses, as
+// the harness writes it, and the node keeps that the carry failed at
+// its push, beside the line it kept as the person's.
+#[tokio::test]
+async fn the_carry_a_room_says_it_carries_on_runs_here_to_its_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let told = tells_its_seat(&asked, "tern").await;
+    if !told_carrying(&told, true) {
+        room.stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        panic!("its node says it carries the carry on: {told:?}");
+    }
+    // Its session refuses: whole, beside its name, renamed into place.
+    let host = rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned();
+    let scratch = dir.path().join("places").join("scratch");
+    let handover = through::handover(&scratch, QUEST, &host);
+    fs::create_dir_all(&handover).expect("its handover");
+    let refusal = json!({"session": "01b2", "why": "it holds a lease",
+                         "at": jiff::Timestamp::now().to_string()});
+    let written = handover.join("01b2.refused.json.new");
+    fs::write(&written, refusal.to_string()).expect("its refusal");
+    fs::rename(&written, handover.join("01b2.refused.json")).expect("put in place");
+    let carries = dir.path().join("carries.jsonl");
+    let failed = || {
+        let kept = fs::read_to_string(&carries).unwrap_or_default();
+        kept.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|line| line.get("failed").is_some())
+    };
+    let ended = tokio::time::timeout(PATIENCE, async {
+        loop {
+            if let Some(line) = failed() {
+                break line;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let line = ended.expect("the carry it carries on ends in time");
+    assert_eq!(line["step"], json!("push"), "at its push: {line}");
+    assert!(
+        line["why"]
+            .as_str()
+            .is_some_and(|why| why.contains("7WRKR1 refused its carry: it holds a lease")),
+        "as its seat refused it: {line}"
+    );
+}
+
 // What the node carries on is held to a room beside this one by its
 // maker's word, and to a seat that is its quest's only session here:
 // a carry home is told and carried as it was, by the machine the
