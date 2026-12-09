@@ -1942,6 +1942,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn words_holding_one_link_in_quotes_or_marks_begin_where_it_points() {
+        let disk = Held::of(&["/home/kestrel/src/example.org/owner/skiff"], &[]);
+        let begun = |said: &str| folder(asked(None, Path::new("/tmp")), &words(said), &disk);
+        for said in [
+            "review (https://example.org/owner/skiff/pull/7), please",
+            "review `https://example.org/owner/skiff/pull/7`",
+            "review \"https://example.org/owner/skiff/pull/7\"!",
+            "review 'https://example.org/owner/skiff/pull/7';",
+        ] {
+            assert_eq!(
+                begun(said),
+                Ok(PathBuf::from("/home/kestrel/src/example.org/owner/skiff")),
+                "{said}"
+            );
+        }
+    }
+
+    #[test]
     fn words_holding_two_links_or_a_folder_named_begin_as_words_alone_do() {
         let disk = Held::of(
             &[
