@@ -105,3 +105,26 @@ async fn the_log_says_a_line_read_ahead_lends_nothing_at_the_placing() {
         "and never that it may be placed by it: {said:?}"
     );
 }
+
+// A machine nobody booked is every start's, so a line read while
+// its room stood unbooked is neither lent nor said withheld.
+#[tokio::test]
+async fn a_line_to_a_machine_nobody_booked_is_neither_lent_nor_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), None).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let (start, by) = harbours_arrival_weighed(&shared);
+    assert_eq!(
+        shared.admits_arriving(&start, &by, the_persons()),
+        the_persons(),
+        "the person's own bookings stand"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said
+            .iter()
+            .any(|line| line.contains("is lent no booking") || line.contains("may be placed as")),
+        "and the log says nothing of the line: {said:?}"
+    );
+}
