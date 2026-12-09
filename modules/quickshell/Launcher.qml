@@ -1785,14 +1785,15 @@ Scope {
             + Presented.typedShown(String(said ?? ""), Options.reports));
         if (inUse())
             return inUseSaid;
-        const walk = agents ? agents.carryWalk(said) : { session: null, rows: [], spot: "" };
+        const walk = agents ? agents.carryWalk(said)
+            : { session: null, rows: [], spot: "", unlisted: false };
         if (walk.session === null) {
             const gone = Words.of("verb:notice:goTo").said ?? {};
             toldGone();
             return { done: false, said: `${gone.gone ?? ""}: ${gone.why ?? ""}` };
         }
         if (walk.rows.length === 0) {
-            const none = agents.carryless();
+            const none = agents.carryless(walk.unlisted === true);
             toldThat(none.what, none.why);
             intoAgentsToTell();
             prompt.linked();
@@ -1808,8 +1809,9 @@ Scope {
             goTo({ trail: trail, spot: walk.spot });
         } finally {
             cataloguing = false;
-            // Held whatever the walk did: it has opened the launcher by here.
-            prompt.linked();
+            // Held whatever the walk did, once it has opened the launcher.
+            if (open)
+                prompt.linked();
         }
         const named = walk.rows.map(row => row.name).join(" \u203a ");
         if (!Reached.reached(held.map(step => steadyId(step.row)), trail))

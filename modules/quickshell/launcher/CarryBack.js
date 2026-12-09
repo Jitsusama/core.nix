@@ -173,8 +173,9 @@ const HOME = "verb:agent:carry";
 // None either where a step into its row would list no Carry Home: a row that steps into
 // rows lists those and not its acts (ReadyRows.qml's rowActs), so its act is in reach only
 // where the daemon serves it as a row inside, keyed by the row's own key and `carry`, as it
-// does for one with sessions under it or talks (top.rs's act_rows) and not for every row
-// that steps into sessions. An address is a session's alone, so one holding a colon, which
+// does for an orchestration's own row with sessions under it and for one with talks (top.rs's
+// acts_inside and talks_inside), and not for a session inside one that has sessions under
+// it. An address is a session's alone, so one holding a colon, which
 // could name such a row of an act, names nothing. It reads rows and nothing more: the walk
 // steps into them, and the carry is his own Return's on the act's row (carry).
 function walkedTo(address, place, served) {
@@ -196,6 +197,12 @@ function walkedTo(address, place, served) {
         keys.unshift(key);
     }
     return keys;
+}
+
+// Whether the session at `address` is served a Carry Home in `place` at all, whatever walk
+// reaches it: what tells one no step lists (walkedTo) from one served none.
+function offered(address, place, served) {
+    return servedWith(served(`row:${place}:${address}`)?.acts, HOME) !== undefined;
 }
 
 // The node's ask `served` names, or null for anything but a carry of a

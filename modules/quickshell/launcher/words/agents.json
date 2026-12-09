@@ -743,6 +743,8 @@
         "unasked": "its row named no carry to send",
         "already": "its quest is already being carried home",
         "outside": "a quest is carried only from your own Return in the launcher",
+        "unlisted": "the link named a session whose Carry Home no step reaches",
+        "unlistedWhy": "Agents lists its acts on no row a step reaches, as where it has sessions under it",
         "unoffered": "the link named a session with no Carry Home to open",
         "unofferedWhy": "Agents lists one only while it runs on another machine in reach, on a quest, and a session runs on this machine"
       }
