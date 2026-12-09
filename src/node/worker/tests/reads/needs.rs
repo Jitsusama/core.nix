@@ -668,6 +668,53 @@ async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subje
     .expect("the reader's run");
 }
 
+// Of two machines' holders at one address the first by its machine's
+// name stands, by that machine's count, and a session that has parked
+// takes no other's name (our round 000060 F3, F11, F12, F17).
+#[tokio::test]
+async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_unseats_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let hubbing = |session: &str, address: &str| {
+        let mut one = presence(session, address);
+        one["subjects"] = json!(["mycelium:hubs"]);
+        one
+    };
+    // Heron's, a machine named before kestrel: a holder at kestrel's
+    // TERN01, and one parked at kestrel's KELP01.
+    room.store
+        .start_elsewhere("0d02", "heron", hubbing("0d02", "TERN01"));
+    let mut parked = hubbing("0d01", "KELP01");
+    parked["state"] = json!("parked");
+    room.store.start_elsewhere("0d01", "heron", parked);
+    for (session, address) in [("0e11", "KELP01"), ("0e12", "TERN01")] {
+        room.store
+            .start_elsewhere(session, "kestrel", hubbing(session, address));
+    }
+    room.read_sessions();
+    kestrel_says(&room, &json!({"KELP01": 1.5, "TERN01": 0.5}));
+    let mut said = serde_json::to_value(facts::measure("heron", &facts::Sources::nowhere()))
+        .expect("its facts write");
+    said["talked"] = json!({"TERN01": 3.0, "KELP01": 0.0});
+    let heron: facts::Machine = serde_json::from_value(said).expect("a machine");
+    room.store
+        .put_machine(&heron)
+        .expect("heron's word is kept");
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "TERN01"]),
+            "kestrel's KELP01 by kestrel's count, and TERN01 once, by heron's: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
 // What a machine says its cells talked orders this node's hubs and is
 // served to nobody: a hold that reads the machines here reads no count.
 #[tokio::test]
