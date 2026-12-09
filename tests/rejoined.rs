@@ -434,9 +434,10 @@ fn what_a_failed_try_says_stands_beneath_the_line_until_the_next_try_begins() {
 }
 
 /// What gives a window its whole height back: origin mode turned off,
-/// the scroll margins put back to the first and last rows, and colour
-/// and style put back, in that order.
-const WHOLE: &str = "\u{1b}[?6l\u{1b}[r\u{1b}[m";
+/// the left and right margins turned off, the scroll margins put back
+/// to the first and last rows, and colour and style put back, in that
+/// order.
+const WHOLE: &str = "\u{1b}[?6l\u{1b}[?69l\u{1b}[r\u{1b}[m";
 
 /// What puts the cursor on a window's last row, however many it has.
 const TO_THE_LAST_ROW: &str = "\u{1b}[9999;1H";
@@ -859,6 +860,200 @@ fn a_join_keeps_its_words_where_another_account_could_stand_its_nodes_socket() {
         asked(dir.path()),
         [BY_NAME, BY_NAME, BY_NAME].concat(),
         "every try runs the words the first did, and none the words said at that socket"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "saying nothing of the node's words: {said}"
+    );
+}
+
+// Our council (000100, four of its reviewers): the height a window
+// was last moved up at was the tallest it had been, so one made
+// shorter while its link was lost and then taller again, on a
+// terminal that fills the new rows from its scrollback, had those
+// rows erased; and one that stopped saying its height, whose lines
+// were then said beneath what it showed, had those erased once it
+// said a height again. So it is moved up whenever it is taller than
+// it was at the try before, a terminal that says no height counted
+// as no rows.
+#[test]
+fn a_window_made_shorter_or_of_no_height_is_moved_up_again_once_it_is_taller() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "case \"$tries\" in\n\
+                1) stty rows 40 cols 80 ;;\n\
+                3) stty rows 24 cols 80 ;;\n\
+                4) stty rows 40 cols 80 ;;\n\
+                5) stty rows 0 cols 0 ;;\n\
+                6) stty rows 40 cols 80 ;;\n\
+                esac\nexit 255";
+    stand_ins_ending(dir.path(), 6, says);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the seventh try joins").replace('\r', "");
+    let moved: Vec<usize> = said
+        .split(TO_THE_LAST_ROW)
+        .skip(1)
+        .map(|part| part.bytes().take_while(|&byte| byte == b'\n').count())
+        .collect();
+    assert_eq!(
+        moved,
+        [40, 40, 40],
+        "moved up by its 40 rows at first, again once it is 40 after 24, and again once it \
+         is 40 after saying no height: {said:?}"
+    );
+    assert_eq!(
+        said.matches(CLEARED).count(),
+        5,
+        "and cleared before each line kept, but the one said while it said no height"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+/// What turns a window's left and right margins off, so a new line at
+/// its last row moves all it shows up.
+const NO_SIDE_MARGINS: &str = "\u{1b}[?69l";
+
+// Our council (000100, three of its reviewers): a program that set
+// left and right margins, whose link dropped before it put them
+// back, left a window where a new line at the last row moved up only
+// the columns between them, and the clear that followed erased the
+// rest. So they are turned off with the rest that gives a window its
+// whole height back, before it is moved up.
+#[test]
+fn a_window_left_with_side_margins_set_has_them_off_before_it_is_moved_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty rows 24 cols 80\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the second try joins");
+    let before = said.split(TO_THE_LAST_ROW).next().unwrap_or_default();
+    assert!(
+        said.contains(TO_THE_LAST_ROW) && before.contains(NO_SIDE_MARGINS),
+        "its side margins are turned off before it is moved up from its last row: {before:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+/// What puts colour, style and the character set back: all attributes
+/// off, the first set named the plain one and shifted in.
+const PLAIN: &str = "\u{1b}[m\u{1b}(B\u{f}";
+
+// Our council (000100, five of its reviewers): colour and style were
+// put back only where a line is kept at the window's top, and a
+// shifted character set nowhere, so where a terminal says no height,
+// or the join through a room ends cut off, the lines said after a
+// program that drew in colour or in the line-drawing set were said
+// in them. They are put back with the rest of a terminal's modes,
+// whatever follows.
+#[test]
+fn a_dropped_link_has_colour_and_the_character_set_put_back_where_no_line_is_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty rows 0 cols 0\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let before = window.said_before(LOST);
+    let before = before.expect("the window says its link is lost");
+    assert!(
+        before.contains(PLAIN) && !before.contains(CLEARED),
+        "colour, style and the character set are put back before the line, where nothing \
+         is cleared: {before:?}"
+    );
+    assert!(window.says("joined by"), "the second try joins");
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+// Round council-20261209T222142895-000102 (F28, F34, F41, F45), and
+// the row of the seat that reads risk on the same: the folder a
+// join's socket is in was judged once, as the join started, and one
+// not there then passed as this account's alone, so a socket stood
+// afterwards in a folder made afterwards, by whatever account, had
+// its words taken. A folder that isn't there has no node to say
+// words, so a join started with none takes none for as long as it
+// stands, however the folder is made later.
+#[test]
+fn a_join_takes_no_words_at_a_socket_whose_folder_was_not_there_as_it_started() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let stood = dir.path().join("stood");
+    // The first try stays until the node below stands, then drops.
+    stand_ins_ending(
+        dir.path(),
+        1,
+        &format!(
+            "while [ ! -e '{stood}' ]; do sleep 0.01; done\n\
+             echo 'Connection to skiff closed.' >&2\nexit 255",
+            stood = stood.display()
+        ),
+    );
+    let later = dir.path().join("later");
+    let node = later.join("work.sock");
+    let joining = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .expect("mycelium runs");
+    let began = Instant::now();
+    while !dir.path().join("asked").exists() {
+        assert!(began.elapsed() < PATIENCE, "the first try never ran");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    // Made this account's alone, as a node makes its own: only that
+    // it wasn't there as the join started keeps its words from it.
+    fs::create_dir(&later).expect("the folder is made once the join stands");
+    fs::set_permissions(&later, fs::Permissions::from_mode(0o700))
+        .expect("the folder is made this account's alone");
+    let listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    let listener = UnixListener::bind(&node).expect("the node's socket");
+    let (answered, answers) = mpsc::channel();
+    let reply = listing(&listed);
+    std::thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            let mut asked = String::new();
+            let _ = BufReader::new(&client).read_line(&mut asked);
+            let _ = writeln!(&client, "{reply}");
+            let _ = answered.send(asked);
+        }
+    });
+    fs::write(&stood, "").expect("the first try is let drop");
+
+    let joined = joining.wait_with_output().expect("the join ends");
+    assert_eq!(joined.status.code(), Some(3), "the second try joins");
+    let ask = answers.recv_timeout(PATIENCE);
+    assert!(
+        ask.as_ref().is_ok_and(|ask| ask.contains("Sessions")),
+        "what stood there later was asked whether its session still runs: {ask:?}"
+    );
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_NAME].concat(),
+        "and the second try runs the words the first did, none of those said there"
     );
     let said = String::from_utf8_lossy(&joined.stderr);
     assert!(

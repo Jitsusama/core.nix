@@ -1200,12 +1200,10 @@ fn a_cell_opened_through_a_room_keeps_its_way_though_the_node_says_words_that_jo
         sessions: ON_KESTREL_REACHING_TERN,
         ..KESTREL
     };
+    // The folder its socket stands in is its account's alone, as a
+    // node makes its own ([`stood`]), so nothing but the join's own
+    // way keeps it from the words said there.
     let (socket, _) = stood(dir.path(), reaching);
-    // The node's folder is its account's alone, as a node makes its
-    // own, so nothing but the join's own way keeps it from the words
-    // said there.
-    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))
-        .expect("the folder is made this account's alone");
     fs::write(dir.path().join("drops"), "").expect("the way drops once");
 
     let (ran, said) = attach(dir.path(), &socket, &["--through", "skiff", "FAR001"]);
