@@ -15,7 +15,8 @@
 //!
 //! A row stays until it's acted on, its stop resumed, or its alert a
 //! week old; an alert acted on comes back only for a saying heard
-//! since, as one a later weighing first finds an alert, or live, is.
+//! since, as one is that a weighing since found an alert, or wrote
+//! live, where the weighing before it didn't.
 //! Each row says whether it's in shadow, which the server never serves
 //! and only writes down (src/serve.rs).
 //!
@@ -40,7 +41,7 @@ use crate::vocabulary::Words;
 
 mod said;
 
-use said::sayings;
+use said::{alert_anew, sayings};
 
 /// The kind of every record the server keeps.
 pub const KIND: &str = "pineapple";
@@ -229,21 +230,22 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     let heard_at = record["heard_at"].as_u64().unwrap_or(0);
     // Said again in its thread since, so Joel's row counts the repeats
     // nobody was answered for: each once, by when a stop line of it was
-    // first heard, so a stop said before this one and written again
-    // after is no repeat. Its stop lines alone are counted, as before:
-    // what a later weighing made of it takes no stop line back.
+    // first heard, in shadow or live, so a stop said before this one
+    // and written again after is no repeat. Its stop lines alone are
+    // counted: what a later weighing made of it takes no stop line back.
     let thread = decisions
         .iter()
         .find(|line| line["key"] == stop.id.as_str())
         .map(|line| text(line, "thread"));
-    let repeats = sayings(decisions.iter().filter(|line| {
+    let stops = decisions.iter().filter(|line| {
         thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
             && line["verdict"] == "stop"
             && line["key"] != stop.id.as_str()
-    }))
-    .into_iter()
-    .filter(|(_, first)| *first >= heard_at)
-    .count();
+    });
+    let repeats = sayings(stops, |_, _| false)
+        .into_iter()
+        .filter(|(_, first)| *first >= heard_at)
+        .count();
     let mut acts = vec![act("resume", &key)];
     if !everything {
         acts.push(act("widen", &key));
@@ -292,7 +294,7 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
             .max()
     };
     let mut groups: BTreeMap<String, Vec<(&Value, u64)>> = BTreeMap::new();
-    for (line, heard_at) in sayings(kept.decisions.iter()) {
+    for (line, heard_at) in sayings(kept.decisions.iter(), alert_anew) {
         let Some((what, _)) = alerted(text(line, "verdict")) else {
             continue;
         };
