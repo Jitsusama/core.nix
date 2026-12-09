@@ -29814,6 +29814,12 @@ mod tests {
     mod asked_turns;
     // And what a dial that says nothing may.
     mod silent_dials;
+    // And an address that goes again before it has stood.
+    mod addresses_gone;
+    // And what a drawn wait may be.
+    mod drawn_waits;
+    // And how many dials are out at once that have said no hello.
+    mod dials_alive;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
