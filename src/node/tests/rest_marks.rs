@@ -292,3 +292,117 @@ async fn each_way_marks_as_it_drops_where_neither_took_the_rest() {
         );
     }
 }
+
+// Council 000031 (F1, F16, F19): forgetting a rest forgot the dial
+// out of it too, also where a second way to the machine was kept
+// and bringing its link, so what named the machine in that minute
+// was refused where it had waited.
+#[tokio::test(start_paused = true)]
+async fn a_way_kept_no_longer_leaves_the_dial_another_way_brings_awaited() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (two, refusals) = Ways::over(dir.path(), &["the first", "another"]);
+    let mut two = two.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    two.dialled_within(minute * 10).await;
+    assert!(two.at_rest.ask("wren", WHY), "its rest is asked");
+    two.dialled_within(minute).await;
+    assert!(two.at_rest.rests("wren"), "it rests");
+    assert!(
+        two.at_rest.dial("wren", "a start names it"),
+        "and is dialled"
+    );
+    let gone = two.keeping.remove(0);
+    gone.abort();
+    assert!(gone.await.is_err(), "the first way is kept no longer");
+    assert!(
+        two.at_rest.awaited("wren"),
+        "what names it waits for the link the other way brings"
+    );
+}
+
+// Council 000031 (F15): the read-back went by the first record of
+// the machine's name, where every reader that asks whether a
+// machine is ready goes by any. A session may write a record under
+// any name, and one written unready ahead of the machine's own had
+// the machine rest while its own record read ready.
+#[test]
+fn a_machine_one_record_reads_ready_of_is_not_marked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    let mut unready = wren_ready();
+    unready.state = Readiness::Unreachable;
+    store.put_machine(&unready).expect("its word is kept");
+    fs::copy(claims.join("wren.machine"), claims.join("a.machine")).expect("a second record");
+    store
+        .put_machine(&wren_ready())
+        .expect("its own word is kept");
+    let read: Vec<Readiness> = (store.machines().iter())
+        .filter(|one| one.name == "wren")
+        .map(|one| one.state)
+        .collect();
+    assert_eq!(
+        read,
+        [Readiness::Unreachable, Readiness::Ready],
+        "two records of the name are read, the one written beside it first"
+    );
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        UNMARKED,
+        "its own record reads ready still"
+    );
+}
+
+// VTE40Q's row dcf62caf: where the claim couldn't be asked for and
+// the machine had said nothing of itself here, the rest stood as
+// one that «reads out of reach already», though nothing marked it
+// and no other way was shown to have.
+#[test]
+fn a_way_whose_claim_fails_keeps_no_rest_of_a_machine_no_record_is_read_of() {
+    let store = Memory::default();
+    store.fail_claims(true);
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        UNMARKED,
+        "no record read shows another way marked it"
+    );
+}
+
+// Council 000031 (F3, F8, F18, F22): the test of the hour above
+// asks again within a minute and then past the hour, so it passed
+// with any hold longer than a moment: main's loop came back at five
+// minutes with every test green. Here the rest is refused a minute
+// short of the hour and asked a minute past it.
+#[tokio::test(start_paused = true)]
+async fn a_rest_that_couldnt_be_marked_is_asked_no_more_until_the_hour_is_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (one, refusals) = Ways::over(dir.path(), &["the way"]);
+    let mut one = one.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    assert_eq!(one.dialled_within(minute).await, ["the way"]);
+
+    one.near.fail_claims(true);
+    assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+    let dialled = one.dialled_within(minute).await;
+    assert!(dialled.contains(&"the way"), "and taken back: {dialled:?}");
+    tokio::time::advance(minute * 58).await;
+    assert!(
+        !one.at_rest.ask("wren", WHY),
+        "no rest is asked of it a minute short of the hour"
+    );
+    tokio::time::advance(minute * 2).await;
+    assert!(one.at_rest.ask("wren", WHY), "and one is, a minute past it");
+}
+
+// Council 000031 (F6): a machine that said nothing of itself here
+// reads as no ready machine to any reader, so the way that holds
+// its claim counts it marked. Nothing held that.
+#[test]
+fn a_machine_that_said_nothing_of_itself_here_counts_as_marked() {
+    let store = Memory::default();
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        "it reads out of reach, with no ending counted",
+        "nothing reads of it"
+    );
+}
