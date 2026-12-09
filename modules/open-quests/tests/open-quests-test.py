@@ -638,18 +638,22 @@ def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
     behind = f"- [ ] 2. {'x' * (MOST - 30)} {'\u200b' * (WEIGHED + 15)}{token}"
     # A terminal's order goes whole, so a token against a colour is weighed as one.
     coloured = f"- [ ] 3. use \x1b[32m{token}\x1b[0m for it"
+    # And what reads as an order that would take a token's first letter with it lets none
+    # of it through: a line is weighed as a page shows it too.
+    eaten = f"- [ ] 5. use \x1b[{token} for it"
     lines = ["- [ ] 1.\tA\u200b line\x07", behind, coloured, "- [ ] 4. \x1b[1mBold\x1b[0m words"]
+    lines.append(eaten)
     kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
     assert quest["title"] == "Title"
-    first, second, third, fourth = quest["documents"][0]["items"]
+    first, second, third, fourth, fifth = quest["documents"][0]["items"]
     assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
-    for withheld in (second, third):
+    for withheld in (second, third, fifth):
         assert "text" not in withheld, "a line holding a token went out"
         assert withheld["withheld"] == "it holds something shaped like a secret"
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
-    assert written.count(token[:10].encode()) == 0, "the head of a token went out"
+    assert written.count(token[1:10].encode()) == 0, "part of a token went out"
 
 
 def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:

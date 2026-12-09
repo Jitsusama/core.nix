@@ -73,8 +73,9 @@ onLinux {
   # own, its words cut where they run long, and counts under why, with
   # nothing of it written, one said to no quest, to one kept home or to
   # one ended or not listed; withholds words shaped like a secret, one
-  # that straddles the cut, hides behind what shows as nothing or
-  # stands against a terminal's colour among them; counts what is no
+  # that straddles the cut, hides behind what shows as nothing, stands
+  # against a terminal's order or would lose its first letter to one
+  # among them; counts what is no
   # record of the harness's, by any field's shape, and sends nothing of
   # it; sends half a pair of marks as what can't be read; sends a
   # file's newest two thousand and a pass's newest six thousand and

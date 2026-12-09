@@ -82,6 +82,8 @@ import unicodedata
 from typing import Any
 
 Json = dict[str, Any]
+# Names found in a folder, how many of them are dated ahead, and why the finding stopped.
+Named = tuple[list[str], int, str]
 
 ENDED = {"concluded", "retired"}
 FOLDERS = ("plans", "research", "briefs", "reports")
@@ -240,8 +242,9 @@ MOST_GONE_THROUGH = 64 * 1024
 # How many names of the folder what was said is kept in a pass goes through.
 MOST_NAMES = 20_000
 # What a terminal takes as an order and shows as nothing: a colour or a move of its cursor,
-# and a title or a link's address up to the bell or the mark that ends it.
-ORDER = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+# a title or a link's address up to the bell or the mark that ends it, and any shorter order,
+# as the choice of a set of characters that a reset opens with.
+ORDER = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[0-~])")
 MOST_OF_AN_ORDER = 256
 NO_QUEST = "it was said to a session with no quest"
 NOT_LISTED = "its quest has ended or is not listed"
@@ -455,7 +458,7 @@ def seats(folder: pathlib.Path, own: list[Json]) -> list[Json]:
     return active[:MOST_SEATS]
 
 
-def held(path: pathlib.Path, most: int) -> bytes:
+def raw(path: pathlib.Path, most: int) -> bytes:
     """Read a plain file of no more than so much, following no link and waiting on no pipe."""
     try:
         opened = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -480,7 +483,7 @@ def held(path: pathlib.Path, most: int) -> bytes:
 
 def contents(path: pathlib.Path, most: int) -> str:
     """Read such a file as text, with the mark for what can't be read where it is none."""
-    return held(path, most).decode("utf-8", errors="replace")
+    return raw(path, most).decode("utf-8", errors="replace")
 
 
 def weighed(words: str, most: int) -> tuple[str, bool]:
@@ -488,23 +491,31 @@ def weighed(words: str, most: int) -> tuple[str, bool]:
 
     What shows as nothing is taken out first, a terminal's order whole, so a secret split by
     such a mark or standing against one is weighed as it would go out: joined, and as far
-    past the cut as any other is. Words that show as nothing for longer than a pass goes
-    through are withheld, since what follows is unweighed.
+    past the cut as any other is. Words are weighed as well with only an order's first mark
+    gone, as a page shows them, so an order that would take a secret's first letter with it
+    lets nothing through. Words that show as nothing for longer than a pass goes through are
+    withheld, since what follows is unweighed; an order is taken whole only inside that.
     """
     plain: list[str] = []
+    on_a_page: list[str] = []
     at = 0
     while at < len(words) and len(plain) < most + WEIGHED:
         if at >= MOST_GONE_THROUGH:
             return "", True
-        mark = words[at]
-        order = ORDER.match(words, at, at + MOST_OF_AN_ORDER) if mark == "\x1b" else None
-        at = order.end() if order else at + 1
-        if mark == "\t":
-            plain.append(" ")
-        elif unicodedata.category(mark) not in {"Cc", "Cf"}:
-            plain.append(mark)
+        within = min(at + MOST_OF_AN_ORDER, MOST_GONE_THROUGH)
+        order = ORDER.match(words, at, within) if words[at] == "\x1b" else None
+        end = order.end() if order else at + 1
+        seen = [
+            " " if mark == "\t" else mark
+            for mark in words[at:end]
+            if mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
+        ]
+        on_a_page += seen
+        plain += [] if order else seen
+        at = end
     joined = "".join(plain)
-    return ("", True) if secret(joined) else (joined, False)
+    ordered = len(on_a_page) > len(plain) and secret("".join(on_a_page))
+    return ("", True) if ordered or secret(joined) else (joined, False)
 
 
 def shown(words: str, most: int) -> tuple[str, bool]:
@@ -992,47 +1003,50 @@ def newest(day: bytes) -> tuple[list[bytes], int]:
     return [line for line in lines[1:] if line], lines[0].count(b"\n") + 1
 
 
-def gone_through(folder: pathlib.Path, last: set[str], told: Json) -> tuple[list[str], int]:
-    """Give the names in a folder that are a file of those days, and how many are dated ahead.
+def of_the_days(folder: pathlib.Path, last: set[str], told: Json) -> Named:
+    """Give a folder's files of those days, how many are dated ahead, and why it stopped.
 
-    A file under no day's name is counted as another's. A folder that can't be gone
-    through, or not to its end, is said as that and counted as one file unread.
+    A file under no day's name is counted as another's.
     """
     read: list[str] = []
     ahead = 0
-    try:
-        refused = "" if stat.S_ISDIR(folder.lstat().st_mode) else NO_FOLDER
-        with os.scandir(folder) as entries:
-            for gone, entry in enumerate(() if refused else entries):
-                if gone == MOST_NAMES:
-                    refused = f"it holds more than {MOST_NAMES} names, and the rest are not read"
-                    break
-                if not SAID_FILE.fullmatch(entry.name):
-                    told["other"] += 1
-                elif entry.name[:10] in last:
-                    read.append(entry.name)
-                else:
-                    ahead += entry.name[:10] > max(last)
-    except OSError as why:
-        refused = why.strerror or str(why)
-    if refused:
-        print(f"open-quests: what was said is not all listed: {refused}", file=sys.stderr)
-        told["unread"] += 1
-    return sorted(read), ahead
+    with os.scandir(folder) as entries:
+        for gone, entry in enumerate(entries):
+            if gone == MOST_NAMES:
+                return read, ahead, f"it holds more than {MOST_NAMES} names: the rest are not read"
+            if not SAID_FILE.fullmatch(entry.name):
+                told["other"] += 1
+            elif entry.name[:10] in last:
+                read.append(entry.name)
+            else:
+                ahead += entry.name[:10] > max(last)
+    return read, ahead, ""
 
 
 def days_files(folder: pathlib.Path, told: Json) -> list[str]:
     """Give the names of the files of the last days, by the clock, that a pass reads.
 
     A file dated past tomorrow is one the clock hasn't come to, and with one more than a
-    pass reads is counted as unread. A folder that isn't there is no record yet.
+    pass reads is counted as unread. A folder that isn't there is no record yet; one that
+    is no folder of its own, which is never opened, or that can't be gone through, or not
+    to its end, is said as that and counted as one file unread.
     """
-    if not os.path.lexists(folder):
-        return []
-    told["there"] = True
     today = dt.datetime.now().astimezone().date()
     last = {(today + dt.timedelta(days=1 - back)).isoformat() for back in range(DAYS_SAID + 1)}
-    read, ahead = gone_through(folder, last, told)
+    found: Named = ([], 0, NO_FOLDER)
+    try:
+        if stat.S_ISDIR(folder.lstat().st_mode):
+            found = of_the_days(folder, last, told)
+    except FileNotFoundError:
+        return []
+    except OSError as why:
+        found = ([], 0, why.strerror or str(why))
+    told["there"] = True
+    names, ahead, refused = found
+    if refused:
+        print(f"open-quests: what was said is not all listed: {refused}", file=sys.stderr)
+        told["unread"] += 1
+    read = sorted(names)
     over = len(read[:-MOST_DAYS_FILES])
     if ahead or over:
         told["unread"] += ahead + over
@@ -1061,7 +1075,7 @@ def said(folder: pathlib.Path | None, found: list[Json]) -> Json | None:
     quests = {line["id"]: line for line in found}
     for name in reversed(days_files(folder, told)):
         try:
-            written, before = newest(held(folder / name, MOST_OF_A_DAY))
+            written, before = newest(raw(folder / name, MOST_OF_A_DAY))
         except UnreadError as why:
             print(f"open-quests: a day of what was said is not listed: {why}", file=sys.stderr)
             told["unread"] += 1
