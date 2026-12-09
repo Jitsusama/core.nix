@@ -2,8 +2,11 @@
 // it asks him, said whole. A cell that needs him is one he must get to, so
 // Go to It comes first: the link the desktop hands the launcher, which raises
 // the cell's own window, or opens one where it has none, as a notice's Go To
-// does (modules/quickshell/mycelium-link). Then talking to it, starting new
-// work from it, and reading what it is for. What it asks is the whole text its
+// does (modules/quickshell/mycelium-link). Then talking to it, carrying its
+// quest home where it runs on a machine borrowed from a basin, starting new
+// work from it, and reading what it is for. The map carries nothing: Carry It
+// Home is a link the launcher opens on the cell's own row, its Carry Home
+// selected, and only his Return there carries. What it asks is the whole text its
 // session ended on where the session says it, never only its last line, which
 // cut a question to its closing words ("2. The signing pause: yes, no or
 // partly?") and left him nothing to answer by.
@@ -15,6 +18,7 @@ import { isAddress } from "./sprout.ts";
 export type Act =
   | { readonly act: "go"; readonly words: string; readonly href: string }
   | { readonly act: "talk"; readonly words: string; readonly href: string }
+  | { readonly act: "carry"; readonly words: string; readonly href: string }
   | { readonly act: "sprout"; readonly words: string; readonly from: string }
   | { readonly act: "forage"; readonly words: string; readonly href: string };
 
@@ -27,12 +31,18 @@ export interface Acting {
   readonly receptor: boolean;
   /** Whether it has a forage, which the forage page lists. */
   readonly foraged: boolean;
+  /**
+   * Whether the machine it runs on is one borrowed from a basin, which
+   * home never is: the one machine the map knows a cell to be away on.
+   */
+  readonly lent?: boolean | undefined;
 }
 
 /** The words of each act, said the same in every drawer. */
 export const ACT_WORDS = {
   go: "Go to It",
   talk: "Talk to It in the Launcher",
+  carry: "Carry It Home",
   sprout: "Start New Work From It",
   forage: "See What It Is For, and Its Plans",
 } as const;
@@ -48,10 +58,23 @@ export const goLink = (address: string, host?: string | null): string | null => 
 };
 
 /**
- * What the drawer offers, first to last: Go to It, Talk to It and Start New
- * Work for a session whose address a link may carry, and What It Is For where
- * it has a forage. A receptor offers only its forage, since there is no
- * window to go to and nothing to talk with.
+ * The link that opens the launcher on the cell at `address`, its Carry Home
+ * selected for his Return, saying the machine it runs on where a link may
+ * carry it. None where the address isn't one the launcher could reach.
+ */
+export const carryLink = (address: string, host?: string | null): string | null => {
+  const link = cellLink(address, host);
+  return link === null ? null : `${link}/carry`;
+};
+
+/**
+ * What the drawer offers, first to last: Go to It, Talk to It, Carry It Home
+ * where its machine is a basin's, and Start New Work for a session whose
+ * address a link may carry, and What It Is For where it has a forage. A
+ * receptor offers only its forage, since there is no window to go to and
+ * nothing to talk with. A cell away on a machine of no basin is offered no
+ * carry here, since the map can't tell that machine from home; its row in
+ * the launcher offers it.
  */
 export const cellActs = (s: Acting): readonly Act[] => {
   const acts: Act[] = [];
@@ -60,6 +83,10 @@ export const cellActs = (s: Acting): readonly Act[] => {
   if (!s.receptor && go !== null && talk !== null) {
     acts.push({ act: "go", words: ACT_WORDS.go, href: go });
     acts.push({ act: "talk", words: ACT_WORDS.talk, href: talk });
+    const carry = s.lent === true ? carryLink(s.address, s.host) : null;
+    if (carry !== null) {
+      acts.push({ act: "carry", words: ACT_WORDS.carry, href: carry });
+    }
   }
   if (!s.receptor && isAddress(s.address)) {
     acts.push({ act: "sprout", words: ACT_WORDS.sprout, from: s.address });
