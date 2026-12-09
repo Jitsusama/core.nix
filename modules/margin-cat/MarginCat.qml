@@ -124,11 +124,12 @@ Scope {
 
         // Asks that the next play be `play`, as a test watching it asks:
         // the scene waiting is drawn again with it, its rest left running.
-        // Only a shell that reports, as a test's does, takes it or says its
-        // level. Elsewhere the cat neither lets another program steer it
-        // nor tells one how long he's been away, though niri and his
-        // session may still say he's idle. Plays.ipcAsked and Plays.ipcLevel
-        // hold the gate, where a Qt case reaches it.
+        // Only a shell that reports, as a test's does, takes it, says its
+        // level or says what it holds of the lock. Elsewhere the cat neither
+        // lets another program steer it nor tells one how long he's been
+        // away or whether his screen is locked, though niri and his session
+        // may still say he's idle. Plays.ipcAsked, Plays.ipcLevel and
+        // Plays.ipcLock hold the gate, where a Qt case reaches it.
         function next(play: string): void {
             const ask = Plays.ipcAsked(Options.reports,
                 { asked: root.asked, refusedAt: root.refusedAt }, play);
@@ -154,7 +155,9 @@ Scope {
         // What it holds of the lock and what the lock's file last read, so a
         // test waits on the word the cat read: its level is still for other
         // causes too, and says nothing of a read that found the file empty.
-        function lock(): string {
+        // It asks and changes nothing: the screen is locked by the lock's own
+        // `lock lock`, never from here.
+        function lockHeld(): string {
             return Plays.ipcLock(Options.reports, root.lockSaid, root.lockRead);
         }
 

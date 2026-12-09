@@ -292,6 +292,10 @@ QtObject {
             Plays.lockHeard("locked", "unlocked"), { said: "unlocked", stretches: true });
         expect("its file read empty holds the lock still, stretching nothing",
             Plays.lockHeard("locked", ""), { said: "locked", stretches: false });
+        expect("as it holds an unlock still, whichever word was held",
+            Plays.lockHeard("unlocked", ""), { said: "unlocked", stretches: false });
+        expect("and holds nothing where nothing was held",
+            Plays.lockHeard("", ""), { said: "", stretches: false });
         expect("an unlock with no lock held stretches nothing",
             Plays.lockHeard("", "unlocked"), { said: "unlocked", stretches: false });
         expect("nor one read again",
@@ -300,6 +304,8 @@ QtObject {
             Plays.ipcLock(false, "locked", ""), "");
         expect("one that reports says the word held and what its file last read",
             Plays.ipcLock(true, "locked", ""), "{\"said\":\"locked\",\"read\":\"\"}");
+        expect("and a file not yet read apart from one read empty",
+            Plays.ipcLock(true, "", null), "{\"said\":\"\",\"read\":null}");
     }
 
     // A walk of 100 cells of 1 to the right, thinking 200 ms: it turns,

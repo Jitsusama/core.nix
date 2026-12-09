@@ -233,10 +233,12 @@ function ipcLevel(reports, lively) {
 
 // What the cat holds of the lock once its file reads `word`, from the word it
 // held (`said`): the word now held, and whether it stretches, which it does as
-// "unlocked" follows "locked". A file read empty, as one is between its
-// emptying and its writing by a writer that doesn't swap it whole, says
-// nothing, so the word held stands: taken as a word, it forgot the lock, and
-// the unlock read after it stretched nothing.
+// "unlocked" follows "locked". A file read empty says nothing, so the word
+// held stands: taken as a word, it forgot the lock, and the unlock read after
+// it stretched nothing. One is read empty between its emptying and its
+// writing by a writer that writes in place, as a script's `>` and a test's
+// stand-in do; Lock.qml's own FileView swaps it whole, so the lock itself
+// never shows one.
 function lockHeard(said, word) {
     if (word === "") {
         return { said, stretches: false };
@@ -247,7 +249,8 @@ function lockHeard(said, word) {
 // What the shell's ipc says of the lock, in a shell that reports (`reports`):
 // the word the cat holds (`said`) and what its file last read (`read`, null
 // until it's read), so a test knows the cat read what it wrote; "" in any
-// other shell, as ipcLevel.
+// other shell, as ipcLevel, so nothing else asks his cat whether his screen
+// is locked.
 function ipcLock(reports, said, read) {
     return reports ? JSON.stringify({ said, read }) : "";
 }
