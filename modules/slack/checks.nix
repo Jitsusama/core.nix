@@ -441,11 +441,14 @@ onLinux {
   # it does any, by SlackSearch.qml itself in offscreen Quickshell beside a
   # stand-in daemon, Provider, words and message row (tests/search.qml).
   # The case says how many it held as it ends, and that line is read: an
-  # exit of 0 from a shell that ran no case would pass without it.
+  # exit of 0 from a shell that ran no case would pass without it. Read
+  # for the very count, since any count from one up let a loop that
+  # stopped early pass, and one loop over five words holds 35 of them
+  # (a council, 2026-12-09); a case added moves the count here.
   slack-search-keeps-any-words =
     pkgs.runCommandLocal "slack-search-keeps-any-words" { }
       # Kept in Nix because each line copies a file Nix gives it beside the
-      # case or sets what Quickshell runs it with.
+      # case, sets what Quickshell runs it with, or reads what it logged.
       ''
         mkdir -p runtime shell && chmod 700 runtime
         cd shell
@@ -463,8 +466,9 @@ onLinux {
         timeout 60 ${lib.getExe' graphical.pkgs.quickshell "qs"} -p shell.qml > ../said 2>&1 \
           || { cat ../said; exit 1; }
         cat ../said
-        grep -q "Search Slack kept any words: [1-9][0-9]* held" ../said \
-          || { echo "the case never said it ran"; exit 1; }
+        ended="Search Slack kept any words: 51 held"
+        grep -q "$ended\$" ../said \
+          || { echo "no line ending '$ended' among what the case said"; exit 1; }
         touch $out
       '';
 }
