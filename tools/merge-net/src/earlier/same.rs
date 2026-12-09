@@ -156,6 +156,25 @@ pub(super) fn sets_a_pin(line: &str) -> bool {
         })
 }
 
+/// The kinds of file no line of which sets a pin, by the ending of
+/// the name as written: source in Rust, QML, JavaScript and Python. A
+/// pin is a line a fetcher or a lock reads, and these are written for
+/// neither. On 9 December a stand-in's JSON answer in a Rust test, a
+/// string holding `"url": "https://…"`, read as a pin and held its
+/// head for a round that had no outside code in it to read, while the
+/// same line stood on main in another test. What a writer loses by
+/// this is known: Nix can read any file's text, so a pin hidden in
+/// one of these would go unread, beside the Nix that reads it out by
+/// a form no key here reads either.
+const NO_PINS: [&str; 4] = ["rs", "qml", "js", "py"];
+
+/// Whether a line of `file` can set a pin: any file's but source of a
+/// [`NO_PINS`] kind. A name git quotes ends in the quote, and can.
+pub(super) fn may_pin(file: &str) -> bool {
+    let kind = Path::new(file).extension().and_then(|kind| kind.to_str());
+    !kind.is_some_and(|kind| NO_PINS.contains(&kind))
+}
+
 /// Whether `file` is one that pins outside code whatever its lines say:
 /// a flake.lock deleted, or one losing a node, re-locks at the build, and
 /// a flake.nix or Cargo.lock can name a source by a form no key reads, as

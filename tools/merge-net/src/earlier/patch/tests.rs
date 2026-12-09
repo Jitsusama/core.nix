@@ -14,6 +14,47 @@ fn read(patch: &[&str]) -> Result<Vec<(String, String)>, String> {
     pins_in(&[&header[..], patch].concat().join("\n"))
 }
 
+// 9 December: a stand-in's JSON answer inside a Rust test read as a
+// pin, and its head waited for a round with no outside code to read.
+#[test]
+fn a_line_of_rust_qml_javascript_or_python_source_sets_no_pin() {
+    let stand_in = r##"        r#"{"ok": true, "url": "https://x.example/"}"#"##;
+    let pins_at = |named: &str| {
+        let patch = [
+            "diff --git a/f b/f",
+            "--- /dev/null",
+            &format!("+++ {named}"),
+            "@@ -0,0 +1,2 @@",
+            &format!("+{stand_in}"),
+            &format!("+{PIN}"),
+        ];
+        pins_in(&patch.join("\n")).map(|pins| pins.len())
+    };
+    let source = [
+        "b/modules/x/tests/stand_in/kept.rs",
+        "b/modules/x/Row.qml",
+        "b/modules/x/rows.js",
+        "b/tests/x/test.py",
+    ];
+    for named in source {
+        assert_eq!(pins_at(named), Ok(0), "a line of {named} was read as a pin");
+    }
+    let rest = [
+        "b/modules/x/package.nix",
+        "b/modules/x/sources.json",
+        "b/modules/x/kept.RS",
+        "b/modules/x/kept.rs.lock",
+        "b/modules/x/rs",
+        "b/modules/x/fetch.sh",
+        "b/docs/x.md",
+        // As git names a file whose name it quotes.
+        "\"b/modules/x/a\\tb.rs\"",
+    ];
+    for named in rest {
+        assert_eq!(pins_at(named), Ok(2), "a pin in {named} wasn't read");
+    }
+}
+
 #[test]
 fn a_hunk_holds_the_lines_its_header_counts() {
     for (counts, lines) in [
