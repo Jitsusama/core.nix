@@ -60,3 +60,16 @@ async fn a_hold_beside_words_of_an_account_run_out_is_read_as_the_hold() {
         "and said before it"
     );
 }
+
+// A machine its provider says is gone can't be started again,
+// whatever its last login said.
+#[tokio::test]
+async fn a_machine_gone_beside_words_of_an_account_run_out_is_read_as_gone() {
+    let ran_out = "Your account has expired; please contact your system administrator.";
+    let gone = "mycelium-gone: wren no longer exists";
+    assert_eq!(
+        read(&format!("{ran_out}\n{gone}\n")).await,
+        format!("Some(Gone({gone:?}))"),
+        "its provider's word that it is gone wins"
+    );
+}

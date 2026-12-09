@@ -105,3 +105,33 @@ async fn a_way_named_for_good_whose_login_ran_out_says_what_dials_it_sooner() {
     );
     keeping.abort();
 }
+
+// A machine the node made has nothing that names it afresh: it is
+// dialled each hour and the line says no more. And no dial of a way
+// that says so is said to have failed, which was a line each dial.
+#[tokio::test(start_paused = true)]
+async fn a_way_to_a_machine_the_node_made_whose_login_ran_out_is_dialled_each_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (keeping, mut dials) = kept(dir.path(), Whose::Made);
+    let hour = Duration::from_secs(3600);
+    let first = dials.recv().await.expect("the link is dialled");
+    let second = dials.recv().await.expect("and again");
+    let third = dials.recv().await.expect("and again");
+    assert!(
+        second.duration_since(first) >= hour && third.duration_since(second) >= hour,
+        "an hour stands between two dials: {:?}, {:?}",
+        second.duration_since(first),
+        third.duration_since(second)
+    );
+    let said = crate::lines::said();
+    assert_eq!(
+        said.iter().filter(|one| **one == told()).count(),
+        1,
+        "said once over three dials, and of nothing that dials it sooner: {said:?}"
+    );
+    assert!(
+        !said.iter().any(|line| line.contains("failed")),
+        "and no dial is said to have failed: {said:?}"
+    );
+    keeping.abort();
+}

@@ -90,3 +90,50 @@ async fn other_words_in_earnest_are_named_each_behind_sixteen_bare_of_their_labe
         "and the one bare of its label past them is counted: {said:?}"
     );
 }
+
+// Our council (000020: F1, F6): only the link's end was seen to say
+// the count, and the rooms that said such words keep their links for
+// days. The count is said at a keep once its time is up, though no
+// more is said, and the link's end then says none.
+#[tokio::test]
+async fn a_count_of_words_bare_of_their_label_is_said_by_the_clock_while_the_link_stands() {
+    let held: Vec<String> = (1..=17).map(|n| recent(0, "HBZALA", n)).collect();
+    let last = recent(0, "SAK9FZ", 18);
+    let skiff = keeping(&held);
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), a_workers, None);
+    says(&mut far_writing, &opening("tern")).await;
+    let mut again: Vec<Frame> = (held.iter())
+        .map(|id| message(id, body(id, "HBZALA", "done")))
+        .collect();
+    again.extend([
+        present("sak9fz"),
+        message(&last, body(&last, "SAK9FZ", "last")),
+    ]);
+    says(&mut far_writing, &again).await;
+    until(&skiff, |store| store.message(&last).is_some()).await;
+    // The time the lines said whole are counted over passes, and
+    // tern says no more.
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(601)).await;
+    tokio::time::resume();
+    let counted = said_holding("tern said 1 more again in other words").await;
+    assert!(
+        counted.ends_with(
+            "each under an id kept here as another's and none of them taken, unsaid past 16 \
+             such lines each 10 minutes"
+        ),
+        "the count says what was counted: {counted}"
+    );
+    drop((far_reading, far_writing));
+    let _ = skiff_end.await;
+    let said = crate::lines::said();
+    let counts = |words: &str| said.iter().filter(|line| line.contains(words)).count();
+    assert_eq!(
+        (
+            counts("tern said 1 more again in other words"),
+            counts("tern's link ended with")
+        ),
+        (1, 0),
+        "it is said the once, by the clock, and the link's end says none: {said:?}"
+    );
+}
