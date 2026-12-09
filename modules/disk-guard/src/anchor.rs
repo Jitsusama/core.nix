@@ -227,6 +227,13 @@ impl Dir {
         Dir::from_fd(fd)
     }
 
+    /// The account that owns this directory. Only the machine's guard
+    /// asks, of a folder it's handed, and only Linux runs one.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn owner(&self) -> io::Result<u32> {
+        Ok(rustix::fs::fstat(&self.fd)?.st_uid)
+    }
+
     /// The open directory itself, for a call on what lies in it.
     pub fn fd(&self) -> &OwnedFd {
         &self.fd
@@ -550,13 +557,36 @@ impl Dir {
         Ok(found)
     }
 
+    /// Opens the directory `name` here to empty it, never through a mount:
+    /// a folder bound into what's emptied is this filesystem seen again,
+    /// with the same device, and emptying went on into it, as into a home
+    /// bound into a root that a command run as root left in scratch.
+    #[cfg(target_os = "linux")]
+    fn unmounted(&self, name: &OsStr) -> Result<OwnedFd, Errno> {
+        let resolve = ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV;
+        rustix::fs::openat2(&self.fd, name, DIRECTORY, Mode::empty(), resolve)
+    }
+
+    /// Opens the directory `name` here to empty it. A Mac's open can't be
+    /// asked to refuse a mount, so there it's told only by its device.
+    #[cfg(not(target_os = "linux"))]
+    fn unmounted(&self, name: &OsStr) -> Result<OwnedFd, Errno> {
+        rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())
+    }
+
     /// Opens a directory entry to change what's in it, making it readable
     /// and writable by its owner first if it isn't.
     fn writable(&self, name: &OsStr) -> io::Result<Dir> {
-        let fd = match rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty()) {
+        let fd = match self.unmounted(name) {
             Err(Errno::ACCESS) => {
                 self.chmod_entry(name)?;
-                rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())?
+                self.unmounted(name)?
+            }
+            Err(Errno::XDEV) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "another filesystem",
+                ));
             }
             other => other?,
         };
