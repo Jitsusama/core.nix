@@ -66,6 +66,7 @@
   d and d on its row, nothing asked, and finds it still among every cell at :Ex, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
-  and lists at :ls the buffer the window before kept, then the cell it opened on;
+  lists at :ls the buffer the window before kept, marked as the one to go back to, then
+  the cell it opened on, and opens at Ctrl and 6 that buffer, the cell that window showed last;
   the screen after each step is kept as a picture, and no step is held to what one shows
 ''

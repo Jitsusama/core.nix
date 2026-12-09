@@ -203,15 +203,16 @@ PAGED = "^[[5~^[[5;1:3~"
 # buffers, what it says before the one shown and before the one shown
 # before it, as his editor's `:ls` does, the keys that take the second off
 # the list from its row, and what the line says once they have. Then what
-# the list says, in the next window, before the buffer the first kept and
-# before the cell that window opens on, listed after it.
+# the list says, in the next window, before the buffer the first kept,
+# which it showed last and so is the one to go back to, and before the
+# cell that window opens on, listed after it.
 BEFORE = "[b"
 BUFFERS = "Buffers"
 SHOWN = "1 %a"
 ALTERNATE = "2 #h"
 UNLISTS = "jdd"
 UNLISTED = "buffer 2 deleted"
-KEPT = "1  h"
+KEPT = "1 #h"
 COME_TO = "2 %a"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
@@ -1188,8 +1189,11 @@ def a_close_asked_again(desk: Desk, pictures: Path) -> None:
     )
 
 
-def back_in(desk: Desk, pictures: Path, left: str) -> None:
-    """Hold a portal given no name, with no cell needing Joel, to the cell he was in last."""
+def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
+    """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
+
+    And hold its Ctrl and 6 to the cell the window before showed last, titled `before`.
+    """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
     desk.held(lambda: desk.opens(CELL), "the keys weren't the cell's he left")
@@ -1204,12 +1208,19 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     press("-k", "Return")
     desk.held(
         lambda: desk.shows(BUFFERS) and desk.shows(KEPT) and desk.shows(COME_TO),
-        ":ls hadn't listed the buffer the window before kept, then the cell this one opened on",
+        ":ls hadn't listed the buffer the window before showed as the one to go back to, "
+        "then the cell this one opened on",
     )
     shot(pictures, "30a-buffers-kept")
     press(":q")
     press("-k", "Return")
     desk.held(lambda: not desk.shows(BUFFERS), ":q and Return hadn't put the buffers away")
+    press(*CTRL_6)
+    desk.held(
+        lambda: titles() == [before],
+        "Ctrl and 6 hadn't opened, in the next window, the cell the window before showed last",
+    )
+    shot(pictures, "30b-ctrl-6-in-the-next-window")
     desk.closed()
 
 
@@ -1300,7 +1311,7 @@ def main() -> None:
         # Joel answered the cell that needed him, as the stand-in reads it,
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()
-        windowed(serving, socket, lambda desk: back_in(desk, pictures, left))
+        windowed(serving, socket, lambda desk: back_in(desk, pictures, left, named))
     finally:
         ended(serving)
 
