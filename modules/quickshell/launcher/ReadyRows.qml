@@ -630,14 +630,20 @@ Scope {
     // on from them, asked those words again and the key's own a second time once its hold
     // ended, four asks for two keys, each stamped as a key's (a council, 2026-12-08), and
     // Backspace to words still asked did the same. Kept in place, as `typedAsks` is, and
-    // in a Map, each with when it was asked: what's typed can name a member every object
+    // in a Map, each with when it was asked (`{ at }`): what's typed can name a member every object
     // has ("constructor"), which a plain object read as on its way before it was asked,
     // so such words never were (a council, 2026-12-09).
     readonly property var onTheirWay: new Map()
     // How long an ask is taken as on its way. Past it the words are asked again: an ask
     // a live daemon never answers had no other end, the search's closing apart, and its
     // words went unasked till the daemon went (the same council). Far past any answer
-    // that comes, the slowest being a history stopped for a second or two.
+    // that comes, the slowest being a history stopped for a second or two. Weighed at
+    // every search of the words, those still asked among them: weighed only for words
+    // come back to from others, the words still typed, the ones a refresh searches
+    // every ten seconds, were never asked again. An ask stamped ahead of the clock, the
+    // clock set back since, reads as past its bound, one ask more rather than a wait as
+    // long as the step back. Each ask made again is said in the journal, since it's a
+    // live daemon dropping an ask (a council on the bound itself, 2026-12-09).
     readonly property int onTheirWayFor: 10000
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
@@ -708,13 +714,24 @@ Scope {
             return found;
         }
         const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
-        if (asking !== words && lostTwice !== words && asks && link) {
+        const since = onTheirWay.get(words)?.at;
+        const age = since === undefined ? 0 : Date.now() - since;
+        const out = since !== undefined && age >= 0 && age < onTheirWayFor;
+        const still = asking === words;
+        if ((!still || (since !== undefined && !out)) && lostTwice !== words && asks && link) {
             asking = words;
-            if (Date.now() - (onTheirWay.get(words) ?? 0) < onTheirWayFor)
+            if (out)
                 return null;
-            onTheirWay.set(words, Date.now());
-            // Words still lost here are these words, others having let it go above.
-            const keyed = lost === null && reasked !== words;
+            if (since !== undefined)
+                console.warn(`launcher: ${place}'s search went unanswered, asked `
+                    + `${age} ms ago, and is asked again`);
+            // The ask's own mark, told from another's by itself, never by its time: two
+            // asks made within a millisecond are stamped alike.
+            const mark = { at: Date.now() };
+            onTheirWay.set(words, mark);
+            // Words still lost here are these words, others having let it go above. Words
+            // still asked, asked again past their bound, keep their key's time.
+            const keyed = lost === null && reasked !== words && !still;
             lost = null;
             if (keyed)
                 askedAt = Date.now();
@@ -723,7 +740,7 @@ Scope {
             // Whether the answer comes inside the asking itself, the link's wire gone.
             let atOnce = true;
             link.find(most > 0 ? Object.assign(ask, { most: most }) : ask,
-                answer => ready.answered(words, answer, ending, most, atOnce));
+                answer => ready.answered(words, answer, ending, most, atOnce, mark));
             atOnce = false;
         }
         return null;
@@ -807,11 +824,15 @@ Scope {
     // (`onTheirWay`), and taken, this one would stand in that answer's
     // place. One that didn't come, the daemon gone, is asked again once
     // it's back (`lost`), if it's still what's asked and the rows are
-    // drawn, and only once (`reasked`).
-    function answered(words, answer, ending, most, atOnce) {
+    // drawn, and only once (`reasked`). The words' mark goes only where
+    // it's this ask's own (`mark`): an ask given up on past its bound,
+    // answered late, dropped the mark of the ask made in its place, and
+    // the words were asked a third time.
+    function answered(words, answer, ending, most, atOnce, mark) {
         if (ending !== searchesEnded)
             return;
-        onTheirWay.delete(words);
+        if (onTheirWay.get(words) === mark)
+            onTheirWay.delete(words);
         const awaited = asking === words;
         const wanted = awaited || asking !== "";
         if (awaited)
@@ -850,7 +871,10 @@ Scope {
         searchless = false;
         const one = Found.foundOf(words, answer);
         if (!wanted) {
-            foundKeeps(one);
+            // The answer to an ask made again, come once the first ask's was taken, is
+            // these words' second: kept, it stood beside itself.
+            if (found.words !== words)
+                foundKeeps(one);
             return;
         }
         foundTakes(one);

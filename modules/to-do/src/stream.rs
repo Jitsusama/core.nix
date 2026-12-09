@@ -24,7 +24,8 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -91,15 +92,17 @@ impl Default for Beside {
 
 impl Beside {
     /// Reads the looks in `looks` and Joel's word in `settled` again.
-    /// A look that can't be read as one is named on the journal and left
-    /// out. Joel's word that can't be read keeps the last he said, rather
+    /// A file that can't be read as a look, or isn't the one named for
+    /// the look it holds, is named on the journal with why and left out,
+    /// its name quoted, since whoever wrote it chose it. Joel's
+    /// word that can't be read keeps the last he said, rather
     /// than bringing back all he marked done or put off, and says its
     /// source is failing; one gone is none.
     pub fn read(&mut self, looks: Option<&Path>, settled: Option<&Path>) {
         if let Some(folder) = looks {
             let (read, unread) = looks_in(folder);
-            for name in unread {
-                eprintln!("<4>{name} couldn't be read as a look, so it's left out");
+            for (name, why) in unread {
+                eprintln!("<4>{name:?} is left out of the looks: {why}");
             }
             self.looks = read;
             self.looks_standing = standing(folder.is_dir());
@@ -149,10 +152,52 @@ pub fn said(item: &Value) -> String {
     Value::Array(fields).to_string()
 }
 
+/// The most of a look's file that is read. Joel's largest of 1091 was
+/// 2780 bytes (2026-12-09); one past this is none a session wrote.
+const LARGEST_LOOK: u64 = 64 * 1024;
+
+/// What a look's file at `path` holds, none where it's gone, as one
+/// replaced between listing and reading is. Only a plain file is read,
+/// never through a link and never past `LARGEST_LOOK`, so nothing named
+/// as a look holds up the daemon that also judges every to-do: a pipe
+/// nobody writes, or a link to a file without end.
+///
+/// # Errors
+///
+/// Why it can't be a look's file, in words that say nothing of what it
+/// holds.
+fn look_text(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
+    let opened = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path);
+    let file = match opened {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err("it can't be opened as a plain file"),
+    };
+    if !file.metadata().is_ok_and(|known| known.is_file()) {
+        return Err("it is no plain file");
+    }
+    let mut text = Vec::new();
+    if file.take(LARGEST_LOOK + 1).read_to_end(&mut text).is_err() {
+        return Err("it can't be read");
+    }
+    if u64::try_from(text.len()).is_ok_and(|length| length > LARGEST_LOOK) {
+        return Err("it is larger than a look may be");
+    }
+    Ok(Some(text))
+}
+
 /// Every look in `folder`, each its file whole, in the order of their
-/// names, and the names of those that aren't a look with an id. A file
+/// names, and the names of those left out, each with why: one that
+/// isn't a look with an id, or holds an id its file isn't named for. A
+/// look is its session's by the file it wrote, `<id>.json`, the one file
+/// an act on it is written to (looked.rs) and the harness reads it from:
+/// a copy under another name would show as that look, with words of its
+/// writer's choosing, and take the pick Joel meant for the first. A file
 /// gone between listing and reading, as one replaced, is neither.
-fn looks_in(folder: &Path) -> (Vec<Value>, Vec<String>) {
+fn looks_in(folder: &Path) -> (Vec<Value>, Vec<(String, &'static str)>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return (Vec::new(), Vec::new());
     };
@@ -165,20 +210,37 @@ fn looks_in(folder: &Path) -> (Vec<Value>, Vec<String>) {
     let mut looks = Vec::new();
     let mut unread = Vec::new();
     for path in files {
-        let Ok(text) = fs::read_to_string(&path) else {
-            continue;
-        };
-        let look = serde_json::from_str::<Value>(&text).ok().filter(|look| {
-            look.get("id")
-                .and_then(Value::as_str)
-                .is_some_and(|id| !id.is_empty())
+        let named = path.file_name().and_then(|name| name.to_str());
+        let read = look_text(&path).and_then(|text| {
+            let Some(text) = text else {
+                return Ok(None);
+            };
+            let look = serde_json::from_slice::<Value>(&text);
+            let look = look.map_err(|_| "it isn't written as a look is")?;
+            match look.get("id").and_then(Value::as_str) {
+                Some(id) if own_file(id, named) => Ok(Some(look)),
+                Some(_) => Err("it isn't the file named for the id it holds"),
+                None => Err("it holds no id"),
+            }
         });
-        match look {
-            Some(look) => looks.push(look),
-            None => unread.push(path.display().to_string()),
+        match read {
+            Ok(Some(look)) => looks.push(look),
+            Ok(None) => {}
+            Err(why) => unread.push((path.display().to_string(), why)),
         }
     }
     (looks, unread)
+}
+
+/// Whether a file `named` so is the one the look `id` is written to: its
+/// id and `.json`, the id a plain word, of letters, digits, `-` and `_`.
+/// So none is a hidden file's, none reaches outside the folder, and none
+/// is an id the shell makes for itself, as a session's want shown as a
+/// look is `want:<address>:<what it asks>` and keyed with these.
+fn own_file(id: &str, named: Option<&str>) -> bool {
+    let letter = |one: u8| one.is_ascii_alphanumeric() || one == b'-' || one == b'_';
+    let plain = !id.is_empty() && id.bytes().all(letter);
+    plain && named.and_then(|name| name.strip_suffix(".json")) == Some(id)
 }
 
 /// When an item is for, in milliseconds, as Waiting.js's `timeOf` reads
@@ -565,11 +627,102 @@ mod tests {
         fs::write(dir.path().join("c3.json"), r#"{"state":"waiting"}"#).expect("written");
         let (looks, unread) = looks_in(dir.path());
         assert_eq!(looks.len(), 1, "only a look with an id is held: {looks:?}");
-        let names: Vec<bool> = ["b2.json", "c3.json"]
+        assert_eq!(
+            left_out(&unread),
+            [
+                ("b2.json", "it isn't written as a look is"),
+                ("c3.json", "it holds no id")
+            ],
+            "each other is named, with why"
+        );
+    }
+
+    /// Those left out, each by its file's name and why, in name order.
+    fn left_out<'a>(unread: &'a [(String, &'static str)]) -> Vec<(&'a str, &'static str)> {
+        let mut named: Vec<(&str, &'static str)> = unread
             .iter()
-            .map(|name| unread.iter().any(|path| path.ends_with(name)))
+            .map(|(path, why)| (path.rsplit('/').next().unwrap_or(""), *why))
             .collect();
-        assert_eq!(names, [true, true], "each other is named: {unread:?}");
+        named.sort_unstable();
+        named
+    }
+
+    #[test]
+    fn a_look_is_read_only_from_the_file_named_for_its_id() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let look = |id: &str, title: &str| json!({"id": id, "title": title}).to_string();
+        for (name, text) in [
+            ("a1.json", look("a1", "Its Own")),
+            ("a2.json", look("a1", "A Copy Under Another Name")),
+            ("A1.json", look("a1", "A Copy in Another Case")),
+            ("a1.json.json", look("a1", "A Copy Named Past It")),
+            (".h1.json", look(".h1", "A Hidden One")),
+            (
+                "want:SKIFF1:approve.json",
+                look("want:SKIFF1:approve", "One in the Shell's Own Names"),
+            ),
+        ] {
+            fs::write(dir.path().join(name), text).expect("written");
+        }
+        let (looks, unread) = looks_in(dir.path());
+        let titles: Vec<&Value> = looks.iter().map(|look| &look["title"]).collect();
+        assert_eq!(titles, ["Its Own"], "only its own file is its look");
+        let other = "it isn't the file named for the id it holds";
+        assert_eq!(
+            left_out(&unread),
+            [
+                (".h1.json", other),
+                ("A1.json", other),
+                ("a1.json.json", other),
+                ("a2.json", other),
+                ("want:SKIFF1:approve.json", other)
+            ],
+            "each other is named"
+        );
+        assert_eq!(
+            (own_file("", Some(".json")), own_file("a1", None)),
+            (false, false),
+            "nor is one with no id, or a name that isn't words"
+        );
+    }
+
+    #[test]
+    fn only_a_plain_file_of_a_looks_size_is_read() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let dir = tempfile::tempdir().expect("a folder");
+        let folder = dir.path().join("looks");
+        fs::create_dir(&folder).expect("made");
+        // One as large as a look may be is read, padded to the byte.
+        let sized = |id: &str, length: u64| {
+            let bare = json!({"id": id, "pad": ""}).to_string().len();
+            let pad = usize::try_from(length).expect("a length") - bare;
+            json!({"id": id, "pad": "x".repeat(pad)}).to_string()
+        };
+        fs::write(folder.join("a1.json"), sized("a1", LARGEST_LOOK)).expect("written");
+        fs::write(folder.join("b1.json"), sized("b1", LARGEST_LOOK + 1)).expect("written");
+        // A link to a look kept elsewhere, and a pipe nobody writes.
+        let elsewhere = dir.path().join("c1.json");
+        fs::write(&elsewhere, r#"{"id":"c1"}"#).expect("written");
+        std::os::unix::fs::symlink(&elsewhere, folder.join("c1.json")).expect("linked");
+        let pipe =
+            std::ffi::CString::new(folder.join("d1.json").as_os_str().as_bytes()).expect("a path");
+        // SAFETY: pipe is a C string that outlives the call, which keeps
+        // nothing of it.
+        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "a pipe is made");
+        let (looks, unread) = looks_in(&folder);
+        let ids: Vec<&Value> = looks.iter().map(|look| &look["id"]).collect();
+        assert_eq!(ids, ["a1"], "only the plain file within the size");
+        assert_eq!(
+            left_out(&unread),
+            [
+                ("b1.json", "it is larger than a look may be"),
+                ("c1.json", "it can't be opened as a plain file"),
+                ("d1.json", "it is no plain file")
+            ],
+            "each other is named, with why"
+        );
     }
 
     #[test]
