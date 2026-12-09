@@ -5574,6 +5574,8 @@ struct StartsCame {
     placing_nowhere: bool,
     /// Whether any went to a link, answered or not.
     sent: bool,
+    /// Whether any started.
+    started: bool,
 }
 
 impl CarryStarts {
@@ -5607,10 +5609,18 @@ impl CarryStarts {
     fn answered(&self, started: bool) {
         let mut came = self.came();
         came.asked += 1;
+        came.started |= started;
         if !started && came.placing_nowhere {
             came.nowhere += 1;
         }
         came.placing_nowhere = false;
+    }
+
+    /// Whether a start of the carry left this machine or may have: one
+    /// started, or one went to a link, answered or not.
+    fn left(&self) -> bool {
+        let came = self.came();
+        came.started || came.sent
     }
 
     /// Whether the carry asked a start and no start of it left this
@@ -9255,6 +9265,13 @@ enum Counts {
     /// itself here, and through a start of this node anywhere else, which
     /// is counted then.
     Here,
+    /// None, and it takes no session's room: the arrival of a quest's
+    /// own trees ([`crate::carry::lays`]), a start that puts trees in
+    /// place and ends, opening no session, so a machine holding the
+    /// most sessions it holds still takes it, and the session carried
+    /// with it finds its place uncounted by it. Weighed otherwise as a
+    /// start is, and recorded as one.
+    Lays,
 }
 
 impl Counts {
@@ -9265,7 +9282,7 @@ impl Counts {
             return None;
         };
         match self {
-            Self::Never | Self::Run => None,
+            Self::Never | Self::Run | Self::Lays => None,
             Self::Always => Some(machine),
             Self::Here => (machine == here).then_some(machine.as_str()),
         }
@@ -13755,8 +13772,10 @@ impl<S: Store> Shared<S> {
                 std::collections::BTreeSet::new()
             };
             // The most sessions a machine holds guards its workers' homes,
-            // which a run takes none of; its load still weighs it.
-            if !run {
+            // which a run takes none of; its load still weighs it. Nor
+            // does the arrival of a quest's own trees, which opens no
+            // session.
+            if !run && counts != Counts::Lays {
                 refused.extend(placement::full_keeping(
                     &machines,
                     &holding(&sessions),
@@ -13782,7 +13801,8 @@ impl<S: Store> Shared<S> {
             ran(inner, counts, work, (&machines, &loads), &decision, now);
             // A start refused is recorded as a start all the same, as it
             // was asked one.
-            (loads, decision, counted || counts == Counts::Always, unkept)
+            let asked_as_a_start = matches!(counts, Counts::Always | Counts::Lays);
+            (loads, decision, counted || asked_as_a_start, unkept)
         };
         // Kept once the lock is let go, so a slow disk holds no one up.
         if let Some(unkept) = unkept {
@@ -21278,7 +21298,7 @@ impl<S: Store> Shared<S> {
                      {machine} under that name, which hasn't answered"
                 ))
             }
-            (Whither::Here, _) => self.here(asked, fence, by != By::Person).await,
+            (Whither::Here, _) => self.here(asked, fence, by != By::Person, relayed).await,
         };
         let started = self.held_there(says_who(answered, within), run.as_deref(), &admitted);
         // Its lead ends first, so the joins counted till then are kept
@@ -21649,6 +21669,71 @@ impl<S: Store> Shared<S> {
                 && why.is_none_or(|why| carry.said("why") == why)
         });
         kept
+    }
+
+    /// How the start `asked` counts where this node places it: as a
+    /// start this node makes ([`Counts::Always`]); or, where it is
+    /// word for word the arrival of a quest's own trees
+    /// ([`crate::carry::lays`]) of a carry this node kept from here
+    /// to the one machine it names ([`Self::carries_arriving`],
+    /// within [`ARRIVES_PLACED_WITHIN`]), as one that takes no
+    /// session's room ([`Counts::Lays`]). A whole carry asks two
+    /// starts of the machine it goes to, its session's and its
+    /// quest's own trees', and the second was refused a room with
+    /// one place left, which the first had filled. An ordered
+    /// carry's is held to the cell its words name, whoever asks it,
+    /// and never to the person; the person's only where the person
+    /// asks (`persons`), as [`Self::admits_arriving`] holds a line
+    /// to its arrival. Trees no carry kept here brings count as any
+    /// start does. So do the trees of a carry this node carries on
+    /// until a start of that carrying started or went to a link
+    /// ([`CarryStarts::left`]): a carry asks its sessions' starts
+    /// first, and one whose every start this node's placement
+    /// answered nowhere has its session brought back here
+    /// ([`Self::carry_failed`]), where trees sent on alone would
+    /// leave it closed here and started nowhere.
+    fn counts_arriving(&self, persons: bool, asked: &Start) -> Counts {
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return Counts::Always;
+        };
+        let none_left = |starts: &Arc<CarryStarts>| !starts.left();
+        if self.carry_starts.as_ref().is_some_and(none_left) {
+            return Counts::Always;
+        }
+        // Read off its words first, which costs no file: most starts
+        // are no arrival.
+        let Some(arrives) = crate::carry::lays(&asked.command) else {
+            return Counts::Always;
+        };
+        let asked_by = match crate::carry::ordered_arrival(&asked.command) {
+            Some(ordered) if ordered.by.eq_ignore_ascii_case(made::PERSON) => {
+                return Counts::Always;
+            }
+            Some(ordered) => (ordered.by, Some(ordered.why)),
+            None if persons => (made::PERSON, None),
+            None => return Counts::Always,
+        };
+        let within = ARRIVES_PLACED_WITHIN;
+        if self
+            .carries_arriving(&arrives, asked_by, to, within)
+            .is_empty()
+        {
+            Counts::Always
+        } else {
+            Counts::Lays
+        }
+    }
+
+    /// Whether `asked`, relayed here by `from`, is word for word the
+    /// arrival of a quest's own trees that machine left
+    /// ([`crate::carry::lays`]), where `proven` says a link's key
+    /// proved that relay: one that takes no session's room here
+    /// ([`Counts::Lays`]). A machine's name is its own to say only
+    /// over such a link, so trees said to come from another machine
+    /// than relayed them, or relayed over a link no key proved, count
+    /// as any start does.
+    fn lays_trees_from((from, proven): (&str, bool), asked: &Start) -> bool {
+        proven && crate::carry::lays(&asked.command).is_some_and(|arrives| arrives.from == from)
     }
 
     /// The booked machines the start `asked` may be placed on: `admits`,
@@ -23367,7 +23452,7 @@ impl<S: Store> Shared<S> {
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
-        let started = match self.here(asked, fence, false).await {
+        let started = match self.here(asked, fence, false, Some(relay)).await {
             Ok(Response::Started(started)) => Ok(started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
@@ -23416,21 +23501,21 @@ impl<S: Store> Shared<S> {
     /// its facts as they are now take it, and otherwise says why not,
     /// asking no provider for a machine to make. `agents` says an agent
     /// asked it, and not the person or a relay taken as theirs, whatever
-    /// fence that declares ([`Self::start_here`]).
+    /// fence that declares ([`Self::start_here`]). Where the machine
+    /// that relayed it, `relayed`, says the arrival of a quest's own
+    /// trees it left ([`Self::lays_trees_from`]), it takes no
+    /// session's room here ([`Counts::Lays`]).
     async fn here(
         &self,
         asked: Start,
         fence: Option<crate::declared::Kind>,
         agents: bool,
+        relayed: Option<(&str, bool)>,
     ) -> Reply {
         let admits = self.admits().await;
-        match self.place(
-            &asked.work,
-            Counts::Always,
-            fence,
-            held_screen(fence),
-            &admits,
-        ) {
+        let lays = relayed.is_some_and(|relay| Self::lays_trees_from(relay, &asked));
+        let counts = if lays { Counts::Lays } else { Counts::Always };
+        match self.place(&asked.work, counts, fence, held_screen(fence), &admits) {
             // [`Self::relayed`] holds what it names already.
             Placement::Placed { machine, .. } if machine == self.machine => {
                 self.start_here(machine, asked, fence, agents).await
@@ -23837,9 +23922,11 @@ impl<S: Store> Shared<S> {
         // asks it as no reopening, which no fence marks.
         let admits = self.admits_arriving(fence.is_none() && !reopens, &asked, admits);
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
-        let (decision, weighed) = match taken {
-            Some(taken) => taken,
-            None => self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits),
+        let (decision, weighed) = if let Some(taken) = taken {
+            taken
+        } else {
+            let counts = self.counts_arriving(fence.is_none() && !reopens, &asked);
+            self.decided(&placed_as(&asked), counts, fence, screen, &admits)
         };
         // A start naming its machine is pinned there, past room or not.
         let names = |need: &Need| matches!(need, Need::Machine(_));
@@ -28966,6 +29053,8 @@ mod tests {
     mod who_asked;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
+    // And a quest's own trees arriving where all the sessions are held.
+    mod trees_laid;
     // And that none ever joined a carried session, said and kept.
     mod none_joined;
     // And a line that reached nobody.

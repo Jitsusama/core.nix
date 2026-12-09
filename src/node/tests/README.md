@@ -424,6 +424,14 @@ areas sharing one would hide one from a reader:
   written again that says the same to the networks makes no other
   model: its records are said heard again, as a making would say
   them.
+- `trees_laid.rs`: a quest's own trees arriving at a machine that
+  holds all the sessions it may. The node a carry leaves places that
+  start there and counts none for it, where it kept the carry those
+  trees are of; the room it is relayed to starts it, counting none,
+  where the end holding its claim on the machine those words name
+  relayed it over a link a key proved. A session's arrival, and trees
+  either node can't hold to a carry so, are refused as full; so are
+  the trees of a carry of which nothing has left the node carrying it.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

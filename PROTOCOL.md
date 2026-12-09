@@ -12456,7 +12456,22 @@ asker's own bookings wouldn't take it, whoever asks it, a session
 the person granted too; its quest's own trees' arrival is placed so
 by such a carry of any of the quest's sessions. An ordered carry's
 arrival is held to the cell its words name, never to the person,
-and the person's carry's only where the person asks it. The room a
+and the person's carry's only where the person asks it. The trees'
+arrival puts in place the trees no session held and ends, opening
+no session, so it takes no session's room: by such a carry this
+node places it on a machine that holds the sessions it holds at
+most and counts no start placed there for it; and the machine it is
+relayed to starts it holding all it may, counting none, where the
+machine its words say the trees left relayed it over a link a key
+proved, asked, where that relay is an agent's, by the end holding
+that node's claim on the machine. So the second start of a whole
+carry isn't refused the place its first took, where both nodes
+weigh it so. Trees neither node can hold to a carry so are weighed
+as any start is; and so, at the node that carries a carry on, are
+that carry's trees until a start of it began or went to a link: a
+carry asks its sessions' starts first, and one of which nothing
+left still ends `start-unsent`. While the trees' start runs, its
+machine's node counts it among the sessions it holds. The room a
 session's own make booked so takes the start of that session
 carried there, and of its quest's trees, and no start besides; a
 room for agents that another's make booked is opened by no such
