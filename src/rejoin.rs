@@ -357,25 +357,35 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
 /// answering a read at once though nothing is typed, by its flags.
 /// One that has gone says so as it is waited on, by its hang-up. A
 /// read that comes back empty once the terminal said it had
-/// something is the end of what is typed, Ctrl+D on a terminal read
-/// by the line, unless the terminal went between the two, which it
-/// says when asked again: read again, either would answer the same
-/// without end. One read by the character answers with nothing only
-/// where it is left no least count, which [`Joining::hears`] gives
-/// it.
+/// something is the end of what is typed where the terminal is read
+/// by the line, as Ctrl+D is there, unless the terminal went between
+/// the two, which it says when asked again or by answering for no
+/// modes: read again, either would answer the same without end. One
+/// read by the character answers with nothing only where it is left
+/// no least count, which [`Joining::hears`] gives it, so an empty
+/// read there is the terminal gone.
 fn typed(returns: &AtomicBool) -> Key {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
     let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
-    // Whether the terminal says, asked at once, that it has gone.
-    let went = || {
+    // Whether an empty read is the end of what is typed: the
+    // terminal answers for its modes, is read by the line, and
+    // says no hang-up asked again at once. An ask a signal cut
+    // short says nothing of a hang-up, as where it is waited on.
+    let ended = || {
+        let by_line = rustix::termios::tcgetattr(terminal)
+            .is_ok_and(|modes| (modes.local_modes).contains(rustix::termios::LocalModes::ICANON));
         let mut asked = [PollFd::new(&terminal, PollFlags::IN)];
         let at_once = Timespec {
             tv_sec: 0,
             tv_nsec: 0,
         };
-        poll(&mut asked, Some(&at_once)).is_err() || asked[0].revents().intersects(gone)
+        let went = match poll(&mut asked, Some(&at_once)) {
+            Ok(_) => asked[0].revents().intersects(gone),
+            Err(error) => error != Errno::INTR,
+        };
+        by_line && !went
     };
     let mut key = [0_u8; 1];
     let mut spelling = None;
@@ -400,7 +410,7 @@ fn typed(returns: &AtomicBool) -> Key {
             // terminal that answers at once by its flags: it is
             // waited on again.
             Err(Errno::INTR | Errno::AGAIN) => {}
-            Ok(_) if !went() => return Key::Ended,
+            Ok(_) if ended() => return Key::Ended,
             Ok(_) | Err(_) => return Key::Gone,
         }
     }
