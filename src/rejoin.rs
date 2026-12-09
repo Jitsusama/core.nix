@@ -258,12 +258,16 @@ const CTRL_C: u8 = 3;
 
 /// The next key typed at this terminal that says anything, each other
 /// passed over: Return, Ctrl+C handed over as a key, or none where
-/// the terminal has gone. A terminal that answers a read at
-/// once though nothing is typed is waited on for its key: a join's
-/// program shares it, and may leave it so, by its flags or by modes
-/// that read by the character with no least count, which answer
-/// with nothing. One that has gone says so as it is waited on, by
-/// its hang-up.
+/// the terminal has gone or what is typed there has ended. The
+/// terminal is waited on until it says it has something to read, and
+/// only then read: a join's program shares it, and may leave it
+/// answering a read at once though nothing is typed, by its flags or
+/// by modes that read by the character with no least count, which
+/// answer with nothing. One that has gone says so as it is waited
+/// on, by its hang-up. A read that comes back empty once the terminal
+/// said it had something is the end of what is typed: Ctrl+D on a
+/// terminal read by the line, or a terminal gone that says so in no
+/// other way, which read again would answer the same without end.
 fn typed() -> Key {
     use rustix::event::{PollFd, PollFlags, poll};
     use rustix::io::Errno;
@@ -271,29 +275,31 @@ fn typed() -> Key {
     let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
     let mut key = [0_u8; 1];
     loop {
+        let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
+        match poll(&mut typed, None) {
+            Ok(_) if typed[0].revents().intersects(gone) => return Key::Gone,
+            Ok(_) => {}
+            Err(Errno::INTR) => continue,
+            Err(_) => return Key::Gone,
+        }
         match rustix::io::read(terminal, &mut key[..]) {
             Ok(1) => match key[0] {
                 b'\r' | b'\n' => return Key::Return,
                 CTRL_C => return Key::CtrlC,
                 _ => {}
             },
-            Err(Errno::INTR) => {}
-            Ok(_) | Err(Errno::AGAIN) => {
-                let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
-                match poll(&mut typed, None) {
-                    Ok(_) if typed[0].revents().intersects(gone) => return Key::Gone,
-                    Ok(_) | Err(Errno::INTR) => {}
-                    Err(_) => return Key::Gone,
-                }
-            }
-            Err(_) => return Key::Gone,
+            // Another reader of the terminal took it first, or a
+            // signal came: it is waited on again.
+            Err(Errno::INTR | Errno::AGAIN) => {}
+            Ok(_) | Err(_) => return Key::Gone,
         }
     }
 }
 
 /// What `key`, heard at a window that stays on a join that ended
 /// with `ended`, ends the command with: none at Return, which joins
-/// again.
+/// again, and the join's own code where the terminal has gone or
+/// what is typed there has ended.
 fn closes(key: Key, ended: u8) -> Option<u8> {
     match key {
         Key::Return => None,
@@ -383,11 +389,17 @@ impl Joining for Over {
 
     async fn still(&mut self) -> Still {
         let node = self.node.clone();
-        let asked = tokio::task::spawn_blocking(move || {
-            Client::connect_within(&node, ASKED_WITHIN)?.ask(&Request::Sessions)
-        })
-        .await;
-        match asked {
+        let (answer, answered) = oneshot::channel();
+        // Asked on a thread of its own that nothing waits for: one the
+        // runtime ran would be waited out as the command ends, so a
+        // node that takes an ask and answers nothing would hold a
+        // window its person had closed.
+        std::thread::spawn(move || {
+            let asked = Client::connect_within(&node, ASKED_WITHIN)
+                .and_then(|mut client| client.ask(&Request::Sessions));
+            let _ = answer.send(asked);
+        });
+        match answered.await {
             Ok(Ok(Ok(Response::Sessions(sessions)))) => still(&sessions, &self.on, &self.target),
             _ => Still::Unknown,
         }
@@ -400,8 +412,9 @@ impl Joining for Over {
     fn say(&mut self, line: &str) {
         // A join that was killed leaves the terminal as it set it, where
         // a new line goes down and not back: each line starts at the
-        // left edge all the same.
-        crate::lines::to_terminal("\r");
+        // left edge all the same, on a row cleared of what the join
+        // left there, which would else read as this window's.
+        crate::lines::to_terminal("\r\x1b[K");
         // A terminal or pipe nobody reads any more has nothing to tell, and
         // the join still ends with its own code rather than a panic.
         said!("{line}");
@@ -463,8 +476,11 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// choice, and what started the window must not read it as the
 /// join's failure. A terminal that has gone ends it with the code,
 /// where the hang-up signal it sends as it goes has not ended the
-/// command first. A key is heard while the node is asked as between
-/// asks. While it stays it
+/// command first, and so does the end of what is typed there, as
+/// Ctrl+D is on a terminal read by the line. A key is heard while
+/// the node is asked as between asks, before the node's answer
+/// where both come together, and an ask still unanswered then is
+/// left behind and not waited out. While it stays it
 /// asks the node again every `waits.settles`, and ends with the code,
 /// saying so, once the node says the session ended: a home node holds
 /// a room's word of an end before carrying it out, so a session that
@@ -499,15 +515,19 @@ async fn ends_with(
     // Whether the last line said is that the node lists it.
     let mut listed = true;
     loop {
+        // A key is heard before all else that came with it: what the
+        // person chose is not lost to the node's word of the session.
         tokio::select! {
+            biased;
             key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
             () = &mut *interrupted => return Some(INTERRUPTED),
             () = tokio::time::sleep(waits.settles) => {}
         }
         let still = tokio::select! {
-            still = joining.still() => still,
+            biased;
             key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
             () = &mut *interrupted => return Some(INTERRUPTED),
+            still = joining.still() => still,
         };
         match still {
             Still::Ended(name) => {
@@ -618,6 +638,8 @@ mod tests {
         /// The ask the node is a second in answering, and the key
         /// the person presses as it is asked.
         presses_at: Option<(usize, Key)>,
+        /// Whether the node answers that ask at once all the same.
+        prompt: bool,
     }
 
     impl Scripted {
@@ -660,7 +682,7 @@ mod tests {
                 Some((at, key)) if at == self.asked => {
                     let unpressed = self.unpressed.take().expect("a key is waited for");
                     unpressed.send(key).expect("its answer is waited for");
-                    true
+                    !self.prompt
                 }
                 _ => false,
             };
@@ -1418,6 +1440,88 @@ mod tests {
             ),
             Still::Ended("c".to_owned()),
             "a hosted conversation is found by its host and id"
+        );
+    }
+
+    // Council 000068: the key and the node's answer were waited for in
+    // no order, so a key pressed as the node said its session had ended
+    // went unheard two times in three, and the window closed with its
+    // join's code where the person had closed it themselves. A key is
+    // heard first. Asked over and over, since one try alone passes by
+    // chance.
+    #[tokio::test(start_paused = true)]
+    async fn a_key_pressed_as_the_node_answers_is_heard_before_the_answer() {
+        for _ in 0..32 {
+            let mut joining = Scripted {
+                keys: Some(VecDeque::new()),
+                presses_at: Some((6, Key::CtrlC)),
+                prompt: true,
+                ends_at: Some(6),
+                ..Scripted::ending(&[(7, 0)])
+            };
+
+            let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+            assert_eq!(
+                ended.expect("it ends"),
+                INTERRUPTED,
+                "the key closes it, not the node's word: {:?}",
+                joining.said
+            );
+        }
+    }
+
+    // Council 000068: a key heard while the node was asked ended the
+    // window's wait at once, yet the command went on waiting: the ask
+    // ran on a thread the runtime waits for as it ends, so a node that
+    // took an ask and answered nothing held a window the person had
+    // closed for as long as the ask may take. The ask is left behind:
+    // once the runtime has ended, the node's end of it still waits to
+    // answer, where one waited out reads as closed.
+    #[test]
+    fn an_ask_the_node_leaves_unanswered_is_not_waited_out_as_the_command_ends() {
+        use std::io::{BufRead as _, BufReader, Read as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let (took, taken) = oneshot::channel();
+        std::thread::spawn(move || {
+            let (asking, _) = listens.accept().expect("the ask arrives");
+            let mut asked = BufReader::new(asking);
+            let mut line = String::new();
+            asked.read_line(&mut line).expect("the ask is read");
+            let _ = took.send(asked.into_inner());
+        });
+        let mut over = Over {
+            words: Vec::new(),
+            node,
+            on: "skiff".to_owned(),
+            target: Target::Held("5e55".to_owned()),
+            closes: Vec::new(),
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let mut asking = runtime.block_on(async {
+            tokio::select! {
+                biased;
+                still = over.still() => panic!("the node answered nothing, yet: {still:?}"),
+                asking = taken => asking.expect("the node took the ask"),
+            }
+        });
+        // As the command ends once a key has closed its window.
+        drop(runtime);
+
+        asking
+            .set_nonblocking(true)
+            .expect("the node's end answers at once");
+        let mut more = [0_u8; 1];
+        assert_eq!(
+            asking.read(&mut more).map_err(|error| error.kind()),
+            Err(io::ErrorKind::WouldBlock),
+            "the ask still waits for its answer: nothing waited it out"
         );
     }
 }

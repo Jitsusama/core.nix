@@ -2,6 +2,10 @@
 //! it: joined again each time SSH drops, ending as the join there ends or
 //! once the node says the session has, and staying, where somebody is at
 //! its terminal, on a session still running whose join ended otherwise.
+//!
+//! Long because each case runs the command whole, on a terminal of its
+//! own with stand-ins for SSH and for the node, and what one window does
+//! at each key and each kind of terminal reads best in one place.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -391,7 +395,7 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
     assert!(
         window.says(
             "\"Harbour work\" is still listed on skiff, and its join ended with 7.\r\n\
-             \rReturn joins it again.\r\n\rCtrl+C closes this window.\r\n"
+             \r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window.\r\n"
         ),
         "the window says which session it was and how its join ended, then what Return \
          and Ctrl+C do, a line each, and stays: {:?}",
@@ -457,7 +461,7 @@ fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
 
     assert!(
         window.says(
-            "its join ended with 7.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window."
+            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window."
         ),
         "the window stays, saying how its join ended: {:?}",
         window.said
@@ -516,7 +520,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     assert!(
         window.says(
             "This machine's node no longer says whether \"Harbour work\" runs on skiff; it may \
-             have ended.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window.\r\n"
+             have ended.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window.\r\n"
         ),
         "it is there still, no key read, and takes back what it said: {:?}",
         window.said
@@ -630,6 +634,33 @@ fn a_window_whose_terminal_goes_as_it_stays_ends_as_its_join_did() {
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
 
+// Council 000066 (F7): the test above sets the hang-up signal aside,
+// so nothing held what a window does that hears it, as every window
+// a person closes does: the signal ends it, before it reads its
+// terminal as gone, and what started it reads no code of a join's
+// but the signal.
+#[test]
+fn a_window_whose_terminal_goes_as_it_stays_is_ended_by_the_hang_up_signal_it_hears() {
+    use std::os::unix::process::ExitStatusExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+    let words = attaching(dir.path(), &node, &["--on", "skiff", "5e55"]);
+
+    let ended = ends_as_its_terminal_goes(words);
+
+    let Some(ended) = ended else {
+        panic!("the window stays and then ends");
+    };
+    assert_eq!(
+        ended.signal(),
+        Some(rustix::process::Signal::HUP.as_raw()),
+        "by the hang-up signal: {ended:?}"
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
 // Council 000066 (F14): a join's program may leave the terminal it
 // shares answering a read with nothing where nothing is typed, as
 // one read by the character with no least count does. That read as
@@ -659,7 +690,7 @@ fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() 
 
     assert!(
         window.says(
-            "its join ended with 7.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window."
+            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window."
         ),
         "the window stays, saying how its join ended: {:?}",
         window.said
@@ -750,10 +781,77 @@ fn a_window_that_stays_on_a_terminal_left_raw_starts_each_line_at_its_left_edge(
     let before = before.expect("the window stays");
     assert!(
         before.ends_with(
-            "\r\"Harbour work\" is still listed on skiff, and its join ended with 7.\n\
-             \rReturn joins it again.\n\r"
+            "\r\u{1b}[K\"Harbour work\" is still listed on skiff, and its join ended with 7.\n\
+             \r\u{1b}[KReturn joins it again.\n\r\u{1b}[K"
         ),
         "each line starts with a return to the left edge: {before:?}"
+    );
+    // Ctrl+C as the terminal hands it on: a signal to what runs there.
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+}
+
+// Council 000068: Ctrl+D on a terminal read by the line ends what is
+// typed there, and a window that stays closed at it as its join had
+// ended until the window came to wait on a terminal that answers a
+// read with nothing. From then it closed nothing at Ctrl+D and no
+// word said so. A read that comes back empty once the terminal has
+// said it has something to read is the end of what is typed, and
+// closes the window as before.
+#[test]
+fn ctrl_d_at_a_window_that_stays_on_a_terminal_read_by_the_line_closes_it_as_its_join_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{4}");
+
+    assert_eq!(
+        window.ends(),
+        Some(7),
+        "as the join there ended: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// The keeper's read of the change before this one: the carriage
+// return that starts each line a window says puts it at the left
+// edge and clears nothing, so where a join left words on that row
+// longer than the line said, their tail stayed to its right and
+// read as the window's. The row is cleared before the line is said.
+#[test]
+fn a_window_that_stays_clears_what_its_join_left_on_the_row_it_speaks_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(
+        dir.path(),
+        1,
+        "printf 'words a join left on its row, longer than any act said'\nexit 7",
+    );
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    let before = window.said_before("\"Harbour work\" is still listed on skiff");
+    let before = before.expect("the window stays");
+    assert!(
+        before.ends_with("\r\u{1b}[K"),
+        "the row is cleared from its left edge before the line: {before:?}"
+    );
+    let before = window.said_before("Return joins it again.");
+    let before = before.expect("it says what Return does");
+    assert!(
+        before.ends_with("\r\u{1b}[K"),
+        "and before each line after it: {before:?}"
     );
     // Ctrl+C as the terminal hands it on: a signal to what runs there.
     window.press("\u{3}");

@@ -9995,16 +9995,23 @@ columns wide, its wrap left off by a join that was killed, showed a
 session's name and neither act, all being one line then). Each line
 it says at a terminal starts with a carriage return, since a join
 that was killed leaves the terminal going down at a new line and not
-back. It runs `WORDS` again at Return, exits 130 at Ctrl+C, whether
+back, and with an erase to the end of the row, so nothing a join
+left there reads as the window's. It runs `WORDS` again at Return,
+exits 130 at Ctrl+C, whether
 the terminal hands it over as a signal or as a key and whatever the
 join ended with, since closing the window is the person's own
 choice and no failure of the join, and exits with the code the join
 ended with once its terminal answers no more, unless the hang-up
-signal a terminal sends as it goes ends it first; a terminal the
-join left answering a read at once, or with nothing where nothing
-is typed, is waited on for its key. While it stays it asks
-`Sessions` again every 2 seconds, hearing a key as it asks as
-between asks, and once they list the session `ended` and not parked
+signal a terminal sends as it goes ends it first, which then is what
+its starter reads; a terminal the join left answering a read at
+once, or with nothing where nothing is typed, is waited on for its
+key. The end of what is typed closes it as a terminal gone does:
+that is Ctrl+D where the join left the terminal read by the line,
+and where it left keys handed on as typed Ctrl+D is a key like any
+other and is passed over. While it stays it asks `Sessions` again
+every 2 seconds, hearing a key as it asks as between asks and before
+an answer that comes with it, and it waits out no ask as it closes;
+once they list the session `ended` and not parked
 it says `TITLE has ended.` and exits with the code the join ended
 with: a home node holds a room's word that a session ended for
 20 seconds before carrying it out ([A Link](#a-link)), so a session
