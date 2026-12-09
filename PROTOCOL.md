@@ -9935,8 +9935,10 @@ holder's record, and a link carries them with its presence (A Link,
 above), so another machine's node says them of a session that
 machine's own link told it with its hold, a minute or two behind
 where nothing else of its presence moves. Neither is said of a
-session no holder keeps, of a holder or a node from before the
-count, of one told as a stub, or of one on another machine that is
+session no holder keeps, of a node from before the count, of a
+holder from before it that no join has marked (the mark a join
+keeps, under what a holder serves), of one told as a stub, or of one
+on another machine that is
 out of reach or ended and not parked, whose last count heard is not
 the count now, though its presence as carried keeps that under
 `joinedAs`, which is no word of now. One parked there, whose holder
@@ -22436,7 +22438,37 @@ window the record, the moment its connection to the holder closes,
 which for a terminal whose way died unsaid is when its machine's end
 of that way does, and all go
 when the program ends. A record from before the count says no
-`joined`, which is not known. `mycelium holds` lists every record whose
+`joined`, which is not known, and its holder says none for as long as
+its session lives, since a holder runs as the program it was started
+as. So a join of such a hold keeps the count in its holder's stead.
+Before it says anything to the holder it makes a mark beside the
+record, a file named `<id>.<nonce>.join` that only its account reads:
+made under a dotted name, locked whole (`flock`) and only then named,
+so it is never seen unlocked while its join lives. The join writes
+nothing in it, and the lock is the join's alone, closed in whatever
+its process starts as that runs its own program. The kernel lets the
+lock go the moment the join's process ends, however it ended, so no
+process is asked whether it lives and nothing waits on a clock.
+Whatever lists what is held reads the marks of a hold whose record
+says no count, and of no other, a holder that counts being the one
+word: as many terminals joined as marks are locked, two joins of one
+session counting two; where none is locked and every mark says a
+time, `joined` 0 with the latest of them as `unjoined_since`; and no
+count still where it has no mark, or where a mark let go says no
+time yet. The node, which watches the folder, waits on each mark's
+lock and, given it, leaves in the place of a mark that says no time
+one that says it, written whole and then named there, the one writer
+of when a terminal left; it then removes the hold's older
+marks that say a time, and any mark of a hold that lies there no
+more. A mark let go while no node watched is stamped as the next
+starts to, later than its join left, so it still reads as a terminal
+lost. A join by a build from before the marks makes none, so its
+hold says no count until a later join of it does; a join of a
+session in a pi host makes none; and a join from another machine
+lives on the session's machine for as long as its login there does,
+so where the person's machine or network goes without a close the
+mark stays locked, and the hold counted, until that login ends.
+`mycelium holds` lists every record whose
 holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left

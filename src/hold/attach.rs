@@ -96,7 +96,9 @@ impl Drop for Raw {
 /// `sizes` is the terminal's new one, and the program's output goes to
 /// `output`. It answers once the holder lets
 /// it go, which it does when the program ends. Once `input` ends, nothing
-/// more is typed, but the program's output still comes.
+/// more is typed, but the program's output still comes. A holder from
+/// before holders counted the terminals joined to them has this join
+/// marked beside its record for as long as it lasts ([`super::joins`]).
 pub async fn join(
     socket: &Path,
     size: Size,
@@ -106,6 +108,9 @@ pub async fn join(
     sizes: mpsc::UnboundedReceiver<Size>,
 ) -> io::Result<()> {
     let stream = UnixStream::connect(socket).await?;
+    // Kept for as long as this join lives, and let go by the kernel
+    // the moment it doesn't, where its holder counts no joins itself.
+    let _mark = super::joins::mark(socket);
     let (mut from, mut to) = stream.into_split();
     to.write_all(&Said::Size(size).encode()).await?;
     if let Some(window) = window {
