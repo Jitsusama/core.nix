@@ -3829,9 +3829,12 @@ Three seams shape a link:
   kept, a patch is counted as a patch and ends no link, and
   nothing it says of a session is weighed. An ask this
   machine's node would put to it is answered here, that it
-  is asked nothing. No line is judged for it or noted as sent
-  it, and no session is kept as told it, so the `talked` this
-  end says of its machine names no cell. Its `Have` being let
+  is asked nothing, whatever its hello says it carries, in
+  words that end `so no quest is asked of it`: the node
+  counts it as not asked. No line is judged for it or noted
+  as sent it, and no session is kept as told it, so the
+  `talked` this end says of its machine names no cell, and
+  its `links` name no machine. Its `Have` being let
   go, nothing an earlier link kept of it is settled by this
   one.
   As the link is taken

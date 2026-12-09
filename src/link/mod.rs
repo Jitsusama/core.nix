@@ -6139,8 +6139,10 @@ impl<S: Store> End<S> {
         }
         let (reading, living, ()) = self.read_living(|_| ()).await?;
         // Read before this end's machine is first said, so that says
-        // them, and they are said again only as they move.
-        if self.unstubbed.is_none() {
+        // them, and they are said again only as they move. The
+        // machine that keeps copies is said none: no presence is
+        // read for it after this, so none said here would move.
+        if self.unstubbed.is_none() && !self.homed.keeps_copies() {
             self.linked.here = stubs::linked(&reading.presences, &self.other);
         }
         let living = living.into_keys().collect();
@@ -6744,13 +6746,17 @@ impl<S: Store> End<S> {
     /// that keeps copies: no ask crosses its link ([`copies`]), so
     /// one framed for it would be held back at the writer and its
     /// asker left to wait for an answer that can't come. The asker
-    /// is answered here instead, in these words.
+    /// is answered here instead, in these words, which end as a
+    /// refusal of a quest's ask written at this end does (the first
+    /// of [`NO_QUEST_ASKED`]): by them this machine's node knows
+    /// that machine was asked nothing, and counts it as not asked.
     fn asks_nothing_of_copies(&self) -> Option<String> {
+        let [asked_none, _] = NO_QUEST_ASKED;
         self.homed.keeps_copies().then(|| {
             format!(
                 "{} is the machine that keeps copies of the quests this machine shares, and \
                  is asked nothing: its link carries each end's hello, what each says of its \
-                 machine and what each says of a quest, and no more",
+                 machine and what each says of a quest, and no more, {asked_none}",
                 self.other
             )
         })
@@ -8152,13 +8158,16 @@ impl<S: Store> End<S> {
         ask: Ask,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if let Some(cannot) = cannot_carry(&ask.asked, &self.said) {
+        // The machine that keeps copies is asked nothing whatever
+        // its hello says it carries, so which refusal an asker
+        // hears is none of that machine's to choose.
+        let copies = self.asks_nothing_of_copies();
+        if let (None, Some(cannot)) = (&copies, cannot_carry(&ask.asked, &self.said)) {
             let why = format!("{}'s mycelium is too old to {cannot}", self.other);
             self.too_old(&ask.asked, why, ask.answer);
             return Ok(());
         }
-        let unframed = self.frames_no_bare_word(&ask.asked);
-        if let Some(why) = unframed.or_else(|| self.asks_nothing_of_copies()) {
+        if let Some(why) = copies.or_else(|| self.frames_no_bare_word(&ask.asked)) {
             // The asker may have given up; then nobody hears it.
             let _ = ask.answer.send(Err(why));
             return Ok(());
