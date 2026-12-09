@@ -18,6 +18,12 @@ use std::path::Path;
 
 use serde_json::Value;
 
+mod hold;
+
+pub(crate) use hold::alone;
+#[cfg(test)]
+pub(crate) use hold::tests::{held, waiting};
+
 /// What becomes of a record until its own sync is done, and where
 /// that fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -191,24 +197,6 @@ fn folder_of(path: &Path) -> &Path {
         .unwrap_or(Path::new("."))
 }
 
-/// Holds `folder` to one writer for as long as what this answers is
-/// kept. Whoever reads a record there and then puts one in its place
-/// (a resume, a widening, Joel's press of Stop) holds it from that
-/// read to the place, so none of them writes the copy it read over
-/// what another placed since. A press waits here only while another
-/// such record is being put in place, its syncs included. A reader
-/// keeping a stop said doesn't hold it, so a stop said waits on no
-/// other record's syncs: it writes only where it read no record.
-///
-/// # Errors
-///
-/// Why the folder couldn't be opened or held.
-pub(crate) fn alone(folder: &Path) -> io::Result<File> {
-    let held = File::open(folder)?;
-    held.lock()?;
-    Ok(held)
-}
-
 /// Puts `record` in place at `path` as [`place`] does, unless a
 /// record reads there and `stays`. What is there is read once, so
 /// what was judged is what is left or written over. Answers whether
@@ -262,6 +250,7 @@ mod tests {
     use std::os::fd::AsRawFd;
     use std::path::PathBuf;
 
+    mod holding;
     mod stopping;
 
     /// What was there as a sync was asked.
@@ -298,11 +287,14 @@ mod tests {
     /// Notes a sync of `file` with what it holds now, and refuses it
     /// where the case on this thread has such a sync refused. What
     /// the note itself can't read is no sync's failure, so it ends the
-    /// case saying so.
+    /// case saying so. Whether its folder is held then is noted too,
+    /// for a case that watches that (src/placed/hold.rs).
     pub(super) fn noted(file: &File) -> io::Result<()> {
         let asked = |file: &File| file.metadata().expect("what is synced can be asked of");
         let folder = asked(file).is_dir();
         let open = format!("/proc/self/fd/{}", file.as_raw_fd());
+        let path = fs::read_link(&open).expect("/proc names what is open");
+        hold::tests::noted(if folder { &path } else { folder_of(&path) });
         let synced = if folder {
             let mut names: Vec<String> = fs::read_dir(open)
                 .expect("/proc lists an open folder")
@@ -312,8 +304,7 @@ mod tests {
             names.sort();
             Synced::Folder(names)
         } else {
-            let named = fs::read_link(open).expect("/proc names an open file");
-            let name = named.file_name().unwrap_or_default().to_string_lossy();
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
             Synced::Record(name.into_owned(), asked(file).len())
         };
         SYNCED.with_borrow_mut(|all| all.push(synced));

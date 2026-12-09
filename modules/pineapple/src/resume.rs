@@ -244,8 +244,8 @@ pub struct Resumed {
 ///
 /// # Errors
 ///
-/// Why a record couldn't be rewritten; those before it stay resumed, and
-/// the resume isn't kept, so a stop heard late stands.
+/// As [`resume_only`] fails; those before it stay resumed, and the
+/// resume isn't kept, so a stop heard late stands.
 pub fn resume(folder: &Path, scope: &str, at: u64, by: &str) -> io::Result<Resumed> {
     let ended = resume_only(folder, scope, at, by, |_| true)?;
     let unkept = note(folder, scope, at, by);
@@ -325,13 +325,13 @@ pub fn ended(stop: &Value) -> bool {
     !stop.get("resumed").is_none_or(Value::is_null)
 }
 
-/// As [`resume`], but only the stops whose records `keep` picks, so a
-/// reader in shadow ends only the stops it wrote in shadow, never one
-/// that stands for real.
+/// As [`resume`], but only the stops whose records, as listed, `keep`
+/// picks, so a reader in shadow ends only the stops it wrote in
+/// shadow, never one that stands for real.
 ///
 /// # Errors
 ///
-/// Why a record couldn't be read again or rewritten; those before it stay resumed.
+/// Why the folder couldn't be held, or a record read or rewritten; those before it stay resumed.
 pub fn resume_only(
     folder: &Path,
     scope: &str,
@@ -344,8 +344,8 @@ pub fn resume_only(
         .into_iter()
         .filter(|stop| names(stop, scope) && keep(&stop.record))
     {
-        // Read again with the folder held (src/placed.rs), and left
-        // where it is no longer the stop listed, as one pressed since.
+        // Read again with the folder held (src/placed/hold.rs), and left
+        // where it isn't the stop listed and judged, as one pressed since.
         let _alone = crate::placed::alone(folder)?;
         let Some(mut record) = crate::placed::there(&stop.file)?
             .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"])
@@ -372,7 +372,7 @@ pub fn resume_only(
 ///
 /// # Errors
 ///
-/// Why a record couldn't be rewritten; those before it stay resumed.
+/// As [`resume_only`] fails; those before it stay resumed.
 pub fn as_joel(
     folder: &Path,
     scope: &str,
