@@ -323,6 +323,18 @@ QtObject {
             [{ gone: "g", why: "w" }, { gone: "g", why: "w" }]);
         expect("no words at all, empty ones rather than a throw",
             Looks.goneWords(undefined, true), { gone: "", why: "" });
+        const early = Object.assign({}, said,
+            { unheard: { gone: "its session isn't heard yet", why: "Return again" } });
+        expect("no session heard yet, the unheard words, never that it has ended or moved on;"
+            + " with none of those, or empty ones, its own still",
+            [Looks.goneWords(early, "unheard"), Looks.goneWords(early, true),
+                Looks.goneWords(early, false), Looks.goneWords(said, "unheard"),
+                Looks.goneWords({ gone: "g", why: "w", unheard: { gone: "" } }, "unheard")],
+            [{ gone: "its session isn't heard yet", why: "Return again" },
+                { gone: "its session has moved on", why: "Agents lists it" },
+                { gone: "its session isn't here", why: "it has ended" },
+                { gone: "its session isn't here", why: "it has ended" },
+                { gone: "g", why: "w" }]);
 
         // A look a cloud room's session raised as its want, since no launcher reads the room's
         // looks folder, read back as a look (LookWants.js), in the words harness look-want.ts

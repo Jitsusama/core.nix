@@ -21,6 +21,10 @@
         "moved": {
           "gone": "its session has moved on",
           "why": "it works on another quest now, so the look leads nowhere; Agents lists it"
+        },
+        "unheard": {
+          "gone": "its session isn't heard yet",
+          "why": "the sessions here haven't come in yet; Return on it again in a moment"
         }
       }
     },
