@@ -5003,8 +5003,8 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
 # What the line's foot says over a line that begins a start where the places to start in
 # aren't listed, and why such a one starts nothing: the agents daemon lists places for
 # the shell its service manager started alone (places.rs), which the sandbox's isn't.
-STARTS_NOWHERE = "starts nothing: the repositories to start in aren't listed"
-UNPLACED = "the repositories to start in weren't listed: only the launcher lists places here"
+STARTS_UNLISTED = "starts nothing: the repositories to start in aren't listed"
+UNLISTED = "the repositories to start in weren't listed: only the launcher lists places here"
 
 
 def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(
@@ -5044,12 +5044,12 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     shell.launcher_until(
         lambda shown: (
             shown["line"]["typed"] == words
-            and shown["line"]["about"] == STARTS_NOWHERE
+            and shown["line"]["about"] == STARTS_UNLISTED
             and shown["line"]["footEnds"] > 0
         )
     )
     shell.send_key("ret")
-    told = f"start failed: {UNPLACED}\n{words}\n\nAttached:\n- window: "
+    told = f"start failed: {UNLISTED}\n{words}\n\nAttached:\n- window: "
     sent = reached(STEER / "VOID", "start failed: ")
     assert [one.startswith(told) and one.endswith(said_over) for one in sent] == [True], sent
     # His words left the line for the list, under the void's own first line, and wait on it.
@@ -5071,7 +5071,7 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     # nothing said of it.
     shell.send_chars(words)
     shell.launcher_until(
-        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_NOWHERE
+        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_UNLISTED
     )
     led = shell.showing()["line"]
     assert led["talks"], led
