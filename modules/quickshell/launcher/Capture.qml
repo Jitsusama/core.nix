@@ -609,14 +609,18 @@ Provider {
     // key takes rows away and never puts one in a place of its own; the
     // answer, a moment later, takes its place (ReadyRows' searched). A
     // daemon that can't search leaves them found here as they were, by
-    // the folders as Taken read them, saying so once.
+    // the folders as Taken read them, saying so once. It's searched all
+    // the same, as Programs' is, and the rows decide whether that asks
+    // it: turned away here by its refusal alone, it was asked again by
+    // nothing but a hello, however long ago it refused (a council,
+    // 2026-12-09).
     function named(letters) {
-        if (ready.searchless)
-            return Taken.named(letters, provider.takenIn, provider.most)
-                .map(path => provider.takenRow(path, ""));
         const answer = ready.search(letters, provider.most);
         if (answer !== null)
             return ready.foundRows(answer);
+        if (ready.searchless)
+            return Taken.named(letters, provider.takenIn, provider.most)
+                .map(path => provider.takenRow(path, ""));
         const words = Fuzzy.words(letters);
         const need = Fuzzy.letters(words);
         const last = ready.found.words !== null

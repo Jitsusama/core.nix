@@ -1548,7 +1548,8 @@ Provider {
                     + "session's machine is out of reach, and only that he saw it is kept");
                 return;
             }
-            looksSeenAway = LookWants.readAway(looksSeenAway, one.id, choice);
+            looksSeenAway = LookWants.readAway(looksSeenAway, one.id,
+                Object.assign({ says: LookWants.saysOf(heardNow) }, choice));
             console.info(`Now: look ${Presented.quoted(one.id)} was read while its session's `
                 + "machine is out of reach: off his list, and said so to it once it's back");
             return;
@@ -1568,7 +1569,31 @@ Provider {
     // is let go, so it's on his list as the ask it is: held, it was neither sent, let go
     // nor listed until the shell next started (#9099's round).
     property var looksSeenAway: ({})
-    onWantLooksHeardChanged: looksSeenBack()
+    onWantLooksHeardChanged: {
+        looksReworded();
+        looksSeenBack();
+    }
+    // A session's want keeps one id through every look it raises while another stands (the
+    // harness's wants.ts: its kind, and when that kind first stood), so its second look, or
+    // the one beneath once he answered the topmost, is heard under the id his answer to the
+    // first is kept by. Kept on, the new look was off his list as one answered, and nothing
+    // he pressed reached it: "answered already", to the journal alone. An answer, or a read
+    // kept while its machine was away, is for the look as it then read, and is let go once
+    // the look heard under its id reads otherwise, so that one is his to read and answer.
+    function looksReworded() {
+        const moved = LookWants.reworded(wantLooksHeard, lookAnswers, looksSeenAway);
+        if (moved.length === 0)
+            return;
+        const left = Object.assign({}, lookAnswers);
+        for (const id of moved) {
+            delete left[id];
+            looksSeenAway = LookWants.readAway(looksSeenAway, id, null);
+            console.info(`Now: look ${Presented.quoted(id)} reads otherwise than when he `
+                + "answered it, its session having raised another under its id: it's on his "
+                + "list as the look it now is");
+        }
+        lookAnswers = left;
+    }
     function looksSeenBack() {
         for (const id of LookWants.saidBack(wantLooksHeard, looksSeenAway, lookAnswers))
             looksSeenAway = LookWants.readAway(looksSeenAway, id, null);
@@ -1627,6 +1652,9 @@ Provider {
         answersSent += 1;
         const sent = answersSent;
         const at = Date.now();
+        // What it said as he answered it, kept with the answer (looksReworded); a file's
+        // look, settled by its file, keeps none.
+        const says = one.want !== undefined ? LookWants.saysOf(one) : undefined;
         // One a session raised as its want goes back through that want (wantAnswered).
         const told = one.want !== undefined ? Object.assign({ steer: null }, one.want)
             : Looks.answer(one, choice, lookCell(one), at);
@@ -1635,23 +1663,26 @@ Provider {
                 + ` address ${Presented.quoted(one.address ?? null)},`
                 + ` quest ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers, { [one.id]: { label: choice.label,
-                at: at, sent: sent, failed: "nobody" } });
+                at: at, sent: sent, failed: "nobody", says: says } });
             return;
         }
         // A row held still on screen (Steady.js) can offer a want-look's choices after its
         // session lowered its want, so one is answered only while For You still lists it. A
         // file's look is settled by its file, which Looks.answer reads, so it isn't asked.
-        // One read away is off his list while it's held, so it's asked of those heard.
+        // One read away is off his list while it's held, so it's asked of those heard. One
+        // listed under its id that reads otherwise is another look of its session's, which
+        // an answer to this one would answer where it offers the same choice.
         const listed = looksSeenAway[one.id] === undefined ? looks : wantLooksHeard;
-        if (one.want !== undefined
-            && !listed.waiting.concat(listed.reading).some(each => each.id === one.id)) {
-            console.info(`Now: look ${Presented.quoted(one.id)} was taken back, so it wasn't`
+        const now = listed.waiting.concat(listed.reading).find(each => each.id === one.id);
+        if (one.want !== undefined && (now === undefined || LookWants.saysOf(now) !== says)) {
+            console.info(`Now: look ${Presented.quoted(one.id)} was `
+                + `${now === undefined ? "taken back" : "replaced by another"}, so it wasn't`
                 + ` answered`);
             return;
         }
         const before = lookAnswers[one.id];
         lookAnswers = Object.assign({}, lookAnswers,
-            { [one.id]: { label: choice.label, at: at, sent: sent } });
+            { [one.id]: { label: choice.label, at: at, sent: sent, says: says } });
         const heard = (put, answer, reached, refused) => {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
@@ -1692,7 +1723,8 @@ Provider {
             // escaped too, since a reader may split on any of them.
             console.warn(`Now: the answer to look ${Presented.quoted(one.id)} for`
                 + ` ${Presented.quoted(told.address)} was ${words[failed]}`);
-            left[one.id] = { label: choice.label, at: Date.now(), sent: sent, failed: failed };
+            left[one.id] = { label: choice.label, at: Date.now(), sent: sent, failed: failed,
+                says: says };
             provider.lookAnswers = left;
         };
         if (told.steer === null)

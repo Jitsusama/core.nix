@@ -663,6 +663,22 @@ Scope {
             return "out";
         return mark.again && age < searchlessFor ? "left" : "again";
     }
+    // Whether an answer to `words` is on its way: they're the words asked, and their ask
+    // stands inside its bound. What a place holds a key for and tells a terminal's find
+    // is coming. Read from `asking` alone, an ask made again and left, unanswered past its
+    // bound too, held every key typed back to its words for an answer that wasn't coming,
+    // and had a find wait on it, where the notices and words typed inside a row hold none
+    // for one left (a council, 2026-12-09).
+    function answerComing(words) {
+        if (asking !== words)
+            return false;
+        const given = onTheirWay.get(words);
+        return given !== undefined && askStands(given) === "out";
+    }
+    // Whether an answer to the words asked, whichever they are, is on its way.
+    function searchComing() {
+        return asking !== "" && answerComing(asking);
+    }
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0
@@ -681,8 +697,12 @@ Scope {
     property string reasked: ""
     property string lostTwice: ""
     // How many rows the last ask was made for (`most`), so words asked again at a hello with
-    // nothing lost are asked for as many. Kept in place, as `typedAsks` is.
-    readonly property var searchAsks: ({ most: 0 })
+    // nothing lost are asked for as many. Kept in place, as `typedAsks` is. With it, the
+    // words the last search left unasked, its daemon refusing and its rows drawn, for a
+    // hello to ask: a hello ended the unasked minute and nothing more, so a place's head
+    // said it was searched again over rows the place had matched by itself, till the next
+    // key (a council, 2026-12-09). Null once any search after it runs or the search ends.
+    readonly property var searchAsks: ({ most: 0, unasked: null })
 
     // Whether the daemon said it can't search, so a place that can matches
     // its rows itself, as it did before, said once in the journal. It's
@@ -716,7 +736,7 @@ Scope {
 
     // A daemon said hello, so it's asked again: one put in a refusing daemon's place by a
     // switch was left unasked for the rest of the old one's minute, and for good by Quests
-    // and Capture, which ask nothing while it's searchless. The journal says that it's
+    // and Capture, which asked nothing while it was searchless. The journal says that it's
     // asked, and no more: whether it can search is its answer's to say.
     function askedAtHello() {
         if (!searchless)
@@ -778,6 +798,7 @@ Scope {
             reasked = "";
             lostTwice = "";
         }
+        searchAsks.unasked = null;
         if (found.words === words)
             return found;
         if (foundKept.has(words)) {
@@ -785,6 +806,8 @@ Scope {
             return found;
         }
         const asks = !searchless || !refusedLately(searchlessAt);
+        if (!asks && link && drawn)
+            searchAsks.unasked = { words, most };
         const given = onTheirWay.get(words);
         const stands = given === undefined ? "" : askStands(given);
         const still = asking === words;
@@ -841,8 +864,9 @@ Scope {
             // would be left unasked of it.
             ready.askedAtHello();
             ready.typedAtHello();
-            // Words lost are the ones asked last, so they're asked before any found.
-            const was = ready.lost ?? stood;
+            // Words lost are the ones asked last, and words left unasked the ones searched
+            // last, so either is asked before any found, which may be older words' finding.
+            const was = ready.lost ?? ready.searchAsks.unasked ?? stood;
             if (was === null)
                 return;
             ready.lost = null;
@@ -881,6 +905,7 @@ Scope {
         lost = null;
         reasked = "";
         lostTwice = "";
+        searchAsks.unasked = null;
         searchesEnded += 1;
     }
 
