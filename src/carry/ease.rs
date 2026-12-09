@@ -996,7 +996,9 @@ fn carried(
     // placed instead. A machine may take a session in one fence and
     // none in another, so the machines no session at all could go to
     // are left out first, and the rest screened again for each cell.
-    let (peers, left_out) = bringing_any_back(here.declared, peers);
+    let (peers, mut left_out) = bringing_any_back(here.declared, peers);
+    // A room a run holds whole takes none of them either.
+    let peers = lent_to_no_run(peers, &mut left_out, now);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() && aside.is_none() {
@@ -1473,6 +1475,41 @@ fn bringing_any_back(here: Option<&Declared>, peers: &[Machine]) -> (Vec<Machine
         .cloned()
         .collect();
     (taken, left_out)
+}
+
+/// Those of `peers` no run holds whole at `now`, with why each other
+/// is left out added to `left_out`. A room says as its `lent` who
+/// borrowed it whole and until when ([`crate::room::Lent`]): its queue
+/// lets no other run in until then, and a session nobody asked to
+/// carry there would work beside a run promised the room alone. What
+/// the room declares doesn't say so, since that is its image's word
+/// and the lending its queue's. A node passes a lending on with its
+/// end held to no clock, so the look holds it to its own: one whose
+/// end isn't ahead of `now` holds the room no longer, and one whose
+/// end can't be read as a time is held as standing, since nothing
+/// shows the room free.
+fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestamp) -> Vec<Machine> {
+    peers
+        .into_iter()
+        .filter(|machine| {
+            let Some(lent) = machine.room.as_ref().and_then(|room| room.lent.as_ref()) else {
+                return true;
+            };
+            let (name, to) = (&machine.name, &lent.to);
+            match lent.until.parse::<Timestamp>() {
+                Ok(until) if until <= now => return true,
+                Ok(until) => left_out.push(format!(
+                    "{name} is lent whole to {to} until {until}, so it takes no session \
+                     carried there until then"
+                )),
+                Err(_) => left_out.push(format!(
+                    "{name} is lent whole to {to} until a time that can't be read, so it \
+                     takes no session carried there"
+                )),
+            }
+            false
+        })
+        .collect()
 }
 
 /// Those of `peers` a session in the fence `kind` may be carried to by
