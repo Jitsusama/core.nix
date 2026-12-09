@@ -24,12 +24,15 @@
 //! the daemon serves none of them and sends no notice. It writes each
 //! row down in would-tell.jsonl as it first appears, in shadow or live,
 //! and again as it goes from one to the other, with the message for
-//! Joel's own Slack, which a live reader tells his phone of a live row
-//! from (src/bin/pineapple-slack/alerts.rs).
+//! Joel's own Slack as it would be sent. A live reader tells his phone
+//! of a live row from that line's title, words and link, making the
+//! message anew (src/bin/pineapple-slack/alerts.rs).
 //!
-//! Long because the cases of a notice tried again drive its private look
-//! with a clock of their own, so they live beside it, as does the case of
-//! the look at what a stop paused, private too and driven the same way.
+//! Long because the cases of what its private look tells, a notice tried
+//! again and a row told anew as it goes between shadow and live, drive
+//! that look with a clock of their own, so they live beside it, as does
+//! the case of the look at what a stop paused, private too and driven
+//! the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -587,8 +590,9 @@ struct Tried {
     last: Instant,
 }
 
-/// Writes a row down in would-tell.jsonl as it first appears, with the
-/// message Joel's phone is told.
+/// Writes a row down in would-tell.jsonl as it is first told by a name
+/// ([`told_as`]), so as it first appears and again as it goes between
+/// shadow and live, with the message Joel's own Slack would be sent.
 fn write_down(state: &Path, row: &Value, live: bool) {
     let would = json!({
         "at": now_ms(),
@@ -707,8 +711,10 @@ fn close(busctl: &Path, shown: &Shown) {
     }
 }
 
-/// The message Joel's own Slack is sent for a row, in the alert's one
-/// form (src/phone.rs), which the safe word's reader sends.
+/// The message Joel's own Slack would be sent for a row, in the alert's
+/// one form (src/phone.rs). Nothing sends this copy: the safe word's
+/// reader makes its own in that form from the line's title, words and
+/// link, and through a gateway what goes may differ from it.
 fn dm(row: &Value) -> String {
     phone::text(Alert {
         title: row["title"].as_str().unwrap_or_default(),
@@ -1118,12 +1124,13 @@ mod tests {
 
     /// What `state` holds of a case's stand-ins: how often notify-send
     /// knocked, what busctl was asked to close, and whether each line
-    /// written down for Joel's phone is in shadow.
+    /// written down for Joel's phone is in shadow, as a reader takes
+    /// every line that doesn't say it is live.
     fn knocked_closed_written(state: &Path) -> (usize, String, Vec<bool>) {
         let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
         let written = kept("would-tell.jsonl")
             .lines()
-            .map(|line| line.contains("\"shadow\":true"))
+            .map(|line| !line.contains("\"shadow\":false"))
             .collect();
         (
             kept("knocks").lines().count(),
