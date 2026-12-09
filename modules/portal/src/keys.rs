@@ -140,7 +140,6 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
 fn ended_once(mut bytes: Vec<u8>) -> Vec<u8> {
     let last = bytes.len().saturating_sub(1);
     if let Some(early) = bytes.iter().position(|byte| *byte == b'~')
-        && early < last
         && bytes[last] == b'u'
     {
         bytes[last] = b'~';
