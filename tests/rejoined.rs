@@ -948,3 +948,90 @@ fn ctrl_c_spelt_out_as_let_go_closes_no_window_that_stays() {
     window.press("\u{3}");
     assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
 }
+
+// Council 000066 (F5): a window finds out for two seconds whether
+// its session still runs before it says it stays, and on a terminal
+// a join left handing Ctrl+C on as a key, a Ctrl+C typed then was
+// dropped with all else typed before the line was said: the person
+// had closed the window and it stayed. The window hears keys from
+// the moment its join has ended, and Ctrl+C then closes it as
+// Ctrl+C does.
+#[test]
+fn ctrl_c_handed_on_as_a_key_before_a_window_says_it_stays_closes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    let asks = node_telling_of_asks(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    asks.recv_timeout(PATIENCE)
+        .expect("the window asks whether its session runs");
+    window.press("\u{3}");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "as a shell says Ctrl+C, not staying: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// Council 000066 (F9): a program joined may leave the terminal
+// spelling keys out, each as a control sequence, where the window
+// could not take that mode back or was not yet told to: Ctrl+C then
+// comes as no single byte, and the window passed it over and stayed.
+// The spelling one keyboard protocol gives Ctrl+C closes it as
+// Ctrl+C does.
+#[test]
+fn ctrl_c_spelt_out_by_a_keyboard_protocol_closes_a_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{1b}[99;5u");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "as a shell says Ctrl+C: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// The same, as the other way of spelling keys out gives Ctrl+C: the
+// key's code after its modifiers, where the first gives it before.
+#[test]
+fn ctrl_c_spelt_out_with_its_modifiers_first_closes_a_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{1b}[27;5;99~");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "as a shell says Ctrl+C: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
