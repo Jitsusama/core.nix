@@ -618,6 +618,8 @@ mod tests {
         /// The ask the node is a second in answering, and the key
         /// the person presses as it is asked.
         presses_at: Option<(usize, Key)>,
+        /// Whether the node answers that ask at once all the same.
+        prompt: bool,
     }
 
     impl Scripted {
@@ -660,7 +662,7 @@ mod tests {
                 Some((at, key)) if at == self.asked => {
                     let unpressed = self.unpressed.take().expect("a key is waited for");
                     unpressed.send(key).expect("its answer is waited for");
-                    true
+                    !self.prompt
                 }
                 _ => false,
             };
@@ -1418,6 +1420,88 @@ mod tests {
             ),
             Still::Ended("c".to_owned()),
             "a hosted conversation is found by its host and id"
+        );
+    }
+
+    // Council 000068: the key and the node's answer were waited for in
+    // no order, so a key pressed as the node said its session had ended
+    // went unheard two times in three, and the window closed with its
+    // join's code where the person had closed it themselves. A key is
+    // heard first. Asked over and over, since one try alone passes by
+    // chance.
+    #[tokio::test(start_paused = true)]
+    async fn a_key_pressed_as_the_node_answers_is_heard_before_the_answer() {
+        for _ in 0..32 {
+            let mut joining = Scripted {
+                keys: Some(VecDeque::new()),
+                presses_at: Some((6, Key::CtrlC)),
+                prompt: true,
+                ends_at: Some(6),
+                ..Scripted::ending(&[(7, 0)])
+            };
+
+            let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+            assert_eq!(
+                ended.expect("it ends"),
+                INTERRUPTED,
+                "the key closes it, not the node's word: {:?}",
+                joining.said
+            );
+        }
+    }
+
+    // Council 000068: a key heard while the node was asked ended the
+    // window's wait at once, yet the command went on waiting: the ask
+    // ran on a thread the runtime waits for as it ends, so a node that
+    // took an ask and answered nothing held a window the person had
+    // closed for as long as the ask may take. The ask is left behind:
+    // once the runtime has ended, the node's end of it still waits to
+    // answer, where one waited out reads as closed.
+    #[test]
+    fn an_ask_the_node_leaves_unanswered_is_not_waited_out_as_the_command_ends() {
+        use std::io::{BufRead as _, BufReader, Read as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let (took, taken) = oneshot::channel();
+        std::thread::spawn(move || {
+            let (asking, _) = listens.accept().expect("the ask arrives");
+            let mut asked = BufReader::new(asking);
+            let mut line = String::new();
+            asked.read_line(&mut line).expect("the ask is read");
+            let _ = took.send(asked.into_inner());
+        });
+        let mut over = Over {
+            words: Vec::new(),
+            node,
+            on: "skiff".to_owned(),
+            target: Target::Held("5e55".to_owned()),
+            closes: Vec::new(),
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let mut asking = runtime.block_on(async {
+            tokio::select! {
+                biased;
+                still = over.still() => panic!("the node answered nothing, yet: {still:?}"),
+                asking = taken => asking.expect("the node took the ask"),
+            }
+        });
+        // As the command ends once a key has closed its window.
+        drop(runtime);
+
+        asking
+            .set_nonblocking(true)
+            .expect("the node's end answers at once");
+        let mut more = [0_u8; 1];
+        assert_eq!(
+            asking.read(&mut more).map_err(|error| error.kind()),
+            Err(io::ErrorKind::WouldBlock),
+            "the ask still waits for its answer: nothing waited it out"
         );
     }
 }
