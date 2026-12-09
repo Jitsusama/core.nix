@@ -91,6 +91,7 @@ fn a_stop_weighed_again_is_written_down_as_heard_when_its_record_in_place_says()
     first.wait().expect("the reader is gone");
     // As a reader stopped before its round was kept as judged leaves it.
     std::fs::write(&mark, unjudged).expect("the mark as it was");
+    let old = heard_as_said(&home.join("state/pineapple/stops"));
     let stops = records(&home.join("state/pineapple/stops"));
     let mut again = reader(&home, &origin);
     until_decided(&home, 8);
@@ -112,6 +113,17 @@ fn a_stop_weighed_again_is_written_down_as_heard_when_its_record_in_place_says()
          written down as heard when that record says, not when it was weighed again: \
          the stops heard since one in its thread are counted from those times, and a \
          stop said before it isn't one: {stops:?} {said:?}"
+    );
+    let aged: Vec<_> = weighed_again
+        .filter(|line| line["key"] == old.as_str())
+        .map(|line| &line["gate"])
+        .collect();
+    assert_eq!(
+        aged,
+        ["held:too-old"],
+        "the stop said an hour ago, its record saying it was heard five seconds \
+         after, is as old as the reader's clock says when it is weighed again, not \
+         as its record does, so its thread is told nothing that late: {said:?}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
@@ -148,4 +160,27 @@ fn a_stop_whose_record_cant_be_read_is_followed_as_one_standing_and_said_so() {
          {said:?} {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// Rewrites the record in `stops` of the stop said first as heard five
+/// seconds after it was said, as a reader that was running then would
+/// have kept it, and answers its id.
+fn heard_as_said(stops: &std::path::Path) -> String {
+    let said = |record: &serde_json::Value| -> Option<u64> {
+        record["said_at"].as_str()?.split('.').next()?.parse().ok()
+    };
+    let (path, mut record, at) = std::fs::read_dir(stops)
+        .expect("the stops' folder lists")
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter_map(|path| {
+            let text = std::fs::read_to_string(&path).ok()?;
+            let record: serde_json::Value = serde_json::from_str(&text).ok()?;
+            let at = said(&record)?;
+            Some((path, record, at))
+        })
+        .min_by_key(|(_, _, at)| *at)
+        .expect("a stop's record is kept");
+    record["heard_at"] = ((at + 5) * 1000).into();
+    std::fs::write(&path, record.to_string()).expect("the record as heard then");
+    record["id"].as_str().expect("a stop's id").to_owned()
 }

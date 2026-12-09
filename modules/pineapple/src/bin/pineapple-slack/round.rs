@@ -295,8 +295,10 @@ struct Weighed<'a> {
     thread: String,
     /// When it was said, as its record writes it.
     said_at: String,
-    /// When it was weighed, in milliseconds, which a stop it says is
-    /// heard as; what else it says is heard as its line is written.
+    /// When it was weighed, in milliseconds: the record it keeps for
+    /// a stop says the stop was heard then, and a stop's reply is aged
+    /// by it, though its line takes the time of a record already in
+    /// place; what else it says is heard as its line is written.
     now: u64,
 }
 
@@ -411,12 +413,16 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
     // other is heard as its line is written: the daemon takes a line
     // heard after Joel's last press on its row for one he hasn't
     // seen, and one stamped before the rest of the round was weighed
-    // and answered could land after that press unseen.
-    let now = if decision.stops() {
+    // and answered could land after that press unseen. The rules and
+    // the reply's own line go by this reader's clock all the same: a
+    // stop weighed again long after its record says it was heard is
+    // as old as it is now, and too old to answer.
+    let (heard, now) = if decision.stops() {
         let kept = stood.as_ref().and_then(|stop| stop["heard_at"].as_u64());
-        kept.unwrap_or(weighed.now)
+        (kept.unwrap_or(weighed.now), weighed.now)
     } else {
-        millis()
+        let now = millis();
+        (now, now)
     };
     let source = weighed.source();
     let read_at = now / MILLIS;
@@ -441,7 +447,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
         Gate::Through(_) if stood.as_ref().is_some_and(resume::ended) => Gate::Held(RESUMED),
         gated => gated,
     };
-    let entry = record::line(&source, decision, gated, now, reader.shadow);
+    let entry = record::line(&source, decision, gated, heard, reader.shadow);
     if let Err(error) = record::append(&state.join("decisions.jsonl"), &entry) {
         eprintln!("<3>couldn't write a decision down: {error}");
     }

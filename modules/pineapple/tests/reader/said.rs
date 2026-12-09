@@ -107,6 +107,13 @@ fn joels_resume_ends_the_stop_of_its_round_said_before_it_and_not_the_one_said_a
         [&json!("joel"), &Value::Null],
         "his resume ends the stop said before it and leaves the one said after it"
     );
+    assert_eq!(
+        [&said[0]["gate"], &said[2]["gate"]],
+        [&json!("through:first-in-thread"); 2],
+        "each stop's reply is let through: the earlier was followed before his \
+         resume ended it, and the later, which stands, isn't held for the stop \
+         resumed beside it in its thread: {said:?}"
+    );
     let journal = journal(&home);
     let at = |said: &str| -> Vec<usize> {
         let lines = journal.lines().enumerate();
