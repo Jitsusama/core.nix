@@ -4813,6 +4813,9 @@ mod tests {
     #[test]
     fn ctrl_and_caret_goes_to_the_cell_shown_before_and_after_a_count_to_that_buffer() {
         let mut opened = among_turns();
+        // Where it opens none it stands on the cell and says so, a
+        // selection ended as any note that stands there ends one.
+        opened.type_in("v");
         opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
         said_in_normal(&opened, "no cell before this one");
         assert_eq!(opened.asked(), [""; 0], "back asked the node of no cell");
@@ -4840,6 +4843,80 @@ mod tests {
         let both = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
         opened.struck_at(KeyCode::Char('^'), both, after(10));
         asked_for_and_shown(&mut opened, "MIRROR");
+        // The number of the buffer shown, the third, stays on it, a
+        // selection standing as it stood.
+        opened.pressed_at(KeyCode::Char('v'), after(12));
+        opened.pressed_at(KeyCode::Char('3'), after(12));
+        opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, after(12));
+        let selects = opened.window.modes.selects();
+        assert!(selects.is_some(), "the buffer shown ended a selection");
+        assert_eq!(opened.asked(), [""; 0], "the buffer shown was asked for");
+    }
+
+    /// Hears the node join the cell a key over a list asked for, and
+    /// holds the window to it with the keys the window's. A list
+    /// left tells the node too that no row of it is looked at.
+    fn left_the_list_for(opened: &mut Opened, address: &str) {
+        let asked = opened.asked();
+        assert!(asked.contains(&format!("join {address}")), "{asked:?}");
+        let script = format!("echo at {address}; sleep 30");
+        opened.hears_joined(address, &script);
+        opened.until(&format!("at {address}"));
+        shows_in_normal(opened, address);
+    }
+
+    #[test]
+    fn ctrl_and_caret_over_a_list_leaves_it_for_the_cell_before_and_stays_where_none_opens() {
+        let mut opened = among_turns();
+        // Each press is one of its own, read well after the last.
+        let start = Instant::now() + Duration::from_secs(60);
+        let after = |seconds: u64| start + Duration::from_secs(seconds);
+        let caret = KeyCode::Char('^');
+        let six = KeyCode::Char('6');
+        let one_of_one = |opened: &Opened| lists(opened, "Buffers", "1 of 1");
+        // With no cell shown before this one the list stays up and
+        // says so, as his editor's stays under its error.
+        runs(&mut opened, "ls");
+        let _looked = opened.asked();
+        opened.struck_at(caret, KeyModifiers::CONTROL, after(2));
+        notes(&opened, &["no cell before this one"]);
+        assert!(one_of_one(&opened), "{:?}", opened.rows());
+        // So it does under a count no buffer has, and under a command
+        // that opens none.
+        opened.pressed_at(KeyCode::Char('7'), after(4));
+        opened.struck_at(six, KeyModifiers::CONTROL, after(4));
+        notes(&opened, &["buffer 7 does not exist", ":ls lists them"]);
+        assert!(one_of_one(&opened), "{:?}", opened.rows());
+        runs(&mut opened, "bn");
+        notes(&opened, &["no other buffer", ":e opens a cell"]);
+        assert!(one_of_one(&opened), "{:?}", opened.rows());
+        assert_eq!(opened.window.modes.mode, Mode::Listed(String::new()));
+        let joins = |ask: &String| ask.starts_with("join");
+        assert!(!opened.asked().iter().any(joins), "a cell was asked for");
+        // The number of the buffer shown leaves the list for it.
+        opened.pressed_at(KeyCode::Char('1'), after(6));
+        opened.struck_at(caret, KeyModifiers::CONTROL, after(6));
+        shows_in_normal(&opened, "GATE01");
+        assert!(!one_of_one(&opened), "the list floats still");
+        assert!(!opened.asked().iter().any(joins), "a cell was asked for");
+        // With a cell shown before, the key leaves the list for it.
+        runs(&mut opened, "e NEARBY");
+        asked_for_and_shown(&mut opened, "NEARBY");
+        runs(&mut opened, "ls");
+        let _looked = opened.asked();
+        opened.struck_at(caret, KeyModifiers::CONTROL, after(8));
+        left_the_list_for(&mut opened, "GATE01");
+        assert!(
+            !lists(&opened, "Buffers", "2 of 2"),
+            "the list floats still"
+        );
+        // Over the list of every cell too, where after a count it is
+        // the buffer of that number.
+        runs(&mut opened, "Ex");
+        let _looked = opened.asked();
+        opened.pressed_at(KeyCode::Char('2'), after(10));
+        opened.struck_at(six, KeyModifiers::CONTROL, after(10));
+        left_the_list_for(&mut opened, "NEARBY");
     }
 
     /// Holds the command line to what's written on it and to what its

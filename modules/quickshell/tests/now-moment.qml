@@ -142,6 +142,8 @@ ShellRoot {
         property var movedRows: []
         property var shown: []
         property var lookedAsked: []
+        // Every quest's row, as Quests lists them.
+        property var rows: []
 
         function moved() {
             return movedRows;
@@ -153,7 +155,7 @@ ShellRoot {
             lookedAsked = lookedAsked.concat([seen]);
         }
         function everything() {
-            return [];
+            return rows;
         }
         function folders() {
             return [];
@@ -273,6 +275,13 @@ ShellRoot {
         // Nothing is drawn here, so what waits on a frame runs at once.
         function afterFrame(then) {
             then();
+        }
+        // The rows it was asked to step into, by key (Launcher.qml's enter).
+        property var entered: []
+
+        function enter(row) {
+            entered = entered.concat([row?.key ?? ""]);
+            return true;
         }
         // What the foot was last told, and whether it was told it loose.
         property var said: []
@@ -4221,6 +4230,36 @@ ShellRoot {
             JSON.stringify(formActs) === JSON.stringify(
                 [["Deal With It", ""], ["talk", "ACTED"], ["Go To", ""]]),
             JSON.stringify(formActs));
+        // Its quest's act stands for the quest, so it says it's a thing and
+        // shows the quest's drawer; with no quest listed, none. A quest's
+        // row is as Quests makes it: a name, its summary as its whole
+        // words, and no drawer of its own, the launcher making one of
+        // those two. Stood in with a drawer no quest's row holds, the case
+        // passed while the act showed none for any real quest.
+        const questAct = () => forYou().find(row => row.key === formKey).verbs()
+            .find(act => act.key.startsWith("verb:on:waiting:quest:")) ?? null;
+        expect("a to-do whose quest isn't listed offers no act for it", questAct() === null,
+            JSON.stringify(questAct()?.key));
+        const questRow = { key: "quest:QEST-E", name: "Quest E", thing: true,
+            reads: "What the quest is about." };
+        quests.rows = [questRow];
+        const opens = questAct();
+        const opened = [opens?.thing, opens?.side, opens?.drawer?.()];
+        expect("a to-do's quest act is a thing showing the drawer made of its quest's row",
+            JSON.stringify(opened) === JSON.stringify([true, "Quest E", { title: "Quest E",
+                body: "What the quest is about.", picture: "", across: 0, down: 0 }]),
+            JSON.stringify(opened));
+        const plate = { title: "Quest E", facts: [{ label: "Kind", value: "quest" }] };
+        quests.rows = [Object.assign({ drawer: () => plate }, questRow)];
+        expect("and the drawer its quest's row holds, where it holds one",
+            questAct()?.drawer?.() === plate, JSON.stringify(questAct()?.drawer?.()));
+        const enteredBefore = theLauncher.entered.length;
+        opens?.run();
+        expect("Return on it steps into the quest's row",
+            JSON.stringify(theLauncher.entered.slice(enteredBefore))
+                === JSON.stringify(["quest:QEST-E"]),
+            JSON.stringify(theLauncher.entered.slice(enteredBefore)));
+        quests.rows = [];
         WaitingOnYou.now = [Object.assign({}, form, { window: "forms" })];
         const ownActs = actsOf();
         expect("one done in a window of its own leads with Go To, then Deal With It and Talk",

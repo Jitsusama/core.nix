@@ -9,6 +9,7 @@
 //! what it changes in `acts` (keep, unkeep, clear, footprint, thaw), and
 //! the daemons in `daemons`, each changing for its own reason.
 
+mod accounting;
 mod acts;
 #[cfg(target_os = "linux")]
 pub use acts::thaw_over;
@@ -77,6 +78,11 @@ pub enum Command {
     Footprint {
         paths: Vec<PathBuf>,
     },
+    /// Where the bytes of the disk a path is on are, `/` when none is
+    /// named.
+    Account {
+        path: Option<PathBuf>,
+    },
 }
 
 /// Where the commands find things, worked out once from the environment.
@@ -99,7 +105,7 @@ pub struct Env {
 }
 
 /// The commands, as they're typed.
-const COMMANDS: [&str; 11] = [
+const COMMANDS: [&str; 12] = [
     "status",
     "plan",
     "journal",
@@ -107,6 +113,7 @@ const COMMANDS: [&str; 11] = [
     "keeps",
     "clear",
     "footprint",
+    "account",
     "thaw",
     "check-config",
     "user",
@@ -130,10 +137,7 @@ pub fn help() -> Help {
         "disk-guard plan",
         "what a pass would clear now, clearing nothing",
     )
-    .example(
-        "disk-guard keeps ~/vms add mine",
-        "never offer ~/vms, because it's yours",
-    )
+    .example("disk-guard account", "where a full disk's bytes really are")
     .subcommand(
         Help::new(
             "status",
@@ -182,6 +186,7 @@ pub fn help() -> Help {
             .argument("<path>...", "each file or folder")
             .exit(Exit::Failed, "a footprint couldn't be read"),
     )
+    .subcommand(accounting::help())
     .subcommand(
         Help::new("thaw", "let every writer the guard froze carry on")
             .example("disk-guard thaw", "every frozen writer runs again")
@@ -442,6 +447,14 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
                 .collect();
             Command::Footprint { paths }
         }
+        "account" => {
+            let path = match std::mem::take(&mut options.positional).as_slice() {
+                [] => None,
+                [one] => Some(named(one)),
+                _ => return Err(asked("account takes one path at most")),
+            };
+            Command::Account { path }
+        }
         "explain" => {
             let config = options.path("--config");
             Command::Explain {
@@ -654,6 +667,10 @@ pub fn run(
         Command::Unkeep { path } => acts::unkeep(env, &path, context, out),
         Command::Clear { path } => acts::clear(env, &path, context, out),
         Command::Footprint { paths } => acts::footprint(env, &paths, context, out),
+        Command::Account { path } => {
+            let path = path.unwrap_or_else(|| PathBuf::from("/"));
+            accounting::account(env, &path, context, out)
+        }
     }
 }
 

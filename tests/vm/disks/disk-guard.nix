@@ -16,6 +16,7 @@
 # anything else left dead. The machine's guard says what an account's
 # compressed files take on the disk, and refuses what isn't the account's,
 # and what each disk wrote, with an NVMe disk's wear asked through its unit.
+# An account of /home says the kernel's own lines for it, which sum to the disk.
 # The tests are disk-guard-vm-test.py, which pytest
 # runs inside the driver (tests/lib/vm_pytest.py); one runs alone with
 # `run-subtests vm-disk-guard-keeps-the-disk <words>`.
