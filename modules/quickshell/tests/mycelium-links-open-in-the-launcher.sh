@@ -172,6 +172,19 @@ elif grep -qE '(^|[^A-Za-z])(run|ask|returned)\(|carryHome|carryBack' <<< "$show
   echo "the launcher's carryTo does more than show the row: $shows"
   failed=1
 fi
+# On the row that offers the act, only his first keys being held stands
+# between a page's click and a Return meant for another window, and no VM
+# check walks that path: none lays a session on a second machine. So the
+# walk there must be followed by the hold before anything is returned.
+held=$(awk '
+  /goTo\(/ { walked = 1; next }
+  walked && /prompt\.linked\(\)/ { print "held"; exit }
+  walked && /return / { print "returned"; exit }
+' <<< "$shows")
+if [ -n "$shows" ] && [ "$held" != held ]; then
+  echo "the launcher's carryTo walks to the act's row and doesn't hold his first keys: $shows"
+  failed=1
+fi
 while read -r function count; do
   if ! grep -qxF "$function $count" <<< "$handles"; then
     echo "mycelium-link calls $function with $count, which the launcher's IpcHandler hasn't"
