@@ -473,6 +473,70 @@ mod tests {
         );
     }
 
+    // For the map again (9 December 2026): a start names who asked
+    // for its cell only where its asker chose to, so of 411 live cells
+    // two named one. The node that counted a start knows who it found
+    // asking, and its session's record says so; the lean session
+    // carries that to the node's cell, which says it apart from the
+    // asker's own word, under the address it was named by, and of no
+    // cell that it asked for itself.
+    #[test]
+    fn the_nodes_cell_says_who_its_node_found_asking_its_start() {
+        let found = |address: &str, asked_by: Value| -> Session {
+            serde_json::from_value(json!({
+                "id": format!("019a0000-0000-7000-8000-0000000000{}", &address[4..]),
+                "address": address,
+                "machine": "kestrel",
+                "groups": [],
+                "state": "busy",
+                "made_by": {"cell": "OAR002"},
+                "asked_by": asked_by,
+                "at": "2026-11-15T15:50:00Z",
+            }))
+            .expect("a session")
+        };
+        let sessions = [
+            found("CELL01", json!({"cell": "hand09"})),
+            found("PERS03", json!("person")),
+            found("NONE04", Value::Null),
+            found("SELF05", json!({"cell": "self05"})),
+        ];
+        let none = BTreeMap::new();
+        let dir = tempfile::tempdir().expect("a folder");
+        let formed = Formed::at(dir.path().join("formed.json"));
+        let held = Holding {
+            machine: "kestrel",
+            teams: &none,
+            sessions: &sessions,
+            machines: &none,
+            receptors: &none,
+            builders: &none,
+            formed: &formed,
+            woven: &[],
+        };
+        let made = made(&held, &|_: &Session| Some("running"));
+        let said = |address: &str| {
+            let cell = (made.mycelium.cells.iter())
+                .find(|cell| cell.name == address)
+                .expect("its cell");
+            json_of(cell)
+        };
+        assert_eq!(
+            (&said("CELL01")["asked_by"], &said("CELL01")["made_by"]),
+            (&json!({"cell": "HAND09"}), &json!({"cell": "OAR002"})),
+            "the cell its node found asking, beside the one its asker named"
+        );
+        assert_eq!(said("PERS03")["asked_by"], json!("person"), "the person");
+        assert_eq!(
+            (
+                said("NONE04").get("asked_by"),
+                said("SELF05").get("asked_by")
+            ),
+            (None, None),
+            "none where none was found, and no cell asked for itself"
+        );
+    }
+
     /// Sessions that between them make a cell read each field the
     /// networks read of one. A field stands in another's way, as a
     /// title does in what a session works on, a want in its step and a
@@ -515,7 +579,7 @@ mod tests {
                 "REEF03",
                 json!({
                     "working_on": "the far reef", "step": "sounding",
-                    "orchestrated_by": "OAR003",
+                    "orchestrated_by": "OAR003", "asked_by": "person",
                     "presence": {
                         "addresses": ["REEF03"],
                         "shares": [{"key": "quest:QEST-20261115-REEF01", "for": "The reef",

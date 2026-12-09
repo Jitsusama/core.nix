@@ -30170,7 +30170,8 @@ esac
         assert!(
             named("cell", &["started_by", "started_by_from", "made_by"])
                 && named("session", &["started_by", "owner", "starter_quest"])
-                && named("session", &["made_by"]),
+                && named("session", &["made_by", "asked_by"])
+                && named("cell", &["asked_by"]),
             "in a cell's record and in its session's: {hello}"
         );
     }
@@ -33250,6 +33251,50 @@ esac
         assert!(
             ferry["by"].is_object() && ferry["carried"].is_null(),
             "an agent's, counted as its asker's: {ferry}"
+        );
+    }
+
+    // Our council on the record's `asked_by` (9 December 2026): an
+    // arrival the book kept no other mark of, as of a carry said to
+    // leave another machine or one this node kept no line of, named
+    // the person, or the cell that ordered the carry, as asking for a
+    // cell it only moved. A line says its command was an arrival,
+    // whoever asked it, and a plain start's says nothing of one.
+    #[tokio::test]
+    async fn a_carrys_arrival_is_booked_as_one_whoever_asks_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_node, _held, holder, program) =
+            kestrels_start_held(&store, &socket, &[], false).await;
+        let _let_go = LetGo(vec![holder, program]);
+        asks_as_the_person(&socket);
+        let mut plain = leaving_kite();
+        plain.command = vec!["pi".to_owned(), "mend the pier".to_owned()];
+        let (_, plain) = asked_and_booked(&socket, plain, "p-1").await;
+        assert!(
+            plain["by"] == json!("Person") && plain.get("arrives").is_none(),
+            "a start the node booked that is no arrival says nothing of one: {plain}"
+        );
+        let (_, persons) = asked_and_booked(&socket, leaving_kite(), "c-1").await;
+        asks_below(&socket, P7002);
+        let unkept = ordered_start(
+            "QEST-20261115-HARBOR",
+            "s-ferry",
+            ("skiff", "tern"),
+            "for no carry",
+        );
+        let (_, agents) = asked_and_booked(&socket, unkept, "o-1").await;
+        for line in [&persons, &agents] {
+            assert_eq!(
+                (&line["arrives"], &line["carried"], &line["left_started_by"]),
+                (&json!(true), &Value::Null, &Value::Null),
+                "an arrival by its command, with no other mark of one: {line}"
+            );
+        }
+        assert!(
+            persons["by"] == json!("Person") && agents["by"].is_object(),
+            "the person's and an agent's: {persons} {agents}"
         );
     }
 
@@ -42814,6 +42859,95 @@ esac
         }
     }
 
+    // For the map again (9 December 2026): of 411 live cells a book
+    // named a starter for five and a maker for two. A start says who
+    // asked for its cell only where its asker chose to, and one the
+    // node counted as the person's names no cell. The node that
+    // counted a start at its own socket knows who it found asking,
+    // and a room keeps what its maker's node said of one it relayed,
+    // so a session's record says that too, apart from the asker's own
+    // word. A start that brings a session back makes no cell, so it
+    // names nobody.
+    #[tokio::test]
+    async fn a_sessions_record_names_who_the_node_that_counted_its_start_found_asking() {
+        let at = jiff::Timestamp::now().as_millisecond();
+        let hand = || json!({"Agent": "fence"});
+        let vouched = json!({"by": {"cell": "7WRKR1"}, "at": at - 40, "words": "c0".repeat(32)});
+        let a_cell = |cell: &str| Some(json!({"cell": cell}));
+        for (more, found, why) in [
+            (
+                json!({"by": "Person"}),
+                Some(json!("person")),
+                "the person, as this node counted it",
+            ),
+            (
+                json!({"by": hand(), "started_by": "OAR001"}),
+                a_cell("OAR001"),
+                "the cell an agent's start counted toward",
+            ),
+            (json!({"by": hand()}), None, "an agent's no session claimed"),
+            (
+                json!({"by": "Person", "relayed_from": "kestrel", "asked": vouched.clone()}),
+                a_cell("7WRKR1"),
+                "who the node that relayed it said asked",
+            ),
+            (
+                json!({"by": "Person", "relayed_from": "kestrel", "asked": vouched,
+                       "arrives": true}),
+                None,
+                "a relayed arrival, whose mark is read before its relay's word",
+            ),
+            (
+                json!({"by": "Person", "relayed_from": "kestrel"}),
+                None,
+                "a relayed start whose asker nobody said",
+            ),
+            (
+                json!({"by": hand(), "started_by": "OAR001", "resumes": "0e50"}),
+                None,
+                "one that brings a session back uncounted",
+            ),
+            (
+                json!({"by": hand(), "started_by": "OAR001", "reopens": "0e50"}),
+                None,
+                "one that brings a session back and counts",
+            ),
+            (
+                json!({"by": hand(), "started_by": "OAR001", "carried": "0e50"}),
+                None,
+                "an ordered carry's arrival, started uncounted",
+            ),
+            (
+                json!({"by": hand(), "started_by": "OAR001", "arrives": true}),
+                None,
+                "an arrival its line marks by its command alone, an agent's",
+            ),
+            (
+                json!({"by": "Person", "arrives": true}),
+                None,
+                "and the person's",
+            ),
+            (
+                json!({"by": "Person", "left_started_by": "OAR001"}),
+                None,
+                "the person's arrival of a carry, which moved a cell and made none",
+            ),
+            (
+                json!({"by": hand(), "started_by": "7WRKR1", "left_started_by": "OAR001"}),
+                None,
+                "an ordered carry's arrival, whose orderer made no cell either",
+            ),
+        ] {
+            let mut line = json!({"at": at, "machine": "tern", "held": "5e551011"});
+            let fields = line.as_object_mut().expect("an object");
+            fields.extend(more.as_object().expect("an object").clone());
+            let one =
+                skiff_lists_what_it_relayed_to_tern(Some(&line), |one| one.held.is_some()).await;
+            let record = serde_json::to_value(&one).expect("a record is said");
+            assert_eq!(record.get("asked_by"), found.as_ref(), "{why}: {record}");
+        }
+    }
+
     #[tokio::test]
     async fn the_machine_a_start_landed_on_shows_its_title_too() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -43098,12 +43232,13 @@ exec sleep 30 >/dev/null 2>&1
         }
         let far_store = Memory::default();
         let held = hold_a_session(dir.path(), &far_store);
-        // Its presence names a maker of its own, which no record takes: a
-        // session doesn't say who asked for it, the book does.
+        // Its presence names a maker of its own, and who a node found
+        // asking, which no record takes: a session doesn't say who
+        // asked for it, the book does.
         let presence = json!({
             "session": "0e50", "addresses": ["SAK9FZ"], "title": "pi - lane",
             "at": "2026-10-29T06:00:00Z", "owner": {"pid": P4242},
-            "made_by": {"cell": "0WN001"},
+            "made_by": {"cell": "0WN001"}, "asked_by": {"cell": "0WN001"},
         });
         far_store.start_here("0e50", presence, true);
         std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");

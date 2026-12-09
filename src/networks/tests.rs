@@ -1594,6 +1594,53 @@ fn a_cells_starter_is_its_machines_books_else_its_orchestrators_and_only_an_addr
     );
 }
 
+// For the map again (9 December 2026): a session's record says who
+// the node that counted its start found asking it. The command reads
+// a record for only what the networks make of it, so that word is
+// among what it keeps, and its cell says it as it says a maker: a
+// cell upper-cased, and none that the session goes by itself.
+#[test]
+fn a_cell_says_who_its_sessions_node_found_asking_its_start() {
+    let found = |address: &str, n: u8, asked_by: Value| {
+        let mut one = session(address, n, address, "busy", &[]);
+        one["asked_by"] = asked_by;
+        one["made_by"] = json!({"cell": "OAR002"});
+        pruned(&one, &RECORD)
+    };
+    let sessions = [
+        found("ASKD01", 1, json!({"cell": "oar001"})),
+        found("PERS01", 2, json!("person")),
+        found("SELF01", 3, json!({"cell": "self01"})),
+        found("ODDS01", 4, json!({"cell": "not an address"})),
+    ];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]);
+    let lines = mycelium.lines();
+    let line = |address: &str| {
+        lines
+            .iter()
+            .find(|line| line["name"] == address)
+            .expect("its line")
+    };
+    assert_eq!(
+        (&line("ASKD01")["asked_by"], &line("ASKD01")["made_by"]),
+        (&json!({"cell": "OAR001"}), &json!({"cell": "OAR002"})),
+        "the cell its node found asking, beside the one its asker named"
+    );
+    assert_eq!(line("PERS01")["asked_by"], json!("person"), "the person");
+    for (none, why) in [
+        ("SELF01", "no cell asks for itself"),
+        ("ODDS01", "a cell that could be no address is nobody"),
+    ] {
+        assert_eq!(line(none).get("asked_by"), None, "{why}: {}", line(none));
+    }
+    assert_eq!(
+        line("ASKD01").get("started_by"),
+        None,
+        "who was found asking stands in for no hand: {}",
+        line("ASKD01")
+    );
+}
+
 #[test]
 fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
     let saying = |address: &str, n: u8, fields: Value| {

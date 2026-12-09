@@ -401,4 +401,34 @@ mod tests {
             "a record saying it twice doesn't read"
         );
     }
+
+    // Who a node found asking a start is said in the shape a maker
+    // is, so a reader of one reads the other, and one a later build
+    // says otherwise costs a reader that word alone.
+    #[test]
+    fn who_a_record_says_its_node_found_asking_reads_as_its_maker_does() {
+        let said = |found: &str| {
+            let record = format!(
+                r#"{{"id":"019a0000-0000-7000-8000-000000000000","address":"REEF01",
+                    "machine":"kestrel","groups":[],"state":"busy","asked_by":{found},
+                    "at":"2026-11-15T15:50:00Z"}}"#
+            );
+            let read: Session = serde_json::from_str(&record)
+                .unwrap_or_else(|why| panic!("a record saying {found} reads: {why}"));
+            let said = serde_json::to_value(&read).expect("a record is said");
+            said.get("asked_by").cloned()
+        };
+        assert_eq!(
+            said(r#"{"cell":"7WRKR1"}"#),
+            Some(json!({"cell": "7WRKR1"}))
+        );
+        assert_eq!(said(r#""person""#), Some(json!("person")));
+        for unreadable in [r#"{"cell":"not an address"}"#, r#""people""#, "7", "null"] {
+            assert_eq!(
+                said(unreadable),
+                None,
+                "{unreadable} costs a reader the word and not the record"
+            );
+        }
+    }
 }
