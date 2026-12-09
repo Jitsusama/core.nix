@@ -358,15 +358,16 @@ impl Arrivals {
         self.named_where(sessions, |_, _| true);
     }
 
-    /// `sessions` as [`Self::named`] names them, each only where `who`,
-    /// as the node folds names, tells its address as its cell: one the
-    /// node keeps from its cell ([`Self::pin`]) is heard under its
+    /// `sessions` as [`Self::named`] names them, each but where `who`,
+    /// as the node folds names, tells its address as another name: one
+    /// the node keeps from its cell ([`Self::pin`]) is heard under its
     /// address, so it is seated by that, and not by a name no talk of
-    /// its is told under.
+    /// its is told under. One going by no address `who` tells nothing
+    /// of, and it is seated as its cell, as it stands.
     pub(super) fn heard_as(&self, sessions: &mut [Session], who: &HashMap<String, String>) {
         self.named_where(sessions, |session, cell| {
             who.get(&session.address.to_ascii_uppercase())
-                .is_some_and(|named| named.eq_ignore_ascii_case(cell))
+                .is_none_or(|named| named.eq_ignore_ascii_case(cell))
         });
     }
 
@@ -426,9 +427,9 @@ impl Arrivals {
     /// that is an address goes by its id ([`crate::mesh::session`]),
     /// which is no name a cell's ties are told by. The address is
     /// given to the cell whoever else `aliases` gave it to, so the
-    /// node passes no session whose address another holder here goes
-    /// by, whatever it holds, nor, holding no subject, one whose
-    /// address a holder elsewhere goes by: among a subject's fits that
+    /// node passes no session whose address is another holder's own
+    /// address here, whatever it holds, nor, holding no subject, one
+    /// whose address is a holder's own elsewhere: among a subject's fits that
     /// address is the holder's, and its talk is counted by it. Such a
     /// session's cell still names itself ([`Self::pin`]), and it is
     /// seated by its address ([`Self::heard_as`]).

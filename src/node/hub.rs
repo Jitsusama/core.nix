@@ -223,16 +223,22 @@ pub fn talked<S: BuildHasher>(
 
 /// Each declared subject's hubs, by key, a subject read by
 /// [`networks::subject_key`] so two cells saying it differently hold the
-/// same one, as the cap counts it. Each is held as its bytes as soon as
+/// same one, as the cap counts it. Holders at one address, in any case,
+/// are one holder of a subject they both say, the first of them, since
+/// a need sent to the address reaches whichever answers to it. Each is held as its bytes as soon as
 /// it is made, so the kind is never held whole as values too.
 #[must_use]
 pub fn records(holders: &[Holder]) -> BTreeMap<String, daemon::Record> {
     let mut held: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+    // Each subject's addresses in capitals, so one address is one fit.
+    let mut seated: HashSet<(String, String)> = HashSet::new();
     for (at, holder) in holders.iter().enumerate() {
+        let address = holder.address.to_ascii_uppercase();
         for subject in &holder.subjects {
-            held.entry(networks::subject_key(subject))
-                .or_default()
-                .insert(at);
+            let subject = networks::subject_key(subject);
+            if seated.insert((subject.clone(), address.clone())) {
+                held.entry(subject).or_default().insert(at);
+            }
         }
     }
     // Each subject's holders, least heard first, the rarest subject first.
@@ -365,6 +371,21 @@ mod tests {
             json!({"hub": "OSPREY", "fits": record["fits"]})
         );
         assert_eq!(record["kind"], KIND);
+    }
+
+    #[test]
+    fn holders_at_one_address_are_one_fit_of_a_subject_they_both_say() {
+        let made = read_back(&[
+            holder("WADE01", &["harbour:tides", "harbour:kelp"], 1.0),
+            holder("OSPREY", &["harbour:tides"], 2.0),
+            holder("wade01", &["Harbour:Tides"], 1.0),
+        ]);
+        assert_eq!(
+            made["hub:harbour:tides"]["fits"],
+            json!(["WADE01", "OSPREY"]),
+            "an address takes one fit of a subject, however many hold it there"
+        );
+        assert_eq!(made["hub:harbour:kelp"]["fits"], json!(["WADE01"]));
     }
 
     #[test]

@@ -176,29 +176,52 @@ async fn a_holder_that_arrived_takes_no_address_of_a_holder_that_did_not() {
 // read as never heard, its talk told under the address, and the
 // machine said the cell's count at the address. WADE01's session
 // arrives as DRIFT2 holding the subject a holder at WADE01 holds;
-// WADE01 talked with REEF01.
+// WADE01 talked with REEF01. The address is one fit, not two (our
+// round on this test's change, F3, F7, F12, F16, F18).
 #[tokio::test]
 async fn a_holder_kept_from_its_cell_is_seated_by_the_address_it_is_heard_under() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, store, _) = skiff_asked_of_both(dir.path());
     let stayed = says("s-wade", &["WADE01"], &["harbour:tides"]);
     store.start_here("s-wade", stayed, true);
-    let came = says("a-wade", &["WADE01"], &["harbour:tides"]);
-    store.start_here("a-wade", came, true);
+    // Sessions are walked by id, so the one that arrived is walked
+    // last, and its count is the one said at the address (F1, F6).
+    let came = says("z-wade", &["WADE01"], &["harbour:tides"]);
+    store.start_here("z-wade", came, true);
     shared.read_sessions();
-    let _scratch = arrived(&mut shared, "a-wade", "DRIFT2");
+    let _scratch = arrived(&mut shared, "z-wade", "DRIFT2");
     talked(&store, "WADE01", "REEF01");
     shared.read_messages();
-    let hubs = serde_json::to_string(&shared.hub_records()).expect("the hubs");
-    assert!(
-        !hubs.contains("DRIFT2"),
-        "a cell kept from its address is no seat of its own: {hubs}"
+    let hubs = shared.hub_records();
+    let tides: Value =
+        serde_json::from_str(hubs["hub:harbour:tides"].as_str()).expect("the hub reads back");
+    assert_eq!(
+        tides["fits"],
+        serde_json::json!(["WADE01"]),
+        "a cell kept from its address is no seat of its own, and the address is one"
     );
     let said = shared.measure_said().talked.unwrap_or_default();
     assert!(
         said.get("WADE01").is_some_and(|count| *count > 0.0),
         "the address is said with the talk heard under it: {said:?}"
     );
+}
+
+// A holder that arrived going by no address is seated as its cell
+// (our round on the change before, F2, F8, F11): the hubs left it at
+// its id, which is no address, so it held no seat at all.
+#[tokio::test]
+async fn a_holder_that_arrived_going_by_no_address_is_seated_as_its_cell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    let came = says("a-wade", &["wade-01"], &["harbour:tides"]);
+    store.start_here("a-wade", came, true);
+    shared.read_sessions();
+    let _scratch = arrived(&mut shared, "a-wade", "DRIFT2");
+    let hubs = shared.hub_records();
+    let tides: Value =
+        serde_json::from_str(hubs["hub:harbour:tides"].as_str()).expect("the hub reads back");
+    assert_eq!(tides["fits"], serde_json::json!(["DRIFT2"]), "{tides}");
 }
 
 // Of two sessions that hold no subject and list one name, this
