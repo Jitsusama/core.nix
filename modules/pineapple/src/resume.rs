@@ -411,7 +411,14 @@ pub fn as_joel(
 /// keeps as when it was heard, beside when the saying it is of was
 /// said: so it is said at his press, and a resume of his said after
 /// that saying and before the press, weighed again once the stop
-/// stands, doesn't end what he stopped after it.
+/// stands, doesn't end what he stopped after it. One whose record
+/// doesn't say when he pressed it is said at no time, and so stands.
+///
+/// A press is timed by this machine's clock and a resume by its
+/// platform's, and nothing is allowed here for the two differing. A
+/// widening, and a press that found a live stop of its saying standing
+/// and left it, write no time this reads: such a stop is weighed as it
+/// was before them.
 fn said_by(record: &Value) -> Option<u128> {
     let heard = || {
         record["heard_at"]

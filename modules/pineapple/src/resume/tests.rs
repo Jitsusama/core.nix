@@ -136,7 +136,8 @@ fn a_resume_only_ends_the_stops_its_caller_picks() {
 #[test]
 fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
     // A saying of ten seconds before the resume, which Joel pressed to
-    // a stop `pressed` milliseconds in, live as his press makes it.
+    // a stop at `pressed`, in milliseconds since the epoch, live as his
+    // press makes it.
     let press = |id: &str, pressed: u64| {
         let mut one = stop(id, &["everything"]);
         one["shadow"] = json!(false);
@@ -145,12 +146,15 @@ fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
         one["stopped_by"] = json!("joel");
         one
     };
-    let mut heard = press("heard", 1_700_000_060_000);
-    heard["stopped_by"] = Value::Null;
+    let mut unpressed = press("unpressed", 1_700_000_060_000);
+    unpressed["stopped_by"] = Value::Null;
+    let mut untimed = press("untimed", 0);
+    untimed["heard_at"] = Value::Null;
     let records = [
         press("after", 1_700_000_060_000),
         press("before", 1_700_000_045_000),
-        heard,
+        unpressed,
+        untimed,
     ];
     let dir = folder("as-joel-pressed", &records);
     let resume = 1_700_000_050_000_000;
@@ -159,12 +163,13 @@ fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
     assert_eq!(
         (ended, left),
         (
-            vec!["before".to_owned(), "heard".to_owned()],
-            vec!["after".to_owned()]
+            vec!["before".to_owned(), "unpressed".to_owned()],
+            vec!["after".to_owned(), "untimed".to_owned()]
         ),
         "a stop Joel pressed after his resume was said stands, though the saying it is \
-         of came before that resume; one he pressed before it is ended, as is a stop \
-         nobody pressed, said before the resume and heard after"
+         of came before that resume, as does one whose record doesn't say when he \
+         pressed it; one he pressed before it is ended, as is a stop nobody pressed, \
+         said before the resume and heard after"
     );
 }
 
