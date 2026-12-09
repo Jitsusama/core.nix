@@ -162,3 +162,26 @@ fn a_resume_of_several_that_waited_a_holder_out_resumes_each_waiting_for_none() 
     );
     drop(other);
 }
+
+#[test]
+fn a_resume_of_several_on_a_folder_that_cant_be_held_resumes_each_and_says_so_once() {
+    let dir = state("held-none");
+    let stops = dir.join("stops");
+    for id in ["s1", "s2", "s3"] {
+        stop(&dir, id, &["pr:example/shop#12"], false);
+    }
+    // Each ask for the folder refused, as by a disk that holds nothing so.
+    placed::refusing_asks(usize::MAX);
+    let (resumed, said) = placed::said(|| resume::resume(&stops, "all", 30, BY));
+    placed::refusing_asks(0);
+    let ended = ["s1", "s2", "s3"].map(|id| record_of(&dir, id)["resumed"]["at"] == 30);
+    assert!(
+        resumed.is_ok_and(|resumed| resumed.ended == ["s1", "s2", "s3"]) && ended == [true; 3],
+        "a resume of three whose folder can't be held at all resumes each unheld: \
+         {ended:?}"
+    );
+    assert!(
+        said.len() == 1 && said[0].contains("it couldn't be asked for: "),
+        "and says so once, for the first, and not of each record: {said:?}"
+    );
+}

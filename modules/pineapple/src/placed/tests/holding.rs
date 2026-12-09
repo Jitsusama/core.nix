@@ -10,8 +10,8 @@ const KEPT: &str = "another still holds it after 20ms, and for the next minute, 
                     is taken, a folder asked for here is waited for no longer than 50ms";
 
 /// What a folder that can't be held at all is said with.
-const ONCE: &str = " since it was read; that is said here once and then no more for a \
-                    minute, or until a folder is taken";
+const ONCE: &str = " since it was read; for a minute, or until it holds a folder, what asked \
+                    says no more of one that can't be held at all, this or another";
 
 /// Whether `folder` is held now, as another open of it finds it.
 fn held_now(folder: &Path) -> bool {
@@ -52,7 +52,9 @@ fn a_folder_another_lets_go_of_in_its_wait_is_held_and_nothing_is_said() {
 fn a_folder_let_go_only_as_its_wait_is_up_is_asked_for_once_more_and_held() {
     let folder = scratch("hold-last");
     let other = alone(&folder).sure();
-    let wait = Duration::from_millis(20);
+    // Long enough that a thread kept from running between the wait's
+    // start and its first ask still finds that wait not yet up.
+    let wait = Duration::from_millis(250);
     // Let go only once the folder was found held, as by one kept from
     // running.
     hold::tests::waiting(move || {
@@ -164,6 +166,10 @@ fn a_thread_that_waited_a_holder_out_waits_in_full_again_once_its_minute_is_up()
 fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said_once_a_minute() {
     let made = scratch("hold-none");
     let folder = made.join("none");
+    assert!(
+        hold::tests::said_none().is_none(),
+        "a case's thread has said of no folder yet that it can't be held"
+    );
     let (held, said, _) = placing(None, || alone(&folder));
     let names = unheld(&folder, "it couldn't be opened: ");
     let names = names
@@ -200,7 +206,8 @@ fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said_once_a_
         !after.holds() && more == said,
         "and again once that minute is up: {after:?} {more:?}"
     );
-    // A folder taken ends the minute, as what couldn't be held then is.
+    // Any folder taken ends the minute, here another than the one
+    // that couldn't be held.
     let there = scratch("hold-none-taken");
     drop(alone(&there).sure());
     let (unheld, more, _) = placing(None, || alone(&folder));
@@ -216,6 +223,10 @@ fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said_once_a_
 #[test]
 fn a_folder_whose_ask_is_refused_is_said_in_the_one_minute_with_one_that_cant_be_opened() {
     let folder = scratch("hold-refused");
+    assert!(
+        hold::tests::said_none().is_none(),
+        "a case's thread has said of no folder yet that it can't be held"
+    );
     hold::tests::refusing_the_ask();
     let (held, said, _) = placing(None, || alone(&folder));
     let names = unheld(&folder, "it couldn't be asked for: ");
@@ -276,6 +287,19 @@ fn a_folder_waited_out_and_one_that_cant_be_held_are_each_said_in_the_others_min
     assert!(
         spent.is_some() && hold::tests::ran_out() == spent,
         "which leaves the minute of its wait as it was"
+    );
+    // Its other minute up again, the ask itself refused of a folder
+    // another still holds.
+    hold::tests::said_none_since(Duration::from_secs(60));
+    hold::tests::refusing_the_ask();
+    let (refused, said, _) = placing(None, || alone(&folder));
+    assert!(
+        !refused.holds()
+            && said.len() == 1
+            && said[0].contains("it couldn't be asked for: ")
+            && hold::tests::ran_out() == spent,
+        "and so too one whose ask is refused, the minute of its wait left as it \
+         was: {refused:?} {said:?}"
     );
     drop(other);
     let _ = fs::remove_dir_all(&folder);
