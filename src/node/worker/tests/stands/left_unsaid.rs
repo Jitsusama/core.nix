@@ -692,21 +692,20 @@ async fn a_seat_the_book_names_as_its_own_starter_is_told_of_at_that_address() {
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001"], "the cell the book names");
     assert!(
-        said[0].1.contains(
-            "Its own connection answered to OAR001: read there, this is about an earlier \
-             connection that answered to that address, not about another cell."
-        ),
+        said[0]
+            .1
+            .contains("By the session's own word its connection answered to OAR001."),
         "the notice says whose address it is read at: {}",
         said[0].1
     );
     assert_eq!(
         says(
             "of the cells to be told that 05f6, which hung up in the hold 5e551011, was not \
-             said again there, its own connection answered to OAR001, where no other reader \
-             may hear it"
+             said again there, its own connection answered to OAR001, by the session's \
+             word"
         ),
         1,
-        "and the log says no other reader may hear it there"
+        "and the log says whose word that is"
     );
 }
 
