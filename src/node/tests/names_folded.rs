@@ -218,3 +218,47 @@ async fn a_holder_elsewhere_one_here_lists_is_ordered_by_its_own_talk() {
         "GULL01 talked, so WADE01, heard less, comes first: {hubs}"
     );
 }
+
+// A session that arrived and holds a subject is the cell it brought
+// whoever else goes by its address (our round 000066 F4, F8): nothing
+// failed where the node kept every session at a holder's address
+// elsewhere from its cell. KELP01's session arrives as DRIFT1 holding
+// a subject, and kestrel's holder goes by KELP01.
+#[tokio::test]
+async fn a_holder_that_arrived_is_its_cell_though_a_holder_elsewhere_goes_by_its_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here(
+        "s-kelp",
+        says("s-kelp", &["KELP01"], &["harbour:tides"]),
+        true,
+    );
+    let holds = says("s-gull", &["KELP01"], &["harbour:tides"]);
+    store.start_elsewhere("s-gull", "kestrel", holds);
+    shared.read_sessions();
+    let _scratch = arrived(&mut shared, "s-kelp", "DRIFT1");
+    assert_eq!(
+        shared.who().get("KELP01").map(String::as_str),
+        Some("DRIFT1"),
+        "a holder here that arrived is told by the cell it brought"
+    );
+}
+
+// What the fold trusts of another machine is that it says a subject
+// (the same round, F16): a session elsewhere that declares one keeps
+// its own address from a session here that lists it and holds
+// nothing. REEF01 lists SPARE4, which kestrel's holder goes by.
+#[tokio::test]
+async fn a_holder_elsewhere_keeps_its_address_from_one_here_that_lists_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here("s-reef", says("s-reef", &["REEF01", "SPARE4"], &[]), true);
+    let holds = says("s-gull", &["SPARE4"], &["harbour:tides"]);
+    store.start_elsewhere("s-gull", "kestrel", holds);
+    shared.read_sessions();
+    assert_eq!(
+        shared.who().get("SPARE4").map(String::as_str),
+        Some("SPARE4"),
+        "one subject said elsewhere keeps the address from a lister here"
+    );
+}
