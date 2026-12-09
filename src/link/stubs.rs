@@ -479,6 +479,9 @@ pub struct Linked {
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,
+    /// Whether the log was told that some it named as machines its
+    /// links stand with were dropped, said once likewise.
+    pub unnamed: bool,
     /// The other end's machine as this end last wrote it to the store.
     pub kept: Option<Written>,
     /// The machines this end holds as ones the other links itself.

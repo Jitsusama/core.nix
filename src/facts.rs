@@ -348,6 +348,18 @@ pub struct Machine {
     /// other end, from one too old to say, and from measuring.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
+    /// The machines whose own link with it stands now, by name, with
+    /// a session or none: each whose link it let in with no drop
+    /// marked since, and marked standing within the last five
+    /// minutes. Only a link's end says it, of its store's marks, and
+    /// only to the end that made its machine, read anew each time it
+    /// says its machine and not between. It is the machine's own word
+    /// of its own links, kept with its record: the machine that made
+    /// both may let its own link with a room named so rest, and reads
+    /// nothing else of that room by it. None from any other end, from
+    /// one too old to say, and from measuring.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stands: Vec<String>,
     /// How its last update to its configuration's main ended, as its
     /// updater keeps it ([`crate::update`]): the commit it runs after it,
     /// and whether it waits on a restart. Unknown where no updater keeps
@@ -1378,6 +1390,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         reached: reach::read(&sources.reached, now.as_second()),
         // Only a link's end says it, of what its store holds.
         links: Vec::new(),
+        // Only a link's end says it, of its store's marks.
+        stands: Vec::new(),
         updated: update::last(&sources.updated),
         taken: crate::take::last(&sources.taken),
         // Only a node says it, of the build it runs.

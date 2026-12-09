@@ -4067,6 +4067,41 @@ fn link_stands(store: &impl Store, machine: &str) -> bool {
     (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
 }
 
+/// How long after a link was last marked standing, or let in, its
+/// machine is named as one whose link stands ([`links_standing`]). An end
+/// marks its link at each keep ([`KEEP_EVERY`]), as of when it last
+/// heard the other, so five cover an end slow to keep. A link whose
+/// catch-up takes longer than that leaves its mark where the last
+/// link did until it is done, and its machine unnamed meanwhile.
+const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
+
+/// The machines whose own link with this one stands at `now`, in
+/// milliseconds since the epoch, but `there`, the other end of the
+/// link that names them: each this store keeps a record of
+/// whose link was let in with no drop marked since ([`link_stands`])
+/// and was marked standing, or let in, within [`STOOD_WITHIN`], with
+/// a session or none; [`stubs::MOST`] at most, in the order of their
+/// names.
+///
+/// A link killed outright, or stopped with its node, marks no drop,
+/// and one that held no session marks none out of reach either, so
+/// the marks alone would name a room that died so until a newer link
+/// with it was let in. The mark of when it last stood moves each
+/// minute while it does, and stops with it.
+fn links_standing(store: &impl Store, there: &str, now: i64) -> Vec<String> {
+    let lately = now.saturating_sub(millis(STOOD_WITHIN));
+    let stands = |name: &String| {
+        name != there
+            && link_stands(store, name)
+            && store::last_linked(store, name).is_some_and(|at| at >= lately)
+    };
+    let names: BTreeSet<String> = (store.machines().into_iter())
+        .map(|machine| machine.name)
+        .filter(stands)
+        .collect();
+    names.into_iter().take(stubs::MOST).collect()
+}
+
 /// Whether this end keeps, for its node's list alone, a worker's word
 /// of who lives on a machine that worker links itself ([`shown`]): its
 /// node handed it where to keep one, and the link is one to a worker
@@ -11677,15 +11712,7 @@ impl<S: Store> End<S> {
             facts::Attended::ByNone => self.whole.attended = false,
             facts::Attended::Untold => {}
         }
-        let dropped = stubs::links_heard(&mut said.links);
-        if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
-            said!(
-                "{} says it links {dropped} machines that aren't kept: {} are, each by a \
-                 machine's name",
-                self.other,
-                stubs::MOST
-            );
-        }
+        self.bound_named(&mut said);
         let links: BTreeSet<String> = said.links.iter().cloned().collect();
         let relinked = links != self.linked.there;
         self.linked.there = links;
@@ -11878,6 +11905,14 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         machine.links.clone_from(&self.linked.here);
+        // Read with each word of the machine and not as a link moves:
+        // links that drop and return by turns would else have the
+        // machine said, and written where it is heard, at each.
+        machine.stands = if self.names_standing() {
+            links_standing(&self.store, &self.other, now())
+        } else {
+            Vec::new()
+        };
         // A cell's count goes only where its subjects went: a worker is
         // sent a session on a quest kept home as a stub that names no
         // subject, so it is told no count of that session's talk.
@@ -11899,6 +11934,39 @@ impl<S: Store> End<S> {
             self.linked.said = Some(machine);
         }
         Ok(())
+    }
+
+    /// Whether this end names to the other every machine whose own
+    /// link with this one stands ([`links_standing`]): the other made this
+    /// machine ([`Homed`]), and this end's node is another's worker,
+    /// so it tells no link stubs as a home node does.
+    fn names_standing(&self) -> bool {
+        self.unstubbed.is_none() && self.homed.made
+    }
+
+    /// Bounds the machines `said` names, those it links itself and
+    /// those its links stand with, each as [`stubs::links_heard`]
+    /// keeps them, saying in the log once a link that some of either
+    /// were dropped.
+    fn bound_named(&mut self, said: &mut Machine) {
+        let dropped = stubs::links_heard(&mut said.links);
+        if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
+            said!(
+                "{} says it links {dropped} machines that aren't kept: {} are, each by a \
+                 machine's name",
+                self.other,
+                stubs::MOST
+            );
+        }
+        let unnamed = stubs::links_heard(&mut said.stands);
+        if unnamed > 0 && !std::mem::replace(&mut self.linked.unnamed, true) {
+            said!(
+                "{} names {unnamed} machines its links stand with that aren't kept: {} are, \
+                 each by a machine's name",
+                self.other,
+                stubs::MOST
+            );
+        }
     }
 
     /// The addresses, in capitals, of the sessions this end last sent
