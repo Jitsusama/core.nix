@@ -53,8 +53,12 @@ fn ten_thousand_cells_make_their_cell_records_within_the_bar() {
         // is past the 30 MB the map and the launcher are held to, by
         // what a weaving of every cell adds; the bar stands as near
         // over what was measured as it stood before. With none woven
-        // it is held to that 30 MB still.
-        [32_000_000, 30_000_000],
+        // it was held to that 30 MB still. The realm's sessions work on
+        // a quest in fives, all living, so each now names the other four
+        // as its doubles: 34.4 MB woven and 32.7 MB with none (9 December
+        // 2026), the most a realm of doubles costs, and each bar stands
+        // as near over that as before.
+        [35_000_000, 33_000_000],
         &GROWTH,
         |holding| mycelium::node::cell_records(holding, &|_| None),
     );

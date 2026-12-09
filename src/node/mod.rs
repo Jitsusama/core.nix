@@ -7135,6 +7135,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                     "lineage",
                     "serves",
                     "relies",
+                    "doubles",
+                    "borrows",
                 ],
             ),
             (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
@@ -9583,13 +9585,18 @@ fn named_by(session: &mut Session, line: &BookLine) {
 /// claimed the asker as it started it, else by the orchestrator its
 /// presence names, and the forage says which. It split from and into the
 /// cells its presence names, and serves and relies on the needs it lists,
-/// each kept only where it reads.
+/// each kept only where it reads. It names the other living sessions of
+/// its quest, of any machine, and the one whose forage says the quest's
+/// purpose in its place where another holds it ([`hub::doubles`]).
 fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<forage::Cell> {
     // The book names a hold's starter only where one living session
     // claims it, as each reader of it that judges an end or a
     // reopening does.
     let sessions = inner.state.sessions();
     let starters = starts.starters().but_shared(claims(&sessions));
+    // Judged of every session held, whatever machine runs it, so a
+    // cell here is told of its double elsewhere.
+    let doubled = hub::doubles(&sessions);
     let mut cells: Vec<forage::Cell> = sessions
         .into_iter()
         .filter(|session| session.machine == machine)
@@ -9604,8 +9611,20 @@ fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<fo
                 .as_str()
                 .filter(|address| forage::is_address(address))
                 .map(str::to_owned);
+            let quest = session.quest?;
+            // Only a living one of a double is told it: one parked or
+            // ended keeps its own purpose and names none.
+            let double = doubled
+                .get(&quest)
+                .filter(|double| double.ids.contains(&session.id));
             Some(forage::Cell {
-                quest: session.quest?,
+                doubles: double
+                    .map(|double| double.others(&session.id))
+                    .unwrap_or_default(),
+                borrows: double
+                    .filter(|double| double.holder != session.id)
+                    .map(|double| double.holder_address.clone()),
+                quest,
                 address: session.address,
                 session: session.id,
                 started_by_book: started.is_some(),

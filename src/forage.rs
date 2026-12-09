@@ -398,6 +398,14 @@ pub struct Cell {
     pub serves: Vec<Join>,
     /// The needs it handed other cells, as its presence says.
     pub relies: Vec<Join>,
+    /// The other living sessions working on its quest now, by id, as
+    /// the sessions its node holds say: none where it works on its
+    /// quest alone.
+    pub doubles: Vec<String>,
+    /// The cell, by address, whose forage says its quest's purpose in
+    /// its place, where another of the living sessions working on its
+    /// quest holds it: a quest's purpose is said on one forage alone.
+    pub borrows: Option<String>,
 }
 
 /// One need joining a cell to another: the cell at its other end, what
@@ -985,7 +993,6 @@ pub fn records(
                 "session": cell.session,
                 "machine": machine,
                 "quest": cell.quest,
-                "purpose": quest.purpose,
                 "status": quest.status,
                 "documents": quest.documents,
                 "lineage": {
@@ -994,6 +1001,15 @@ pub fn records(
                     "parent": quest.parent,
                 },
             });
+            // A quest's purpose is said on one forage alone, which the
+            // others of its double name in its place.
+            match &cell.borrows {
+                Some(holder) => fields["borrows"] = json!(holder),
+                None => fields["purpose"] = json!(quest.purpose),
+            }
+            if !cell.doubles.is_empty() {
+                fields["doubles"] = json!(cell.doubles);
+            }
             // Where its starter was read from is said only beside one.
             if cell.started_by.is_some() {
                 fields["lineage"]["started_by_from"] = json!(if cell.started_by_book {
@@ -1833,6 +1849,8 @@ mod tests {
                 since: "2026-11-16T09:00:00Z".to_owned(),
             }],
             relies: Vec::new(),
+            doubles: Vec::new(),
+            borrows: None,
         }
     }
 
@@ -3336,6 +3354,8 @@ mod tests {
             split_into: Vec::new(),
             serves: Vec::new(),
             relies: Vec::new(),
+            doubles: Vec::new(),
+            borrows: None,
         };
         let cells = Arc::new(Mutex::new(vec![kestrel.clone()]));
         let now = Arc::clone(&cells);

@@ -27,6 +27,7 @@ use serde_json::{Value, json};
 
 use crate::swarm::{self, Standing};
 
+mod doubled;
 pub(crate) mod kept;
 mod made;
 mod shape;
@@ -34,6 +35,7 @@ mod shown;
 mod subjects;
 pub mod woven;
 
+pub use doubled::Doubles;
 pub use shape::Shape;
 
 pub(crate) use made::begun;
@@ -350,6 +352,12 @@ pub struct Cell {
     /// The quest a session works on, by its id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// The other living sessions working on a session's quest, by id,
+    /// where more than one does: flagged, never refused, as the node that
+    /// made it holds them ([`doubled`]). Boxed, as each of ten thousand
+    /// cells pays for its room and few are doubled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doubles: Option<Box<Doubles>>,
     /// The cell that started a session, by its address: the one its
     /// machine's node's book says asked for its start, else the
     /// orchestrator its presence names.
