@@ -245,7 +245,23 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
 /// whose ask the node then failed, which errs toward saying held.
 /// Where the folder can't be listed, or a name in it can't be read,
 /// no mark is seen there and nothing is said refused by it, as a
-/// record that can't be read isn't seen.
+/// record that can't be read isn't seen. A mark names its realm as a
+/// file's name does (`file_of`), so a name that holds anything else
+/// after the dash is no mark; a dash with nothing after it is the
+/// mark of a realm named by nothing, for which the script asks
+/// mycelium's own starts, so it reads as the bare mark does. Nor is
+/// a name a mark that ends as a record does, or as one being written,
+/// or that goes on from such a record's name past a dot: those are
+/// the record and marks of another stop, whose id goes on from this
+/// stop's mark. So a realm whose own name ends as a record does is
+/// left unseen, and with it any realm of this stop whose name goes on
+/// past a dot from what comes before that ending, or from what such
+/// another stop's record is kept under; and what is by name another
+/// stop's own mark is read as that stop's, though this one wrote it
+/// for a realm holding a dot: a realm the module names holds no dot. And
+/// another stop's marks are told from this one's only while its
+/// record is there. A dash mark is let go by its own resume's mark,
+/// a dash alone after it, and not by the bare one's.
 #[must_use]
 pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(stops)
@@ -254,22 +270,49 @@ pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .collect();
     names.sort();
+    // What each record there, or one being written, is kept under.
+    let records: Vec<&str> = names
+        .iter()
+        .filter_map(|name| {
+            let name = Path::new(name);
+            let end = name.extension()?;
+            (end == "json" || end == "new").then(|| name.file_stem()?.to_str())?
+        })
+        .collect();
     let mut refused = Vec::new();
     for id in resumed {
         let file = file_of(id);
         let stopped = format!("{file}.stopped");
-        for mark in names.iter().filter_map(|name| name.strip_prefix(&stopped)) {
-            // A realm's mark is a dash and its name; mycelium's own is
-            // bare. Anything else is no mark of this stop's.
+        // Whether `name` is the record, or a mark, of another stop
+        // whose id goes on from this one's.
+        let anothers = |name: &str| {
+            records.iter().any(|record| {
+                let rest = name.strip_prefix(record);
+                record.len() > file.len() && rest.is_some_and(|rest| rest.starts_with('.'))
+            })
+        };
+        let marks = names
+            .iter()
+            .filter_map(|name| name.strip_prefix(&stopped).filter(|_| !anothers(name)));
+        for mark in marks {
+            // A realm's mark is a dash and its name as a file's;
+            // mycelium's own is bare, or a dash alone. Anything else
+            // is no mark of this stop's.
             let realm = match mark.strip_prefix('-') {
-                Some(realm) => Some(realm),
+                Some(realm) if file_of(realm) == realm => Some(realm),
                 None if mark.is_empty() => None,
-                None => continue,
+                _ => continue,
             };
             if names.contains(&format!("{file}.resumed{mark}")) {
                 continue;
             }
-            refused.push(realm.map_or_else(|| id.clone(), |realm| format!("{id} (in {realm})")));
+            let said = match realm.filter(|realm| !realm.is_empty()) {
+                Some(realm) => format!("{id} (in {realm})"),
+                None => id.clone(),
+            };
+            if !refused.contains(&said) {
+                refused.push(said);
+            }
         }
     }
     refused
