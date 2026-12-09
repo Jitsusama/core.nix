@@ -9,10 +9,13 @@
 //! went as lines of that talk's record: `failed` with `why` where it took
 //! nothing, else `delivered` and `replied`. Such a record holds no words
 //! of his, so it's no talk the launcher lists (`talks::by_address` passes
-//! over it) and no answer to read (`answered`); it's served beside its
-//! session's talks as a receipt, `{ id, stage, why }`, its stage `failed`
-//! or `taken`. Only an id beginning `answer-` is one, so a talk of
-//! another kind that says nothing is never taken for an answer's.
+//! over it) and no answer to read or wait on (`answered`), each by its
+//! id, whatever its lines hold: told by their shape alone, a harness that
+//! copied the steer's `from` or any text onto them made each taken answer
+//! a talk row and an unread answer (#9217's round). It's served beside
+//! its session's talks as a receipt, `{ id, stage, why }`, its stage
+//! `failed` or `taken`. Only an id beginning `answer-` is one, so a talk
+//! of another kind that says nothing is never taken for an answer's.
 
 use std::collections::HashMap;
 
@@ -20,9 +23,6 @@ use serde_json::{Value, json};
 
 /// How an answer's talk id begins, which tells its record from a talk's.
 pub const BEGINS: &str = "answer-";
-
-/// The most letters an id holds, as the harness takes one.
-const LONGEST: usize = 64;
 
 /// How many receipts a session is served, the newest: as many as the
 /// answers the launcher keeps of one (TalkAnswers.js's `KEPT`).
@@ -35,19 +35,25 @@ pub struct Unfit;
 
 /// The talk id an answer names, its ask's `talk` (the ask's own `id` is
 /// the one its reply is told by): none where it names none, as an answer
-/// from a shell before this does, and `Unfit` where it names one the
-/// harness wouldn't take or that isn't an answer's, so a writer's
-/// mistake is refused rather than sent on to be dropped unsaid. The
-/// harness takes a letter, digit, `_` or `-`, then up to 63 of those or
-/// `.`.
+/// from a shell before this does, and `Unfit` where it names one that
+/// isn't an answer's as the launcher mints one, `answer-<ms>-<n>`, each a
+/// whole number `sent` can read, so a writer's mistake is refused rather
+/// than sent on to be dropped unsaid. That shape is within what the
+/// harness takes for a file's name, and the only one whose order among a
+/// session's receipts is known: one of any other letters was taken and
+/// then read as the oldest, the first dropped (#9217's round).
 pub fn id_of(said: &Value) -> Result<Option<&str>, Unfit> {
     if said.is_null() {
         return Ok(None);
     }
-    let plain = |one: char| one.is_ascii_alphanumeric() || one == '_' || one == '-';
+    let whole =
+        |part: &str| part.bytes().all(|one| one.is_ascii_digit()) && part.parse::<u64>().is_ok();
     said.as_str()
-        .filter(|id| id.starts_with(BEGINS) && id.len() <= LONGEST)
-        .filter(|id| id.chars().all(|one| plain(one) || one == '.'))
+        .filter(|id| {
+            id.strip_prefix(BEGINS)
+                .and_then(|rest| rest.split_once('-'))
+                .is_some_and(|(at, nth)| whole(at) && whole(nth))
+        })
         .map(Some)
         .ok_or(Unfit)
 }
@@ -137,23 +143,62 @@ mod tests {
                 json!("answer-1796800000000-1"),
                 Ok(Some("answer-1796800000000-1")),
             ),
-            (json!("answer-a.b_c"), Ok(Some("answer-a.b_c"))),
+            (json!("answer-0-0"), Ok(Some("answer-0-0"))),
+            (json!("answer-a.b_c"), Err(Unfit)),
+            (json!("answer-7"), Err(Unfit)),
+            (json!("answer-7-"), Err(Unfit)),
+            (json!("answer--7"), Err(Unfit)),
+            (json!("answer-7-1-2"), Err(Unfit)),
+            (json!("answer-+7-1"), Err(Unfit)),
+            (json!("answer-7-99999999999999999999"), Err(Unfit)),
             (json!("talk-1796800000000-1"), Err(Unfit)),
             (json!("answer-a/b"), Err(Unfit)),
-            (json!("answer-a b"), Err(Unfit)),
+            (json!("answer-7 -1"), Err(Unfit)),
             (json!(7), Err(Unfit)),
             (json!(""), Err(Unfit)),
-            (json!(format!("answer-{}", "a".repeat(58))), Err(Unfit)),
         ];
         for (said, meant) in named {
             assert_eq!(id_of(&said), meant, "an answer naming {said} as its talk");
         }
-        let longest = format!("answer-{}", "a".repeat(57));
-        assert_eq!(
-            id_of(&json!(longest)),
-            Ok(Some(longest.as_str())),
-            "one of 64 letters is the longest taken"
-        );
+    }
+
+    #[test]
+    fn a_receipt_reads_what_its_lines_say_wherever_they_sit() {
+        let line = |stage: &str, why: &str| json!({"stage": stage, "why": why});
+        let said = |lines: Value| {
+            receipt_of(&record("SKIFF", "answer-7-1", &lines))
+                .map(|one| (one["stage"].clone(), one["why"].clone()))
+        };
+        let cases = [
+            (
+                json!([line("failed", "first"), line("failed", "last")]),
+                Some((json!("failed"), json!("last"))),
+                "refused twice, it gives the why said last",
+            ),
+            (
+                json!([line("failed", "gone"), line("delivered", "")]),
+                Some((json!("failed"), json!("gone"))),
+                "a refusal is never read as taken, though a delivery follows it",
+            ),
+            (
+                json!([line("delivered", "")]),
+                Some((json!("taken"), json!(""))),
+                "delivered alone is taken",
+            ),
+            (
+                json!([line("replied", "")]),
+                Some((json!("taken"), json!(""))),
+                "replied alone is taken",
+            ),
+            (
+                json!([line("reading", "")]),
+                None,
+                "reading says nothing yet",
+            ),
+        ];
+        for (lines, meant, why) in cases {
+            assert_eq!(said(lines), meant, "{why}");
+        }
     }
 
     #[test]
@@ -201,6 +246,7 @@ mod tests {
         let receipts: HashMap<String, Vec<Value>> = [
             ("SKIFF".to_owned(), vec![json!({"id": "answer-1-1"})]),
             ("REEF".to_owned(), vec![json!({"id": "answer-2-1"})]),
+            ("ATOLL".to_owned(), vec![json!({"id": "answer-3-1"})]),
         ]
         .into();
         let talks = vec![
@@ -216,11 +262,13 @@ mod tests {
                     "talks": [{"id": "talk-1"}], "receipts": [{"id": "answer-1-1"}]},
                 {"key": "talks:agents:WHARF", "kind": "talks", "address": "WHARF",
                     "talks": []},
+                {"key": "talks:agents:ATOLL", "kind": "talks", "address": "ATOLL",
+                    "talks": [], "receipts": [{"id": "answer-3-1"}]},
                 {"key": "talks:agents:REEF", "kind": "talks", "address": "REEF",
                     "talks": [], "receipts": [{"id": "answer-2-1"}]},
             ]),
-            "a session's receipts beside its talks, one with none left as it was, and one \
-             with receipts alone given a record"
+            "a session's receipts beside its talks, one with none left as it was, and those \
+             with receipts alone given a record each, in the order of their addresses"
         );
     }
 }

@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use crate::receipts;
 use crate::row::Words;
 
 /// One talk folded from its lines, as the harness's talk.ts writes them.
@@ -71,12 +72,13 @@ pub fn folded(record: &Value) -> Talk {
 }
 
 /// Each session's talks that said something, by its address in capitals,
-/// the newest first.
+/// the newest first. An answer's record is none of them, by its id,
+/// whatever text its lines carry (`receipts`).
 pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<String, Vec<Talk>> {
     let mut by: HashMap<String, Vec<Talk>> = HashMap::new();
     for record in records {
         let talk = folded(record);
-        if talk.words.is_empty() {
+        if talk.words.is_empty() || talk.id.starts_with(receipts::BEGINS) {
             continue;
         }
         by.entry(text(&record["address"]).to_uppercase())
@@ -235,8 +237,16 @@ mod tests {
                 &json!([{"stage": "delivered", "text": ""}]),
             ),
             record("reef", "r", &said("2026-10-26T03:00:00Z")),
+            // An answer's record, were its lines ever to carry text, is still no talk.
+            record("light", "answer-7-1", &said("2026-10-26T04:00:00Z")),
+            record("skiff", "answer-7-2", &said("2026-10-26T05:00:00Z")),
         ];
         let by = by_address(records.iter());
+        assert!(
+            !by.contains_key("SKIFF"),
+            "a session with an answer's record alone has no talks: {:?}",
+            by.keys().collect::<Vec<_>>()
+        );
         let ids = |address: &str| -> Vec<String> {
             by[address].iter().map(|talk| talk.id.clone()).collect()
         };

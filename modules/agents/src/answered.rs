@@ -163,7 +163,10 @@ pub fn waiting<'a>(
 }
 
 /// The newest talk to each session `live`, in the order of their
-/// addresses.
+/// addresses. An answer's record is no talk (`receipts`), by its id,
+/// whatever its lines say: read by them, one whose delivery named Joel
+/// was an unread answer, or one he waited on, of a session he had only
+/// ever answered (#9217's round).
 fn newest<'a>(
     talks: impl Iterator<Item = &'a Value>,
     live: &dyn Fn(&str) -> bool,
@@ -173,6 +176,9 @@ fn newest<'a>(
         let (Some(address), Some(id)) = (talk["address"].as_str(), talk["id"].as_str()) else {
             continue;
         };
+        if id.starts_with(crate::receipts::BEGINS) {
+            continue;
+        }
         let newer = newest
             .get(address)
             .is_none_or(|kept| sent(kept["id"].as_str().unwrap_or("")) < sent(id));
@@ -473,6 +479,28 @@ mod tests {
             answered(&talks),
             [("BEACON".to_owned(), "Still.".to_owned())],
             "talk-20 came after talk-3, by its number, not its name"
+        );
+    }
+
+    #[test]
+    fn an_answers_record_is_no_talk_to_read_or_wait_on() {
+        // As a harness would write them were it to copy the steer's `from` and say
+        // something on the lines: the shape that reads as a talk of Joel's.
+        let talks = [
+            talk(
+                "BEACON",
+                "answer-1796800000000-1",
+                &[
+                    delivered("high"),
+                    replied("Taken: this session has the answer."),
+                ],
+            ),
+            talk("HARBOR", "answer-1796800000000-2", &[delivered("high")]),
+        ];
+        assert_eq!(
+            (answered(&talks), stages(&talks)),
+            (vec![], vec![]),
+            "neither an answer to read nor a talk on its way"
         );
     }
 
