@@ -607,14 +607,20 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>, sent: u64) -> String
 }
 
 /// The stop `said` asked of the machine `at` reaches, for `act`, as
-/// one sent at `sent`, in milliseconds.
+/// one sent as this machine's clock reads now and no sooner than
+/// `since`, the moment its stop was said or its resume began, each in
+/// milliseconds. Machines are asked one after another, so a run
+/// stamped with that moment alone would be taken to have begun as
+/// long before it did as the asks before it took, and its turn there
+/// to end that much too soon. A runner that reads no clock stamps it
+/// with `since`.
 pub fn elsewhere(
     plan: &Plan,
     runs: &mut dyn Runs,
     at: &Reached,
     said: &Value,
     act: &str,
-    sent: u64,
+    since: u64,
 ) -> Took {
     let stop = said["id"].as_str().unwrap_or_default().to_owned();
     let Some(mycelium) = &plan.mycelium else {
@@ -627,10 +633,11 @@ pub fn elsewhere(
             stop,
         };
     };
+    let sent_ms = runs.now_ms().unwrap_or(since).max(since);
     let args = run_there(
         &at.machine,
         at.realm.as_deref(),
-        script(said, act, at.realm.as_deref(), sent / 1000),
+        script(said, act, at.realm.as_deref(), sent_ms / 1000),
     );
     let (failed, reached) = match runs.run(mycelium, &args) {
         Ok(_) => (Vec::new(), true),

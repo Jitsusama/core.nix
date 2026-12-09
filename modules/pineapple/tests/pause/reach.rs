@@ -686,10 +686,61 @@ fn a_machine_is_sent_when_its_stop_was_said_and_when_each_resume_is_sent() {
     assert_eq!(
         (mac.len(), sent, pause::TURN),
         (3, vec![true, true, true], 60),
-        "a stop's script is given the second the stop was said, and its resume's the \
-         second it was typed or its look began, a resume sent again its own later one, with how \
-         near the two are for the resume to wait: as long as a resume that failed \
-         waits to be sent again: {mac:?}"
+        "where the runner reads no clock, a stop's script is given the second the stop \
+         was said, and its resume's the second it was typed or its look began, a resume \
+         sent again its own later one, with how near the two are for the resume to \
+         wait: as long as a resume that failed waits to be sent again: {mac:?}"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machines_run_is_stamped_as_it_is_sent_and_no_sooner_than_it_was_said() {
+    let state = scratch("turns-sent-late");
+    // The clock reads most of a minute past the stop as the Mac is
+    // asked, as where what was asked before it took that long.
+    let mut here = Machine {
+        clock: Some(119_500),
+        ..machine()
+    };
+    pause::stop(&plan(), &state, "stop-all-1", "here", 65_000, &mut here).expect("stops");
+    resumed(&state, 130_000);
+    here.clock = Some(140_200);
+    pause::settle(&plan(), &state, "here", 131_000, &mut here).expect("settles");
+    // A clock stepped back to before the stop was said.
+    let back = scratch("turns-sent-back");
+    let mut behind = Machine {
+        clock: Some(1_000),
+        ..machine()
+    };
+    pause::stop(&plan(), &back, "stop-all-1", "here", 65_000, &mut behind).expect("stops");
+    let stamps = |machine: &Machine| -> Vec<String> {
+        asked_with(machine, "mycelium run --need machine=mac")
+            .iter()
+            .flat_map(|script| script.lines())
+            // The act's line is the first, after the command's words.
+            .filter_map(|line| {
+                line.find("act=")
+                    .or_else(|| line.find("sent="))
+                    .map(|at| &line[at..])
+            })
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        (stamps(&here), stamps(&behind)),
+        (
+            ["act='stop'", "sent='119'", "act='resume'", "sent='140'"]
+                .map(str::to_owned)
+                .to_vec(),
+            ["act='stop'", "sent='65'"].map(str::to_owned).to_vec()
+        ),
+        "a stop's script and its resume's are each given the second they are sent, \
+         which is when a run there may begin, so a stop asked of a machine late \
+         in its minute holds its turn there from then; and never one sooner than \
+         the stop was said, whatever the clock reads"
+    );
+    for folder in [state, back] {
+        let _ = fs::remove_dir_all(&folder);
+    }
 }

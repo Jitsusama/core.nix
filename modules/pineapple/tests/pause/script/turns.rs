@@ -72,25 +72,36 @@ esac
 /// What a stop says where its resume ran, or only began, between its
 /// two looks for it.
 const LISTED: [&str; 2] = [
-    "the stop's resume ran here as it listed agents' starts, so it refuses none here",
-    "the stop's resume began here as it listed agents' starts, so it refuses none here",
+    "the stop's resume ran here while the stop did, so it refuses none here",
+    "the stop's resume began here while the stop ran, so it refuses none here",
 ];
 
 /// A mycelium as [`MEANWHILE`] is, but for when it runs the script
 /// kept meanwhile: the first time it is asked anything, which for a
-/// stop is to list starts, before it answers that they stand open.
-const LISTING: &str = concat!(
-    r#"#!/bin/sh
-echo "$@" >>"$HOME/asked"
-"#,
-    hook!(),
-    r#"case $2 in
-list) echo '{"Ok":{"Starts":{"stopped":false}}}' ;;
+/// stop is to list starts, before it answers whether they stand
+/// refused, as given.
+macro_rules! listing {
+    ($refused:literal) => {
+        concat!(
+            "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\n",
+            hook!(),
+            "case $2 in\nlist) echo '{\"Ok\":{\"Starts\":{\"stopped\":",
+            $refused,
+            r#"}}}' ;;
 stop) echo '{"Ok":{"Starts":{"stopped":true,"newest":[]}}}' ;;
 *) echo '{"Ok":{"Starts":{"stopped":false,"newest":[]}}}' ;;
 esac
 "#
-);
+        )
+    };
+}
+
+/// A mycelium that runs the script kept meanwhile as it lists starts
+/// ([`listing`]), and says they stand open.
+const LISTING: &str = listing!("false");
+
+/// As [`LISTING`], but it says the starts stand refused already.
+const LISTING_REFUSED: &str = listing!("true");
 
 /// Runs the script for `act` of `said` in `realm`, sent at [`SENT`],
 /// with `inner` run under it as its mycelium is asked to refuse starts
@@ -263,7 +274,7 @@ fn a_stop_whose_resume_ran_or_began_while_it_listed_starts_refuses_none() {
     let (stood, ended, told) = meanwhile(&ran);
     assert!(
         stood.contains(&"stop-all-1.json".to_owned()),
-        "the stop's record stood as it listed its starts: {stood:?}"
+        "the stop's record stood as it listed agents' starts: {stood:?}"
     );
     assert_eq!(
         (stop.asked.as_str(), stop.ended, stop.told(), ended, told),
@@ -273,16 +284,28 @@ fn a_stop_whose_resume_ran_or_began_while_it_listed_starts_refuses_none() {
          later would let go, and says why: {:?}",
         stop.said
     );
+    let left = || ["json", "realms-noted", "resumed"].map(|end| format!("stop-all-1.{end}"));
     assert_eq!(
         (kept(&stops(&ran).join("stop-all-1.json")), names(&ran)),
-        (
-            resumed,
-            ["json", "realms-noted", "resumed"]
-                .map(|end| format!("stop-all-1.{end}"))
-                .to_vec()
-        ),
+        (resumed, left().to_vec()),
         "and the record stays as that resume left it, with no mark that starts \
          were refused"
+    );
+    // A list that says the starts stand refused already.
+    let refused = scratch("script-turns-listed-refused");
+    let stop = under(&refused, &said, ("stop", None), &whole, LISTING_REFUSED);
+    assert_eq!(
+        (
+            stop.asked.as_str(),
+            stop.ended,
+            stop.told(),
+            names(&refused)
+        ),
+        ("starts list\n", Some(70), Some(LISTED[0]), left().to_vec()),
+        "the stop looks for its resume before it reads what the list said, so one \
+         whose resume ran keeps no start as refused before it either, and ends \
+         as a failure of its own: {:?}",
+        stop.said
     );
     // A resume that has only left its turn's mark, as one still
     // running or cut off has.
@@ -307,10 +330,10 @@ fn a_stop_whose_resume_ran_or_began_while_it_listed_starts_refuses_none() {
                 mark
             ]
         ),
-        "and the record stands as the stop wrote it until that resume writes \
-         over it, with its mark left for it"
+        "and the record stands as the stop wrote it, with that resume's mark \
+         left for it"
     );
-    for home in [ran, began] {
+    for home in [ran, refused, began] {
         let _ = fs::remove_dir_all(&home);
     }
 }
