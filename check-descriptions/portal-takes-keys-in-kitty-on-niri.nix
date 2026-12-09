@@ -38,7 +38,8 @@
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
   gives a cell chosen the keys, its name said over its screen for a moment waited out and
   pictured where a look at the screen comes within it, sends that cell Page Up pressed and
-  let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once, and
+  let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once,
+  opens at [ and b the cell over that one in the finder's list, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows

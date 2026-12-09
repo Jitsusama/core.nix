@@ -8,7 +8,8 @@
   only past their bound, still asked or come back to, or once refused, each ask made again
   said in the journal by how long ago it was made, an ask given up on leaving the mark of the
   one made in its place though stamped alike, and an ask made again that goes unanswered too
-  left a minute from its making; and the last few answers are kept by their
+  left a minute from its making, words typed inside a row weighed by the same bound and no
+  key held for one left; and the last few answers are kept by their
   words, so words typed back to are found unasked till a row moves under them, the search ends, its
   rows go undrawn or a daemon says hello; and a
   daemon that refused a search is left unasked for a minute from its last refusal, asked

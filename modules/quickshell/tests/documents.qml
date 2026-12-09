@@ -593,6 +593,50 @@ ShellRoot {
             Expect.expect("words last listed before the search ended are asked once listed after",
                 link.asked === relisted + 1 && borrower.typedAsking === `${move}\nlunch`,
                 JSON.stringify([link.asked - relisted, borrower.typedAsking]));
+            // Words typed inside a row have the search's bound. They had none: an ask a live
+            // daemon never answered was never made again while its words stayed typed, and
+            // each key weighing them was held for an answer that wasn't coming.
+            const boundFrom = link.asked;
+            const lunches = [`find-${link.asked}`];
+            borrower.typedAt = 1;
+            Expect.expect("words typed inside a row, still asked inside their bound, wait unasked",
+                borrower.typedAwaits(move, "lunch") && link.asked === boundFrom,
+                link.asked - boundFrom);
+            borrower.typedAsks.mark.at -= borrower.onTheirWayFor;
+            borrower.typedIn(move, "lunch");
+            lunches.push(`find-${link.asked}`);
+            Expect.expect("and past it are asked again as they're listed, their key's time kept",
+                link.asked === boundFrom + 1 && borrower.typedAsks.mark.again
+                    && borrower.typedAt === 1 && borrower.typedAwaits(move, "lunch"),
+                JSON.stringify([link.asked - boundFrom, borrower.typedAsks.mark,
+                    borrower.typedAt]));
+            borrower.typedAsks.mark.at -= borrower.onTheirWayFor;
+            const leftListed = borrower.typedIn(move, "lunch");
+            Expect.expect("an ask made again, unanswered past its bound too, is left, unawaited",
+                !borrower.typedAwaits(move, "lunch") && link.asked === boundFrom + 1
+                    && leftListed.length === 0 && borrower.typedAsking === `${move}\nlunch`,
+                JSON.stringify([link.asked - boundFrom, leftListed, borrower.typedAsking]));
+            borrower.typedAsks.mark.at -= borrower.searchlessFor;
+            borrower.typedIn(move, "lunch");
+            lunches.push(`find-${link.asked}`);
+            Expect.expect("and is asked once more a minute from its making",
+                link.asked === boundFrom + 2 && borrower.typedAsks.mark.again
+                    && borrower.typedAwaits(move, "lunch"),
+                JSON.stringify([link.asked - boundFrom, borrower.typedAsks.mark]));
+            // Of the answers to words asked again, the first to come is taken, whichever
+            // ask's it is, and the rest are let go unsaid, the last ask's too: said as
+            // dropped, it told whoever waits that words answered went unanswered.
+            link.awaited[lunches[1]]({ id: lunches[1], keys: [], rows: {} });
+            Expect.expect("the answer to an ask given up on inside a row is taken as it comes",
+                borrower.typing.words === "lunch" && borrower.typedAsking === ""
+                    && borrower.typedAsks.mark === null && !borrower.typedAwaits(move, "lunch"),
+                JSON.stringify([borrower.typing.words, borrower.typedAsking,
+                    borrower.typedAsks.mark]));
+            [lunches[2], lunches[0]].forEach(ask => link.awaited[ask]({ id: ask, keys: ["x"] }));
+            Expect.expect("and the answers after it are let go, said by nothing",
+                dropped === 0 && borrower.typing.keys.length === 0
+                    && link.asked === boundFrom + 2,
+                JSON.stringify([dropped, borrower.typing, link.asked - boundFrom]));
             // What's typed inside a row says whether it waits on the daemon,
             // asking it as typedIn does, so a place can have the launcher
             // hold a key's list for the answer, as Emoji does in a group.

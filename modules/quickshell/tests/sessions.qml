@@ -1689,10 +1689,12 @@ ShellRoot {
 
     // A join that ended badly while another window here is still on its
     // session offers nothing: he has it. Nor does one that ended as no
-    // way lost ends it: refused, released, or stopped by his own key.
-    // The window's own join ending as a way lost does, by ssh's code or
-    // its host's, though niri still lists it for the moment it takes to
-    // close. The daemon then offers it (cut).
+    // way lost ends it: refused, released, or stopped by his own key,
+    // nor by a code past a signal's. The window's own join ending as a
+    // way lost does, by ssh's code or its host's, and one ended from
+    // outside, by a signal's code or a panic's, though niri still lists
+    // it for the moment it takes to close. The daemon then offers it
+    // (cut).
     function shut() {
         const far = find("FARAWY");
         if (!far?.window || !find("OUTSHW")?.kitty)
@@ -1704,17 +1706,20 @@ ShellRoot {
         // The script is answered whether the shell knew a session there:
         // where it ended as a way lost ends one and none is known, as a
         // shell just started knows none, it's `unknown`, and told again.
-        const answered = [["NOBODY", "255"], ["NOBODY", "69"], ["NOBODY", "1"],
-            ["FARAWY", "255"]].map(one => Sessions.joinEnded(one[0], one[1], "pi-session.9"));
+        const answered = [["NOBODY", "255"], ["NOBODY", "69"], ["NOBODY", "137"],
+            ["NOBODY", "1"], ["NOBODY", "130"], ["FARAWY", "255"], ["FARAWY", "143"]]
+            .map(one => Sessions.joinEnded(one[0], one[1], "pi-session.9"));
         expect("a join cut where no machine is known to run a session is answered unknown,"
-            + " and any other heard",
-            JSON.stringify(answered) === '["unknown","unknown","heard","heard"]',
+            + " one ended by a signal too, and any other heard",
+            JSON.stringify(answered)
+                === '["unknown","unknown","unknown","heard","heard","heard","heard"]',
             JSON.stringify(answered));
-        for (const code of ["1", "3", "64", "130"])
+        for (const code of ["1", "3", "64", "130", "128", "193"])
             Sessions.joinEnded("FARAWY", code, "pi-session.7");
         joinsTold = true;
-        Sessions.joinEnded("FARAWY", "255", "pi-session.7");
-        Sessions.joinEnded("FARAWY", "69", "pi-session.7");
+        // As many asks as codes: what lost() reads after counts them.
+        for (const code of ["255", "69", "143", "137", "129", "101"])
+            Sessions.joinEnded("FARAWY", code, "pi-session.7");
         stage = "cut";
     }
 
@@ -1800,6 +1805,7 @@ ShellRoot {
         expect("a join cut says so once, for its own window and not while another is on it, "
             + "one given up is offered again, and only a window niri lists says it's joined",
             JSON.stringify(shut) === JSON.stringify(["join-shut FARAWY", "join-shut FARAWY",
+                "join-shut FARAWY", "join-shut FARAWY", "join-shut FARAWY", "join-shut FARAWY",
                 "joined FARAWY", "join-shut FARAWY", "joined FARAWY", "joined NOWIN6",
                 "joined FARAWY", "joined LASTLY"]), JSON.stringify(shut));
         expect("and the join the daemon didn't hear is said once it speaks, once",

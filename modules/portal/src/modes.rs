@@ -270,8 +270,9 @@ pub enum Does {
     Back,
     /// The next cell that needs Joel is opened.
     Next,
-    /// The cell after the one shown by name is opened, or the one
-    /// before, as an editor goes to its next buffer or its previous.
+    /// The cell after the one shown is opened, as the finder lists
+    /// them, or the one before, as an editor goes to its next buffer
+    /// or its previous.
     Along {
         back: bool,
     },

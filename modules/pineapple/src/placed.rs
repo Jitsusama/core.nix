@@ -18,16 +18,24 @@ use std::path::Path;
 
 use serde_json::Value;
 
+mod hold;
+
+pub(crate) use hold::alone;
+#[cfg(test)]
+pub(crate) use hold::tests::{brief_asks, held, spent, waiting};
+
 /// What becomes of a record until its own sync is done, and where
 /// that fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Unsynced {
     /// It takes its place first and is synced there, and that is said
     /// where the sync fails. So a stop being said: it is kept only
-    /// where nothing whole is there to lose, and one that may not
-    /// last, or doesn't yet, holds where none would hold nothing,
-    /// however long the disk takes, which is longest when agents
-    /// write hardest. It holds so for whatever reads the folder;
+    /// where nothing that holds is there to lose (no whole record,
+    /// or under Joel's press one resumed, in shadow or no record),
+    /// and one that may not last, or doesn't yet, holds where none
+    /// would hold nothing, however long the disk takes, which is
+    /// longest when agents write hardest. It holds so for whatever
+    /// reads the folder;
     /// whoever placed it waits for the syncs all the same, and with it
     /// what that does next. Until its sync is done another machine may
     /// be given a copy of a record that a power loss then leaves
@@ -189,8 +197,28 @@ fn folder_of(path: &Path) -> &Path {
         .unwrap_or(Path::new("."))
 }
 
-/// Whether a record that reads is at `path`. Nothing there answers no,
-/// and so does what is there and isn't a record, as a power loss could
+/// Puts `record` in place at `path` as [`place`] does, unless a
+/// record reads there and `stays`. What is there is read once, so
+/// what was judged is what is left or written over. Answers whether
+/// the record was placed.
+///
+/// # Errors
+///
+/// As [`there`] and [`place`] fail.
+pub(crate) fn unless(
+    path: &Path,
+    record: &Value,
+    unsynced: Unsynced,
+    stays: impl FnOnce(&Value) -> bool,
+) -> io::Result<bool> {
+    if there(path)?.is_some_and(|there| stays(&there)) {
+        return Ok(false);
+    }
+    place(path, record, unsynced).map(|()| true)
+}
+
+/// The record that reads at `path`. Nothing there answers none, and
+/// so does what is there and isn't a record, as a power loss could
 /// leave one written before records were synced: nothing takes that
 /// for a stop, so it isn't left in the way of one said.
 ///
@@ -199,11 +227,11 @@ fn folder_of(path: &Path) -> &Path {
 /// Why what is there couldn't be read, naming it. It may be whole, a
 /// stop since resumed or widened, so it is never taken for one to
 /// write over.
-pub(crate) fn whole(path: &Path) -> io::Result<bool> {
+pub(crate) fn there(path: &Path) -> io::Result<Option<Value>> {
     match fs::read(path) {
-        Ok(read) => Ok(serde_json::from_slice::<Value>(&read).is_ok()),
+        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
         // No record is kept under this name yet.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(io::Error::new(
             error.kind(),
             format!(
@@ -222,6 +250,7 @@ mod tests {
     use std::os::fd::AsRawFd;
     use std::path::PathBuf;
 
+    mod holding;
     mod stopping;
 
     /// What was there as a sync was asked.
@@ -258,11 +287,14 @@ mod tests {
     /// Notes a sync of `file` with what it holds now, and refuses it
     /// where the case on this thread has such a sync refused. What
     /// the note itself can't read is no sync's failure, so it ends the
-    /// case saying so.
+    /// case saying so. Whether its folder is held then is noted too,
+    /// for a case that watches that (src/placed/hold.rs).
     pub(super) fn noted(file: &File) -> io::Result<()> {
         let asked = |file: &File| file.metadata().expect("what is synced can be asked of");
         let folder = asked(file).is_dir();
         let open = format!("/proc/self/fd/{}", file.as_raw_fd());
+        let path = fs::read_link(&open).expect("/proc names what is open");
+        hold::tests::noted(if folder { &path } else { folder_of(&path) });
         let synced = if folder {
             let mut names: Vec<String> = fs::read_dir(open)
                 .expect("/proc lists an open folder")
@@ -272,8 +304,7 @@ mod tests {
             names.sort();
             Synced::Folder(names)
         } else {
-            let named = fs::read_link(open).expect("/proc names an open file");
-            let name = named.file_name().unwrap_or_default().to_string_lossy();
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
             Synced::Record(name.into_owned(), asked(file).len())
         };
         SYNCED.with_borrow_mut(|all| all.push(synced));
@@ -649,6 +680,40 @@ mod tests {
             "and resuming it ends it, as Joel asked, its record whole in place and \
              marked resumed, saying that the record may not last: {resumed:?} {told:?} \
              {over}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn a_stop_pressed_over_one_resumed_stands_first_though_it_cant_be_synced() {
+        let state = scratch("pressed-unsynced");
+        let stops = state.join("stops");
+        let mut there = said_stop();
+        there["id"] = json!("slack:C1:2.0");
+        there["resumed"] = json!({"at": 7, "by": "joel"});
+        crate::record::keep(&stops, "slack:C1:2.0", &there).expect("a resumed stop is kept");
+        let joke = json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0",
+            "verdict": "waved:joke", "heard_at": 10, "by_joel": false, "shadow": false,
+            "text": "pineapple override jk", "author": "U0OTHER001", "link": "",
+            "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
+        crate::record::append(&state.join("decisions.jsonl"), &joke).expect("its alert");
+        let words = crate::vocabulary::Words::default();
+        let stop = json!({"ask": "stop", "key": "pineapple:joke:slack:C1:1.0"});
+        let (pressed, told, synced) = placing(Some(Refused::Records), || {
+            crate::acts::press(&state, &stop, 20, &words)
+        });
+        let made = read(&stops.join("slack-C1-2.0.json"));
+        let name = "slack-C1-2.0.json";
+        assert!(
+            pressed == Ok(json!({"stopped": "slack:C1:2.0"}))
+                && made["stopped_by"] == "joel"
+                && made["resumed"].is_null()
+                && synced == whole_syncs(&made, name, name)
+                && told.len() == 1
+                && told[0].contains("may not last, as it "),
+            "a stop Joel presses over one resumed takes its place before it is synced, as \
+             a stop said does, so it stands though the record can't be synced, and that \
+             it may not last is said: {pressed:?} {made} {synced:?} {told:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

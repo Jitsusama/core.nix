@@ -4179,6 +4179,25 @@ Scope {
     function widestVerb(things) {
         return WidestVerb.among(things, verb => statusLine.keys.advance("\u21b5", verb));
     }
+    // Weighs the foot's verb room where the words or the face changed since it last was
+    // (Pacing.verbRoom), and gives how many things it walked, none where the room stood.
+    // Each opening asks, and so does the shell as it warms (warmNext), so the first opening
+    // since it started finds the room weighed: weighed there, its 8 ms sat in the first 28
+    // ms after the card was shown, 5 under what a late tick is (feltPace), and whatever else
+    // woke in that gap tipped it over. Joel's first openings after seven switches were
+    // usable in 86, 7, 11, 83, 13, 22 and 77 ms (8 and 9 December), and the lab's first
+    // openings were past 30 ms in 28 of 42 weighed there and 9 of 70 weighed ahead
+    // (LAB_WHOLE = "kept", 2026-12-09), each of those 9 with Agents' rows wrapping in its
+    // longest stall. A face that loads after warming is weighed again by the opening that
+    // finds it changed.
+    function footVerbsWeigh() {
+        const weighed = Pacing.verbRoom(footVerbsWeighed, Words.all,
+            statusLine.keys.measured, words => widestVerb(words.things ?? []));
+        const walked = weighed === footVerbsWeighed ? 0 : (Words.all.things ?? []).length;
+        footVerbsWeighed = weighed;
+        footVerbRoom = weighed.widest;
+        return walked;
+    }
     // Return and its widest word on the find, where the launcher opens,
     // and the completion key the first letter brings, since room is held
     // only for what a mode draws (VKCF3Z, 2026-11-05): held for
@@ -12823,12 +12842,7 @@ Scope {
             lap("digits");
             // Weighed once an opening, not on every mode change, which
             // walks every thing's verbs.
-            const weighed = Pacing.verbRoom(footVerbsWeighed, Words.all,
-                statusLine.keys.measured, words => widestVerb(words.things ?? []));
-            openVerbsWeighed = weighed === footVerbsWeighed ? 0
-                : (Words.all.things ?? []).length;
-            footVerbsWeighed = weighed;
-            footVerbRoom = weighed.widest;
+            openVerbsWeighed = footVerbsWeigh();
             lap("verbs");
             // The foot's room once the line is back on the find: set
             // before, the rows noted their keys while it was still in
@@ -13394,6 +13408,8 @@ Scope {
             keeping = false;
         }
         keepHome();
+        // Ahead of the first opening, which otherwise weighs them as its keys are due.
+        footVerbsWeigh();
         warmingDone = true;
         ledSoon();
         // Not after a parting word, whose fade would carry the card's

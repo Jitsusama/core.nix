@@ -27,7 +27,8 @@ opens home by the shell's toggle and closes it again, as his Super does. Every s
 opens on what home kept, unless LAB_WHOLE=first asks for it whole: it restarts the shell for each
 round's opening of home, which is whole until home is first kept, fails where one opened kept,
 then types the first word and steps into LAB_STEP's place untimed again, so the next round's
-keys and step run on a warmed shell.
+keys and step run on a warmed shell. LAB_WHOLE=kept restarts it the same way but opens home
+only once the shell has warmed, kept it and rested, as Joel's first opening after a switch.
 Profiled, each opening's toggled() call is then split where openWorkDone returned, into its
 working and its settling, and the wait before the shell heard its frame swapped is a span of its
 own, as lab_traces.py reads the traces; given LAB_TRACES, each trace is printed too, packed, so
@@ -86,6 +87,9 @@ PARTS = ("searching", "rows", "answers", "before", "counting", "typed", "words",
 # What an opening's line says when it opened on what home kept, and when it was the shell's first.
 KEPT = "drawn from what was kept"
 FIRST = "the first since the shell started"
+
+# The seconds a warmed shell rests before LAB_WHOLE=kept opens it, so warming isn't timed.
+RESTED = 3.0
 
 # How many characters of a trace, packed, each of its lines LAB_TRACES asks for holds.
 PACKED = 4000
@@ -280,27 +284,36 @@ def opened_home(
     that was warmed, so no round's step is timed on a shell never stepped. Given LAB_ROWS, it
     gives too how many rows each kind asked for made, from the ask until the line was said, the
     shell's tally read after the restart and once the line is out, so neither read lands inside
-    the opening; none asked, None.
+    the opening; none asked, None. Given LAB_WHOLE=kept, the shell starts again too, but home
+    opens only once warming has kept it and the shell has rested, so each is kept and the first
+    since the shell started, as Joel's first after a switch is (86, 7, 11, 83, 13, 22 and 77 ms
+    to usable, 8 and 9 December), and is asked nothing more until it says when it was usable.
     """
-    if whole == "first":
+    if whole:
         restarted(shell, profiling)
         # Until niri says nothing sees the screen, home opens with copies and asks hidden, a
         # lighter opening than an unshared one; one kept while this waits is refused below.
         shell.unshared()
-    else:
+    if whole != "first":
         shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    if whole == "kept":
+        launcher_on_niri.warmed(shell)
+        time.sleep(RESTED)
     rows = rows_asked()
     before = shell.made()["rows"] if rows else {}
     since = shell.mark()
     shell.as_account(shell.ipc("toggle"))
+    if whole == "kept":
+        launcher_on_niri.usable_said(shell, since)
     shell.launcher_ready()
     opening = into_said(shell, since)
     laid = rows_laid.said(before, shell.made()["rows"], rows) if rows else None
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"])
-    if whole == "first":
-        if opening is None or KEPT in opening or FIRST not in opening:
-            refused = f"LAB_WHOLE's opening of home wasn't whole and first: {opening!r}"
+    if whole:
+        said = opening or ""
+        if FIRST not in said or (KEPT in said) != (whole == "kept"):
+            refused = f"LAB_WHOLE={whole} isn't how home opened, or not first: {opening!r}"
             raise AssertionError(refused)
         typed_from_home(shell, words_typed()[0])
         if step := os.environ.get("LAB_STEP", ""):
@@ -604,8 +617,8 @@ def lab_asks_known(launcher: Path) -> None:
         if profile and not debugged(os.environ.get("QS_GIVEN", ""))
         else f"lab_traces.py reads functions {launcher.name} has no longer: {untraced}"
         if untraced
-        else f"LAB_WHOLE is first, or not given, not {whole!r}"
-        if whole not in {"", "first"}
+        else f"LAB_WHOLE is first or kept, or not given, not {whole!r}"
+        if whole not in {"", "first", "kept"}
         else 'LAB_WHOLE opens home whole only with LAB_CHORD = "home"'
         if whole and os.environ.get("LAB_CHORD") != "home"
         else "LAB_TRACES prints the profiler's traces only with LAB_PROFILE"

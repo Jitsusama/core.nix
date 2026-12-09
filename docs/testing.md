@@ -508,7 +508,14 @@ since the lab waits for home to be kept before its first, so
 home, after its words, so that opening is whole until home is first kept.
 One that opened kept fails the run, and the first word is then typed
 untimed again, so the next round's keys run on a warmed shell, as
-without it. It refuses to run without `LAB_CHORD = "home"`. Profiled,
+without it. `LAB_WHOLE = "kept"` restarts the shell the same way but
+opens home only once the shell has warmed, kept it and rested, as the
+first opening after a switch does, and asks the shell nothing more
+until that opening has said when it was usable; with
+`LAB_HEARD = "opening usable|the first since the shell started"` each
+round prints that first opening's two lines. One that wasn't kept and
+the first fails the run. Either refuses to run without
+`LAB_CHORD = "home"`. Profiled,
 each opening's `toggled()` call is split where `openWorkDone` returned,
 as `whole-first-working`, `whole-working` or `kept-working` and the
 matching `-settling`, so what settling spends is named by place. Only the
