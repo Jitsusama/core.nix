@@ -187,7 +187,8 @@ fn apart(
 /// to be the account's own, by a path with no link on it: what lies in a
 /// folder is its owner's to move or rename already, so root removes
 /// nothing its asker couldn't have put out of reach. Emptying follows no
-/// link and leaves the filesystem neither by a mount nor into a subvolume.
+/// link and goes through no mount; a subvolume lying in a trash goes with
+/// it unless it's a read-only snapshot, where the emptying ends.
 #[cfg(target_os = "linux")]
 pub fn leftovers(folder: &Path, uid: u32) -> io::Result<()> {
     let dir = Dir::open_unlinked(folder)?;
