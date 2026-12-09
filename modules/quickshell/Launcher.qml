@@ -7316,7 +7316,7 @@ Scope {
     }
 
     // What a source's answer, or its daemon's going, leaves a held key
-    // waiting on (answerTakes' and droppedTakes' `waiting`, null where it
+    // waiting on (answerTakes' and leftTakes' `waiting`, null where it
     // changes nothing): the key is listed once it waits on none. Says
     // whether a key was held. One place for both, where each had a copy, so
     // the two can't come apart (a council, 2026-12-09). No case holds the
@@ -7353,21 +7353,21 @@ Scope {
     // the seconds since: a letter typed with a daemon slow, then Backspace,
     // left one in a group of Emoji, in Quests and in the notices, and the
     // next letter's answer, come on time, was journalled as late by however
-    // long Joel had paused (councils, 2026-12-08). A key held is left be,
-    // its own answer still to come. One that never came, its daemon gone
-    // (`came` false), is an ask left unanswered, as below. Which of the two
-    // does what is Awaited.droppedTakes', where cases hold it.
+    // long Joel had paused (councils, 2026-12-08). One that never came, its
+    // daemon gone or refusing it (`came` false), leaves that key's ask
+    // unanswered, said so. A key held is left be either way, its own ask
+    // still out and that ask's ending its to hear. Which of the two does
+    // what is Awaited.droppedTakes', where cases hold it.
     function answerDropped(source, came) {
-        const took = Awaited.droppedTakes(answersAwaited, answersLate, source, came);
+        const took = Awaited.droppedTakes(answersLate, source, came);
         lateTold(took.late, source);
         leftTold(took.left, source);
         answersLate = took.lateLeft;
-        heldWaitsOn(took.waiting);
     }
 
     // An ask left unanswered after its key was listed without its answer
-    // (droppedTakes' `left`, or null), said in the journal and counted in
-    // the reports, as how long after the key it ended.
+    // (droppedTakes' or leftTakes' `left`, or null), said in the journal
+    // and counted in the reports, as how long after the key it ended.
     function leftTold(left, source) {
         if (left === null)
             return;
@@ -7386,9 +7386,13 @@ Scope {
     // and was marked late, or one marked stayed so, till that source next
     // answered anything, which was then called late by all the time since;
     // and inside a row the daemon's going was itself journalled as an
-    // answer come late (councils, 2026-12-08).
+    // answer come late (councils, 2026-12-08). What it does to each key is
+    // Awaited.leftTakes', where cases hold it.
     function leftUnanswered(source) {
-        answerDropped(source, false);
+        const took = Awaited.leftTakes(answersAwaited, answersLate, source);
+        leftTold(took.left, source);
+        answersLate = took.lateLeft;
+        heldWaitsOn(took.waiting);
     }
 
     // What sources found after a key's search is taken in once, all
