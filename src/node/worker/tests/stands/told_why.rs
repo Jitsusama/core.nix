@@ -204,9 +204,11 @@ async fn a_starter_whose_address_a_seat_took_can_tell_by_its_hold_it_reads_of_an
     assert_eq!(to, ["peer.oar001"], "the starter the book names");
     assert!(
         said[0].1.contains(
-            "A reader at such an address whose own hold is 5e551011 on skiff reads here of \
-             its own earlier connection, not of another cell; any other reader there reads \
-             of a session that answered to its address."
+            "A reader at such an address whose own hold is 5e551011 on skiff, as \
+             `MYCELIUM_HELD` says in its environment, reads here of a connection made from \
+             its own hold, its own earlier one or that of another session its hold ran, \
+             and not of another cell's; any other reader there reads of a session that \
+             answered to its address, and one that can't tell its own hold reads only"
         ),
         "it reads which reader it is by its own hold: {}",
         said[0].1
@@ -242,9 +244,10 @@ async fn a_telling_on_a_whole_reading_says_nothing_of_a_short_one_in_the_log() {
 
 // A short reading whose lead a session the node did read answers
 // to lost its one test with the notice's old words (council
-// 000061). The lead alone is told, as one the node did not check.
+// 000061). The lead alone is told, and as one that is answered: the
+// node read the session that answers to it (council 000070, F22).
 #[tokio::test(start_paused = true)]
-async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_as_unchecked() {
+async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_alone_as_answered() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -258,10 +261,8 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_as_unchecke
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
     assert!(
-        said[0]
-            .1
-            .contains("so it did not check that a session answers to that orchestrator"),
-        "it says what it left undone: {}",
+        !said[0].1.contains("did not check") && !said[0].1.contains("could not read"),
+        "it says of no check left undone: {}",
         said[0].1
     );
 }
@@ -492,9 +493,13 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
         assert!(
             text.contains(
                 "By the session's own word its connection answered to OAR001, OWN001. A \
-                 reader at such an address whose own hold is 5e551011 on skiff reads here \
-                 of its own earlier connection, not of another cell; any other reader \
-                 there reads of a session that answered to its address."
+                 reader at such an address whose own hold is 5e551011 on skiff, as \
+                 `MYCELIUM_HELD` says in its environment, reads here of a connection made \
+                 from its own hold, its own earlier one or that of another session its \
+                 hold ran, and not of another cell's; any other reader there reads of a \
+                 session that answered to its address, and one that can't tell its own \
+                 hold reads only that a session, which may be its own earlier one, \
+                 answered to its address."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -527,7 +532,7 @@ async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() 
     assert!(
         said[0]
             .1
-            .contains("any other reader there reads of a session that answered to its address."),
+            .contains("any other reader there reads of a session that answered to its address,"),
         "the lead reads what it is to it: {}",
         said[0].1
     );

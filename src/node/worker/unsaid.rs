@@ -42,8 +42,8 @@
 //! node's own record and the orchestrator is the session's word, so
 //! no orchestrator a seat names keeps the book's cells untold.
 //! Where there is neither, nobody is told, and the log says so.
-//! Where the reading came up short of some presence, who answers to
-//! a name is not known, and the orchestrator named is told
+//! Where the reading came up short of some presence and no session
+//! it did read answers to the orchestrator named, that one is told
 //! unchecked, which the log and the notice say. The notice is a
 //! finding, never an
 //! order, and grants nothing: the orchestrator is the session's own
@@ -610,10 +610,10 @@ impl<S: Store> Present<'_, S> {
     /// is this node's own record and each name of a seat is the
     /// session's word, so no name it takes keeps its hold's starter
     /// or owner from being told, at worst the seat of itself, which
-    /// the log and the notice then say ([`itself`]). A reading that
-    /// came up short says nothing of who answers to a name, and the
-    /// orchestrator is told beside the book's all the same, the
-    /// notice saying it is not checked.
+    /// the log and the notice then say ([`Seat::itself`]). A reading
+    /// that came up short says who answers to a name only of the
+    /// sessions it read: an orchestrator none of those answers to
+    /// is told beside the book's all the same, unchecked.
     fn led_by(
         &self,
         reading: &Reading,
@@ -645,9 +645,9 @@ impl<S: Store> Present<'_, S> {
             .filter_map(address)
             .collect();
         let by = if let Some(lead) = lead {
-            let book = !cells.is_empty();
+            let book = cells.iter().any(|cell| cell != lead);
             cells.insert(lead.clone());
-            if whole {
+            if others.contains(lead) {
                 By::Lead { book }
             } else {
                 By::Both { book }
