@@ -4,7 +4,7 @@
 //! search cut short or failing left out of his own words (own.rs), and a
 //! thread failing so long it's let go (owed.rs), with its link. And a
 //! stop it heard whose record it never could keep, in a row of its own,
-//! as that thread was read and its stop is known: it doesn't stand.
+//! as that thread was read and its stop is known: it may not stand.
 
 use std::path::{Path, PathBuf};
 
@@ -85,7 +85,7 @@ impl Left {
     }
 
     /// Tells Joel a stop said on `thread`, judged from `from`, in seconds,
-    /// was heard and its record never kept, so it doesn't stand, with the
+    /// was heard and its record never kept, so it may not stand, with the
     /// thread's link, and whether that's written: as [`Self::thread`]
     /// does, in a row of the stop's own kind, which meets no row saying
     /// the thread went unread.
@@ -101,7 +101,7 @@ impl Left {
     }
 
     /// The row saying a stop said on `thread` from `from` to `to`, in
-    /// milliseconds, raised `at`, has no record. Named for the thread and
+    /// milliseconds, raised `at`, couldn't be kept. Named for the thread and
     /// as its own kind, so it meets only rows saying the same of it.
     fn unkept_row(&self, thread: &Thread, from: Option<u64>, to: u64, at: u64) -> Value {
         let kind = if thread.pull { "pull" } else { "issues" };
@@ -115,7 +115,7 @@ impl Left {
             &format!("The Safe Word Couldn't Keep a Stop on {}", self.name),
             &format!(
                 "The safe word heard a stop said on {}#{} {} and couldn't keep its record \
-                 however often it tried, so that stop doesn't stand",
+                 however often it tried, so that stop may not stand",
                 thread.repo,
                 thread.number,
                 missed::when(from, Some(to), at)

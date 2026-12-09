@@ -1,7 +1,7 @@
 //! pineapple-github hearing a stop whose record it can't keep: the stop
 //! stays unjudged and its thread owed, so it's read and judged again,
 //! by a reader started again too, until the record is kept; and one
-//! never kept is let go as a stop that doesn't stand, in a row of its
+//! never kept is let go as a stop that may not stand, in a row of its
 //! own, never as a thread nobody read.
 
 use std::path::Path;
@@ -35,12 +35,19 @@ fn seconds() -> u64 {
 /// `listed` times they're asked and never after, as GitHub lists a
 /// thread again only once it changes. On it are a colleague's stop said
 /// at `at`, the same quoted ten seconds on, and a review asking Joel to
-/// stop without the phrase.
+/// stop without the phrase. Its issue example/shop#7 reads, and nothing
+/// is said there.
 fn stand_in(listed: usize, at: u64) -> (String, Arc<Mutex<Vec<String>>>) {
     let asks = AtomicUsize::new(0);
     answering_whole(move |line, now| {
         if line.contains(" /notifications?") && asks.fetch_add(1, Ordering::SeqCst) >= listed {
             return Answered::ok(json!([]));
+        }
+        if line.contains(" /repos/example/shop/issues/7 ") {
+            return Answered::ok(json!({"title": "Tidy the cart", "body": "",
+                "html_url": "https://code.example.com/example/shop/issues/7",
+                "user": {"login": "colleague", "type": "User"},
+                "author_association": "MEMBER", "created_at": stamp(now - 3600)}));
         }
         let stop = format!("@{LOGIN} pineapple override");
         let said = [
@@ -181,7 +188,9 @@ fn github_a_stop_whose_record_couldnt_be_kept_is_judged_again_until_it_is() {
 /// A home last read half a minute ago, and when, that can keep no stop
 /// and owes example/shop#12 from a minute before then, a try from let
 /// go; and a stand-in no notification of which lists it, with a stop
-/// said there since.
+/// said there since. It owes example/shop#7 too, never yet tried, so
+/// that is read first and the stop's thread isn't the first a round
+/// lists.
 fn a_try_from_let_go() -> (std::path::PathBuf, u64, String, Arc<Mutex<Vec<String>>>) {
     let (home, last) = read_lately();
     let (origin, asked) = stand_in(0, last - 20);
@@ -189,7 +198,9 @@ fn a_try_from_let_go() -> (std::path::PathBuf, u64, String, Arc<Mutex<Vec<String
     let owed = json!({"repo": "example/shop", "number": 12, "pull": true,
         "from": last - 60, "read_from": last - 60, "at": last - 3 * 60 * 60,
         "tries": 11, "skip": 0});
-    let seeded = json!({"since": last, "keys": [], "owed": [owed]});
+    let first = json!({"repo": "example/shop", "number": 7, "pull": false,
+        "from": last - 60, "read_from": last - 60, "at": last - 60, "tries": 0, "skip": 0});
+    let seeded = json!({"since": last, "keys": [], "owed": [owed, first]});
     std::fs::write(home.join("state/pineapple").join(MARK), seeded.to_string()).expect("the mark");
     (home, last, origin, asked)
 }
@@ -199,22 +210,31 @@ fn github_a_stop_never_kept_whose_row_cant_be_written_is_owed_still_and_says_so(
     let (home, _, origin, _) = a_try_from_let_go();
     std::fs::write(home.join("state/mission"), "").expect("a file where the rows' folder is");
     let reading = github_reader(&home, &origin, &["--live"]);
+    // Held as it was when its try was seen, a round or so on at most.
+    let mut kept = Value::Null;
     until("its last try was never made", || {
-        mark(&home)["owed"][0]["tries"] == 12
+        kept = mark(&home);
+        kept["owed"][0]["tries"] == 12
     });
     stopped(reading);
 
-    let (kept, said) = (mark(&home), lines(&home));
-    assert_eq!(
-        (&kept["owed"][0]["number"], &kept["owed"][0]["skip"]),
-        (&json!(12), &json!(31)),
-        "not let go untold: owed still, at the longest wait: {kept}"
+    let (owed, said) = (&kept["owed"], lines(&home));
+    assert!(
+        owed.as_array().is_some_and(|owed| owed.len() == 1)
+            && owed[0]["number"] == 12
+            && owed[0]["unkept"] == true
+            && owed[0]["skip"]
+                .as_u64()
+                .is_some_and(|skip| (16..=31).contains(&skip)),
+        "not let go untold: the stop's thread alone is owed still, as one whose stop \
+         couldn't be kept, at the longest wait: {kept}"
     );
-    let still = "<4>github:example/shop#12 is owed still, as Joel's row saying a stop there has \
-                 no record isn't written, until the row is or it's failed 24 tries";
+    let still = "<4>github:example/shop#12 is owed still, as a stop said there couldn't be \
+                 kept and Joel's row saying so isn't written, until its record is kept or \
+                 the row is";
     assert!(
         said.iter().any(|line| line == still),
-        "the journal says why it's owed still, as a stop with no record: {said:?}"
+        "the journal says why it's owed still, as a stop that couldn't be kept: {said:?}"
     );
     assert!(
         said.iter().any(|line| {
@@ -227,12 +247,12 @@ fn github_a_stop_never_kept_whose_row_cant_be_written_is_owed_still_and_says_so(
 }
 
 #[test]
-fn github_a_stop_never_kept_is_let_go_live_as_one_that_doesnt_stand() {
+fn github_a_stop_never_kept_is_let_go_live_as_one_that_may_not_stand() {
     let (home, last, origin, asked) = a_try_from_let_go();
     let reading = github_reader(&home, &origin, &["--live"]);
     let gone = format!(
-        "<3>a stop said on github:example/shop#12 has no record after 12 tries since {}, each \
-         failing to read it or to keep that record, so it doesn't stand: look there for a stop",
+        "<3>a stop said on github:example/shop#12 couldn't be kept in 12 tries since {}, each \
+         failing to read it or to keep its record, so it may not stand: look there for a stop",
         stamp(last - 3 * 60 * 60)
     );
     until("the stop was never let go", || lines(&home).contains(&gone));
@@ -268,9 +288,9 @@ fn github_a_stop_never_kept_is_let_go_live_as_one_that_doesnt_stand() {
     );
     assert!(
         why.starts_with("The safe word heard a stop said on example/shop#12 ")
-            && why.ends_with("however often it tried, so that stop doesn't stand")
+            && why.ends_with("however often it tried, so that stop may not stand")
             && !why.contains("never read"),
-        "it says the stop was heard and doesn't stand, not that anything went unread: {rows}"
+        "it says the stop was heard and may not stand, not that anything went unread: {rows}"
     );
     assert_eq!(
         row["steps"][0],
@@ -289,9 +309,41 @@ fn github_a_stop_never_kept_is_let_go_live_as_one_that_doesnt_stand() {
         (1, 1),
         "tried the once more, at its last try, and never read again"
     );
+    let said = lines(&home);
     assert!(
-        home.join("state/pineapple/stops").is_file(),
-        "and no stop stands"
+        !said.iter().any(|line| line.starts_with("<5>a stop")),
+        "and no stop is said to stand: {said:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn github_a_stop_whose_record_is_kept_already_is_judged_and_its_thread_never_owed() {
+    let said_at = seconds() - 90;
+    let (origin, _) = stand_in(usize::MAX, said_at);
+    let home = home();
+    let first = github_reader(&home, &origin, &[]);
+    until("the stop was never kept", || {
+        only_stop(&home).is_ok() && judged(&home, STOP)
+    });
+    stopped(first);
+    // As a reader stopped once it kept the stop, before it marked it.
+    let unmarked = json!({"since": said_at - 10, "keys": []});
+    std::fs::write(
+        home.join("state/pineapple").join(MARK),
+        unmarked.to_string(),
+    )
+    .expect("the mark");
+    let again = github_reader(&home, &origin, &[]);
+    until("the stop was never judged again", || judged(&home, STOP));
+    stopped(again);
+
+    let (kept, said) = (mark(&home), lines(&home));
+    let stood = |line: &&String| line.starts_with("<5>a stop, in shadow: ");
+    assert!(
+        kept.get("owed").is_none() && tried(&home) == 0 && said.iter().filter(stood).count() == 1,
+        "a stop whose record is there already is judged as done, its thread owed \
+         nothing, and it's said to stand the once: {kept} {said:?}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

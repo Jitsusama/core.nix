@@ -3,9 +3,9 @@
 //! a stop's record, and Joel's own resume, which ends only stops written
 //! in shadow. A stop whose record couldn't be kept isn't done: its key
 //! stays unjudged and its thread is owed (owed.rs), so it's read and
-//! judged again until the record is kept, its line written down again at
-//! each try, which whatever counts sayings reads as the one saying, no
-//! later than it was first written (src/tell/said.rs).
+//! judged again until the record is kept, its line written down again
+//! each time its thread is read, which whatever counts sayings reads as
+//! the one saying, no later than it was first written (src/tell/said.rs).
 
 use std::path::Path;
 
@@ -108,7 +108,7 @@ fn judge(
             Ok(true) => eprintln!("<5>a stop: {}", said.link),
             Ok(false) => {}
             // Named as one kept is, so the journal says which stop
-            // doesn't stand yet, each time it's tried.
+            // may not stand yet, each time its thread is read.
             Err(error) => {
                 eprintln!("<3>couldn't keep a stop's record: {}: {error}", said.link);
                 done = false;

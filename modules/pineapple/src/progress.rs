@@ -27,7 +27,11 @@
 //! and on while what notifies Joel owes it afresh, so it reads as a
 //! reader that isn't reading, which there it isn't. One read where a
 //! stop's record couldn't be kept is owed and holds it back the same,
-//! as a reader that hears a stop and can't make it stand isn't whole.
+//! for as long as neither that record nor its row can be written, as a
+//! reader that hears a stop and can't make it stand isn't whole. A
+//! reader from before such a stop was owed reads its thread as one that
+//! failed and marks the stop judged, kept or not, so going back to one
+//! lets that stop go with one line in the journal.
 
 use std::path::Path;
 
@@ -71,6 +75,9 @@ pub struct Owed {
     pub tries: u32,
     /// How many rounds it waits before it's asked again.
     pub skip: u32,
+    /// Whether a stop was heard there, while it's been owed, whose
+    /// record couldn't be kept; a file from before this says not.
+    pub unkept: bool,
 }
 
 /// How far a search for Joel's own words reached, in seconds since the
@@ -150,6 +157,7 @@ pub fn read(state: &Path, site: &str) -> Option<Judged> {
                 at: owed.get("at")?.as_u64()?,
                 tries: count(owed, "tries"),
                 skip: count(owed, "skip"),
+                unkept: owed.get("unkept").and_then(Value::as_bool) == Some(true),
             })
         })
         .collect();
@@ -267,7 +275,7 @@ pub fn write(state: &Path, site: &str, judged: &Judged, read_at: u64) {
                 json!({ "repo": owed.thread.repo, "number": owed.thread.number,
                     "pull": owed.thread.pull, "from": owed.from,
                     "read_from": owed.read_from, "at": owed.at,
-                    "tries": owed.tries, "skip": owed.skip })
+                    "tries": owed.tries, "skip": owed.skip, "unkept": owed.unkept })
             })
             .collect();
         kept["owed"] = Value::Array(owed);
@@ -371,6 +379,7 @@ mod tests {
                 at: 1_700_000_000,
                 tries: 2,
                 skip: 1,
+                unkept: true,
             }],
         };
         write(&state, "github", &owing, 1_700_000_100_000);
@@ -443,9 +452,13 @@ mod tests {
         let owed = read(&state, "github").map(|judged| judged.owed);
         let counts = owed.as_deref().and_then(|owed| {
             let first = owed.first()?;
-            Some((owed.len(), first.tries, first.skip))
+            Some((owed.len(), first.tries, first.skip, first.unkept))
         });
-        assert_eq!(counts, Some((1, 0, 0)), "it's asked next round, as one new");
+        assert_eq!(
+            counts,
+            Some((1, 0, 0, false)),
+            "it's asked next round, as one new, that failed to read"
+        );
         std::fs::remove_dir_all(&state).expect("the case's state goes");
     }
 }
