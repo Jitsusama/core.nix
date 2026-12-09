@@ -720,7 +720,7 @@ fn told(logs: &mut Logs, sessions: &[&str]) -> (usize, Written) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
@@ -740,7 +740,9 @@ mod tests {
             .collect()
     }
 
-    fn cell(address: &str, name: &str, session: &str) -> Cell {
+    /// A quiet cell of the quest Q1, for the tests here and those of
+    /// what is asked of the node for a cell with no log here.
+    pub(crate) fn cell(address: &str, name: &str, session: &str) -> Cell {
         Cell {
             address: address.to_owned(),
             name: name.to_owned(),

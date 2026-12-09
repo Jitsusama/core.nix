@@ -293,17 +293,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::cells::Standing;
-
-    fn cell(address: &str, name: &str, session: &str) -> Cell {
-        Cell {
-            address: address.to_owned(),
-            name: name.to_owned(),
-            session: session.to_owned(),
-            standing: Standing::Quiet,
-            quest: "Q1".to_owned(),
-        }
-    }
+    use crate::wrote::tests::cell;
 
     fn ids(ids: &[&str]) -> Vec<String> {
         ids.iter().map(|id| (*id).to_owned()).collect()
