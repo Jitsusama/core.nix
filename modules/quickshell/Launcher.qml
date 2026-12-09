@@ -258,13 +258,29 @@ Scope {
     // the last search's, so it holds no row the rows shown don't.
     property var madeLast: ({})
 
+    // The words each source's answer threw over last, by the source's name
+    // (launcher/Thrown.js's newlyThrown).
+    property var threwOver: Object.create(null)
+    // What a source answers to words, or null where its answer throws: said
+    // in the journal by the source's name and the throw's kind and place,
+    // never the words, which are what was typed. Every source is asked at
+    // each key, so a throw left to rise ended the answer and the listing of
+    // that text for them all (launcher/Thrown.js's tried).
+    function saysTo(source, words) {
+        return Thrown.tried(() => source.answer(words), threw => {
+            const name = source.settings.name;
+            if (Thrown.newlyThrown(threwOver, name, words))
+                console.warn(`launcher: ${name}'s answer threw: ${threw}`);
+        });
+    }
+
     function answering(letters, fresh) {
         if (held.length > 0 && category !== null)
             return answeringIn(category, letters);
         if (held.length > 0 || letters.trim() === "")
             return null;
         for (const source of sources) {
-            const said = source.answer(letters);
+            const said = saysTo(source, letters);
             if (said)
                 return heard(said, source, letters);
         }
@@ -313,7 +329,7 @@ Scope {
         const last = lastStarted;
         if (fresh && last && last.source === source && last.question === question && now - last.at < 2000)
             return last.said;
-        const said = source.answer(question);
+        const said = saysTo(source, question);
         lastStarted = { source: source, question: question, said: said, at: now };
         return said;
     }
@@ -645,7 +661,7 @@ Scope {
     // An answer row asked again, as it says now, keeping where it's held
     // and how its step is named, or null when it no longer answers.
     function again(row) {
-        const said = row.asker ? row.asker.answer(row.heard) : null;
+        const said = row.asker ? saysTo(row.asker, row.heard) : null;
         // Held whole or with its parts, as resolved() holds it.
         if (!parted(said) && said?.whole !== true)
             return null;
@@ -2860,7 +2876,7 @@ Scope {
             return Object.assign(whole(source, false), partStanding(entry, SystemPart.overCount));
         const question = entry.question ?? source.questions[0];
         if (question !== undefined) {
-            const said = source.answer(question);
+            const said = saysTo(source, question);
             // An answer is held with its parts, or whole where it says it
             // stands on its own, as Kept From Resting does in Power with
             // nothing keeping it from resting. One that can't be read now
@@ -3028,7 +3044,7 @@ Scope {
         const names = holdings(category).filter(id => Words.of(id).in === undefined)
             .map(id => Words.of(id).provider ?? id);
         for (const source of sources.filter(one => names.includes(one.settings.name))) {
-            const said = source.answer(letters);
+            const said = saysTo(source, letters);
             if (said)
                 return heard(said, source, letters);
         }
@@ -3046,7 +3062,7 @@ Scope {
             return "";
         const whole = `${held[0].typed} ${letters}`;
         return sources.some(source => {
-            const said = source.answer(whole);
+            const said = saysTo(source, whole);
             return !!said && !said.fallback;
         }) ? whole : "";
     }

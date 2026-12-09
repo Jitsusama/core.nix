@@ -1,12 +1,14 @@
 //! Ending a stop, which only Joel does: which stops stand, which of them a
 //! scope he names reaches, and marking those resumed.
 //!
-//! A stop's record is never removed. Resuming it writes when and by whom
-//! into its `resumed`, so the record says afterwards what stood and for
-//! how long, and everything acting on stops (the harness's write guard,
-//! parking and holds) takes a record with `resumed` set for one that no
-//! longer stands. Resuming also clears its thread's reply, so a stop said
-//! again there after Joel resumed is answered as a new one.
+//! A stop's record is never removed, and written over only by Joel's
+//! press of Stop once it holds nothing (src/acts.rs). Resuming it writes
+//! when and by whom into its `resumed`, so the record says afterwards
+//! what stood and for how long, and everything acting on stops (the
+//! harness's write guard, parking and holds) takes a record with
+//! `resumed` set for one that no longer stands. Resuming also clears its
+//! thread's reply, so a stop said again there after Joel resumed is
+//! answered as a new one.
 //!
 //! Each of Joel's resumes is also kept in resumes.jsonl beside the stops'
 //! folder, whether or not it ended a stop, so a stop of his own that a
@@ -242,8 +244,8 @@ pub struct Resumed {
 ///
 /// # Errors
 ///
-/// Why a record couldn't be rewritten; those before it stay resumed, and
-/// the resume isn't kept, so a stop heard late stands.
+/// As [`resume_only`] fails; those before it stay resumed, and the
+/// resume isn't kept, so a stop heard late stands.
 pub fn resume(folder: &Path, scope: &str, at: u64, by: &str) -> io::Result<Resumed> {
     let ended = resume_only(folder, scope, at, by, |_| true)?;
     let unkept = note(folder, scope, at, by);
@@ -323,13 +325,13 @@ pub fn ended(stop: &Value) -> bool {
     !stop.get("resumed").is_none_or(Value::is_null)
 }
 
-/// As [`resume`], but only the stops whose records `keep` picks, so a
-/// reader in shadow ends only the stops it wrote in shadow, never one
-/// that stands for real.
+/// As [`resume`], but only the stops whose records, as listed, `keep`
+/// picks, so a reader in shadow ends only the stops it wrote in
+/// shadow, never one that stands for real.
 ///
 /// # Errors
 ///
-/// Why a record couldn't be rewritten; those before it stay resumed.
+/// Why a record couldn't be read or rewritten; those before it stay resumed.
 pub fn resume_only(
     folder: &Path,
     scope: &str,
@@ -342,7 +344,14 @@ pub fn resume_only(
         .into_iter()
         .filter(|stop| names(stop, scope) && keep(&stop.record))
     {
-        let mut record = stop.record;
+        // Read again with the folder held (src/placed/hold.rs), and left
+        // where it isn't the stop listed and judged, as one pressed since.
+        let _alone = crate::placed::alone(folder);
+        let Some(mut record) = crate::placed::there(&stop.file)?
+            .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"])
+        else {
+            continue;
+        };
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
@@ -363,7 +372,7 @@ pub fn resume_only(
 ///
 /// # Errors
 ///
-/// Why a record couldn't be rewritten; those before it stay resumed.
+/// As [`resume_only`] fails; those before it stay resumed.
 pub fn as_joel(
     folder: &Path,
     scope: &str,

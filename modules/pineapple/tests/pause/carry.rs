@@ -335,6 +335,48 @@ fn a_stop_is_taken_away_from_every_machine_at_once_and_kept_noted_where_it_faile
 }
 
 #[test]
+fn a_stop_joel_presses_over_one_resumed_goes_as_a_stop_to_the_machine_given_its_resume() {
+    let state = scratch("carry-pressed");
+    keep(&state, "slack-C1-1.000000", &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    pineapple::resume::resume(&state.join("stops"), "all", 5, "joel").expect("resumed");
+    let resumed = carry(&mut carrier, &state, 10, &mut here);
+    // The saying weighed again since, and waved through as a joke:
+    // its alert offers a Stop, which Joel presses.
+    let waved = json!({"key": "slack:C1:1.000000", "thread": "slack:C1:0.500000",
+        "verdict": "waved:joke", "heard_at": 12, "by_joel": false, "shadow": false,
+        "text": "pineapple override jk", "author": "U0SOMEONE1", "link": "",
+        "reaches": [], "would_reach": ["pr:owner/name#12"], "would_fall_back": false});
+    pineapple::record::append(&state.join("decisions.jsonl"), &waved).expect("its alert");
+    let pressed = pineapple::acts::press(
+        &state,
+        &json!({"ask": "stop", "key": "pineapple:joke:slack:C1:0.500000"}),
+        20,
+        &pineapple::vocabulary::Words::default(),
+    );
+
+    let gives = carry(&mut carrier, &state, 30, &mut here);
+
+    let stands = json(&state.join("stops/slack-C1-1.000000.json"));
+    assert!(
+        resumed == vec![gave("slack-C1-1.000000", "mac", Gift::Resume)]
+            && pressed == Ok(json!({"stopped": "slack:C1:1.000000"}))
+            && stands["stopped_by"] == "joel"
+            && stands["resumed"].is_null()
+            && gives == vec![gave("slack-C1-1.000000", "mac", Gift::Stop)]
+            && here
+                .asked
+                .contains(&on_mac(&script("slack-C1-1.000000", &stands, "here"))),
+        "the Mac, given the stop and then its resume, is given Joel's stop of the same \
+         saying as it stands here, over the resumed copy it holds: {resumed:?} \
+         {pressed:?} {stands} {gives:?} {:?}",
+        here.asked
+    );
+}
+
+#[test]
 fn a_changed_stop_goes_to_each_machine_holding_it_though_none_is_listed() {
     let state = scratch("carry-changed");
     let mut record = heard("slack:C1:1.000000");
