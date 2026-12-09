@@ -20,6 +20,8 @@
         "carried": "carried from {machine}",
         "machines": "{count} machines",
         "givenBack": "given back by its host",
+        "windowClosed": "its window closed",
+        "windowsClosed": "whose window closed",
         "counted": "{count} {from}",
         "there": "{there} of {count}",
         "goneOne": "1 folder gone",

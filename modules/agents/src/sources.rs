@@ -30,6 +30,7 @@ use crate::inputs::Inputs;
 use crate::kept_places::KeptPlaces;
 use crate::seen::Seen;
 use crate::session::Session;
+use crate::shut;
 use crate::starts_stopped::Stood;
 use crate::talks::Talk;
 use crate::wants;
@@ -69,6 +70,12 @@ pub enum Heard {
     PutOff,
     /// Joel forgets one of the sessions to reopen, by pi's id for it.
     Forget(String),
+    /// A window here on a session another machine runs shut under it,
+    /// by its address, at this moment in milliseconds, as the shell says.
+    JoinShut(String, i64),
+    /// A window here joined a session another machine runs, by its
+    /// address, as the shell says.
+    Joined(String),
     /// Joel reads these landings, by their keys, at this moment in
     /// milliseconds, as the shell says.
     Read(Vec<String>, i64),
@@ -163,8 +170,10 @@ impl Heard {
     /// behind them that this daemon can see. An ask of the daemon's own is
     /// his. The rest may be either's: the windows and his to-dos, a file,
     /// an inbox, and how the starts stand, which the node is asked each
-    /// few seconds and once more as he lets them start. Each kind is
-    /// named, so one added is weighed here before it builds.
+    /// few seconds and once more as he lets them start, and a window on a
+    /// session elsewhere shutting under it, which the shell says of a join
+    /// that ended by no key of his. Each kind is named, so one added is
+    /// weighed here before it builds.
     pub const fn whose(&self) -> Whose {
         match self {
             Self::Sessions(_)
@@ -181,10 +190,12 @@ impl Heard {
             | Self::Screens(_)
             | Self::Files(_)
             | Self::Inboxes(_)
+            | Self::JoinShut(..)
             | Self::Starts(_) => Whose::Eithers,
             Self::Sharing(_)
             | Self::PutOff
             | Self::Forget(_)
+            | Self::Joined(_)
             | Self::Read(..)
             | Self::Opened(..)
             | Self::KeepPlaces(_)
@@ -391,6 +402,25 @@ impl Inputs {
             }
             Heard::Forget(id) => {
                 self.kept.forget(&id, self.restore.as_ref());
+                self.keep(paths);
+            }
+            // Kept as the node's own record names it, the ask naming only
+            // which: one the node doesn't say runs elsewhere is none.
+            Heard::JoinShut(address, now) => {
+                let records = self.sessions.records().map(|(_, one)| one);
+                let record = shut::far(records).get(address.as_str()).copied().cloned();
+                let kept =
+                    record.is_some_and(|record| self.kept.shut(&record, &clock::text_of(now)));
+                if !kept {
+                    eprintln!("agents: no session running elsewhere at {address} to offer again");
+                    return false;
+                }
+                self.keep(paths);
+            }
+            Heard::Joined(address) => {
+                if !self.kept.joined(&address) {
+                    return false;
+                }
                 self.keep(paths);
             }
             Heard::Read(keys, now) => {
@@ -1097,12 +1127,79 @@ mod tests {
         let kept = Kept {
             put_off: "the-last".into(),
             forgotten: vec!["01-a".into()],
+            shut: vec![],
         };
         assert_eq!(
             inputs.kept, kept,
             "the boot offered put off, and the one forgotten"
         );
         assert_eq!(Kept::read(&paths.kept), kept, "written for the next start");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // His laptop fell from wire to wifi, the windows he had on two rooms'
+    // sessions shut, and nothing said which they were (Joel, 2026-12-09).
+    #[test]
+    fn a_window_shut_under_a_session_elsewhere_is_offered_until_its_joined_again() {
+        let folder = std::env::temp_dir().join(format!("agents-shut-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let session = |id: &str, address: &str, here: bool| {
+            json!({"key": format!("session:{id}"), "standing": "running", "here": here,
+                "machine": "harbour", "attach": ["mycelium", "attach", id],
+                "presence": {"session": id, "addresses": [address]}})
+        };
+        let both = [
+            session("r-skiff", "SKIFF1", false),
+            session("s-near", "NEAR02", true),
+        ];
+        inputs.hear(Heard::Sessions(json!({"records": both})), &paths);
+        let offered = |inputs: &Inputs| -> Vec<String> {
+            inputs
+                .reopens()
+                .iter()
+                .filter_map(|one| one["session"]["id"].as_str().map(str::to_owned))
+                .collect()
+        };
+        // Only one the node says another machine runs is kept: no ask
+        // names a session into what Reopen runs.
+        let heard: Vec<bool> = ["NEAR02", "NOBODY", "SKIFF1"]
+            .into_iter()
+            .map(|address| inputs.hear(Heard::JoinShut(address.into(), 1_796_779_447_000), &paths))
+            .collect();
+        assert_eq!(heard, [false, false, true]);
+        assert_eq!(offered(&inputs), ["r-skiff"]);
+        let kept = Kept::read(&paths.kept);
+        assert_eq!(kept, inputs.kept, "written for the next start");
+        assert_eq!(
+            kept.shut[0]["attach"],
+            json!(["mycelium", "attach", "r-skiff"]),
+            "the node's words, not an ask's"
+        );
+        // Joined again it's offered no more, and the file says so.
+        assert!(
+            !inputs.hear(Heard::Joined("NEAR02".into()), &paths),
+            "one never kept changes nothing"
+        );
+        assert!(
+            inputs.hear(Heard::Joined("SKIFF1".into()), &paths),
+            "the one kept is let go"
+        );
+        assert_eq!(offered(&inputs), Vec::<String>::new());
+        assert_eq!(Kept::read(&paths.kept), Kept::default());
+        // Shut again and ended where it ran, it's offered no more either.
+        assert!(
+            inputs.hear(Heard::JoinShut("SKIFF1".into(), 1_796_779_448_000), &paths),
+            "shut again it's kept again"
+        );
+        assert_eq!(offered(&inputs), ["r-skiff"]);
+        inputs.hear(
+            Heard::Sessions(json!({"gone": ["session:r-skiff"]})),
+            &paths,
+        );
+        assert_eq!(offered(&inputs), Vec::<String>::new());
         let _ = fs::remove_dir_all(&folder);
     }
 
