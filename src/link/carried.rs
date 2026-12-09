@@ -1749,10 +1749,9 @@ mod tests {
             Ok(Ok(Err(too_old.to_owned()))),
             "its asker is told why, and the link is written nothing"
         );
-        assert!(
-            super::super::tests::protocol_says(too_old, &[("kestrel", "<machine>")]),
-            "and PROTOCOL.md says the refusal as the node does (council 000191, F6)"
-        );
+        // That PROTOCOL.md says the refusal as the node does (council
+        // 000191, F6) is a test of tests/written.rs, by the words
+        // both take from [`super::super::too_old`].
         // Any other take is handed to it as before.
         let taking = tokio::spawn({
             let asks = asks.clone();

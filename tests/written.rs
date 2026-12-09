@@ -11,6 +11,7 @@
 //! stood red at main.
 
 use mycelium::feed::{Desked, Fed, Item, Named, Reason};
+use mycelium::link::too_old;
 use mycelium::node::CORES_TAKEN_NOW;
 use mycelium::receptor::Source;
 use mycelium::share::exchange::{
@@ -128,5 +129,51 @@ fn what_is_written_of_a_file_kept_from_the_machine_that_keeps_copies_is_what_the
     assert!(
         protocol().contains(&format!("`{said}`")),
         "PROTOCOL.md quotes: {said}"
+    );
+}
+
+// Council 000191 (F6): what an asker hears of an end too old to be
+// asked a build by a room beside it is written whole, each machine
+// as the document names it. Until the change after main's 871st the
+// link's own tests read the document for the second, and nothing
+// held the first or the ending the third takes where the end
+// dialled.
+#[test]
+fn what_is_written_of_an_end_too_old_to_be_asked_a_build_is_what_the_end_says() {
+    let written = protocol();
+    let no_brake = too_old::hands_on_no_brake("MACHINE");
+    assert!(
+        written.contains(&format!("`{no_brake}`")),
+        "PROTOCOL.md quotes: {no_brake}"
+    );
+    let dialled = too_old::says_no_hold("HERE", "MACHINE", true);
+    assert!(
+        written.contains(&format!("`{dialled}`")),
+        "PROTOCOL.md quotes: {dialled}"
+    );
+    let ending = "or again once MACHINE's node runs a newer build";
+    let dialling = too_old::says_no_hold("HERE", "MACHINE", false);
+    assert!(
+        dialling.ends_with(ending) && written.contains(&format!("`{ending}`")),
+        "PROTOCOL.md quotes how it ends where the end dialled: {dialling}"
+    );
+    // The document writes the second whole and the third's ending
+    // alone, so the two say the same up to it (council 000027, F3).
+    let opening = |said: &str| said.split("or again once").next().map(str::to_owned);
+    assert_eq!(
+        opening(&dialling),
+        opening(&dialled),
+        "and the two differ in how they end alone"
+    );
+}
+
+// Council 000191 (F6): what a node answers a build asked by name of
+// a machine whose link is too old to be handed one, as written.
+#[test]
+fn what_is_written_of_a_link_too_old_to_be_handed_a_build_by_name_is_what_the_node_says() {
+    let by_name = too_old::handed_none_by_name("<machine>");
+    assert!(
+        protocol().contains(&format!("`{by_name}`")),
+        "PROTOCOL.md quotes: {by_name}"
     );
 }

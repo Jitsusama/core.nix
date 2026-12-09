@@ -297,14 +297,14 @@ fn takings_in_of_what_is_written() -> Vec<String> {
 // against the crate's own values, and the checks a merge waits for
 // build no test of the library's, so the document and a value could
 // part at a merge whose checks were green. Four are tests of
-// tests/written.rs now, which those checks run. The link's stays:
-// the two refusals it reads are worded inside the link, where no
-// test outside the crate reaches them.
+// tests/written.rs now, which those checks run. The link's stayed a
+// while, the two refusals it read being worded inside the link; they
+// are public words now (src/link/too_old.rs), and it is there too.
 #[test]
-fn no_test_under_src_reads_what_is_written_but_the_links() {
+fn no_test_under_src_reads_what_is_written() {
     assert_eq!(
         takings_in_of_what_is_written(),
-        ["link/mod.rs: let written = include_str!(\"../../PROTOCOL.md\")"],
+        Vec::<String>::new(),
         "a test that reads PROTOCOL.md against the crate lives in \
          tests/written.rs, which the checks a merge waits for run"
     );
