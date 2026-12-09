@@ -3697,9 +3697,12 @@ Provider {
         const named = Object.assign({}, fields, { talk: sent.talk });
         answerWant(address, named, (put, why, unheard) => {
             // Its session may have said of it before the node did: what it said stands,
-            // the node's word laid in its place or not (TalkAnswers.js's kept).
+            // the node's word laid in its place or not (TalkAnswers.js's kept), and that's
+            // what `then` hears, so its foot never reads against its Talk.
             keep(TalkAnswers.put(sent, put, why, unheard));
-            then(put, why, unheard);
+            const stands = TalkAnswers.stood(answeredTo[to], sent,
+                { put: put, why: why, unheard: unheard });
+            then(stands.put, stands.why, stands.unheard);
         });
     }
 
@@ -3710,10 +3713,11 @@ Provider {
     // its steer is written, before its session reads it, and a session takes nothing of one
     // to an ask it has raised again or lowered since. Until this nothing came back, and its
     // Talk went on saying answered (#9167's round). One it took nothing of reads not
-    // delivered, with why in words of the launcher's own, and one it took that the node
-    // never said it put reads answered. The journal says each once, by the talk the answer
-    // named, so the line is matched to that talk's file; the session's own why is evidence
-    // there alone, cut short, since it's a session's words and the Talk shows none of them.
+    // delivered, with why in words of the launcher's own, and one it took reads answered
+    // whatever the node said of putting it. The journal says each once, by the talk the
+    // answer named, so the line is matched to that talk's file, with what the node had said
+    // by then; the session's own why is evidence there alone, cut short, since it's a
+    // session's words and the Talk shows none of them (TalkAnswers.js's turned).
     function receiptsHeard(address) {
         const to = String(address).toUpperCase();
         const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
@@ -3723,13 +3727,14 @@ Provider {
         if (now === before)
             return;
         answeredTo = Object.assign({}, answeredTo, { [to]: now });
-        for (const one of now.filter((each, at) => each !== before[at])) {
-            const gave = String(receipts.find(each => each?.id === one.talk)?.why ?? "");
-            console.info(one.untaken === true
+        const nodeSaid = { sent: "hadn't yet said it put", unheard: "never said it put",
+            failed: "said it hadn't put" };
+        for (const one of TalkAnswers.turned(before, now, receipts)) {
+            console.info(one.untaken
                 ? `launcher: ${to} took nothing of the answer ${one.talk}, saying `
-                    + `${JSON.stringify(gave.slice(0, 120))}: its Talk says it wasn't delivered`
-                : `launcher: ${to} took the answer ${one.talk}, which the node never said it`
-                    + " put: its Talk says answered");
+                    + `${JSON.stringify(one.gave)}: its Talk says it wasn't delivered`
+                : `launcher: ${to} took the answer ${one.talk}, which the node `
+                    + `${nodeSaid[one.was] ?? "said nothing of"}: its Talk says answered`);
         }
     }
 

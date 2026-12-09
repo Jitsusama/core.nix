@@ -45,7 +45,8 @@
   orchestration's drawer names its own acts and none of the lines said to it; and a Talk on a
   cell asking him sends his first answer and refuses a second to that ask, while his answer
   to its next ask, said under the same want, is sent too, naming a talk of its own, and
-  reads not delivered once its session says on that talk that it took nothing of it; and a
+  reads not delivered once its session says on that talk that it took nothing of it, no
+  other answer turning and the journal saying it once; and a
   line on Super+S that begins by starting a cell says on its foot what Return would start,
   drawn there beside the foot's keys too, where any other says it goes to the void, and, the
   places to start in unlisted, says that nothing would start, starts nothing and tells the

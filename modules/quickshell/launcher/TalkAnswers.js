@@ -19,6 +19,9 @@ const KEPT = 3;
 // on a thread of its own (main.rs's slow), so one still sent after this never heard back, and
 // shouldn't hold every later answer; one not known may have gone, so it holds as long.
 const SENT_STANDS_MS = 30000;
+// How much of a session's own why the journal keeps of an answer it took nothing of: it's
+// a session's words, of any length.
+const WHY_KEPT = 120;
 
 // What a session asks that Joel's words to it answer: its want's answers as the agents
 // daemon serves them (modules/agents/src/wants.rs), while it runs `asking` him. Null for a
@@ -205,6 +208,19 @@ function kept(list, one) {
         return all.map(other => (same(other) ? carrying(other, one) : other));
     }
     return one.stage === "sent" ? [one].concat(all).slice(0, KEPT) : all;
+}
+
+// What whoever gave the answer `sent` is told once the node's word of it (`node`'s put,
+// why and unheard) is kept in `list`: that word, or, where its session had said of it
+// first, what stands. Told the node's word there, the foot said it may not have arrived
+// under a Talk reading answered, or answered under one reading not delivered (#9277's
+// round).
+function stood(list, sent, node) {
+    const now = (list ?? []).find(other => other.at === sent.at && other.want === sent.want);
+    if (now === undefined || (now.untaken !== true && now.taken !== true)) {
+        return node;
+    }
+    return { put: now.stage === "answered", why: now.why, unheard: false };
 }
 
 // Whether the answer `one` was given to the ask `want` names that says `says` (asksOf's): to
@@ -411,16 +427,17 @@ function receiptId(atMs, ordinal) {
 // not delivered, `why`, whatever the node said of putting it, since the node says an answer
 // is put as its steer is written and its session reads it after, taking nothing of one to
 // an ask it has raised again or lowered by then. Let go already, so its words are never
-// given back to answer what it asks since. One it took, where the node hadn't said it was
-// put (sent still, or unheard), reads answered: left not known to have arrived, it let a
-// second Return go to an ask already answered once SENT_STANDS_MS passed. `list` itself
-// where none of them turns.
+// given back to answer what it asks since. One it took reads answered, whatever the node
+// said of putting it, sent still, unheard or not put, since its session has it: left not
+// known to have arrived, it let a second Return go to an ask already answered once
+// SENT_STANDS_MS passed, and read by which word came first, one the node said it hadn't
+// put stayed not delivered (#9277's round). `list` itself where none of them turns.
 function receipted(list, receipts, why) {
     const stageOf = one => (one.talk === undefined ? undefined
         : (receipts ?? []).find(each => each?.id === one.talk)?.stage);
     const untaken = one => stageOf(one) === "failed" && one.untaken !== true;
     const taken = one => stageOf(one) === "taken" && one.untaken !== true
-        && (one.stage === "sent" || one.stage === "unheard");
+        && one.stage !== "answered";
     if (!(list ?? []).some(one => untaken(one) || taken(one))) {
         return list;
     }
@@ -432,6 +449,19 @@ function receipted(list, receipts, why) {
         return taken(one) ? Object.assign({}, one, { stage: "answered", why: "", taken: true })
             : one;
     });
+}
+
+// The answers receipted turned, `now` against `before`, each as the journal says it: the
+// talk it named, whether its session took nothing of it, how it stood before (`was`, its
+// stage) and the session's own why, by that talk's receipt among `receipts`, cut to
+// WHY_KEPT letters.
+function turned(before, now, receipts) {
+    return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
+        .filter(each => each.one !== each.was)
+        .map(each => ({ talk: each.one.talk, untaken: each.one.untaken === true,
+            was: each.was?.stage ?? "",
+            gave: String((receipts ?? []).find(heard => heard?.id === each.one.talk)?.why
+                ?? "").slice(0, WHY_KEPT) }));
 }
 
 // How an answer of his reads under the field: his words, with when at their right; sent
