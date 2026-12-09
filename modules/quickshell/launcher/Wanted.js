@@ -246,6 +246,16 @@ function keptOverWith(over, under, entry, most) {
     return next;
 }
 
+// What a place is kept ahead over as the shell warms, of `each` it could
+// be (`{ under }`, what its rows follow of a window, Launcher.qml's
+// oversToWarm): one for each `under`, standing where its last does, so
+// the window in front, given last, is kept last and is the newest; and
+// only the `most` last, as only so many are kept.
+function oversWarmed(each, most) {
+    const last = new Map(each.map((one, at) => [one.under, at]));
+    return each.filter((one, at) => last.get(one.under) === at).slice(-most);
+}
+
 // How a chord into a kept place lists it as it's drawn (Launcher.qml's
 // intoKept), or "" to open it whole: "source" by its source as it stands,
 // for one whose source lists it so (`listed`, Windows'); "asItStands" for
