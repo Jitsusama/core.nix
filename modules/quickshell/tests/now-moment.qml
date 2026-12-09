@@ -935,6 +935,7 @@ ShellRoot {
             // let go unanswered here, its answer no case's to read. Its line is held to
             // when the refusing began, as the answer's is above.
             pastNotices.searchlessFrom = Date.now() - 42000;
+            const began = pastNotices.searchlessFrom;
             link.told({ id: "hello" });
             const greeted = !pastNotices.searchless;
             expect("a daemon's hello ends the minute, and the next search asks it",
@@ -943,6 +944,34 @@ ShellRoot {
                 JSON.stringify([greeted, pastNotices.answers.asking, link.asked - asksBefore]));
             delete link.awaited[`find-${link.asked}`];
             delete pastNotices.answers.asking.parqb;
+            // A hello has the daemon asked and ends no refusing, whoever is there saying
+            // it: the refusing stands from when it began till an answer comes, which
+            // says so in the journal though the daemon is held as refusing no longer.
+            // Ended at the hello, the journal told of a mending that hadn't happened (a
+            // council, 2026-12-09). The answer is one to words typed over, as above.
+            const stoodOn = pastNotices.searchlessFrom === began;
+            Object.assign(pastNotices.answers.asking, { parqc: 0, parqd: 0 });
+            pastNotices.answers.wanted = "parqc";
+            pastNotices.searchAnswered("parqd", { keys: [] });
+            delete pastNotices.answers.asking.parqc;
+            expect("a refusing stands through a hello, and is ended by the answer after it",
+                stoodOn && pastNotices.searchlessFrom === 0,
+                JSON.stringify([stoodOn, pastNotices.searchlessFrom]));
+            // Refusing still after a hello, it's said so again, by its two letters here,
+            // and the refusing goes on from when it began, till an answer ends it. Both
+            // are to words typed over, the ask for the words wanted let go after.
+            pastNotices.searchless = true;
+            pastNotices.searchlessFrom = began;
+            link.told({ id: "hello" });
+            Object.assign(pastNotices.answers.asking, { parqe: 0, parqf: 0, parqg: 0 });
+            pastNotices.answers.wanted = "parqg";
+            pastNotices.searchAnswered("parqe", { error: { code: "unknown-ask", message: "no" } });
+            const wentOn = pastNotices.searchless && pastNotices.searchlessFrom === began;
+            pastNotices.searchAnswered("parqf", { keys: [] });
+            delete pastNotices.answers.asking.parqg;
+            expect("a refusal after a hello goes on from when the refusing began",
+                wentOn && !pastNotices.searchless && pastNotices.searchlessFrom === 0,
+                JSON.stringify([wentOn, pastNotices.searchless, pastNotices.searchlessFrom]));
             // A key that starts waiting on an ask already out begins a wait no ending
             // has spoken for. Left as `told` stood, what the wanted words' earlier
             // ending said silenced that ask's own, come once typed back from it, so a
