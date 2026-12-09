@@ -616,6 +616,10 @@ fn a_run_in_another_folder_of_the_repository_is_not() {
 fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     let repo = crate::tests::scratch("text-at");
     fs::write(repo.join("kept"), "kept's words\n").unwrap();
+    // A file named as the mark that ends a command's options.
+    fs::write(repo.join("--"), "a mark's\n").unwrap();
+    fs::create_dir(repo.join("below")).unwrap();
+    fs::write(repo.join("below/held"), "held's words\n").unwrap();
     crate::tests::git_in(&repo, &["add", "."]);
     let at = crate::tests::commit(&repo, "one\n");
     let held = text_at(&repo, &at, "kept");
@@ -627,19 +631,15 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     let nowhere = text_at(&repo, "no-such-commit", "kept");
     // A folder's object goes: what is under it is no path the commit
     // lacks, whether or not the folder names it.
-    fs::create_dir(repo.join("below")).unwrap();
-    fs::write(repo.join("below/held"), "held's words\n").unwrap();
-    crate::tests::git_in(&repo, &["add", "."]);
-    let later = crate::tests::commit(&repo, "two\n");
-    let id = crate::tests::git_in(&repo, &["rev-parse", &format!("{later}:below")]);
+    let id = crate::tests::git_in(&repo, &["rev-parse", &format!("{at}:below")]);
     fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
-    let under = ["below/held", "below/never"].map(|file| text_at(&repo, &later, file));
+    let under = ["below/held", "below/never"].map(|file| text_at(&repo, &at, file));
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
         (held, lacked),
         (Ok("kept's words".to_owned()), Ok(String::new())),
         "a file wasn't read as the commit holds it, or a path the commit lacks wasn't \
-         read as holding nothing"
+         read as holding nothing, in a tree that holds a file named `--`"
     );
     assert!(
         unshown.as_ref().is_err_and(|why| why.contains("kept")),
