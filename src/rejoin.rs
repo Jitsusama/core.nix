@@ -8,7 +8,9 @@
 //! with, but for one that failed, with somebody at it, whose session
 //! the node still lists running: that window stays, says which session
 //! it was and how its join ended, joins again at Return and closes at
-//! Ctrl+C, or by itself once the node says the session ended. Two
+//! Ctrl+C, with the code Ctrl+C ends anything with, or by itself once
+//! the node says the session ended, with the code its join ended
+//! with. Two
 //! windows on sessions in rooms closed themselves on 2026-12-09, the
 //! sessions still running, and nothing was left to say which they had
 //! been.
@@ -227,23 +229,35 @@ pub trait Joining {
     fn stays(&self, code: i32) -> bool;
 
     /// Says `line` to the person and answers what hears their next
-    /// key that says anything: whether it was Return, which joins
-    /// again; not so where the terminal hands over Ctrl+C as a key or
-    /// has gone, as an answer that never comes is read too. It borrows
-    /// nothing, so the node is asked on while it waits.
-    fn asks(&mut self, line: &str) -> oneshot::Receiver<bool>;
+    /// key that says anything ([`Key`]): Return, which joins again,
+    /// Ctrl+C where the terminal hands it over as a key, or that the
+    /// terminal has gone, as an answer that never comes is read too.
+    /// It borrows nothing, so the node is asked on while it waits.
+    fn asks(&mut self, line: &str) -> oneshot::Receiver<Key>;
+}
+
+/// What the person's next key that says anything was, at a window
+/// that stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    /// Return, which joins again.
+    Return,
+    /// Ctrl+C, handed over as a key rather than as a signal.
+    CtrlC,
+    /// None: the terminal has gone.
+    Gone,
 }
 
 /// Ctrl+C as a terminal hands it over where a join left it passing
 /// keys on as they are typed, rather than as a signal.
 const CTRL_C: u8 = 3;
 
-/// Whether the next key typed at this terminal that says anything is
-/// Return, each other passed over: not so for Ctrl+C handed over as a
-/// key, or a terminal that has gone. A terminal that answers a read at
+/// The next key typed at this terminal that says anything, each other
+/// passed over: Return, Ctrl+C handed over as a key, or none where
+/// the terminal has gone. A terminal that answers a read at
 /// once though nothing is typed is waited on for its key: a join's
 /// program shares it, and may leave it so.
-fn returned() -> bool {
+fn typed() -> Key {
     use rustix::event::{PollFd, PollFlags, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
@@ -251,18 +265,18 @@ fn returned() -> bool {
     loop {
         match rustix::io::read(terminal, &mut key[..]) {
             Ok(1) => match key[0] {
-                b'\r' | b'\n' => return true,
-                CTRL_C => return false,
+                b'\r' | b'\n' => return Key::Return,
+                CTRL_C => return Key::CtrlC,
                 _ => {}
             },
             Err(Errno::INTR) => {}
             Err(Errno::AGAIN) => {
                 let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
                 if !matches!(poll(&mut typed, None), Ok(_) | Err(Errno::INTR)) {
-                    return false;
+                    return Key::Gone;
                 }
             }
-            Ok(_) | Err(_) => return false,
+            Ok(_) | Err(_) => return Key::Gone,
         }
     }
 }
@@ -362,7 +376,7 @@ impl Joining for Over {
             && crate::lines::read_at_a_terminal()
     }
 
-    fn asks(&mut self, line: &str) -> oneshot::Receiver<bool> {
+    fn asks(&mut self, line: &str) -> oneshot::Receiver<Key> {
         // What was typed at a join that has ended answers nothing asked
         // since. Where it can't be dropped it is read, and a Return
         // among it joins again unasked.
@@ -375,7 +389,7 @@ impl Joining for Over {
         // Read on a thread of its own that nothing waits for, so Ctrl+C
         // or the session's end closes the window while it still reads.
         std::thread::spawn(move || {
-            let _ = answer.send(returned());
+            let _ = answer.send(typed());
         });
         answered
     }
@@ -404,7 +418,12 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// [stays](Joining::stays); and otherwise if the node says the session
 /// ended, or doesn't say, within `waits.settles`. A session still
 /// listed running then keeps the window, which puts the terminal back,
-/// says so and the code, and joins again at Return. While it stays it
+/// says so and the code, and joins again at Return. Ctrl+C there ends
+/// it with [`INTERRUPTED`] whatever the try ended with, handed over
+/// as a signal or as a key: closing the window is the person's own
+/// choice, and what started the window must not read it as the
+/// join's failure. A terminal that has gone ends it with the code.
+/// While it stays it
 /// asks the node again every `waits.settles`, and ends with the code,
 /// saying so, once the node says the session ended: a home node holds
 /// a room's word of an end before carrying it out, so a session that
@@ -439,7 +458,11 @@ async fn ends_with(
     let mut listed = true;
     loop {
         tokio::select! {
-            again = &mut pressed => return (!again.unwrap_or(false)).then_some(ended),
+            key = &mut pressed => match key.unwrap_or(Key::Gone) {
+                Key::Return => return None,
+                Key::CtrlC => return Some(INTERRUPTED),
+                Key::Gone => return Some(ended),
+            },
             () = &mut *interrupted => return Some(INTERRUPTED),
             () = tokio::time::sleep(waits.settles) => {}
         }
@@ -532,8 +555,7 @@ mod tests {
     /// at the ask numbered `ends_at`, if any, or lists no such session
     /// where `unlisted`. Nobody is at its terminal while `keys` is
     /// none; somebody is otherwise, who answers each time it stays
-    /// with the next of them, Return as true and a terminal gone as
-    /// false, and presses nothing once none is left.
+    /// with the next of them, and presses nothing once none is left.
     #[derive(Default)]
     struct Scripted {
         tries: VecDeque<(i32, Duration)>,
@@ -549,9 +571,9 @@ mod tests {
         listed_again_from: Option<usize>,
         /// The session's title, where it isn't Harbour work.
         titled: Option<&'static str>,
-        keys: Option<VecDeque<bool>>,
+        keys: Option<VecDeque<Key>>,
         /// What would say the key a window that stays still waits for.
-        unpressed: Option<oneshot::Sender<bool>>,
+        unpressed: Option<oneshot::Sender<Key>>,
     }
 
     impl Scripted {
@@ -612,7 +634,7 @@ mod tests {
             self.keys.is_some()
         }
 
-        fn asks(&mut self, line: &str) -> oneshot::Receiver<bool> {
+        fn asks(&mut self, line: &str) -> oneshot::Receiver<Key> {
             self.say(line);
             let (answer, answered) = oneshot::channel();
             match self.keys.as_mut().and_then(VecDeque::pop_front) {
@@ -754,7 +776,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_join_ended_while_its_session_runs_stays_until_return_joins_it_again() {
         let mut joining = Scripted {
-            keys: Some(VecDeque::from([true])),
+            keys: Some(VecDeque::from([Key::Return])),
             ends_at: Some(6),
             ..Scripted::ending(&[(7, 0), (0, 0)])
         };
@@ -819,7 +841,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_window_whose_terminal_went_as_it_stayed_ends_as_its_join_did() {
         let mut joining = Scripted {
-            keys: Some(VecDeque::from([false])),
+            keys: Some(VecDeque::from([Key::Gone])),
             ..Scripted::ending(&[(7, 0)])
         };
 
@@ -828,6 +850,28 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(joining.said, [STAYS], "having said what it stayed for");
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
+    }
+
+    // KP0L6A (2026-12-09): Ctrl+C handed over as a key closed a window
+    // that stays with its join's code, as a terminal gone does, so the
+    // person's own choice to close a window read as its join's
+    // failure to whatever started it.
+    #[tokio::test(start_paused = true)]
+    async fn ctrl_c_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::from([Key::CtrlC])),
+            ..Scripted::ending(&[(137, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as a shell says Ctrl+C, whatever its join ended with"
+        );
+        assert_eq!(joining.said.len(), 1, "having said what it stayed for");
+        assert_eq!(joining.tried.len(), 1, "and never joined again");
     }
 
     // EBA482F1 (2026-12-09): a home node holds a room's word that its
