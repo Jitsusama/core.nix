@@ -455,7 +455,10 @@ mod tests {
     // then one for each given that changed or came, in the order they
     // are given, and none for one that stands, whether it is not
     // given or is given saying what it said, as a presence read as
-    // another body that says the same is.
+    // another body that says the same is. They are given here out of
+    // the order of their ids, the one that came before the one that
+    // changed, so a state that told them by id would tell another
+    // order than the one held.
     #[test]
     fn the_sessions_that_moved_alone_are_told_as_every_session_given_is() {
         let idle = |id: &str| session(id, Standing::Idle);
@@ -467,13 +470,21 @@ mod tests {
         // One changes, one goes and one comes; two stand, one of them
         // given as moved though it says what it said.
         let busy = session("b", Standing::Busy);
-        let given = vec![idle("a"), busy.clone(), idle("d"), idle("e")];
+        let given = vec![idle("e"), idle("d"), busy.clone(), idle("a")];
         let by_whole = whole.set_sessions(given);
-        let by_moved = moved.set_moved(|id| id != "c", vec![idle("a"), busy, idle("d")]);
+        let came = vec![idle("d"), busy.clone(), idle("a")];
+        let by_moved = moved.set_moved(|id| id != "c", came);
+        let changed = |session: Session| Event::SessionChanged {
+            session: Box::new(session),
+        };
         assert_eq!(
-            by_moved.len(),
-            3,
-            "the one gone, the one changed, the one come"
+            by_moved,
+            [
+                Event::SessionForgotten { id: "c".to_owned() },
+                changed(idle("d")),
+                changed(busy),
+            ],
+            "the one gone, then the one come and the one changed as they were given"
         );
         assert_eq!(by_moved, by_whole, "told as when every session is given");
         assert_eq!(moved.sessions(), whole.sessions(), "and held the same");

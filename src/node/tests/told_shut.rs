@@ -53,8 +53,10 @@ async fn a_shut_launchers_watch_hears_nothing_of_what_a_session_says_as_it_works
     let mut open = watching_sessions(&socket).await;
     put("there", "one", "first", 1);
     let keys = |line: &Value| -> Vec<String> {
-        let changed = line["changed"].as_array().expect("a line of changes");
-        (changed.iter())
+        // A line that holds no changes names none, so the assert
+        // that reads this prints the line it was sent.
+        let changed = line["changed"].as_array();
+        (changed.into_iter().flatten())
             .map(|one| one["key"].as_str().unwrap_or_default().to_owned())
             .collect()
     };
