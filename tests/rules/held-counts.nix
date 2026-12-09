@@ -139,7 +139,10 @@
 # 13 that day for a subvolume of root's in an idle build going by the
 # machine's guard and a read-only snapshot said as that: only root makes
 # a subvolume an account can't write, and only a booted kernel's Btrfs
-# tells a refused permission from a read-only snapshot.
+# tells a refused permission from a read-only snapshot, then by 14 that
+# day for an account of a mounted Btrfs disk saying lines that sum to it:
+# only a booted kernel's sysfs says what each kind of chunk stores and
+# holds empty.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -156,7 +159,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46755;
+    vm-test-lines = 46769;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

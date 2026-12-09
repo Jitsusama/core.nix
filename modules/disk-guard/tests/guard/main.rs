@@ -1,5 +1,6 @@
 //! The guard's scenarios, one binary so they build once.
 
+mod accounting;
 mod activity;
 mod age;
 mod anchor;
