@@ -13268,6 +13268,38 @@ mod tests {
             );
         }
 
+        // The reviewer of risk's row (8 December 2026): the machine
+        // after `--on`, the host and the conversation of the words a
+        // node says join a session elsewhere are what another machine
+        // said, ahead of the `--`. A node holds the last two to a
+        // shape and the machine to none, so what keeps one led by a
+        // hyphen from being read as an option of `attach` is this
+        // command line's own reading, held here.
+        #[test]
+        fn a_word_led_by_a_hyphen_is_no_machine_host_or_conversation_to_attach() {
+            let parsed = |said: &str| {
+                let line = ["mycelium", "--realm", "work"];
+                Command::try_parse_from(line.into_iter().chain(said.split(' ')))
+                    .map(|parsed| parsed.action.is_some())
+                    .map_err(|error| error.kind())
+            };
+            assert_eq!(
+                parsed("attach --on tern --host work-attended --session c0ffee -- true"),
+                Ok(true),
+                "plain words are an attach"
+            );
+            for led in [
+                "attach --on --through-here 7bf12940 -- true",
+                "attach --on -x 7bf12940 -- true",
+                "attach --on tern --host --through-here --session c0ffee -- true",
+                "attach --on tern --host -x --session c0ffee -- true",
+                "attach --on tern --host work-attended --session --help -- true",
+                "attach --on tern --host work-attended --session -x -- true",
+            ] {
+                assert!(parsed(led).is_err(), "{led}: {:?}", parsed(led));
+            }
+        }
+
         // Round council-20261207T055706156-000066 (F2, F16): the word
         // a room is asked in is no person's, and typed at a shell it
         // took that shell's terminal, so no help lists it.
