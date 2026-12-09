@@ -581,6 +581,34 @@ async fn a_seats_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() 
     );
 }
 
+// The security register's row on a starter read off a carry's line:
+// the line took a `starter` its caller handed in with its other words
+// and kept it where the node's own book named none. None hands one yet.
+#[tokio::test]
+async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    store.start_here("01b2", presence("01b2", "7WRKR1"), true);
+    room.read_sessions();
+    let target = listed(&room, "01b2");
+    let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+    let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
+    let extra = json!({"starter": "KESTRL", "itself": true});
+    let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+    let (_, _, kept) = judged.await.expect("the carry is judged");
+    assert_eq!(
+        kept["itself"],
+        json!(true),
+        "its caller's other words are kept"
+    );
+    assert_eq!(
+        kept.get("starter"),
+        None,
+        "but no starter its book doesn't name"
+    );
+}
+
 // A seat's start on the room beside is let by that room's own end, on
 // the word of the machine that made it. A carry that room would
 // refuse is refused here, before the seat is told and ends: it would
