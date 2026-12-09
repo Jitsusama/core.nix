@@ -3360,12 +3360,13 @@ async fn keep_linked(
     kept: impl Fn() -> bool + Clone,
 ) -> Linked {
     let at_rest = carries.2.at_rest.clone();
-    let _forgets = Forgets(at_rest.clone(), Arc::clone(&dial));
-    // Let go ahead of what forgets, so a way kept no longer isn't
-    // counted among those that may yet bring the machine's link.
-    let mut keeps = {
-        let dial = Arc::clone(&dial);
-        Some(at_rest.kept(move || dial.machine()))
+    // Counted for as long as this runs, and what forgets asks of
+    // every way but this one, so no order of two lines decides
+    // whether a way going is counted among those that may yet
+    // bring the machine's link.
+    let forgets = {
+        let named = Arc::clone(&dial);
+        Forgets(at_rest.kept(move || named.machine()), Arc::clone(&dial))
     };
     loop {
         let mut up = Box::pin(keep_up(
@@ -3414,13 +3415,18 @@ async fn keep_linked(
             at_rest.unmarkable(&machine);
         }
         tokio::select! {
-            () = at_rest.up(&machine) => {}
+            // Looked at first: a way named no longer as another
+            // forgot the rest is no way that brings the link, and
+            // looked at second it said the dial by a toss.
+            biased;
             // Its rest goes with what named it, and the link's own
             // ending says the rest.
             () = whose.unnamed() => {
-                drop(keeps.take());
-                at_rest.forget(&machine);
+                forgets.0.forgets(&machine);
             }
+            // Dialled again: where a way kept no longer forgot the
+            // rest, this way says the dial it goes to make.
+            () = at_rest.up(&machine) => at_rest.brings(&machine),
         }
     }
 }
@@ -3433,15 +3439,19 @@ async fn keep_linked(
 ///
 /// Where two ways reach one machine, the one kept no longer forgets
 /// the rest the other waits on, and the other dials at once, the
-/// dial said in its one line ([`link::at_rest::AtRest::forget`]):
+/// dial said in its one line ([`link::at_rest::AtRest::brings`]):
 /// the machine is linked again early, which costs a link, and no
 /// rest stands that a way gone might have held alone.
-struct Forgets<D: Dial>(link::at_rest::AtRest, Arc<D>);
+///
+/// It holds the way's own count ([`link::at_rest::AtRest::kept`]),
+/// let go after it forgets, and asks of every way but its own
+/// ([`link::at_rest::Counted::forgets`]).
+struct Forgets<D: Dial>(link::at_rest::Counted, Arc<D>);
 
 impl<D: Dial> Drop for Forgets<D> {
     fn drop(&mut self) {
         if let Some(machine) = self.1.machine() {
-            self.0.forget(&machine);
+            self.0.forgets(&machine);
         }
     }
 }
@@ -3458,12 +3468,33 @@ impl<D: Dial> Drop for Forgets<D> {
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
+            let before = records_of(store, machine);
             store::out_of_reach(store, machine, at, Some(at));
             // A record that couldn't be written is said there and
             // reads ready still, which is all a reader goes by
             // (council 000023: F1, F8, F14, F18).
-            let unready =
-                read_unready(store, machine).unwrap_or_else(|| said_nothing_here(store, machine));
+            let read = records_of(store, machine);
+            let unready = unready(&read).unwrap_or_else(|| said_nothing_here(store, machine));
+            // The mark goes by the first record of the name and
+            // writes the machine's own alone, so one of several that
+            // reads ready still, or an unready one read first, keeps
+            // the rest from being marked for as long as it stands:
+            // said here, where the mark was tried, since nothing
+            // else names the cause and a rest asked each hour cut
+            // the link each hour with no line of why (council
+            // 000032: F3, F12, F17). Not said of a write that
+            // failed, which reads as it did with its first record
+            // ready and is said by the store, nor where the claim
+            // failed, said below: each is why, and no record
+            // (VTE40Q's row 9fa1043a; council 000033: F3, F14).
+            let unwritten = read == before && before.first() == Some(&Readiness::Ready);
+            if !unready && read.len() > 1 && !unwritten {
+                said!(
+                    "{machine} is said by {} records here, and one reads ready still: its \
+                     rest can't be marked while a record under its name stands beside its own",
+                    read.len()
+                );
+            }
             if unready {
                 "it reads out of reach, with no ending counted"
             } else {
@@ -3494,31 +3525,22 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
 /// machine is ready: a session may write a record under any name,
 /// and one written unready ahead of the machine's own had it read
 /// marked while its own read ready still (council 000031: F15).
-///
-/// The mark writes the machine's own record alone, so one of
-/// several that reads ready still is a record nothing here will
-/// write, and the machine's rest can't be marked for as long as it
-/// stands: said, since nothing else names the cause, and a rest
-/// asked each hour cut the link each hour with no line of why
-/// (council 000032: F3, F12, F17).
 fn read_unready(store: &impl Store, machine: &str) -> Option<bool> {
-    let machines = store.machines();
-    let read: Vec<Readiness> = (machines.iter())
+    unready(&records_of(store, machine))
+}
+
+/// What each record of `machine`'s name reads as.
+fn records_of(store: &impl Store, machine: &str) -> Vec<Readiness> {
+    (store.machines().iter())
         .filter(|one| one.name == machine)
         .map(|one| one.state)
-        .collect();
-    if read.is_empty() {
-        return None;
-    }
-    let unready = read.iter().all(|state| *state != Readiness::Ready);
-    if !unready && read.len() > 1 {
-        said!(
-            "{machine} is said by {} records here, and one reads ready still: its rest can't \
-             be marked while a record under its name stands beside its own",
-            read.len()
-        );
-    }
-    Some(unready)
+        .collect()
+}
+
+/// Whether none of the records `read` of a name reads ready, or
+/// nothing where none was read.
+fn unready(read: &[Readiness]) -> Option<bool> {
+    (!read.is_empty()).then(|| read.iter().all(|state| *state != Readiness::Ready))
 }
 
 /// Whether `machine` said nothing of itself here at all, so nothing

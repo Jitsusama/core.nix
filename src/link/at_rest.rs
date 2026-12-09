@@ -15,7 +15,7 @@
 //! dials it first.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -98,14 +98,20 @@ struct Of {
     ways: BTreeMap<u64, Reaches>,
     /// The number the next way kept is counted under.
     next_way: u64,
+    /// Each machine whose rest a way kept no longer forgot while
+    /// another way to it was kept, the dial that way makes not yet
+    /// said ([`AtRest::brings`]).
+    unsaid: BTreeSet<String>,
 }
 
-/// What names the machine a way reaches, at each look.
-struct Reaches(Box<dyn Fn() -> Option<String> + Send + Sync>);
+/// What names the machine a way reaches, at each look: never run
+/// while the record is held, since it is a dial's own code.
+#[derive(Clone)]
+struct Reaches(Arc<dyn Fn() -> Option<String> + Send + Sync>);
 
 impl std::fmt::Debug for Reaches {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Reaches").field(&(self.0)()).finish()
+        f.write_str("Reaches")
     }
 }
 
@@ -118,9 +124,26 @@ pub struct Counted {
     way: u64,
 }
 
+impl Counted {
+    /// Forgets `machine`'s rest as the way this counts is kept no
+    /// longer, or named no longer, as [`AtRest::forget`] does but
+    /// asking of every way kept other than this one: whether it was
+    /// at rest. So a way forgets from where it stands, its count
+    /// still held, and its own count is never read as another
+    /// way's. Until then the count was let go first, by the order
+    /// of two lines, and a way named no longer was counted no more
+    /// while its task ran on (VTE40Q's row 9fa1043a).
+    pub fn forgets(&self, machine: &str) -> bool {
+        self.at_rest.forgotten(machine, Some(self.way))
+    }
+}
+
 impl Drop for Counted {
     fn drop(&mut self) {
-        self.at_rest.of().ways.remove(&self.way);
+        // Taken out under the record's guard and let go after it:
+        // what it holds of a dial is the dial's own to drop.
+        let gone = self.at_rest.of().ways.remove(&self.way);
+        drop(gone);
     }
 }
 
@@ -219,6 +242,9 @@ impl AtRest {
         let why = of.asked.remove(machine)?;
         let rest = Rest { since, why };
         of.resting.insert(machine.to_owned(), rest.clone());
+        // A dial left unsaid from a rest before this one is none of
+        // this rest's.
+        of.unsaid.remove(machine);
         Some(rest)
     }
 
@@ -297,13 +323,18 @@ impl AtRest {
     /// a rest couldn't be marked, the way that took it dialled again
     /// before the other heard of it, and that way going forgot the
     /// hour and the dial though the other linked the machine still
-    /// (council 000032: F19).
+    /// (council 000032: F19). A way that names no machine yet, or
+    /// another, holds nothing of this one standing: one that never
+    /// linked in this run of the node is such a way until its first
+    /// hello. `machine` is run with the record let go, so it may be
+    /// any dial's, but it is run at each forgetting, so it must be
+    /// cheap.
     #[must_use]
     pub fn kept(&self, machine: impl Fn() -> Option<String> + Send + Sync + 'static) -> Counted {
         let mut of = self.of();
         let way = of.next_way;
         of.next_way += 1;
-        of.ways.insert(way, Reaches(Box::new(machine)));
+        of.ways.insert(way, Reaches(Arc::new(machine)));
         drop(of);
         Counted {
             at_rest: self.clone(),
@@ -320,30 +351,60 @@ impl AtRest {
     /// machine that may be made again under the name; nothing is
     /// said, the way's own ending saying it. Where another way is
     /// kept, that way dials at once as the rest goes, so the dial
-    /// stands, and where the machine rested one is noted and said in
-    /// the one line a dial is: what names it waits for the link that
-    /// way brings.
+    /// stands, and where the machine rested one is noted: what names
+    /// it waits for the link that way brings, and that way says the
+    /// dial in its one line as it goes to make it
+    /// ([`Self::brings`]).
     pub fn forget(&self, machine: &str) -> bool {
-        let mut of = self.of();
-        let asked = of.asked.remove(machine).is_some();
-        let rested = of.resting.remove(machine).is_some();
-        let brought = (of.ways.values()).any(|way| (way.0)().as_deref() == Some(machine));
-        if !brought {
-            of.dialled.remove(machine);
-            of.unmarked.remove(machine);
-        } else if rested {
-            let until = tokio::time::Instant::now() + DIALLED_FOR;
-            of.dialled.insert(machine.to_owned(), until);
-        }
-        drop(of);
-        if asked || rested {
-            self.0.moved.notify_waiters();
-        }
-        if rested && brought {
+        self.forgotten(machine, None)
+    }
+
+    /// Says the dial a way makes as it finds its machine's rest
+    /// forgotten by a way kept no longer ([`Self::forget`]), once,
+    /// whichever way wakes to it first. Said by the way that dials,
+    /// and not as the rest is forgotten: said there, a node's stop
+    /// and two lines taken out at once each said a dial of a way
+    /// that went a moment on and dialled nothing (council 000033:
+    /// F1, F18).
+    pub fn brings(&self, machine: &str) {
+        let unsaid = self.of().unsaid.remove(machine);
+        if unsaid {
             said!(
                 "{machine}'s link, let rest, is dialled again: a way to it is kept no longer, \
                  and another brings its link"
             );
+        }
+    }
+
+    /// [`Self::forget`], asking of every way kept but the one
+    /// counted under `but`, where one is given
+    /// ([`Counted::forgets`]).
+    fn forgotten(&self, machine: &str, but: Option<u64>) -> bool {
+        // Each way is asked with the record let go: what names its
+        // machine is a dial's own code, which may take what a caller
+        // of this holds (council 000033: F4, F12, F15, F19). Nothing
+        // else runs between the two holds: neither waits.
+        let others: Vec<Reaches> = (self.of().ways.iter())
+            .filter(|(way, _)| Some(**way) != but)
+            .map(|(_, reaches)| reaches.clone())
+            .collect();
+        let brought = (others.iter()).any(|reaches| (reaches.0)().as_deref() == Some(machine));
+        drop(others);
+        let mut of = self.of();
+        let asked = of.asked.remove(machine).is_some();
+        let rested = of.resting.remove(machine).is_some();
+        if !brought {
+            of.dialled.remove(machine);
+            of.unmarked.remove(machine);
+            of.unsaid.remove(machine);
+        } else if rested {
+            let until = tokio::time::Instant::now() + DIALLED_FOR;
+            of.dialled.insert(machine.to_owned(), until);
+            of.unsaid.insert(machine.to_owned());
+        }
+        drop(of);
+        if asked || rested {
+            self.0.moved.notify_waiters();
         }
         rested
     }
