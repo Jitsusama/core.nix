@@ -44,26 +44,52 @@ fn gone_live(home: &Path, shadowed: u64, live: u64) {
         .expect("the line kept of it in shadow");
 }
 
-#[test]
-fn an_alert_written_down_in_shadow_is_told_once_it_is_written_down_live() {
+/// Whether a live reader, over twelve rounds of an alert gone live a
+/// minute ago, sent Joel's phone once and kept two lines of it, the one
+/// in shadow unsent and then the live one sent; and what it sent, kept
+/// and said. With `unkept`, no line was kept of it in shadow before, as
+/// where no reader was there then, so the reader meets both untold.
+fn told_the_live_one_alone(unkept: bool) -> (bool, String) {
     let (url, called) = gateway();
     let home = home();
     an_alert_waits(&home);
     gone_live(&home, 2, 1);
+    if unkept {
+        std::fs::remove_file(home.join("state/pineapple/phoned.jsonl")).expect("no line kept");
+    }
     live_for_rounds(&home, &url, &called, 12);
     let sent = sent_to_self(&called);
     let kept: Vec<(Value, Value)> = phoned(&home)
         .into_iter()
         .map(|line| (line["shadow"].clone(), line["sent"].clone()))
         .collect();
+    let alone =
+        sent.len() == 1 && kept == [(json!(true), json!(false)), (json!(false), json!(true))];
+    let seen = format!("{sent:?} {kept:?} {}", journal(&home));
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+    (alone, seen)
+}
+
+#[test]
+fn an_alert_written_down_in_shadow_is_told_once_it_is_written_down_live() {
+    let (alone, seen) = told_the_live_one_alone(false);
     assert!(
-        sent.len() == 1 && kept == [(json!(true), json!(false)), (json!(false), json!(true))],
+        alone,
         "the line kept of it in shadow leaves the live one untold, so Joel's phone is \
          told it, once, however many rounds pass, and the shadow one isn't written \
-         down again: {sent:?} {kept:?} {}",
-        journal(&home)
+         down again: {seen}"
     );
-    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn a_live_reader_writes_a_shadow_line_down_unsent_and_tells_the_live_one_after_it() {
+    let (alone, seen) = told_the_live_one_alone(true);
+    assert!(
+        alone,
+        "a live reader takes a line the daemon wrote down in shadow as in shadow, so \
+         it writes that one down unsent and sends Joel's phone the live one alone: \
+         {seen}"
+    );
 }
 
 #[test]

@@ -197,11 +197,12 @@ fn give_up(state: &Path, im: Option<&str>, from: u64) {
 /// An alert the daemon wrote down twice is tried once a round, so it's
 /// sent once and its sends that may have gone are counted by round. Its
 /// first line stands for both: the daemon writes each from the row its
-/// saying names, shadow and all, so lines of one key and saying differ
-/// at most in when each was written and in a title whose words were
-/// changed between them. A line in shadow and a live one of the same
-/// key and saying are two alerts, the second told as the first never
-/// was.
+/// saying names, shadow and all, so lines of one key and saying, both
+/// in shadow or both live, differ at most in when each was written and
+/// in a title whose words were changed between them. To a live reader
+/// a line in shadow and a live one of the same key and saying are two
+/// alerts, the second told as the first never was; a reader in shadow
+/// takes them as one, its own shadow standing over each line's.
 fn tell_each(
     shadow: bool,
     state: &Path,
