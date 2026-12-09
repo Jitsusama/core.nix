@@ -7969,7 +7969,7 @@ mod tests {
             super::arriving(quest, "tern", "skiff", &one, ordered).command
         };
         let ordered = Ordered {
-            by: "WCJQSG".to_owned(),
+            by: "HARBOR".to_owned(),
             why: "it needs the lens".to_owned(),
         };
         let quest = "QEST-20261107-HARBOR";

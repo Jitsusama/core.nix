@@ -467,6 +467,15 @@ areas sharing one would hide one from a reader:
   second of one quest asked as the first begins is answered as the
   first is under the name a carry gives it, and refused as a session
   being reopened is under none.
+- `trees_waited.rs`: a quest's own trees waiting for a link that
+  dropped. The look ahead of their start weighs it as its placing
+  will, so trees bound for a machine holding all it may wait for the
+  next dial as any start does, and are asked of it once its link is
+  back; a session's arrival bound there waits for none. The look
+  reads the bookings the carry's own line lends the start, so the
+  trees, and the session's own arrival, wait the same for the room
+  the session's make booked; and a room another booked while the
+  start waited takes none by the carry's line.
 - `one_budget.rs`: the one budget a node's dials are taken from. Two
   start a second and four are in flight whatever dials them; the
   network's return, in one piece or several, and a clock that jumps
