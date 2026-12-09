@@ -74,10 +74,11 @@ onLinux {
   # nothing of it written, one said to no quest, to one kept home or to
   # one ended or not listed; withholds words shaped like a secret, one
   # that straddles the cut, hides behind what shows as nothing, stands
-  # against a terminal's order or would lose its first letter to one
-  # among them; counts what is no
-  # record of the harness's, by any field's shape, and sends nothing of
-  # it; sends half a pair of marks as what can't be read; sends a
+  # against a terminal's order or is one in any reading of its orders
+  # among them, and words of more orders than a word in a colour takes;
+  # counts what is no record of the harness's, by any field's shape, and
+  # sends nothing of it; sends half a pair of marks as what can't be
+  # read and a byte that is no text as that; sends a
   # file's newest two thousand and a pass's newest six thousand and
   # counts the rest, a day at its most read in the unit's memory
   # whatever it says; reads a pass's twelve newest files; counts a day

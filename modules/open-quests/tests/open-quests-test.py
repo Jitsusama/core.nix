@@ -585,7 +585,8 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     said, planned = kept.listed()[OPEN]["documents"]
     assert planned["items"] == [{"line": 9, "heading": "", "text": "1. Do it"}]
     titled = kept.listed()[HOME]
-    assert (titled["title"], "title_withheld" in titled) == ("", True)
+    shaped = "it holds something shaped like a secret"
+    assert (titled["title"], titled.get("title_withheld")) == ("", shaped)
     items = said["items"]
     withheld = [sorted(item) for item in items[: len(secrets)]]
     kept_back = [secret for secret, item in zip(secrets, withheld, strict=True) if "text" in item]
@@ -642,16 +643,22 @@ def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
     # of it through: a line is weighed as a page shows it too.
     eaten = f"- [ ] 5. use \x1b[{token} for it"
     lines = ["- [ ] 1.\tA\u200b line\x07", behind, coloured, "- [ ] 4. \x1b[1mBold\x1b[0m words"]
-    lines.append(eaten)
+    # More orders than a word in a colour takes, and a line is withheld as holding them.
+    lines += [eaten, "- [ ] 6. \x1b[1mone\x1b[0m and \x1b[4mtwo"]
     kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
+    kept.quest(HOME, readme(HOME, "\x1b[1mA\x1b[0m \x1b[4mtitle", "- [ ] 1. Open"))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
     assert quest["title"] == "Title"
-    first, second, third, fourth, fifth = quest["documents"][0]["items"]
+    first, second, third, fourth, fifth, sixth = quest["documents"][0]["items"]
     assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
     for withheld in (second, third, fifth):
         assert "text" not in withheld, "a line holding a token went out"
         assert withheld["withheld"] == "it holds something shaped like a secret"
+    ordered = "it holds more of a terminal's orders than the 2 a line is weighed with"
+    assert (sixth.get("text"), sixth["withheld"]) == (None, ordered)
+    titled = kept.listed()[HOME]
+    assert (titled["title"], titled.get("title_withheld")) == ("", ordered)
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert written.count(token[1:10].encode()) == 0, "part of a token went out"
 

@@ -57,7 +57,9 @@ each for what it keeps:
 - A document that can't be read, is no plain file, goes by no document's name, or leaves
   more lines open than a plan does is counted in its quest's `unread_documents`, as is a
   folder of documents that is a link: what they leave open isn't listed, and that is said.
-- A title or line goes out without the characters that show as nothing or steer a terminal.
+- A title or line goes out without the characters that show as nothing or steer a terminal,
+  and one holding more of a terminal's orders than a word in a colour takes is withheld: what
+  reads as an order may be words to what shows it, and a line is weighed in each such reading.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
 The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
@@ -72,6 +74,7 @@ import contextlib
 import datetime as dt
 import fcntl
 import hashlib
+import itertools
 import json
 import os
 import pathlib
@@ -83,7 +86,7 @@ from typing import Any
 
 Json = dict[str, Any]
 # Names found in a folder, how many of them are dated ahead, and why the finding stopped.
-Named = tuple[list[str], int, str]
+Named = tuple[list[str], int, int, str]
 
 ENDED = {"concluded", "retired"}
 FOLDERS = ("plans", "research", "briefs", "reports")
@@ -95,7 +98,8 @@ MOST_SEATS = 50
 MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
 # How far past its cut a line is weighed for a secret, so one that straddles the cut is found
-# and one line of any length costs a pass no more than this much of it.
+# and one line of any length costs a pass no more than this much of it: once where it holds
+# no order of a terminal's, and where it does, once for each way its few orders may be read.
 WEIGHED = 1024
 # The fences nothing closes that a document may hold, each shorter than the last: each costs
 # a search to the document's end, and no document a person wrote holds more than one or two.
@@ -246,10 +250,15 @@ MOST_NAMES = 20_000
 # as the choice of a set of characters that a reset opens with.
 ORDER = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[0-~])")
 MOST_OF_AN_ORDER = 256
+# The orders a line may hold and be weighed: a word in a colour is two, and each more doubles
+# the readings a line is weighed in.
+MOST_ORDERS = 2
 NO_QUEST = "it was said to a session with no quest"
 NOT_LISTED = "its quest has ended or is not listed"
 AT_HOME = "its quest keeps its documents home"
 WITHHELD = "it holds something shaped like a secret"
+UNSEEN = "it shows as nothing for longer than a line is gone through"
+ORDERED = f"it holds more of a terminal's orders than the {MOST_ORDERS} a line is weighed with"
 NO_PLAIN_FILE = "it is no plain file"
 NO_FOLDER = "it is no folder of its own"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -486,40 +495,69 @@ def contents(path: pathlib.Path, most: int) -> str:
     return raw(path, most).decode("utf-8", errors="replace")
 
 
-def weighed(words: str, most: int) -> tuple[str, bool]:
-    """Give what shows of words, as far as their cut and a little past it, and whether to withhold.
+def in_parts(words: str, most: int) -> tuple[list[tuple[str, bool]], str]:
+    """Give what shows of words in turn, an order's marks told from the rest, or why none goes.
+
+    Words that show as nothing for longer than a pass goes through are withheld, since what
+    follows is unweighed, and an order is taken whole only inside that. So are words that
+    hold more orders than a line is weighed with.
+    """
+    parts: list[tuple[str, bool]] = []
+    run: list[str] = []
+    plain = orders = at = 0
+    while at < len(words) and plain < most + WEIGHED:
+        if at >= MOST_GONE_THROUGH:
+            return [], UNSEEN
+        mark = words[at]
+        order = None
+        if mark == "\x1b":
+            order = ORDER.match(words, at, min(at + MOST_OF_AN_ORDER, MOST_GONE_THROUGH))
+        if order:
+            orders += 1
+            if orders > MOST_ORDERS:
+                return [], ORDERED
+            parts += [("".join(run), False), (unsteered(order.group()), True)]
+            run = []
+        elif mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}:
+            run.append(" " if mark == "\t" else mark)
+            plain += 1
+        at = order.end() if order else at + 1
+    return [*parts, ("".join(run), False)], ""
+
+
+def unsteered(marks: str) -> str:
+    """Give an order's marks as a page shows them: those that show as nothing gone."""
+    return "".join(mark for mark in marks if unicodedata.category(mark) not in {"Cc", "Cf"})
+
+
+def weighed(words: str, most: int) -> tuple[str, str]:
+    """Give what shows of words, as far as their cut and a little past it, or why to withhold.
 
     What shows as nothing is taken out first, a terminal's order whole, so a secret split by
     such a mark or standing against one is weighed as it would go out: joined, and as far
-    past the cut as any other is. Words are weighed as well with only an order's first mark
-    gone, as a page shows them, so an order that would take a secret's first letter with it
-    lets nothing through. Words that show as nothing for longer than a pass goes through are
-    withheld, since what follows is unweighed; an order is taken whole only inside that.
+    past the cut as any other is. What reads as an order is none to a page, which shows its
+    marks as words, so words are weighed in every reading, each order gone or its marks kept,
+    and withheld if any holds a secret: one order may take a secret's first letter with it
+    where another hides the rest. Each reading is weighed by shape, as any words are, so a
+    token that an order's own last mark stands against is none in it.
     """
-    plain: list[str] = []
-    on_a_page: list[str] = []
-    at = 0
-    while at < len(words) and len(plain) < most + WEIGHED:
-        if at >= MOST_GONE_THROUGH:
-            return "", True
-        within = min(at + MOST_OF_AN_ORDER, MOST_GONE_THROUGH)
-        order = ORDER.match(words, at, within) if words[at] == "\x1b" else None
-        end = order.end() if order else at + 1
-        seen = [
-            " " if mark == "\t" else mark
-            for mark in words[at:end]
-            if mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
-        ]
-        on_a_page += seen
-        plain += [] if order else seen
-        at = end
-    joined = "".join(plain)
-    ordered = len(on_a_page) > len(plain) and secret("".join(on_a_page))
-    return ("", True) if ordered or secret(joined) else (joined, False)
+    parts, why = in_parts(words, most)
+    if why:
+        return "", why
+    orders = [at for at, (_, order) in enumerate(parts) if order]
+    readings = (
+        "".join(seen for at, (seen, _) in enumerate(parts) if at not in gone)
+        for size in range(len(orders), -1, -1)
+        for gone in map(set, itertools.combinations(orders, size))
+    )
+    plain = next(readings)
+    if secret(plain) or any(map(secret, readings)):
+        return "", WITHHELD
+    return plain, ""
 
 
-def shown(words: str, most: int) -> tuple[str, bool]:
-    """Give words as they may go out, cut to their most, or none and that they were withheld."""
+def shown(words: str, most: int) -> tuple[str, str]:
+    """Give words as they may go out, cut to their most, or none and why they were withheld."""
     plain, withheld = weighed(words, most)
     return plain[:most], withheld
 
@@ -625,7 +663,7 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
         words, withheld = shown(whole, MOST)
         item: Json = {"line": at + 1, "heading": heading}
         if withheld:
-            item["withheld"] = WITHHELD
+            item["withheld"] = withheld
         else:
             item["text"] = words
             if len(whole) > MOST:
@@ -840,7 +878,7 @@ def quest(folder: pathlib.Path, seen: Seen) -> Json | None:
         return {**line, "home": True} | ({"torn": True} if readme["torn"] else {})
     line["title"] = readme["title"]
     if readme["title_withheld"]:
-        line["title_withheld"] = WITHHELD
+        line["title_withheld"] = readme["title_withheld"]
     line["seats"] = seats(folder, readme["sessions"])
     line["documents"] = listed
     return line
@@ -984,7 +1022,7 @@ def as_said(line: Json) -> Json:
     whole = line["words"][: MOST_GONE_THROUGH + 1].translate({10: 32, 13: 32})
     text, withheld = weighed(whole.encode("utf-8", "replace").decode("utf-8"), MOST)
     if withheld:
-        goes["withheld"] = WITHHELD
+        goes["withheld"] = withheld
     else:
         goes["text"] = text[:MOST]
         if len(text) > MOST:
@@ -1003,24 +1041,25 @@ def newest(day: bytes) -> tuple[list[bytes], int]:
     return [line for line in lines[1:] if line], lines[0].count(b"\n") + 1
 
 
-def of_the_days(folder: pathlib.Path, last: set[str], told: Json) -> Named:
+def of_the_days(folder: pathlib.Path, last: set[str]) -> Named:
     """Give a folder's files of those days, how many are dated ahead, and why it stopped.
 
-    A file under no day's name is counted as another's.
+    With them, how many go under no day's name, each counted as another's.
     """
     read: list[str] = []
-    ahead = 0
+    ahead = other = 0
     with os.scandir(folder) as entries:
         for gone, entry in enumerate(entries):
             if gone == MOST_NAMES:
-                return read, ahead, f"it holds more than {MOST_NAMES} names: the rest are not read"
+                why = f"it holds more than {MOST_NAMES} names: the rest are not read"
+                return read, ahead, other, why
             if not SAID_FILE.fullmatch(entry.name):
-                told["other"] += 1
+                other += 1
             elif entry.name[:10] in last:
                 read.append(entry.name)
             else:
                 ahead += entry.name[:10] > max(last)
-    return read, ahead, ""
+    return read, ahead, other, ""
 
 
 def days_files(folder: pathlib.Path, told: Json) -> list[str]:
@@ -1033,18 +1072,21 @@ def days_files(folder: pathlib.Path, told: Json) -> list[str]:
     """
     today = dt.datetime.now().astimezone().date()
     last = {(today + dt.timedelta(days=1 - back)).isoformat() for back in range(DAYS_SAID + 1)}
-    found: Named = ([], 0, NO_FOLDER)
+    found: Named = ([], 0, 0, NO_FOLDER)
     try:
         if stat.S_ISDIR(folder.lstat().st_mode):
-            found = of_the_days(folder, last, told)
+            found = of_the_days(folder, last)
     except FileNotFoundError:
         return []
     except OSError as why:
-        found = ([], 0, why.strerror or str(why))
+        # Whatever a listing that failed part way had found goes uncounted with it.
+        found = ([], 0, 0, why.strerror or str(why))
     told["there"] = True
-    names, ahead, refused = found
+    names, ahead, other, refused = found
+    told["other"] += other
     if refused:
-        print(f"open-quests: what was said is not all listed: {refused}", file=sys.stderr)
+        told_as = f"open-quests: what was said in {folder} is not all listed: {refused}"
+        print(told_as, file=sys.stderr)
         told["unread"] += 1
     read = sorted(names)
     over = len(read[:-MOST_DAYS_FILES])
