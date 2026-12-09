@@ -7612,6 +7612,7 @@ fn start_asked(asked: Starting) -> io::Result<Start> {
                 .made_by_person
                 .then_some(mycelium::wire::Maker::Person),
         },
+        asked: None,
     })
 }
 

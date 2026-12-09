@@ -132,6 +132,7 @@ pub(super) async fn sprout<S: Store>(
         owner: None,
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
+        asked: None,
     };
     // Asked as the node, vouched for as the session the kernel named, as
     // a carry carried on is, since no client of the node's socket asks.

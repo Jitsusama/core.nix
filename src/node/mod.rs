@@ -1855,6 +1855,35 @@ fn rather_a_cutter(asked: &Start) -> bool {
     asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
 }
 
+/// Who asked the start of `command`, for the machine it may be relayed
+/// to ([`crate::wire::Asked`]): the person, or the cell `started_by`,
+/// as this node judged its asker `by` at its own socket, counted at
+/// `at`, with the hash of the seed its command hands its session
+/// ([`crate::sprout::seed_hash`]). None where a node `relayed` it
+/// here, since only the node that counted a start at its own socket
+/// says who asked it; where an agent's start has no cell; and where
+/// its command hands its session no one seed to hash. What the ask
+/// itself said there is never read, so whichever this says replaces
+/// it.
+fn said_asking(
+    (by, started_by): (By, Option<&str>),
+    at: i64,
+    command: &[String],
+    relayed: Option<(&str, bool)>,
+) -> Option<crate::wire::Asked> {
+    use crate::wire::{Asked, Maker};
+    if relayed.is_some() {
+        return None;
+    }
+    let by = match (by, started_by) {
+        (By::Person, _) => Maker::Person,
+        (By::Agent(_), Some(cell)) => Maker::Cell(cell.to_owned()),
+        (By::Agent(_), None) => return None,
+    };
+    let words = sprout::seed_hash(command)?;
+    Asked { by, at, words }.fit()
+}
+
 /// `asked`, the person's start past room, as it is asked of the cloud:
 /// needing it, and strict where it names a folder, so a machine lacking
 /// that refuses it rather than beginning it at home; and the work as
@@ -17130,6 +17159,7 @@ impl<S: Store> Shared<S> {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         }
     }
 
@@ -18172,6 +18202,7 @@ impl<S: Store> Shared<S> {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         Ok((start, resumes))
     }
@@ -18603,6 +18634,7 @@ impl<S: Store> Shared<S> {
             .shows_a_session(&asked.command)
             .then(|| (quest.clone(), cut::waits_for(&asked, SPROUT_PRESENT_WITHIN)));
         let at = jiff::Timestamp::now().as_millisecond();
+        asked.asked = said_asking((by, started_by.as_deref()), at, &asked.command, relayed);
         let once = asked.once.take();
         let (mut lead, again) = match &once {
             Some(said) => {
@@ -20121,6 +20153,50 @@ impl<S: Store> Shared<S> {
         (!a_workers).then(|| "what this machine declares wasn't read as a worker's".to_owned())
     }
 
+    /// Whether who `from`'s node said asked a start
+    /// ([`crate::wire::Asked`]) is kept of a relay taken as its
+    /// maker's from an asker under `claims`: only where sessions here
+    /// run as an account of their own, so none of them opens this
+    /// socket, that asker speaks for a link
+    /// ([`link_end::speaks_for_a_link`]) and this node reads `from` as
+    /// its maker for itself ([`Self::unread_as_its_maker`]), whoever
+    /// works here: the three things [`Self::is_its_makers`] holds its
+    /// maker's word to where no person works. Where a
+    /// person works a relay is its maker's on its asker's word, from
+    /// any asker judged the person's ([`Self::is_its_makers`]), which
+    /// was sized to start as the person's as it always did. Who asked
+    /// is told to a session, so it rests on the stricter reading
+    /// everywhere (the councils on the change that added it: F2 and
+    /// F18 of the first, F1 and F12 of the second). Where it isn't
+    /// kept the log says why, once for each reason while the node
+    /// runs, naming no machine its asker said.
+    fn keeps_who_asked(&self, from: &str, claims: &[String]) -> bool {
+        let (client, began) = (self.client, self.client_started);
+        let together = (!self.starts_apart).then(|| {
+            "sessions here run as this node's own account, so any of them may open its \
+             socket and no asker is proved a link's end"
+                .to_owned()
+        });
+        let no_link = || {
+            link_end::no_links_end_because(client, began, claims, &self.processes)
+                .map(|why| format!("the asker that relayed it speaks for no link, since {why}"))
+        };
+        let why = together
+            .or_else(no_link)
+            .or_else(|| self.unread_as_its_maker(from));
+        let Some(why) = why else {
+            return true;
+        };
+        let line = format!(
+            "who a relaying node said asked a start this machine took as its maker's isn't \
+             kept: {why}"
+        );
+        if self.untold.first(&line) {
+            said!("{line}");
+        }
+        false
+    }
+
     /// How `asked`, relayed here and said `proven` and `made` or not by
     /// its link's end, is taken, and who relays it, the sessions
     /// claiming that asker and the session it counts toward, as
@@ -20174,7 +20250,18 @@ impl<S: Store> Shared<S> {
     /// the person's relay is where a person works: in the fence it
     /// declares and no other, one declaring none as the person's own
     /// start begins here, and booked as relayed from `from`.
-    async fn relayed_start(&self, (from, proven, made): (&str, bool, bool), asked: Start) -> Reply {
+    ///
+    /// Who its relaying node says asked it ([`crate::wire::Asked`]) is kept
+    /// in the book only of its maker's, and only where this node reads
+    /// for itself that its asker speaks for a link and that `from` made
+    /// this machine ([`Self::keeps_who_asked`]), and is taken off every
+    /// start before it goes on.
+    async fn relayed_start(
+        &self,
+        (from, proven, made): (&str, bool, bool),
+        mut asked: Start,
+    ) -> Reply {
+        let said_asked = asked.asked.take();
         let judged = self.judged_relaying((from, proven, made), &asked).await?;
         let (taken, ((by, claims, charged), unlisted)) = judged;
         match taken {
@@ -20223,6 +20310,8 @@ impl<S: Store> Shared<S> {
             self.starts.admit(starts::Kept {
                 relayed_from: Some(from.to_owned()),
                 declared: None,
+                asked: said_asked
+                    .filter(|_| taken == Taken::ItsMakers && self.keeps_who_asked(from, &claims)),
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
@@ -23753,6 +23842,9 @@ impl<S: Store> Shared<S> {
         let mut bare = crate::carry::arriving(arrives.quest, &self.machine, to, &one, None);
         bare.work.fence = asked.work.fence;
         bare.once.clone_from(&asked.once);
+        // What the ask says of who asked it is never read, so it
+        // moves nothing here either.
+        bare.asked.clone_from(&asked.asked);
         if bare != *asked || self.is_home(to) != Some(true) {
             return false;
         }
@@ -26603,6 +26695,7 @@ mod tests {
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             }),
         )
         .await;
@@ -29351,6 +29444,7 @@ esac
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         let started = ask(socket.to_owned(), asked).await;
         assert!(
@@ -31394,6 +31488,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             },
         };
         let end = |held: &str, from: &str| Request::EndStart {
@@ -31467,6 +31562,7 @@ esac
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let asked_here = ask(socket.clone(), Request::Start(start.clone())).await;
         assert!(
@@ -36886,6 +36982,7 @@ esac
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let _ = ask(socket.to_path_buf(), Request::Start(plain)).await;
         }
@@ -42396,6 +42493,7 @@ exec sleep 30 >/dev/null 2>&1
             owner: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         let refused = ask(socket.clone(), asked)
             .await
@@ -42471,6 +42569,7 @@ exec sleep 30 >/dev/null 2>&1
             owner: Some(owner.to_owned()),
             zone: None,
             made_by: None,
+            asked: None,
         })
     }
 
@@ -42846,6 +42945,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         // The person starts it, since kestrel declares no fence, so an
         // agent's start would be refused its looser ground.
@@ -43239,6 +43339,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         let started = ask(near_socket.clone(), asked).await;
         let Ok(Response::Started(started)) = started else {
@@ -43342,6 +43443,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         let started = ask(near_socket.clone(), asked).await;
         let Ok(Response::Started(started)) = started else {
@@ -43780,6 +43882,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         let started = tokio::time::timeout(PATIENCE, async {
             loop {
@@ -46067,6 +46170,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             }),
         )
         .await;
@@ -47749,6 +47853,7 @@ exec sleep 30 >/dev/null 2>&1
             strict: false,
             zone: None,
             made_by: None,
+            asked: None,
         };
         assert_eq!(
             ask(socket.clone(), Request::Start(held.clone())).await,
@@ -47866,6 +47971,7 @@ exec sleep 30 >/dev/null 2>&1
             strict: false,
             zone: None,
             made_by: None,
+            asked: None,
         };
         assert_eq!(
             ask(socket.clone(), Request::Start(held.clone())).await,
@@ -47940,6 +48046,7 @@ exec sleep 30 >/dev/null 2>&1
             strict: false,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let asking = || {
             Request::Takes(Taking {
@@ -48010,6 +48117,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let unstarted = Err("skiff's node starts no sessions".to_owned());
         let at_most = format!("a cell starts at most {} an hour", starts::CELL_AN_HOUR);
@@ -48358,6 +48466,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
         asks_below(&socket, P7001);
@@ -48410,6 +48519,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
@@ -48513,6 +48623,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         for (session, address, quest) in [
@@ -48582,6 +48693,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         });
         assert_eq!(
             ask(socket, reopen).await,
@@ -48627,6 +48739,7 @@ exec sleep 30 >/dev/null 2>&1
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         // Every claim above the asker says the strict fence, and each reads.
@@ -48742,6 +48855,7 @@ exec sleep 30 >/dev/null 2>&1
                     strict: false,
                     zone: None,
                     made_by: None,
+                    asked: None,
                 };
                 assert_eq!(
                     ask(socket.clone(), Request::Start(pinned)).await,
@@ -48815,6 +48929,7 @@ esac
             strict: false,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let refused = ask(socket.clone(), Request::Start(start))
             .await
@@ -48862,6 +48977,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         let start = || start_in(Vec::new());
@@ -49030,6 +49146,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         asks_below(&socket, P7001);
@@ -49128,6 +49245,7 @@ esac
             strict: false,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let resumes = Shared::<Memory>::brought_there(
             None,
@@ -49182,9 +49300,8 @@ esac
         let (_stop, _node, _client) =
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         declares_runs(&socket, true);
-        store
-            .put_machine(&fenced("tern", &["remote", "cloud"]))
-            .expect("what it said is kept");
+        let tern = fenced("tern", &["remote", "cloud"]);
+        store.put_machine(&tern).expect("what it said is kept");
         let foldered = |command: &[&str], needs: Vec<Need>, folder: Option<PathBuf>| {
             Request::Start(Start {
                 title: None,
@@ -49198,6 +49315,7 @@ esac
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         let placed = |command: &[&str], needs: Vec<Need>| foldered(command, needs, None);
@@ -49341,6 +49459,7 @@ esac
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         let left = async |session: &str| {
@@ -49429,6 +49548,7 @@ esac
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         let refused = ask(socket.clone(), start("s-turn-0"))
@@ -49746,6 +49866,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         asks_below(&socket, P7001);
@@ -49792,6 +49913,7 @@ esac
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let relayed = || Request::Relayed {
             from: "tern".to_owned(),
@@ -49939,6 +50061,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         // HARBOR's session, which WCJQSG orchestrates.
@@ -50047,6 +50170,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             },
         }
     }
@@ -51106,6 +51230,7 @@ esac
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             })
         };
         assert_eq!(
@@ -53497,6 +53622,7 @@ esac
             owner: None,
             zone: None,
             made_by: None,
+            asked: None,
         })
     }
 
@@ -53639,6 +53765,7 @@ esac
                     once: None,
                     zone: None,
                     made_by: None,
+                    asked: None,
                 });
                 client.ask(&asked).expect("the node answers")
             };
@@ -53762,6 +53889,7 @@ esac
                     once: None,
                     zone: None,
                     made_by: None,
+                    asked: None,
                 }))
                 .expect("the node answers")
         });
@@ -53888,6 +54016,7 @@ esac
             once: once.map(str::to_owned),
             zone: None,
             made_by: None,
+            asked: None,
         })
     }
 
@@ -54113,6 +54242,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: Some(once.to_owned()),
                 zone: None,
                 made_by: None,
+                asked: None,
             },
         };
 
@@ -57971,6 +58101,7 @@ exec sleep 30 >/dev/null 2>&1
                 strict: false,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             shared
                 .brought_back_declaring(asked)
@@ -58027,6 +58158,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let given = dir.path().join("given");
         let launched = |words: &str| {
@@ -58122,6 +58254,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let Err(why) = link.relayed("tern", asked(&closed)).await else {
             panic!("a start where its launcher's account can't enter is refused");
@@ -58184,6 +58317,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let Err(why) = link.relayed("tern", asked(&closed)).await else {
             panic!("a start where the node's own account can't enter is refused");
@@ -58241,6 +58375,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let started = match link.relayed("tern", asked).await {
             Ok(Response::Started(started)) => started,
@@ -58352,6 +58487,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         }
     }
 
@@ -58704,6 +58840,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: Some(PathBuf::from("areas/rows")),
             made_by: None,
+            asked: None,
         };
         link.relayed("tern", zoned.clone())
             .await
@@ -59514,6 +59651,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         // The person's carry is such a start too: it starts, counted, and
         // is never read for a carry.
@@ -60885,6 +61023,7 @@ exec sleep 30 >/dev/null 2>&1
             owner: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         (link, fenced)
     }
@@ -60941,6 +61080,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let carrying = Start {
             command: carried_in("QEST-20261112-HARBOR"),
@@ -61006,6 +61146,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let refused = link
                 .relayed("tern", start)
@@ -61117,6 +61258,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         }
     }
 
@@ -61628,6 +61770,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let starting = skiff.start(asked.clone());
         tokio::pin!(starting);
@@ -61688,6 +61831,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         // Elsewhere, or on a machine made for it, as its own start may
         // be, it never starts: here alone, or nowhere, asking no provider.
@@ -61758,6 +61902,7 @@ exec sleep 30 >/dev/null 2>&1
             strict: false,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let refused = link
             .relayed("tern", start)
@@ -61808,6 +61953,7 @@ exec sleep 30 >/dev/null 2>&1
             once: Some("01J-reopened".to_owned()),
             zone: None,
             made_by: None,
+            asked: None,
         };
         let answered = link
             .relayed("tern", again)
@@ -61853,6 +61999,7 @@ exec sleep 30 >/dev/null 2>&1
             once: Some("01J-retry".to_owned()),
             zone: None,
             made_by: None,
+            asked: None,
         };
         let refused = link
             .relayed("tern", start)
@@ -61901,6 +62048,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let starting = link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN));
         tokio::pin!(starting);
@@ -61963,6 +62111,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let starting = link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN));
         let stopped = tokio::time::timeout(PATIENCE, async {
@@ -62013,6 +62162,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         assert_eq!(
             link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN))
@@ -62088,6 +62238,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let answered = link
             .start_on("tern".to_owned(), asked, (None, START_ANSWERED_WITHIN))
@@ -62127,6 +62278,7 @@ exec sleep 30 >/dev/null 2>&1
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let relayed = link
             .hold_reopenings(&["s-x".to_owned()], None, &[])
@@ -62180,6 +62332,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let refused = link.started(asked, 0).await.expect_err("it is refused");
             assert!(
@@ -62220,6 +62373,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let taking = Taking {
                 starts: vec![asked.clone()],
@@ -62273,6 +62427,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let taking = Taking {
                 starts: vec![asked.clone()],
@@ -62336,6 +62491,7 @@ exec sleep 30 >/dev/null 2>&1
                 once: Some("01J-reopen".to_owned()),
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let refused = link.started(start, 0).await.expect_err("it goes nowhere");
             assert!(
@@ -63240,6 +63396,7 @@ esac
                 once: None,
                 zone: None,
                 made_by: None,
+                asked: None,
             };
             let at = jiff::Timestamp::now().as_millisecond();
             let asked = skiff.placed((start, at), None, Screen::Ground, false).await;
@@ -65232,6 +65389,7 @@ esac
             once: None,
             zone: zone.map(PathBuf::from),
             made_by: None,
+            asked: None,
         }
     }
 
@@ -65278,6 +65436,7 @@ esac
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let (cloud, judged) = asked_of_the_cloud(&asked);
         assert_eq!(cloud.work.needs, [Need::Cloud], "needing the cloud");
@@ -66005,6 +66164,7 @@ esac
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let at = jiff::Timestamp::now().as_millisecond();
         let admits = skiff.admits().await;
@@ -66130,6 +66290,7 @@ esac
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let lacks = |machine: &str| start::no_folder(machine, folder);
         let instead = |chosen: &str, one: Start, reply: Reply| {

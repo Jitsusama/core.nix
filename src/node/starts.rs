@@ -282,6 +282,20 @@ pub struct Kept {
         deserialize_with = "crate::wire::Maker::or_none"
     )]
     pub made_by: Option<crate::wire::Maker>,
+    /// Who asked it, as the node that counted it at its own socket
+    /// said as it relayed it here ([`crate::wire::Asked`]): kept only
+    /// of a start taken as its maker's, relayed over a link whose key
+    /// proved the machine that made this one, which
+    /// [`Kept::relayed_from`] names. No line made of a start alone
+    /// keeps it ([`Kept::asked`]), so no asker's word is ever read as
+    /// one. One this build can't read is none, costing the line only
+    /// that.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::Asked::or_none"
+    )]
+    pub asked: Option<crate::wire::Asked>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -296,7 +310,9 @@ fn is_none_joined(joined: &u32) -> bool {
 impl Kept {
     /// A line for `asked`, asked by `by` at `at`, keeping what its ask
     /// says of itself and nothing of what the node judged of it: no
-    /// starter, quest, session it brings back or outcome yet.
+    /// starter, quest, session it brings back or outcome yet, and
+    /// nothing of who a relaying node says asked it, which only the
+    /// node that judged that relay may keep.
     #[must_use]
     pub fn asked(at: i64, by: By, asked: &crate::wire::Start) -> Self {
         Self {
@@ -323,6 +339,7 @@ impl Kept {
             quest: None,
             sprouted_from: None,
             made_by: asked.made_by.clone(),
+            asked: None,
         }
     }
 
@@ -1803,6 +1820,7 @@ mod tests {
             quest: None,
             sprouted_from: None,
             made_by: None,
+            asked: None,
         }
     }
 

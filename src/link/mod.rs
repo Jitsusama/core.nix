@@ -27505,6 +27505,7 @@ mod tests {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let newer = realm("kestrel").hello();
         let older = Hello {

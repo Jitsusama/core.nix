@@ -757,6 +757,153 @@ pub struct Start {
         deserialize_with = "Maker::or_none"
     )]
     pub made_by: Option<Maker>,
+    /// Who asked it and when, with a hash of its seed's words, as the
+    /// node that counted it at its own socket says to the machine it
+    /// relays it to ([`Asked`]). Never the asker's word: a node drops
+    /// whatever a client or a worker's session hands it here and says
+    /// its own, and a node it is relayed to keeps it only from the
+    /// machine that made it, over a link whose key proved that one. One
+    /// left out says nothing, as a node from before it says nothing,
+    /// and one this build can't read is read as none, costing the start
+    /// this word alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Asked::or_none"
+    )]
+    pub asked: Option<Asked>,
+}
+
+/// Who asked a [`Start`], as the node that counted it at its own socket
+/// read its asker there: `{"by": "person" | {"cell": ADDRESS}, "at":
+/// MILLISECONDS, "words": HASH}`. `by` is the person, or the cell whose
+/// session claims the asking process; `at` is when that node counted
+/// it; `words` is the SHA-256, in 64 lowercase hex digits, of the words
+/// and the link its seed carried as that node received it
+/// ([`crate::sprout::seed_hash`]), so a session told who asked can tell
+/// whether the seed it was handed is the one that was asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Asked {
+    /// Who asked, as the counting node read the asking process.
+    pub by: Maker,
+    /// When that node counted it, in milliseconds since the epoch.
+    pub at: i64,
+    /// The hash of its seed's words and link.
+    pub words: String,
+}
+
+/// How many hex digits a SHA-256 is written in.
+const HASH_DIGITS: usize = 64;
+
+impl Asked {
+    /// It where it could be so: asked by a cell whose address could be
+    /// one or by the person ([`Maker::fit`]), at no time before the
+    /// epoch, of words hashed to 64 lowercase hex digits.
+    #[must_use]
+    pub fn fit(self) -> Option<Self> {
+        let hashed = self.words.len() == HASH_DIGITS
+            && self
+                .words
+                .bytes()
+                .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'));
+        let Self { by, at, words } = self;
+        let by = by.fit()?;
+        (hashed && at >= 0).then_some(Self { by, at, words })
+    }
+
+    /// What a start or its line says of who asked it: none where it
+    /// says nothing, and none too where what it says isn't one as this
+    /// build writes it ([`Self::fit`]), as a later build may write
+    /// another, so that costs the start or the line this word alone. A
+    /// key this build doesn't know is passed over, and one of its own
+    /// said twice makes it none, since two readers would keep either.
+    ///
+    /// # Errors
+    ///
+    /// Only where what is said is held by no read at all, as
+    /// [`Maker::or_none`] says.
+    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
+        Ok(said.deserialize_any(SaidAsked)?.and_then(Self::fit))
+    }
+}
+
+/// Who a start's `asked` says asked it, read as [`Maker::or_none`]
+/// reads one.
+struct SaidBy(Option<Maker>);
+
+impl<'de> Deserialize<'de> for SaidBy {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        Maker::or_none(said).map(Self)
+    }
+}
+
+/// Reads what is said of who asked a start, whatever its shape
+/// ([`Asked::or_none`]).
+struct SaidAsked;
+
+impl<'de> serde::de::Visitor<'de> for SaidAsked {
+    type Value = Option<Asked>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("who asked a start")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    /// A list says none, and is read to its end as a value is.
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
+        while said.next_element::<serde_json::Value>()?.is_some() {}
+        Ok(None)
+    }
+
+    /// One where `by`, `at` and `words` are each said once, as who
+    /// asks, a whole number and text.
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
+        let (mut by, mut at, mut words) = (Vec::new(), Vec::new(), Vec::new());
+        while let Some(key) = said.next_key::<String>()? {
+            match key.as_str() {
+                "by" => by.push(said.next_value::<SaidBy>()?.0),
+                "at" => at.push(said.next_value::<serde_json::Value>()?.as_i64()),
+                "words" => match said.next_value::<serde_json::Value>()? {
+                    serde_json::Value::String(hash) => words.push(Some(hash)),
+                    _ => words.push(None),
+                },
+                _ => drop(said.next_value::<serde_json::Value>()?),
+            }
+        }
+        let ([Some(by)], [Some(at)], [Some(words)]) =
+            (by.as_mut_slice(), at.as_slice(), words.as_mut_slice())
+        else {
+            return Ok(None);
+        };
+        Ok(Some(Asked {
+            by: by.clone(),
+            at: *at,
+            words: std::mem::take(words),
+        }))
+    }
 }
 
 /// Who asked for a cell, as a [`Start`] says it: `{"cell": ADDRESS}` or

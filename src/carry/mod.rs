@@ -2221,6 +2221,7 @@ pub(crate) fn arriving(
         once: Some(arrival_name(quest, to, one)),
         zone: None,
         made_by: None,
+        asked: None,
     }
 }
 

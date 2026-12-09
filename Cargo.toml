@@ -16,6 +16,9 @@ publish = false
 blake3 = "1"
 # A shared file's bytes in a link's JSON lines.
 base64 = "0.22"
+# The hash of a sprout's words that the node vouching who asked it says
+# beside them, in the one hash the harness reading it named: SHA-256.
+sha2 = "0.10"
 clap = { version = "4", features = ["derive", "env", "wrap_help"] }
 # The time, for the ids and times of messages the node sends, and when a
 # machine says it leaves.
