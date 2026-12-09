@@ -4036,10 +4036,20 @@ pub(super) mod tests {
                 room,
                 with_free(worker("osprey", 20.0), 16, 10),
             ];
+            let chose = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));
             assert_eq!(
-                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                carries(&chose),
                 Some(("s1", "osprey")),
                 "the worker takes it, the room left out"
+            );
+            // A carry past a machine left out before placing says
+            // nothing of it.
+            let Choice::Carry { why, .. } = &chose else {
+                unreachable!("a carry, as just held");
+            };
+            assert!(
+                !why.contains("hasn't said its room") && !why.contains("cordoned"),
+                "{why}"
             );
         }
         let alone = vec![machine("skiff", 86.0), unheard(worker("osprey", 4.6))];
@@ -4057,20 +4067,24 @@ pub(super) mod tests {
     // as silent, which is what its reader can mend first.
     #[test]
     fn a_room_is_heard_within_three_minutes_either_way_as_placement_hears_one() {
-        let said = |mins: i64| {
+        let said = |secs: i64| {
             let mut room = a_room("tern", 4.6);
-            room.room.as_mut().expect("a room").said_at = ago(mins).to_string();
+            let at = now() - SignedDuration::from_secs(secs);
+            room.room.as_mut().expect("a room").said_at = at.to_string();
             room
         };
-        for (mins, takes) in [(2, true), (-2, true), (4, false), (-4, false)] {
-            let realm = vec![machine("skiff", 86.0), said(mins)];
+        // At the bound itself and a second past it, which our council
+        // on the look saying why machines were left out found a pin
+        // at two minutes and at four held no bound between.
+        for (secs, takes) in [(180, true), (-180, true), (181, false), (-181, false)] {
+            let realm = vec![machine("skiff", 86.0), said(secs)];
             assert_eq!(
                 carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))).is_some(),
                 takes,
-                "a room that said its room {mins} minutes before the look"
+                "a room that said its room {secs} seconds before the look"
             );
         }
-        let both = vec![machine("skiff", 86.0), cordoned(said(4))];
+        let both = vec![machine("skiff", 86.0), cordoned(said(240))];
         assert_eq!(
             why_not(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
             "\"tern hasn't said its room lately, so nothing shows a session carried there \
