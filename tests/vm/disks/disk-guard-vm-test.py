@@ -454,11 +454,7 @@ def test_the_machines_guard_says_what_an_accounts_files_take_on_the_disk(account
 
 
 def test_an_account_says_a_btrfs_disks_own_lines_which_sum_to_it(account: Account) -> None:
-    """An account says a Btrfs disk's own lines, which sum to it, with its chunks' empty room.
-
-    Only a mounted Btrfs disk has the kernel's lines to read. /home is 4 GiB, and its metadata
-    is in chunks cut larger than what they store, which no file's size shows.
-    """
+    """An account says a mounted Btrfs disk's own lines, which sum to the disk."""
     said = json.loads(account.run(f"{GUARD} account --json /home"))
     pool = said["btrfs"]
     assert pool["devices_bytes"] == 4 << 30, said
@@ -466,8 +462,7 @@ def test_an_account_says_a_btrfs_disks_own_lines_which_sum_to_it(account: Accoun
     assert 0 < pool["metadata"]["stored_bytes"] < pool["metadata"]["chunks_bytes"], said
     assert said["free_bytes"] <= pool["data"]["empty_bytes"] + pool["unallocated_bytes"], said
     words = account.run(f"{GUARD} account /home")
-    assert "metadata chunks' empty room" in words, words
-    assert "only a balance hands those chunks back" in words, words
+    assert "metadata chunks' empty room" in words and "only a balance hands" in words, words
 
 
 def test_once_filling_an_idle_target_goes_and_a_fresh_one_and_a_cache_stay(

@@ -137,10 +137,7 @@ pub fn help() -> Help {
         "disk-guard plan",
         "what a pass would clear now, clearing nothing",
     )
-    .example(
-        "disk-guard keeps ~/vms add mine",
-        "never offer ~/vms, because it's yours",
-    )
+    .example("disk-guard account", "where a full disk's bytes really are")
     .subcommand(
         Help::new(
             "status",

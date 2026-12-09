@@ -139,7 +139,7 @@
 # 13 that day for a subvolume of root's in an idle build going by the
 # machine's guard and a read-only snapshot said as that: only root makes
 # a subvolume an account can't write, and only a booted kernel's Btrfs
-# tells a refused permission from a read-only snapshot, then by 14 that
+# tells a refused permission from a read-only snapshot, then by 10 that
 # day for an account of a mounted Btrfs disk saying lines that sum to it:
 # only a booted kernel's sysfs says what each kind of chunk stores and
 # holds empty.
@@ -159,7 +159,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46769;
+    vm-test-lines = 46765;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
