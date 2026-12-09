@@ -36620,6 +36620,87 @@ esac
         assert_eq!(carries_kept(&socket).len(), 1, "and kept");
     }
 
+    // A person's stop of a whole quest (`mycelium unshare QUEST`) keeps
+    // no time for any machine, and a carry's share step shares the
+    // quest by name, which lifts that stop. The node's own carry,
+    // which nobody asked, is refused before it is kept while the stop
+    // stands, whichever machine it goes to, and the stop stands after;
+    // shared here by name again, the quest is carried.
+    #[tokio::test]
+    async fn a_node_easing_itself_shares_no_quest_again_a_person_stopped_sharing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.ledgers().stop(quest).expect("a person stopped it");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            acted["refused"],
+            json!(
+                "a person stopped sharing QEST-20261115-HARBOR here and nobody shared it \
+                 here by name since, so skiff carries none of it to ease itself"
+            ),
+            "what a person stopped sharing stays stopped: {acted}"
+        );
+        assert_eq!(acted["kept"], json!(false), "refused before it is kept");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing"
+        );
+        assert!(
+            places.ledgers().unshared(quest),
+            "and the stop still stands"
+        );
+        places.offer(quest, &[]).expect("shared here by name again");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            acted["refused"],
+            Value::Null,
+            "shared by name since, it is carried: {acted}"
+        );
+        assert_eq!(carries_kept(&socket).len(), 1, "and kept");
+    }
+
+    // The same stop's other half: the look chooses no carry of a
+    // session whose quest a person stopped sharing here, rather than
+    // choose one its node refuses each time it is asked.
+    #[tokio::test]
+    async fn a_look_carries_no_session_of_a_quest_a_person_stopped_sharing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), (skiff, tern)).await;
+        over_its_processor(&socket);
+        let plain = |_: &mut facts::Machine| {};
+        let chose = last_look_beside(&shared, &[], plain).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "shared as it was, tern is chosen: {chose}"
+        );
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.ledgers().stop(quest).expect("a person stopped it");
+        let none = last_look_beside(&shared, &[], plain).await;
+        let why = none["why"].as_str().unwrap_or_default();
+        assert!(
+            none["choice"] == "nothing"
+                && why.contains(
+                    "a person stopped sharing QEST-20261115-HARBOR here and nobody shared \
+                     it here by name since, so skiff carries none of it to ease itself"
+                ),
+            "stopped, the look carries nothing of it, saying why: {none}"
+        );
+    }
+
     // The same term's other half: where the look has another machine
     // to choose, it leaves out the one the quest was taken back from
     // and chooses the next, rather than choose a carry its node
