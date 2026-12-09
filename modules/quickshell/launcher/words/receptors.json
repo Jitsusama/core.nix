@@ -1,0 +1,22 @@
+{
+  "things": [
+    { "id": "receptors:state", "in": "receptors", "name": "State" },
+    { "id": "receptors:read", "in": "receptors", "name": "Last Read" },
+    { "id": "receptors:every", "in": "receptors", "name": "Reads" },
+    { "id": "receptors:hour", "in": "receptors", "name": "This Hour" },
+    { "id": "receptors:today", "in": "receptors", "name": "Today" },
+    { "id": "receptors:addressed", "in": "receptors", "name": "For You" },
+    { "id": "receptors:wanted", "in": "receptors", "name": "Units Wanted" },
+    { "id": "receptors:since", "in": "receptors", "name": "Since" },
+    { "id": "receptors:machine", "in": "receptors", "name": "Machine", "term": "Machine/machine" },
+    { "id": "receptors:process", "in": "receptors", "name": "Process" },
+    { "id": "receptors:source:slack", "in": "receptors", "name": "Slack" },
+    { "id": "receptors:source:mail", "in": "receptors", "name": "Mail" },
+    { "id": "receptors:source:calendar", "in": "receptors", "name": "Calendar" },
+    { "id": "receptors:source:calls", "in": "receptors", "name": "Calls" },
+    { "id": "receptors:source:reviews", "in": "receptors", "name": "Reviews" },
+    { "id": "receptors:source:github", "in": "receptors", "name": "GitHub" },
+    { "id": "receptors:source:changes", "in": "receptors", "name": "Changes" },
+    { "id": "receptors:source:messages", "in": "receptors", "name": "Messages" }
+  ]
+}

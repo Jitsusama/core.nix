@@ -3,5 +3,6 @@
 [
   "launcher/Machine.js"
   "launcher/Power.js"
+  "launcher/ReceptorRows.js"
   "launcher/Waits.js"
 ]
