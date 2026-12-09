@@ -35,9 +35,10 @@ QtObject {
             "start 3 cells", "start 12 cells", "start me another cell",
             "start a cell: is the gate red?", "start a cell to ask: why is the gate red?",
             // A task that asks is still a task: set off by a colon however short, or going
-            // on three words past the thing it starts, whatever the line's length.
-            "start a cell: gate red?", "start a cell to review this?", "start 10 cells",
-            "please spin up a cloud cell to see why it is red?"];
+            // on three words past the thing it starts in a line of more than six words.
+            "start a cell: gate red?", "start a cell to review this change?", "start 10 cells",
+            "please spin up a cloud cell to see why it is red?",
+            "please start a cell to review this?"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -62,7 +63,13 @@ QtObject {
             // Kind words ahead of it make a line longer, never less a question: what tells
             // is how few words follow the thing, two at most.
             "please spin up a cloud cell now?", "please spin up a cloud cell for this?",
-            "start a cell or wait?", "start a cell?! and then tell me how it went today"];
+            "start a cell or wait?", "start a cell?! and then tell me how it went today",
+            // Six words in all that end by asking ask, as they always did, however many
+            // follow the thing: told by those alone, each of these began a paid cell where
+            // it had asked the void (a council, 2026-12-09).
+            "start a cell or not yet?", "start a cell for the gate?",
+            "spawn cells or hold off first?", "start a session for me, yes?",
+            "start a cell to review this?", "start cells for all of these?"];
         Expect.same("a line whose start verb turns elsewhere before its cell is the void's",
             turned.filter(line => Starts.begins(line)), []);
         Expect.same("a line that doesn't begin by starting one is the void's",

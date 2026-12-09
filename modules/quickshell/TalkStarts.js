@@ -60,7 +60,8 @@ const BETWEEN = /\s+/u;
 const ENDS = /[^a-z0-9]+$/u;
 
 // How many words may follow the thing a line starts and still be only how it
-// begins, as "now" and "for this": a third makes it a task.
+// begins, as "now" and "for this": a third makes it a task, in a line longer
+// than WITHIN words.
 const AFTER = 2;
 
 // Whether a word as typed ends with `mark` among what rounds it.
@@ -80,15 +81,19 @@ function asking(typed) {
 // only how it begins and ends by asking ("start a cell now?"). A line that goes
 // on past that and asks further on is a start whose task is a question, and so
 // is any that sets its task off by a colon ("start a cell: is the gate red?").
-// How it begins is told by the words after the thing, never by the line's
-// length: held to six words in all, "please spin up a cloud cell now?" started
-// a paid cell and "start a cell: gate red?" went to the void (a council,
-// 2026-12-09).
+// How it begins is told two ways, and either is enough. By the words after
+// the thing: held to six words in all alone, "please spin up a cloud cell
+// now?" started a paid cell and "start a cell: gate red?" went to the void
+// (a council, 2026-12-09). And by those six words in all still: told by the
+// words after the thing alone, "start a cell or not yet?" began a start where
+// it had asked the void (the council on that change, the same day). A
+// question that starts a paid cell costs more than a short task the void is
+// asked to start, so where either says it asks, it asks.
 function asks(typed, at) {
     const next = String(typed[at + 1] ?? "");
+    const brief = typed.length - 1 - at <= AFTER || typed.length <= WITHIN;
     return asking(typed[at]) || (next !== "" && next.replace(ROUND, "") === "" && asking(next))
-        || (!endsBy(typed[at], ":") && typed.length - 1 - at <= AFTER
-            && asking(typed[typed.length - 1]));
+        || (!endsBy(typed[at], ":") && brief && asking(typed[typed.length - 1]));
 }
 
 // Whether `text` begins a start: its first word, or its second after a polite
@@ -262,8 +267,8 @@ function seedRows(rows) {
 
 // Whether what Agents says on the line's key (`how`, its sproutStood) is of the
 // start the line asked, `held` the hold that one started under and `machine`
-// the machine holding it, each "" until it has. Every start typed here is asked on the one key, so one that ended
-// unanswered and came up late was told as the next line's: its address, under
+// the machine holding it, each "" until it has. Every start typed here is
+// asked on the one key, so one that ended unanswered and came up late was told as the next line's: its address, under
 // words it wasn't started by, and the next one's own end then told to nobody
 // (a council, 2026-12-09). A session come up, or lost, names the hold it
 // started under and is the line's only by that hold, on the `machine` it was
