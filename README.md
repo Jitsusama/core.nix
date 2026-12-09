@@ -484,3 +484,12 @@ as his editor's own keys do, where the portal's line used to say
 the pair wasn't here. One picture from the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## not-searched-1
+
+Core's branch `jitsusama/portal-says-unsearched` at 4199b3db980b:
+the row he types a search on ends in how many cells on other
+machines the word wasn't looked for in, where nothing used to
+say any were left out. Two pictures from the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
