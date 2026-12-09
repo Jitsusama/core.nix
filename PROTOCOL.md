@@ -12209,7 +12209,9 @@ uncounted,
 left names the starter of its hold there: this node's book's own
 reading where the carry leaves this machine, and the relaying node's
 word, kept as a start's `starter` below says, where the carry arrives
-here; the book then names it as the starter of that start, as below,
+here; and, of the start by which this node itself brings back a
+session whose carry it carried on failed, the cell that carry's line
+kept; the book then names it as the starter of that start, as below,
 `arrives` true where the node read the start's command as shaped like
 a carried session's arrival, whoever asked it and however it counted,
 which only a node that keeps it writes, so a line an older node wrote,
@@ -12378,7 +12380,8 @@ none, as it keeps no `started_by`. A start relayed carries `owner`
 whole; the quest is not carried, since the node it lands on judges its
 own asker the same way. Each node names a session's `owner` and
 `starter_quest` from its own book as it names its `title`, and a third
-machine names neither; of a carry's arrival whose line names the
+machine names neither; of a carry's arrival, or of a node's own
+bringing back of a session whose carry failed, whose line names the
 starter its session left with, it names a `starter_quest` only where
 that starter is the cell that asked, since the quest that line keeps
 is the asking cell's. A node older than `owner` passes over it.
@@ -12529,7 +12532,10 @@ first start. The line's marks are the node's reading of the command's
 words as it was asked, and they err both ways. A session brought back
 by other words than pi, named bare or by a path the node knows as the
 person's, with `--session` and its id alone, or one the node didn't
-hold as ended, is booked as new work and names who asked that. A
+hold as ended, is booked as new work and names who asked that; but
+the start by which a node itself brings back a session whose carry
+failed names nobody where its line names the starter that session
+left with (`left_started_by`), whatever its words. A
 start worded in an arrival's shape is marked `arrives` whatever else
 its words begin, so new work so worded names nobody: an asker's words
 can take its name away and put no other in. A line an older node
@@ -21758,6 +21764,13 @@ account the word is kept only of a session that node itself carried
 to the machine relaying it, naming that cell, so its book names the
 starter of the hold the session comes back to as its carry's line
 did when it left, to whatever reads it there.
+A session a node brings back itself, once the carry it carried on
+failed with nothing started where it went, runs again in a hold the
+node's own ask starts. Where the line that carry kept names the
+session's starter, the book names that cell the starter of this hold
+too, in place of whichever cell the start is booked as asked by;
+where the line names none, the hold's starter is as that start is
+booked.
 The cell the book
 names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends

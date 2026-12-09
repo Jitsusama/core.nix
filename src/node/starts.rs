@@ -200,7 +200,9 @@ pub struct Kept {
     pub carried: Option<String>,
     /// The cell the book of the machine it left names the starter
     /// of the session this start carries in, on the start of a
-    /// carry's arrival alone. Of one asked of this node it is the
+    /// carry's arrival, and what the line of a carry that failed
+    /// kept of the session this node brings back by its own resume.
+    /// Of an arrival asked of this node it is the
     /// starter this node's own book named of the hold that session
     /// ran in here as its carry was kept, read off that carry's
     /// line. Of one relayed here it is what the relaying node said
@@ -291,7 +293,9 @@ pub struct Kept {
     pub owner: Option<String>,
     /// The quest its starter worked on as it asked, by id, as that
     /// session's presence said: none where no session was proven to ask.
-    /// Of a carry's arrival that names the starter its session left
+    /// Of a carry's arrival, or this node's own bringing back of a
+    /// session whose carry failed, that names the starter its
+    /// session left
     /// with ([`Kept::left_started_by`]), the quest of the cell that
     /// asked it, named the starter's only where that cell is the one
     /// it left with ([`Starts::named`]).
@@ -401,7 +405,9 @@ impl Kept {
     /// ([`Kept::resumes`], [`Kept::reopens`]) or had an arrival's
     /// shape ([`Kept::arrives`], and on an older line
     /// [`Kept::carried`] or [`Kept::left_started_by`]), since
-    /// whoever asks to bring back or move a cell makes none. It
+    /// whoever asks to bring back or move a cell makes none; the
+    /// last also marks this node's own bringing back of a session
+    /// whose carry failed, whatever agent it was asked with. It
     /// reads the line's marks and no more, and they err both ways:
     /// a session brought back by words the node knows as no bringing
     /// back ([`brings_back`]) is booked as new work and names its
@@ -1320,7 +1326,9 @@ impl Starts {
             // who asked. A carry's arrival names the cell its line keeps
             // as its session's starter where it left: alone where the
             // start is the person's, and before the cell that asked it
-            // where an agent's, which gains no end by carrying.
+            // where an agent's, which gains no end by carrying. So
+            // does the node's own resume of a session whose carry
+            // failed, where that carry's line keeps one.
             let left = one.left_started_by.as_ref();
             let starter = match one.by {
                 By::Agent(_) => left.or(one.started_by.as_ref()),
