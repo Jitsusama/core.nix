@@ -167,6 +167,32 @@ fn a_resume_of_several_that_waited_a_holder_out_resumes_each_waiting_for_none() 
 }
 
 #[test]
+fn a_scoped_resume_leaves_a_stop_the_widening_itself_made_reach_everything_since_it_listed() {
+    let dir = state("raced-widened-scoped");
+    let stops = dir.join("stops");
+    stop(&dir, "s1", &["pr:example/shop#12"], false);
+    let done = std::cell::Cell::new(false);
+    // Widened as a press widens it, between the resume's listing and
+    // its read of the record with the folder held.
+    let resumed = resume::resume_only(&stops, "pr:example/shop#12", 30, BY, |_| {
+        if !done.replace(true) {
+            widen(&stops, "s1", 8).expect("widened");
+        }
+        true
+    });
+    let made = record_of(&dir, "s1");
+    assert!(
+        resumed.as_ref().is_ok_and(Vec::is_empty)
+            && made["resumed"].is_null()
+            && made["reaches"] == json!(["everything"])
+            && made["widened"] == json!({"at": 8, "by": BY}),
+        "a resume of one place that listed a stop reaching it leaves the stop once the \
+         widening made it reach everything, by what that widening itself writes: \
+         {resumed:?} {made}"
+    );
+}
+
+#[test]
 fn a_resume_of_several_on_a_folder_that_cant_be_held_resumes_each_and_says_so_once() {
     let dir = state("held-none");
     let stops = dir.join("stops");

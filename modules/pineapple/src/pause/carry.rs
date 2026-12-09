@@ -17,7 +17,9 @@
 //! once the answer could be, is taken away from each machine given it.
 //! Only a record the machine says isn't there is kept no longer: one
 //! torn by a power loss keeps its copies, nobody having resumed it,
-//! and so does every stop while the stops' folder can't be seen.
+//! and so does every stop while the stops' folder can't be looked
+//! in, as one a file stands in the place of. A folder that is gone
+//! holds no record, so each stop noted is kept no longer.
 //! The machines lacking a stop are given it sixteen at a time
 //! (src/pause/system.rs), so one that doesn't answer holds none of its
 //! lot up past their limit, and a later lot up by that limit at most. A
