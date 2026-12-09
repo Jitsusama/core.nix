@@ -38324,9 +38324,9 @@ esac
     // session ended here and started nowhere. The arrival of the
     // newest carry this node kept of a session is placed as the
     // address that line names, its session's as this node read it at
-    // the keep, and its quest's own trees' arrival with it, which our placement
-    // reader asked for: the session would else land and its trees be
-    // refused.
+    // the keep, and its quest's own trees' arrival with it, which our
+    // placement reader asked for: the session would else land and its
+    // trees be refused.
     #[tokio::test]
     async fn a_carry_carried_on_starts_its_session_in_the_room_its_own_make_booked() {
         let agent = By::Agent(crate::declared::Kind::Fence);
@@ -38727,7 +38727,7 @@ esac
         over_its_processor(&socket);
         let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
         let mut made = made_by("/usr/bin/lend", "tern", stays);
-        made.asker = Some("P9R1KI".to_owned());
+        made.asker = Some("KESTRL1".to_owned());
         shared.book_for(&made);
         let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
         let why = "tern was made for another asker and isn't named in agent-rooms, so HARBOR \
@@ -38738,6 +38738,41 @@ esac
             "refused before anything is kept: {acted}"
         );
         assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+    }
+
+    // Our council on a room lent whole (9 December 2026): the look's
+    // screen was held only where a look is chosen from facts a test
+    // builds, never through a node's own look. A room whose facts, as
+    // this node holds them, say its queue lent it whole is left out
+    // by the node's look, and chosen once they say so no longer.
+    #[tokio::test]
+    async fn a_nodes_look_leaves_out_a_room_whose_queue_lent_it_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _) = easing_skiff_over(&socket).await;
+        let until = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(30);
+        let lent = |tern: &mut facts::Machine| {
+            tern.room.as_mut().expect("a room").lent = Some(room::Lent {
+                to: "bench-run".to_owned(),
+                until: until.to_string(),
+            });
+        };
+        let none = last_look_beside(&shared, &[], lent).await;
+        let why = format!(
+            "tern is lent whole to bench-run until {until}, so it takes no session carried \
+             there until then"
+        );
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"].as_str().is_some_and(|said| said.contains(&why)),
+            "{none}"
+        );
+        let chose = last_look_beside(&shared, &[], |_| ()).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "lent no longer, it is chosen: {chose}"
+        );
     }
 
     // The node asks the start of a carry it made itself, and shows no
