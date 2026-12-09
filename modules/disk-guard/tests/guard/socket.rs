@@ -52,6 +52,7 @@ fn serving(
                         Request::Footprint { paths } => {
                             responder.send(&Reply::Footprints(vec![Some(4096); paths.len()]));
                         }
+                        Request::Leftovers { .. } => responder.send(&Reply::Emptied),
                     }
                 })
                 .unwrap();
@@ -111,7 +112,7 @@ fn a_path_crosses_the_socket_as_text_and_one_that_isnt_utf8_to_the_byte() {
         "an asker that reads such a path doesn't say so"
     );
     let odd = PathBuf::from("/home/u").join(crate::odd(b"caf\xe9"));
-    let (_dir, path, asked, _) = serving(Duration::ZERO, 2);
+    let (_dir, path, asked, _) = serving(Duration::ZERO, 3);
     let watching = Request::Watching {
         paths: vec![odd.clone(), PathBuf::from("/home")],
     };
@@ -125,6 +126,9 @@ fn a_path_crosses_the_socket_as_text_and_one_that_isnt_utf8_to_the_byte() {
     };
     ask(&path, &footprint, SECOND).unwrap_or_else(|error| panic!("it wasn't asked: {error}"));
     assert_eq!(asked.recv().unwrap().1, footprint);
+    let leftovers = Request::Leftovers { path: odd.clone() };
+    ask(&path, &leftovers, SECOND).unwrap_or_else(|error| panic!("it wasn't asked: {error}"));
+    assert_eq!(asked.recv().unwrap().1, leftovers);
     let process = Process {
         exe: Some(odd.join("bin")),
         cwd: Some(odd.clone()),
