@@ -552,6 +552,7 @@ impl<Out: Write> Window<Out> {
                 // A cell opened is a buffer from here on, as a file
                 // he edits is, whichever key opened it.
                 self.buffers.opened(&self.cell.address);
+                self.keeps_the_cell_before();
                 // Another cell is where his eyes are about to type.
                 self.names_the_cell(Instant::now());
                 self.sees();

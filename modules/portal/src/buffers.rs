@@ -20,6 +20,12 @@
 //! editor numbers anew the buffers it kept from the last time it ran.
 //! Of two windows of one realm the one that changed its list last is
 //! the one the next window reads.
+//!
+//! So does the cell before: beside the list the realm keeps the cell
+//! its window shows and the one it showed before, written at each
+//! cell opened, and the next window's Ctrl+^ goes back to the first
+//! of the two that isn't the cell it opened on, where that is a
+//! buffer still, as his editor's session keeps its alternate file.
 
 use std::fmt::Write as _;
 use std::fs::File;
@@ -67,6 +73,22 @@ fn read(file: &Path) -> Vec<String> {
     };
     let lines = kept.lines().map(str::trim).filter(word);
     lines.map(str::to_owned).collect()
+}
+
+/// The cell to go back to from `shown` as a window opens on it, by
+/// what the realm's last window kept in `file`: the cell that one
+/// showed, or where this is that cell, the one it showed before.
+pub fn before(file: Option<&Path>, shown: &str) -> Option<String> {
+    read(file?).into_iter().find(|address| address != shown)
+}
+
+/// Keeps in `file` the cell a window shows and the one it showed
+/// `before`, a line each, for the realm's next window to go back by.
+pub fn shows(file: Option<&Path>, shown: &str, before: Option<&str>) {
+    let Some(file) = file else { return };
+    let before = before.map(|address| format!("{address}\n"));
+    let lines = format!("{shown}\n{}", before.unwrap_or_default());
+    last::write_whole(file, &lines);
 }
 
 impl Buffers {
@@ -254,6 +276,32 @@ mod tests {
         assert_eq!(buffers.addresses().count(), 0, "a folder read");
         assert_eq!(buffers.opened("GATE01"), 1, "it is a buffer all the same");
         assert!(file.is_dir(), "the folder was written over");
+    }
+
+    #[test]
+    fn the_cell_before_is_kept_for_the_realm_s_next_window_to_go_back_to() {
+        let state = State::of("buffers-before");
+        let file = state.last("home").beside("alternate");
+        let file = file.as_deref();
+        assert_eq!(before(file, "GATE01"), None, "nothing was kept yet");
+        shows(file, "GATE01", None);
+        assert_eq!(before(file, "GATE01"), None, "the cell shown alone");
+        let mirror = Some("MIRROR".to_owned());
+        let gate = Some("GATE01".to_owned());
+        // A window on another cell goes back to the one last shown.
+        assert_eq!(before(file, "MIRROR"), gate, "the one last shown");
+        shows(file, "MIRROR", Some("GATE01"));
+        assert_eq!(before(file, "ROOMS1"), mirror, "the one last shown");
+        // One on the cell last shown, to the one before that.
+        assert_eq!(before(file, "MIRROR"), gate, "the one before it");
+        shows(file, "MIRROR", Some("MIRROR"));
+        assert_eq!(before(file, "MIRROR"), None, "the cell shown is its own");
+        // Nothing is kept, or read, where no file is named.
+        shows(None, "ROOMS1", Some("GATE01"));
+        assert_eq!(before(None, "ROOMS1"), None, "read from no file");
+        assert_eq!(before(file, "ROOMS1"), mirror, "written to another");
+        let other = state.last("work").beside("alternate");
+        assert_eq!(before(other.as_deref(), "ROOMS1"), None, "another realm's");
     }
 
     fn of(addresses: &[&str]) -> Buffers {
