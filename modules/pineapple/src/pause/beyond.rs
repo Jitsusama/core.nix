@@ -59,8 +59,10 @@ pub(super) fn asked(
     }
     let mut took = Vec::new();
     let mut kept = Vec::new();
+    // Sent as of the stop's own moment, which its resume's comes after.
+    let sent = paused["at"].as_u64().unwrap_or_default();
     for machine in &asked {
-        let one = reach::elsewhere(plan, runs, machine, said, "stop");
+        let one = reach::elsewhere(plan, runs, machine, said, "stop", sent);
         // A machine mycelium never ran the stop on is kept as not asked:
         // its resume is tried once, which undoes nothing there if the stop
         // never landed, leaving only the mark that has the stop do

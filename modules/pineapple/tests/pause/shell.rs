@@ -9,6 +9,10 @@ use serde_json::Value;
 
 use super::FORKS;
 
+/// When each run the cases make is sent, by its sender's clock, in
+/// seconds.
+pub(super) const SENT: u64 = 1_000_000;
+
 /// Names the shell the script's cases run under, where set: a program
 /// on the path or a path to one. The path's sh otherwise.
 pub(super) const SHELL: &str = "PINEAPPLE_SCRIPT_SHELL";
@@ -182,7 +186,7 @@ pub(super) fn script_against(
     let began = test_pace::Timed::start();
     let ran = std::process::Command::new(shell())
         .arg("-c")
-        .arg(pause::script(said, act, realm))
+        .arg(pause::script(said, act, realm, SENT))
         .env("HOME", home)
         .env_remove("XDG_STATE_HOME")
         .env(
@@ -267,7 +271,7 @@ pub(super) fn script_bare_with(
     let began = test_pace::Timed::start();
     let ran = std::process::Command::new(bin.join("sh"))
         .arg("-c")
-        .arg(pause::script(said, act, realm))
+        .arg(pause::script(said, act, realm, SENT))
         .env("HOME", home)
         .env_remove("XDG_STATE_HOME")
         .env("PATH", &bin)

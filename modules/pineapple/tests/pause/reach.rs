@@ -741,3 +741,40 @@ fn a_refusal_the_list_no_longer_speaks_to_is_kept_and_told_so() {
          that stops saying keeps the realm, since a hold forgotten outlasts its resume untold"
     );
 }
+
+#[test]
+fn a_machine_is_sent_when_its_stop_was_said_and_when_each_resume_is_sent() {
+    let state = scratch("turns-sent");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 65_000, &mut here).expect("stops");
+    resumed(&state, 70_999);
+    // The Mac's resume fails, so it is sent again a minute on.
+    here.refusing = Some("mycelium run --need machine=mac");
+    pause::settle(&plan(), &state, "here", 71_999, &mut here).expect("settles");
+    here.refusing = None;
+    let mut mac = asked_with(&here, "mycelium run --need machine=mac");
+    super::standing::tended(&plan(), &state, 131_999, &mut here);
+    mac.extend(asked_with(&here, "mycelium run --need machine=mac"));
+    let sent: Vec<bool> = [("stop", 65), ("resume", 71), ("resume", 131)]
+        .iter()
+        .zip(&mac)
+        .map(|((act, at), script)| {
+            [
+                format!("act='{act}'\n"),
+                format!("sent='{at}'\n"),
+                format!("within='{}'\n", pause::TURN),
+            ]
+            .iter()
+            .all(|given| script.contains(given.as_str()))
+        })
+        .collect();
+    assert_eq!(
+        (mac.len(), sent, pause::TURN),
+        (3, vec![true, true, true], 60),
+        "a stop's script is given the second the stop was said, and its resume's the \
+         second it was typed or its look began, a resume sent again its own later one, with how \
+         near the two are for the resume to wait: as long as a resume that failed \
+         waits to be sent again: {mac:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
