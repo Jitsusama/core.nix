@@ -224,20 +224,17 @@ fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
 // on, twice: of who asks, and of a lend kept through a start. No
 // room's is, and a node is one only where its start says so, so a
 // reader took a room to refuse what it answers and to keep what it
-// drops (the keeper's ruling of 9 December 2026). It says once what
-// tells a room, and says neither of the two again.
+// drops (the keeper's ruling of 9 December 2026). It says once that
+// none is started so, and says neither of the two again.
 #[test]
 fn what_is_written_of_a_room_is_what_tells_one_and_no_flag_none_is_started_with() {
     assert!(
         !Processes::here().is_unattended(),
         "a node is one no person works on only where its start says so"
     );
-    assert!(Processes::here().unattended().is_unattended());
     let protocol = protocol();
     let written = [
         "No machine's node is started so yet, a room's among them.",
-        "is told by the record it keeps of the machine that made it and by its sessions \
-         running as an account of their own, never by this flag.",
         "A room's sessions run so, but its node isn't started so yet, so a room's node \
          that starts again holds nothing until it is handed again.",
     ];
@@ -251,6 +248,44 @@ fn what_is_written_of_a_room_is_what_tells_one_and_no_flag_none_is_started_with(
     for unwritten in [
         "`--unattended`, as one in a cell lent from a basin is",
         "than its node's, as a room's do",
+    ] {
+        assert!(
+            !protocol.contains(unwritten),
+            "PROTOCOL.md no longer says: {unwritten}"
+        );
+    }
+}
+
+// As first corrected the document said a room is never told by the
+// flag, where the flag is the first of the three words that tell
+// one, and that what it says of a node where no person works holds
+// of a room only once its node is started so, where a relay to a
+// room is weighed by the record of its maker, flag or no flag. It
+// left a room as its example of a machine whose link's end is
+// believed for who asked, and its words on a lend's file reading as
+// a room's (our council on that change, 9 December 2026).
+#[test]
+fn what_is_written_of_a_room_says_the_flag_would_tell_one_and_what_weighs_a_relay() {
+    let protocol = protocol();
+    for written in [
+        "This flag is the first of them, and tells no room while none is started with it;",
+        "every relay but its maker's is taken as an agent's ([A Link](#a-link)).",
+        "on a room as it runs that end is believed no more than a session.",
+        "A node that does hold them so writes each hand it takes whole to",
+        "where another machine than its maker relays it.",
+    ] {
+        assert_eq!(
+            protocol.matches(written).count(),
+            1,
+            "PROTOCOL.md says once: {written}"
+        );
+    }
+    for unwritten in [
+        "never by this flag",
+        "what these pages say of a node where no person works holds",
+        "where its node is started saying so, which none is yet (above)",
+        "as the end SSH started is on a room",
+        "Each hand such a node takes",
     ] {
         assert!(
             !protocol.contains(unwritten),
