@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
 use crate::idle::{dated, resting, routes, step_due};
-use crate::mesh::{ORCHESTRATION, led_by};
+use crate::mesh::{ORCHESTRATION, Rosters, led_by};
 
 mod classes;
 
@@ -103,6 +103,13 @@ pub(super) fn short_id(id: &str) -> &str {
     id.rsplit('-').next().unwrap_or(id)
 }
 
+/// The machine the hour runs on, as the node names it, with its pi hosts'
+/// rosters: the sessions each still keeps to start again.
+pub struct Here<'a> {
+    pub name: &'a str,
+    pub rosters: &'a Rosters,
+}
+
 /// One session as the node says it, with what the measures read of it.
 struct Cell<'a> {
     address: &'a str,
@@ -133,6 +140,8 @@ struct Cell<'a> {
     quest_status: Option<&'a str>,
     /// The machine it runs on, as the node names it.
     machine: Option<&'a str>,
+    /// Whether nothing keeps it to start again (see `dropped`).
+    dropped: bool,
 }
 
 impl Cell<'_> {
@@ -142,9 +151,11 @@ impl Cell<'_> {
     /// six of them idle. The presence is the harness's own word, and
     /// idle.rs wakes only a cell whose presence listens. A cell the node
     /// sees busy is taken at that, since a turn under way outranks a
-    /// presence not yet written over.
+    /// presence not yet written over. One nothing keeps to start again
+    /// is parked no more, whatever its last presence says (see
+    /// `dropped`).
     fn parked(&self) -> bool {
-        self.presence == Some("parked") && self.state != "busy"
+        self.presence == Some("parked") && self.state != "busy" && !self.dropped
     }
 
     /// Whether it is on `q`: it names the quest, or the quest lists its
@@ -249,7 +260,42 @@ fn read(session: &Value) -> Option<Cell<'_>> {
         also,
         quest_status: presence["questInfo"]["status"].as_str(),
         machine: session["machine"].as_str().filter(|m| !m.is_empty()),
+        dropped: false,
     })
+}
+
+/// Whether nothing keeps `session` to start again, though its presence
+/// may still say it parked: the node calls it ended and holds it under no
+/// hold, the pi host it last named, on this machine, has a roster read
+/// that holds it no more, and no other roster read here holds it. A
+/// host's roster is what it starts again, and a session leaves it only
+/// by a close, a release or a move to another host, which adopts its
+/// log while its presence may still name the host it left. At 17:10 on 9
+/// December 3MYKT4 was named parked on a concluded quest for the second
+/// hour, its presence of 2 December saying parked under a host whose
+/// roster held 19 others and not it: no question would wake it, and
+/// nothing was left to end. A session on another machine, one whose
+/// host's roster is torn or kept nowhere, one the node gives no id and
+/// one naming no host are left as their presences say, since nothing
+/// read here rules out that they start again. Another host's roster
+/// torn mid-rewrite keeps nothing here: it is whole again within the
+/// hour, and taking it as a keeper would name 3MYKT4 parked once more
+/// each time any roster was caught mid-write.
+fn dropped(session: &Value, here: &Here) -> bool {
+    let kept = |host: &str| {
+        let ids: Vec<&str> = ["id", "conversation"]
+            .iter()
+            .filter_map(|name| session[*name].as_str())
+            .collect();
+        ids.is_empty()
+            || ids
+                .iter()
+                .any(|id| here.rosters.holds(host, id) || !here.rosters.holders(id).is_empty())
+    };
+    session["state"] == "ended"
+        && session["held"].is_null()
+        && session["machine"] == here.name
+        && session["host"].as_str().is_some_and(|host| !kept(host))
 }
 
 /// The cells the node names, each once: it has listed a session twice,
@@ -317,7 +363,7 @@ fn judged(
 pub fn cells_since(
     answers: &[(String, String)],
     quests: Option<&[Quest]>,
-    here: &str,
+    here: &Here,
     zone: &TimeZone,
     now: i64,
     fallback: &str,
@@ -335,7 +381,10 @@ pub fn cells_since(
         parsed
             .iter()
             .flat_map(|(_, answer)| answer["Ok"]["Sessions"].as_array().into_iter().flatten())
-            .filter_map(read),
+            .filter_map(|session| {
+                let dropped = dropped(session, here);
+                read(session).map(|cell| Cell { dropped, ..cell })
+            }),
     );
     let readme: BTreeMap<&str, &Quest> = quests
         .unwrap_or_default()
@@ -352,7 +401,7 @@ pub fn cells_since(
     let idle = idle(
         &all,
         (&readme, quests.unwrap_or_default()),
-        here,
+        here.name,
         (now, zone),
         &owners,
     );
@@ -410,7 +459,7 @@ pub fn cells_since(
     .into_iter()
     .map(|(key, says, behind)| judged(key, says, behind, unread, fallback))
     .chain([classes::by_class(
-        &all, &readme, here, now, unread, fallback,
+        &all, &readme, here.name, now, unread, fallback,
     )])
     .collect()
 }
@@ -428,7 +477,11 @@ pub fn cells(
 ) -> Vec<Measure> {
     let (mut cell_less, mut with_cells) = (Vec::new(), Vec::new());
     let since = (&mut cell_less, &mut with_cells);
-    cells_since(answers, quests, here, zone, now, fallback, since)
+    let here = Here {
+        name: here,
+        rosters: &Rosters::default(),
+    };
+    cells_since(answers, quests, &here, zone, now, fallback, since)
 }
 
 /// How many names one climb tries, the one it starts from and the quests
@@ -1222,6 +1275,15 @@ pub(super) mod tests {
     /// The machine the hour runs on.
     const HERE: &str = "here";
 
+    /// The machine the hour runs on, none of its hosts' rosters read.
+    fn here() -> Here<'static> {
+        static UNREAD: Rosters = Rosters(BTreeMap::new());
+        Here {
+            name: HERE,
+            rosters: &UNREAD,
+        }
+    }
+
     /// The zone the hour reads dates in: Toronto's, in winter.
     fn zone() -> TimeZone {
         TimeZone::fixed(jiff::tz::offset(-5))
@@ -1249,7 +1311,7 @@ pub(super) mod tests {
     ) -> Vec<Measure> {
         let mut with_cells = Vec::new();
         let since = (cell_less, &mut with_cells);
-        cells_since(answers, Some(quests), HERE, &zone(), NOW, "F", since)
+        cells_since(answers, Some(quests), &here(), &zone(), NOW, "F", since)
     }
 
     pub(in crate::hour::measures) fn quest_of(
@@ -2057,7 +2119,7 @@ pub(super) mod tests {
         let read = |cells: &[Value], cell_less: &mut Vec<String>, with: &mut Vec<String>| {
             let answers = [answer(cells)];
             let since = (cell_less, with);
-            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", since);
+            let all = cells_since(&answers, Some(&quests), &here(), &zone(), NOW, "F", since);
             measure(&all, UNTAKEN).behind.clone()
         };
         let said = |short: &str| format!("{short} driving, no cell the node knows · F");
@@ -2078,7 +2140,7 @@ pub(super) mod tests {
         let unread = cells_since(
             &[err],
             Some(&quests),
-            HERE,
+            &here(),
             &zone(),
             NOW,
             "F",
@@ -2132,7 +2194,7 @@ pub(super) mod tests {
         let read = |cells: &[Value], cell_less: &mut Vec<String>, with: &mut Vec<String>| {
             let answers = [answer(cells)];
             let since = (cell_less, with);
-            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", since);
+            let all = cells_since(&answers, Some(&quests), &here(), &zone(), NOW, "F", since);
             [UNTAKEN, "quests-cells-ended"].map(|key| {
                 let said = measure(&all, key).behind.iter();
                 said.map(|line| line.split(' ').next().unwrap_or_default().to_owned())
@@ -2386,6 +2448,83 @@ pub(super) mod tests {
             behind("cells-parked-done"),
             ["CCCCCC parked, its quest concluded · ORCH"],
             "a cell parked on a quest done went unnamed while it was called idle"
+        );
+    }
+
+    #[test]
+    fn a_cell_no_hold_and_no_roster_keeps_is_parked_no_more() {
+        // At 17:10 on 9 December 3MYKT4 was named parked on a concluded
+        // quest for the second hour: ended by the node, held by nothing,
+        // its presence of 2 December still saying parked and hosted, and
+        // its host's roster, which held 19 others, holding it no more.
+        let parked = |address: &str, machine: &str, host: Option<&str>, held: Option<&str>| {
+            let mut c = cell(address, "ended", address);
+            c["id"] = json!(format!("id-{address}"));
+            c["machine"] = json!(machine);
+            c["host"] = json!(host);
+            c["held"] = json!(held);
+            c["presence"]["state"] = json!("parked");
+            c
+        };
+        let background = Some("work-background");
+        let mut unnamed = parked("NOID01", HERE, background, None);
+        unnamed["id"] = Value::Null;
+        // Kept under the name the node gives its conversation.
+        let mut talked = parked("CONV01", HERE, background, None);
+        talked["conversation"] = json!("talk-CONV01");
+        // Not ended by the node, which says nothing of its roster.
+        let mut idle = parked("IDLE01", HERE, background, None);
+        idle["state"] = json!("idle");
+        let answers = [answer(&[
+            parked("KEPT01", HERE, background, None),
+            parked("DROP01", HERE, background, None),
+            // Moved to another host here, its presence naming the first.
+            parked("MOVED1", HERE, background, None),
+            parked("HELD02", HERE, background, Some("0a1b2c3d")),
+            parked("AWAY01", "elsewhere", background, None),
+            parked("TORN01", HERE, Some("play-background"), None),
+            parked("LOST01", HERE, Some("gone-background"), None),
+            parked("BARE01", HERE, None, None),
+            unnamed,
+            talked,
+            idle,
+        ])];
+        let shorts = [
+            "KEPT01", "DROP01", "MOVED1", "HELD02", "AWAY01", "TORN01", "LOST01", "BARE01",
+            "NOID01", "CONV01", "IDLE01",
+        ];
+        let quests = shorts.map(|short| quest_of(short, "concluded", "someday", None));
+        let held = |ids: &[&str]| Some(ids.iter().map(|id| (*id).to_owned()).collect());
+        let rosters = Rosters(BTreeMap::from([
+            (
+                "work-background".to_owned(),
+                held(&["id-KEPT01", "talk-CONV01"]),
+            ),
+            ("work-attended".to_owned(), held(&["id-MOVED1"])),
+            ("play-background".to_owned(), None),
+        ]));
+        let here = Here {
+            name: HERE,
+            rosters: &rosters,
+        };
+        let since = (&mut Vec::new(), &mut Vec::new());
+        let all = cells_since(&answers, Some(&quests), &here, &zone(), NOW, "F", since);
+        let said: Vec<&str> = measure(&all, "cells-parked-done")
+            .behind
+            .iter()
+            .filter_map(|line| line.split(' ').next())
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "KEPT01", "MOVED1", "HELD02", "AWAY01", "TORN01", "LOST01", "BARE01", "NOID01",
+                "CONV01", "IDLE01"
+            ],
+            "a cell every roster here dropped, held by nothing, was still said parked; or \
+             one a roster of its host's or another's keeps, by its id or its \
+             conversation, one a hold keeps, one on another machine, one whose host's \
+             roster is torn or kept nowhere, one naming no host or no id, or one the \
+             node doesn't call ended went unsaid"
         );
     }
 

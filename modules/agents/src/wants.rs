@@ -33,6 +33,7 @@ use serde_json::{Value, json};
 use crate::acts;
 use crate::clock;
 use crate::joels::{self, JoelCan};
+use crate::receipts;
 use crate::session::{Lives, Session};
 
 /// The kind of a session's want record.
@@ -375,6 +376,10 @@ fn raising(said: &Value) -> Option<u64> {
 /// so: left out, as it was, it went as an answer to whatever its session
 /// asked by then, the very thing a count is named to stop (#9167's
 /// round).
+///
+/// One naming a talk, `talk` (receipts.rs), is steered with it as the
+/// steer's `id`, so its session says how the answer went on that talk's
+/// lines; one naming a talk that's no answer's is refused, saying so.
 pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<Value, String>> {
     if said["ask"] != "answer" {
         return None;
@@ -400,6 +405,11 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
             "the answer to {address} named a raising that's no count, so it wasn't sent"
         )));
     }
+    let Ok(talk) = receipts::id_of(&said["talk"]) else {
+        return Some(Err(format!(
+            "the answer to {address} named a talk that's no answer's, so it wasn't sent"
+        )));
+    };
     let other_want = said["want"]
         .as_str()
         .is_some_and(|named| !named.is_empty() && named != want);
@@ -417,6 +427,9 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     });
     if let Some(raised) = raised {
         steer["raised"] = json!(raised);
+    }
+    if let Some(talk) = talk {
+        steer["id"] = json!(talk);
     }
     if let Some(value) = said["value"].as_str().filter(|value| !value.is_empty()) {
         steer["value"] = json!(value);
@@ -1029,5 +1042,39 @@ mod tests {
             Some(json!(7)),
             "one naming a raising its want no longer counts is the session's to refuse"
         );
+    }
+
+    #[test]
+    fn an_answer_names_the_talk_its_session_says_how_it_went_on() {
+        // The ask's own id is the one its reply is told by, never the talk's.
+        let named = |talk: Value| {
+            json!({"ask": "answer", "id": "ask-7", "address": "SKIFF", "value": "high",
+                "talk": talk})
+        };
+        let steered = |id: Value| {
+            answer_of(&named(id), &skiff_asks(), 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"].get("id").cloned())
+        };
+        assert_eq!(
+            steered(json!("answer-1796800000000-1")),
+            Some(Some(json!("answer-1796800000000-1"))),
+            "an answer naming its talk is steered with it"
+        );
+        assert_eq!(
+            steered(json!(null)),
+            Some(None),
+            "one naming none is steered with none, as a shell before this sends it"
+        );
+        for other in [json!("talk-1796800000000-1"), json!("answer-a/b"), json!(7)] {
+            assert_eq!(
+                answer_of(&named(other.clone()), &skiff_asks(), 0),
+                Some(Err(
+                    "the answer to SKIFF named a talk that's no answer's, so it wasn't sent"
+                        .to_owned()
+                )),
+                "an answer naming {other} as its talk is refused, never sent on"
+            );
+        }
     }
 }

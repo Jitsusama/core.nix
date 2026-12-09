@@ -378,6 +378,9 @@ let
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
   eases = import ./eases.nix { inherit config lib mycelium; };
+  # What the home realm's node runs to answer a search of what this
+  # machine's sessions wrote (recalls.nix).
+  recalls = import ./recalls.nix { inherit config lib mycelium; };
   # Whom the machine tells each hour what paid machines carried (tells.nix).
   tells = import ./tells.nix {
     inherit
@@ -410,8 +413,10 @@ let
   };
   # The home realm's node alone eases the machine, since a further realm's
   # sessions aren't its to move, alone lends, since the machines it
-  # lends to are the ones it made, and alone reads the file its pack
-  # loop keeps, since that loop reads the home realm's balance.
+  # lends to are the ones it made, alone reads the file its pack loop
+  # keeps, since that loop reads the home realm's balance, and alone is
+  # given a reader of what sessions wrote, since that reads the home
+  # realm's logs.
   node =
     nodeIn cfg.realm cfg.links cfg.vias cfg.providers [ ]
     ++ eases.args
@@ -419,6 +424,7 @@ let
     ++ lendArgs
     ++ agentsSocket.args
     ++ gates.args
+    ++ recalls.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
     ++ kitArgs cfg.realm cfg.kit;
@@ -805,6 +811,7 @@ in
   // eases.options
   // agentsSocket.options
   // gates.options
+  // recalls.options
   // pace.options
   // tells.options
   // packs.options;
@@ -814,6 +821,7 @@ in
     { inherit (pace) warnings; }
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
+    { inherit (recalls) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where

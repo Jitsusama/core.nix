@@ -246,8 +246,8 @@ function landedAfter(before, from, landed, now) {
 // keysTaken), the clock's key having been the `heard`th. The prompt
 // clears its word as each key comes, before counting it, and says a move
 // once the key is read, so only a move said while the clock's own key
-// is the last counted is that key's: a Shift after j clears the word
-// without moving the clock, and read then, j's move was forgotten and a
+// is the last counted is that key's: a letter typed after j clears the
+// word without moving the clock, and read then, j's move was forgotten and a
 // share's change beside j taken for an act. A held key's repeat is
 // counted once read, so its word is the prompt's as its clock moves.
 function movedSaid(word, heard, keys, moved) {
@@ -333,14 +333,6 @@ function leaveSaid(act, guess) {
     const holds = here ? "a Return next holds" : off ? "a Return next holds off its row"
         : "nothing holds";
     return `${act}; ${holds}`;
-}
-
-// A modifier pressed `alone`, as Shift or Ctrl, chose nothing, so the
-// Return after it is still the first key after the leave. A key with no
-// name isn't one, as é or Delete typed into the find moves the rows.
-function passedOver(guess, alone) {
-    return alone && guess.keys >= 0
-        ? Object.assign({}, guess, { keys: guess.keys + 1 }) : guess;
 }
 
 // Whether a Return holds still, doing nothing, under `guess`, and what's

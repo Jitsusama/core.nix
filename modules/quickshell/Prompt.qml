@@ -691,12 +691,11 @@ Item {
     // line's E492 or the act a landing's second Return does, stands until
     // the next one.
     property int keysTaken: 0
-    // The last of them, by name, as Vim writes it.
+    // The last of them, by name, as Vim writes it: "" for a key the names
+    // don't know, as é or Delete, which may have typed. A modifier or lock
+    // pressed alone (KeyNames.alone) is none of them, and leaves this and
+    // the two below as the key before it left them (modalKey).
     property string keyTaken: ""
-    // Whether the last of them was a modifier or lock pressed alone
-    // (KeyNames.alone), which chose nothing, as a key the names don't know
-    // ("", as é or Delete) may have typed.
-    property bool keyAlone: false
     // Whether the last key only moved through the rows, as j and Down do,
     // which changes nothing a source holds, so the launcher never takes a
     // source changing beside it for the key's doing.
@@ -753,9 +752,28 @@ Item {
 
     function modalKey(event: KeyEvent) {
         prompt.pressing();
+        // A modifier pressed alone, as the Ctrl of a chord or the Shift
+        // before a capital, ends here: it's no key taken, wakes no caret,
+        // goes no further than the line, and rewrites nothing said of the
+        // key before it. Run on, a frame of the launcher's followed each,
+        // and its chord's key, heard while that frame was being drawn,
+        // waited it out: in one loaded run of seven steps into Recent, 80
+        // to 115 ms in the four where the key met the frame against 28 to
+        // 43 in the three where it had been swapped. Ended before the
+        // count, no frame followed in seven of seven, 25 to 37 ms, and
+        // none in seven of seven ended before anything ran; accepted only
+        // after the count, or left uncounted to the field beneath, one
+        // still did. It ended at first once what the key does was read,
+        // with the last key's name, whether it moved and whether it acted
+        // already rewritten as its own, though it was never counted: what
+        // reads those a turn after a key, as the secret asks do, read a
+        // move pressed just before a Shift as no move (#9223's round).
+        if (KeyNames.alone(event.key, Qt)) {
+            event.accepted = true;
+            return;
+        }
         const key = named(event);
         keyMoved = false;
-        keyAlone = KeyNames.alone(event.key, Qt);
         keyTaken = key;
         // What the key does is read before it's counted, so whether it
         // acted is said with the count; reading changes nothing but a
@@ -767,7 +785,6 @@ Item {
         const now = keyNow();
         const operated = Operators.takenWith(after, key, now, wait);
         keyActed = KeyActs.acts(read, {
-            alone: keyAlone,
             registering: takesRegister(event, key),
             answering: confirming,
             answerTaken: confirming && answerTaken(key, now),
@@ -800,7 +817,7 @@ Item {
             return;
         }
         // The operator pressed again just after visual's is taken with it;
-        // a key with no name, as Shift alone, lets nothing go.
+        // a key with no name, as é, lets nothing go.
         if (key !== "")
             visualOperated = null;
         if (operated) {

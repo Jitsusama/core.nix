@@ -2,11 +2,15 @@
   a look's Talk and Go To reach the session that left it, the agents daemon's answer for its
   cell, or a session on its quest, and another quest's only as the one that left a look on no
   quest, an old look naming no cell is led by the one its session goes by, a Go whose session
-  works on another quest now says it moved on, a served look settles only once it opened, and a
+  works on another quest now says it moved on and one pressed before any session was heard
+  says it isn't heard yet, a served look settles only once it opened, and a
   look a session raised as its want is read back as a look leading to that session, keeping
   the count of its raising where its session says one, by which a look raised again alike
   in every word reads as another, an answer
-  or a read kept for one being named to let go once another look is heard under its id, and
+  or a read kept for one being named to let go once another look is heard under its id, an
+  answer to a look read from its file once the look names another showing than it was
+  given to, never for a look named as a member every object has, a row drawn before read
+  as stale by its file's look as told and its want's as listed, and
   a read sent back with nothing heard of it too soon to try again until a second answer goes,
   though never one dated after now, as a clock set back leaves it
 ''

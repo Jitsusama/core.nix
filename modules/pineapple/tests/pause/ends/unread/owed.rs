@@ -395,7 +395,8 @@ fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothin
     assert_eq!(
         line,
         format!(
-            "thawing every session on here; mac {HOLDS_ON}; stop-all-9 still stands, so \
+            "thawing every session on here; mac (for stop-all-1) {HOLDS_ON}; stop-all-9 still \
+             stands, so \
              agents stay stopped at least until it is resumed too\n"
         ),
         "and its line says so under the stop that stands, with no minute's try and no \
@@ -419,7 +420,7 @@ fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothin
 }
 
 #[test]
-fn two_stops_whose_records_are_gone_are_counted_on_the_line_a_typed_resume_says() {
+fn two_stops_whose_records_are_gone_are_each_named_on_the_line_a_typed_resume_says() {
     let (state, mut here) = stopped("owed-two-gone");
     pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
     for record in [RECORD, "stops/stop-all-2.json"] {
@@ -432,20 +433,30 @@ fn two_stops_whose_records_are_gone_are_counted_on_the_line_a_typed_resume_says(
         .filter(|one| one.machine == "mac" && one.failed == [HOLDS_ON])
         .count();
     let (stands, line) = typed_after(&state, &took);
+    let whose = |machine: &str| -> Vec<&str> {
+        let of = took.iter().filter(|one| one.machine == machine);
+        of.map(|one| one.stop.as_str()).collect()
+    };
     assert!(
-        held == 2 && stands.is_none() && asked_with(&here, "machine=mac").is_empty(),
+        held == 2
+            && stands.is_none()
+            && asked_with(&here, "machine=mac").is_empty()
+            && whose("here") == ["stop-all-1", "stop-all-2"]
+            && whose("mac") == ["stop-all-1", "stop-all-2"],
         "a resume typed where two stops' records are gone asks the Mac nothing for \
-         either, and says for each that it holds on: {took:?} {stands:?} {:?}",
+         either, and says for each that it holds on, each machine's taking named \
+         for the stop whose undo it was: {took:?} {stands:?} {:?}",
         here.asked
     );
     assert_eq!(
         line,
         format!(
-            "resuming every session on here; mac (for each of 2 stops) {HOLDS_ON}; other \
+            "resuming every session on here; mac (for stop-all-1, stop-all-2) {HOLDS_ON}; \
+             other \
              agents carry on within a minute\n"
         ),
         "and its line names the Mac once, with the two stops whose records are owed \
-         back, counted from what the undo itself took and not from rows made by hand"
+         back, each by the id the undo itself took it with and not from rows made by hand"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -488,7 +499,8 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
         (
             vec!["mac, mac (in work) not yet resumed".to_owned()],
             format!(
-                "resuming every session on here; mac and mac (in work) {HOLDS_ON}; other \
+                "resuming every session on here; mac (for stop-all-1) and mac (in work, \
+                 for stop-all-1) {HOLDS_ON}; other \
                  agents carry on within a minute\n"
             ),
             serde_json::json!([
@@ -500,7 +512,128 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
          leave the Mac and the Mac in its realm not yet resumed, each once; its undo \
          takes the Mac as one machine, asked if either naming was, and as one more \
          in the realm it was reached in besides: one stop's record is owed back, so \
-         its line counts no stops, and it is kept once for each to be asked: {took:?}"
+         its line names that one stop by each, and it is kept once for each to be \
+         asked: {took:?}"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_machines_owed_a_stops_record_stay_ahead_of_what_a_long_line_cuts() {
+    let row = |machine: &str, failed: String, stop: &str| Took {
+        machine: machine.to_owned(),
+        recorded: failed.is_empty(),
+        failed: Some(failed)
+            .filter(|why| !why.is_empty())
+            .into_iter()
+            .collect(),
+        reached: true,
+        realm: None,
+        stop: stop.to_owned(),
+    };
+    let said = |fill: usize, owed: &[Took]| {
+        let mut took = vec![
+            row("here", String::new(), "one"),
+            row("far", "x".repeat(fill), "one"),
+        ];
+        took.extend_from_slice(owed);
+        pause::said("resuming", &took, None)
+    };
+    let mac = [
+        row("m\u{e9}c", HOLDS_ON.to_owned(), "one"),
+        row("m\u{e9}c", HOLDS_ON.to_owned(), "two"),
+    ];
+    let owed = format!("; m\u{e9}c (for one, two) {HOLDS_ON}");
+    // What the steps before the machines owed a record may hold whole.
+    let room = pause::LINE_MOST - owed.chars().count();
+    let fill = room - (said(1, &[]).chars().count() - 1);
+    let (whole, cut) = (said(fill, &mac), said(fill + 1, &mac));
+    assert!(
+        whole.chars().count() == pause::LINE_MOST
+            && !whole.contains(" ... ")
+            && whole.ends_with(&owed)
+            && cut.chars().count() == pause::LINE_MOST
+            && cut.contains("x ... ")
+            && cut.ends_with(&owed),
+        "steps that leave room for the machines owed a record are said whole, to \
+         the line's last character as characters count; one more is cut out of the \
+         steps, the machine and its two stops still said whole after them: {} {}",
+        whole.chars().count(),
+        cut.chars().count()
+    );
+    let long = "\u{e9}".repeat(pause::SAID_MOST - 2);
+    let many = |machines: std::ops::Range<usize>| -> Vec<Took> {
+        machines
+            .map(|at| row(&format!("{at}{long}"), HOLDS_ON.to_owned(), "one"))
+            .collect()
+    };
+    let line = said(2 * pause::LINE_MOST, &many(10..40));
+    let half = pause::LINE_MOST / 2;
+    let kept: String = line.chars().skip(half).take(8).collect();
+    assert!(
+        line.chars().count() <= pause::LINE_MOST
+            && line.starts_with("resuming every session on here; far xxx")
+            && line.matches(" ... ").count() == 1
+            && kept == "; 10\u{e9}\u{e9}\u{e9}\u{e9}"
+            && line.contains(&format!("; 10{long} (for one), 11{long} (for one), 12"))
+            && line.ends_with(&format!(
+                ", 17{long} (for one) and 22 more machines {HOLDS_ON}"
+            )),
+        "where the machines owed a record would fill the line themselves, the steps \
+         before them are cut to half of it and nothing else is: the first of those \
+         machines are named with the stop each is owed, as many as fit, the rest are \
+         counted, and what they are owed and what ends the wait is said whole: {} \
+         {kept:?}",
+        line.chars().count()
+    );
+    // Nine machines owed a record that, with the words after them, take
+    // one character more than half the line: the last one's name is cut
+    // to make it so.
+    let last = half + 1 - (3 + HOLDS_ON.chars().count()) - (8 * 410 + 7 * 2 + 5 + 10);
+    let mut nine = many(10..18);
+    nine.push(row(&"z".repeat(last), HOLDS_ON.to_owned(), "one"));
+    let before = said(1, &[]).chars().count() - 1;
+    let (fits, over) = (said(half - 1 - before, &nine), said(half - before, &nine));
+    assert!(
+        fits.chars().count() == pause::LINE_MOST
+            && fits.ends_with(&format!("z (for one) {HOLDS_ON}"))
+            && over.chars().count() < pause::LINE_MOST
+            && !over.contains(" ... ")
+            && over.contains("x, tried again each minute; 10")
+            && over.ends_with(&format!(
+                ", 17{long} (for one) and 1 more machine {HOLDS_ON}"
+            )),
+        "steps a character under half the line, beside machines that take the rest, \
+         are said whole with every machine; at half the line the steps are still \
+         whole, since they give way no further than that, and the last machine is \
+         counted where its name would pass the bound: {} {}",
+        fits.chars().count(),
+        over.chars().count()
+    );
+}
+
+#[test]
+fn a_machine_owed_more_stops_records_than_a_line_names_has_the_rest_counted() {
+    let took: Vec<Took> = (0..41)
+        .map(|at| Took {
+            machine: "mac".to_owned(),
+            recorded: false,
+            failed: vec![HOLDS_ON.to_owned()],
+            reached: true,
+            realm: None,
+            stop: format!("stop-all-{at}"),
+        })
+        .collect();
+    let line = pause::said("resuming", &took, None);
+    let named: Vec<String> = (0..40).map(|at| format!("stop-all-{at}")).collect();
+    assert_eq!(
+        line,
+        format!(
+            "resuming nothing fully; mac (for {} and 1 more) {HOLDS_ON}",
+            named.join(", ")
+        ),
+        "a machine owed more stops' records than a line names units has the first \
+         forty named and the rest counted, as units are, so one machine's stops \
+         can't fill the line"
+    );
 }

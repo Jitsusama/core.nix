@@ -8,6 +8,7 @@ mod held;
 mod named;
 mod stepped;
 mod timers;
+mod unpaused;
 mod unread;
 mod whole;
 
@@ -39,6 +40,7 @@ fn took(machine: &str, failed: Option<&str>) -> Took {
         recorded: true,
         reached: true,
         realm: None,
+        stop: String::new(),
     }
 }
 

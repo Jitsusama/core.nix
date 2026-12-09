@@ -227,20 +227,22 @@
   # (Joel, 2026-11-12 16:00, through QCXZEB's e23364f8), as
   # modules/quickshell/tests/drafts.qml holds launcher/Drafts.js to it in Qt's
   # own engine, and two shells over one state folder hold Drafts.qml to
-  # writing words sent while a write goes (tests/drafts-kept.qml).
+  # writing words sent while a write goes (tests/drafts-kept.qml). That case
+  # is laid out before the lint, which reads the folder once: copied in after
+  # it, no linter read it (a council, 2026-12-09).
   a-talks-words-outlive-the-shell =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "a-talks-words-outlive-the-shell" { } ''
       cp ${../tests/drafts.qml} drafts.qml
+      cp ${../tests/drafts-kept.qml} shell.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       ${copied [ "Drafts.qml" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml drafts.qml
-      cp ${../tests/drafts-kept.qml} shell.qml
       ${lib.getExe pkgs.bash} ${../tests/kept-twice.sh} ${qs}
       touch $out
     '';
@@ -581,18 +583,23 @@
   # it, and its talk sent, answered and taken back inside the line, as
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
-  # SessionTalks.js says, and a line opened as its thread, which TalkThread.js
-  # makes and tests/talk-thread.qml holds it to.
+  # SessionTalks.js says, a line opened as its thread, which TalkThread.js
+  # makes and tests/talk-thread.qml holds it to, and a line that begins a
+  # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-talk-line-says-what-became-of-its-words" { } ''
       cp ${../tests/talk-line.qml} talk-line.qml
       cp ${../tests/talk-thread.qml} talk-thread.qml
+      cp ${../tests/talk-starts.qml} talk-starts.qml
       ${copied [
         "SessionTalks.js"
         "TalkLine.js"
+        "TalkStarts.js"
         "TalkThread.js"
       ]}
       cp ${../../../tests/lib/Expect.js} Expect.js
@@ -601,6 +608,7 @@
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-line.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-thread.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-starts.qml
       touch $out
     '';
 

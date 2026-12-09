@@ -323,6 +323,18 @@ QtObject {
             [{ gone: "g", why: "w" }, { gone: "g", why: "w" }]);
         expect("no words at all, empty ones rather than a throw",
             Looks.goneWords(undefined, true), { gone: "", why: "" });
+        const early = Object.assign({}, said,
+            { unheard: { gone: "its session isn't heard yet", why: "Return again" } });
+        expect("no session heard yet, the unheard words, never that it has ended or moved on;"
+            + " with none of those, or empty ones, its own still",
+            [Looks.goneWords(early, "unheard"), Looks.goneWords(early, true),
+                Looks.goneWords(early, false), Looks.goneWords(said, "unheard"),
+                Looks.goneWords({ gone: "g", why: "w", unheard: { gone: "" } }, "unheard")],
+            [{ gone: "its session isn't heard yet", why: "Return again" },
+                { gone: "its session has moved on", why: "Agents lists it" },
+                { gone: "its session isn't here", why: "it has ended" },
+                { gone: "its session isn't here", why: "it has ended" },
+                { gone: "g", why: "w" }]);
 
         // A look a cloud room's session raised as its want, since no launcher reads the room's
         // looks folder, read back as a look (LookWants.js), in the words harness look-want.ts
@@ -469,6 +481,33 @@ QtObject {
                 otherNow([room], { [seen.id]: { sent: 1, says: seenSaid } }, keptSeen),
                 otherNow([another], { [seen.id]: { sent: 1, taken: true } }, heldTwo)],
             [[seen.id], [seen.id], [], []]);
+        // A file's look keeps its id when it's shown again, and names which showing it is.
+        const filed = count => Object.assign({ id: "f" }, count === null ? {} : { raised: count });
+        const again = (count, answer) => LookWants.shownAgain([filed(count)],
+            answer === null ? {} : { f: answer });
+        expect("an answer to a file's look is named to let go once the look names another"
+            + " showing than it was given to: never while it names the same, or none as"
+            + " before, nor a look a session raised as its want",
+            [again(2, { sent: 1, taken: true, raised: 1 }), again(2, { sent: 1, taken: true }),
+                again(null, { sent: 1, raised: 1 }), again(1, { sent: 1, raised: 1 }),
+                again(null, { sent: 1 }), again(2, null),
+                LookWants.shownAgain([Object.assign({ want: {} }, filed(2))],
+                    { f: { sent: 1, raised: 1 } }),
+                [3, "3", 0, 1.5, null, undefined].map(said => LookWants.shownAt({ raised: said }))],
+            [["f"], ["f"], ["f"], [], [], [], [], [3, null, null, null, null, null]]);
+        expect("a look named as a member every object has is answered by nothing kept",
+            LookWants.shownAgain([{ id: "constructor", raised: 2 }], {}), []);
+        // A press on a row drawn before: a file's look is read as told, a want's as listed.
+        const retitled = Object.assign({}, seen, { title: "Another" });
+        expect("a row is stale where its file's look is told as another showing, where its"
+            + " want's look is no longer listed, and where one that reads otherwise is listed"
+            + " under its id; never while it stands as drawn, nor a file's look told no longer",
+            [LookWants.staleAs(filed(1), [], [filed(2)]),
+                LookWants.staleAs(filed(1), [filed(2)], [filed(1)]),
+                LookWants.staleAs(filed(1), [], []), LookWants.staleAs(filed(null), [], [filed(1)]),
+                LookWants.staleAs(seen, [], [seen]), LookWants.staleAs(seen, [retitled], []),
+                LookWants.staleAs(seen, [seen], [retitled])],
+            ["again", "", "", "again", "unlisted", "again", ""]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

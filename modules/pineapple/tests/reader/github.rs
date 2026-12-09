@@ -13,13 +13,15 @@
 //! when it can't be read. A site of a company's own weighs no writer's standing; who may stop
 //! Joel on GitHub itself, where any account may comment, is in standing.rs; a stop of Joel's a
 //! search indexed late, in late.rs; one heard after his resume, in `heard_after.rs`; spans its
-//! search left out held across a restart, in held.rs.
+//! search left out held across a restart, in held.rs; a resume of his that ends no stop, in
+//! told.rs.
 
 mod heard_after;
 mod held;
 mod late;
 mod partial;
 mod standing;
+mod told;
 mod unkept;
 mod watch;
 

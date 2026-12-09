@@ -98,5 +98,10 @@
   ask that never came, as the ask made a minute on says its own in its turn, of two
   asks out for the same words one answer ends the wait once, and an ask past its bound,
   asked once or made again and left, silences no other ask's ending, its own answers
-  saying nothing once that ending spoke
+  saying nothing once that ending spoke;
+  and an answer to a look read from its file is kept for the showing it names, staying
+  while the look is told again as that showing and let go once it names another, taken,
+  failed or still on its way, so the look waits on him again, a press on a row drawn
+  before it was shown again, also once the newer showing is answered, or on one For You no
+  longer lists, sending nothing, keeping what was kept and saying so on the foot
 ''

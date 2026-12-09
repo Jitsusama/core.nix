@@ -1,0 +1,451 @@
+//! The window's buffers, as his editor's: the cells he opened, which
+//! the commands that list buffers and go from one to another list
+//! and go between (`crate::buffers`), apart from the list of every
+//! cell, which is the portal's `:Explore` and is where a cell is
+//! opened from. `:e` opens any cell by what it goes by, as it opens
+//! any file; `:b` takes a buffer alone.
+
+use std::io::Write;
+
+use terminal_kit::layout::cut;
+
+use super::{NAMED, OFFERED};
+use crate::buffers::Buffers;
+use crate::cells::{self, Cell};
+use crate::finder::{self, Found, Lists};
+use crate::modes::{Does, Step};
+use crate::window::{By, Window};
+
+/// What a cell's place among those that fit what was said goes by:
+/// its address, its whole name, its name's start, then its name's
+/// inside, as `:b` takes a buffer's name before a part of one, and a
+/// part at a name's start before one inside it.
+fn rank(cell: &Cell, said: &str) -> Option<u8> {
+    let sought = said.to_lowercase();
+    let name = cell.name.to_lowercase();
+    if cell.address.eq_ignore_ascii_case(said) {
+        Some(0)
+    } else if name == sought {
+        Some(1)
+    } else if name.starts_with(&sought) {
+        Some(2)
+    } else if name.contains(&sought) {
+        Some(3)
+    } else {
+        None
+    }
+}
+
+/// The cells of `among` that what was said names best: every one of
+/// the best rank any of them has.
+fn meant<'a>(among: &'a [Cell], said: &str) -> Vec<&'a Cell> {
+    let ranked: Vec<(u8, &Cell)> = among
+        .iter()
+        .filter_map(|cell| Some((rank(cell, said)?, cell)))
+        .collect();
+    let best = ranked.iter().map(|(rank, _)| *rank).min();
+    let fits = ranked.iter().filter(|(rank, _)| Some(*rank) == best);
+    fits.map(|(_, cell)| *cell).collect()
+}
+
+/// The number a figure names, where what was said is figures alone:
+/// a buffer's number to his hands, and never a part of a name.
+fn figure(said: &str) -> Option<u32> {
+    let figures = !said.is_empty() && said.bytes().all(|byte| byte.is_ascii_digit());
+    // One past any number given names no buffer, as none so long does.
+    figures.then(|| said.parse().unwrap_or(u32::MAX))
+}
+
+impl<Out: Write> Window<Out> {
+    /// Does what a key or a command asked of the buffers, or of the
+    /// cells a buffer is made from.
+    pub(in crate::window) fn buffer(&mut self, does: Does) {
+        match does {
+            Does::Along { back } => self.along(back),
+            Does::Edge { last } => self.edge(last),
+            Does::Named(said) => self.named(&said),
+            Does::Numbered(number) => self.numbered(number),
+            Does::Edit(said) => self.edits(&said),
+            Does::Delete(said) => self.deletes(&said),
+            Does::Buffers => self.lists_buffers(),
+            Does::Browse => self.browses(),
+            Does::Complete { said, back, every } => self.completes(&said, back, every),
+            // Every other is done where the keys are heard, and
+            // never comes here.
+            _ => {}
+        }
+    }
+
+    /// Takes up the buffers the realm's last window kept, those the
+    /// node still holds a cell for, and lists the cell this window
+    /// opens on among them: the last of them where it wasn't one
+    /// already, as a file his editor is started on joins the buffers
+    /// it kept.
+    pub(in crate::window) fn takes_up_buffers(&mut self) {
+        let file = self.where_he_was.beside("buffers");
+        let held = &self.held;
+        self.buffers = Buffers::kept(file, |address| cells::at(held, address).is_some());
+        self.buffers.opened(&self.cell.address);
+    }
+
+    /// The buffer on the chosen row of the list of buffers, where
+    /// that's the list floating: once none floats, what a finder
+    /// held is forgotten (`settled`), its list and rows with it.
+    fn chosen_buffer(&self) -> Option<String> {
+        let floats = self.finding.lists == Lists::Buffers;
+        let chosen = self.finding.found.get(self.finding.choice.at());
+        let cell = chosen.filter(|_| floats)?.cell()?;
+        Some(cell.address.clone())
+    }
+
+    /// The buffers the node holds a cell for, in the order of their
+    /// numbers.
+    pub(super) fn buffered(&self) -> Vec<Cell> {
+        let listed = self.buffers.addresses();
+        listed
+            .filter_map(|address| cells::at(&self.held, address))
+            .collect()
+    }
+
+    /// The buffers that answer what's typed over their list, in the
+    /// order of their numbers, as `:ls` lists them: no turn a cell
+    /// takes moves one, so a number is where his eye left it.
+    pub(super) fn buffers_answering(&self, typed: &str) -> Vec<Found> {
+        let buffered = self.buffered();
+        let answering = finder::matching(&buffered, typed, &self.finding.order);
+        let answers = |cell: &Cell| answering.iter().any(|found| found.address == cell.address);
+        let listed = buffered.into_iter().filter(answers);
+        listed.map(Found::Cell).collect()
+    }
+
+    /// What `:ls` says before each buffer's name, by its address.
+    pub(super) fn numbered_rows(&self) -> Vec<(String, String)> {
+        if self.finding.lists != Lists::Buffers {
+            return Vec::new();
+        }
+        let shown = &self.cell.address;
+        let before = self.before.as_ref().map(|cell| cell.address.as_str());
+        let says = |address: &str| {
+            Some((
+                address.to_owned(),
+                self.buffers.says(address, shown, before)?,
+            ))
+        };
+        self.buffers.addresses().filter_map(says).collect()
+    }
+
+    /// Floats the finder on the buffers, as `:ls` lists them in his
+    /// editor: the choice on the one shown, the keys the list's own,
+    /// in the place of whatever list was floating.
+    fn lists_buffers(&mut self) {
+        self.finding.lists = Lists::Buffers;
+        self.finding.repicks = None;
+        self.choose(Step::Shown);
+    }
+
+    /// Floats the finder on every cell the node holds, as `:Explore`
+    /// lists a folder in his editor: the choice on the cell shown,
+    /// the keys the list's own. Moving through it makes no cell a
+    /// buffer; Return on one opens it, and so does.
+    fn browses(&mut self) {
+        self.finding.lists = Lists::Cells;
+        self.finding.repicks = None;
+        self.choose(Step::Shown);
+    }
+
+    /// Opens the buffer after the one shown, or the one before, round
+    /// to the other end, as `:bn` and `:bp` go round his buffers by
+    /// their numbers. A buffer whose cell the node has let go is
+    /// passed over. Run again with nothing else of his done between,
+    /// it goes on from a buffer that couldn't be opened, so that one
+    /// keeps him from none past it. The keys stay the window's, as
+    /// his editor's mode is kept from one buffer to the next.
+    fn along(&mut self, back: bool) {
+        // What the leader's n couldn't open is no place of this
+        // command's to go on from: he is still on the cell shown.
+        if self.by != By::Along {
+            self.passed.clear();
+        }
+        let round = self.buffers.round(&self.cell.address, back);
+        let next = round
+            .into_iter()
+            .filter(|address| !self.passed.iter().any(|passed| passed == address))
+            .find_map(|address| cells::at(&self.held, address));
+        match next {
+            Some(cell) => self.ask_to_open(cell, By::Along),
+            // What a silent node last said is no word on what cells
+            // there are now.
+            None if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            None if self.passed.is_empty() => {
+                self.modes.stand(&["no other buffer", ":e opens a cell"]);
+            }
+            None => self.modes.stand(&["can't open any other buffer"]),
+        }
+    }
+
+    /// Opens the first buffer, or the last, as `:bf` and `:bl` do.
+    fn edge(&mut self, last: bool) {
+        let mut buffered = self.buffered();
+        let cell = if last {
+            buffered.pop()
+        } else {
+            buffered.into_iter().next()
+        };
+        match cell {
+            Some(cell) => self.turns_to(cell),
+            None => self.modes.stand(&["no buffer", ":e opens a cell"]),
+        }
+    }
+
+    /// Opens a cell he named, where it isn't the one shown already,
+    /// as `:b` of the buffer he's in stays in it. The keys stay the
+    /// window's.
+    fn turns_to(&mut self, cell: Cell) {
+        if cell.address != self.cell.address {
+            self.ask_to_open(cell, By::Back);
+        }
+    }
+
+    /// Opens the buffer of a number, as `:b 3` and `3 Ctrl+^` do; a
+    /// number no buffer has is said in his editor's words for it, and
+    /// one whose cell the node has let go is said gone.
+    fn numbered(&mut self, number: u32) {
+        let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
+            let none = format!("buffer {number} does not exist");
+            self.modes.stand(&[&none, ":ls lists them"]);
+            return;
+        };
+        match cells::at(&self.held, &address) {
+            Some(cell) => self.turns_to(cell),
+            None => self.modes.stand(&[&format!("gone: {address}")]),
+        }
+    }
+
+    /// Opens the buffer a command named: the one of the number said,
+    /// or the one at the address said, whatever its case, or else the
+    /// one called what was said, or else the one buffer whose name
+    /// starts with it, or else the one whose name holds it, as `:b`
+    /// takes a buffer's number, its name, or a part of its name no
+    /// other has. What names no buffer, or more than one, is said so
+    /// and opens nothing: a cell that is no buffer is `:e`'s to open.
+    fn named(&mut self, said: &str) {
+        if let Some(number) = figure(said) {
+            self.numbered(number);
+            return;
+        }
+        let buffered = self.buffered();
+        let said_short = cut(said, NAMED);
+        match meant(&buffered, said).as_slice() {
+            [] if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            [] => {
+                let none = format!("no buffer matches {said_short}");
+                self.modes.stand(&[&none, ":e opens any cell"]);
+            }
+            [cell] => self.turns_to((*cell).clone()),
+            _ => {
+                let many = format!("more than one buffer matches {said_short}");
+                self.modes.stand(&[&many, ":ls lists them"]);
+            }
+        }
+    }
+
+    /// Opens the cell a command named, a buffer or not, as `:e` opens
+    /// any file: the one at the address said, or the one cell what
+    /// was said names best. What names no cell, or more than one, is
+    /// said so and opens nothing.
+    fn edits(&mut self, said: &str) {
+        let all = cells::sessions(&self.held);
+        let said_short = cut(said, NAMED);
+        match meant(&all, said).as_slice() {
+            // What a silent node last said is no word on what cells
+            // there are now.
+            [] if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            [] => self
+                .modes
+                .stand(&[&format!("no cell matches {said_short}")]),
+            [cell] => self.turns_to((*cell).clone()),
+            _ => {
+                let many = format!("more than one cell matches {said_short}");
+                self.modes.stand(&[&many, ":Ex lists them"]);
+            }
+        }
+    }
+
+    /// Takes a buffer off the list and leaves its cell running, as
+    /// `:bd` leaves a file on the disk: the one of the number or the
+    /// name said, or where nothing is said the one on the chosen row
+    /// of the list of buffers, as a command named over a list is the
+    /// list's, or else the one shown.
+    fn deletes(&mut self, said: &str) {
+        if let Some(address) = self.deleted(said) {
+            self.unlists(&address);
+        }
+    }
+
+    /// Takes the buffers on rows of their list off it, as `dd`
+    /// deletes a line of a buffer and `d` the lines selected: the
+    /// chosen row and those after it that make `count`, or the rows
+    /// `V` selected. Nothing is asked first, since nothing is lost:
+    /// each cell runs on, and `:e` or the list of every cell opens it
+    /// again.
+    pub(super) fn unlists_rows(&mut self, count: u32) {
+        let taken = self.rows_taken(count);
+        let cells = taken.map_or_else(Vec::new, |rows| self.cells_on(rows));
+        if let [cell] = cells.as_slice() {
+            self.unlists(&cell.address);
+            return;
+        }
+        let shown = self.cell.address.clone();
+        let others = cells.iter().filter(|cell| cell.address != shown);
+        let others: Vec<&Cell> = others.collect();
+        let unlisted = |cell: &&&Cell| self.buffers.deleted(&cell.address).is_some();
+        let mut deleted = others.iter().filter(unlisted).count();
+        if others.len() < cells.len() {
+            // The one shown goes last, so the window turns to a
+            // buffer that is still one.
+            self.unlists(&shown);
+            deleted += 1;
+        }
+        self.found_again();
+        if deleted == 0 {
+            self.notes(&["no buffer on this row"]);
+        } else {
+            let deleted = format!("{deleted} buffers deleted");
+            self.notes(&[&deleted, "their cells run on"]);
+        }
+    }
+
+    /// Takes the buffer at an address off the list. Where it was the
+    /// one shown the window goes to the buffer shown before it, or
+    /// else the first of the others, as his editor shows another
+    /// buffer in its place; with no other, the cell stays shown and
+    /// is a buffer no more. What it says, it says with the keys left
+    /// whose they are, so over the list of buffers the list stays
+    /// up, a buffer the fewer.
+    fn unlists(&mut self, address: &str) {
+        let Some(number) = self.buffers.deleted(address) else {
+            let unlisted = format!("no buffer: {}", cut(&self.cell.name, NAMED));
+            self.notes(&[&unlisted, ":ls lists them"]);
+            return;
+        };
+        self.found_again();
+        let deleted = format!("buffer {number} deleted");
+        if address != self.cell.address {
+            self.notes(&[&deleted, "its cell runs on"]);
+            return;
+        }
+        let listed = |cell: &&Cell| self.buffers.number(&cell.address).is_some();
+        let before = self.before.as_ref().filter(listed);
+        let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
+        match before.or_else(|| self.buffered().into_iter().next()) {
+            Some(cell) => self.ask_to_open(cell, By::Back),
+            None => self.notes(&[&deleted, "no other buffer to show"]),
+        }
+    }
+
+    /// Says a note on the line and leaves the keys whose they are.
+    fn notes(&mut self, note: &[&str]) {
+        let parts = note.iter().map(|part| (*part).to_owned());
+        self.modes.note = Some(parts.collect());
+    }
+
+    /// The address of the buffer `:bd` was said of, or none once the
+    /// line has said why it names none.
+    fn deleted(&mut self, said: &str) -> Option<String> {
+        if said.is_empty() {
+            let chosen = self.chosen_buffer();
+            return Some(chosen.unwrap_or_else(|| self.cell.address.clone()));
+        }
+        if let Some(number) = figure(said) {
+            let address = self.buffers.numbered(number).map(str::to_owned);
+            if address.is_none() {
+                let none = format!("buffer {number} does not exist");
+                self.notes(&[&none, ":ls lists them"]);
+            }
+            return address;
+        }
+        // A buffer whose cell the node let go is still his to take
+        // off, by the address it is listed under.
+        let gone = self.buffers.addresses();
+        let gone = gone.filter(|address| address.eq_ignore_ascii_case(said));
+        if let Some(address) = gone.map(str::to_owned).next() {
+            return Some(address);
+        }
+        let buffered = self.buffered();
+        let said_short = cut(said, NAMED);
+        match meant(&buffered, said).as_slice() {
+            [cell] => return Some(cell.address.clone()),
+            [] => self.notes(&[&format!("no buffer matches {said_short}")]),
+            _ => {
+                let many = format!("more than one buffer matches {said_short}");
+                self.notes(&[&many, ":ls lists them"]);
+            }
+        }
+        None
+    }
+
+    /// Offers the command line what could finish the name after its
+    /// command: the buffers for `:b` and `:bd`, by number, as Tab
+    /// after `:b` goes through his buffers, and for `:e` every cell
+    /// as the list of them has it (`finder::place`). Those whose
+    /// address starts with what was said come first, then those whose
+    /// name starts with it, then those whose name holds it, as his
+    /// editor's Tab takes a name's start before its inside, each lot
+    /// in its list's order as it stands when Tab is first pressed:
+    /// the line holds them from then, so going through them moves
+    /// none. So Tab's first is the cell Return alone would open
+    /// wherever that's one cell, and no name that holds an address
+    /// comes before the cell at it.
+    fn completes(&mut self, said: &str, back: bool, every: bool) {
+        let among = if every {
+            finder::matching(&cells::sessions(&self.held), "", &self.order)
+        } else {
+            self.buffered()
+        };
+        let sought = said.to_lowercase();
+        let rank = |cell: &Cell| {
+            let name = cell.name.to_lowercase();
+            if cell.address.to_lowercase().starts_with(&sought) {
+                Some(0)
+            } else if name.starts_with(&sought) {
+                Some(1)
+            } else if name.contains(&sought) {
+                Some(2)
+            } else {
+                None
+            }
+        };
+        let mut fitting: Vec<(u8, &Cell)> = among
+            .iter()
+            .filter_map(|cell| Some((rank(cell)?, cell)))
+            .collect();
+        // Each lot keeps the list's order: this sort moves no two of
+        // one rank past each other.
+        fitting.sort_by_key(|(rank, _)| *rank);
+        if fitting.is_empty() {
+            let what = if every { "cell" } else { "buffer" };
+            // What a silent node last said is no word on what cells
+            // there are now.
+            self.modes.note = Some(if self.answering {
+                vec![format!("no {what} matches {}", cut(said, NAMED))]
+            } else {
+                let silent = ["no word of the cells", "the node isn't answering"];
+                silent.map(str::to_owned).to_vec()
+            });
+        }
+        let offered = fitting
+            .iter()
+            .map(|(_, cell)| (cell.address.clone(), cut(&cell.name, OFFERED)))
+            .collect();
+        self.modes.offered(offered, back);
+    }
+}

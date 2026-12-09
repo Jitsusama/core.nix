@@ -20,7 +20,8 @@
   and the first opening at home after the shell restarts owes none of the top level's rows,
   the shell having made them as it started and said how many, and with the node held
   stopped as the shell starts it says them made only once the node goes on, and the Go To
-  of a row stepped into meanwhile says its session isn't here while none is heard, and,
+  of a row stepped into meanwhile says its session isn't heard yet while none is heard,
+  never that it has ended, as a link's Go To and its carry asked then say too, and,
   made before and pressed once they are, goes to its session;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a
@@ -43,5 +44,10 @@
   launcher left as they were, a tell too long for the foot is drawn within its room, and an
   orchestration's drawer names its own acts and none of the lines said to it; and a Talk on a
   cell asking him sends his first answer and refuses a second to that ask, while his answer
-  to its next ask, said under the same want, is sent too
+  to its next ask, said under the same want, is sent too, naming a talk of its own, and
+  reads not delivered once its session says on that talk that it took nothing of it; and a
+  line on Super+S that begins by starting a cell says on its foot that Return starts one of
+  his own, where any other says it goes to the void, and, said over no pi session with no
+  place chosen before, starts nothing and tells the void once that the start failed and why,
+  his words and their window after, never as a line of their own
 ''

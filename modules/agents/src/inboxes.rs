@@ -162,10 +162,18 @@ pub fn records<S: std::hash::BuildHasher>(
             let kept = told.get(address).map_or(&[][..], Vec::as_slice);
             let sent = waiting.get(address).map_or(&[][..], Vec::as_slice);
             let talks: Vec<Value> = shown(kept, sent).iter().map(|talk| said(talk)).collect();
-            json!({"key": format!("{KIND}:{PLACE}:{address}"), "kind": KIND, "address": address,
-                "talks": talks})
+            let mut record = named(address);
+            record["talks"] = json!(talks);
+            record
         })
         .collect()
+}
+
+/// What names the record of the session at `address`, in capitals: its
+/// key, kind and address, as each of `records` has them, for one made of
+/// its receipts alone (receipts.rs).
+pub fn named(address: &str) -> Value {
+    json!({"key": format!("{KIND}:{PLACE}:{address}"), "kind": KIND, "address": address})
 }
 
 /// The talks shown of one session's, newest first: every open one, then

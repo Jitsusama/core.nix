@@ -55,7 +55,12 @@ by its deadline:
   after / and a word only the log of one cell's session holds, written
   here as pi writes its own, that cell is listed with what he typed to it
   and what its model wrote back, a row each, and nothing a tool printed
-  or the model thought, which takes the portal reading that log;
+  or the model thought, which takes the portal reading that log; after /
+  and a word only a cell with no log here wrote, that cell is listed with
+  the newest line its model wrote, the one he typed and a row that counts
+  the older lines that hold the word, which takes the portal asking the
+  node a recall of it and the stand-in node answering as a reader on that
+  cell's machine would;
   out in the list of every cell, after the name of one, Escape and d
   twice the line asks whether to close it, Escape keeps it, and d twice
   and Return close it: the line says it is closing, and once the stand-in
@@ -192,12 +197,24 @@ AGED = ("A Drawer Draws", " 5 h")
 # its keyboard protocol, the escape said as the terminal echoes one.
 PAGE_UP = ("-k", "Prior")
 PAGED = "^[[5~^[[5;1:3~"
-# His keys for the cell before the one shown, and what the window is titled
-# by once they are pressed over the cell chosen: the cell the stand-in node
-# says took a turn next before that one did, which is the row over it in
-# the finder's list. By name the cell before it is the one that needs him.
+# His keys for the buffer before the one shown, which over the cell chosen,
+# the second he opened, is the cell the window started on and no row beside
+# the chosen one in the list of every cell. Then what heads the list of
+# buffers, what it says before the one shown and before the one shown
+# before it, as his editor's `:ls` does, the keys that take the second off
+# the list from its row, and what the line says once they have. Then what
+# the list says, in the next window, before the buffer the first kept and
+# before the cell that window opens on, listed after it.
 BEFORE = "[b"
-OVER_IT = "A Drawer Draws in Time While Joel Types"
+BUFFERS = "Buffers"
+SHOWN = "1 %a"
+ALTERNATE = "2 #h"
+UNLISTS = "jdd"
+UNLISTED = "buffer 2 deleted"
+KEPT = "1  h"
+COME_TO = "2 %a"
+# The chosen cell's name as a row of a list says it.
+CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -283,6 +300,17 @@ PRINTED = "bench: stutter 0 of 1000 frames"
 TYPED = f"you typed {ASKED_IT}"
 WRITTEN = f"wrote     {ANSWERED[1]}"
 TRIO = " 3 of 42"
+# A word only a cell with no log on this machine wrote, whose lines the
+# stand-in node answers a recall with as a reader on that cell's machine
+# would; the rows of the newest line its model wrote and the one he typed,
+# the row that counts the oldest with the two older the node says hold the
+# word, and how the title counts those three, their cell and what the node
+# answered among the rows held.
+FAR_WORD = "knock"
+FAR_WRITTEN = "wrote     It answered on the second knock."
+FAR_TYPED = "you typed Knock twice on the far room"
+FAR_OLDER = f"wrote     \u2026 and 3 older lines hold {FAR_WORD}"
+FAR_ROWS = " 4 of 45"
 # A word of the name of the one cell closed, which no later step stands on;
 # what its row ends in; and how the line asks of it and says it is closing.
 CLOSED = "Launcher"
@@ -578,13 +606,38 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29a-page-up")
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
-    press(BEFORE)
-    held(
-        lambda: [OVER_IT in title for title in titles()] == [True],
-        "[ and b hadn't opened the cell over the chosen one in the finder's list",
-    )
-    shot(pictures, "29b-bracket-b")
+    among_buffers(desk, pictures, title)
     desk.closed()
+
+
+def among_buffers(desk: Desk, pictures: Path, title: str) -> None:
+    """Go back a buffer, list the two, take one off the list and browse every cell."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press(BEFORE)
+    held(lambda: titles() == [title], "[ and b hadn't opened the buffer before the chosen cell's")
+    shot(pictures, "29b-bracket-b")
+    press(":ls")
+    press("-k", "Return")
+    held(
+        lambda: shows(BUFFERS) and shows(SHOWN) and shows(ALTERNATE),
+        ":ls hadn't listed the two cells opened as his editor lists two buffers",
+    )
+    shot(pictures, "29c-ls")
+    press(UNLISTS)
+    held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")
+    held(lambda: not shows(ALTERNATE), "the buffer taken off the list was listed still")
+    shot(pictures, "29d-bd")
+    press(":Ex")
+    press("-k", "Return")
+    held(
+        lambda: shows(FINDER) and shows(CHOSEN_NAMED) and not shows(BUFFERS),
+        ":Ex hadn't listed every cell, the one taken off the list of buffers among them",
+    )
+    shot(pictures, "29e-explore")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(CHOSEN_NAMED), ":q and Return hadn't put the list of every cell away")
+    held(lambda: opens(NORMAL), "the list put away hadn't left Normal")
 
 
 def away_and_back(desk: Desk, pictures: Path) -> None:
@@ -922,6 +975,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
+    across_what_a_far_cell_wrote(desk, pictures)
     a_cell_closed(desk, pictures)
     two_closes_taken_back(desk, pictures)
     a_close_asked_again(desk, pictures)
@@ -1026,6 +1080,22 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     press("-k", "Escape")
 
 
+def across_what_a_far_cell_wrote(desk: Desk, pictures: Path) -> None:
+    """Look a word up that only a cell with no log on this machine wrote, asked of the node."""
+    held, shows = desk.held, desk.shows
+    press(f"/{FAR_WORD}")
+    held(
+        lambda: shows(FAR_WRITTEN) and shows(FAR_TYPED),
+        "a word a cell with no log here wrote hadn't found its lines, asked of the node",
+    )
+    held(
+        lambda: shows(FAR_OLDER) and shows(FAR_ROWS),
+        "the older lines the node counted weren't one row, the oldest line among them",
+    )
+    shot(pictures, "17c2-slash-a-word-a-far-cell-wrote")
+    press("-k", "Escape")
+
+
 def a_cell_closed(desk: Desk, pictures: Path) -> None:
     """Out in the list of every cell, ask to close one, keep it, close it, and bring it back."""
     held, shows = desk.held, desk.shows
@@ -1112,6 +1182,18 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     niri("action", "maximize-column")
     desk.held(lambda: not desk.shows(LARGE), "the name of the cell he left was still over it")
     shot(pictures, "30-bare-again")
+    press(*SHIFT_ESCAPE)
+    desk.held(lambda: desk.opens(NORMAL), "Shift+Escape hadn't taken the keys from the cell")
+    press(":ls")
+    press("-k", "Return")
+    desk.held(
+        lambda: desk.shows(BUFFERS) and desk.shows(KEPT) and desk.shows(COME_TO),
+        ":ls hadn't listed the buffer the window before kept, then the cell this one opened on",
+    )
+    shot(pictures, "30a-buffers-kept")
+    press(":q")
+    press("-k", "Return")
+    desk.held(lambda: not desk.shows(BUFFERS), ":q and Return hadn't put the buffers away")
     desk.closed()
 
 

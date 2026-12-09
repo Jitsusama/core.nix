@@ -16,6 +16,7 @@ import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
 import "../When.js" as When
+import "NameOrWords.js" as NameOrWords
 import "RealmMachines.js" as Listed
 
 Provider {
@@ -330,23 +331,9 @@ Provider {
         updateAsked(record.realm, record.name);
     }
 
+    // Found by its name, or by its note and side (NameOrWords.js).
     function search(typed) {
-        const words = Fuzzy.words(typed);
-        const need = Fuzzy.letters(words);
-        const found = [];
-        for (const row of all) {
-            const byName = (row.prepared.mask & need) === need
-                ? Fuzzy.match(row.prepared, words, false) : { score: -1 };
-            const also = row.also ?? row.prepared;
-            const byWord = (also.mask & need) === need
-                ? Fuzzy.match(also, words, false) : { score: -1 };
-            const best = byName.score >= byWord.score ? byName : byWord;
-            if (best.score >= 0)
-                found.push({ score: best.score, grade: best.grade, row: row });
-        }
-        const grade = Math.min(3, ...found.map(f => f.grade));
-        const kept = found.filter(f => f.grade === grade).sort((a, b) => b.score - a.score);
-        return { rows: kept.map(f => f.row), grade: grade };
+        return NameOrWords.found(all, typed);
     }
 
     function everything() {

@@ -225,6 +225,49 @@ function reworded(found, answers, held) {
         .map(one => one.id);
 }
 
+// Which showing of itself a file's look `one` is, the count its record names (Raised.js),
+// or null where it names none: an answer to it is kept with it.
+function shownAt(one) {
+    return Raised.count(one.raised);
+}
+
+// The ids of the files' looks of `listed` whose answer (`answers`, Now.qml's lookAnswers)
+// was given to another showing than the look now names. A file's look keeps its id when its
+// session points at the same thing again, and its count moves; his answer names the showing
+// he was shown, so the session takes it for no other. Kept by the id alone, an answer its
+// session had refused for its count left the look shown again off his list as answered
+// (#9183's round). A look a session raised as its want is `reworded`'s, never one of these.
+function shownAgain(listed, answers) {
+    // Only an answer kept under the id itself: a look named as a member every object has,
+    // as "constructor", read as answered with nothing kept (#9209's round). Qt's engine
+    // has no Object.hasOwn to ask with.
+    const kept = Object.keys(answers);
+    return listed.filter(one => one.want === undefined && kept.includes(one.id)
+        && answers[one.id] !== undefined
+        && (answers[one.id].raised ?? null) !== shownAt(one)).map(one => one.id);
+}
+
+// Why a press on a look's row, drawn as `one`, answers nothing now, or "" where it may:
+// "unlisted" where a session's want look is no longer among those `listed` (For You's, or
+// those heard while it's read away), and "again" where what stands under its id is
+// another, a want's look that reads otherwise among `listed` or a file's look that `told`
+// (the files' looks as they're told, answered or not) names as another showing. A file's
+// look is read as told, never as listed: one whose answer was taken leaves the list, so a
+// row of an older showing found nothing there, sent, and laid its answer over the one
+// kept for the newer (#9209's round). One told no longer is settled by its file.
+function staleAs(one, listed, told) {
+    const under = all => all.find(each => each.id === one.id);
+    if (one.want === undefined) {
+        const now = under(told);
+        return now !== undefined && shownAt(now) !== shownAt(one) ? "again" : "";
+    }
+    const now = under(listed);
+    if (now === undefined) {
+        return "unlisted";
+    }
+    return saysOf(now) !== saysOf(one) ? "again" : "";
+}
+
 // `held` with one more send tried for `id`, where it holds it.
 function tried(held, id) {
     const one = held[id];

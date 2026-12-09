@@ -298,20 +298,38 @@ pub enum Does {
     Back,
     /// The next cell that needs Joel is opened.
     Next,
-    /// The cell after the one shown is opened, as the finder lists
-    /// them, or the one before, as an editor goes to its next buffer
-    /// or its previous.
+    /// The buffer after the one shown is opened, by their numbers, or
+    /// the one before, as an editor goes to its next buffer or its
+    /// previous.
     Along {
         back: bool,
     },
-    /// The cell a command named is opened: by its address, its name
-    /// or a part of its name.
+    /// The first buffer is opened, or the last.
+    Edge {
+        last: bool,
+    },
+    /// The buffer a command named is opened: by its number, its
+    /// address, its name or a part of its name.
     Named(String),
-    /// The cells that could finish the `:b` being typed are offered to
-    /// the command line, which writes the first of them, or the last.
+    /// The buffer of a number is opened.
+    Numbered(u32),
+    /// The cell a command named is opened, a buffer or not: by its
+    /// address, its name or a part of its name.
+    Edit(String),
+    /// The buffer a command named, or the one shown where it named
+    /// none, is taken off the list of them, its cell left running.
+    Delete(String),
+    /// The finder floats on the buffers, as `:ls` lists them.
+    Buffers,
+    /// The finder floats on every cell, as `:Explore` lists a folder.
+    Browse,
+    /// What could finish the name being typed after a command is
+    /// offered to the command line, which writes the first of them,
+    /// or the last: every cell, or the buffers alone.
     Complete {
         said: String,
         back: bool,
+        every: bool,
     },
 }
 
@@ -923,8 +941,8 @@ impl Modes {
         vec![Does::Scroll(Move::Bottom)]
     }
 
-    /// Gives the keys to a list floated from Normal by a key of its
-    /// own, and floats it: the keys are the list's from the first,
+    /// Gives the keys to a list floated by a key of its own or by a
+    /// command, and floats it: the keys are the list's from the first,
     /// as they are in the window such a key opens in his editor, an
     /// outline's or a help page's, where nothing is typed until he
     /// asks to.
@@ -950,6 +968,34 @@ impl Modes {
         self.note = self.count.map(|count| vec![count.to_string()]);
     }
 
+    /// What a key that goes from one buffer to another does, where
+    /// it's one: his own keys for `:bn` and `:bp`, and Vim's own key
+    /// for the buffer he was in before, which with a count is the
+    /// buffer of that number. A terminal says that key as Ctrl+^ or
+    /// as Ctrl+6, with Shift held or not, as Vim takes either. Each
+    /// is held as the leader's letters are: held, it would say it
+    /// isn't here over the cell opened.
+    fn between(
+        &mut self,
+        first: Option<char>,
+        key: &KeyEvent,
+        count: Option<u32>,
+        now: Instant,
+    ) -> Option<Does> {
+        let held = key.modifiers.difference(KeyModifiers::SHIFT);
+        let does = match (first, key.code) {
+            (Some(way @ (']' | '[')), KeyCode::Char('b')) if held.is_empty() => {
+                Does::Along { back: way == '[' }
+            }
+            (None, KeyCode::Char('^' | '6')) if held == KeyModifiers::CONTROL => {
+                count.map_or(Does::Back, Does::Numbered)
+            }
+            _ => return None,
+        };
+        self.asked = Some((key.code, now, Pressed::Once));
+        Some(does)
+    }
+
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         self.counts = false;
@@ -966,6 +1012,7 @@ impl Modes {
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let scrolls = scrolls(key);
+        let between = self.between(first, key, count, now);
         match (first, key.code) {
             (Some(' '), KeyCode::Esc) => vec![],
             (Some(' '), KeyCode::Char('f')) if plain => {
@@ -997,12 +1044,8 @@ impl Modes {
                 self.asked = Some((key.code, now, Pressed::Once));
                 vec![Does::Next]
             }
-            // His own keys for `:bn` and `:bp`, held as the leader's
-            // letters are.
-            (Some(way @ (']' | '[')), KeyCode::Char('b')) if plain => {
-                self.asked = Some((key.code, now, Pressed::Once));
-                vec![Does::Along { back: way == '[' }]
-            }
+            // The keys from one buffer to another (`between`).
+            _ if between.is_some() => between.into_iter().collect(),
             // Vim's own key for a page's outline.
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
             // Vim's own keys from heading to heading of a page, which

@@ -8,7 +8,8 @@
 //! found. A stop on less that stands still holds what it names,
 //! and is counted whether or not another went unread. A step the
 //! undo couldn't take holds what it names, but for the one that only
-//! couldn't write down what was undone. And
+//! couldn't write down what was undone. What a stop paused here
+//! that couldn't be read is undone by nothing, so it is named. And
 //! a stop that another machine gave this one leaves refused the
 //! starts its script refused here, which no resume typed here lets
 //! go. So the line says of each no more than is so.
@@ -62,6 +63,27 @@ pub struct Beside {
     /// undo back until a look reads it, or finds it gone from a
     /// folder that lists.
     pub held: bool,
+    /// The record of what a stop paused here that gave none, by its
+    /// path with why, the first of them, or ahead of any their folder
+    /// where it didn't list whole: nothing undoes what such a stop
+    /// froze or stopped while it reads so.
+    pub unpaused: Option<String>,
+}
+
+/// What [`line`] says of what a stop paused that couldn't be read.
+fn unpaused(beside: &Beside) -> String {
+    let said = |what| format!("; {}", left_paused(what));
+    beside.unpaused.as_deref().map_or_else(String::new, said)
+}
+
+/// What a typed resume says of `what`, a record of what a stop paused
+/// here or their folder, that couldn't be read, by its path with why.
+fn left_paused(what: &str) -> String {
+    format!(
+        "what a stop paused here couldn't be read ({}), so what it froze, stopped or \
+         refused here may stay so until it reads",
+        plain(what, " ")
+    )
 }
 
 /// The line, ended. Where a stop on everything stands still, agents
@@ -84,12 +106,18 @@ pub struct Beside {
 /// will never read ends every resume so until it is taken away. Nor
 /// is it said of what a stop on less than everything, standing
 /// still, names, which is counted whether or not another went
-/// unread. What a
+/// unread: such stops may between them name every agent, so those
+/// that carry on beside them are said as any other agents. What a
 /// stop names came from whoever said it, so each id and each thing
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
-/// plain. Starts a given stop refused in a realm are let go by hand
+/// plain, each machine's name in it already kept short where the
+/// list is built (`Reached::named`). What a stop paused that couldn't
+/// be read is named by its folder's path where that didn't list
+/// whole, and else by the first such record's, with why, and counts
+/// as something left. Starts a given stop refused in a realm are let
+/// go by hand
 /// with that realm named, as its script names it (src/pause/stop.sh);
 /// the line names the realm as its mark does, a file's name.
 #[must_use]
@@ -145,8 +173,9 @@ pub fn line(typed: &Typed) -> String {
         )
     };
     let holds = |one: &Took| one.failed.iter().any(|step| !undoing::only_unwritten(step));
-    let some_left =
-        !typed.left.is_empty() || !typed.refused.is_empty() || typed.undone.iter().any(holds);
+    let unpaused = unpaused(typed.beside);
+    let some_left = !(typed.left.is_empty() && typed.refused.is_empty() && unpaused.is_empty())
+        || typed.undone.iter().any(holds);
     let unseen = |one: &Took| one.failed.iter().any(|step| undoing::may_stand(step));
     let narrower = match typed.beside.narrower {
         0 => None,
@@ -175,12 +204,12 @@ pub fn line(typed: &Typed) -> String {
              stay stopped"
         ),
         (None, Some(narrower)) => {
-            format!("{narrower}; other agents carry on within a minute")
+            format!("{narrower}; any other agents carry on within a minute")
         }
         (None, None) if some_left => "other agents carry on within a minute".to_owned(),
         (None, None) => "agents carry on within a minute".to_owned(),
     };
-    format!("{body}{refused}{unkept}; {close}\n")
+    format!("{body}{refused}{unpaused}{unkept}; {close}\n")
 }
 
 /// What stands under `state` after a resume, from one read of its
@@ -210,9 +239,10 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
             .filter(|stop| stop.record["shadow"] == false)
     };
     let whole = |stop: &&resume::Standing| resume::reaches(&stop.record).contains(&"everything");
-    let stands =
-        super::stands_among(state, &ids).or_else(|| live().find(whole).map(|stop| stop.id.clone()));
-    let holds = super::pauses(state).iter().find_map(|(_, paused)| {
+    let (paused, unpaused) = super::pauses_read(state);
+    let stands = super::stands_among(&paused, &ids)
+        .or_else(|| live().find(whole).map(|stop| stop.id.clone()));
+    let holds = paused.iter().find_map(|(_, paused)| {
         let missed = undoing::unread_of(paused, &unread).filter(|_| paused["undone"].is_null())?;
         let file = file_of(paused["id"].as_str().unwrap_or_default());
         Some(match missed {
@@ -227,6 +257,7 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
         narrower,
         unread,
         held,
+        unpaused: unpaused.first().map(str::to_owned),
     };
     (stands, beside)
 }
@@ -251,6 +282,18 @@ pub fn first_unread(stops: &Path, unread: &resume::Unread) -> Option<String> {
         .map(|(record, why)| named(stops, record, why))
 }
 
+/// What a read of the folder `stops` left `unread` of the record kept
+/// there under the file name `stem`, by its path with why: the record,
+/// or the folder where its listing didn't reach that record. None
+/// where the record was read, whatever else wasn't.
+#[must_use]
+pub fn record_unread(stops: &Path, unread: &resume::Unread, stem: &str) -> Option<String> {
+    unread.of(stem).map(|missed| match missed {
+        resume::Missed::Record(why) => named(stops, Some(stem), why),
+        resume::Missed::Folder(why) => named(stops, None, why),
+    })
+}
+
 /// What is said of what went `unread` among the stops, as [`Beside`]
 /// names it, where no resume's line says it: by `pineapple stops`
 /// after the stops it lists, and by a resume that found no stop its
@@ -272,6 +315,20 @@ pub fn unfound(unread: Option<&str>, kept: String) -> String {
     match unread {
         Some(unread) => format!("{}; {kept}", unseen(unread)),
         None => kept,
+    }
+}
+
+/// As [`unfound`], and ahead of it what a stop paused under `state`
+/// that couldn't be read, where something there couldn't: a resume
+/// that ended and undid nothing is likely typed for work that stays
+/// frozen, which such a record leaves so whatever was resumed, and
+/// listing the stops says nothing of it.
+#[must_use]
+pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String {
+    let why = unfound(unread, kept);
+    match super::pauses_read(state).1.first() {
+        Some(what) => format!("{}; {why}", left_paused(what)),
+        None => why,
     }
 }
 

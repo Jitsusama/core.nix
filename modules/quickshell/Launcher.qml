@@ -1817,9 +1817,9 @@ Scope {
             return inUseSaid;
         const going = agents ? agents.goToFor(said) : null;
         if (going === null) {
-            const gone = Words.of("verb:notice:goTo").said ?? {};
+            const gone = goneSaid();
             toldGone();
-            return { done: false, said: `${gone.gone ?? ""}: ${gone.why ?? ""}` };
+            return { done: false, said: `${gone.gone}: ${gone.why}` };
         }
         // Agents opened the launcher to say why as it was refused (refusedGoing), so only
         // the why it gave is answered here.
@@ -1849,9 +1849,9 @@ Scope {
         const walk = agents ? agents.carryWalk(said)
             : { session: null, rows: [], spot: "", unlisted: false };
         if (walk.session === null) {
-            const gone = Words.of("verb:notice:goTo").said ?? {};
+            const gone = goneSaid();
             toldGone();
-            return { done: false, said: `${gone.gone ?? ""}: ${gone.why ?? ""}` };
+            return { done: false, said: `${gone.gone}: ${gone.why}` };
         }
         if (walk.rows.length === 0) {
             const none = agents.carryless(walk.unlisted === true);
@@ -1913,16 +1913,28 @@ Scope {
             askDone();
     }
 
+    // What a Go To whose session isn't held says, `{ gone, why }` (Looks.goneWords), whichever
+    // key asked: where it's `moved`, a look's session still held on another quest, that it
+    // has moved on; else, while no session here was heard yet (Sessions' heard), that it
+    // isn't heard yet, since "ended" is then said on no evidence, a link's Go To, a carry
+    // and a look's Go said it there as a row's own Go To once did (#9196's round); else that
+    // it has ended.
+    function goneSaid(moved) {
+        const unheard = moved !== true && !Sessions.heard;
+        return Looks.goneWords(Words.of("verb:notice:goTo").said,
+            unheard ? "unheard" : moved === true);
+    }
+
     // Says a Go To's session is no longer here, in a notice's Go To's own words, opening the
     // launcher on Agents to say it with Joel's first keys held back (Prompt.qml's linked), as
     // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
     // and a look's Go in Now, which runs once the launcher has shut, while he may be typing
-    // into the terminal he expected. Where it's `moved`, a look's session still held on
-    // another quest, it says that it has moved on, not that it has ended. Whether it said so.
+    // into the terminal he expected, and a session's own Go To made before it was heard.
+    // Whether it said so.
     function toldGone(moved) {
         if (inUse())
             return false;
-        const gone = Looks.goneWords(Words.of("verb:notice:goTo").said, moved);
+        const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
         intoAgentsToTell();
         prompt.linked();
@@ -6714,7 +6726,7 @@ Scope {
     property real keyHeardAt: -Infinity
     property real keyDoneAt: -Infinity
     // Which of the prompt's keys that was, and whether it only moved, as
-    // the prompt said of it (Held.movedSaid), so a modifier alone after
+    // the prompt said of it (Held.movedSaid), so a letter typed after
     // it, clearing the prompt's word, leaves its move standing.
     property int keyHeardKeys: 0
     property bool keyHeardMoved: false
@@ -6734,13 +6746,13 @@ Scope {
         target: prompt
 
         // Only a key that acted moves the clock, as the prompt says it
-        // (its keyActed, before counting the key): a modifier alone, as
-        // the Shift before a capital, a letter typed into the find or a
-        // count begun leaves it at the key before, so a source changing
-        // beside one is left to the pacing, as Slack's answers arriving
-        // while Joel types are.
+        // (its keyActed, before counting the key): a letter typed into
+        // the find or a count begun leaves it at the key before, so a
+        // source changing beside one is left to the pacing, as Slack's
+        // answers arriving while Joel types are. A modifier alone, as the
+        // Shift before a capital, is no key taken, so it never comes here
+        // and the Return after it is still the first key after a leave.
         function onKeysTakenChanged() {
-            root.guessed = Held.passedOver(root.guessed, prompt.keyAlone);
             if (prompt.keyActed)
                 root.keyActs();
         }
@@ -7345,8 +7357,8 @@ Scope {
         // screen heard within keyedWithin of the work of the key the clock
         // is timed from, that key not a move (Pacing.keyed). A key that
         // acted on nothing leaves the clock at the key before, as the
-        // prompt reads it; KeyActs.acts keeps the whole list, among them a
-        // modifier alone, a letter typed into the find, a caret move or an
+        // prompt reads it; KeyActs.acts keeps the whole list, among them
+        // a letter typed into the find, a caret move or an
         // edit, a count or a sequence begun, and a key that only says a
         // word. So such an act stays his across one, and only a key that
         // acted ends it. A change heard past keyedWithin or after a move,
@@ -8736,7 +8748,8 @@ Scope {
     // it was timed before its ask, is journalled, naming it only where it's
     // Return or Enter, whether or not reports are on, as none can answer
     // yes (Confirm.letBy); a key that answers is said by the answer alone,
-    // and a modifier alone, early to every ask, isn't journalled.
+    // and a key with no name, early to every ask, isn't journalled; a
+    // modifier alone never comes here (Prompt.qml's modalKey).
     function answerAsk(key, at) {
         const ask = asked;
         const said = askSaid(key, at);

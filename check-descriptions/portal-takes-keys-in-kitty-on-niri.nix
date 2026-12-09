@@ -23,7 +23,9 @@
   cut at the list's width is said whole beside it once it is chosen, and a word only the log
   of one cell's session holds, written as pi writes its own, keeps that cell with what he
   typed to it and what its model wrote back, a row each, and nothing a tool printed or the
-  model thought, asks at d twice
+  model thought, and a word only a cell with no log on this machine wrote keeps that cell
+  with the lines a stand-in node answers a recall with, as a reader on that cell's machine
+  would, and a row that counts the older ones, asks at d twice
   over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
   says it is closing, its row going and the line saying it closed with no key pressed
   once the node says it ended, and at u hands that cell's session, its folder, the fence it
@@ -58,8 +60,11 @@
   pictured where a look at the screen comes within it, and again once niri has gone to the
   workspace below and come back, sends that cell Page Up pressed and
   let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once,
-  opens at [ and b the cell over that one in the finder's list, and
+  opens at [ and b the buffer before that one's, the cell the window started on,
+  lists the two at :ls as his editor lists two buffers, takes the second off the list at
+  d and d on its row, nothing asked, and finds it still among every cell at :Ex, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
-  once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
+  once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
+  and lists at :ls the buffer the window before kept, then the cell it opened on;
   the screen after each step is kept as a picture, and no step is held to what one shows
 ''

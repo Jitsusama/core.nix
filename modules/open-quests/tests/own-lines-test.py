@@ -178,6 +178,14 @@ def what_was_said_to_an_open_quest_is_listed_with_its_words(said: Said) -> None:
         "said": 4,
         "withheld": 0,
     }
+    # As the timer runs it, keeping what it read of the quests: the pass after reads no file
+    # again and lists the same lines.
+    both = ("--lines", str(said.record), "--seen", str(said.root / "seen.json"))
+    assert said.run(*both).returncode == 0
+    again = said.run(*both)
+    assert again.returncode == 0, again.stderr
+    index = json.loads((said.into / "open-quests.json").read_text())
+    assert (index["files_read"], said.lines()) == (0, [first, outside, look, skill])
 
 
 def a_line_nobody_typed_is_counted_and_left_out(said: Said) -> None:
@@ -311,15 +319,32 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
 def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -> None:
     # Joined here, so the source never holds the shape of a token.
     token = "gh" + "p" + "_" + "A1b2C3d4" * 3
-    # Each mark that parts words where one thing shows it and is nothing where another does.
+    # Each mark that parts words where one thing shows it and is nothing where another does,
+    # but a carriage's return, which what was said holds a space for: the quests' cases
+    # hold that one.
     parting = "\x0b\x0c\x1c\x1d\x1e\x1f\x85"
+    # What may split a token and show as nothing: an unseen mark, such a mark, an order.
+    within = ("\u200b", "\x0c", "\x1b[1m")
+    # A key that is one only where a word neither runs into it nor out of it.
+    key = "AK" + "IA" + "1234567890ABCDEF"
     said.quest(WORKED)
     said.day(
         DAY,
         # A mark that shows as nothing joins a token to the word before it, which is no
         # token by its shape: a line is weighed with a space where such a mark stood too.
         line(f"run it\u200b{token}"),
-        line(f"run it\x07\u00ad{token} now"),
+        line(f"run it\x07{token} now"),
+        # As does an order, which a terminal shows as nothing.
+        line(f"run it\x1b[0m{token}"),
+        # And a mark may part words where an order between two halves of a token is gone.
+        line(f"run it\u200b{token[:9]}\x1b[0m{token[9:]}"),
+        # Or an order may, alone, where whatever else splits the token is gone.
+        *(line(f"run it\x1b[0m{token[:9]}{split}{token[9:]}") for split in within),
+        # The second order of a line as the first is, where the word before is in a colour.
+        line(f"\x1b[1mrun it\x1b[0m{token[:9]}\u200b{token[9:]}"),
+        # And a mark and an order both, where each sets a word apart from one key's end:
+        # the one line here that only a space where everything taken out stood withholds.
+        line(f"run it\u200b{key}\x1b[0mnow"),
         # Each parting mark is read both ways by itself: here a space, where another mark
         # that shows as nothing splits the token and must be read as gone.
         *(line(f"run it{mark}{token[:9]}\u200b{token[9:]}") for mark in parting),
@@ -328,12 +353,15 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         # An order of more such marks than a line is weighed with is turned away before any
         # reading of it is made: each more would double them.
         line("\x1b]" + "\x0c" * 250 + "\x07"),
-        # What shows as nothing between two words goes out as nothing, as it shows.
-        line("two\u200bwords"),
+        # What shows as nothing between two words goes out as nothing, as it shows, the
+        # mark a gap is kept as among them.
+        line("two\u200bwords\x00here\x01too"),
     )
     assert said.run().returncode == 0
     *secrets, fed_often, joined = said.lines()
-    assert len(secrets) == len(parting) + len(("joined", "joined by two", "one of each"))
+    joined_by = ("a mark", "a bell", "an order", "a mark, an order gone", "a second order", "both")
+    counted = len(joined_by) + len(within) + len(parting) + len(("one of each",))
+    assert len(secrets) == counted
     for one in secrets:
         assert (one.get("withheld"), one.get("text")) == (
             "it holds something shaped like a secret",
@@ -341,7 +369,7 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         ), one
     ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
     assert (fed_often.get("withheld"), fed_often.get("text")) == (ordered, None)
-    assert joined["text"] == "twowords"
+    assert joined["text"] == "twowordsheretoo"
     assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
 
 
@@ -477,6 +505,28 @@ def a_pass_reads_so_many_files_and_sends_so_many_lines(said: Said) -> None:
     ends = (f"room-{oldest:02d} line 0", f"room-{machines - 1:02d} line 599")
     assert (said.lines()[0]["text"], said.lines()[-1]["text"]) == ends
     assert "2 are more than a pass reads" in done.stderr, done.stderr
+
+
+def a_pass_gone_on_too_long_leaves_lines_out_and_lays_its_list(said: Said) -> None:
+    said.quest(WORKED)
+    said.day(DAY, line("one"), line("two"), line("as it started", how="start"), "no line")
+    late = said.run("--lines", str(said.record), "--weighs-for", "0")
+    assert late.returncode == 0, late.stderr
+    told = said.told()
+    # None is weighed, each is counted as left out, and what costs nothing to count still is.
+    assert (told["said"], told["left_out"], said.lines()) == (0, len(("one", "two")), [])
+    assert (told["started"], told["torn"], told["days"]) == (1, 1, [DAY])
+    assert late.stderr.count("went on too long to weigh every line said") == 1, late.stderr
+    # A late pass that had no line to weigh says nothing of the kind, nor does one with time.
+    said.day(day(1), line("as it started", how="start"))
+    said.day(DAY)
+    idle = said.run("--lines", str(said.record), "--weighs-for", "0")
+    assert (idle.returncode, said.told()["started"], said.told()["left_out"]) == (0, 1, 0)
+    assert "too long" not in idle.stderr, idle.stderr
+    said.day(DAY, line("one"), line("two"))
+    done = said.run()
+    assert (done.returncode, said.told()["said"], said.told()["left_out"]) == (0, 2, 0)
+    assert "too long" not in done.stderr, done.stderr
 
 
 def a_day_that_cant_be_read_is_counted_and_costs_only_itself(said: Said) -> None:
@@ -618,6 +668,7 @@ def main() -> None:
         a_day_is_read_as_the_text_its_bytes_are,
         a_days_newest_lines_go_and_the_rest_are_counted,
         a_pass_reads_so_many_files_and_sends_so_many_lines,
+        a_pass_gone_on_too_long_leaves_lines_out_and_lays_its_list,
         a_day_that_cant_be_read_is_counted_and_costs_only_itself,
         no_record_yet_is_said_and_fails_nothing,
         a_record_that_is_there_and_cant_be_gone_through_is_said_as_that,

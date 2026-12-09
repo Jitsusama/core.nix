@@ -528,9 +528,11 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         // The stop meant may be one that couldn't be read, which no
         // scope finds: that is said first, of the read the scope was
         // matched against, and listing the stops says it again, whole
-        // where a terminal's width shortens its path here.
+        // where a terminal's width shortens its path here. Ahead of
+        // it goes what a stop paused here that couldn't be read,
+        // which nothing undoes and listing the stops doesn't say.
         let unread = pause::typed::first_unread(&folder(), &unread);
-        let why = pause::typed::unfound(unread.as_deref(), kept);
+        let why = pause::typed::unfound_under(&state(), unread.as_deref(), kept);
         return Err(Failure::new(
             Exit::NotFound,
             format!("no stop standing is named by {scope}"),

@@ -59,6 +59,9 @@ const OFFERED_FOR: u64 = 7 * 24 * 60 * 60 * 1000;
 pub struct Kept {
     /// The stops standing.
     pub stops: Vec<Standing>,
+    /// What of the stops the read that found those couldn't read, so a
+    /// stop may stand with no row.
+    pub unread: resume::Unread,
     /// Every decision's line, as the reader wrote it.
     pub decisions: Vec<Value>,
     /// Every press Joel made, as acts.rs wrote it.
@@ -75,7 +78,7 @@ pub struct Kept {
 /// under carried/; a torn line is skipped, as everywhere else.
 #[must_use]
 pub fn kept(state: &Path) -> Kept {
-    let stops = resume::standing(&state.join("stops"));
+    let (stops, unread) = resume::read(&state.join("stops"));
     let unreached = stops
         .iter()
         .filter_map(|stop| {
@@ -86,6 +89,7 @@ pub fn kept(state: &Path) -> Kept {
         .collect();
     Kept {
         stops,
+        unread,
         decisions: record::read(&state.join("decisions.jsonl")),
         acted: record::read(&state.join("acted.jsonl")),
         parked: record::read(&state.join("parked.jsonl")),

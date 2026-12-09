@@ -147,6 +147,7 @@ pub fn stop_told(
         recorded: true,
         reached: true,
         realm: None,
+        stop: id.to_owned(),
     }];
     took.extend(others);
     Ok(took)

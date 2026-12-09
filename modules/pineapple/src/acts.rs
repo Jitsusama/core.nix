@@ -24,6 +24,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::pause::typed::{first_unread, record_unread, unseen};
 use crate::placed::{self, Unsynced};
 use crate::record;
 use crate::resume;
@@ -75,7 +76,7 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     let row = rows
         .iter()
         .find(|row| row["key"] == key && row["shadow"] == false)
-        .ok_or_else(|| Refused::new("gone", format!("no row {key:?} is offered now")))?;
+        .ok_or_else(|| gone(&kept, &state.join("stops"), verb, key))?;
     let offered = row["acts"]
         .as_array()
         .into_iter()
@@ -92,7 +93,8 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     let done = match verb {
         "resume" => {
             let stop = row["stop"].as_str().unwrap_or_default();
-            json!({"resumed": ended(resume::resume(&stops, stop, now, BY).map_err(failed)?)})
+            let resumed = resume::resume(&stops, stop, now, BY).map_err(failed)?;
+            json!({"resumed": ended(&stops, resumed, &mut false)})
         }
         "widen" => {
             let stop = row["stop"].as_str().unwrap_or_default();
@@ -114,6 +116,41 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     )
     .map_err(failed)?;
     Ok(done)
+}
+
+/// Refuses a press on the row `key`, which isn't offered now. A stop's
+/// row is made of a record that was read, so a `resume` or a `widen`
+/// pressed on a stop whose record under `stops` the read `kept` is of
+/// left unread, or didn't reach in a folder not listed whole, finds no
+/// row while that stop may stand: the journal is warned, by the path
+/// with why, of the same read the refusal is of. A row gone any other
+/// way says nothing more, nor does a record kept under another name
+/// than its stop's id gives.
+fn gone(kept: &tell::Kept, stops: &Path, verb: &str, key: &str) -> Refused {
+    let does = match verb {
+        "resume" => Some("resumes"),
+        "widen" => Some("widens"),
+        _ => None,
+    };
+    let stop = key
+        .strip_prefix(tell::KIND)
+        .and_then(|id| id.strip_prefix(':'));
+    let unread = does.zip(stop).and_then(|(does, id)| {
+        let what = record_unread(stops, &kept.unread, &record::file_name(id))?;
+        Some(may_stand(&what, does))
+    });
+    if let Some(line) = unread {
+        journalled(&line);
+    }
+    Refused::new("gone", format!("no row {key:?} is offered now"))
+}
+
+/// What a press says in the journal, as a warning, of `what` among
+/// the stops that went unread: the words `pineapple stops` says of
+/// it ([`unseen`]), which keep a name there from writing a line of its
+/// own, and what no press `does` to it.
+fn may_stand(what: &str, does: &str) -> String {
+    format!("<4>{}; a press {does} none it can't read", unseen(what))
 }
 
 /// What the alert's saying `id` said, whole, as the reader heard it: its
@@ -236,24 +273,40 @@ fn was(there: &Value) -> Value {
 }
 
 /// Resumes what a resume asked for reaches: each reach its row names, and
-/// every stop where that's everything.
+/// every stop where that's everything. Each reach reads the stops anew,
+/// and what those reads left unread is said once for them all, of the
+/// first that left something ([`ended`]).
 fn approve(stops: &Path, row: &Value, now: u64) -> io::Result<Vec<String>> {
     let mut resumed = Vec::new();
+    let mut told = false;
     for reach in row["reaches"].as_array().into_iter().flatten() {
         let scope = match reach.as_str().unwrap_or_default() {
             "everything" => "all",
             reach => reach,
         };
-        resumed.extend(ended(resume::resume(stops, scope, now, BY)?));
+        resumed.extend(ended(
+            stops,
+            resume::resume(stops, scope, now, BY)?,
+            &mut told,
+        ));
     }
     Ok(resumed)
 }
 
 /// The stops a press resumed, its journal saying when the resume couldn't
-/// be kept for a stop heard late.
-fn ended(resumed: resume::Resumed) -> Vec<String> {
+/// be kept for a stop heard late, and what of `stops` its read left
+/// unread first, by its path with why: a stop there that couldn't be
+/// read is resumed by no press, and may stand whatever the press
+/// answers. That is said where `told` isn't yet so, which it then is,
+/// so a press that reads the stops for each of its reaches says it
+/// once.
+fn ended(stops: &Path, resumed: resume::Resumed, told: &mut bool) -> Vec<String> {
     if let Some(why) = &resumed.unkept {
-        eprintln!("<3>{why}");
+        journalled(&format!("<3>{why}"));
+    }
+    if let Some(what) = first_unread(stops, &resumed.unread).filter(|_| !*told) {
+        journalled(&may_stand(&what, "resumes"));
+        *told = true;
     }
     resumed.ended
 }
@@ -294,6 +347,7 @@ mod tests {
     use std::path::PathBuf;
 
     mod holding;
+    mod unread;
     mod weighed;
 
     thread_local! {

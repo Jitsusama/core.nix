@@ -5,6 +5,7 @@
 //! carry on, and an alert for his phone finds his own IM and, in shadow,
 //! is only written down.
 
+use std::path::Path;
 use std::process::Command;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,7 +15,7 @@ use serde_json::{Value, json};
 use super::live::{millis, records, until_a_line_and_a_round, whole};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    journal, reader, resumed, stand_in, stop_in, until, until_decided,
+    journal, reader, resumed, stand_in, stop_in, until, until_decided, until_marked_anew,
 };
 
 #[test]
@@ -39,9 +40,20 @@ fn joels_own_resume_in_shadow_ends_only_the_shadow_stop_it_names() {
         // sees it land without spinning.
         thread::sleep(Duration::from_millis(50));
     }
+    until("Joel's resume was never told", || {
+        told_of_joels(&home).is_some()
+    });
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 
+    let told = told_of_joels(&home).unwrap_or_default();
+    let left = told.split_once("; it didn't end: ");
+    assert_eq!(
+        left.map(|(ended, left)| (ended.split(": ").next(), left)),
+        Some((Some("<5>a resume, in shadow, of named"), "later, live")),
+        "the journal is told the stop it ended and, of those it names, the two it \
+         didn't, said later or standing for real, and not the stop it doesn't name"
+    );
     let said = decisions(&home);
     assert_eq!(each(&said, "verdict"), ["resume"], "Joel's own resume");
     assert_eq!(
@@ -65,6 +77,68 @@ fn joels_own_resume_in_shadow_ends_only_the_shadow_stop_it_names() {
         "a stop said after the resume, though found beside it, still stands"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// The first whole line the journal of `home` holds of what a resume of
+/// Joel's came to, in shadow: a reader killed as it wrote may leave its
+/// last cut.
+pub(super) fn told_of_joels(home: &Path) -> Option<String> {
+    let journal = journal(home);
+    let mut lines = whole(&journal).lines();
+    lines
+        .find(|line| line.starts_with("<5>a resume, in shadow, "))
+        .map(str::to_owned)
+}
+
+#[test]
+fn joels_resume_that_ends_no_stop_tells_the_journal_what_it_named_and_left() {
+    let (origin, _) = answering(joel_resumes);
+    let home = home();
+    a_stop(&home, "live", "pr:example/shop#12", false, 120);
+    a_stop(&home, "elsewhere", "quest:QEST-A", true, 120);
+    let mut reading = reader(&home, &origin);
+    until_decided(&home, 1);
+    until("Joel's resume was never told", || {
+        told_of_joels(&home).is_some()
+    });
+    // Two marks on: a whole round began and ended since the line.
+    until_marked_anew(&home, "judged.json");
+    until_marked_anew(&home, "judged.json");
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+    let named = told_it_ended_none(&home);
+    assert!(
+        named.starts_with("https://example.slack.com/archives/C0ONE00001/p"),
+        "and names the resume by its link: {named}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// That the journal of `home`, whose stops are a live one on
+/// example/shop#12 and one in shadow elsewhere, was told of a resume
+/// of Joel's on that pull request that it ended no stop, and each
+/// stands; and told so once, however many rounds the reader went
+/// since. Answers what the line names the resume by.
+pub(super) fn told_it_ended_none(home: &Path) -> String {
+    const HEAD: &str = "<5>a resume, in shadow, ended no stop (pr:example/shop#12): ";
+    const TAIL: &str = "; it didn't end: live";
+    let told = told_of_joels(home).unwrap_or_default();
+    let journal = journal(home);
+    let none = |line: &&str| line.starts_with("<5>a resume, in shadow, ended no stop");
+    let times = whole(&journal).lines().filter(none).count();
+    let named = told
+        .strip_prefix(HEAD)
+        .and_then(|rest| rest.strip_suffix(TAIL));
+    assert!(
+        named.is_some()
+            && times == 1
+            && resumed(home, "live").is_null()
+            && resumed(home, "elsewhere").is_null(),
+        "a resume of Joel's that ends no stop is told all the same, once, with the \
+         pull request it named and the live stop on it that a reader in shadow \
+         doesn't end, and never the stop it doesn't name: {times} times: {told}"
+    );
+    named.unwrap_or_default().to_owned()
 }
 
 /// What Slack would answer when Joel's resume of a minute ago, as
@@ -168,19 +242,21 @@ fn joels_resume_ends_the_stop_of_its_round_said_before_it_and_not_the_one_said_a
         at("<5>a stop, in shadow: "),
         at("<5>a resume, in shadow, of "),
     );
-    let names = |stop: &Value| {
-        let named = ends.first().and_then(|at| journal.lines().nth(*at));
-        named.is_some_and(|line| line.contains(stop["id"].as_str().unwrap_or("no id")))
-    };
+    let told = ends.first().and_then(|at| journal.lines().nth(*at));
+    let (ended, left) = told
+        .and_then(|line| line.split_once("; it didn't end: "))
+        .unwrap_or_default();
+    let id = |stop: &Value| stop["id"].as_str().unwrap_or("no id").to_owned();
     assert!(
         kept.len() == 2
             && ends.len() == 1
             && kept.iter().all(|kept| *kept < ends[0])
-            && names(&stops[0])
-            && !names(&stops[1]),
+            && ended.contains(&id(&stops[0]))
+            && !ended.contains(&id(&stops[1]))
+            && left == id(&stops[1]),
         "and both stops were kept before the resume was followed, as the journal has \
          them, so the one said after it was on disk by then and stands all the same: \
-         the resume names the earlier alone: {journal}"
+         the resume names the earlier alone as ended, and the later as left: {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

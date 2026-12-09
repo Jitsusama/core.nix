@@ -55,7 +55,13 @@ onLinux {
   # over the README's; lays parts no larger than a part may be, named by
   # an index whose sizes and hashes they match, under the letter the last
   # pass didn't use, so a pass that stops midway leaves the last list
-  # whole; reads again only a file that moved, a ticked box among them;
+  # whole; reads again only a file that moved, a ticked box among them,
+  # and none afresh once it has gone on too long, leaving a document
+  # midway, counting what it left, laying its list and keeping what the
+  # last pass kept of what it didn't ask after, and none again that alone
+  # took over half its reading time or was turned away for what it
+  # holds, so the next pass reads on, also after one that laid no list,
+  # and failing, its list laid, where it can't keep what it read;
   # follows no link and waits on no pipe, naming in its index a quest it
   # can't read and counting a document; and fails where there are no
   # quests to read (tests/open-quests-test.py), as the command itself,
@@ -78,16 +84,19 @@ onLinux {
   # nothing of it written, one said to no quest, to one kept home or to
   # one ended or not listed; withholds words shaped like a secret, one
   # that straddles the cut, hides behind what shows as nothing, is
-  # joined to a word by it, stands against one of a terminal's control
-  # codes or is one in any reading of its codes among them, and words
-  # of more such codes than a word in a colour takes or showing as
-  # nothing for longer than is gone through, each saying which;
+  # joined to a word by it or by one of a terminal's control codes,
+  # stands against such a code or is one in any reading of its codes
+  # among them, and words of more such codes than a word in a colour
+  # takes or showing as nothing for longer than is gone through, each
+  # saying which;
   # counts what is no record of the harness's, by any field's shape, and
   # sends nothing of it; sends half a pair of marks as what can't be
   # read and a byte that is no text as that; sends a
   # file's newest two thousand and a pass's newest six thousand and
   # counts the rest, a day at its most read in the unit's memory
-  # whatever it says; reads a pass's twelve newest files; counts a day
+  # whatever it says; counts as left out what a pass gone on too long
+  # doesn't weigh, and lays its list; reads a pass's twelve newest
+  # files; counts a day
   # that is a link, a folder, too large or dated further ahead, and a
   # file under no day's name, reads the others, and lists as days only
   # those it read; says that no record is there yet without failing;

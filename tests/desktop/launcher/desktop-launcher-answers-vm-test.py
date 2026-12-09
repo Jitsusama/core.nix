@@ -1317,14 +1317,11 @@ def firmware_reads(shown: Json) -> str:
 def last_place(shown: Json) -> str:
     """Give the last of this machine's own places the launcher lists, or nothing.
 
-    Its commands come after, and Machines, the realm's others, after its own.
+    Its commands come after, and what its realm holds, Machines and Receptors, after its own.
     """
+    realms = {"collection:machines", "collection:receptors"}
     places = [str(thing["is"]) for thing in shown["things"]]
-    held = [
-        place
-        for place in places
-        if not place.startswith("command:") and place != "collection:machines"
-    ]
+    held = [place for place in places if not place.startswith("command:") and place not in realms]
     return held[-1] if held else ""
 
 
@@ -1334,8 +1331,8 @@ def test_firmware_says_whats_offered_and_holds_each_devices_version(desktop: Des
     said = "$XDG_RUNTIME_DIR/fwupd"
     # With nothing offered, as the laptop's fwupd says, it's up to date,
     # the last of this machine's own places, after Lag where Lag is shown
-    # (only once something has lagged), and before Machines and its
-    # commands.
+    # (only once something has lagged), and before Machines, Receptors and
+    # its commands.
     desktop.as_account("qs ipc call launcher toggle")
     desktop.launcher_ready()
     machine.send_chars("machine ", delay=KEY_PACE)

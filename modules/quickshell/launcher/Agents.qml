@@ -773,8 +773,11 @@ Provider {
             triesMoves += 1;
         if (moved.some(key => String(key).startsWith("closed:")))
             closedMoves += 1;
-        if (moved.some(key => String(key).startsWith("talks:")))
+        if (moved.some(key => String(key).startsWith("talks:"))) {
             talksMoves += 1;
+            for (const key of moved.filter(each => String(each).startsWith("talks:agents:")))
+                receiptsHeard(String(key).slice("talks:agents:".length));
+        }
         if (changed.some(key => String(key).startsWith("start:")))
             sproutsKept(held);
         if (!moved.some(rowKey))
@@ -2190,11 +2193,20 @@ Provider {
             // for a session not heard yet (topGoTo) and still not heard as
             // it's pressed has nowhere to go, and says so on Agents as a
             // notice's Go To does for a session no longer here, the
-            // launcher having shut for it by then.
+            // launcher having shut for it by then, in the words the
+            // launcher has for it (its goneSaid: not heard yet while no
+            // session here was). Where nothing is said, over a launcher
+            // he's opened again by then or with none to say it, the
+            // journal says the key went nowhere and what was known.
             switch: () => act("switch", { later: true, run: () => {
                 const going = current();
                 if (going.unheard === true) {
-                    provider.launcher?.toldGone?.();
+                    if (provider.launcher?.toldGone?.() !== true)
+                        console.info("launcher: Go To found no session at "
+                            + `${JSON.stringify(String(session.address).toUpperCase())},`
+                            + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
+                            + ` and said nothing: ${provider.launcher ? "the launcher was in use"
+                                : "there was no launcher to say it"}`);
                     return;
                 }
                 provider.heard(session.address);
@@ -2549,6 +2561,13 @@ Provider {
     property var sproutMarked: ({})
     property string sprouting: ""
     property int sprouts: 0
+    // How the start asked as the act `key` stands, said as it ends (Sprouting.ended's
+    // `how`), then, for one that started held, once more: `{ started: true, up: true,
+    // address, machine }` as its session comes up, the address it goes by then, which
+    // the node's answer never names, or `{ started: false, why }` where it wasn't up in
+    // time. For a start asked from outside Start New Work's rows, which no row's state
+    // says: the void's line tells the void by it (TalkLine.qml's startStood).
+    signal sproutStood(string key, var how)
     // When each act was last pressed, by its key, so a start still coming
     // up never says over what a later Return on its act says (said, below).
     property var sproutPressed: ({})
@@ -2917,6 +2936,7 @@ Provider {
             : `couldn't sprout new work: ${how.why}`);
         sproutsMade = StartSaid.made(sproutsMade,
             { key: key, words: sproutGiven.words, on: sproutGiven.on }, how, Date.now());
+        sproutStood(key, how);
         if (how.started && how.held !== "") {
             openings = openings.concat([Openings.opening(how, key, sproutGiven, Date.now())]);
             openSprouted();
@@ -3163,6 +3183,8 @@ Provider {
             sproutsMade = StartSaid.forgot(sproutsMade, one);
         });
         const told = late.concat(stood.gone.map(one => ({ one, text: said(one, "lost") })));
+        told.slice(late.length).forEach(lost => sproutStood(lost.one.key,
+            { started: false, why: lost.text }));
         stood.up.forEach(one => {
             const text = openOne(one);
             if (text !== "")
@@ -3203,6 +3225,8 @@ Provider {
         takeBack(one);
         // Its session's address only with reports on, as main said it.
         Report.say(`new work held ${one.held} is session ${one.session.address}`);
+        sproutStood(one.key, { started: true, up: true, address: one.session.address,
+            machine: one.machine });
         const waits = Sprouting.waitsOn(launcher, one.key, one.keys, one.letters);
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);
@@ -3630,17 +3654,21 @@ Provider {
         // One refused so is the exception to nothing being kept: they're his words, pressed
         // for an ask that went as he pressed, so its Talk shows them not delivered
         // (TalkAnswers.refusedKept), and the journal says it happened, never what he said.
+        // Its line there says why in words of its own, short and true whatever the session
+        // asks later, where the foot's whole sentence said twice that it wasn't sent.
         const asksNow = TalkAnswers.asksOf(wantOf(to));
         const says = chose.answers.says ?? asksNow;
         const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
             says: says, drawn: chose.answers, asksNow: asksNow };
         const fromJoel = Sprouting.fromJoel(launcher);
-        const refused = TalkAnswers.answerRefused(fromJoel, asked,
-            Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
+        const refusals = Words.of("verb:agent:talk").said ?? {};
+        const refused = TalkAnswers.answerRefused(fromJoel, asked, refusals,
+            sessionAt(address)?.title ?? to);
         const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
             chose.typed), { says: says });
         if (refused !== null) {
-            const unsent = TalkAnswers.refusedKept(one, fromJoel, asked, refused);
+            const unsent = TalkAnswers.refusedKept(one, fromJoel, asked,
+                refusals.answerMovedWhy ?? refused);
             if (unsent !== null) {
                 answeredTo = Object.assign({}, answeredTo, { [to]: unsent });
                 console.info(`launcher: an answer to ${to} wasn't sent, as it asks something`
@@ -3654,11 +3682,39 @@ Provider {
             answeredTo = Object.assign({}, answeredTo,
                 { [to]: TalkAnswers.kept(answeredTo[to], changed) });
         };
-        keep(one);
-        answerWant(address, fields, (put, why, unheard) => {
-            keep(TalkAnswers.put(one, put, why, unheard));
+        // It names a talk of its own, which its session says how it went on (receiptsHeard).
+        answersNamed += 1;
+        const sent = Object.assign({}, one,
+            { talk: TalkAnswers.receiptId(Date.now(), answersNamed) });
+        keep(sent);
+        const named = Object.assign({}, fields, { talk: sent.talk });
+        answerWant(address, named, (put, why, unheard) => {
+            keep(TalkAnswers.put(sent, put, why, unheard));
+            // Its session may have said of it before the node did, and the node's word laid
+            // over that would read answered again.
+            receiptsHeard(to);
             then(put, why, unheard);
         });
+    }
+
+    // How many answers have named a talk, each one's own count, so two of one moment name two.
+    property int answersNamed: 0
+    // What the session at `address` said came of his answers, as the agents daemon serves it
+    // beside its talks (modules/agents/src/receipts.rs): the node says an answer is put as
+    // its steer is written, before its session reads it, and a session takes nothing of one
+    // to an ask it has raised again or lowered since. Until this nothing came back, and its
+    // Talk went on saying answered (#9167's round). One it took nothing of reads not
+    // delivered, with why in words of the launcher's own, and the journal says it happened.
+    function receiptsHeard(address) {
+        const to = String(address).toUpperCase();
+        const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
+        const why = (Words.of("verb:agent:talk").said ?? {}).answerUntakenWhy ?? "";
+        const now = TalkAnswers.receipted(answeredTo[to], receipts, why);
+        if (now === answeredTo[to])
+            return;
+        answeredTo = Object.assign({}, answeredTo, { [to]: now });
+        console.info(`launcher: ${to} took nothing of an answer the node had put, having`
+            + " asked again or moved on by then: its Talk says it wasn't delivered");
     }
 
     property string fedBack: ""

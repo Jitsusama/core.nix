@@ -183,8 +183,9 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
-        // Why answerKept refuses an answer (a walk's, or a second to an ask), keeping nothing,
-        // or "" where it takes it.
+        // Why answerKept refuses an answer (a walk's, or a second to an ask), or "" where it
+        // takes it. Agents' own keeps one refused for its ask having moved, to show in its
+        // Talk (TalkAnswers.refusedKept); this keeps none, since no case here reads a Talk.
         property string refuses: ""
         // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
         // once one went there unheard, refusing it as answered already; and when each went.
@@ -193,7 +194,7 @@ ShellRoot {
         property var unheardAt: ({})
 
         // As Agents' answerKept, which keeps the answer among the session's before it goes,
-        // or refuses it, keeping and sending nothing.
+        // or refuses it, sending nothing.
         function answerKept(address, fields, chose, then) {
             const went = unheardAt[address];
             if (refuses !== "" || (holds && went !== undefined && Date.now() - went < heldFor)) {
@@ -2262,9 +2263,18 @@ ShellRoot {
         const next = reads()[0] ?? null;
         const listedNext = [next?.id === first.id, next?.title ?? null,
             first.id in now.lookAnswers];
-        // The first's row, held still on screen, answers nothing of the second.
+        // The first's row, held still on screen, answers nothing of the second, and the
+        // foot says why: a Return that did nothing and said nothing read as one unheard.
+        const footStale = theLauncher.said;
+        theLauncher.said = [];
         now.answerLook(first, seen);
         const staleSent = sends(fromFirst).length;
+        const staleSaid = JSON.stringify(theLauncher.said);
+        theLauncher.said = footStale;
+        expect("a press on the first's row once a second is heard under its id says it was"
+            + " shown again",
+            staleSaid === JSON.stringify([["it was shown again since, so nothing was sent \u00b7"
+                + " it's listed as it now reads", ""]]), staleSaid);
         if (next !== null)
             now.answerLook(next, seen);
         expect("a second look its session raised under the first's id is his to read, his"
@@ -3479,6 +3489,82 @@ ShellRoot {
                 && now.lookSide(nobody, Date.now(), now.forYouSaid(Date.now()))
                     === "Keep It not answered \u00b7 no session to tell",
             JSON.stringify(now.lookSide(nobody, Date.now(), now.forYouSaid(Date.now()))));
+        // A file's look shown again keeps its id and names another showing (#9183's round):
+        // his answer names the showing he was shown and is kept with it, so told again as
+        // the same showing it stays answered, and once it names another the answer is let
+        // go and the look is his again. A press on a row drawn before it was shown again
+        // sends nothing, keeps nothing and says so on his foot.
+        const textsShown = now.lookTexts;
+        const showing = (count, why) => JSON.stringify({ v: 1, id: "w", kind: "pr",
+            at: root.lookedAt, target: "https://example.com/pull/3", title: "Shown twice",
+            why: why, state: "waiting", address: "leftw", raised: count,
+            choices: [{ value: "merge", label: "Queue It" }] });
+        const told = text => {
+            now.lookTexts = Object.assign({}, textsShown, { "w.json": text });
+            return now.looksSplit.waiting.find(one => one.id === "w");
+        };
+        const waitsShown = () => now.looks.waiting.some(one => one.id === "w");
+        const drawnOnce = told(showing(1, "Because."));
+        const steersShown = Sessions.steered.length;
+        now.answerLook(drawnOnce, queue);
+        const answeredOnce = [Sessions.steered.slice(steersShown).map(one => one.fields?.raised),
+            waitsShown(), now.lookAnswers.w?.raised ?? null];
+        told(showing(1, "Because, said otherwise."));
+        const sameShowing = [waitsShown(), now.lookAnswers.w?.taken === true];
+        told(showing(2, "Because."));
+        const shownAgain = [waitsShown(), "w" in now.lookAnswers];
+        expect("an answer to a file's look is kept for the showing it names, and let go once"
+            + " the look names another",
+            JSON.stringify([answeredOnce, sameShowing, shownAgain]) === JSON.stringify(
+                [[[1], false, 1], [false, true], [true, false]]),
+            JSON.stringify([answeredOnce, sameShowing, shownAgain]));
+        const footShown = theLauncher.said;
+        theLauncher.said = [];
+        now.answerLook(drawnOnce, queue);
+        const stalePress = [Sessions.steered.length - steersShown, "w" in now.lookAnswers,
+            theLauncher.said];
+        theLauncher.said = footShown;
+        expect("a press on a row drawn before its look was shown again sends nothing and"
+            + " says so",
+            JSON.stringify(stalePress) === JSON.stringify([1, false,
+                [["it was shown again since, so nothing was sent \u00b7 it's listed as it"
+                    + " now reads", ""]]]),
+            JSON.stringify(stalePress));
+        // His answer to the look as it now reads is taken, which takes it off his list. The
+        // row drawn at its first showing still answers nothing, and lays nothing over the
+        // answer kept for the second: asked of his list, it found no look there and sent
+        // (#9209's round).
+        const drawnTwice = now.looksSplit.waiting.find(one => one.id === "w");
+        now.answerLook(drawnTwice, queue);
+        const steersTwice = Sessions.steered.length;
+        theLauncher.said = [];
+        now.answerLook(drawnOnce, queue);
+        const staleOver = [Sessions.steered.length - steersTwice,
+            now.lookAnswers.w?.raised ?? null, now.lookAnswers.w?.taken === true,
+            theLauncher.said.length];
+        theLauncher.said = footShown;
+        expect("a press on a row of an older showing, once the newer is answered, sends"
+            + " nothing, keeps the newer's answer and says so",
+            JSON.stringify(staleOver) === JSON.stringify([0, 2, true, 1]),
+            JSON.stringify(staleOver));
+        // An answer that failed, or is still on its way, as its look is shown again is let
+        // go as a taken one is, so the look is his again either way.
+        const keptShown = Object.assign({}, now.lookAnswers);
+        delete keptShown.w;
+        now.lookAnswers = { w: { label: "Queue It", at: 1, sent: 0, failed: "untaken",
+            raised: 2 } };
+        told(showing(3, "Because."));
+        const failedLetGo = ["w" in now.lookAnswers, waitsShown()];
+        now.lookAnswers = { w: { label: "Queue It", at: 1, sent: 0, raised: 3 } };
+        told(showing(4, "Because."));
+        const outLetGo = ["w" in now.lookAnswers, waitsShown()];
+        expect("an answer failed or still out as its look is shown again is let go too",
+            JSON.stringify([failedLetGo, outLetGo])
+                === JSON.stringify([[false, true], [false, true]]),
+            JSON.stringify([failedLetGo, outLetGo]));
+        // The cases after read the answers as they stood before this look.
+        now.lookAnswers = keptShown;
+        now.lookTexts = textsShown;
         // A look a cloud room's session raised as its want (LookWants.js): answered through
         // answerKept, naming the want it was read from, and once; one answerKept refuses keeps
         // nothing, so its choices stay; and one For You no longer lists isn't answered.
@@ -3545,11 +3631,20 @@ ShellRoot {
         Sessions.wanting = [];
         now.lookAnswers = {};
         const answeredListed = agents.answered.length;
+        const footListed = theLauncher.said;
+        theLauncher.said = [];
         if (wantLook !== null)
             now.answerLook(wantLook, mergeIt);
-        expect("a room's look For You no longer lists isn't answered",
-            agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers),
-            JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers]));
+        const unlistedSaid = JSON.stringify(theLauncher.said);
+        theLauncher.said = footListed;
+        // Only that it's off his list, which is all that's known: its session lowering it,
+        // its machine going out of reach and his putting it off all leave it unlisted.
+        expect("a room's look For You no longer lists isn't answered, and the foot says so",
+            agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers)
+                && unlistedSaid === JSON.stringify(
+                    [["it isn't on your list any more, so nothing was sent", ""]]),
+            JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers,
+                unlistedSaid]));
         // Once the node took the first answer, none is on its way (Looks.js's awaiting), and
         // a second is still held: by the want's own "answered already", and by For You's
         // moving the look to History, which leaves it unlisted, either alone enough.
