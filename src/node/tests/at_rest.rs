@@ -193,6 +193,63 @@ async fn a_link_dialled_out_of_its_rest_is_let_rest_no_sooner_than_it_is_awaited
         .expect("awaited no longer, it rests as its row says");
 }
 
+// A row is counted toward a rest only from when its link is awaited
+// no longer: what it was counted from before its link came to be
+// awaited is let go. The look skipped a link awaited and left what
+// it had counted standing, so a row counted before its rest was
+// asked, a link in between, rested at the look the minute ended
+// and not a whole stretch after it, as the page says it does (the
+// tests' keeper's rows of 9 December 2026, and its council's F1,
+// F2). The stretch here is a minute, so a count from the minute's
+// end is told from one that ran through it.
+#[tokio::test(start_paused = true)]
+async fn a_row_counted_before_its_link_was_awaited_is_counted_anew_from_the_minutes_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut claims) = linking_rooms(dir.path());
+    let pace = Pace {
+        apart: 60,
+        ..Pace::USUAL
+    };
+    let began = jiff::Timestamp::now();
+    let on = |seconds: i64| began + jiff::SignedDuration::from_secs(seconds);
+    let mut due = rested::Due::new();
+    skiff.rest_look(&mut due, pace, began);
+    assert!(due.contains_key("wren"), "wren's row is counted from now");
+
+    rested(&skiff, &mut claims, "wren", began.as_second());
+    assert!(
+        skiff.at_rest.dial("wren", "a start names it"),
+        "wren, at rest, is dialled again"
+    );
+    let claim = skiff.store.claim("wren").expect("the claim is asked for");
+    let _claim = claim.expect("no link holds it");
+    let _ = store::reached(&skiff.store, "wren");
+    skiff.rest_look(&mut due, pace, on(10));
+    assert!(
+        !due.contains_key("wren"),
+        "awaited, it is counted no longer from before its rest"
+    );
+
+    tokio::time::advance(DIALLED_FOR).await;
+    skiff.rest_look(&mut due, pace, on(60));
+    assert_eq!(
+        skiff.at_rest.taken("wren", 0),
+        None,
+        "at the minute's end no rest is asked of it: it is counted from there"
+    );
+    skiff.rest_look(&mut due, pace, on(119));
+    assert_eq!(
+        skiff.at_rest.taken("wren", 0),
+        None,
+        "nor a second short of a whole stretch after the minute"
+    );
+    skiff.rest_look(&mut due, pace, on(120));
+    skiff
+        .at_rest
+        .taken("wren", 0)
+        .expect("a whole stretch after the minute's end, it rests as its row says");
+}
+
 // A link rests only once its row said so at every look for as long
 // as the pace says, so one look at a room between two pieces of work
 // drops nothing. KP0L6A's term (901cb74d): a rest is refused, and the
