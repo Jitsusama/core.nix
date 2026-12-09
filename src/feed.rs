@@ -3311,6 +3311,20 @@ mod tests {
         }
     }
 
+    // A room's door tells a desk's feeding the node said as itself
+    // from the node's other words by what it says of feeding a desk,
+    // so every desk's words must hold these, whichever way they end
+    // and whichever receptor's item they open with.
+    #[test]
+    fn every_desks_words_say_the_node_feeds_a_desk() {
+        for source in [Source::Github, Source::Reviews] {
+            for quest in [None, Some("ID")] {
+                let words = desked(quest).words(source);
+                assert!(words.contains("The node feeds your desk this"), "{words}");
+            }
+        }
+    }
+
     // The words said they named no place the change opens, while the
     // line itself opens with its receptor's name, the one thing that
     // tells a change of GitHub's from one of the same name that the
