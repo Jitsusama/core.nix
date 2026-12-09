@@ -29,6 +29,15 @@ impl Reached {
         json!({ "machine": self.machine, "realm": self.realm, "asked": self.asked })
     }
 
+    /// Its machine's name, with its realm in brackets where it has
+    /// one, so the same machine in two realms reads as two.
+    pub fn named(&self) -> String {
+        match &self.realm {
+            Some(realm) => format!("{} (in {realm})", self.machine),
+            None => self.machine.clone(),
+        }
+    }
+
     /// From what a stop paused kept, as [`Reached::kept`] writes it; one
     /// kept before it was asked reads as not asked.
     pub fn from_kept(kept: &Value) -> Option<Reached> {

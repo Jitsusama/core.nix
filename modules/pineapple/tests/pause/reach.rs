@@ -346,7 +346,8 @@ fn a_machine_a_stop_kept_twice_is_one_machine_asked_where_either_naming_was() {
         paused["machines"] = asked.iter().map(|asked| mac(*asked)).collect();
         fs::write(&path, paused.to_string()).expect("rewritten");
         resumed(&state, 2);
-        let before = pause::left(&state).pop();
+        let mut before = pause::left(&state);
+        before.retain(|one| one.contains("mac"));
         here.asked.clear();
         here.unreached = Some("machine=mac");
         pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
@@ -354,13 +355,13 @@ fn a_machine_a_stop_kept_twice_is_one_machine_asked_where_either_naming_was() {
         let kept = held.then(|| after["machines"].clone());
         assert_eq!(
             (
-                before.as_deref(),
+                before,
                 asked_with(&here, "machine=mac").len(),
                 kept,
                 after["undone"].is_null()
             ),
             (
-                Some("mac not yet resumed"),
+                vec!["mac not yet resumed".to_owned()],
                 1,
                 held.then(|| serde_json::json!([mac(true)])),
                 held

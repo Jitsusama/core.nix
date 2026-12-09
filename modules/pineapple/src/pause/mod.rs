@@ -424,8 +424,8 @@ pub fn left(state: &Path) -> Vec<String> {
         }
         let kept = paused["machines"].as_array().into_iter().flatten();
         let machines: Vec<String> = Reached::once(kept.filter_map(Reached::from_kept))
-            .into_iter()
-            .map(|one| one.machine)
+            .iter()
+            .map(Reached::named)
             .collect();
         if !machines.is_empty() {
             left.push(format!("{} not yet resumed", machines.join(", ")));

@@ -478,12 +478,15 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
     ]);
     fs::write(&kept, older.to_string()).expect("the stop as an older one kept it");
     fs::remove_file(state.join(RECORD)).expect("the record taken away");
+    let mut left = pause::left(&state);
+    left.retain(|one| one.contains("mac"));
     here.asked.clear();
     let took = pause::settle(&twice, &state, "here", 2, &mut here).expect("settles");
     let (_, line) = typed_after(&state, &took);
     assert_eq!(
-        (line, json(&kept)["machines"].clone()),
+        (left, line, json(&kept)["machines"].clone()),
         (
+            vec!["mac, mac (in work) not yet resumed".to_owned()],
             format!(
                 "resuming every session on here; mac and mac (in work) {HOLDS_ON}; other \
                  agents carry on within a minute\n"
@@ -493,10 +496,11 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
                 {"machine": "mac", "realm": "work", "asked": true},
             ])
         ),
-        "and the undo of a stop kept naming it twice takes the Mac as one machine, \
-         asked if either naming was, and as one more in the realm it was reached in \
-         besides: one stop's record is owed back, so its line counts no stops, and \
-         it is kept once for each to be asked: {took:?}"
+        "and a stop kept naming it twice is said, where nothing is undone yet, to \
+         leave the Mac and the Mac in its realm not yet resumed, each once; its undo \
+         takes the Mac as one machine, asked if either naming was, and as one more \
+         in the realm it was reached in besides: one stop's record is owed back, so \
+         its line counts no stops, and it is kept once for each to be asked: {took:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
