@@ -640,7 +640,8 @@ enum Action {
     /// keeps of a tree it cut, naming the tree's `path` and the
     /// `sessions` it was cut for, and asks the node at `--socket`
     /// how each of those stands here. A line each: the tree is
-    /// kept, or may go, and why; then the count of each. A tree
+    /// kept, may go, or is neither, and why; then the count of
+    /// each. A tree
     /// may go only where every session that claims it ended here
     /// for good longer ago than the grace, by rules this takes;
     /// one that runs, is parked, was carried away or isn't known
@@ -649,13 +650,20 @@ enum Action {
     /// by that path, of a tree within it and of one around it.
     /// It removes nothing. The rules it takes are `own` with
     /// `seen`, as a node says that notes a hold's end by when it
-    /// last saw the session running there; an end by `own` alone
-    /// keeps its tree, since a node older than `seen` could note
-    /// a session carried away as ended here; every end such a
-    /// node noted reads so while the node keeps it and as no
-    /// end taken after, and its tree is freed by hand, once no other
-    /// machine says the session stands there. What removes a
-    /// tree holds each session's `by` to those two itself. One
+    /// last saw the session running there. An end by `own` alone
+    /// frees no tree, since a node older than `seen` could note
+    /// a session carried away as ended here, and every end such
+    /// a node noted reads so while the node keeps it. Its tree
+    /// is said `lesser`, neither kept nor free, once the grace
+    /// is past and nothing else keeps it: the node tells an end
+    /// only while no other machine says anything of its session,
+    /// and what removes the tree first reads, in its quest's
+    /// handover on this machine, that no carry started that
+    /// session elsewhere, keeping the tree where that handover
+    /// is gone; one cleared and made again before the end was
+    /// noted shows no such carry, so that reading is no proof.
+    /// What removes a tree said `free` holds each session's
+    /// `by` to those two itself. One
     /// end by the two is still wrong: a session that left more
     /// than an hour after its carry was ordered, whose hold
     /// outlived it, unheard of here since; only `--grace`

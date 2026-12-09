@@ -18485,14 +18485,15 @@ that cut it. A claim is a file of JSON in FOLDER whose name ends
 for; it asks the node at SOCKET how each stands, 256 an ask and each ask
 on a connection of its own, its sending and its answer each given up on
 after thirty seconds once the node is connected to, and prints of each
-claim, in the order of their names, that its tree is kept or may go and
-why, then the count of each. `-o json` prints `{"claim", "tree", "is",
-"why", "sessions"}` a line, `is` being `kept` or `free` and `sessions`
-each id the claim names as the node said it stands, `unknown` where its
-answer left the id out and none where the claim is `unread`, and last
-`{"claims", "free", "kept", "runs", "parked", "carried", "unknown",
-"grace", "unjudged", "seat", "rules", "shared", "unnamed", "unread"}`,
-each a count of claims. Each session a claim names keeps its tree in one
+claim, in the order of their names, that its tree is kept, may go or is
+neither, and why, then the count of each. `-o json` prints `{"claim",
+"tree", "is", "why", "sessions"}` a line, `is` being `kept`, `free` or
+`lesser` and `sessions` each id the claim names as the node said it
+stands, `unknown` where its answer left the id out and none where the
+claim is `unread`, and last `{"claims", "free", "lesser", "kept",
+"runs", "parked", "carried", "unknown", "grace", "unjudged", "seat",
+"rules", "shared", "unnamed", "unread"}`, each a count of claims. Each
+session a claim names keeps its tree in one
 way or is an end taken: one `ended` with a `by` of exactly `own` then
 `seen`, those two in that order and no other, and a `since` longer ago
 than `--grace HOURS`, a day unasked and never less than an hour. A tree
@@ -18500,18 +18501,34 @@ is `free`, its `why` `ended`, only where every session its claim names
 is such an end, no other claim kept in its own
 right names that tree, one it is within or one within it, as their paths
 are written, and every claim in FOLDER reads far enough to name its
-tree. Else it is `kept` by the first of these that holds of its claim or
+tree. It is `lesser`, its `why` `lesser` too, neither kept nor free,
+where all of that holds but that one of those ends, of its own claim or
+of another claim of that tree, of one it is within or of one within it,
+has a `by` of fewer of those rules in their order, `own` alone, and a
+`since` as long ago. The node tells an end only while no other machine
+says anything of its session, so what such an end may still hide is a
+session a carry started elsewhere of which this node has heard nothing
+since. What removes a `lesser` tree first finds no done file and no
+start mark of that session in its quest's handover on this machine,
+keeps the tree where that handover is gone or can't be read, and keeps
+one where git shows work that clone alone holds; this says `lesser` and
+reads none of it. That reading is needed and is no proof: a handover
+cleared away and made again before the end was noted shows no carry of
+a session that left alive, so what a remover may take by it is for the
+one that answers for this machine's safety to say of that remover.
+Else it is `kept` by the first of these that holds of its claim or
 of a session it names: `unread`, a claim that isn't a file of JSON of a
 megabyte at most, or names no tree by a path below the root with no `..`
 in it, or a session that is no id of 128 bytes at most; `unnamed`, one
 naming no session; `runs`; `parked`; `carried`; `unknown`, an id the
-answer leaves out among them; `grace`, an end by exactly those two
-younger than that; `unjudged`, an end with no `by`, or one by exactly
-those two with no `since` that reads; `seat`, an end whose `by` says
+answer leaves out among them; `grace`, an end by those two, or by `own`
+alone, younger than that; `unjudged`, an end with no `by`, or one by
+those two or by `own` alone with no `since` that reads; `seat`, an end
+whose `by` says
 `seat`, as a room's does, which frees no tree until a word says the
 node watched that seat's leaving through its whole hold; `rules`, an
-end by any other `by`, as a later node may say one, and as a node older
-than `seen` said `own` alone; and `shared`, where only another claim
+end by any other `by`, as a later node may say one; and `shared`, where
+only another claim
 keeps it: one of that tree, of one around it or of one within it,
 an `unread` one whose `path` reads among them, or one that names no tree
 that reads, which may claim any and so keeps every tree; a `shared`
@@ -18524,10 +18541,14 @@ account's to write, so a socket only told could say every session ended.
 The socket named is its caller's word all the same, as a claim's `path`
 is its writer's: what removes a tree names the node's own socket itself,
 holds the tree's path from the harness that cut it, follows that path's
-links before it compares it, and reads its claim again as it does. It
-holds each session's `by` in this answer to exactly those two itself
-and never rests on `is` alone, since a `mycelium` older than this rule
-takes `own` alone and says `free` of it. A
+links before it compares it, and reads its claim again as it does. Of
+a tree said `free` it holds each session's `by` in this answer to
+exactly those two itself and never rests on `is` alone, since a
+`mycelium` older than this rule takes `own` alone and says `free` of
+it. Of one said `lesser` no `by` vouches, and a claim may be so by
+another claim's end, which its line doesn't name: what removes it weighs
+the sessions of every claim of that tree, of one it is within and of one
+within it, whatever this says of that claim. A
 folder it can't list and one holding more than 65,536 claims fail and
 print nothing, and so, where any claim that reads whole names a session,
 do a node that isn't there, one that refuses and one that takes any ask
@@ -18535,8 +18556,8 @@ or answers it late; the connecting itself is bounded by nothing here.
 Where none does, no node is asked and every tree is kept. A session that
 ended before its node's record of ends began is `unknown` for good, so
 its tree is never said free here and is the harness's to judge by what
-else it knows. An end by `own` alone is kept for the one end its node
-couldn't tell from a true one: where sessions ran as that node's own
+else it knows. An end by `own` alone frees no tree for the one end its
+node couldn't tell from a true one: where sessions ran as that node's own
 account, a session carried away whose hold there ended more than an hour
 after its carry was ordered, once no other machine said anything of it,
 was noted ended by `own`, and is told as it was noted for as long as it
@@ -18544,8 +18565,9 @@ is kept. So such an end frees no tree here, whichever session it is of,
 as the command's help says. Every end a node noted before it said `seen`
 reads so for as long as the node keeps it, and as no end taken once it
 doesn't, those that flaw never touched among them, so their trees are
-never said free here and are freed by hand, once no other machine says
-the session stands there. An end by `own` then `seen` is still wrong of
+never said free here: each is said `lesser` once nothing else keeps it,
+for what removes trees to weigh as above. An end by `own` then `seen` is
+still wrong of
 one session: where sessions run as the node's own account, one that left
 more than an hour after its carry was ordered, whose hold outlived it,
 is noted ended with that hold, and is told so while no machine's word of

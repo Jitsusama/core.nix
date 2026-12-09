@@ -1,8 +1,8 @@
 //! Which trees cut for sessions are still claimed: each claim a
 //! harness keeps of a tree, read from a folder, with how each
 //! session it names stands as the node asked says by its id
-//! ([`crate::wire::Stands`]). It says of each that its tree is kept
-//! or may go and why, and counts them. It removes nothing: what
+//! ([`crate::wire::Stands`]). It says of each that its tree is kept,
+//! may go or is neither and why, and counts them. It removes nothing: what
 //! removes a tree is the harness's own sweep, which holds the
 //! tree's record, its locks and its quest, and reads this as one
 //! more witness.
@@ -28,10 +28,18 @@
 //! sessions run as another account than its node judges one, since
 //! no word yet says the node watched that seat's leaving through
 //! the whole hold; and an end judged by any rules but the ones
-//! taken here, as a later node may say, or an older one: an end
-//! by `own` alone was noted by a node that took a hold's end as its
-//! session's last word, which a session carried away may have
-//! spoken past. A claim that can't be read,
+//! taken here, as a later node may say. An end by fewer of the
+//! rules taken here, in their order, is said apart, its tree
+//! neither kept nor free: an end by `own` alone was noted by a node
+//! that took a hold's end as its session's last word, which a
+//! session carried away may have spoken past. The node tells an
+//! end only while no other machine says anything of its session,
+//! so what is left is a session started elsewhere that this node
+//! never heard of again, and what removes a tree weighs that by
+//! what a carry leaves in its quest's handover here, which isn't
+//! read here and is no proof: a handover cleared away before the
+//! end was noted says nothing of a session that left alive, so one
+//! that is gone keeps its tree. A claim that can't be read,
 //! or names no tree or no session, keeps its tree too: the node can
 //! say nothing of it. And a tree is one thing however many claims
 //! name it by one path: one a claim keeps, one within it and one it
@@ -50,6 +58,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
+use std::ops::Bound;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 use std::{fs, io};
@@ -108,7 +117,8 @@ pub struct Claim {
     pub sessions: Option<Vec<String>>,
 }
 
-/// Why a tree is kept or may go, the first of these that holds.
+/// Why a tree is kept, may go or is neither, the first of these
+/// that holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Why {
@@ -124,18 +134,23 @@ pub enum Why {
     Carried,
     /// The node doesn't know that a session that claims it ended.
     Unknown,
-    /// A session that claims it ended by the rules taken here, less
-    /// than the grace ago.
+    /// A session that claims it ended by the rules taken here, or
+    /// by fewer of them in their order, less than the grace ago.
     Grace,
     /// The end of a session that claims it says no rule, or is by
-    /// the rules taken here and says no time that reads.
+    /// the rules taken here or fewer of them in their order and
+    /// says no time that reads.
     Unjudged,
     /// A session that claims it ended by a seat's rules.
     Seat,
     /// The end of a session that claims it was judged by rules that
-    /// aren't taken here: a later node's, or `own` alone, an older
-    /// one's.
+    /// aren't taken here, as a later node's.
     Rules,
+    /// Every session that claims it ended longer ago than the
+    /// grace, and one that claims it, a tree it is within or one
+    /// within it by fewer of the rules taken here, in their order,
+    /// as an older node noted it: neither kept nor free.
+    Lesser,
     /// Every session its claim names ended so, yet another claim,
     /// kept in its own right, names this tree, one it is within
     /// or one within it, or can't be read far enough to say which
@@ -146,12 +161,18 @@ pub enum Why {
     Ended,
 }
 
-/// Whether a tree is kept or may go.
+/// Whether a tree is kept or may go, or neither.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Is {
     /// Something still claims it, or nothing can say.
     Kept,
+    /// Nothing this node knows claims it, and the end of a session
+    /// that claimed it, a tree it is within or one within it was
+    /// noted by lesser rules than are taken here ([`Why::Lesser`]):
+    /// it may go only by what else whoever removes it reads, never
+    /// by this alone.
+    Lesser,
     /// Nothing claims it any more.
     Free,
 }
@@ -163,7 +184,7 @@ pub struct Judged {
     pub claim: String,
     /// The tree it claims, where it reads that far and names one.
     pub tree: Option<String>,
-    /// Whether that tree is kept or may go.
+    /// Whether that tree is kept, may go or is neither.
     pub is: Is,
     /// Why.
     pub why: Why,
@@ -178,6 +199,7 @@ pub struct Judged {
 pub struct Counts {
     claims: usize,
     free: usize,
+    lesser: usize,
     kept: usize,
     runs: usize,
     parked: usize,
@@ -314,13 +336,16 @@ fn why(stands: &Stands, now: jiff::Timestamp, grace: jiff::SignedDuration) -> Wh
     if by.iter().any(|rule| rule == SEAT) {
         return Why::Seat;
     }
-    if by.iter().map(String::as_str).ne(TAKEN) {
+    // Fewer of the rules taken, in their order: `own` alone.
+    let lesser = by.len() < TAKEN.len() && by.iter().zip(TAKEN).all(|(rule, taken)| rule == taken);
+    if !lesser && by.iter().map(String::as_str).ne(TAKEN) {
         return Why::Rules;
     }
     let Ok(since) = since.parse::<jiff::Timestamp>() else {
         return Why::Unjudged;
     };
     match since.checked_add(grace) {
+        Ok(past) if past <= now && lesser => Why::Lesser,
         Ok(past) if past <= now => Why::Ended,
         _ => Why::Grace,
     }
@@ -352,10 +377,10 @@ fn judged(
     Judged {
         claim: claim.claim.clone(),
         tree: claim.tree.clone(),
-        is: if why == Why::Ended {
-            Is::Free
-        } else {
-            Is::Kept
+        is: match why {
+            Why::Ended => Is::Free,
+            Why::Lesser => Is::Lesser,
+            _ => Is::Kept,
         },
         why,
         sessions,
@@ -363,11 +388,15 @@ fn judged(
 }
 
 /// What is said of each of `claims`, in their order, a tree kept
-/// by one claim kept for all: a tree said free by its own claim is
+/// by one claim kept for all: a tree its own claim doesn't keep is
 /// kept where another claim, kept in its own right, names that
 /// tree, one it is within or one within it, as their paths are
 /// written, and where any claim names no tree that reads, since
-/// that one may claim any.
+/// that one may claim any. An end by lesser rules is one claim's
+/// for all too: a tree its own claim says free is said lesser
+/// where another claim, lesser in its own right, names that tree,
+/// one it is within or one within it, whatever a keeper beside
+/// makes of that other claim.
 #[must_use]
 pub fn all(
     claims: &[Claim],
@@ -379,26 +408,38 @@ pub fn all(
         .map(|claim| judged(claim, stands, now, grace))
         .collect();
     // By its parts, so one within another sorts right after it.
-    let kept: BTreeSet<PathBuf> = (all.iter())
-        .filter(|one| one.is == Is::Kept)
-        .filter_map(|one| one.tree.as_ref())
-        .map(|tree| Path::new(tree).components().collect())
-        .collect();
+    let trees = |is: Is| -> BTreeSet<PathBuf> {
+        (all.iter())
+            .filter(|one| one.is == is)
+            .filter_map(|one| one.tree.as_ref())
+            .map(|tree| Path::new(tree).components().collect())
+            .collect()
+    };
+    let (kept, lesser) = (trees(Is::Kept), trees(Is::Lesser));
     let any = all.iter().any(|one| one.tree.is_none());
     for one in &mut all {
-        let Some(tree) = (one.tree.as_ref()).filter(|_| one.is == Is::Free) else {
+        let Some(tree) = (one.tree.as_ref()).filter(|_| one.is != Is::Kept) else {
             continue;
         };
         let tree: PathBuf = Path::new(tree).components().collect();
-        let within = tree.ancestors().any(|above| kept.contains(above));
-        let holds = (kept.range::<PathBuf, _>(&tree..).next())
-            .is_some_and(|below| below.starts_with(&tree));
-        if any || within || holds {
+        if any || beside(&kept, &tree) {
             one.is = Is::Kept;
             one.why = Why::Shared;
+        } else if beside(&lesser, &tree) {
+            one.is = Is::Lesser;
+            one.why = Why::Lesser;
         }
     }
     all
+}
+
+/// Whether `trees` holds `tree`, one it is within or one within it,
+/// each by its parts.
+fn beside(trees: &BTreeSet<PathBuf>, tree: &Path) -> bool {
+    let within = tree.ancestors().any(|above| trees.contains(above));
+    let from = (Bound::Included(tree), Bound::Unbounded);
+    let holds = (trees.range::<Path, _>(from).next()).is_some_and(|below| below.starts_with(tree));
+    within || holds
 }
 
 /// The counts of `judged`.
@@ -420,12 +461,13 @@ pub fn counts(judged: &[Judged]) -> Counts {
             Why::Unjudged => &mut counts.unjudged,
             Why::Seat => &mut counts.seat,
             Why::Rules => &mut counts.rules,
+            Why::Lesser => &mut counts.lesser,
             Why::Shared => &mut counts.shared,
             Why::Ended => &mut counts.free,
         };
         *count += 1;
     }
-    counts.kept = counts.claims - counts.free;
+    counts.kept = counts.claims - counts.free - counts.lesser;
     counts
 }
 
@@ -457,6 +499,13 @@ impl Judged {
             Why::Rules => "the end of a session that claims it was judged by rules that \
                            aren't taken here"
                 .to_owned(),
+            Why::Lesser => format!(
+                "each session that claims it ended here more than {grace} hours ago, and \
+                 one that claims it, a tree it is within or one within it by fewer rules \
+                 than are taken here, as an older node noted it: no other machine's record \
+                 of that session is held here, and what removes the tree reads its quest's \
+                 handover first"
+            ),
             Why::Shared => "another claim keeps it, a tree it is within or one within it, \
                             or names no tree that reads and may claim any"
                 .to_owned(),
@@ -466,6 +515,7 @@ impl Judged {
         };
         match self.is {
             Is::Kept => format!("{tree} is kept: {why}"),
+            Is::Lesser => format!("{tree} is neither kept nor free: {why}"),
             Is::Free => format!("{tree} may go: {why}"),
         }
     }
@@ -476,11 +526,12 @@ impl Counts {
     #[must_use]
     pub fn line(&self) -> String {
         format!(
-            "{} claims: {} may go, {} kept ({} run, {} parked, {} carried, {} unknown, {} in \
-             grace, {} unjudged, {} by a seat's end, {} by rules not taken, {} by another \
-             claim, {} unnamed, {} unread)",
+            "{} claims: {} may go, {} neither kept nor free, {} kept ({} run, {} parked, \
+             {} carried, {} unknown, {} in grace, {} unjudged, {} by a seat's end, {} by \
+             rules not taken, {} by another claim, {} unnamed, {} unread)",
             self.claims,
             self.free,
+            self.lesser,
             self.kept,
             self.runs,
             self.parked,
