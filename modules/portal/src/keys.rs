@@ -117,7 +117,7 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
     } else {
         Encoding::Kitty(flags)
     };
-    let mut bytes = encoded(&Event::Key(key), encoding, 64)?;
+    let mut bytes = ended_once(encoded(&Event::Key(key), encoding, 64)?);
     // An arrow, Home or End alone is spelt with an O in the bracket's
     // place while the cell has its cursor keys in application mode, as
     // vi and less ask.
@@ -127,6 +127,26 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
         *bracket = b'O';
     }
     Some(bytes)
+}
+
+/// A key's sequence with the tilde that ends it at its end. The encoder
+/// writes Page Up and Page Down, for a cell that asked for kitty's
+/// protocol, with their tilde ahead of what is held and whether the key
+/// was let go, and a `u` after: `5~;5:3u` where kitty sends `5;5:3~`.
+/// A cell reads the tilde as the key's end and the rest as typed, so pi
+/// scrolled a page and found `;5u` in its box. The tilde is moved to
+/// the end, where it takes the `u`'s place; no other key's sequence has
+/// one before its end.
+fn ended_once(mut bytes: Vec<u8>) -> Vec<u8> {
+    let last = bytes.len().saturating_sub(1);
+    if let Some(early) = bytes.iter().position(|byte| *byte == b'~')
+        && early < last
+        && bytes[last] == b'u'
+    {
+        bytes[last] = b'~';
+        bytes.remove(early);
+    }
+    bytes
 }
 
 /// Ctrl with a key, as a cell that asked for no protocol reads it: the
