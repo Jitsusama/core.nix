@@ -571,6 +571,101 @@ fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try(
     assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
+/// Answers the asks at `socket` in turn, as a node that lists each of
+/// `listed` does, and every ask past them as the last of them.
+fn node_listing_in_turn(socket: &Path, listed: &[serde_json::Value]) {
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let mut replies: Vec<String> = listed.iter().rev().map(listing).collect();
+    std::thread::spawn(move || {
+        for client in listener.incoming() {
+            let Ok(client) = client else { return };
+            let mut asked = String::new();
+            let _ = BufReader::new(&client).read_line(&mut asked);
+            let reply = match replies.len() {
+                0 | 1 => replies.last().cloned(),
+                _ => replies.pop(),
+            };
+            let _ = writeln!(&client, "{}", reply.unwrap_or_default());
+        }
+    });
+}
+
+/// The session Harbour work, held as 5e55 on skiff and running, as
+/// a node lists it that says `attach` are the words that join it from
+/// a terminal here, or says none.
+fn harbour_work_joined_by(attach: Option<&[&str]>) -> serde_json::Value {
+    serde_json::json!([{
+        "id": "0e50",
+        "address": "HARBOR",
+        "machine": "skiff",
+        "title": "Harbour work",
+        "groups": [],
+        "state": "idle",
+        "held": "5e55",
+        "at": "2026-11-16T10:00:00Z",
+        "attach": attach,
+    }])
+}
+
+/// The words a node serves that join the hold `held` on `on` from a
+/// terminal here by SSH to the port `port` of skiff.
+fn served_by_port<'a>(on: &'a str, held: &'a str, port: &'a str) -> Vec<&'a str> {
+    let mut words = vec!["mycelium", "--realm", "work", "attach", "--on", on, held];
+    words.extend(["--", "ssh", "-p", port, "-t", "--", "skiff", "mycelium"]);
+    words.extend(["--realm", "work", "attach", "5e55"]);
+    words
+}
+
+/// What SSH is given a try by a join of the hold 5e55 on skiff that
+/// was given no words: SSH to the machine by its name.
+const BY_NAME: &str = "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+                       -- skiff mycelium --realm work attach 5e55\n";
+
+/// What a join says as it first dials by words its node says now.
+const BY_THE_NODES_WORDS: &str = "Joining by the node's words of now.";
+
+// A join runs words on this machine, so it takes none but a node's
+// own that join the very hold it joins on the very machine: words
+// that name another hold, or another machine, or run nothing, are
+// another session's or no join, and it goes on by the words it has.
+#[test]
+fn words_a_node_says_that_join_another_hold_or_machine_or_run_nothing_are_never_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 4);
+    let node = dir.path().join("work.sock");
+    let mut nothing = served_by_port("skiff", "5e55", "2222");
+    nothing.truncate(8);
+    node_listing_in_turn(
+        &node,
+        &[
+            harbour_work_joined_by(Some(&served_by_port("skiff", "9999", "2222"))),
+            harbour_work_joined_by(Some(&served_by_port("tern", "5e55", "2222"))),
+            harbour_work_joined_by(Some(&nothing)),
+            harbour_work_joined_by(Some(&["ssh", "-p", "2222", "skiff"])),
+        ],
+    );
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(joined.status.code(), Some(3), "the fifth try joins");
+    assert_eq!(
+        asked(dir.path()),
+        BY_NAME.repeat(5),
+        "every try runs the words the join had"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "and it says nothing of the node's words: {said}"
+    );
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.
