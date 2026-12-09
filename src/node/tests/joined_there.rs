@@ -180,6 +180,200 @@ async fn a_session_here_held_as_an_id_is_joined_by_it_in_this_nodes_own_words() 
     assert_eq!(there, None, "and one elsewhere by nothing, with no link");
 }
 
+/// Each line skiff's node said on this thread of a hold that is no
+/// hold's id.
+fn said_of_no_id() -> Vec<String> {
+    let said = crate::lines::said().into_iter();
+    said.filter(|line| line.contains("no hold's id")).collect()
+}
+
+// The council on the change that took those words away (8 December):
+// a session listed with none read, to whoever joins it, as one no
+// link reaches, and nothing here said otherwise. The words of a
+// session on another machine are built again each time the sessions
+// are judged, so the node's log says a line of it once, however
+// often they are built, naming the session and its machine, with
+// the word that machine said, plain and cut. A hold shaped as what
+// a gate's or a lend's run is held as is no id either, but is the
+// shape a lane's presence names: no words join it and no line is
+// said of it.
+#[tokio::test]
+async fn a_session_held_as_no_id_is_said_in_the_log_once_however_often_it_is_judged() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_linked_to_heron(dir.path()).await;
+    let far = held_on_heron("--host=/tmp/led");
+    for _ in 0..3 {
+        assert_eq!(skiff.attach(&far), None, "no words join it");
+    }
+    assert_eq!(
+        said_of_no_id(),
+        [
+            "LANE01 (session s-far) on heron is said to be held as \"--host=/tmp/led\", which \
+             is no hold's id, so this node says no words that join it"
+        ],
+        "once, whatever times its words are built"
+    );
+    let mut here = held_on_heron("self");
+    here.machine = "skiff".to_owned();
+    assert_eq!(skiff.attach(&here), None, "nor one here");
+    let joined = skiff.attach(&held_on_heron("5e55aa01"));
+    assert!(joined.is_some(), "one held as an id is joined");
+    assert_eq!(skiff.attach(&held_on_heron("-h")), None, "nor by another");
+    for run in ["gate-0123456789ab", "lend-0123456789ab"] {
+        assert_eq!(skiff.attach(&held_on_heron(run)), None, "nor a run's");
+    }
+    let long = format!("a\nb{}", "x".repeat(7000));
+    assert_eq!(skiff.attach(&held_on_heron(&long)), None, "nor a long one");
+    let said = said_of_no_id();
+    assert_eq!(
+        said.len(),
+        4,
+        "each machine, and each word, once, and no run's: {said:?}"
+    );
+    assert!(
+        said[1].starts_with("LANE01 (session s-far) on skiff is said to be held as \"self\","),
+        "one here is said as its own machine's: {said:?}"
+    );
+    assert!(
+        said[2].starts_with("LANE01 (session s-far) on heron is said to be held as \"-h\","),
+        "a session its machine holds as another word is said of that word: {said:?}"
+    );
+    assert!(
+        said[3].contains("held as \"a bxxx") && said[3].contains("x (cut short)\", which is"),
+        "a word is said plain and cut: {said:?}"
+    );
+    assert!(
+        said[3].len() < 800,
+        "so a word of thousands is a line of hundreds: {said:?}"
+    );
+}
+
+/// A session on `machine`, the `one`th, held as what is no id.
+fn odd_on(machine: &str, one: usize) -> Session {
+    let mut far = held_on_heron("-h");
+    far.machine = machine.to_owned();
+    far.id = format!("s-far-{one}");
+    far
+}
+
+// Which sessions are held as no id, and how many, is the word of the
+// machines that say them: so few of one machine's are said in an hour,
+// then once that no more of its are, and another machine's are still
+// said; and what was said is said again once the hour has turned,
+// counted from the first said and no sooner, whatever was said or
+// asked within it. Of a machine at its eight, judged again, no line
+// is said that more are held so.
+#[tokio::test]
+async fn only_so_many_sessions_of_one_machine_held_as_no_id_are_said_in_an_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_linked_to_heron(dir.path()).await;
+    tokio::time::pause();
+    for pass in 0..2 {
+        for one in 0..8 {
+            let joined = skiff.attach(&odd_on("heron", one));
+            assert_eq!(joined, None, "pass {pass}: no words join {one}");
+        }
+    }
+    let said = said_of_no_id();
+    assert!(
+        said.len() == 8 && said.iter().all(|line| line.starts_with("LANE01 (")),
+        "eight judged twice are eight lines, none that more are held so: {said:?}"
+    );
+    tokio::time::advance(Duration::from_secs(1800)).await;
+    for pass in 0..2 {
+        for one in 8..12 {
+            let joined = skiff.attach(&odd_on("heron", one));
+            assert_eq!(joined, None, "pass {pass}: no words join {one}");
+        }
+    }
+    let said = said_of_no_id();
+    let each = said.iter().filter(|line| line.starts_with("LANE01 ("));
+    assert_eq!(each.count(), 8, "eight of heron's are each said: {said:?}");
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "more lines than the 8 said of one machine in one hour of such lines name a \
+             session on heron held as what is no hold's id, so no more of its are said \
+             until that hour, begun at the first such line of any machine, ends"
+        ),
+        "and then that no more of its are"
+    );
+    assert_eq!(said.len(), 9, "once: {said:?}");
+    assert_eq!(skiff.attach(&odd_on("osprey", 0)), None, "nor osprey's");
+    let said = said_of_no_id();
+    assert!(
+        said.len() == 10 && said[9].starts_with("LANE01 (session s-far-0) on osprey is said"),
+        "another machine's is still said: {said:?}"
+    );
+    tokio::time::advance(Duration::from_secs(1799)).await;
+    assert_eq!(skiff.attach(&odd_on("heron", 0)), None, "a second short");
+    let said = said_of_no_id();
+    assert_eq!(
+        said.len(),
+        10,
+        "nothing is said again within the hour: {said:?}"
+    );
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert_eq!(skiff.attach(&odd_on("heron", 0)), None, "an hour on");
+    let said = said_of_no_id();
+    assert!(
+        said.len() == 11 && said[10].starts_with("LANE01 (session s-far-0) on heron is said"),
+        "the hour is the first said's, whatever was asked within it: {said:?}"
+    );
+    assert_eq!(skiff.attach(&odd_on("osprey", 0)), None, "nor osprey's");
+    let said = said_of_no_id();
+    assert!(
+        said.len() == 12 && said[11].starts_with("LANE01 (session s-far-0) on osprey is said"),
+        "and one said half an hour into it is said again with the rest: {said:?}"
+    );
+}
+
+// However many machines are named as holding them: no more than a
+// bound of such lines are said in an hour, the last of them that no
+// more are, so the log says where it stopped; and a line said
+// already, asked again one short of the bound, is no line more.
+#[tokio::test]
+async fn only_so_many_lines_of_holds_that_are_no_id_are_said_in_an_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_linked_to_heron(dir.path()).await;
+    let odd = |machine: usize, one| odd_on(&format!("room-{machine}"), one);
+    for machine in 0..6 {
+        for one in 0..9 {
+            assert_eq!(skiff.attach(&odd(machine, one)), None, "no words join it");
+        }
+    }
+    for one in 0..8 {
+        assert_eq!(skiff.attach(&odd(6, one)), None, "no words join it");
+    }
+    for _ in 0..3 {
+        assert_eq!(skiff.attach(&odd(7, 0)), None, "no words join it");
+    }
+    let said = said_of_no_id();
+    assert!(
+        said.len() == 63 && said[62].starts_with("LANE01 (session s-far-0) on room-7 is said"),
+        "one short of the bound, a line said already is no line more: {said:?}"
+    );
+    assert!(
+        said[53].ends_with(
+            "on room-5 held as what is no hold's id, so no more of its are said until that \
+             hour, begun at the first such line of any machine, ends"
+        ),
+        "six machines' shares are said whole: {said:?}"
+    );
+    for (machine, one) in [(7, 1), (8, 0), (6, 8)] {
+        assert_eq!(skiff.attach(&odd(machine, one)), None, "no words join it");
+    }
+    let said = said_of_no_id();
+    assert_eq!(said.len(), 64, "sixty-four lines and no more: {said:?}");
+    assert_eq!(
+        said[63],
+        "this node says no more than 64 lines of sessions held as what is no hold's id in \
+         the hour from the first of them, this line the last, so more go unsaid until \
+         that hour ends",
+        "and the last line says that no more are"
+    );
+}
+
 /// Skiff's node over `dir`, the sessions `store` holds judged once.
 fn judging_skiff(dir: &Path, store: &Memory) -> Shared<Memory> {
     let processes = Processes::Folder("/nowhere/proc".into());

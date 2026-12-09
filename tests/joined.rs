@@ -22,10 +22,12 @@ use std::time::{Duration, Instant};
 /// skiff, one on skiff naming another realm's host, and one in a pi
 /// host on tern; then one on skiff whose presence says a hold that is
 /// no hold's id, one in a pi host on gull, and two whose addresses
-/// differ only in case. Three wait on their person: skiff's own
+/// differ only in case; then three on tern, a machine a link reaches:
+/// two whose presences say holds that are no hold's id, and one held
+/// as an id of no eight digits of hex. Three wait on their person: skiff's own
 /// window the longest, then the one whose title holds a hold's id,
 /// then tern's.
-const CELLS: [&str; 16] = [
+const CELLS: [&str; 19] = [
     r#"{"key":"session:FAR001","id":"02f9","address":"FAR001","title":"Far Harbour","state":"busy","machine":"tern","groups":[],"wants":{"kind":"question","since":"2026-12-05T20:30:00Z","said":"which way?"}}"#,
     r#"{"key":"session:HERE01","id":"01a1","address":"HERE01","title":"Near Harbour","state":"busy","machine":"skiff","groups":[],"wants":{"kind":"question","since":"2026-12-05T20:00:00Z","said":"which berth?"}}"#,
     r#"{"key":"session:OUT001","id":"03c2","address":"OUT001","title":"Out at Sea","state":"busy","machine":"gull","groups":[]}"#,
@@ -42,6 +44,9 @@ const CELLS: [&str; 16] = [
     r#"{"key":"session:HOST05","id":"0e1d","address":"HOST05","title":"Beyond Reach","state":"busy","machine":"gull","groups":[]}"#,
     r#"{"key":"session:TWIN01","id":"0f2e","address":"TWIN01","title":"Elder Twin","state":"busy","machine":"tern","groups":[]}"#,
     r#"{"key":"session:twin01","id":"0a3f","address":"twin01","title":"Younger Twin","state":"busy","machine":"skiff","groups":[]}"#,
+    r#"{"key":"session:ODD001","id":"0b4a","address":"ODD001","title":"Odd Mooring","state":"busy","machine":"tern","groups":[]}"#,
+    r#"{"key":"session:ODD002","id":"0c5b","address":"ODD002","title":"Odder Mooring","state":"busy","machine":"tern","groups":[]}"#,
+    r#"{"key":"session:ODD003","id":"0d6c","address":"ODD003","title":"Long Mooring","state":"busy","machine":"tern","groups":[]}"#,
 ];
 
 /// The same sessions as the node's `Sessions` says them: tern's with the
@@ -59,6 +64,12 @@ const CELLS: [&str; 16] = [
 /// never run. The one whose hold is no hold's id names a socket beside
 /// the held folder; gull's hosted one has no words while no link
 /// reaches it; and of the twins tern's is held and skiff's is not.
+/// Of the last three, on tern, two are held as a word that reads as
+/// an option and as the word for an asker's own hold: for the first
+/// its node says no words though its link reaches tern, and for the
+/// second it says words, as a node from before 8 December 2026 built
+/// them for any hold. The third is held as an id that is no eight
+/// digits of hex, with the words its node says join it.
 const SESSIONS: &str = concat!(
     r#"{"id":"02f9","address":"FAR001","machine":"tern","groups":[],"state":"busy","#,
     r#""held":"5e55aaaa","attach":["sh","-c","echo joined $0; exit 3","5e55aaaa"],"#,
@@ -107,6 +118,14 @@ const SESSIONS: &str = concat!(
     r#""held":"5e55cccc","attach":["sh","-c","echo joined $0; exit 3","5e55cccc"],"#,
     r#""at":"2026-12-05T21:00:00Z"},"#,
     r#"{"id":"0a3f","address":"twin01","machine":"skiff","groups":[],"state":"busy","#,
+    r#""at":"2026-12-05T21:00:00Z"},"#,
+    r#"{"id":"0b4a","address":"ODD001","machine":"tern","groups":[],"state":"busy","#,
+    r#""held":"--host=x","at":"2026-12-05T21:00:00Z"},"#,
+    r#"{"id":"0c5b","address":"ODD002","machine":"tern","groups":[],"state":"busy","#,
+    r#""held":"self","attach":["sh","-c","echo words for no id ran"],"#,
+    r#""at":"2026-12-05T21:00:00Z"},"#,
+    r#"{"id":"0d6c","address":"ODD003","machine":"tern","groups":[],"state":"busy","#,
+    r#""held":"trial1","attach":["sh","-c","echo joined $0; exit 3","trial1"],"#,
     r#""at":"2026-12-05T21:00:00Z"}"#,
 );
 
@@ -698,5 +717,40 @@ fn a_hold_a_presence_says_is_joined_only_where_it_is_shaped_as_a_holds_id() {
     assert!(
         dialled.try_recv().is_err() && ran.stdout.is_empty(),
         "and the socket it named beside the held folder is never dialled: {ran:?}"
+    );
+}
+
+// A node says no words for a session held as what is no hold's id,
+// whatever reaches its machine, and until 9 December 2026 that was
+// said to the person as a link that reaches it no more: of tern here,
+// which a link does reach. What tern said is what was wrong, so that
+// is what is said, quoted, and no link is blamed. The council on
+// this change: the command and its node may be two builds, and a
+// node from before that day built words for any hold, the hold one
+// word of them; so the command holds the rule itself, and runs no
+// words its node says for such a hold. A hold that is an id, eight
+// digits of hex or not, is joined by its node's words as before.
+#[test]
+fn a_hold_that_is_no_id_on_a_machine_a_link_reaches_is_not_blamed_on_a_link() {
+    let home = short_home();
+    let (socket, _) = node(home.path());
+    for (name, held) in [("ODD001", "--host=x"), ("ODD002", "self")] {
+        let (ran, said) = attach(home.path(), &socket, name);
+        assert_eq!(ran.status.code(), Some(1), "nothing is joined: {said}");
+        let why = format!("tern says {name} is held as {held:?}, which is no hold's id");
+        assert!(
+            said.contains(&why),
+            "the hold tern said is what is refused, and said: {said}"
+        );
+        assert!(
+            !said.contains("no link") && ran.stdout.is_empty(),
+            "no link is blamed for it, and no words run: {said} {ran:?}"
+        );
+    }
+    let (ran, said) = attach(home.path(), &socket, "ODD003");
+    assert_eq!(
+        (String::from_utf8_lossy(&ran.stdout), ran.status.code()),
+        ("joined trial1\n".into(), Some(3)),
+        "an id that is no eight digits of hex is joined by tern's words: {said}"
     );
 }

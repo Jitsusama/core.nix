@@ -13070,7 +13070,7 @@ mod tests {
 
         use super::super::{
             Action, Command, KeyAsked, Opened, Stands, Unopened, hold, joined_through, maker_laid,
-            opened_through, tree,
+            opened_through, said_to_join, tree,
         };
 
         /// A session `id` on `machine`, held as `held` where it is, and
@@ -13652,6 +13652,51 @@ mod tests {
                     "a hold it reads on a machine it says no words for"
                 );
             }
+        }
+
+        // A node says no words for a session held as what is no
+        // hold's id, whatever link reaches its machine, so a room
+        // asked for one blamed a link that stood. A key's ask is held
+        // to a hold's shape before this, and so is what `attach
+        // --through` asks of a room: only the plain command typed by
+        // hand, which holds its words to no shape, comes here with
+        // such a word. One built before 8 December 2026 as this
+        // room's node says its link's words for any hold, the hold
+        // one word of them, and those were answered to be run: they
+        // aren't either. A hold that is an id, eight digits of hex
+        // or not, is answered by its link's words as before.
+        #[test]
+        fn a_room_blames_no_link_for_a_hold_that_is_no_holds_id() {
+            let to_tern = Ssh {
+                destination: "worker@192.0.2.7".to_owned(),
+                options: words("HostKeyAlias=tern"),
+                command: "mycelium".to_owned(),
+                named: None,
+                held: None,
+            };
+            let stood = |held: &str, joins| Stands {
+                sessions: vec![session("s-tern", "tern", Some(held), joins)],
+                here: "skiff".to_owned(),
+            };
+            for held in ["self", "--host=x"] {
+                let older = to_tern.joins("tern", &hold::start::attach_here("work", held));
+                for joins in [None, Some(older)] {
+                    assert_eq!(
+                        said_to_join(&stood(held, joins), ("work", "tern", held)),
+                        Err(format!(
+                            "tern says a session is held as {held:?}, which is no hold's id, \
+                             so no words join it through this machine"
+                        )),
+                        "the hold is what it lacks, and no link"
+                    );
+                }
+            }
+            let joins = to_tern.joins("tern", &hold::start::attach_here("work", "trial1"));
+            let answered = said_to_join(&stood("trial1", Some(joins)), ("work", "tern", "trial1"));
+            assert!(
+                answered.is_ok_and(|words| !words.is_empty()),
+                "an id that is no eight digits of hex is answered still"
+            );
         }
 
         #[test]
