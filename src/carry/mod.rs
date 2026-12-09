@@ -4373,6 +4373,62 @@ mod tests {
         );
     }
 
+    // The owner seat's order of 9 December 2026, on the packing
+    // cell's read: a carry a room's node makes to ease its machine
+    // names that node as who ordered it, which is no cell's address,
+    // and no maker is told of such a carry, so by reading the room
+    // beside would start no arrival of it. The node's name comes
+    // under the holds a cell's address does.
+    #[test]
+    fn a_seats_own_arrival_may_name_the_node_of_the_room_it_left_and_no_other() {
+        let one = Done {
+            session: "s1".to_owned(),
+            started_before: None,
+        };
+        let judged = |by: &str, why: &str, carries: bool| {
+            let said = Ordered {
+                by: by.to_owned(),
+                why: why.to_owned(),
+            };
+            let mut start = super::arriving(QUEST, "tern", "skiff", &one, Some(&said));
+            start.carries = carries;
+            super::seats_own_arrival(&start, &arrival_as(Some((by, why)))).map(str::to_owned)
+        };
+        assert_eq!(
+            judged("node@tern", "to spread load", false),
+            Ok("node@tern".to_owned()),
+            "the node of tern, the room that asks, carried it to ease tern"
+        );
+        for by in [
+            "node@wren",
+            "node@skiff",
+            "node@",
+            "node@tern2",
+            "NODE@tern",
+            "node@Tern",
+            " node@tern",
+            "node@tern ",
+        ] {
+            let refused = judged(by, "to spread load", false)
+                .expect_err("no other machine's node orders a seat of tern's");
+            assert!(
+                refused.contains("nor the node of the room that asks"),
+                "{by:?} is neither a cell's address nor tern's node: {refused}"
+            );
+        }
+        let no_reason = "its reason is more than 1024 bytes or holds a control or format character";
+        assert_eq!(
+            judged("node@tern", "to spread\nload", false),
+            Err(no_reason.to_owned()),
+            "its node's reason is held as a cell's is"
+        );
+        assert_eq!(
+            judged("node@tern", "to spread load", true),
+            Err("it is marked the person's carry, which no seat's own arrival is".to_owned()),
+            "and its node's carry is never the person's"
+        );
+    }
+
     // HBZALA, 7 December 2026: why a told carry lets no arrival goes
     // back to the room that asked, which is never the end that told
     // of it, and named that end: the machine this one's record holds.
