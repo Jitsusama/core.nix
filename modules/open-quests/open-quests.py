@@ -31,9 +31,14 @@ came, and its words cut as a plan's line is. They go in `open-quests-lines-a-00.
 named by the index's `lines` as the quests' parts are, so the reader elsewhere can tell an
 ask said to a quest no session works on any more. A line handed to a session as it started
 is one nobody typed, and is counted and left out. Only a line said to an open quest that is
-listed here with its lines goes out: one said to no quest, to a quest kept home, or to one
-that has ended or isn't listed is counted under why, and nothing of it is written. A folder
-that isn't there yet is no failure: the index and the pass's last line say so, and one that
+listed here with its lines goes out whole: one said to a quest kept home, or to one that has
+ended or isn't listed, is counted under why, and nothing of it is written. One said to a
+session with no quest goes out as when, to which session and how, its words withheld: what
+is asked of a window on no quest is carried by that window alone, and the reader elsewhere
+can tell when it has gone. Among a day's newest it is a line as any other, and of the lines
+a pass sends it takes none of those with words: the newest six hundred such go a pass, and
+one before them is counted under why. A folder that isn't there yet is no failure: the
+index and the pass's last line say so, and one that
 is there and can't be gone through is said as that and counted. No line of the record fails
 a pass: one that is no line of the harness's is counted, and so is a file that can't be
 read, is dated ahead of the clock, or is one more than a pass reads. The newest lines are
@@ -255,6 +260,8 @@ DAYS_SAID = 3
 MOST_DAYS_FILES = 12
 MOST_SAID = 2000
 MOST_SAID_A_PASS = 6000
+# The lines said to no quest that go out of a pass, its newest, each without its words.
+MOST_SAID_TO_NONE = 600
 MOST_OF_A_DAY = 16 * 1024 * 1024
 # How many seconds into a pass a file is still read afresh and a line said still weighed, of
 # the five minutes its unit gives it. The dearest line takes a thirtieth of a second and a
@@ -923,7 +930,7 @@ class Seen:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             lay(self.path, json.dumps(kept).encode(), 0o600)
         except OSError as why:
-            print(f"open-quests: {NOT_KEPT}: {why}", file=sys.stderr)
+            print(f"open-quests: {NOT_KEPT}: {self.path}: {why}", file=sys.stderr)
             # Where the system was stopped, which may be the folder and not the record,
             # and its few words for why.
             at = why.filename2 or why.filename or self.path
@@ -1196,7 +1203,8 @@ def said_line(written: bytes, quests: dict[str, Json]) -> Json | str | None:
 
     A line that isn't the harness's record of one raises ValueError: any process of the
     account can write the file, so nothing of a line goes out but what is shaped as its own.
-    One that goes out is given with its words as they were said, still to be weighed.
+    One that goes out is given with its words as they were said, still to be weighed, and
+    one said to no quest with none of its words, withheld as that.
     """
     short = len(written) <= MOST_OF_A_SAID_LINE
     read = json.loads(written.decode("utf-8", errors="replace")) if short else None
@@ -1216,7 +1224,7 @@ def said_line(written: bytes, quests: dict[str, Json]) -> Json | str | None:
     ):
         raise ValueError
     if quest is None:
-        return NO_QUEST
+        return {**plain, "quest": None, "how": how, "withheld": NO_QUEST}
     listed = quests.get(quest)
     if listed is None:
         return NOT_LISTED
@@ -1311,6 +1319,22 @@ def days_files(folder: pathlib.Path, told: Json) -> list[str]:
     return read[-MOST_DAYS_FILES:]
 
 
+def going(written: bytes, quests: dict[str, Json], told: Json) -> Json | None:
+    """Give a line said that goes out, or None for one that doesn't, counted as what it is."""
+    try:
+        line = said_line(written, quests)
+    except ValueError, RecursionError:
+        told["torn"] += 1
+        return None
+    if line is None:
+        told["started"] += 1
+    elif isinstance(line, str):
+        told["kept"][line] = told["kept"].get(line, 0) + 1
+    else:
+        return line
+    return None
+
+
 def said(folder: pathlib.Path | None, found: list[Json], clock: Clock) -> Json | None:
     """Give what the person said to sessions here these last days, or None where none is asked.
 
@@ -1318,13 +1342,16 @@ def said(folder: pathlib.Path | None, found: list[Json], clock: Clock) -> Json |
     the record, how many go unsaid and why, how many the newest of a day or of a pass left
     out, how many files couldn't be read, and how many in the folder are no day's. The
     newest are taken first, and past a pass's most, or the time it weighs them in, a line
-    is counted and not weighed.
+    is counted and not weighed. One said to no quest has no words to weigh and, once among
+    a day's newest, takes none of a pass's places for those that have: the newest of those
+    go after the rest, so many a pass, and one before them is counted under why.
     """
     if folder is None:
         return None
     counted = {"started": 0, "torn": 0, "left_out": 0, "unread": 0, "other": 0}
     told: Json = {"there": False, "days": [], **counted, "kept": {}}
     lines: list[Json] = []
+    to_none: list[Json] = []
     days: set[str] = set()
     quests = {line["id"]: line for line in found}
     for name in reversed(days_files(folder, told)):
@@ -1337,22 +1364,21 @@ def said(folder: pathlib.Path | None, found: list[Json], clock: Clock) -> Json |
         days.add(name[:10])
         told["left_out"] += before
         for one in reversed(written):
-            try:
-                line = said_line(one, quests)
-            except ValueError, RecursionError:
-                told["torn"] += 1
-                continue
+            line = going(one, quests, told)
             if line is None:
-                told["started"] += 1
-            elif isinstance(line, str):
-                told["kept"][line] = told["kept"].get(line, 0) + 1
+                continue
+            if "words" not in line:
+                to_none.append(line)
             elif len(lines) < MOST_SAID_A_PASS and clock.weighs():
                 lines.append(as_said(line))
             else:
                 told["left_out"] += 1
     if clock.left_lines:
         print(f"open-quests: {LINES_LEFT}", file=sys.stderr)
-    return {**told, "days": sorted(days), "lines": lines[::-1]}
+    if len(to_none) > MOST_SAID_TO_NONE:
+        told["kept"][NO_QUEST] = len(to_none) - MOST_SAID_TO_NONE
+    goes = lines[::-1] + to_none[:MOST_SAID_TO_NONE][::-1]
+    return {**told, "days": sorted(days), "lines": goes}
 
 
 def laid(path: pathlib.Path, holds: bytes) -> Json:
