@@ -336,9 +336,9 @@ fi
 printf -v kept_in '%q' "${passed}"
 # A folder named is said to be named, whatever the gate goes on to say:
 # one left named from an earlier carry is read as any other, and a
-# refusal it brings is mended by no build. Where stderr takes no line
-# this one goes unsaid and ends nothing, since it judges nothing; a
-# line said to stderr further on may still end the gate unsaid.
+# refusal it brings is mended by no build. Where stderr is shut this
+# one goes unsaid and ends nothing, since it judges nothing; a line
+# said to stderr further on may still end the gate unsaid.
 if [[ -n ${told} ]]; then
   echo "merge-gate: MERGE_GATE_PASSED names ${kept_in}, so every pass is read" \
     "there and nowhere else. Unset it where no pass was carried." >&2 || :
