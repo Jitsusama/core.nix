@@ -1621,3 +1621,39 @@ async fn a_session_left_closed_whose_quest_no_cell_here_claimed_has_that_said_in
         &logged[before..]
     );
 }
+
+// What held before the orchestrator of a session left closed was told,
+// and must hold after: one that ordered the carry itself is told once,
+// as its orderer, and one whose session runs here again is told
+// nothing, since that session was asked to go on.
+#[tokio::test]
+async fn an_orchestrator_is_told_once_and_nothing_of_a_session_that_runs_here_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    orchestrated(&mut skiff, dir.path());
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "WCJQSG", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let told = told_orderer(&skiff);
+    assert!(
+        told.contains("that you ordered failed at its start step"),
+        "the orchestrator that ordered it is told once, as its orderer: {told}"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    orchestrated(&mut skiff, dir.path());
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        said_to(&skiff, "WCJQSG").is_empty(),
+        "and its orchestrator is told nothing of a session that runs here again"
+    );
+}
