@@ -3039,8 +3039,9 @@ async fn a_start_looser_than_strict_isnt_believed_off_a_record_another_account_c
 }
 
 // And where it believes one, it says so in its log, once, with the
-// session and as whom: a line written into the record by another
-// hand leaves that trace of the start it made.
+// session and as whom, as the look takes it and whatever comes of
+// the start: a line written into the record by another hand leaves
+// that trace.
 #[tokio::test]
 async fn a_look_says_in_its_log_as_whom_its_record_has_it_bring_a_session_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -3340,7 +3341,8 @@ async fn a_done_file_a_carry_may_hold_is_left_to_it_and_the_log_names_the_proces
     ];
     for (process, program, named) in cases {
         let programs: Vec<(u32, &str)> = program.map(|name| (process, name)).into_iter().collect();
-        let (told, said) = left_held(|stands| lock_listed(process, stands), &programs).await;
+        let listed = |stands| lock_listed(process, stands);
+        let (told, said) = Box::pin(left_held(listed, &programs)).await;
         assert!(told.contains(LEFT_TO_A_CARRY), "{named}: {told}");
         let words = format!(
             "is held by {named}, so it is left as a carry's; where it is none, ending that \
@@ -3384,7 +3386,7 @@ async fn a_done_file_the_list_of_locks_names_no_holder_of_is_left_as_a_carrys() 
         }),
     ];
     for (how, listed) in cases {
-        let (told, said) = left_held(listed, &[(4242, "sleep")]).await;
+        let (told, said) = Box::pin(left_held(listed, &[(4242, "sleep")])).await;
         assert!(told.contains(LEFT_TO_A_CARRY), "{how}: {told}");
         let words = "is held, and the system's list of locks names no process that holds it, \
                      so it is left as a carry's";
