@@ -479,9 +479,10 @@ fn pauses(state: &Path) -> Vec<(PathBuf, Value)> {
 
 /// What of the pauses kept under a state folder gave no record of
 /// one, each by its path with why. What a stop paused under such a
-/// file, or in a folder that didn't list whole, no look holds again
-/// and nothing undoes (`tend_minding`, [`settle`]), so whoever tells
-/// of the pauses says it.
+/// file, or under a record its folder's listing didn't come to, no
+/// look holds again and nothing undoes (`tend_minding`, [`settle`]),
+/// so whoever tells of the pauses says it. What a listing cut short
+/// did give is read, held and undone as ever.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Unpaused {
     /// The folder, where it is there and couldn't be listed, or its
@@ -530,7 +531,7 @@ fn pauses_read(state: &Path) -> (Vec<(PathBuf, Value)>, Unpaused) {
 /// The `.json` files among `entries`, a folder's listing, in their
 /// names' order, and the error that cut the listing short where one
 /// did: what it gave before that is kept and nothing is asked of it
-/// after, as the stops' folder is listed (`listed` in src/resume.rs).
+/// after.
 fn listed(entries: impl Iterator<Item = io::Result<PathBuf>>) -> (Vec<PathBuf>, Option<io::Error>) {
     let (mut files, mut cut) = (Vec::new(), None);
     for entry in entries {

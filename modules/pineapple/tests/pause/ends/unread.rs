@@ -523,11 +523,18 @@ fn a_record_left_unread_isnt_said_to_read_by_a_look_that_cant_read_its_pause_eit
          since its read of the stops left it unread: {neither:?}"
     );
     drop(pause_too);
+    let paused = minded(&mut tending, &state, 5, &mut here);
+    assert_eq!(
+        paused,
+        [PAUSE_READ],
+        "the look that reads what the stop paused says so, though the stop's own \
+         record is unread still, which it says no more than once in the hour"
+    );
     drop(swapped);
     let read = minded(&mut tending, &state, 6, &mut here);
     assert!(
-        read.iter().any(|line| line == READ_AGAIN) && read.iter().any(|line| line == PAUSE_READ),
-        "the look that reads both says so of each: {read:?}"
+        read.iter().any(|line| line == READ_AGAIN) && !read.iter().any(|line| line == PAUSE_READ),
+        "and the look that reads the stop's record says so of it alone: {read:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

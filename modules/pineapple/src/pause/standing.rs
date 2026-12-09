@@ -594,8 +594,9 @@ pub(super) const UNLISTED: &str = "unlisted";
 pub(super) const TIMERS: &str = "timers";
 const FROZEN: &str = "work's freeze";
 
-/// Whether `what` couldn't be held is of agents' work or timers, which
-/// unlike the rest are looked at in every look.
+/// Whether `what` couldn't be held is of agents' work or timers, or
+/// is a stop's own record or what a stop paused here left unread,
+/// which unlike the rest are looked at in every look.
 pub(super) fn each_look(what: &str) -> bool {
     [
         WORK,

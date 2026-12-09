@@ -175,7 +175,7 @@ fn a_listing_of_pauses_cut_short_keeps_what_it_gave_and_the_error_that_cut_it() 
     assert!(
         before == [PathBuf::from("/p/b.json")]
             && cut.as_ref().map(ToString::to_string).as_deref() == Some("the disk failed"),
-        "a listing that fails part-way gives what came before and the error, which \
-         the folder is then told by, and asks for nothing after: {before:?} {cut:?}"
+        "a listing that fails part-way gives what came before and the error, and \
+         asks for nothing after: {before:?} {cut:?}"
     );
 }

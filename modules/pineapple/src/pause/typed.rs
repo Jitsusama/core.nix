@@ -113,7 +113,8 @@ fn left_paused(what: &str) -> String {
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
 /// plain. What a stop paused that couldn't be read is named by its
-/// record's path with why, and counts as something left. Starts a
+/// folder's path where that didn't list whole, and else by the first
+/// such record's, with why, and counts as something left. Starts a
 /// given stop refused in a realm are let go by hand
 /// with that realm named, as its script names it (src/pause/stop.sh);
 /// the line names the realm as its mark does, a file's name.

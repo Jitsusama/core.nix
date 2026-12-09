@@ -62,12 +62,10 @@ fn a_pause_whose_record_is_torn_is_told_and_left_as_it_is_until_a_look_reads_it(
         "and holds nothing for its stop: work started since isn't frozen"
     );
     resumed(&state, 3);
+    let quiet = told(&mut tending, &plan(), &state, 4, &mut here);
+    let undone = pause::settle(&plan(), &state, "here", 5, &mut here).expect("settles");
     assert_eq!(
-        (
-            told(&mut tending, &plan(), &state, 4, &mut here),
-            asked_with(&here, " thaw "),
-            pause::settle(&plan(), &state, "here", 5, &mut here).expect("settles"),
-        ),
+        (quiet, undone, asked_with(&here, " thaw ")),
         (Vec::new(), Vec::new(), Vec::new()),
         "with its stop resumed no look undoes what it paused, nor does a typed \
          resume, and the look says it no more than once in the hour"
@@ -119,14 +117,12 @@ fn a_pause_unread_that_is_taken_away_is_said_to_be_over_and_nothing_of_it_is_und
     let warned = told(&mut tending, &plan(), &state, 2, &mut here);
     resumed(&state, 3);
     fs::remove_file(&record).expect("the torn record is taken away");
+    let over = told(&mut tending, &plan(), &state, 4, &mut here);
+    let undone = pause::settle(&plan(), &state, "here", 5, &mut here).expect("settles");
+    let thawed = asked_with(&here, " thaw ");
+    let after = told(&mut tending, &plan(), &state, 6, &mut here);
     assert_eq!(
-        (
-            warned.len(),
-            told(&mut tending, &plan(), &state, 4, &mut here),
-            asked_with(&here, " thaw "),
-            pause::settle(&plan(), &state, "here", 5, &mut here).expect("settles"),
-            told(&mut tending, &plan(), &state, 6, &mut here),
-        ),
+        (warned.len(), over, undone, thawed, after),
         (
             1,
             vec![READ_AGAIN.to_owned()],
