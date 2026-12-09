@@ -28354,6 +28354,18 @@ mod tests {
         dir: &std::path::Path,
         node: PathBuf,
     ) -> (Memory, [tokio::task::JoinHandle<io::Result<()>>; 2]) {
+        holding_kestrel_told(dir, node, |connection| connection, None)
+    }
+
+    /// As [`holding_kestrel`], with kestrel's end told of skiff as `told`
+    /// makes its connection say, and its hold counting `joined`
+    /// terminals joined from the first, where it counts any.
+    fn holding_kestrel_told(
+        dir: &std::path::Path,
+        node: PathBuf,
+        told: fn(Connection) -> Connection,
+        joined: Option<u32>,
+    ) -> (Memory, [tokio::task::JoinHandle<io::Result<()>>; 2]) {
         let kestrel = Memory::default();
         let held = dir.join("held");
         std::fs::create_dir(&held).expect("the held folder");
@@ -28365,8 +28377,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-11-22T06:00:00Z".to_owned(),
-            joined: None,
-            unjoined_since: None,
+            joined,
+            unjoined_since: joined.map(|_| "2026-12-09T03:30:00Z".to_owned()),
             windows: Vec::new(),
         };
         std::fs::write(
@@ -28402,7 +28414,7 @@ mod tests {
             run(
                 kestrel,
                 &realm("kestrel"),
-                connection(reading, writing),
+                told(connection(reading, writing)),
                 None,
                 Some(starting),
             )
@@ -28542,6 +28554,46 @@ mod tests {
             .await;
             let now = joined_kept(&skiff, "0e50");
             assert!(kept.is_ok(), "{why}: {now} is kept, not {counted}");
+        }
+    }
+
+    // Council 000090 (F3, F11, F22): the count is never sent to an end
+    // told as a worker is, which says whether anybody is at a session,
+    // and since when nobody is, to a machine that isn't the person's
+    // own, and nothing held that. This holds it for an end let in as a
+    // worker is. The other way an end is told as one, two rooms that
+    // each declare they are workers, no test holds yet (council
+    // 000104).
+    #[tokio::test(start_paused = true)]
+    async fn what_a_holder_counts_joined_never_goes_to_an_end_let_in_as_a_worker_is() {
+        // Our council on this pin (000103) found it waited a fixed
+        // time for a count not to come. The hold counts from the
+        // first here, so the count goes with the session's first
+        // presence to an end not told so, and is left out of that
+        // same presence to one that is.
+        for (worker, told) in [
+            (
+                false,
+                (|connection| connection) as fn(Connection) -> Connection,
+            ),
+            (true, |connection| Connection {
+                worker: true,
+                ..connection
+            }),
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let node = dir.path().join("node.sock");
+            let (_naming, named_as) = watch::channel(Naming::Nobody);
+            let (holding, mut held) = mpsc::unbounded_channel();
+            naming_node(&node, named_as, holding);
+            let (skiff, _ends) = holding_kestrel_told(dir.path(), node, told, Some(0));
+            held.recv().await.expect("the node hears the first ask");
+            until(&skiff, |store| !store.presences().is_empty()).await;
+            assert_eq!(
+                joined_kept(&skiff, "0e50") == Value::Null,
+                worker,
+                "a count goes with the first presence, but to no worker: {worker}"
+            );
         }
     }
 
