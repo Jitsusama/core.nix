@@ -747,6 +747,51 @@ async fn an_arrival_asked_in_its_carrys_second_hour_reads_its_line_all_the_same(
     );
 }
 
+// Our round on the protocol's words for a starter (000020): an
+// ordered carry's arrival is that carry's by its words, whoever asks
+// it, so the person asking one books the starter its carry's line
+// kept, or that its session left with none, on a line booked as
+// theirs. No test asked one as the person.
+#[tokio::test]
+async fn the_person_asking_an_ordered_carrys_arrival_books_what_its_line_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let _relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    // Two carries this node kept to tern by WCJQSG's order: one of a
+    // session its book said OSPREY started, one of a session it
+    // named no starter of.
+    let now = jiff::SignedDuration::ZERO;
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), now);
+    let kelps = carry_line(QUEST, "s-kelp", "tern", ("WCJQSG", WHY), now);
+    ferrys["starter"] = json!("OSPREY");
+    fs::write(&skiff.carries, format!("{ferrys}\n{kelps}\n")).expect("its carries are kept");
+    let mut booked = Vec::new();
+    for session in ["s-ferry", "s-kelp"] {
+        let start = ordered_start(QUEST, session, ("skiff", "tern"), WHY);
+        let by = (By::Person, None);
+        let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers {session} as started: {asked:?}");
+        };
+        let starters = skiff.starts.starters();
+        let starter = starters.of("tern", &began.held).map(str::to_owned);
+        let line = booked_last(dir.path());
+        let unstarted = line["left_with_no_starter"].clone();
+        booked.push((line["by"].clone(), starter, unstarted));
+    }
+    let persons = json!("Person");
+    assert_eq!(
+        booked,
+        [
+            (persons.clone(), Some("OSPREY".to_owned()), Value::Null),
+            (persons, None, json!("s-kelp")),
+        ],
+        "each is booked as the person's, with its line's starter or that it left with none"
+    );
+}
+
 // The owner seat's rank of 9 December 2026 (a6b23dbb), its second
 // step: a room that takes a room beside's relay as an agent's names
 // whichever cell it counts the start toward, and a word on the wire
