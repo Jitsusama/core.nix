@@ -354,3 +354,61 @@ async fn a_join_marks_a_hold_that_counts_nothing_and_no_child_of_its_process_kee
     let _ = child.wait();
     holding.abort();
 }
+
+// Council 000097: only the reader's passing over a counting holder's
+// marks was held; nothing failed if a join began to mark such a hold,
+// whose holder is the one word of who is joined to it.
+#[tokio::test]
+async fn a_join_of_a_hold_whose_holder_counts_makes_no_mark() {
+    use tokio::io::AsyncReadExt as _;
+    use tokio::sync::{mpsc, oneshot};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    holds(dir.path(), "ab12", 0);
+    let record = dir.path().join("ab12.json");
+    let mut counting: serde_json::Value =
+        serde_json::from_slice(&fs::read(&record).expect("its record")).expect("a record");
+    counting["joined"] = 0.into();
+    counting["unjoined_since"] = "2026-12-08T20:16:00Z".into();
+    fs::write(&record, counting.to_string()).expect("it counts");
+    let at = socket(dir.path(), "ab12");
+    fs::remove_file(&at).expect("its stand-in goes");
+    let listener = tokio::net::UnixListener::bind(&at).expect("a holder listens");
+    let (says, said) = oneshot::channel();
+    let holding = tokio::spawn(async move {
+        let (mut joined, _) = listener.accept().await.expect("a join arrives");
+        // Its size is the first thing a join says, after any mark.
+        let mut first = [0_u8; 1];
+        let _ = joined.read_exact(&mut first).await;
+        let _ = says.send(());
+        std::future::pending::<()>().await;
+        drop(joined);
+    });
+    let (_sizes, sized) = mpsc::unbounded_channel();
+    let joining = tokio::spawn(async move {
+        super::attach::join(
+            &at,
+            super::attach::SIZE_UNSAID,
+            None,
+            tokio::io::empty(),
+            tokio::io::sink(),
+            sized,
+        )
+        .await
+    });
+    tokio::time::timeout(Duration::from_secs(10), said)
+        .await
+        .expect("the join says its size")
+        .expect("its holder hears it");
+    let marks: Vec<String> = fs::read_dir(dir.path())
+        .expect("the folder is read")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| {
+            Path::new(name)
+                .extension()
+                .is_some_and(|kind| kind == "join")
+        })
+        .collect();
+    assert_eq!(marks, Vec::<String>::new(), "its holder counts it");
+    joining.abort();
+    holding.abort();
+}
