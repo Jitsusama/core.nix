@@ -1865,6 +1865,9 @@ mod tests {
             b"99;5:3u",
             b"99;6u",
             b"99;7u",
+            b"99;13u",
+            b"99;21u",
+            b"99;37u",
             b"101;5u",
             b"67;5u",
             b"355;5u",
@@ -1873,6 +1876,9 @@ mod tests {
             b"27;5~",
             b"27;5;101~",
             b"27;5;355~",
+            b"27;13;99~",
+            b"28;5;99~",
+            b"1;5;99~",
             b"99;5A",
             b"\xff;5u",
         ] {
@@ -1900,11 +1906,26 @@ mod tests {
         );
     }
 
-    // 000084 (F3 and F16) beside it: an escape and then the byte of
-    // Ctrl+C or Ctrl+D, as an older terminal sends either with Alt
-    // held, closes, where the same keys spelt out do not. It is so
-    // of both keys, and an escape typed alone before either reads
-    // the same, so neither is mended alone.
+    // 000084 (F3 and F16): an escape and then the byte of Ctrl+C or
+    // Ctrl+D, as an older terminal sends either with Alt held,
+    // closes, where the same keys spelt out do not. It is so of
+    // both keys, and an escape typed alone before either reads the
+    // same, so neither is mended alone. Our council on these pins
+    // (000086, F25) found it held inside a test named for another
+    // rule, so it stands here under its own name.
+    #[test]
+    fn an_escape_then_the_byte_of_either_close_closes_as_alt_held_sends_it() {
+        assert_eq!(
+            (heard_of(b"\x1b\x03"), heard_of(b"\x1b\x04")),
+            (vec![None, Some(Key::CtrlC)], vec![None, Some(Key::Ended)]),
+            "each close as a byte after an escape"
+        );
+    }
+
+    // The same council (F2 and F8): the letter after an escape was
+    // followed by a control byte, which is read for itself whether
+    // or not the letter opened a spelling. What follows it here
+    // would spell Ctrl+C had it opened one.
     #[test]
     fn a_spelling_cut_short_is_dropped_and_what_cut_it_read_for_itself() {
         assert_eq!(
@@ -1917,15 +1938,9 @@ mod tests {
             [None, Some(Key::Return)],
             "as is what follows an escape that opens none"
         );
-        assert_eq!(
-            (heard_of(b"\x1b\x03"), heard_of(b"\x1b\x04")),
-            (vec![None, Some(Key::CtrlC)], vec![None, Some(Key::Ended)]),
-            "each close as a byte after an escape among them"
-        );
-        assert_eq!(
-            heard_of(b"\x1bx\x03"),
-            [None, None, Some(Key::CtrlC)],
-            "a letter there says nothing and spells nothing on"
+        assert!(
+            heard_of(b"\x1bx99;5u").iter().all(Option::is_none),
+            "a letter after an escape says nothing and opens no spelling"
         );
         assert_eq!(
             heard_of(b"\x1b[99\x1b[99;5u").last(),
@@ -1934,11 +1949,22 @@ mod tests {
         );
     }
 
+    // The same council (F1, F7, F14 and F20): the long spelling was
+    // a number too long to read, so it spelt no key with the bound
+    // gone. These are Ctrl+C spelt with fields after it that say
+    // nothing, so only their length keeps the longer from closing:
+    // the longest kept, the bracket counted, and one byte past it.
     #[test]
     fn a_key_spelt_longer_than_is_kept_spells_nothing() {
-        let mut long = b"\x1b[".to_vec();
-        long.extend([b'9'; SPELT_WITHIN]);
-        long.extend(b";5u");
+        let kept = format!("\x1b[99;5{}u", ";0".repeat(9));
+        assert_eq!(kept.len() - 1, SPELT_WITHIN, "the longest kept");
+        assert_eq!(
+            heard_of(kept.as_bytes()).last(),
+            Some(&Some(Key::CtrlC)),
+            "the longest spelling kept is heard"
+        );
+        let mut long = format!("\x1b[99;5{};00u", ";0".repeat(8)).into_bytes();
+        assert_eq!(long.len() - 1, SPELT_WITHIN + 1, "one byte longer");
         assert!(
             heard_of(&long).iter().all(Option::is_none),
             "it is no key this window knows"
@@ -1954,12 +1980,23 @@ mod tests {
     // 000084 (F22): the one test that typed a lone control byte
     // saying nothing went with the rule it held, Ctrl+D passed
     // over. Every such byte but the four that say something is
-    // still passed over, and so is each byte a person types.
+    // still passed over, and so is each byte a person types. Our
+    // council on it (000086, F6, F13, F18 and F26) found it left
+    // the escape out, which read alone says nothing too, and held
+    // which bytes say something and not what each says.
     #[test]
     fn no_byte_read_alone_says_anything_but_return_and_the_two_closes() {
-        let saying: Vec<u8> = (0..=u8::MAX)
-            .filter(|byte| *byte != ESCAPE && heard_of(&[*byte]) != [None])
+        let saying: Vec<(u8, Key)> = (0..=u8::MAX)
+            .filter_map(|byte| heard_of(&[byte]).pop().flatten().map(|key| (byte, key)))
             .collect();
-        assert_eq!(saying, [super::CTRL_C, CTRL_D, b'\n', b'\r']);
+        assert_eq!(
+            saying,
+            [
+                (super::CTRL_C, Key::CtrlC),
+                (CTRL_D, Key::Ended),
+                (b'\n', Key::Return),
+                (b'\r', Key::Return)
+            ]
+        );
     }
 }

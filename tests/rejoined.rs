@@ -1073,7 +1073,7 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     let go = dir.path().join("go");
     // The join waits to be told to end, so the key is typed at it.
     let join = format!(
-        "stty -isig -icanon -echo\nmkfifo {go}\nprintf 'typing'\nread -r end < {go}\nexit 7",
+        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}'\nexit 7",
         go = go.display()
     );
     stand_ins_ending(dir.path(), 1, &join);
@@ -1084,7 +1084,7 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
 
     assert!(window.says("typing"), "the join runs: {:?}", window.said);
     window.press("\u{3}");
-    fs::write(&go, "end\n").expect("the join is told to end");
+    let _open = told_to_end(&go);
 
     assert!(
         window.says("Ctrl+C closes this window."),
@@ -1305,6 +1305,21 @@ fn ctrl_d_spelt_out_by_either_keyboard_protocol_closes_a_window_that_stays() {
     }
 }
 
+/// Tells the join that waits on the fifo `go` to end. The fifo is
+/// opened to read as well, so the open waits on no join: one that is
+/// gone leaves the test to fail at what the window says, not to hang
+/// here (our council on these pins, 000086, F24). What it answers
+/// keeps the fifo open until the join has read it.
+fn told_to_end(go: &Path) -> fs::File {
+    let mut fifo = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(go)
+        .expect("the join's fifo opens");
+    fifo.write_all(b"end\n").expect("the join is told to end");
+    fifo
+}
+
 // Our council on Ctrl+D as a key (000084, F2 and F8): a window hears
 // keys from the moment its join has ended, so Ctrl+D handed on as a
 // key closes it in the two seconds before it says it stays, as
@@ -1350,7 +1365,7 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     let go = dir.path().join("go");
     // The join waits to be told to end, so the key is typed at it.
     let join = format!(
-        "stty -isig -icanon -echo\nmkfifo {go}\nprintf 'typing'\nread -r end < {go}\nexit 7",
+        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}'\nexit 7",
         go = go.display()
     );
     stand_ins_ending(dir.path(), 1, &join);
@@ -1361,7 +1376,7 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
 
     assert!(window.says("typing"), "the join runs: {:?}", window.said);
     window.press("\u{4}");
-    fs::write(&go, "end\n").expect("the join is told to end");
+    let _open = told_to_end(&go);
 
     assert!(
         window.says("Ctrl+C closes this window."),
