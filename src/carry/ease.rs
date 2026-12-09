@@ -3555,6 +3555,43 @@ pub(super) mod tests {
         );
     }
 
+    // Our council on the look keeping the person's own light (9
+    // December 2026): beside only their machines, or only a room lent
+    // whole, the look ended before it asked any session, so why a
+    // machine was left out stood in for each session's own reason,
+    // and for there being no session at all.
+    #[test]
+    fn a_look_with_each_machine_left_out_still_says_each_sessions_own_reason_first() {
+        let busy = || {
+            let mut busy = cell("s2");
+            busy.session.state = State::Busy;
+            busy
+        };
+        let own = laptops();
+        let history = hot_for(&own, 11);
+        assert_eq!(
+            why_not(&chose(&own, &[busy(), cell("s1")], &history)),
+            "S2 is in a turn; \"tern is one of the person's own machines outside the cloud, \
+             which easing keeps light, so no session is carried there\"",
+            "a session's own stop is said first, then the machine left out, once"
+        );
+        assert_eq!(
+            why_not(&chose(&own, &[], &history)),
+            "no session runs on skiff",
+            "with no session to carry, the machine left out isn't the reason"
+        );
+        let ahead = ago(-30).to_string();
+        let lent = [
+            laptop("skiff", 86.0),
+            lent_whole(a_room("tern", 4.6), &ahead),
+        ];
+        let why = why_not(&chose(&lent, &[busy()], &hot_for(&lent, 11))).to_owned();
+        assert!(
+            why.starts_with("S2 is in a turn; ") && why.contains("tern is lent whole to bench-run"),
+            "as beside only a room lent whole: {why}"
+        );
+    }
+
     #[test]
     fn a_session_a_room_refuses_goes_to_other_cloud_ground_and_never_to_the_persons_own() {
         let mut cloud = laptop("wren", 20.0);
