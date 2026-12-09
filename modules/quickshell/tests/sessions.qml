@@ -1173,6 +1173,15 @@ ShellRoot {
         // wait on.
         Sessions.reopenAll([{ id: "s-unkept", cwd: "/tmp", way: "boot" }], told("s-unkept"),
             undefined, Sessions.carryOn, root.tally);
+        // Handed over to open no window, as the portal's u hands back a
+        // cell closed there: no walk of Reopen Them All's, and nothing
+        // kept nowhere, yet it comes back held as s-unkept does. Held, it
+        // keeps the walk waiting on no window, as s-unkept doesn't; that a
+        // hand-over without the word still opens one is the lock's case
+        // (sessions-behind-the-lock.qml).
+        const heldOver = Sessions.handedOver(JSON.stringify({ sessions: [
+            { id: "s-windowless", cwd: "/tmp", window: false }] }));
+        expect("one handed over to open no window is taken", heldOver === "taken", heldOver);
         // Reopen Them All asks niri for its screens first, and niri here
         // never answers, as it doesn't a request it refused. Given before
         // it would, Sessions joins each list to the one walk after, and
@@ -1250,6 +1259,7 @@ ShellRoot {
             || !kitties.some(one => one.endsWith(" pi --session s-hedged"))
             || !("UNSAID" in root.asleep) && !Niri.spawns.some(one => one.includes("s-unsaid"))
             || !Niri.spawns.some(one => one.includes("s-unkept")) || tallied.length === 0
+            || !Niri.spawns.some(one => one.includes("s-windowless"))
             || !uncountedGone)
             return;
         // Chosen as each list was given, before niri said its screens,
@@ -1265,6 +1275,11 @@ ShellRoot {
             && Niri.spawns.some(one => one.includes(" pi --session s-unkept ")
                 && one.includes('holds add --detached --folder "$1" -- '))
             && !kitties.some(one => one.includes("s-unkept")), Niri.spawns.join("\n"));
+        expect("one handed over to open no window comes back held, with none, told nothing",
+            Niri.spawns.filter(one => one.includes(" pi --session s-windowless")).length === 1
+            && Niri.spawns.some(one => one.includes(" pi --session s-windowless zsh /tmp")
+                && one.includes('holds add --detached --folder "$1" -- '))
+            && !kitties.some(one => one.includes("s-windowless")), Niri.spawns.join("\n"));
         expect("one parked that no holder keeps is reopened where it left off, once",
             kitties.filter(one => one.startsWith(`${kitty} ${state}/trees/karst zsh -lic `)
                 && one.endsWith(" pi --session s-orphan")).length === 1, kitties.join("\n"));

@@ -258,20 +258,18 @@ Scope {
     // the last search's, so it holds no row the rows shown don't.
     property var madeLast: ({})
 
-    // The words each source's answer threw over last, by the source's name
-    // (launcher/Thrown.js's newlyThrown).
+    // The words each source's answer threw over, the last few, by the
+    // source's name (launcher/Thrown.js's newlyThrown).
     property var threwOver: Object.create(null)
     // What a source answers to words, or null where its answer throws: said
     // in the journal by the source's name and the throw's kind and place,
     // never the words, which are what was typed. Every source is asked at
     // each key, so a throw left to rise ended the answer and the listing of
-    // that text for them all (launcher/Thrown.js's tried).
+    // that text for them all (launcher/Thrown.js's answeredBy, where a case
+    // asks stand-in sources through the same lines).
     function saysTo(source, words) {
-        return Thrown.tried(() => source.answer(words), threw => {
-            const name = source.settings.name;
-            if (Thrown.newlyThrown(threwOver, name, words))
-                console.warn(`launcher: ${name}'s answer threw: ${threw}`);
-        });
+        return Thrown.answeredBy(source, words, threwOver,
+            line => console.warn(`launcher: ${line}`));
     }
 
     function answering(letters, fresh) {
