@@ -16135,11 +16135,14 @@ session that answered to its address. The cells are those the
 presence its connection said last lists and the first address it
 took. A finding starts no turn there. What the store refuses of a
 finding for a cell is told that cell again as its hold's pace ends,
-as it was written and saying it is told again, whichever other cell
-the store took it for: once, and not where a finding of that hold
-is held back already, which the log's word of each refusal stands
-for. A five-minute telling the store refused for every cell stands
-on instead and is told whole once the pace is over.
+as it was written and saying it is told again and when it was
+written, whichever other cell the store took it for and whatever
+finding of that hold the pace held back since, which is told beside
+it. It is told again once: what the store refuses then is in the log
+alone, which says of each refusal whether it is tried again. One
+told again takes none of its hold's pace. A five-minute telling the
+store refused for every cell stands on instead and is told whole
+once the pace is over.
 Another session answers to what its connection to this node
 answers to, and to its id and each address its presence lists, by
 a presence the store reads as a session's, on any machine and
