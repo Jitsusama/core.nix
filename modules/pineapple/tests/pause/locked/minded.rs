@@ -23,7 +23,7 @@ const WHOLE: [usize; 3] = [1, 1, 4];
 /// mark alone, which asks nothing of any machine, and of a whole undo
 /// of a stop that reached no other.
 fn names_here_alone(line: &str) -> bool {
-    line.starts_with("resuming every session on here; here couldn't write down what was undone")
+    line.starts_with("<4>resuming every session on here; here couldn't write down what was undone")
         && !line.contains("; mac ")
 }
 

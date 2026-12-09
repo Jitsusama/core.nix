@@ -334,7 +334,7 @@ fn pause_all(
         Ok(took) => {
             let sessions = pause::sessions(plan, &pause::recorded(&took), runs);
             let line = pause::said("stopping", &took, sessions);
-            eprintln!("Joel paused all agents: {line}");
+            eprintln!("{}", paused_all(&took, &line));
             json!({"said": line})
         }
         Err(error) => refuse(
@@ -732,6 +732,18 @@ fn dm(row: &Value) -> String {
 #[path = "../tests/shell_written/mod.rs"]
 mod shell_written;
 
+/// What the journal says of a stop on everything Joel pressed, which
+/// said `line`: a warning where a step of it failed, as each other
+/// line of something not done is.
+fn paused_all(took: &[pause::Took], line: &str) -> String {
+    let mark = if took.iter().all(|one| one.failed.is_empty()) {
+        ""
+    } else {
+        "<4>"
+    };
+    format!("{mark}Joel paused all agents: {line}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -770,6 +782,29 @@ mod tests {
             realms: Vec::new(),
             keep: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_stop_on_everything_with_a_step_failed_is_journalled_as_a_warning() {
+        let took = |failed: &[&str]| pause::Took {
+            machine: "here".to_owned(),
+            failed: failed.iter().map(|&step| step.to_owned()).collect(),
+            recorded: true,
+            reached: true,
+            realm: None,
+            stop: "stop-all-1".to_owned(),
+        };
+        let whole = [took(&[]), took(&[])];
+        let part = [took(&[]), took(&["couldn't freeze work"])];
+        assert_eq!(
+            [&whole, &part].map(|took| paused_all(took, "stopping 2 sessions")),
+            [
+                "Joel paused all agents: stopping 2 sessions",
+                "<4>Joel paused all agents: stopping 2 sessions"
+            ],
+            "a stop that took every step is said plainly, and one any machine left a step \
+             of is marked a warning, so the journal's priority shows it"
+        );
     }
 
     #[test]
