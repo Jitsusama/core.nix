@@ -11,16 +11,20 @@
 // as a frame, as another engine's "Error: message" is, is left out, so no
 // message can come in through it. A frame holds no space, and its name,
 // what stands before its first `@`, no colon, which a message's line has
-// after its kind whether a space follows or not. The name was held clear
-// of an `@` before, which held nothing, a line's first `@` being where
-// its name ends; and the address after it may hold more, since
+// after its kind whether a space follows or not. The name holds no `@`
+// either, so it ends in one place, its line's first, and a line that is
+// no frame is found so in one pass, where a name free to run over each
+// `@` was tried at every one; the address after it may hold more, since
 // Quickshell's own hold one (`qs:@/qs/Launcher.qml`) and a frame refused
-// for a second had every throw of the live shell said with no place (two
-// councils, 2026-12-09). A throw that can't be said even
+// for a second had every throw of the live shell said with no place
+// (three councils, 2026-12-09). What the shape can't tell is a message
+// alone, no kind before it, that is shaped as a frame (`typed@box:22`):
+// it is said as a place. Qt's engine keeps that out, writing no message
+// into a stack, and not this rule. A throw that can't be said even
 // so, as an Error whose name is a Symbol can't, is said as a bare
 // "Error: thrown", so saying a throw never throws in its turn.
 const errorKind = /^[A-Za-z]*Error$/;
-const frameLine = /^[^\s:]*@\S+:\d+(:\d+)?$/;
+const frameLine = /^[^\s:@]*@\S+:\d+(:\d+)?$/;
 function shown(error) {
     try {
         const real = error instanceof Error;

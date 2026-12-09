@@ -2,7 +2,9 @@
   a pass of open-quests lists each open quest, named by its folder, with its unticked lines,
   each under its heading with the lines that carry it on and cut where it runs long, lists an
   ended quest by its id alone, says of a quest that keeps its documents home only how much it
-  leaves open, withholds a title, heading or line shaped like a secret, lists what fits of a
+  leaves open, withholds a title, heading or line shaped like a secret, holding more of a
+  terminal's control codes than are weighed or showing as nothing for longer than is gone
+  through, lists what fits of a
   quest larger than a part, lays parts no larger than a part may be under an index whose sizes
   and hashes they match so a pass that stops midway leaves the last list whole, reads again
   only a file that moved, follows no link, names a quest it can't read, and fails where there

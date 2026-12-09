@@ -11,6 +11,10 @@
 # alone: no time, and no count of frames, which niri showing a window
 # again adds to whatever a start asked.
 # usage: still-windows-draw-nothing-as-animations-start-on-niri.sh <shell folder> <logs>
+#    or: still-windows-draw-nothing-as-animations-start-on-niri.sh --judged <log>
+# The second judges a log the case wrote before and starts no shell, which
+# is how still-windows-judged.sh holds the judging to a log Qt wrote on a
+# loaded builder.
 set -euo pipefail
 
 shell=$1
@@ -26,9 +30,12 @@ export QT_LOGGING_RULES=qt.scenegraph.renderloop.debug=true
 # longer shown once niri's frame callback is 100 ms late, and on a loaded
 # builder Qt then found one and two windows shown at a stop and a start
 # (21 November).
-: "${QT_WAYLAND_FRAME_CALLBACK_TIMEOUT:?set by checks/helpers.nix from the shell unit}"
-
 said=$logs/shell.log
+if [ "$shell" = --judged ]; then
+  said=$logs
+else
+  : "${QT_WAYLAND_FRAME_CALLBACK_TIMEOUT:?set by checks/helpers.nix from the shell unit}"
+fi
 # The case's own lines, and the loop's on starts, stops, its timer, the
 # updates it asks and the windows it finds shown, in the order said: what
 # a failure is read by, since the log goes with a failed build.
@@ -41,7 +48,9 @@ in_order() {
 ran=0
 # A guard against a hang alone: the case waits on nothing but the windows'
 # frames, so a run that goes on this long has stopped hearing one.
-timeout 180 qs -p "$shell" > "$said" 2>&1 || ran=$?
+if [ "$shell" != --judged ]; then
+  timeout 180 qs -p "$shell" > "$said" 2>&1 || ran=$?
+fi
 grep 'drew' "$said" || true
 grep 'animation timer' "$said" | sed 's/.*\*\*\* //' | sort | uniq -c || true
 if [ "$ran" -eq 124 ]; then
@@ -56,7 +65,7 @@ if [ "$ran" -ne 0 ]; then
   grep -v 'qt.scenegraph.renderloop' "$said" >&2
   exit 1
 fi
-if ! grep -q 'threaded render loop' "$said"; then
+if [ "$shell" != --judged ] && ! grep -q 'threaded render loop' "$said"; then
   echo "The shell didn't draw through Qt's threaded render loop." >&2
   exit 1
 fi
@@ -85,6 +94,16 @@ fi
 # - Still that start's: its animationStopped() ends what it may answer
 #   for, since Qt asks its updates while the animations it started run,
 #   and a request after the stop and before the next start is no start's.
+# - Still under the timer the start ran with: Qt stopping its system timer
+#   inside a start, with no animationStopped() before it, is the loop
+#   finding one window left shown and handing the animations to that
+#   window's own frames, which it asks that window for an update to begin
+#   (startOrStopAnimationTimer's "make sure we keep on animating"). On a
+#   loaded builder niri stopped showing the two moving windows inside a
+#   start, the still one was the one left, and its update was read as the
+#   frame the patch ends: one start of ten, 9 Dec 2026, the log kept as
+#   still-windows-left-alone.txt. Such a stop ends what the start answers
+#   for, as its animationStopped() does.
 # An update the still window is asked for on that branch, with nothing of
 # its own, is the frame the patch ends, and fails the case. Every start
 # must also have the moving window's updates named, and the still
@@ -133,7 +152,10 @@ counts=$(awk '
     if (started) branch = "patched"
     started = 0
   }
-  /Stopping system \(not vsync-based\) animation timer/ { timing = 0 }
+  /Stopping system \(not vsync-based\) animation timer/ {
+    timing = 0
+    if (branch == "patched") branch = "handed"
+  }
   /(update from item|update on window|exposureChanged\(\)|handleExposure\(\)).*name="still"/ {
     own = 1
   }

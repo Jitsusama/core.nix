@@ -347,9 +347,8 @@ pub(crate) fn answers(wants: &Value) -> Value {
 const RAISED_MOST: u64 = (1 << 53) - 1;
 
 /// The count of a raising, as the harness says one: a whole number from
-/// one up. Anything else names none, and is left out rather than passed
-/// on: the session reads a `raised` that's present and no count as an
-/// answer to no ask it holds, and refuses it.
+/// one up. Anything else names none: a want's is left out of what it
+/// offers, and an answer naming one is refused (`answer_of`).
 fn raising(said: &Value) -> Option<u64> {
     said.as_u64()
         .filter(|count| (1..=RAISED_MOST).contains(count))
@@ -372,7 +371,10 @@ fn raising(said: &Value) -> Option<u64> {
 /// count it named, which the session checks against the one standing as
 /// the answer arrives: the id alone held his answer to a session's first
 /// ask to be one to its next. One naming none says none, and is read as
-/// before.
+/// before. One naming a `raised` that's no count is refused here, saying
+/// so: left out, as it was, it went as an answer to whatever its session
+/// asked by then, the very thing a count is named to stop (#9167's
+/// round).
 pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<Value, String>> {
     if said["ask"] != "answer" {
         return None;
@@ -393,6 +395,11 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         )));
     };
     let raised = raising(&said["raised"]);
+    if raised.is_none() && !said["raised"].is_null() {
+        return Some(Err(format!(
+            "the answer to {address} named a raising that's no count, so it wasn't sent"
+        )));
+    }
     let other_want = said["want"]
         .as_str()
         .is_some_and(|named| !named.is_empty() && named != want);
@@ -970,7 +977,6 @@ mod tests {
             "a want says the count of its raising with its answers"
         );
         let uncounted = [
-            json!(null),
             json!("7"),
             json!(-1),
             json!(1.5),
@@ -984,13 +990,26 @@ mod tests {
                 "a raising of {none} is none, so its answers say none"
             );
             assert_eq!(
-                answer_of(&named(none.clone()), &counted, 0)
-                    .and_then(Result::ok)
-                    .map(|ask| ask["steer"].get("raised").cloned()),
-                Some(None),
-                "an answer naming {none} names none, and is steered with none"
+                answer_of(&named(none.clone()), &counted, 0),
+                Some(Err(
+                    "the answer to SKIFF named a raising that's no count, so it wasn't sent"
+                        .to_owned()
+                )),
+                "an answer naming {none} is refused, never sent on with no count"
             );
         }
+        assert_eq!(
+            skiff_raised(&json!(null))[0]["answers"].get("raised"),
+            None,
+            "a want saying no raising says none with its answers"
+        );
+        assert_eq!(
+            answer_of(&named(json!(null)), &counted, 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"].get("raised").cloned()),
+            Some(None),
+            "an answer naming no raising is steered with none, as before"
+        );
         assert_eq!(
             answer_of(&named(json!(1_796_800_000_007_u64)), &counted, 0)
                 .and_then(Result::ok)

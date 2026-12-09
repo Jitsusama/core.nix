@@ -42,7 +42,10 @@ const LATE_AT_MOST: u128 = 30 * 60 * MICROS_A_SECOND;
 /// How long after a stop was said a resume must come to end it: a resume
 /// is timed by this machine's clock and a stop by its platform's, which
 /// writes whole seconds on GitHub, so one said in the same few seconds
-/// stands, costing at most one more press.
+/// stands, costing at most one more press. And how long after a time
+/// this machine wrote of a stop (when it was heard, pressed or widened)
+/// a resume of Joel's said on a platform must come to end it
+/// ([`all_before`]): the two clocks the other way about.
 const SKEW: u128 = 5 * MICROS_A_SECOND;
 
 /// The file beside the stops' folder keeping each of Joel's resumes as a
@@ -394,14 +397,15 @@ fn resume_among(
 }
 
 /// Ends the stops Joel's own resume, said where a reader heard it, names
-/// in `scope`, as his press in the launcher does. Only stops said at or
-/// before `said` (in microseconds), since a search can index late and a
-/// round can judge a resume beside a stop said after it (KP0L6A); a stop
-/// whose record says neither when it was said nor heard is left for his
-/// press. A stop he pressed is weighed by his press, not by the saying
-/// it is of ([`said_by`]). With `only_shadow`, as a reader in shadow or one whose resumes
-/// aren't let go live, it ends only stops written in shadow, never one
-/// that stands for real.
+/// in `scope`, as his press in the launcher does. Only stops said by
+/// `said` (in microseconds), since a search can index late and a round
+/// can judge a resume beside a stop said after it (KP0L6A); a stop
+/// whose record says neither when it was said nor heard is left for
+/// his press. A stop he pressed is weighed by his
+/// press, not by the saying it is of, and one he widened, or pressed
+/// where it stood, by that too ([`all_before`]). With `only_shadow`, as
+/// a reader in shadow or one whose resumes aren't let go live, it ends
+/// only stops written in shadow, never one that stands for real.
 ///
 /// # Errors
 ///
@@ -414,7 +418,7 @@ pub fn as_joel(
     only_shadow: bool,
 ) -> io::Result<Vec<String>> {
     let resumed = resume_only(folder, scope, at, "joel", |record| {
-        (!only_shadow || record["shadow"] != false) && said_by(record).is_some_and(|by| by <= said)
+        (!only_shadow || record["shadow"] != false) && all_before(record, said)
     })?;
     if !only_shadow {
         // Kept as when it was said, which is what a stop said is
@@ -427,31 +431,52 @@ pub fn as_joel(
     Ok(resumed)
 }
 
-/// When a stop was said, in microseconds: as its record writes Slack's
-/// timestamp, else when it was heard, in milliseconds. A stop Joel
+/// Whether a resume of Joel's said at `said`, in microseconds on its
+/// platform's clock, came after `record`'s stop was said, and after
+/// each time Joel pressed or widened it, so that it may end it. A stop
+/// said is said at the time its record keeps of its saying, its
+/// platform's timestamp, else when it was heard. That time is weighed
+/// as it is written: it is
+/// on the resume's clock where both were said on one platform, and on
+/// another's, with nothing allowed between the two, where a resume said
+/// on one is weighed against a stop said on the other. Nor is it always
+/// a platform's: for a Slack message no second ask agreed with, whose
+/// stamp isn't earlier than this machine's now, the reader writes this
+/// machine's clock there, to the second (`weigh` in
+/// src/bin/pineapple-slack/round.rs), and that is weighed as written
+/// too. When such a stop
+/// was heard isn't weighed beside it: one said before the resume and
+/// heard after it is ended. A stop Joel
 /// pressed (src/acts.rs) is his from the press, which its record
 /// keeps as when it was heard, beside when the saying it is of was
 /// said: so it is said at his press, and a resume of his said after
 /// that saying and before the press, weighed again once the stop
-/// stands, doesn't end what he stopped after it. One whose record
-/// doesn't say when he pressed it is said at no time, and so stands.
+/// stands, doesn't end what he stopped after it. A stop he widened, or
+/// pressed where it stood already, keeps when beside that mark; he
+/// meant it to stand then, so it is weighed by that time as well.
 ///
-/// A press is timed by this machine's clock and a resume by its
-/// platform's, and nothing is allowed here for the two differing. A
-/// widening, and a press that found a live stop of its saying standing
-/// and left it, write no time this reads: such a stop is weighed as it
-/// was before them.
-fn said_by(record: &Value) -> Option<u128> {
-    let heard = || {
-        record["heard_at"]
-            .as_u64()
-            .map(|at| u128::from(at) * MICROS_A_MILLI)
+/// When a stop was heard, pressed or widened is this machine's clock's
+/// and a resume's time its platform's, so each such time must come at
+/// least [`SKEW`] before the resume. Where the two clocks differ by
+/// less, no resume ends a stop he made after it; and one said in the
+/// few seconds after his press or widening leaves the stop standing,
+/// costing him one more resume. A record that keeps no time of its
+/// stop stands, as does one whose mark keeps no time that reads.
+fn all_before(record: &Value, said: u128) -> bool {
+    let here = |at: &Value| {
+        at.as_u64()
+            .is_some_and(|at| (u128::from(at) * MICROS_A_MILLI).saturating_add(SKEW) <= said)
     };
-    if record["stopped_by"].is_null() {
-        record["said_at"].as_str().and_then(micros).or_else(heard)
+    let marked = |mark: &Value| mark.is_null() || here(&mark["at"]);
+    let stopped = if record["stopped_by"].is_null() {
+        record["said_at"]
+            .as_str()
+            .and_then(micros)
+            .map_or_else(|| here(&record["heard_at"]), |at| at <= said)
     } else {
-        heard()
-    }
+        here(&record["heard_at"])
+    };
+    stopped && marked(&record["widened"]) && marked(&record["pressed"])
 }
 
 /// The reply ledger without the what-stopped replies of stops since

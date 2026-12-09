@@ -28,6 +28,8 @@ Json = dict[str, Any]
 # How large a part may be, and how long a line's words may run before they are cut.
 PART = 200 * 1024
 MOST = 600
+# How far past a line's cut its words are weighed.
+WEIGHED = 1024
 # How large a document may be and how many lines one may leave open, to be read at all.
 MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
@@ -583,7 +585,8 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     said, planned = kept.listed()[OPEN]["documents"]
     assert planned["items"] == [{"line": 9, "heading": "", "text": "1. Do it"}]
     titled = kept.listed()[HOME]
-    assert (titled["title"], "title_withheld" in titled) == ("", True)
+    shaped = "it holds something shaped like a secret"
+    assert (titled["title"], titled.get("title_withheld")) == ("", shaped)
     items = said["items"]
     withheld = [sorted(item) for item in items[: len(secrets)]]
     kept_back = [secret for secret, item in zip(secrets, withheld, strict=True) if "text" in item]
@@ -628,12 +631,53 @@ def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
     ]
 
 
-def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
-    kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", "- [ ] 1.\tA\u200b line\x07"))
+def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
+    # Joined here, so the source never holds the shape of a token.
+    token = "gh" + "p_" + "A1b2C3d4" * 3
+    # Past its cut a line is weighed a little further, and what shows as nothing takes none
+    # of that room: weighed with those marks counted, this token's head alone would be in it.
+    behind = f"- [ ] 2. {'x' * (MOST - 30)} {'\u200b' * (WEIGHED + 15)}{token}"
+    # A terminal's order goes whole, so a token against a colour is weighed as one.
+    coloured = f"- [ ] 3. use \x1b[32m{token}\x1b[0m for it"
+    # And what reads as an order that would take a token's first letter with it lets none
+    # of it through: a line is weighed as a page shows it too.
+    eaten = f"- [ ] 5. use \x1b[{token} for it"
+    lines = ["- [ ] 1.\tA\u200b line\x07", behind, coloured, "- [ ] 4. \x1b[1mBold\x1b[0m words"]
+    # More orders than a word in a colour takes, and a line is withheld as holding them.
+    lines += [eaten, "- [ ] 6. \x1b[1mone\x1b[0m and \x1b[4mtwo"]
+    # A heading of a word in a colour goes over its lines, and one of more is left blank.
+    lines += ["## \x1b[1mBold\x1b[0m", "- [ ] 7. Under it"]
+    lines += ["## \x1b[1mOne\x1b[0m and \x1b[4mtwo", "- [ ] 8. Under none"]
+    # A heading whose line ends as some machines end one is a word in a colour all the same.
+    lines += ["## \x1b[1mTurned\x1b[0m\r", "- [ ] 9. Under a line that ends twice\r"]
+    # A carriage's return inside a line parts words on a page and is nothing elsewhere.
+    lines += [f"- [ ] 10. run it\r{token[:9]}\u200b{token[9:]}"]
+    # And a line that shows as nothing for longer than is gone through is withheld as that.
+    lines += [f"- [ ] 11. {'\u200b' * 70_000}after"]
+    kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
+    kept.quest(HOME, readme(HOME, "\x1b[1mA\x1b[0m \x1b[4mtitle", "- [ ] 1. Open"))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
-    assert quest["title"] == "Title[31m"
-    assert quest["documents"][0]["items"][0]["text"] == "1. A line"
+    assert quest["title"] == "Title"
+    first, second, third, fourth, fifth, sixth, *under = quest["documents"][0]["items"]
+    ninth, tenth, eleventh = under[2:]
+    assert [item["heading"] for item in under] == ["Bold", "", "Turned", "Turned", "Turned"]
+    assert ninth["text"] == "9. Under a line that ends twice"
+    # Each line and title withheld is counted, whatever it was withheld for.
+    held = ("behind", "coloured", "eaten", "sixth", "tenth", "eleventh", "a title")
+    assert kept.index()["withheld"] == len(held)
+    assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
+    too_far = "it shows as nothing for longer than a line is gone through"
+    assert (eleventh.get("text"), eleventh["withheld"]) == (None, too_far)
+    for withheld in (second, third, fifth, tenth):
+        assert "text" not in withheld, "a line holding a token went out"
+        assert withheld["withheld"] == "it holds something shaped like a secret"
+    ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
+    assert (sixth.get("text"), sixth["withheld"]) == (None, ordered)
+    titled = kept.listed()[HOME]
+    assert (titled["title"], titled.get("title_withheld")) == ("", ordered)
+    written = b"".join(path.read_bytes() for path in kept.into.iterdir())
+    assert written.count(token[1:10].encode()) == 0, "part of a token went out"
 
 
 def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
@@ -1000,7 +1044,7 @@ def main() -> None:
         a_line_shaped_like_a_secret_is_withheld,
         a_long_line_is_cut_and_says_so,
         a_box_inside_a_fence_is_no_open_line,
-        what_shows_as_nothing_is_left_out,
+        what_no_page_shows_is_left_out_or_withheld_with_why,
         a_document_no_person_wrote_costs_a_pass_little,
         a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little,
         a_part_is_under_its_most_at_every_size,

@@ -55,12 +55,22 @@ QtObject {
             + " its place", placed("answer@qs:@/qs/launcher/Numbers.js:88"),
             "TypeError: thrown at answer@qs:@/qs/launcher/Numbers.js:88");
         check(failures, "a first line that is a message is left out, shaped as a frame after"
-            + " a space or not", [placed("TypeError: 255 in constructor"),
-                placed("TypeError: typed@qs:@/qs/x.js:1"), placed("na me@qs:@/qs/x.js:1")].join(),
-            "TypeError: thrown,TypeError: thrown,TypeError: thrown");
+            + " a space or not, the space before its @ or after",
+            [placed("TypeError: 255 in constructor"),
+                placed("TypeError: typed@qs:@/qs/x.js:1"), placed("na me@qs:@/qs/x.js:1"),
+                placed("answer@box:22 255 in constructor:1")].join(),
+            "TypeError: thrown,TypeError: thrown,TypeError: thrown,TypeError: thrown");
         check(failures, "nor is a message with no space in it, shaped as a frame but for the"
             + " colon after its kind, which no frame's name holds",
             placed("TypeError:typed@box:22"), "TypeError: thrown");
+        // Written down as the rule's limit, not as wanted: Qt's engine
+        // writes no message into a stack, and that alone keeps one out.
+        const unnamed = Object.assign(Object.create(Error.prototype),
+            { name: "", stack: "typed@box:22\nf@x:1" });
+        check(failures, "a message alone, no kind before it and shaped as a frame, is said"
+            + " as a place still, with a kind or with none: the shape can't tell them apart",
+            [placed("typed@box:22"), Thrown.shown(unnamed)].join(),
+            "TypeError: thrown at typed@box:22,Error: thrown at typed@box:22");
     }
 
     // The same words are asked of a source again at every refresh while
@@ -106,9 +116,15 @@ QtObject {
         check(failures, "a source's words are remembered up to the bound, the oldest"
             + " still held at it", [kept.every(said => said),
                 Thrown.newlyThrown(bound, "calculator", "word 0")].join(), "true,false");
-        check(failures, "and one more lets the oldest go, new again when thrown over next",
+        // The held ends are asked before the oldest: asking that one again
+        // holds it anew and lets the next oldest go.
+        check(failures, "and one more lets the oldest go and no other, the next oldest and"
+            + " the newest held still, the oldest new again when thrown over next",
             [Thrown.newlyThrown(bound, "calculator", "one more"),
-                Thrown.newlyThrown(bound, "calculator", "word 0")].join(), "true,true");
+                Thrown.newlyThrown(bound, "calculator", "word 1"),
+                Thrown.newlyThrown(bound, "calculator", "word 31"),
+                Thrown.newlyThrown(bound, "calculator", "word 0")].join(),
+            "true,false,false,true");
     }
 
     // Three sources asked in turn as the launcher asks them, the middle one

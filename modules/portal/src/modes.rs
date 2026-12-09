@@ -242,6 +242,9 @@ pub enum Does {
     Yank,
     /// A selection of the finder's rows begins at its choice.
     Pick,
+    /// The rows of the finder's list last selected are selected
+    /// again, as his editor's `gv` selects its last area again.
+    Repick,
     /// Rows of the finder's list are copied to his clipboard: those
     /// selected, or with none selected the chosen one and as many
     /// after it as make the count.
@@ -256,6 +259,11 @@ pub enum Does {
     /// back, whole, as his editor's `u` takes back one change: those
     /// of as many closes as the count before it says.
     Undo(u32),
+    /// He is asked again as the last close from the finder's list
+    /// asked, from the chosen row, as his editor's `.` does its last
+    /// change again: over as many rows as that close took, or as the
+    /// count before it says.
+    Again(Option<u32>),
     /// The window closes; the cell runs on.
     Leave,
     /// The finder's choice moves, over what's now typed.
@@ -1205,6 +1213,13 @@ impl Modes {
             (Some('y'), KeyCode::Char('y')) if plain => return self.copies(now, count),
             (Some('d'), KeyCode::Char('d')) if plain => return self.ends(count),
             (Some('g'), KeyCode::Char('g')) if plain => row(i32::MIN),
+            // The rows last selected, selected again: the window
+            // holds which, and says so where none were. Over rows
+            // selected the pair is no key here.
+            (Some('g'), KeyCode::Char('v')) if plain && !self.rows => {
+                self.rows = true;
+                return vec![Does::Repick];
+            }
             (Some('Z'), KeyCode::Char('Z')) if plain => {
                 // Held, it would go on to close the window, which the
                 // same pair closes once no finder floats.
@@ -1225,6 +1240,10 @@ impl Modes {
             // As many changes taken back as were counted, one where
             // none was, and a selection of rows left standing.
             (_, KeyCode::Char('u')) if plain => return vec![Does::Undo(count.unwrap_or(1))],
+            // The last close asked again from the chosen row, a
+            // count before it in place of the rows that one took.
+            // Over rows selected it is no key, as in his editor.
+            (_, KeyCode::Char('.')) if plain && !self.rows => return vec![Does::Again(count)],
             // A row has no letters to choose among, so `v` is `V`:
             // either begins selecting at the chosen row, and either
             // ends it.

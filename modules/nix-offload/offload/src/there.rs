@@ -3502,14 +3502,22 @@ fn bundled() -> String {
     )
 }
 
-/// The GitHub repository a remote's URL names, `owner/name`.
+/// The GitHub repository a remote's URL names, `owner/name`, each of
+/// letters, digits, `-`, `_` and `.` alone, as GitHub's names are. It
+/// goes unquoted into what a builder's shell runs, and a tree's config
+/// says whatever the tree's writer chose, so a name the shell would read
+/// as more than a name is no repository's.
 fn github_of(url: &str) -> Option<String> {
     let path = url
         .strip_prefix("https://github.com/")
         .or_else(|| url.strip_prefix("git@github.com:"))
         .or_else(|| url.strip_prefix("ssh://git@github.com/"))?;
     let path = path.trim_end_matches('/').trim_end_matches(".git");
-    (path.split('/').count() == 2 && !path.starts_with('/')).then(|| path.to_owned())
+    let named = |part: &str| {
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_.".contains(letter);
+        !part.is_empty() && part.chars().all(plain)
+    };
+    (path.split('/').count() == 2 && path.split('/').all(named)).then(|| path.to_owned())
 }
 
 /// What the caller's environment may say of where a repository's files
@@ -3544,6 +3552,62 @@ pub fn git_with(
     index: Option<&Path>,
     vars: &[(&str, &str)],
 ) -> Option<String> {
+    let output = git_asked(top, arguments, index, vars)
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// How many of the last lines git said of a failure are kept: a bundle
+/// that can't be packed ends "pack-objects died", with why on the line
+/// before it.
+const WHY_LINES: usize = 3;
+
+/// How many letters of what git said of a failure are kept.
+const WHY_LONGEST: usize = 300;
+
+/// [`git`], answering a failure with the last lines git said of it, a `; `
+/// between them and each control character a space, since they go to a
+/// terminal; where it said nothing, how it ended.
+fn git_or_why(top: &Path, arguments: &[&str]) -> Result<String, String> {
+    let output = git_asked(top, arguments, None, &[])
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| format!("didn't start: {error}"))?;
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned());
+    }
+    let said = String::from_utf8_lossy(&output.stderr);
+    let plain = |line: &str| -> String {
+        let line: String = line
+            .chars()
+            .map(|letter| if letter.is_control() { ' ' } else { letter })
+            .collect();
+        line.trim().to_owned()
+    };
+    let mut lines: Vec<String> = said
+        .lines()
+        .map(plain)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let last = lines.split_off(lines.len().saturating_sub(WHY_LINES));
+    if last.is_empty() {
+        return Err(format!("{} with no word of why", output.status));
+    }
+    Err(last.join("; ").chars().take(WHY_LONGEST).collect())
+}
+
+/// git as [`git`] runs it, not yet started.
+fn git_asked(
+    top: &Path,
+    arguments: &[&str],
+    index: Option<&Path>,
+    vars: &[(&str, &str)],
+) -> Command {
     let mut command = Command::new("git");
     command
         .args([
@@ -3564,18 +3628,42 @@ pub fn git_with(
     if let Some(index) = index {
         command.env("GIT_INDEX_FILE", index);
     }
-    let output = command.stderr(Stdio::null()).output().ok()?;
-    output
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    command
+}
+
+/// The newest commit under `commit` taken to be on GitHub: of where it
+/// meets its upstream branch and where it meets origin's main, the one
+/// with fewer commits between it and `commit`, the upstream's when they
+/// tie. Origin's main is named whole, so no branch or tag here called
+/// `origin/main` stands in for it; an upstream that isn't origin's is
+/// taken at its word, as it was. A branch that took main in by a merge
+/// meets each on one side, and the other side is bundled still.
+///
+/// A branch moved onto a newer main and not yet pushed meets its upstream
+/// at the main it left. On 9 December a bundle over that base spanned 14
+/// of main's merges on a clone made without blobs, and the run was turned
+/// away twice, until the branch was pushed.
+fn newest_they_have(top: &Path, commit: &str) -> Option<String> {
+    let ahead = |base: &String| {
+        git(
+            top,
+            &["rev-list", "--count", &format!("{base}..{commit}")],
+            None,
+        )
+        .and_then(|count| count.parse::<u64>().ok())
+        .unwrap_or(u64::MAX)
+    };
+    ["@{upstream}", "refs/remotes/origin/main"]
+        .iter()
+        .filter_map(|theirs| git(top, &["merge-base", commit, theirs], None))
+        .min_by_key(ahead)
 }
 
 /// How the flake in `folder` reaches the builder, at the commit it was
-/// `pinned` at, else at the one [`committed`] makes of it now. The newest
-/// commit GitHub has is where it meets its upstream branch, else origin's
-/// main. A tree that isn't git, or whose origin isn't on GitHub, can't
-/// reach it this way; `--run` sends the latter's files ([`for_run`]).
+/// `pinned` at, else at the one [`committed`] makes of it now, over the
+/// newest commit GitHub has ([`newest_they_have`]). A tree that isn't
+/// git, or whose origin isn't on GitHub, can't reach it this way; `--run`
+/// sends the latter's files ([`for_run`]).
 pub fn source(
     folder: &Path,
     scratch: &Path,
@@ -3602,11 +3690,10 @@ pub fn source(
         (None, Sends::Changes) => committed(&top, scratch).map_err(|why| not(&why))?,
         (None, Sends::Committed) => head_alone(&top, scratch).map_err(|why| not(&why))?,
     };
-    let base = ["@{upstream}", "origin/main"]
-        .iter()
-        .find_map(|theirs| git(&top, &["merge-base", &commit, theirs], None))
-        .ok_or_else(|| not("shares no commit with origin"))?;
-    sourced(&top, github, commit, dir, base, scratch).map_err(not)
+    let base =
+        newest_they_have(&top, &commit).ok_or_else(|| not("shares no commit with origin"))?;
+    let says_why = sends == Sends::Changes;
+    sourced(&top, github, commit, dir, base, scratch, says_why).map_err(|why| not(&why))
 }
 
 /// Where the flake in `folder` is pinned now: its commit, as [`source`]
@@ -3840,7 +3927,12 @@ fn committed(top: &Path, scratch: &Path) -> Result<String, String> {
 }
 
 /// How `commit` of the git tree `top` reaches the builder: by its commit
-/// once GitHub has it, as `base` is, else as a bundle over `base`.
+/// once GitHub has it, as `base` is, else as a bundle over `base`. A
+/// bundle git couldn't make is refused in git's own last words where
+/// `says_why`, which a run turned away on 9 December had no way to learn.
+/// Not for a tree `--run` sends ([`Sends::Committed`]): git ran there as
+/// the person, outside the fence of the session that wrote the tree, and
+/// what it says of a tree that session shaped stays unsaid to it.
 fn sourced(
     top: &Path,
     github: String,
@@ -3848,7 +3940,8 @@ fn sourced(
     dir: Option<String>,
     base: String,
     scratch: &Path,
-) -> Result<Source, &'static str> {
+    says_why: bool,
+) -> Result<Source, String> {
     if base == commit {
         return Ok(Source::Pushed {
             github,
@@ -3857,11 +3950,11 @@ fn sourced(
         });
     }
     let bundle = mine(scratch, "bundle");
-    fs::create_dir_all(scratch).map_err(|_| "has no scratch to bundle it in")?;
+    fs::create_dir_all(scratch)
+        .map_err(|error| format!("has no scratch to bundle it in: {error}"))?;
     let tip = bundled();
-    let referenced = git(top, &["update-ref", &tip, &commit], None).is_some();
-    let bundled = referenced
-        && git(
+    let made = git_or_why(top, &["update-ref", &tip, &commit]).and_then(|_| {
+        git_or_why(
             top,
             &[
                 "bundle",
@@ -3871,12 +3964,15 @@ fn sourced(
                 &format!("^{base}"),
                 &tip,
             ],
-            None,
         )
-        .is_some();
+    });
     let _ = git(top, &["update-ref", "-d", &tip], None);
-    if !bundled {
-        return Err("couldn't be bundled");
+    if let Err(why) = made {
+        return Err(if says_why {
+            format!("couldn't be bundled (git: {why})")
+        } else {
+            "couldn't be bundled".to_owned()
+        });
     }
     Ok(Source::Bundled {
         github,
@@ -12039,6 +12135,27 @@ mod tests {
         }
         assert_eq!(github_of("https://delta.example/o/r"), None);
         assert_eq!(github_of("https://github.com/o"), None);
+        assert_eq!(
+            github_of("https://github.com/an-owner/.a_name.nix").as_deref(),
+            Some("an-owner/.a_name.nix"),
+            "a name of GitHub's own letters wasn't taken"
+        );
+        // The name goes unquoted into a builder's shell.
+        for url in [
+            "https://github.com/o/r; touch owned",
+            "https://github.com/o/r$(touch owned)",
+            "https://github.com/o/r`id`",
+            "https://github.com/o/r&id",
+            "https://github.com/o /r",
+            "https://github.com//r",
+            "https://github.com/o/r\nid",
+        ] {
+            assert_eq!(
+                github_of(url),
+                None,
+                "a remote a shell would read as more than a name was taken: {url:?}"
+            );
+        }
     }
 
     #[test]
@@ -13006,6 +13123,177 @@ mod tests {
         assert!(
             lines[1].get("copied").is_none(),
             "a line after no copy counts none"
+        );
+    }
+
+    /// A commit of the empty tree in `top` over `parents`, told apart from
+    /// its siblings by what it `said`.
+    fn empty_commit(top: &Path, parents: &[&str], said: &str) -> String {
+        commit_of(top, EMPTY_TREE, parents, said)
+    }
+
+    /// A git tree in `top` that holds the empty tree, which a bundle
+    /// packs and `commit-tree` alone never writes.
+    fn a_git_tree(top: &Path) {
+        git(top, &["init", "-q"], None).expect("a git tree");
+        let empty = git(top, &["write-tree"], None);
+        assert_eq!(
+            empty.as_deref(),
+            Some(EMPTY_TREE),
+            "a tree with nothing indexed didn't write the empty tree"
+        );
+    }
+
+    /// A commit of `tree` in `top` over `parents`, told apart from its
+    /// siblings by what it `said`.
+    fn commit_of(top: &Path, tree: &str, parents: &[&str], said: &str) -> String {
+        let mut words = vec!["commit-tree", "--no-gpg-sign", tree, "-m", said];
+        for parent in parents {
+            words.extend(["-p", parent]);
+        }
+        let who = [
+            ("GIT_AUTHOR_NAME", "a"),
+            ("GIT_AUTHOR_EMAIL", "a@b"),
+            ("GIT_COMMITTER_NAME", "a"),
+            ("GIT_COMMITTER_EMAIL", "a@b"),
+        ];
+        git_with(top, &words, None, &who).expect("a commit of the tree")
+    }
+
+    #[test]
+    fn a_branch_moved_onto_a_newer_main_is_bundled_over_that_main() {
+        // 9 December: a branch moved onto main's newest and not yet pushed
+        // met its upstream at the main it had left, 14 merges back, and
+        // the bundle over that base couldn't be made on a clone that held
+        // none of those merges' files.
+        let folder = tempfile::tempdir().expect("a folder");
+        let top = folder.path();
+        a_git_tree(top);
+        let left = empty_commit(top, &[], "the main it left");
+        let pushed = empty_commit(top, &[&left], "the branch as pushed");
+        let ahead = empty_commit(top, &[&pushed], "one more on the branch");
+        let newer = empty_commit(top, &[&left], "main since");
+        let moved = empty_commit(top, &[&newer], "the branch moved");
+        let merged = empty_commit(top, &[&ahead, &newer], "main taken in by a merge");
+        for (name, at) in [
+            ("refs/remotes/origin/main", &newer),
+            ("refs/remotes/origin/mine", &pushed),
+            ("refs/heads/mine", &moved),
+        ] {
+            git(top, &["update-ref", name, at], None).expect("a ref set");
+        }
+        for (key, value) in [
+            ("remote.origin.url", "https://github.com/a/b"),
+            ("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"),
+            ("branch.mine.remote", "origin"),
+            ("branch.mine.merge", "refs/heads/mine"),
+        ] {
+            git(top, &["config", key, value], None).expect("a setting kept");
+        }
+        git(top, &["symbolic-ref", "HEAD", "refs/heads/mine"], None).expect("HEAD on the branch");
+        assert_eq!(
+            git(top, &["rev-parse", "@{upstream}"], None).as_deref(),
+            Some(pushed.as_str()),
+            "the tree's branch has no upstream, so the case asks nothing of one"
+        );
+        assert_eq!(
+            newest_they_have(top, &moved).as_deref(),
+            Some(newer.as_str()),
+            "a branch moved onto a newer main was bundled over the main it left"
+        );
+        assert_eq!(
+            newest_they_have(top, &ahead).as_deref(),
+            Some(pushed.as_str()),
+            "a commit ahead of what was pushed no longer starts at its upstream"
+        );
+        assert_eq!(
+            newest_they_have(top, &newer).as_deref(),
+            Some(newer.as_str()),
+            "a commit origin's main holds wasn't found to be on GitHub"
+        );
+        assert_eq!(
+            newest_they_have(top, &merged).as_deref(),
+            Some(pushed.as_str()),
+            "a branch that took main in, as far from each, didn't start at its upstream"
+        );
+        // And the tree's own run is sent over that base.
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        match source(top, scratch.path(), None, Sends::Committed) {
+            Ok(Source::Bundled { base, commit, .. }) => {
+                assert_eq!(
+                    (base, commit),
+                    (newer, moved),
+                    "a moved branch's run wasn't bundled over the main it moved onto"
+                );
+            }
+            other => panic!("a moved branch's run wasn't bundled: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_bundle_git_cannot_make_is_refused_in_gits_words() {
+        // The same run was told "couldn't be bundled" and no more, since
+        // git's words went nowhere.
+        let folder = tempfile::tempdir().expect("a folder");
+        let top = folder.path();
+        a_git_tree(top);
+        let commit = empty_commit(top, &[], "a commit");
+        let absent = "0123456789012345678901234567890123456789".to_owned();
+        let scratch = top.join("scratch");
+        let over = |says_why: bool| {
+            let (github, commit, absent) = ("a/b".to_owned(), commit.clone(), absent.clone());
+            sourced(top, github, commit, None, absent, &scratch, says_why)
+                .expect_err("a bundle over a base the tree doesn't hold")
+        };
+        assert_eq!(
+            over(false),
+            "couldn't be bundled",
+            "a tree `--run` sends was told what git, run as the person, said of it"
+        );
+        let refused = over(true);
+        let words = refused
+            .strip_prefix("couldn't be bundled (git: ")
+            .and_then(|rest| rest.strip_suffix(')'));
+        assert!(
+            words.is_some_and(|words| !words.is_empty() && words != "said nothing of why"),
+            "a bundle git refused didn't carry git's last words: {refused}"
+        );
+        assert_eq!(
+            git(top, &["for-each-ref"], None).as_deref(),
+            Some(""),
+            "the ref a bundle is made under outlived a bundle that failed"
+        );
+    }
+
+    #[test]
+    fn a_bundle_git_cannot_pack_says_which_object_it_lacks() {
+        // A bundle that can't be packed ends "pack-objects died"; why,
+        // the object git lacked, is on a line before it, as it would have
+        // been on 9 December were a blob never fetched the cause.
+        let folder = tempfile::tempdir().expect("a folder");
+        let top = folder.path();
+        a_git_tree(top);
+        let base = empty_commit(top, &[], "what GitHub has");
+        fs::write(top.join("file"), "its text").expect("a file written");
+        let blob = git(top, &["hash-object", "-w", "file"], None).expect("a blob kept");
+        let indexed = format!("100644,{blob},file");
+        git(
+            top,
+            &["update-index", "--add", "--cacheinfo", &indexed],
+            None,
+        )
+        .expect("the blob indexed");
+        let tree = git(top, &["write-tree"], None).expect("a tree of the file");
+        let commit = commit_of(top, &tree, &[&base], "a file added");
+        let (fan, rest) = blob.split_at(2);
+        fs::remove_file(top.join(".git/objects").join(fan).join(rest))
+            .expect("the blob taken away");
+        let scratch = top.join("scratch");
+        let refused = sourced(top, "a/b".to_owned(), commit, None, base, &scratch, true)
+            .expect_err("a bundle of a commit whose file git lacks");
+        assert!(
+            refused.contains(&blob),
+            "a bundle git couldn't pack didn't name the object it lacked: {refused}"
         );
     }
 }

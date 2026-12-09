@@ -9,7 +9,8 @@
   said in the journal by how long ago it was made, an ask given up on leaving the mark of the
   one made in its place though stamped alike, its answer come late having that one asked
   again past its bound rather than left, and an ask made again that goes unanswered too
-  left a minute from its making, said in the journal once, words typed inside a row
+  left a minute from its making, said in the journal once by how long ago it was made, as
+  the ask made a minute on is in its turn, words typed inside a row
   weighed by the same bound and no key held for one left, an answer said as coming only
   to the words asked inside their bound, to a place's find as well; and the last few
   answers are kept by their
@@ -23,7 +24,9 @@
   clock, and asked once a daemon says hello, which the journal says as having it asked
   again and no end, the refusing standing from its first refusal through a hello and a
   refusal after it till an answer comes, the journal saying each refusing once, once more
-  after a hello, and each end by how long the refusing stood; and words a refusing daemon was
+  after a hello, and each end by how long the refusing stood, from the launcher's own stamp
+  at the first refusal, made at no later one, a second hello running saying nothing, and an
+  answer ending it with no hello before; and words a refusing daemon was
   left unasked of are asked at its hello while their rows are drawn, before any words found,
   none once the search ended or words found were typed back to; and an ask left is left still
   a second short of its minute

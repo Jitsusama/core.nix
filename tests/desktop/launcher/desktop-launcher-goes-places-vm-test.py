@@ -451,17 +451,22 @@ def test_a_closing_makes_again_only_the_details_whose_source_changed(
     assert "energy/power" in closing()["made"], said[-1]
     # One coming back is something Power couldn't say at the last making,
     # so its details are owed as Power says it and made then, ahead of the
-    # closing, which keeps them: made by either, whichever came first.
+    # closing, which keeps them: made by either, whichever came first. Owed
+    # isn't made: the making that follows it is waited on (round 000087).
     since = desktop.mark()
     machine.succeed("modprobe test_power")
     machine.wait_until_succeeds(battery)
     closing()
+    owed = False
 
     def made_again(rest: str) -> bool:
+        nonlocal owed
         whole = "made while closed "
-        return rest == "owed by power" or (
-            rest.startswith(whole) and "energy/power" in json.loads(rest[len(whole) :])["made"]
-        )
+        if rest.startswith(whole):
+            return owed or "energy/power" in json.loads(rest[len(whole) :])["made"]
+        made = owed and rest.startswith("made after frames")
+        owed = owed or rest == "owed by power"
+        return made
 
     desktop.reported("spots ", made_again, since)
 

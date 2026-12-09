@@ -86,13 +86,17 @@
   search is said in the journal once for each spell of refusing, by its code and how many
   letters its words held, and left unasked for a minute, a second short of it still, the
   spell's end said once too, by the answer that ended it and how long the refusing stood
-  from its first refusal, a hello said as having the daemon asked again and ending no
-  spell, which stands through it and a refusal after it till an answer; and kept words
+  from its first refusal, by the notices' own stamp made then and at no later one, a
+  hello said as having the daemon asked again and ending no spell, which stands through
+  it and a refusal after it till an answer, a second hello running saying nothing, and
+  one a moment past its minute asked by the notices' own asking; and kept words
   listed over an ask leave that ask's answer said as dropped, while a listing that asks has
   its own said as found, each with nothing weighed before it; and a
   notices' ask unanswered past ten seconds is asked again and said in the journal, one made
   again and unanswered too is left a minute from its making and awaited by no key, its
-  leaving said once in the journal and to the launcher as an ask that never came, of two
-  asks out for the same words one answer ends the wait once, and an ask past its bound
-  silences no other ask's ending, its own answers saying nothing once that ending spoke
+  leaving said once in the journal, by how long ago it was made, and to the launcher as an
+  ask that never came, as the ask made a minute on says its own in its turn, of two
+  asks out for the same words one answer ends the wait once, and an ask past its bound,
+  asked once or made again and left, silences no other ask's ending, its own answers
+  saying nothing once that ending spoke
 ''

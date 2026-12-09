@@ -5,7 +5,8 @@
   held or listed without it, taken or its ask left unanswered, its daemon gone or refusing,
   where the end of an ask let go, come or not, ends only the mark of a key listed without it
   and leaves a key held waiting; a held key is listed once it waits on no source, never
-  before; which end of several asks out at once says so; and nothing shown is listed again
+  before; which end of several asks out at once says so, the wanted words' own speaking
+  whatever spoke for them before; and nothing shown is listed again
   under the words listed last while a key is held, as the launcher's own source is read to ask
   at both places that list them and at the one that makes their rows again for an answer
   asked again

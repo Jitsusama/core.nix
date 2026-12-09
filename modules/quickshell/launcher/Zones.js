@@ -29,9 +29,10 @@ const WRITTEN_OFFSET = /^[+-]\d/;
 // no prototype, since they're read by the place typed, which can name a member
 // every object has: in a plain table "constructor" read as Object itself, and
 // `find` gave neither a zone nor none for it (a council, 2026-12-09). Nor have
-// the zones, read by the zone a lookup's reply names and by the machine's own:
-// a reply naming such a member read as a zone, and telling its time threw (the
-// council on that change).
+// the zones, read by the zone a lookup's reply names, by the machine's own and
+// by a person's (People.qml): a reply naming such a member read as a zone, and
+// telling its time threw (the council on that change). Given no lines it makes
+// the empty table, which the shells start from where they have no list.
 function prepare(text) {
     const table = { zones: Object.create(null), named: Object.create(null) };
     for (const line of text.split("\n")) {
@@ -45,6 +46,21 @@ function prepare(text) {
         }
     }
     return table;
+}
+
+// The table a list's text makes, and why it's the empty one where the text
+// won't read as zones.py's lines, a half-read list kept by nobody: a line that
+// isn't JSON, or isn't a zone's three parts, threw out of `prepare`, which
+// Clocks.qml outlived only by setting its empty table first and People.qml
+// didn't, reading the file again and throwing inside each row's making (a
+// council, 2026-12-09). Only the throw's kind is given, so the line said of it
+// reads the same whatever the list held.
+function tableOf(text) {
+    try {
+        return { table: prepare(text), unread: "" };
+    } catch (error) {
+        return { table: prepare(""), unread: error?.name ?? "a throw" };
+    }
 }
 
 // How a zone stands at a moment, in seconds: [minutes east of UTC, its
@@ -113,10 +129,20 @@ function find(table, place) {
 }
 
 // The zone tzdata calls `id`, or null where it names none or there's no id:
-// what Clocks.qml reads a lookup's reply and the machine's zone through, so a
-// case can ask it.
+// what Clocks.qml reads a lookup's reply and the machine's zone through, and
+// People.qml a person's, so a case can ask it. Only a zone the table holds as
+// its own is one: the read was as safe as the table's making, and over a table
+// made plain, as each shell's empty one was, a member's name read as a zone all
+// the same (the council on the change that brought this read). Asked by the
+// member's own record, since Qt's engine has no Object.hasOwn and the lint
+// holds hasOwnProperty back. An id that is no string names none: a lookup's
+// reply is whatever a server sent, and a list of one zone's name there read as
+// that zone, an object that gives no string threw as it was made a key (the
+// same council).
 function zoneOf(table, id) {
-    return id ? table.zones[id] ?? null : null;
+    const own = typeof id === "string" && id !== ""
+        ? Object.getOwnPropertyDescriptor(table.zones, id) : undefined;
+    return own ? own.value : null;
 }
 
 // What's asked for: "" for here, a place's name, or null when it isn't a
