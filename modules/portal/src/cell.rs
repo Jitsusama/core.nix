@@ -445,6 +445,32 @@ impl Joined {
         self.left(&mut screen, owed);
     }
 
+    /// Puts the window's own cursor on a square of the window, as a
+    /// click puts his editor's: on the line that row shows, at that
+    /// column or at the line's last letter where the line is shorter;
+    /// on a closed fold at its first line's start; and under the last
+    /// row shown, on that row's line. The view follows as it follows
+    /// a key, so a square near an edge brings the lines beyond it. A
+    /// selection isn't taken along: the modes end one at a click.
+    pub fn point(&self, column: u16, row: u16) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        let rows = self.rows(&screen);
+        let (line, column) = match rows.get(usize::from(row)).or(rows.last()) {
+            Some(Row::Line(line)) => (*line, usize::from(column)),
+            Some(Row::Closed { from, .. }) => (*from, 0),
+            None => return,
+        };
+        self.moved.store(true, Ordering::Relaxed);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        let back = screen.grid().display_offset();
+        screen.vi_mode_cursor.point.line = Line(line);
+        settle(&mut screen, column);
+        let hidden = self.hidden(&screen);
+        view::bring_from(&mut screen, &hidden, &self.bare, back);
+        self.left(&mut screen, owed);
+    }
+
     /// The folds he has closed, whatever became of the last to hold
     /// them.
     fn folds(&self) -> MutexGuard<'_, Folds> {
@@ -1756,6 +1782,69 @@ mod tests {
     }
 
     #[test]
+    fn a_square_pointed_at_takes_the_window_s_cursor_as_a_click_takes_his_editor_s() {
+        let script = "printf 'one two\\nthree\\n\\nfour five six'; sleep 30";
+        let (joined, _, _) = shown(script, "six");
+        joined.stand(true);
+        // A letter of a line, a square past a line's end, which is
+        // its last letter's, and a line that holds nothing.
+        for ((column, row), stands, words) in [
+            ((4, 0), (4, 0), "one two"),
+            ((30, 1), (4, 1), "three"),
+            ((7, 2), (0, 2), ""),
+            ((12, 3), (12, 3), "four five six"),
+        ] {
+            joined.point(column, row);
+            let stood = stood(&joined);
+            assert_eq!(stood, (stands, words.to_owned()), "at {column}, {row}");
+        }
+        // It's his cursor from then on, as after a key: the window
+        // saying again that the keys are its own leaves it there.
+        joined.stand(true);
+        assert_eq!(stood(&joined).0, (12, 3), "it went back to the cell's");
+        // The column j and k keep is the one pointed at, not one a
+        // run of them wanted before.
+        joined.go(Motion::Up, 2);
+        joined.point(6, 0);
+        joined.go(Motion::Down, 3);
+        assert_eq!(stood(&joined).0, (6, 3), "j went by a column of before");
+    }
+
+    #[test]
+    fn a_row_pointed_at_near_the_view_s_edge_is_gone_to_as_a_key_goes_to_it() {
+        let script = "i=1; while [ $i -le 9 ]; do echo line $i; i=$((i+1)); done; \
+             printf 'last words'; sleep 30";
+        let (joined, _, _) = shown(script, "last words");
+        joined.stand(true);
+        // The first row shown has lines over it: the view brings his
+        // editor's margin of them, as it does after a key.
+        assert_eq!(row(&joined, 0), "line 5");
+        joined.point(3, 0);
+        assert_eq!(stood(&joined), ((3, 2), "line 5".to_owned()));
+    }
+
+    #[test]
+    fn a_closed_fold_pointed_at_takes_the_cursor_to_its_first_line_s_start() {
+        let joined = on_the_first_run_closed();
+        let closed = read(&joined);
+        // The fold closed leaves rows of nothing under the last line:
+        // one of those pointed at is that line.
+        assert_eq!(closed[3..], ["$ last", "", ""], "no row is left empty");
+        joined.point(3, 5);
+        assert_eq!(stood(&joined), ((3, 3), "$ last".to_owned()));
+        let fold = closed.iter().position(|row| row == CLOSED);
+        let fold = u16::try_from(fold.expect("the run is closed")).expect("a row");
+        // From another line, so the fold's row is come to by the click.
+        joined.point(2, fold + 1);
+        assert_ne!(stood(&joined).0.1, fold, "the cursor is on the fold still");
+        joined.point(9, fold);
+        assert_eq!(stood(&joined), ((0, fold), CLOSED.to_owned()));
+        assert!(joined.fold(Fold::OpenAll), "no fold was there to open");
+        let ((column, _), words) = stood(&joined);
+        assert_eq!((column, words.as_str()), (0, "$ ran this"), "once opened");
+    }
+
+    #[test]
     fn a_line_the_screen_wrapped_ends_at_its_last_row_s_last_letter() {
         let long = "a".repeat(usize::from(SIZE.columns) + 4);
         let script = format!("printf 'top\\n{long} end'; sleep 30");
@@ -2255,6 +2344,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_row_pointed_at_is_the_line_he_was_shown_on_it_whatever_the_cell_drew_since() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((3, 3), "line 29".into()));
+        // The cell draws five lines more before the window draws a
+        // frame: the row over his cursor's shows him line 28 still.
+        told_until(&joined, "more");
+        joined.point(1, 2);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((1, 2), "line 28".into()), 5)
+        );
+    }
+
     /// What each row of a cell's screen reads now, whatever its
     /// size.
     fn every_row(joined: &Joined) -> Vec<String> {
@@ -2421,6 +2526,27 @@ mod tests {
         joined.keep(cleared);
         let again = (twelve(25..=30, &["again"]), on);
         assert_eq!((every_row(&joined), stood(&joined)), again, "drawn again");
+    }
+
+    #[test]
+    fn a_click_on_what_a_cell_that_cleared_has_drawn_so_far_leaves_his_lines_owed_him() {
+        let (joined, _, _) = shown(CLEARS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let on = ((3, 3), "line 29".to_owned());
+        assert_eq!(stood(&joined), on, "two lines up");
+        told_until(&joined, "new");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        // The square pressed is one of what the cell has drawn so
+        // far, as a key goes over that, and he's put back on his
+        // line all the same once it's there, at the column pressed.
+        joined.point(1, 0);
+        assert_eq!(stood(&joined), ((1, 0), "new".to_owned()), "the click");
+        told_until(&joined, "again");
+        joined.keep(cleared);
+        let back = ((1, 3), "line 29".to_owned());
+        assert_eq!(stood(&joined), back, "drawn again");
     }
 
     #[test]
@@ -3009,8 +3135,9 @@ mod tests {
         // Whatever reads the cursor first once the screen is taken:
         // a key that moves it, one that pages or puts its line at a
         // row, or the next frame.
-        let firsts: [Key; 5] = [
+        let firsts: [Key; 6] = [
             |joined| joined.go(Motion::LineEnd, 1),
+            |joined| joined.point(0, 0),
             |joined| joined.scroll(Move::Half { back: true }),
             |joined| joined.scroll(Move::Screen { back: true }),
             |joined| joined.scroll(Move::Put(Put::Top)),
