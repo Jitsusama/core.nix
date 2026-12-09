@@ -38247,20 +38247,48 @@ esac
     // ordered it, and nothing held them from naming the person, so an
     // agent wording the person's carry's arrival as an ordered one
     // was placed by the person's line, which only the person's own
-    // asking may be.
+    // asking may be. In capitals too, our council (000211) held:
+    // the kept line's match folds case, so the guard must.
     #[tokio::test]
     async fn an_agent_wording_the_persons_carry_as_ordered_is_placed_by_no_line() {
         let agent = By::Agent(crate::declared::Kind::Fence);
-        for arriving in ["s-harbour", HARBOURS_QUEST] {
+        let cases = [
+            ("s-harbour", "person"),
+            (HARBOURS_QUEST, "person"),
+            ("s-harbour", "PERSON"),
+            ("s-harbour", "Person"),
+        ];
+        for (arriving, worded) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
             let _stops = Stops(shared.stopped.clone());
             keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
-            let answer = harbours_arrival_answered(&shared, agent, Some("person"), arriving).await;
+            let answer = harbours_arrival_answered(&shared, agent, Some(worded), arriving).await;
             assert!(
                 answer.starts_with("refused: nowhere: ")
                     && relayed_to(dir.path(), "tern").is_empty(),
-                "tern takes no start of {arriving} an agent says the person ordered: {answer}"
+                "tern takes no start of {arriving} an agent says {worded} ordered: {answer}"
+            );
+        }
+    }
+
+    // Our council (000211): nothing held the start the tightening
+    // must still place, the person's arrival in a room its line's
+    // own address booked that agent-rooms names too.
+    #[tokio::test]
+    async fn the_persons_arrival_starts_in_its_sessions_own_room_named_for_agents_too() {
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            let socket = dir.path().join("skiff").join("work.sock");
+            fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
+            assert!(
+                answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+                "tern, HARBOR's own room though named for agents, takes the start of \
+                 {arriving} the person asks: {answer}"
             );
         }
     }
