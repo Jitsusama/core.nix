@@ -485,10 +485,12 @@ fn pauses(state: &Path) -> Vec<(PathBuf, Value)> {
 /// did give is read, held and undone as ever.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Unpaused {
-    /// The folder, where it is there and couldn't be listed, or its
-    /// listing was cut short, which leaves unread each record it
-    /// didn't come to. One that isn't there is no fault: no stop
-    /// paused anything here.
+    /// The folder, where it couldn't be listed for any reason but that
+    /// the machine finds none, or its listing was cut short, which
+    /// leaves unread each record it didn't come to. One the machine
+    /// says isn't found is no fault: no stop paused anything here.
+    /// Any other failure to list names it, a state folder that is
+    /// itself a file among them.
     folder: Option<String>,
     /// Each `.json` file listed that couldn't be read, or that reads
     /// and is no record of a pause, in the files' order.
