@@ -1798,6 +1798,28 @@ pub(crate) mod tests {
         }
     }
 
+    // An origin's authority was ended at its first slash alone, so one
+    // whose query or fragment held an `@` before the link's host read
+    // as that host, though git, as any URL reader, goes to the host
+    // before the `?` or `#`.
+    #[test]
+    fn an_origins_host_ends_where_a_url_readers_does() {
+        let pull = link("https://example.org/owner/skiff/pull/7");
+        for other in [
+            "https://other.host#@example.org/owner/skiff",
+            "https://other.host?@example.org/owner/skiff",
+            "https://other.host:x@example.org:22#/owner/skiff",
+            "https://example.org:22x/owner/skiff",
+            "https://exa_mple.org/owner/skiff",
+        ] {
+            let disk = Held::default().fetching("/home/kestrel/src/skiff", other);
+            assert!(
+                folder(asked(None, Path::new("/home/kestrel")), &pull, &disk).is_err(),
+                "{other} isn't the link's"
+            );
+        }
+    }
+
     #[test]
     fn a_link_whose_parts_walk_out_of_src_has_no_checkout() {
         let disk = Held::of(&["/home/kestrel/src/example.org/owner/.."], &[]);
