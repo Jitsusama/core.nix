@@ -2738,3 +2738,35 @@ async fn a_nowhere_answered_to_no_start_of_the_carry_counts_toward_none() {
         "its carry stands failed at its start step"
     );
 }
+
+// A start placement here answered nowhere may yet go on: a room kept
+// stopped is started again, or a machine is made, and the start is
+// asked of it. One that went to a link since, or began, has left,
+// though no test drives that road whole (two mutants of 9 December
+// 2026 lived by it).
+#[test]
+fn a_start_that_went_on_after_placement_answered_nowhere_has_left() {
+    let nowhere = CarryStarts::default();
+    nowhere.placed_nowhere();
+    nowhere.answered(false);
+    assert!(
+        nowhere.none_left(),
+        "one answered nowhere and no more left nothing"
+    );
+    let sent = CarryStarts::default();
+    sent.placed_nowhere();
+    sent.sent();
+    sent.answered(false);
+    assert!(
+        !sent.none_left(),
+        "one sent to a link since, though refused there, may run there"
+    );
+    let began = CarryStarts::default();
+    began.placed_nowhere();
+    began.answered(true);
+    assert!(!began.none_left(), "one that began since runs somewhere");
+    assert!(
+        !CarryStarts::default().none_left(),
+        "a carry that asked no start proved nothing"
+    );
+}
