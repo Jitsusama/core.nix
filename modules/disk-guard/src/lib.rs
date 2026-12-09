@@ -101,6 +101,7 @@ pub mod shared;
 pub mod sizes;
 pub mod snapshots;
 pub mod store_roots;
+pub mod subvolume;
 /// What the machine says about itself, through whichever platform this is.
 #[cfg(target_os = "linux")]
 pub use linux as sys;

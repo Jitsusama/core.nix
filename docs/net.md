@@ -89,6 +89,16 @@ at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in.
 
+The crates are the head's and main's both, each tree's alone and the two
+joined: a crate main added since that reads the change's counts, and so
+does a reading the head added. A reading the head dropped counts still
+where main has it, which costs a build and no more.
+
+A file git can't show, or crates it can't read in either tree, are taken
+as reached by what main moved: a failed read is no empty file and no
+tree without crates. A file named in bytes that are no text is one git
+can't be asked for by name, and is taken the same.
+
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
 nothing that reaches the change, as any pass is judged, nor a lock or the
@@ -452,7 +462,9 @@ a file, or sits on main with a run of its own, is not asked that.
 
 A file either side moved that names a path the
 other renamed or deleted counts as one of them, since a list naming a
-script the branch renamed breaks main as surely as a shared edit.
+script the branch renamed breaks main as surely as a shared edit. The
+path is looked for as the tree had it and as a string of code spells
+it, with a quote, a backslash or a tab written after a backslash.
 
 A JSON file both changed at different keys counts as two files, as though split
 by key: an array of objects each with its own `id`, or else its own

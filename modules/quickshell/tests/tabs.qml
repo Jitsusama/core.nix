@@ -198,6 +198,10 @@ ShellRoot {
                 waiting === "Notes", waiting);
             Expect.expect("what's typed is asked of the daemon",
                 tabs.served.link.asked === asked + 1, tabs.served.link.asked - asked);
+            // No daemon is here, so the ask above ended at once, unanswered: the answer is
+            // given by hand as to words still asked, since one to words typed over that
+            // comes with nothing asked is let go (ReadyRows.qml's answered).
+            tabs.served.asking = "o";
             tabs.served.answered("o", { id: 1, words: "o", marks: {}, keys: [
                 "row:tabs:https://docs.example.org/", "row:tabs:https://github.com/jitsusama/core.nix"
             ] }, tabs.served.searchesEnded);

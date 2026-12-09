@@ -11,6 +11,7 @@ config, and the build script that waits, are disk-guard.nix's, given as the `val
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import shlex
 from datetime import timedelta
@@ -282,6 +283,143 @@ def test_a_target_in_a_subvolume_is_offered_and_one_in_a_read_only_snapshot_isnt
 NOISE = 8
 # Mebibytes 64 MiB of one repeated word may take once compressed, copy and all.
 TEXT_TAKES_AT_MOST = 16
+
+
+# The account's guard's state: what each holder took by its subvolume's stamp, and its journal.
+STATE = "/home/joel/.local/state/disk-guard"
+
+
+def measured_again(account: Account) -> dict[str, Any]:
+    """Have the account's guard measure what holds its disks again; give that walk's line.
+
+    A clear has the holders measured again once it ends, and one of a folder holding nothing
+    takes nothing. The walk is the one begun after the ask, never one still under way.
+    """
+    asked = account.run("date +%s.%N").strip()
+    account.run(f"mkdir -p ~/src/asked && {GUARD} clear ~/src/asked")
+    walks = (
+        f'jq -s -c \'[.[] | select(.event == "walk" and .step == "holders" and .at > {asked})]\''
+        f" {STATE}/journal.jsonl"
+    )
+    account.machine.wait_until_succeeds(f"{walks} | jq -e 'length > 0'", timeout=FOLLOWING)
+    walk: dict[str, Any] = json.loads(account.machine.succeed(walks))[0]
+    return walk
+
+
+def test_a_measure_sizes_again_only_the_subvolume_something_was_written_in(
+    on_test_bands: Account,
+) -> None:
+    """A measure of what holds the disks sizes again only the subvolume something was written in.
+
+    Each tree the work broker clones is a Btrfs subvolume, and Btrfs stamps a subvolume's own
+    record with every change in it, in memory, before any commit. So a folder that is one is
+    sized from what the last measure kept while its stamp holds: a write in a subvolume nested
+    in it moves only that one's, and a write in it, not yet synced, moves it at once, as a
+    file there grown, cut short or removed does. The test's config has a budget /home is
+    always past, so the holders are measured on a healthy disk. The subvolumes go once it's
+    seen.
+    """
+    account, machine = on_test_bands, on_test_bands.machine
+    still, moved = "/home/joel/src/still", "/home/joel/src/moved"
+    nested = f"{moved}/nested"
+
+    def kept() -> dict[str, Any]:
+        places: dict[str, Any] = json.loads(machine.succeed(f"cat {STATE}/sized.json"))["places"]
+        return places
+
+    try:
+        for subvolume in (still, moved, nested):
+            machine.succeed(f"btrfs subvolume create {subvolume} && chown joel:users {subvolume}")
+            account.run(f"head -c {NOISE}M /dev/urandom > {subvolume}/noise")
+        # Synced, since blocks written out later stamp their file, and so its subvolume, again.
+        account.run("sync -f ~/src")
+        measured_again(account)
+        at_rest = measured_again(account)
+        before = kept()
+        assert at_rest["spared"] >= len((still, moved)), at_rest
+        # What a nested subvolume holds is its own, and no part of the one it lies in.
+        assert NOISE << 20 <= before[moved][1] < 2 * NOISE << 20, before
+
+        account.run(f"head -c {NOISE}M /dev/urandom > {nested}/more")
+        beneath = measured_again(account)
+        assert beneath["spared"] >= len((still, moved)), beneath
+        assert kept()[moved] == before[moved], "a write in a nested subvolume moved its parent's"
+
+        account.run(f"head -c {NOISE}M /dev/urandom > {moved}/more")
+        written = measured_again(account)
+        after = kept()
+        assert written["spared"] >= 1, written
+        assert after[still] == before[still], "a write in one subvolume moved another's stamp"
+        assert after[moved][0] != before[moved][0], "an unsynced write left the stamp as it was"
+        assert after[moved][1] >= before[moved][1] + (NOISE << 20), (before[moved], after[moved])
+
+        # A kept size is wrong for as long as its stamp holds, so each way a file's room
+        # changes has to move it. Synced, so nothing stamps it again under the measure.
+        changes = (
+            ("grown", f"head -c {NOISE}M /dev/urandom >> {moved}/more", NOISE),
+            ("cut short", f"truncate -s 0 {moved}/more", -2 * NOISE),
+            ("removed", f"rm {moved}/noise", -NOISE),
+        )
+        for what, change, mebibytes in changes:
+            was = kept()[moved]
+            account.run(f"{change} && sync -f ~/src")
+            measured_again(account)
+            now = kept()[moved]
+            assert now[0] != was[0], f"a file {what} left its subvolume's stamp as it was"
+            # Within a mebibyte of what the change took or gave back.
+            assert abs(now[1] - was[1] - (mebibytes << 20)) < 1 << 20, (what, was, now)
+    finally:
+        for subvolume in (nested, moved, still):
+            machine.succeed(f"! test -e {subvolume} || btrfs subvolume delete {subvolume}")
+        account.run("rm -rf ~/src/asked")
+
+
+def test_a_tree_that_is_a_subvolume_is_walked_again_for_a_write_at_any_depth(
+    on_test_bands: Account,
+) -> None:
+    """A work tree that is a subvolume holding no other is walked again for a write at any depth.
+
+    The marks walk a folder under a root again only once its stamp moved. One that is a Btrfs
+    subvolume of its own is stamped by that subvolume's record, which any account may ask for
+    and which moves with a write however deep, where a folder's listing shows only what was
+    made two folders down. One holding a subvolume is listed as before, and the one it holds
+    is stamped by its own record, since a write in that one moves only its own. A guard
+    started again marks at once, and walks the root only because a tree's record moved it.
+    The subvolumes go once it's seen.
+    """
+    account, machine = on_test_bands, on_test_bands.machine
+    whole, nesting = "/home/joel/src/whole", "/home/joel/src/nesting"
+    inner, written = f"{nesting}/inner", "a/b/c/written"
+
+    def marked(tree: str, unlike: str) -> list[str]:
+        """Start the guard again; give both trees' stamps in its marks once the tree's is unlike."""
+        account.run("systemctl --user restart disk-guard")
+        stamp = "jq '.trees[] | select(.root == \"{}\") | .stamp' " + f"{STATE}/marks.json"
+        waited = f"test \"$({stamp.format(tree)})\" != '{unlike}'"
+        machine.wait_until_succeeds(f"test -e {STATE}/marks.json && {waited}", timeout=FOLLOWING)
+        return [machine.succeed(stamp.format(each)).strip() for each in (whole, nesting)]
+
+    try:
+        for tree in (whole, nesting, inner):
+            machine.succeed(f"btrfs subvolume create {tree} && chown joel:users {tree}")
+            account.run(f"mkdir -p {tree}/a/b/c && echo one > {tree}/{written}")
+        account.run("sync -f ~/src")
+        before = marked(whole, "")
+        assert all(before), f"the walk that stamped one tree stamped {before}"
+        # Written to where it lies, so no folder's listing changes, and synced, so nothing
+        # stamps it again under the walk.
+        for tree in (whole, nesting):
+            account.run(f"echo two >> {tree}/{written}")
+        account.run("sync -f ~/src")
+        # A write three folders down moves the one's stamp, or this waits in vain.
+        after = marked(whole, before[0])
+        assert after[1] == before[1], "a tree holding a subvolume went by its own record"
+        account.run(f"echo two >> {inner}/{written} && sync -f ~/src")
+        # A write in the subvolume it holds moves it, by that one's record.
+        marked(nesting, before[1])
+    finally:
+        for subvolume in (inner, nesting, whole):
+            machine.succeed(f"! test -e {subvolume} || btrfs subvolume delete {subvolume}")
 
 
 def test_the_machines_guard_says_what_an_accounts_files_take_on_the_disk(account: Account) -> None:

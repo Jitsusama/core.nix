@@ -10,5 +10,6 @@
   pair's otherwise named without front; a device's row served anew remakes only its own row;
   and the sound daemon down, its one row's Return starts it again; and For You's offer of
   Choose by Ear says No Thanks as the ending d does, and as no ending inside its step, where
-  one Return declines
+  one Return declines, and is a thing to try, said so in its drawer, that a day after it was
+  made is done as not tried
 ''

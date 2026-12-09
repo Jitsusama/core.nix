@@ -41,7 +41,8 @@ impl Walks {
             let device = device(&root)?;
             world.walked += 1;
             let began = crate::disk_reads::so_far();
-            let found = walk(&root, depth, world);
+            let pressed = world.pressed.contains(&device);
+            let found = walk(&root, depth, world, pressed);
             let read = crate::disk_reads::read_between(began, crate::disk_reads::so_far());
             world.reads.walks += read.unwrap_or(0);
             Some((device, found?))
@@ -59,7 +60,12 @@ impl Walks {
 /// only where a walk would find it still. On 8 December 17 surveys each
 /// walked about 1,700 work trees whole, reading 170 GB, while the marks
 /// between them went into the 23 at work.
-fn walk(root: &Path, depth: Option<u32>, world: &mut World) -> Option<Vec<discover::Found>> {
+fn walk(
+    root: &Path,
+    depth: Option<u32>,
+    world: &mut World,
+    pressed: bool,
+) -> Option<Vec<discover::Found>> {
     if let Some(only) = world.only {
         let spared = |tree: &Path| {
             !only
@@ -86,10 +92,11 @@ fn walk(root: &Path, depth: Option<u32>, world: &mut World) -> Option<Vec<discov
             (root, depth),
             world.home,
             world.stop,
-            (stamp, world.now, world.pressed),
+            (stamp, world.now, pressed),
         )
         .ok()?;
     world.spared += rewalked.spared;
+    world.unread.extend(rewalked.unread);
     let mut found = rewalked.found;
     // The walk names the root as it lies, every link resolved, and what
     // it kept beneath it so.

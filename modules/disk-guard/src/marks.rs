@@ -9,11 +9,16 @@
 //!
 //! A root is known by its stamp, as `crate::sizes` stamps an entry: the
 //! newest change time of the root and of its folders one and two levels
-//! down. A checkout made in a root, or a target made at a checkout's top,
-//! moves it. A target made deeper than the stamp reads, as a crate's own
-//! target three levels below a work tree is, is missed until the walk
-//! kept is a day old and its turn comes, 34 hours at most, or an hour
-//! where a disk is nearly full. That fails safe: a build whose folders
+//! down, and for a folder that is a Btrfs subvolume of its own holding no
+//! other, as a work tree is, the last change anywhere in it, which its
+//! record says unread. A checkout made in a root, or a target made at a
+//! checkout's top, moves it. In a folder that is listed, a target made
+//! deeper than the stamp reads, as a crate's own target three levels
+//! below a checkout that is no subvolume is, is missed until the walk
+//! kept is a day old and its turn comes, at the first walk once it is
+//! 34 hours old at most, or an hour old where its disk is nearly full.
+//! The marks walk hourly; a root only surveys walk, as one of installs
+//! is, waits for a survey besides. That fails safe: a build whose folders
 //! aren't marked keeps the hour, as one in a folder that couldn't be
 //! marked does, and one no survey finds is offered by none.
 //!
@@ -48,17 +53,20 @@ pub const WALK_AGAIN_AFTER: f64 = 24.0 * 3_600.0;
 pub const WALK_AGAIN_SHARE: usize = 10;
 
 /// How old a folder's walk may grow at the most, in wall seconds: one
-/// this old is walked again whatever share of its root that makes. The
-/// hourly marks take a tenth an hour, so on Linux none grows older than
-/// a day and ten hours anyway; a Mac has no marks, and its surveys six
-/// hours apart would leave the last tenth waiting two days more.
+/// this old is walked again by the next walk, whatever share of its root
+/// that makes. The hourly marks take a tenth an hour of the roots they
+/// walk, cargo's, so on Linux none there grows older than a day and ten
+/// hours anyway; a root of installs has no marks, nor has a Mac, and
+/// surveys six hours apart would leave the last tenth waiting two days
+/// more.
 pub const WALK_AGAIN_LATEST: f64 = WALK_AGAIN_AFTER + 10.0 * 3_600.0;
 
-/// How old a folder's walk may grow, in wall seconds, in a survey for a
-/// disk that is nearly full or worse, where a build no walk has found is
-/// one the pass can't take: the hour the marks walked every tree at
-/// before any was spared, so such a disk's surveys read what they did
-/// then at most.
+/// How old a folder's walk may grow, in wall seconds, in a survey of a
+/// root on a disk that is nearly full or worse, where a build no walk
+/// has found is one the pass can't take: the hour the marks walked every
+/// tree at before any was spared, so such a disk's surveys read what
+/// they did then at most. A pass a forecast sends above filling for a
+/// disk still in that band surveys with a day's sparing, as any calm one.
 pub const WALK_AGAIN_PRESSED: f64 = 3_600.0;
 
 /// What a daemon's walks go on from: when its marks last came, in wall
@@ -98,6 +106,8 @@ pub struct Rewalked {
     pub kept: Vec<(PathBuf, Kind)>,
     /// How many folders straight under the root the walk spared.
     pub spared: usize,
+    /// The folders the walk couldn't list, or list all of.
+    pub unread: Vec<PathBuf>,
 }
 
 impl Rewalked {
@@ -129,9 +139,12 @@ impl Marks {
     /// What it found is kept for the next walk, a survey's or the marks',
     /// and the root's targets are dated by the oldest walk reused, so the
     /// marks go on walking a root while a folder in it waits its turn. A
-    /// walk `stop` cut short found only part, so it keeps nothing; nor is
-    /// anything kept for a folder the walk couldn't list all of, whose
-    /// builds beyond what it read the next walk must look for again.
+    /// walk `stop` cut short found only part, so it keeps nothing. A
+    /// folder holding one the walk couldn't list all of is walked again
+    /// whatever its stamp, for the builds past what was read, until two
+    /// walks in a row miss the same: one that reads at no walk, as
+    /// another account's inside a work tree, is then kept as any other,
+    /// or its tree would be walked whole by every survey for good.
     ///
     /// # Errors
     ///
@@ -177,11 +190,19 @@ impl Marks {
                 true
             },
         )?;
+        // What lies under no folder there is the root's own listing.
+        let roots_own = |dir: &PathBuf| !standing.iter().any(|tree| dir.starts_with(tree));
+        let mut unsettled = unread.iter().any(roots_own);
         for (tree, stamp) in &walked {
-            if unread.iter().any(|dir| dir.starts_with(tree)) {
-                self.trees.0.remove(&(tree.clone(), below));
-                continue;
-            }
+            let mut missed: Vec<PathBuf> = unread
+                .iter()
+                .filter(|dir| dir.starts_with(tree))
+                .cloned()
+                .collect();
+            missed.sort();
+            let before = self.trees.0.get(&(tree.clone(), below));
+            let settled = missed.is_empty() || before.is_some_and(|walk| walk.unread == missed);
+            unsettled |= !settled;
             let held = |kind: Kind| {
                 found
                     .iter()
@@ -190,22 +211,30 @@ impl Marks {
                     .collect()
             };
             let walk = Walked {
-                stamp: *stamp,
+                // A stamp that isn't a number matches none, so the next
+                // walk goes in again.
+                stamp: if settled { *stamp } else { f64::NAN },
                 at: now,
                 targets: held(Kind::Target),
                 installs: Some(held(Kind::Install)),
+                unread: missed,
             };
             self.trees.0.insert((tree.clone(), below), walk);
         }
-        self.trees.keep_only_under(root, &standing);
+        // A root whose own listing fell short shows only some of its
+        // folders, and the rest aren't gone.
+        if !unread.iter().any(roots_own) {
+            self.trees.keep_only_under(root, &standing);
+        }
         let rewalked = Rewalked {
             found,
             kept: spared,
             spared: standing.len() - walked.len(),
+            unread,
         };
-        // A root with a folder left unread matches no stamp, so the marks
-        // walk it again at their next hour for what that folder holds.
-        let stamp = if unread.is_empty() { stamp } else { f64::NAN };
+        // A root with a folder to walk again matches no stamp, so the
+        // marks walk it at their next hour for what that folder holds.
+        let stamp = if unsettled { f64::NAN } else { stamp };
         self.targets
             .keep_paths((root, depth), (stamp, oldest), rewalked.targets());
         Ok(rewalked)
@@ -229,6 +258,8 @@ struct Walked {
     at: f64,
     targets: Vec<PathBuf>,
     installs: Option<Vec<PathBuf>>,
+    /// The folders in it the walk couldn't list all of, in order.
+    unread: Vec<PathBuf>,
 }
 
 /// One walk as it's saved: JSON keys a map only by text, and a root's is a
@@ -245,6 +276,8 @@ struct Kept {
     targets: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     installs: Option<Vec<PathBuf>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unread: Vec<PathBuf>,
 }
 
 impl From<Vec<Kept>> for Targets {
@@ -257,6 +290,7 @@ impl From<Vec<Kept>> for Targets {
                         at: kept.at,
                         targets: kept.targets,
                         installs: kept.installs,
+                        unread: kept.unread,
                     };
                     ((kept.root, kept.depth), walked)
                 })
@@ -279,6 +313,7 @@ impl From<Targets> for Vec<Kept> {
                         .targets
                         .iter()
                         .chain(installs)
+                        .chain(&walked.unread)
                         .all(|path| path.to_str().is_some())
             })
             .map(|((root, depth), walked)| Kept {
@@ -288,6 +323,7 @@ impl From<Targets> for Vec<Kept> {
                 at: walked.at,
                 targets: walked.targets,
                 installs: walked.installs,
+                unread: walked.unread,
             })
             .collect()
     }
@@ -307,6 +343,7 @@ impl Targets {
             at,
             targets,
             installs: None,
+            unread: Vec::new(),
         };
         self.0.insert((root.to_owned(), depth), walked);
     }

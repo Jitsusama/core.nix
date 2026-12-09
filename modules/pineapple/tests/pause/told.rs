@@ -101,7 +101,8 @@ fn a_stop_tells_what_it_did_here_once_and_before_it_asks_mycelium_a_thing() {
 
 #[test]
 fn the_line_said_as_a_stop_holds_here_says_whether_all_was_stopped_and_frozen() {
-    let asks = "wait while mycelium is asked to refuse agents' starts and stop the other machines";
+    let asks = "wait while the stop is synced to disk and mycelium is asked to refuse agents' \
+                starts and stop the other machines";
     assert_eq!(
         pause::here_first(&plan(), "here", &[]),
         Some(format!(
@@ -141,6 +142,6 @@ fn the_line_said_as_a_stop_holds_here_says_whether_all_was_stopped_and_frozen() 
         pause::here_first(&alone, "here", &[]),
         None,
         "where the plan names no mycelium nothing is asked after, so the stop's own line \
-         follows at once and no line is said ahead of it"
+         follows once its records are synced and no line is said ahead of it"
     );
 }

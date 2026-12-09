@@ -65,6 +65,71 @@ fn reached(repo: &Path, head: &str, at: &str, from: &str) -> Result<Vec<String>,
 }
 
 #[test]
+fn crates_git_cant_read_in_either_tree_end_a_weighings_say() {
+    let (repo, main, head) = reaching("unread-either");
+    // Main moved a manifest before the weighing, so each tree holds one
+    // the other doesn't and no file main moved since is either, and
+    // then a file of a crate nothing ties to the change's.
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    let main = put(&repo, "b/Cargo.toml", "[package]\nname = \"b\"\n# main's\n");
+    let moved = put(&repo, "c/src/lib.rs", "main's\n");
+    let crates = "git couldn't read the crates at";
+    let without = |rev: &str| {
+        let id = git_in(&repo, &["rev-parse", &format!("{rev}:b/Cargo.toml")]);
+        let object = repo.join(".git/objects").join(&id[..2]).join(&id[2..]);
+        let words = fs::read(&object).unwrap();
+        fs::remove_file(&object).unwrap();
+        let reached = reached(&repo, &head, &moved, &main);
+        fs::write(&object, words).unwrap();
+        reached
+    };
+    let (read, heads, mains) = (
+        reached(&repo, &head, &moved, &main),
+        without(&head),
+        without(&moved),
+    );
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        read,
+        Ok(Vec::new()),
+        "main's move in a crate nothing ties to the change's reached it"
+    );
+    let said = |why: &String, rev: &str| why.contains(crates) && why.contains(rev);
+    assert!(
+        heads.as_ref().is_err_and(|why| said(why, &head)),
+        "the head's crates, which git couldn't read, were taken as none: {heads:?}"
+    );
+    assert!(
+        mains.as_ref().is_err_and(|why| said(why, &moved)),
+        "main's crates, which git couldn't read, were taken as none: {mains:?}"
+    );
+}
+
+#[test]
+fn a_crate_main_added_that_reads_the_changes_reaches_it() {
+    let (repo, main, head) = reaching("added-reader");
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    let reads = "[package]\nname = \"d\"\n[dependencies]\na = { path = \"../a\" }\n";
+    put(&repo, "d/Cargo.toml", reads);
+    // A crate main added that nothing ties to the change.
+    put(&repo, "e/Cargo.toml", "[package]\nname = \"e\"\n");
+    let moved = put(&repo, "c/src/lib.rs", "main's\n");
+    // The head comes to read `c`, which main's `a` doesn't.
+    git_in(&repo, &["checkout", "-q", &head]);
+    let reads = "[package]\nname = \"a\"\n[dependencies]\nc = { path = \"../c\" }\n";
+    let reading = put(&repo, "a/Cargo.toml", reads);
+    let reached = reached(&repo, &reading, &moved, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        reached,
+        Ok(files(&["c/src/lib.rs", "d/Cargo.toml"])),
+        "what main moved wasn't judged by the head's crates and main's both: the head's \
+         own tree lacks a crate main added that reads the change's, main's lacks a \
+         reading the head added, and neither ties main's other new crate to the change"
+    );
+}
+
+#[test]
 fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_weighing_count() {
     let (repo, main, head) = reaching("gone");
     // Main takes away a path the head's file names.
@@ -73,6 +138,13 @@ fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_w
     git_in(&repo, &["commit", "-qm", "c/old.rs goes"]);
     let taken = git_in(&repo, &["rev-parse", "HEAD"]);
     let mains = reached(&repo, &head, &taken, &main);
+    // The head's file goes, as from a clone that lacks it.
+    let id = git_in(&repo, &["rev-parse", &format!("{head}:a/src/lib.rs")]);
+    let object = repo.join(".git/objects").join(&id[..2]).join(&id[2..]);
+    let words = fs::read(&object).unwrap();
+    fs::remove_file(&object).unwrap();
+    let unshown = reached(&repo, &head, &taken, &main);
+    fs::write(&object, words).unwrap();
     // Main moves a file to name a path the head took away.
     git_in(&repo, &["checkout", "-q", "--detach", &main]);
     let naming = put(&repo, "c/src/lib.rs", "reads a/gone.rs\n");
@@ -90,6 +162,12 @@ fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_w
         (Ok(files(&["a/src/lib.rs"])), Ok(files(&["c/src/lib.rs"]))),
         "a path main took away didn't reach the head's file that names it, or a path \
          the head took away the file main moved to name it"
+    );
+    assert!(
+        unshown
+            .as_ref()
+            .is_err_and(|why| why.contains("a/src/lib.rs")),
+        "the head's file that git couldn't show was read as an empty one: {unshown:?}"
     );
     assert_eq!(
         (since_weighed, since_branched),

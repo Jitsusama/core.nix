@@ -178,8 +178,9 @@ interface Now {
   readonly woven: readonly Woven[] | null;
   readonly started: readonly Started[];
   /**
-   * The cell that made each cell, where the node knows one made it: the
-   * one edge, with a tie, that the map lays its cells out by (weave.ts).
+   * The cell that made each cell, where the node knows one made it or
+   * its start names the cell that asked for it: the one edge, with a
+   * tie, that the map lays its cells out by (weave.ts).
    */
   readonly made: readonly Made[];
   /** What each of this machine's cells split from, as its forage says. */

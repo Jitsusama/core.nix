@@ -56,6 +56,14 @@ pub fn count(checks: usize) -> usize {
     checks.div_ceil(EACH)
 }
 
+/// What is said as a part of a build passes: `done` of `of` have,
+/// `spent` seconds into the build. On 8 December a build of 168
+/// checks said nothing for 25 minutes and more, and its asker
+/// couldn't tell a build under way from a nix that hung.
+pub fn passed(done: usize, of: usize, spent: u64) -> String {
+    format!("{done} of their {of} parts have passed, {spent} seconds in")
+}
+
 /// How many nix run at once here, and how many this machine's cores
 /// alone would allow.
 pub fn at_once() -> (usize, usize) {
@@ -180,15 +188,19 @@ fn available_in(meminfo: &str) -> Option<u64> {
 /// failed came to, in the checks' order, and nothing where every part
 /// was built. A build of one part is made here, by the thread that
 /// asked, as is whatever no thread took: where the machine starts
-/// none, or `at_once` is nought, every part is still built.
+/// none, or `at_once` is nought, every part is still built. Where
+/// there is more than one part, `passed` is told as each passes: how
+/// many have, and of how many.
 #[must_use]
 pub fn each<E: Send>(
     checks: &[&str],
     at_once: usize,
     build: &(dyn Fn(&[&str]) -> Result<(), E> + Sync),
+    passed: &(dyn Fn(usize, usize) + Sync),
 ) -> Vec<E> {
     let parts: Vec<&[&str]> = checks.chunks(EACH).collect();
     let (next, failed) = (AtomicUsize::new(0), AtomicBool::new(false));
+    let done = AtomicUsize::new(0);
     let came: Mutex<Vec<(usize, E)>> = Mutex::new(Vec::new());
     // Builds the next part no thread has taken, until none is left or
     // one failed.
@@ -198,11 +210,17 @@ pub fn each<E: Send>(
             let Some(part) = parts.get(at) else {
                 break;
             };
-            if let Err(error) = build(part) {
-                failed.store(true, Ordering::Relaxed);
-                came.lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push((at, error));
+            match build(part) {
+                Ok(()) if parts.len() > 1 => {
+                    passed(done.fetch_add(1, Ordering::Relaxed) + 1, parts.len());
+                }
+                Ok(()) => {}
+                Err(error) => {
+                    failed.store(true, Ordering::Relaxed);
+                    came.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push((at, error));
+                }
             }
         }
     };
@@ -264,11 +282,12 @@ mod tests {
         let checks = named(count);
         let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
         let parts = Mutex::new(Vec::new());
-        let failed = each(&checks, at_once, &|part| {
+        let build = |part: &[&str]| {
             let named: Vec<String> = part.iter().map(|check| (*check).to_owned()).collect();
             parts.lock().unwrap().push((place(part), named));
             build(place(part))
-        });
+        };
+        let failed = each(&checks, at_once, &build, &|_, _| {});
         let mut parts = parts.into_inner().unwrap();
         parts.sort();
         (failed, parts.into_iter().map(|(_, named)| named).collect())
@@ -430,6 +449,40 @@ mod tests {
             (came, parts.concat(), by.into_inner().unwrap()),
             (NONE, named(count), vec![asked; 3]),
             "a build given no thread left a part unbuilt, or built one elsewhere"
+        );
+    }
+
+    /// What `each` told of the parts that passed, in order, where it
+    /// built `count` checks and each part ended as `ends`.
+    fn told(count: usize, ends: &Result<(), String>) -> Vec<(usize, usize)> {
+        let checks = named(count);
+        let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+        let said = Mutex::new(Vec::new());
+        let _ = each(&checks, AT_ONCE, &|_| ends.clone(), &|done, of| {
+            said.lock().unwrap().push((done, of));
+        });
+        let mut said = said.into_inner().unwrap();
+        said.sort_unstable();
+        said
+    }
+
+    #[test]
+    fn each_part_that_passes_is_told_with_how_many_have_of_how_many() {
+        assert_eq!(
+            (
+                told(EACH * 3 + 1, &Ok(())),
+                told(EACH * 3 + 1, &Err("no".to_owned())),
+                told(EACH, &Ok(())),
+                passed(3, 7, 412)
+            ),
+            (
+                vec![(1, 4), (2, 4), (3, 4), (4, 4)],
+                Vec::new(),
+                Vec::new(),
+                "3 of their 7 parts have passed, 412 seconds in".to_owned()
+            ),
+            "a part that passed wasn't told once with its count, a part that failed or a \
+             build of one part was, or the line doesn't say how far the build is"
         );
     }
 

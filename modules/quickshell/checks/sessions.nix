@@ -1,6 +1,7 @@
-# The checks of the sessions kitty, and reopening sessions where they were,
-# which the folder's checks.nix gathers with every other place's; its opening
-# comment says why each place keeps its own.
+# The checks of the sessions kitty, reopening sessions where they were, and
+# the connections to the node they are read from, which the folder's
+# checks.nix gathers with every other place's; its opening comment says why
+# each place keeps its own.
 {
   account,
   copied,
@@ -74,6 +75,26 @@ let
     '';
 in
 {
+  # Every connection the shell holds to a realm's node says who reads it, or
+  # the place it watches, beside its socket, so a stall hearing one of its
+  # lines names which of them spoke (Hearing.notedAs): eleven go to the one
+  # socket, and the first count was six, so five went on under the node's
+  # bare name with no check to say so (#8948's round). A Daemon is read from
+  # its opening line to the first line that only closes a brace, so its
+  # reader is said before any handler of its own.
+  every-connection-to-a-node-says-who-reads-it =
+    let
+      qml = lib.fileset.fileFilter (file: file.hasExt "qml") ../.;
+      shell = lib.fileset.toSource {
+        root = ../.;
+        fileset = lib.fileset.difference qml ../tests;
+      };
+    in
+    pkgs.runCommandLocal "every-connection-to-a-node-says-who-reads-it" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/node-readers.sh} ${shell}
+      touch $out
+    '';
+
   # A switch never restarts the kitty every session's window is in, so no
   # switch closes them.
   the-sessions-kitty-outlives-a-switch =

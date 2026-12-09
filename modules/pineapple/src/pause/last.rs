@@ -13,17 +13,20 @@ use super::{Plan, Took};
 /// limit on a node that doesn't answer: that agents' timers and work
 /// here are stopped and frozen where `failed` names no step this
 /// machine couldn't take, and otherwise that not all were; then to wait
-/// while mycelium is asked, the asks being under way and not yet in;
-/// then each step in `failed`, worded as the stop's own line words it
-/// after, so what still runs is named before the slowest node answers.
+/// while the stop is synced to disk and mycelium is asked, the syncs
+/// and the asks being under way and not yet in; then each step in
+/// `failed`, worded as the stop's own line words it after, so what
+/// still runs is named before the disk or the slowest node answers.
 /// One line with no end of its own, cut to [`LINE_MOST`]. None where
 /// `plan` names no mycelium: then nothing is asked after, and the
-/// stop's own line follows at once.
+/// stop's own line follows once its records are synced, with nothing
+/// said ahead of it for as long as the disk takes.
 #[must_use]
 pub fn here_first(plan: &Plan, host: &str, failed: &[String]) -> Option<String> {
     plan.mycelium.as_ref()?;
     let host = one_line(host, " ");
-    let asks = "wait while mycelium is asked to refuse agents' starts and stop the other machines";
+    let asks = "wait while the stop is synced to disk and mycelium is asked to refuse agents' \
+                starts and stop the other machines";
     let line = if failed.is_empty() {
         format!("agents' timers and work on {host} are stopped and frozen; {asks}")
     } else {

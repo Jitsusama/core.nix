@@ -632,8 +632,9 @@ fn status() -> ExitCode {
 /// out of the way is still seen as touched. They're read as git writes
 /// them with `-z`, unquoted, so a path with a tab or a quote in it is named
 /// as the tree has it rather than in git's quoting, which matches no file.
+/// No space is cut from either end, which a path may begin or end with.
 fn touched_in(repo: &Path, from: &str, to: &str) -> Result<Vec<String>, String> {
-    Ok(git_at(
+    Ok(said_at(
         repo,
         &["diff", "--name-only", "--no-renames", "-z", from, to],
     )?
@@ -685,8 +686,13 @@ fn git(arguments: &[&str]) -> Result<String, String> {
     git_at(Path::new("."), arguments)
 }
 
-/// What git says, run in the repo at `repo`.
+/// What git says, run in the repo at `repo`, cut at both ends.
 fn git_at(repo: &Path, arguments: &[&str]) -> Result<String, String> {
+    said_at(repo, arguments).map(|said| said.trim().to_owned())
+}
+
+/// What git says, run in the repo at `repo`, whole.
+fn said_at(repo: &Path, arguments: &[&str]) -> Result<String, String> {
     let ran = crate::gits::git()
         .arg("-C")
         .arg(repo)
@@ -700,7 +706,7 @@ fn git_at(repo: &Path, arguments: &[&str]) -> Result<String, String> {
             String::from_utf8_lossy(&ran.stderr).trim()
         ));
     }
-    Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
+    Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
 }
 
 #[cfg(test)]

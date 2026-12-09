@@ -152,6 +152,66 @@ fn four_here(turns: &Path) -> Vec<Here> {
     held
 }
 
+/// [`four_here`], where a case let a turn under `turns` go just before:
+/// that turn may stay taken for an instant, as `given_back` says, so a
+/// run told the machine is full asks again, for 5 s at most. Any other
+/// refusal fails at once. The case in `behind` of a run told not to
+/// wait failed once without it in a loaded gate, its first turn still
+/// taken and its fourth run turned away.
+fn four_here_once_given_back(turns: &Path) -> Vec<Here> {
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    let mut held = Vec::new();
+    while held.len() < EACH as usize {
+        let turn = here(turns, None);
+        if held_one(&turn) {
+            held.push(turn);
+            continue;
+        }
+        assert!(
+            matches!(&turn, Here::Away(why) if why.contains("already runs")),
+            "a run here among four held no turn: {held:?}, then {turn:?}"
+        );
+        assert!(
+            std::time::Instant::now() < until,
+            "a turn let go was still taken 5 s on: {held:?}, then {turn:?}"
+        );
+        // Long enough for a forked child to reach its exec.
+        thread::sleep(Duration::from_millis(50));
+    }
+    held
+}
+
+#[test]
+fn a_turn_let_go_stays_taken_while_a_copy_of_its_file_is_open() {
+    let turns = tempfile::tempdir().unwrap();
+    // What a child another test forks holds until it execs: a copy of
+    // a turn's file, and its lock with it, past the run's own close.
+    let Here::Had(files) = here(turns.path(), None) else {
+        panic!("a run here with every turn free held none");
+    };
+    let copy = files[0]
+        .try_clone()
+        .expect("a turn's file couldn't be copied");
+    drop(files);
+    let full: Vec<_> = (0..EACH).map(|_| here(turns.path(), None)).collect();
+    assert!(
+        matches!(full.last(), Some(Here::Away(why)) if why.contains("already runs")),
+        "a fourth run had a turn whose file's copy was still open: {full:?}"
+    );
+    drop(full);
+    thread::scope(|scope| {
+        scope.spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(copy);
+        });
+        let held = four_here_once_given_back(turns.path());
+        assert!(
+            held.iter().all(held_one),
+            "four runs didn't each hold a turn once the copy was closed: {held:?}"
+        );
+    });
+}
+
 /// What a run waiting here for `waits` was given and said, with every
 /// turn held until `lets_go` has passed, when one is let go, or to
 /// its end with none. It fails rather than hang when the run hasn't
