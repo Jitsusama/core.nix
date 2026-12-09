@@ -2865,7 +2865,7 @@ Provider {
                         { name: session().title ?? address }), ""]]);
             };
             if (agents)
-                agents.answerKept(address, Object.assign({ want: answers.want }, fields),
+                agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
                     { label, typed: label, answers }, answered);
         };
         const named = id => ({
