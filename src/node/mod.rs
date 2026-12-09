@@ -86,6 +86,7 @@ mod glyph;
 mod hub;
 mod hyphae;
 mod idle;
+mod laying;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
 };
@@ -6366,6 +6367,9 @@ struct Shared<S> {
     telling: Arc<Tellings>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
+    /// The arrivals of quests' own trees this machine is beginning
+    /// outside its count ([`laying`]).
+    laying: Arc<laying::Laying>,
     /// This node's own socket, which a carry the person asks of it runs
     /// its steps through, as `mycelium carry` does.
     node: PathBuf,
@@ -9459,6 +9463,7 @@ impl<S: Store> Shared<S> {
             made_once: Arc::default(),
             telling: Arc::default(),
             arrivals: Arc::default(),
+            laying: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
@@ -23576,7 +23581,10 @@ impl<S: Store> Shared<S> {
     /// fence that declares ([`Self::start_here`]). Where the machine
     /// that relayed it, `relayed`, says the arrival of a quest's own
     /// trees it left ([`Self::lays_trees_from`]), it takes no
-    /// session's room here ([`Counts::Lays`]).
+    /// session's room here ([`Counts::Lays`]), unless that quest's
+    /// trees, or the most of any quests', run or begin here so
+    /// already ([`Self::begins_laying`]): it is then weighed as any
+    /// start is.
     async fn here(
         &self,
         asked: Start,
@@ -23585,9 +23593,17 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) -> Reply {
         let admits = self.admits().await;
-        let lays = relayed.is_some_and(|relay| Self::lays_trees_from(relay, &asked));
-        let counts = if lays { Counts::Lays } else { Counts::Always };
-        match self.place(&asked.work, counts, fence, held_screen(fence), &admits) {
+        // Counted as beginning until its start answered: its hold's
+        // record says it runs from then.
+        let begins = relayed
+            .filter(|relay| Self::lays_trees_from(*relay, &asked))
+            .and_then(|_| self.begins_laying(&asked));
+        let counts = if begins.is_some() {
+            Counts::Lays
+        } else {
+            Counts::Always
+        };
+        let started = match self.place(&asked.work, counts, fence, held_screen(fence), &admits) {
             // [`Self::relayed`] holds what it names already.
             Placement::Placed { machine, .. } if machine == self.machine => {
                 self.start_here(machine, asked, fence, agents).await
@@ -23598,7 +23614,27 @@ impl<S: Store> Shared<S> {
                 self.machine,
                 placement::said(&misses)
             )),
-        }
+        };
+        drop(begins);
+        started
+    }
+
+    /// Counts the arrival of a quest's own trees `asked` starts as
+    /// beginning here outside the count, until what it answers is
+    /// dropped; or none, where that quest's trees' arrival, or the
+    /// most of any quests', runs or begins here so already
+    /// ([`laying::Laying::begins`]), and it is weighed as any start
+    /// is. Those running are read off this machine's holds, each by
+    /// the words its record keeps, whoever relayed it and however it
+    /// was weighed.
+    fn begins_laying(&self, asked: &Start) -> Option<laying::Begins> {
+        let quest = crate::carry::lays(&asked.command)?.quest;
+        let running: Vec<String> = hold::held(&self.held)
+            .iter()
+            .filter_map(|one| crate::carry::lays(&one.command))
+            .map(|arrives| arrives.quest.to_owned())
+            .collect();
+        self.laying.begins(quest, &running)
     }
 
     /// Keeps `admitted`, joined `joined` times, as `started` ended: as
