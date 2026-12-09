@@ -1062,6 +1062,62 @@ fn a_join_takes_no_words_at_a_socket_whose_folder_was_not_there_as_it_started() 
     );
 }
 
+// A node's words of now may name a program this terminal can't
+// start, as a provider's own that only the node's account finds.
+// The try that took them started nothing and the window ended with
+// it, where the words it had run until then still reached the
+// machine (our council 000102 of 9 December 2026). Those stand,
+// which is said once, and the node's words are taken again only
+// once it says others.
+#[test]
+fn words_a_node_says_that_start_nothing_here_leave_the_join_on_the_words_it_ran_last() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 3);
+    let node = dir.path().join("work.sock");
+    let nowhere = dir.path().join("no-such-reach");
+    let nowhere = nowhere.to_str().expect("a path in plain words");
+    let mut unstartable = served_by_port("skiff", "5e55", "2222");
+    unstartable[8] = nowhere;
+    let unstartable = harbour_work_joined_by(Some(&unstartable));
+    let later = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    node_listing_in_turn(&node, &[unstartable.clone(), unstartable, later]);
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    let by_the_nodes = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 \
+                        -p 2200 -t -- skiff mycelium --realm work attach 5e55\n";
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_NAME, BY_NAME, by_the_nodes].concat(),
+        "each try after a drop at which the node said words that start nothing runs the \
+         words the join ran last, and the try after it says others runs those"
+    );
+    let closed = "Connection to skiff closed.\n";
+    let unstarted = format!(
+        "{nowhere} can't be started here (No such file or directory (os error 2)), so this \
+         join runs the words it ran last.\n"
+    );
+    assert_eq!(
+        clockless(&String::from_utf8_lossy(&joined.stderr)),
+        format!(
+            "{closed}{}\n{BY_THE_NODES_WORDS}\n{unstarted}{closed}{}\n{closed}{}\n\
+             {BY_THE_NODES_WORDS}\n",
+            lost(1),
+            lost(2),
+            lost(3)
+        ),
+        "it says once what couldn't be started, nothing while the node says the same, and \
+         the node's words of now as it takes others"
+    );
+    assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.
