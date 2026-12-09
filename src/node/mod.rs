@@ -4985,6 +4985,19 @@ const WORD_GONE: &str = "the word that its carry failed is gone from its handove
                          that starts all that rests there takes as it gathers, so it may be \
                          started where that carry goes, and nothing is started here";
 
+/// Why nothing is said or started here of a session whose done file
+/// another carry holds ([`through::held`]): that carry gathered it
+/// and starts its session where it goes, or fails saying so.
+const HELD_ELSEWHERE: &str = "another carry holds its done file";
+
+/// What follows of a done file held elsewhere, or started from.
+const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
+
+/// Why nothing is started here of a session whose done file can't be
+/// held, before the error that kept it from being.
+const UNHELD: &str = "whether another carry holds its done file can't be told, so nothing is \
+                      started here";
+
 /// Who asked a carry of itself, as the node judged them while they ran,
 /// which the node's own asks carrying it on are judged as, since by then
 /// the session and the command below it have ended; or who asked a
@@ -16565,6 +16578,10 @@ impl<S: Store> Shared<S> {
             if carried.is_err() {
                 said!("{names} carried by {by} to {to} failed");
             }
+            // The carry is over, so what it held of the handover is
+            // let go: where it failed, the node may hold each done file
+            // as it brings its session back.
+            drop(hands);
             let ended = carried.as_ref().map_err(|_| failed.as_ref());
             again.block_on(starting.carried_on_ended(
                 &telling,
@@ -16855,7 +16872,14 @@ impl<S: Store> Shared<S> {
                     .to_owned(),
             );
         }
-        Ok((newest, step))
+        // Asked only whether another holds it, and let go at once: a
+        // carry that holds the done file starts it where it goes, and
+        // a word left meanwhile would keep it from that.
+        match through::held(handover, id) {
+            Ok(Some(_)) => Ok((newest, step)),
+            Ok(None) => Err(format!("{HELD_ELSEWHERE}, {UNSTARTED_HERE}")),
+            Err(error) => Err(format!("{UNHELD}: {error}")),
+        }
     }
 
     /// Keeps beside the line of each carry of `sessions` to `to` ordered
@@ -16989,6 +17013,16 @@ impl<S: Store> Shared<S> {
             }
             (false, None) => {}
         }
+        // What it looks at and the start it asks are one act, under
+        // the hold a carry gathers and starts under.
+        let held = match through::held(handover, id) {
+            Ok(Some(held)) => held,
+            Ok(None) => {
+                Self::unsay_failed(handover, id);
+                return Err(format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}"));
+            }
+            Err(error) => return Err(format!("{UNHELD}: {error}")),
+        };
         if let Some(machine) = self.runs_on().get(id).filter(|on| **on != self.machine) {
             Self::unsay_failed(handover, id);
             return Err(format!(
@@ -17004,12 +17038,24 @@ impl<S: Store> Shared<S> {
         }
         let start = self.back_start(id);
         let asking = self.asking_in(start.work.fence);
-        match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => Ok(Some(started)),
-            Answer::Ok(other) => Err(format!("its start was answered {other:?}")),
-            Answer::Err(why) => Err(why),
-            Answer::Refused(refused) => Err(refused.why),
+        let started = match answered(&asking, Ok(Request::Start(start))).await {
+            Answer::Ok(Response::Started(started)) => started,
+            Answer::Ok(other) => return Err(format!("its start was answered {other:?}")),
+            Answer::Err(why) => return Err(why),
+            Answer::Refused(refused) => return Err(refused.why),
+        };
+        // Before the hold goes: its done file rests as one nothing has
+        // started from, which a carry of all that rests would start
+        // where it goes while the session runs here.
+        if let Err(error) = through::mark_back(handover, id, &self.machine) {
+            said!(
+                "that {} runs here again couldn't be marked beside its done file, so a \
+                 carry of all that rests may start it where it goes too: {error}",
+                id.escape_debug()
+            );
         }
+        drop(held);
+        Ok(Some(started))
     }
 
     /// Takes back the word [`Self::say_failed`] left in `handover` for
@@ -17092,7 +17138,7 @@ impl<S: Store> Shared<S> {
         let newest = self
             .carries_looked_at()
             .into_iter()
-            .find(|kept| kept.said("session") == session);
+            .find(|kept| kept.said("session") == session && kept.said("from") == self.machine);
         let told_since = |at: jiff::Timestamp| {
             self.carried_fences
                 .lock()

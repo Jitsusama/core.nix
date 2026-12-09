@@ -224,7 +224,10 @@ areas sharing one would hide one from a reader:
   took and one no judgement tells of are left, the orderer told why,
   and the word taken back from one that may run elsewhere; each back
   here is asked once to go on. A failure is kept against the carry
-  that failed, never one ordered since.
+  that failed, never one ordered since. One whose done file another
+  carry holds has no word left and is started by nobody, and one
+  brought back has its done file marked, so no later carry starts
+  from it.
   A wait judges the sessions as it starts and ends, at no look
   between. At its
   start it starts nothing and says so.

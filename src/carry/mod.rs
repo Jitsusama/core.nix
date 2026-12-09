@@ -346,6 +346,18 @@ pub trait Hands {
         let _ = session;
         false
     }
+    /// Holds the done file of each of `sessions` in the handover for
+    /// this carry alone, until it ends, and answers those it couldn't:
+    /// another carry holds each, or this machine's node bringing its
+    /// session back. Nothing else keeps two carries from one done
+    /// file, since each reads the handover as it gathers: both started
+    /// its session, on two machines where they went to two, and a
+    /// failed carry's node could start it here beside the other
+    /// (council 000005 of 8 December 2026).
+    fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
+        let _ = sessions;
+        Vec::new()
+    }
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
     /// is known of what such a session meant, so it refuses nothing
@@ -871,6 +883,8 @@ fn rest<F: FnMut(&Value)>(
             )?;
         }
     }
+    let holding = held_alone(hands, quest, &done, sessions);
+    let done = said.or_failed(Step::Push, holding)?;
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
     let first = shared_there(hands, (quest, to), (&done, sessions), said)?;
@@ -943,6 +957,49 @@ fn rest<F: FnMut(&Value)>(
         );
     }
     Ok(arrived)
+}
+
+/// What of `done`, gathered, this carry holds for itself alone until
+/// it ends ([`Hands::hold`]), as the handover holds each once held.
+/// One another carry holds is left to that carry. The rest are read
+/// again, since a look made before the hold says nothing of a start
+/// made since: one started from meanwhile is left too, and one
+/// written afresh is carried as written.
+///
+/// # Errors
+///
+/// Where another holds the done file of a session this carry told,
+/// which ended here for it, so the carry can't go on without it;
+/// where the handover can't be read again; and where nothing is left.
+fn held_alone(
+    hands: &mut impl Hands,
+    quest: &str,
+    done: &[Done],
+    sessions: &[Session],
+) -> Result<Vec<Done>, String> {
+    let gathered: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
+    let elsewhere = hands.hold(&gathered);
+    let told = sessions.iter().find(|session| {
+        session_id(session).is_some_and(|id| elsewhere.iter().any(|one| one == id))
+    });
+    if let Some(session) = told {
+        return Err(format!(
+            "{}'s done file is held by another carry, which starts it where it goes or \
+             fails saying so, so this carry goes no further",
+            session.address
+        ));
+    }
+    let held: Vec<Done> = hands
+        .done()?
+        .into_iter()
+        .filter(|one| gathered.contains(&one.session.as_str()) && !elsewhere.contains(&one.session))
+        .collect();
+    if held.is_empty() {
+        return Err(format!(
+            "nothing of {quest} was here to carry that no other carry holds or has started"
+        ));
+    }
+    Ok(held)
 }
 
 /// The words a person takes a carried session up here again by, once
@@ -3250,6 +3307,19 @@ mod tests {
         }
         fn failed_stands(&mut self, session: &str) -> bool {
             self.worded.iter().any(|one| one == session)
+        }
+        fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
+            for (one, started) in &mut self.handover {
+                if self.started_as_held.contains(&one.session) {
+                    *started = true;
+                }
+            }
+            let elsewhere = |one: &&&str| self.held_elsewhere.iter().any(|held| held == **one);
+            sessions
+                .iter()
+                .filter(elsewhere)
+                .map(|one| (*one).to_owned())
+                .collect()
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {

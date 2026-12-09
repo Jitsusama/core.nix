@@ -133,6 +133,10 @@ pub struct Through {
     /// The sessions whose refusals [`Hands::refused`] last found but
     /// couldn't read, each with why.
     refusals_unread: Vec<(String, String)>,
+    /// The done files this carry holds for itself alone, each by its
+    /// session with the hold on it ([`held`]), let go as these hands
+    /// are dropped.
+    holding: BTreeMap<String, fs::File>,
 }
 
 /// What a carry's share gave the machine it went to of the quest to
@@ -201,6 +205,7 @@ impl Through {
             strays: BTreeSet::new(),
             unread: Vec::new(),
             refusals_unread: Vec::new(),
+            holding: BTreeMap::new(),
         }
     }
 
@@ -1088,6 +1093,38 @@ impl Hands for Through {
 
     fn failed_stands(&mut self, session: &str) -> bool {
         failed_stands(&self.handover, session)
+    }
+
+    fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
+        let mut elsewhere = Vec::new();
+        for session in sessions {
+            if self.holding.contains_key(*session) {
+                continue;
+            }
+            let shown = escaped_and_cut(session, STRAY_NAMED);
+            match held(&self.handover, session) {
+                Ok(Some(hold)) => {
+                    self.holding.insert((*session).to_owned(), hold);
+                }
+                Ok(None) => {
+                    said!(
+                        "{shown}'s done file in {} is held by another carry, or by this \
+                         machine's node bringing its session back, so this carry starts \
+                         nothing of it",
+                        self.handover.display()
+                    );
+                    elsewhere.push((*session).to_owned());
+                }
+                // Carried unheld, as every carry was before: a handover
+                // that takes no hold stops no carry.
+                Err(error) => said!(
+                    "{shown}'s done file in {} couldn't be held for this carry alone, so \
+                     another may start it too: {error}",
+                    self.handover.display()
+                ),
+            }
+        }
+        elsewhere
     }
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
@@ -2349,7 +2386,7 @@ fn read_done(
     session: &str,
 ) -> Option<Result<(Done, String), String>> {
     let mark = handover.join(format!("{session}{STARTED}"));
-    if marked(path, &mark) {
+    if marked(path, &mark) || marked(path, &handover.join(format!("{session}{CARRY_BACK}"))) {
         return None;
     }
     let read = match done_read(path) {
@@ -2460,6 +2497,124 @@ pub fn forget_failed(handover: &Path, of: Option<&BTreeSet<&str>>) -> Result<Vec
     Ok(gone)
 }
 
+/// How the name of the file a done file is held by ends, after a dot
+/// and the session's id ([`held`]).
+pub const CARRY_HELD: &str = ".carry-held";
+
+/// How long [`held`] asks again for a hold another has, and how often.
+/// A hold just let go lingers a moment where its holder was starting
+/// a program as it held: the child has what its parent had open until
+/// it runs that program. A carry holds for minutes, so a hold not let
+/// go in this long is one.
+const HELD_ASKED: (Duration, Duration) = (Duration::from_millis(500), Duration::from_millis(25));
+
+/// Holds `session`'s done file in `handover` for the caller alone: a
+/// carry from its gather to its end, and this machine's node while it
+/// looks at the file and starts its session here again. It answers
+/// the hold, let go as it is dropped or its process ends, or none
+/// where another has it. The hold is the system's lock on a file
+/// beside the done file, named for the session behind a dot, made
+/// where none stands and never taken away, so a carry killed part way
+/// leaves nothing to clear. Where another has it, it is asked for
+/// again for a moment ([`HELD_ASKED`]) before none is answered.
+///
+/// # Errors
+///
+/// Where `session` is no name a file beside its done file could have,
+/// the file can't be opened or locked, or it was taken away and made
+/// anew each time it was asked for.
+pub fn held(handover: &Path, session: &str) -> io::Result<Option<fs::File>> {
+    use std::os::unix::fs::MetadataExt as _;
+    if !names_a_mark(session) {
+        let why = "it is no name a file beside a done file could have";
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    }
+    let path = handover.join(format!(".{session}{CARRY_HELD}"));
+    let (asked_for, every) = HELD_ASKED;
+    let began = Instant::now();
+    loop {
+        let made = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path);
+        let hold = match made {
+            // Another account's, made before: it is held as read.
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => fs::File::open(&path)?,
+            made => made?,
+        };
+        match hold.try_lock() {
+            Ok(()) => {
+                // A hold on a file no longer at its name keeps nobody out.
+                let (has, named) = (hold.metadata()?, fs::metadata(&path));
+                if named.is_ok_and(|named| (named.dev(), named.ino()) == (has.dev(), has.ino())) {
+                    return Ok(Some(hold));
+                }
+                if began.elapsed() >= asked_for {
+                    let why = "the file it is held by was taken away each time it was asked for";
+                    return Err(io::Error::other(why));
+                }
+            }
+            Err(fs::TryLockError::WouldBlock) if began.elapsed() >= asked_for => return Ok(None),
+            Err(fs::TryLockError::WouldBlock) => {}
+            // The ask was only broken in on, so it is made again.
+            Err(fs::TryLockError::Error(error)) if error.kind() == io::ErrorKind::Interrupted => {
+                continue;
+            }
+            Err(fs::TryLockError::Error(error)) => return Err(error),
+        }
+        thread::sleep(every);
+    }
+}
+
+/// How the name of the mark beside a done file its session was
+/// brought back from ends ([`mark_back`]).
+pub const CARRY_BACK: &str = ".carry-back";
+
+/// Marks `session`'s done file in `handover` as one its session was
+/// brought back from: started again on `here`, this machine, after
+/// its carry failed. A carry reads a done file no newer than the mark
+/// as started from ([`read_done`]), so none starts that session where
+/// it goes while it runs here; one carried again writes its done file
+/// afresh, newer than the mark. A start on another machine is marked
+/// otherwise ([`mark_started`]), which says the session left.
+///
+/// # Errors
+///
+/// Where `session` is no name a file beside its done file could have,
+/// or the mark can't be written.
+pub fn mark_back(handover: &Path, session: &str, here: &str) -> Result<(), String> {
+    if !names_a_mark(session) {
+        return Err(format!(
+            "{} is no name a file beside its done file could have",
+            escaped_and_cut(session, STRAY_NAMED)
+        ));
+    }
+    let said = format!("{session}\n{here}\n");
+    laid_whole(handover, &format!("{session}{CARRY_BACK}"), said.as_bytes())
+}
+
+/// Writes `said` as the file `named` in `handover`, whole: aside,
+/// under a name no session's file has, and renamed into place,
+/// replacing what stood there. The handover is the sessions' to write
+/// too, so whatever stands at the aside name, a link planted there
+/// included, is taken away and the file made new rather than written
+/// through it.
+fn laid_whole(handover: &Path, named: &str, said: &[u8]) -> Result<(), String> {
+    let aside = handover.join(format!(".{named}.part"));
+    let _ = fs::remove_file(&aside);
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&aside)
+        .and_then(|mut file| io::Write::write_all(&mut file, said))
+        .and_then(|()| fs::rename(&aside, handover.join(named)))
+        .map_err(|error| {
+            let _ = fs::remove_file(&aside);
+            format!("{}: {error}", handover.display())
+        })
+}
+
 /// Whether a failed carry's word stands in `handover` for `session`
 /// ([`mark_failed`]), whatever it says. A folder at its name is
 /// none, since nothing reads one, nor is there one for a name no
@@ -2506,21 +2661,11 @@ pub fn mark_failed(
         "done": done, "at": jiff::Timestamp::now().to_string(),
     })
     .to_string();
-    let aside = handover.join(format!(".{session}{CARRY_FAILED}.part"));
-    // The handover is the sessions' to write too, so whatever stands at
-    // the aside name, a link planted there included, is taken away and
-    // the file made new rather than written through it.
-    let _ = fs::remove_file(&aside);
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&aside)
-        .and_then(|mut file| io::Write::write_all(&mut file, said.as_bytes()))
-        .and_then(|()| fs::rename(&aside, handover.join(format!("{session}{CARRY_FAILED}"))))
-        .map_err(|error| {
-            let _ = fs::remove_file(&aside);
-            format!("{}: {error}", handover.display())
-        })
+    laid_whole(
+        handover,
+        &format!("{session}{CARRY_FAILED}"),
+        said.as_bytes(),
+    )
 }
 
 /// When `session`'s done file in `handover` says it was written, its
@@ -8156,9 +8301,7 @@ mod tests {
     /// Has `hands` hold the done files of `sessions` for their carry
     /// alone, and answers those another holds.
     fn held_alone(hands: &mut super::Through, sessions: &[&str]) -> Vec<String> {
-        // Tells nothing yet.
-        let _ = (hands, sessions);
-        Vec::new()
+        super::Hands::hold(hands, sessions)
     }
 
     #[test]
@@ -8195,8 +8338,7 @@ mod tests {
     /// Marks `session`'s done file in `handover` as the one its
     /// session was brought back here from.
     fn brought_back(handover: &Path, session: &str) {
-        // Tells nothing yet.
-        let _ = (handover, session);
+        super::mark_back(handover, session, "skiff").expect("it is marked");
     }
 
     #[test]
@@ -8223,7 +8365,7 @@ mod tests {
             .write(true)
             .open(handover.join("s-back.carry-back"))
         {
-            let before = std::time::SystemTime::now() - Duration::from_secs(10);
+            let before = SystemTime::now() - Duration::from_secs(10);
             mark.set_modified(before).expect("its time is set back");
         }
         write("s-back");
