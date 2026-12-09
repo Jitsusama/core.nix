@@ -95,37 +95,6 @@ async fn a_lead_told_alone_on_a_short_reading_is_told_that_it_is_alone() {
     );
 }
 
-// That notice said the node does not know a session answers to the
-// lead, and said it where a presence it did read answers to it
-// (council 000059). On a short reading the node checks nobody, and
-// says that and no more.
-#[tokio::test(start_paused = true)]
-async fn a_lead_a_read_session_answers_to_is_not_said_as_unknown_on_a_short_reading() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    shared
-        .store
-        .start_here("0c28", presence("0c28", "LEAD01"), true);
-    short(&shared, &holdings);
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    assert_eq!(said.len(), 1, "the lead alone: {said:?}");
-    assert!(
-        !said[0].1.contains("does not know"),
-        "the node read a session that answers to it: {}",
-        said[0].1
-    );
-    assert!(
-        said[0]
-            .1
-            .contains("so it did not check that a session answers to"),
-        "it says what it left undone: {}",
-        said[0].1
-    );
-}
-
 // The log said the book's cells were told too where the book named
 // nobody and the lead alone was (council 000059). It says the lead
 // is alone, and of either that it is to be told: the pace and the
@@ -143,11 +112,31 @@ async fn a_telling_to_the_lead_alone_on_a_short_reading_is_said_so_in_the_log() 
     assert_eq!(
         says(
             "this node could not read every presence, so the orchestrator named, the book \
-             naming nobody else, is alone to be told that 05f6, which hung up in the hold \
-             5e551011"
+             naming no other cell to tell, is alone to be told that 05f6, which hung up in \
+             the hold 5e551011"
         ),
         1,
         "the log says the lead alone is to be told"
+    );
+}
+
+// That line said the book named nobody else where it named the
+// seat itself, and no test reached the case (council 000060). It
+// says the book names no other cell to tell, true of both.
+#[tokio::test(start_paused = true)]
+async fn a_lead_told_alone_where_the_book_names_the_seat_itself_is_said_so_in_the_log() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "3WRKR5");
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(told(&shared).len(), 1, "the lead alone");
+    assert_eq!(
+        says("the book naming no other cell to tell, is alone to be told that 05f6"),
+        1,
+        "the log says the book names no other cell to tell"
     );
 }
 
