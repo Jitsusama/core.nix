@@ -6,6 +6,7 @@
   words shaped like a secret, of more of a terminal's control codes than are weighed or showing
   as nothing for longer than is gone through, saying which, counts what is no record of the
   harness's, a file it can't read
-  or doesn't, and what a file's or a pass's newest leave out, fails on no line of it, says
+  or doesn't, and what a file's or a pass's newest or a pass gone on too long leave out, fails
+  on no line of it, says
   without failing that no record is there yet, and says a record it can't go through as that
 ''

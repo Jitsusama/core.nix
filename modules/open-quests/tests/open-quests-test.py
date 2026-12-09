@@ -711,8 +711,21 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         **{f"plans__PLAN_7{more}": plan("build", *given) for more in range(GIVEN_PLANS)},
         **{f"plans__PLAN_8{more}": plan("build", *flags) for more in range(FLAG_PLANS)},
     )
-    ran = kept.run()
+    seen = kept.root / "state" / "seen.json"
+    ran = kept.run("--seen", str(seen))
     assert ran.returncode == 0
+    # A document turned away for what it holds is kept as that, and not gone through again.
+    settled = {
+        Path(name).name: file["refused"]
+        for name, file in json.loads(seen.read_text())["files"].items()
+        if "refused" in file
+    }
+    assert sorted(settled) == ["PLAN_2.md", "PLAN_4.md"], settled
+    again = kept.run("--seen", str(seen))
+    assert (again.returncode, kept.index()["files_read"]) == (0, 0)
+    assert [line for line in again.stderr.splitlines() if "is not counted" in line] == [
+        line for line in ran.stderr.splitlines() if "is not counted" in line
+    ]
     quest = kept.listed()[OPEN]
     fits = "the plans before the dense ones no longer fit a part: an item grew"
     assert len(quest["documents"]) > len(("said", "strays", "most", "some", "fence")), fits
@@ -735,6 +748,15 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     assert (most["name"], len(most["items"])) == ("plans/PLAN_3.md", MOST_BOXES)
     assert quest["unread_documents"] == UNCOUNTED
     assert "PLAN_2.md is not counted: it leaves more than 5000 lines open" in ran.stderr
+    # It is turned away by the word kept of it, not gone through for one: a word put there
+    # is the word said. Mended, it is read, listed and kept as any other.
+    seen.write_text(seen.read_text().replace(settled["PLAN_2.md"], "as was kept"))
+    assert "PLAN_2.md is not counted: as was kept" in kept.run("--seen", str(seen)).stderr
+    mended = kept.quests / OPEN / "plans" / "PLAN_2.md"
+    mended.write_text(plan("build", "- [ ] 1. Mended"))
+    assert (kept.run("--seen", str(seen)).returncode, kept.index()["files_read"]) == (0, 1)
+    assert kept.listed()[OPEN]["unread_documents"] == UNCOUNTED - 1
+    assert "refused" not in json.loads(seen.read_text())["files"][str(mended)]
 
 
 def a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little(kept: Kept) -> None:
@@ -916,6 +938,105 @@ def only_a_file_that_moved_is_read_again(kept: Kept) -> None:
         assert kept.index()["files_read"] == files
 
 
+def a_pass_gone_on_too_long_reads_nothing_afresh_and_lays_its_list(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    late = [*seen, "--reads-for", "0"]
+    folder = kept.quest(
+        OPEN,
+        readme(OPEN, "Watched", "- [ ] 1. First"),
+        plans__PLAN_1=plan("build", "- [ ] 1. In a plan"),
+    )
+    kept.quest(ENDED, readme(ENDED, "Over", status="concluded"))
+    # With no time to read in, each quest is named as unread, and the list is laid.
+    first = kept.run(*late)
+    assert first.returncode == 0, first.stderr
+    index = kept.index()
+    assert (index["quests"], index["ended"], index["unread"]) == (0, 0, [OPEN, ENDED])
+    assert first.stderr.count("gone on too long to read it afresh") == len(index["unread"])
+    # What a pass with time read, one with none still lists, reading nothing.
+    assert kept.run(*seen).returncode == 0
+    assert kept.run(*late).returncode == 0
+    index = kept.index()
+    assert (index["quests"], index["ended"], index["unread"]) == (1, 1, [])
+    assert (index["files_read"], kept.listed()[OPEN]["open"]) == (0, 1 + 1)
+    # A document that moved since is counted unread and its quest listed without it, and
+    # nothing is kept of it, so the next pass with time reads it.
+    (folder / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. One", "- [ ] 2. Two"))
+    assert kept.run(*late).returncode == 0
+    quest = kept.listed()[OPEN]
+    assert (quest["open"], quest["unread_documents"]) == (1, 1)
+    assert kept.index()["unread_documents"] == 1
+    assert kept.run(*seen).returncode == 0
+    quest = kept.listed()[OPEN]
+    assert (quest["open"], quest.get("unread_documents")) == (1 + 2, None)
+    assert kept.index()["files_read"] == 1
+    # A README that moved costs a late pass its quest, and not what was kept of its plan.
+    (folder / "README.md").write_text(readme(OPEN, "Watched Again", "- [ ] 1. First"))
+    assert kept.run(*late).returncode == 0
+    assert kept.index()["unread"] == [OPEN]
+    assert kept.run(*seen).returncode == 0
+    assert (kept.index()["files_read"], kept.listed()[OPEN]["open"]) == (1, 1 + 2)
+    # Nor does a pass with time that asks after no document of a quest, as of one ended
+    # for a while, forget them; what it kept of a file that has gone, it lets go.
+    (folder / "README.md").write_text(readme(OPEN, "Watched Again", status="concluded"))
+    assert kept.run(*seen).returncode == 0
+    (folder / "README.md").write_text(readme(OPEN, "Watched Again", "- [ ] 1. First"))
+    assert kept.run(*seen).returncode == 0
+    assert (kept.index()["files_read"], kept.listed()[OPEN]["open"]) == (1, 1 + 2)
+    # Nor does one that can't reach a quest's folder, whose files may be there still.
+    folder.chmod(0)
+    unreached = kept.run(*seen)
+    folder.chmod(0o755)
+    assert (unreached.returncode, kept.index()["unread"]) == (0, [OPEN])
+    assert kept.run(*seen).returncode == 0
+    assert (kept.index()["files_read"], kept.index()["unread"]) == (0, [])
+    (folder / "plans" / "PLAN_1.md").unlink()
+    assert kept.run(*seen).returncode == 0
+    assert str(folder / "plans" / "PLAN_1.md") not in json.loads(Path(seen[1]).read_text())["files"]
+
+
+def a_document_dearer_than_a_pass_has_time_for_is_left_midway_once(kept: Kept) -> None:
+    # Words of the dearest kind, a word in a colour over places a value may be given: so
+    # many take a pass over a minute to weigh, as boxes or as headings, and it reads afresh
+    # for four seconds of it. Read to its end, the first would be listed and the second, which
+    # leaves nothing open, not counted.
+    dear = "\x1b[1m" + ("a" * 64 + "=" * 32) * 16 + "\x1b[0m"
+    boxes = [f"- [ ] {dear}"] * 2500
+    headings = [f"## {dear}"] * 2500
+    short = ["--seen", str(kept.root / "state" / "seen.json"), "--reads-for", "4"]
+    for document in (boxes, headings):
+        kept.quest(HOME, readme(HOME, "After It", "- [ ] 1. Open"))
+        kept.quest(
+            OPEN,
+            readme(OPEN, "Pasted Into", "- [ ] 1. Open"),
+            plans__PLAN_1=plan("build", *document),
+        )
+        ran = kept.run(*short)
+        assert ran.returncode == 0, ran.stderr
+        # What it got to before then is listed, the document counted, what came after named.
+        quest = kept.listed()[OPEN]
+        assert (quest["title"], quest["open"], quest["unread_documents"]) == ("Pasted Into", 1, 1)
+        assert kept.index()["unread"] == [HOME]
+        assert ran.stderr.count("gone on too long to read it afresh") == 1, ran.stderr
+        assert ran.stderr.count("alone takes over half the time a pass reads in") == 1, ran.stderr
+        # The next pass keeps what that one read, weighs the document no more, and reads on.
+        ran = kept.run(*short)
+        assert ran.returncode == 0, ran.stderr
+        index = kept.index()
+        assert (index["unread"], index["files_read"], index["unread_documents"]) == ([], 1, 1)
+        assert kept.listed()[HOME]["open"] == 1
+        assert "gone on too long" not in ran.stderr, ran.stderr
+        assert ran.stderr.count("alone takes over half the time a pass reads in") == 1, ran.stderr
+        # So does the one after, which has the time for a quest that moved since.
+        kept.quest(HOME, readme(HOME, "After It", "- [ ] 1. Open", "- [ ] 2. More"))
+        ran = kept.run(*short)
+        assert ran.returncode == 0, ran.stderr
+        index = kept.index()
+        assert (index["unread"], index["files_read"], index["unread_documents"]) == ([], 1, 1)
+        assert kept.listed()[HOME]["open"] == 1 + 1
+        assert ran.stderr.count("alone takes over half the time a pass reads in") == 1, ran.stderr
+
+
 def a_quest_moved_when_its_newest_file_did(kept: Kept) -> None:
     folder = kept.quest(OPEN, readme(OPEN, "Dated"), plans__PLAN_1=plan("build"))
     (folder / "attachments" / "journey").mkdir(parents=True)
@@ -989,30 +1110,54 @@ def no_quests_to_read_is_a_failure_that_writes_nothing(kept: Kept) -> None:
     for _ in range(2):
         assert kept.run().returncode == 0
         assert kept.index()["quests"] == 0
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
     kept.quest(OPEN, readme(OPEN, "Here Now", "- [ ] 1. Here"))
-    assert kept.run().returncode == 0
+    assert kept.run(*seen).returncode == 0
     (kept.quests / OPEN).rename(kept.root / "astray")
-    ran = kept.run()
+    ran = kept.run(*seen)
     assert ran.returncode == 1
     assert "holds no quest now" in ran.stderr
     assert kept.listed()[OPEN]["open"] == 1
+    # Nor is what was kept of them forgotten: back as they were, none is read again.
+    (kept.root / "astray").rename(kept.quests / OPEN)
+    assert (kept.run(*seen).returncode, kept.index()["files_read"]) == (0, 0)
+    # Nor do quests gone from under a list that a late pass could only name as unread.
+    assert kept.run("--reads-for", "0").returncode == 0
+    assert (kept.index()["quests"], kept.index()["unread"]) == (0, [OPEN])
+    (kept.quests / OPEN).rename(kept.root / "astray")
+    assert kept.run().returncode == 1
+    assert kept.index()["unread"] == [OPEN]
 
 
 def one_pass_writes_at_a_time(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    # A state folder that is a file, where nothing can be kept.
+    (kept.root / "full").write_text("")
+    nowhere = ["--seen", str(kept.root / "full" / "seen.json")]
     kept.quest(OPEN, readme(OPEN, "Listed Once", "- [ ] 1. First"))
-    assert kept.run().returncode == 0
+    assert kept.run(*seen).returncode == 0
     kept.quest(OPEN, readme(OPEN, "Listed Once", "- [ ] 1. First", "- [ ] 2. Second"))
     held = os.open(kept.into, os.O_RDONLY)
     try:
         fcntl.flock(held, fcntl.LOCK_EX)
-        ran = kept.run()
+        ran = kept.run(*seen)
+        unkept = kept.run(*nowhere)
     finally:
         os.close(held)
     assert ran.returncode == 1
     assert "another pass is writing it" in ran.stderr
     assert kept.listed()[OPEN]["open"] == 1
-    assert kept.run().returncode == 0
-    assert kept.listed()[OPEN]["open"] == 1 + 1
+    # One that can't keep what it read says that too, and why no list is laid all the same.
+    assert unkept.returncode == 1
+    assert "another pass is writing it" in unkept.stderr
+    assert "what this pass read can't be kept" in unkept.stderr
+    # What the pass that laid nothing read, it kept, so the next lists it and reads nothing.
+    assert kept.run(*seen).returncode == 0
+    assert (kept.listed()[OPEN]["open"], kept.index()["files_read"]) == (1 + 1, 0)
+    # A pass that lays its list and can't keep what it read has laid its list.
+    unkept = kept.run(*nowhere)
+    assert (unkept.returncode, kept.index()["files_read"]) == (0, 1)
+    assert "what this pass read can't be kept" in unkept.stderr
 
 
 def a_linked_folder_is_no_quests_own(kept: Kept) -> None:
@@ -1057,6 +1202,8 @@ def main() -> None:
         many_quests_go_in_parts_no_larger_than_one_may_be,
         a_pass_that_stops_midway_leaves_the_last_list_whole,
         only_a_file_that_moved_is_read_again,
+        a_pass_gone_on_too_long_reads_nothing_afresh_and_lays_its_list,
+        a_document_dearer_than_a_pass_has_time_for_is_left_midway_once,
         a_quest_moved_when_its_newest_file_did,
         what_cant_be_read_is_said_and_costs_only_itself,
         a_document_that_cant_be_read_is_counted_as_unread,
