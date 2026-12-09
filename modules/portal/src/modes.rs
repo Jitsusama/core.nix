@@ -460,11 +460,11 @@ impl Modes {
         };
         let pressed = key.kind != KeyEventKind::Release;
         // What a copy left lit is put out by the next key pressed,
-        // and that key alone answers an ask to close cells.
-        let answers = pressed && self.asks_an_end();
+        // and that key alone answers an ask to close cells: the line
+        // asks it, and every key pressed takes the line's words.
+        let answers = self.asks_an_end();
         if pressed {
             self.flash = None;
-            self.ending = None;
         }
         let does = match self.mode {
             Mode::Cell => self.typing(event, key, cell, now),

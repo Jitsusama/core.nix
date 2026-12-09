@@ -6,9 +6,12 @@
 //! to the cells the node named there, and only after the line has
 //! asked once, naming the cell and what stays, and Return answered
 //! (modes/ending.rs). The line then says the cell is closing; its row
-//! goes when the node says the cell has ended, and a node that
-//! refuses, or doesn't answer, is said in its own words. A row that
-//! is no cell has nothing to close, and the line says that.
+//! goes when the node says the cell has ended, the line then saying
+//! it closed, and a node that refuses, or doesn't answer, is said in
+//! its own words. A row that is no cell has nothing to close, and the
+//! line says that. Several cells are asked about by how many, which
+//! names none: so an ask about several is let go, closing nothing,
+//! once the list lays other cells on the rows it was asked over.
 
 use std::io::Write;
 
@@ -17,9 +20,23 @@ use terminal_kit::layout::cut;
 use terminal_kit::{Exit, Failure};
 
 use super::NAMED;
-use crate::cells::{Cell, Standing};
+use crate::cells::{self, Cell, Standing};
 use crate::finder::Found;
 use crate::window::Window;
+
+/// What a finder holds of cells Joel said to close.
+#[derive(Debug, Default)]
+pub(super) struct Ends {
+    /// The cells the line asks whether to close, while it asks: the
+    /// ones the node named on the rows his key took, so Return closes
+    /// those and no row the list has laid in their place since.
+    asked: Vec<Cell>,
+    /// The first and the last of the rows those cells were on.
+    rows: (usize, usize),
+    /// The cells being closed with what the line said of them, until
+    /// the line says something else or every one of them has ended.
+    going: Option<(Vec<Cell>, Vec<String>)>,
+}
 
 /// What stays of one cell that is closed, as the launcher's Close
 /// says it: its worktree and the branch there, where its session
@@ -104,15 +121,7 @@ impl<Out: Write> Window<Out> {
     /// are said to.
     pub(in crate::window) fn ends(&mut self, count: u32) {
         let taken = self.rows_taken(count);
-        let rows = taken.and_then(|(first, last)| self.finding.found.get(first..=last));
-        let mut cells: Vec<Cell> = Vec::new();
-        for row in rows.unwrap_or_default() {
-            if let Found::Cell(cell) = row
-                && !cells.iter().any(|held| held.address == cell.address)
-            {
-                cells.push(cell.clone());
-            }
-        }
+        let cells = taken.map_or_else(Vec::new, |rows| self.cells_on(rows));
         if cells.is_empty() {
             let several = taken.is_some_and(|(first, last)| last > first);
             let none = if several {
@@ -123,14 +132,28 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec![none.to_owned()]);
             return;
         }
+        // One cell is the chosen row's, whose session is the one the
+        // node was asked to say (`look`).
         let seen = self.finding.seen.as_ref();
         let session = seen
-            .filter(|(id, _)| cells.len() == 1 && *id == cells[0].session)
+            .filter(|_| cells.len() == 1)
             .map(|(_, session)| session);
         let asks = asks(&cells, session);
         let asks: Vec<&str> = asks.iter().map(String::as_str).collect();
         self.modes.asks_to_end(&asks);
-        self.finding.ending = cells;
+        self.finding.ends.asked = cells;
+        self.finding.ends.rows = taken.unwrap_or_default();
+    }
+
+    /// The cells on the rows of the finder's list from the first of
+    /// `rows` to the last, as the list has them now.
+    fn cells_on(&self, (first, last): (usize, usize)) -> Vec<Cell> {
+        let rows = self.finding.found.get(first..=last).unwrap_or_default();
+        let cell = |row: &Found| match row {
+            Found::Cell(cell) => Some(cell.clone()),
+            _ => None,
+        };
+        rows.iter().filter_map(cell).collect()
     }
 
     /// Closes the cells the line asked about, Return having answered:
@@ -138,7 +161,7 @@ impl<Out: Write> Window<Out> {
     /// the line says they are closing, since their rows stay until
     /// the node says each has ended.
     pub(in crate::window) fn closes(&mut self) {
-        let cells = std::mem::take(&mut self.finding.ending);
+        let cells = std::mem::take(&mut self.finding.ends.asked);
         let said = match cells.as_slice() {
             [] => return,
             [cell] => [
@@ -150,8 +173,11 @@ impl<Out: Write> Window<Out> {
                 "their rows go once they have ended".to_owned(),
             ],
         };
-        self.modes.note = Some(match self.closing.send(cells) {
-            Ok(()) => said.to_vec(),
+        self.modes.note = Some(match self.closing.send(cells.clone()) {
+            Ok(()) => {
+                self.finding.ends.going = Some((cells, said.to_vec()));
+                said.to_vec()
+            }
             // A window that is closing has let its threads go.
             Err(_) => vec!["nothing closed".to_owned()],
         });
@@ -172,13 +198,37 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Forgets the cells the line asked about once it asks no more,
-    /// asked after anything the window hears: his next key answered
-    /// it or let it go, or other words took the line.
+    /// Keeps what the line says of cells he said to close true to
+    /// the list, after anything the window hears. An ask about
+    /// several names none of them, so it is let go once the rows it
+    /// was asked over hold other cells: Return would close cells the
+    /// line never showed him. And a line that says cells are closing
+    /// says they closed once the node holds none of them.
     pub(in crate::window) fn ends_kept(&mut self) {
-        if !self.modes.asks_an_end() {
-            self.finding.ending.clear();
+        let ends = &self.finding.ends;
+        if self.modes.asks_an_end()
+            && ends.asked.len() > 1
+            && self.cells_on(ends.rows) != ends.asked
+        {
+            let moved = ["the list moved under these rows", "nothing closed"];
+            self.modes.note = Some(moved.map(str::to_owned).to_vec());
         }
+        let Some((cells, said)) = self.finding.ends.going.take() else {
+            return;
+        };
+        if self.modes.note.as_ref() != Some(&said) {
+            return;
+        }
+        let held = |cell: &Cell| cells::at(&self.held, &cell.address).is_some();
+        if cells.iter().any(held) {
+            self.finding.ends.going = Some((cells, said));
+            return;
+        }
+        let closed = match cells.as_slice() {
+            [cell] => format!("closed {}", cut(&cell.name, NAMED)),
+            cells => format!("closed {} cells", cells.len()),
+        };
+        self.modes.note = Some(vec![closed]);
     }
 }
 

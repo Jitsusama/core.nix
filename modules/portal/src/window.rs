@@ -6760,12 +6760,70 @@ mod tests {
         );
         let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:MIRROR"]})));
         opened.window.hear(gone).expect("it hears");
-        // Over the line, which says it is closing until his next key.
         let listed = opened.rows()[..23].join("\n");
         assert!(
             !listed.contains("The Mirror Builds"),
             "a cell that ended is still listed: {listed}"
         );
+        // And the line, which said it was closing, says it closed.
+        assert_eq!(line_says(&opened), "closed The Mirror Builds");
+    }
+
+    /// Has the node say the cell at `address` has gone.
+    fn node_lets_go(opened: &mut Opened, address: &str) {
+        let gone = json!({"gone": [format!("cell:{address}")]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    #[test]
+    fn the_line_says_cells_closed_once_the_node_holds_none_of_them() {
+        let (mut opened, _) = over_three_cells_in(160);
+        // A fourth cell, listed under the three by its older turn.
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        node_says(&mut opened, &[keys]);
+        opened.type_in("jj2dd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["ROOMS1 KEYS02"]);
+        let closing = "closing 2 cells \u{b7} their rows go once they have ended";
+        node_lets_go(&mut opened, "ROOMS1");
+        assert_eq!(line_says(&opened), closing, "one of the two is held still");
+        node_lets_go(&mut opened, "KEYS02");
+        assert_eq!(line_says(&opened), "closed 2 cells");
+        // Words that took the line since are left as they are.
+        opened.type_in("ggdd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR"]);
+        opened.type_in("u");
+        let unbuilt = line_says(&opened);
+        node_lets_go(&mut opened, "MIRROR");
+        assert_eq!(line_says(&opened), unbuilt, "the line's words were taken");
+    }
+
+    #[test]
+    fn an_ask_about_several_is_let_go_once_other_cells_lie_on_its_rows() {
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("2dd");
+        // A cell listed under the rows asked over moves none of them,
+        // and the ask stands.
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        node_says(&mut opened, &[keys]);
+        assert!(
+            line_says(&opened).starts_with("close 2 cells?"),
+            "the ask went though its rows hold the same cells: {}",
+            line_says(&opened)
+        );
+        // That cell comes to need him and is listed among them, no
+        // key pressed: the line named neither cell, so it asks no
+        // more, and Return closes nothing.
+        let keys = turned("KEYS02", "Keys for Rooms", "needs-you", 11);
+        node_says(&mut opened, &[keys]);
+        assert_eq!(
+            line_says(&opened),
+            "the list moved under these rows \u{b7} nothing closed"
+        );
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), [""; 0], "cells it never named closed");
     }
 
     #[test]

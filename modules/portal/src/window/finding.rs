@@ -72,10 +72,8 @@ pub(super) struct Finding {
     picked: Option<Choice>,
     /// The first and last of the rows last copied, while they're lit.
     copied: Option<(usize, usize)>,
-    /// The cells the line asks whether to close, while it asks: the
-    /// ones the node named on the rows his key took, so Return closes
-    /// those and no row the list has laid in their place since.
-    ending: Vec<Cell>,
+    /// What is held of cells he said to close (finding/ending.rs).
+    ends: ending::Ends,
 }
 
 /// The most squares of a cell's name a note says, so the note's first

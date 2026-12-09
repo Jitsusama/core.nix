@@ -20,7 +20,8 @@
   told it or murmured it with the rows of each that hold it, and a row
   cut at the list's width is said whole beside it once it is chosen, asks at d twice
   over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
-  says it is closing, its row going with no key pressed once the node says it ended,
+  says it is closing, its row going and the line saying it closed with no key pressed
+  once the node says it ended,
   lists at g and O the parts of
   the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that

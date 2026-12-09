@@ -48,8 +48,9 @@ by its deadline:
   cut, Escape and j, the preview beside the list says that row whole;
   out in the list of every cell, after the name of one, Escape and d
   twice the line asks whether to close it, Escape keeps it, and d twice
-  and Return close it: the line says it is closing and its row goes once
-  the stand-in node says it has ended, no key pressed; and `:q` and
+  and Return close it: the line says it is closing, and once the stand-in
+  node says it has ended its row goes and the line says it closed, no key
+  pressed; and `:q` and
   Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
@@ -240,6 +241,7 @@ CLOSED = "Launcher"
 ITS_ROW = "  LAUNCH"
 CLOSE = "close The Launcher Finds"
 CLOSING = "closing The Launcher Finds"
+HAS_CLOSED = "closed The Launcher Finds"
 # The later of the two things the other cell murmured, and a word of the
 # earlier, which is no row until a word of it is typed.
 LATER = "murmured  The first pair is linked"
@@ -866,6 +868,7 @@ def a_cell_closed(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(CLOSING), "Return hadn't said the cell asked about is closing")
     shot(pictures, "17e-escape-d-d-return")
     held(lambda: not shows(ITS_ROW), "the cell closed was still listed once the node said it ended")
+    held(lambda: shows(HAS_CLOSED), "the line hadn't said the cell closed once its row had gone")
     shot(pictures, "17f-no-key-pressed")
 
 
