@@ -337,18 +337,39 @@ QtObject {
         expect("a pick for a member's name is kept in its table alone, as any is",
             [shared, Object.keys(typedAny), typedAny.constructor["program:members"]],
             [false, ["__proto__", "constructor"], { n: 2, c: 2, t: 5 }]);
+        // And the pick itself keeps the query as the table's own whatever
+        // table it is given: made on a plain one, as a slip where Picks.qml
+        // makes its tables would hand over, it went onto Object itself.
+        const plainTable = {};
+        for (const query of ["__proto__", "constructor"])
+            Fading.pickedFor(plainTable, query, "program:members",
+                { now: 5, halfLife: 14 * day });
+        const plainShared = "program:members" in ({}) || Object["program:members"] !== undefined;
+        delete Object.prototype["program:members"];
+        delete Object["program:members"];
+        expect("a pick made in a plain table is the table's own too",
+            [plainShared, Object.keys(plainTable), plainTable.constructor["program:members"]],
+            [false, ["__proto__", "constructor"], { n: 1, c: 1, t: 5 }]);
         // Read as Picks.qml reads its files (Fading.js's readTyped). The case
         // made the table itself before, so the shell's own read could be made
         // plain and every case stood: what a plain one loses is the first pick
         // for a member's name after a start, so each file's table takes one
         // and says what its file would then keep.
-        const unread = [];
-        const reread = Fading.readTyped(JSON.stringify(typedAny), () => unread.push("kept"));
+        const told = [];
+        const says = (rows, into) => ({
+            keeps: rows,
+            unread: error => into.push(`unread ${error.name}`),
+            dropped: queries => into.push(`dropped ${queries.join(" ")}`)
+        });
+        const reread = Fading.readTyped(JSON.stringify(typedAny), says(Fading.isPicked, told));
         expect("and read back from its file",
-            [Object.keys(reread), reread["__proto__"]["program:members"], unread],
+            [Object.keys(reread), reread["__proto__"]["program:members"], told],
             [["__proto__", "constructor"], { n: 2, c: 2, t: 5 }, []]);
-        const afresh = ["", "{}", "null", "7", "{ torn"].map(text => {
-            const table = Fading.readTyped(text, () => unread.push(text));
+        // A file that holds no table, a list being none, is told as a torn
+        // one is, each with its kind: read as an empty one in silence, the
+        // first pick wrote one query over whatever the file held.
+        const afresh = ["", "{}", "null", "7", "\"abc\"", "[7]", "{ torn"].map(text => {
+            const table = Fading.readTyped(text, says(Fading.isPicked, told));
             Fading.pickedFor(table, "constructor", "program:members",
                 { now: 5, halfLife: 14 * day });
             return JSON.stringify(table);
@@ -356,17 +377,40 @@ QtObject {
         const keeps = JSON.stringify({ constructor: { "program:members": { n: 1, c: 1, t: 5 } } });
         const onObject = Object["program:members"] !== undefined;
         delete Object["program:members"];
-        expect("a file empty, holding no table or torn starts afresh, only the torn one told",
-            [afresh, unread, onObject], [Array(5).fill(keeps), ["{ torn"], false]);
+        expect("a file empty starts afresh unsaid, one holding no table or torn told its kind",
+            [afresh, told, onObject], [Array(7).fill(keeps),
+                Array(4).fill("unread TypeError").concat(["unread SyntaxError"]), false]);
+        // A row a search or a pick would throw on is left out and the rest
+        // kept, each file by its own rows: kept, a query whose row was null
+        // threw at every search of it, and at every pick before the file was
+        // written again, so the launcher never healed.
+        const rowsTold = [];
+        const somePicks = Fading.readTyped(JSON.stringify({ sl: null,
+            s: { "program:slack": { n: 1, c: 1, t: 5 } }, t: { "program:slack": 7 }, u: [],
+            v: "program:slack" }), says(Fading.isPicked, rowsTold));
+        const someLatches = Fading.readTyped(JSON.stringify({ sl: "program:slack",
+            s: { on: "program:slack" }, gone: 7, none: null, on: { on: 7 }, list: [] }),
+            says(Fading.isLatch, rowsTold));
+        expect("a row no pick or latch reads is left out of its file's table, and said",
+            [Object.keys(somePicks), Object.keys(someLatches),
+                ["sl", "s", "gone"].map(typed => Rank.heldAt(someLatches, typed)), rowsTold],
+            [["s"], ["sl", "s"], ["program:slack", "program:slack", ""],
+                ["dropped sl t u v", "dropped gone none on list"]]);
         // A pick a half-life after the last counts those before it half, and
         // every pick whole: all at one instant, as the picks above are, the
-        // count read the same with the fading left out.
+        // count read the same with the fading left out. Two half-lives on
+        // they count a quarter: a half-life on, a count halved once whatever
+        // time went by reads the same as one halved for each.
         const fading = Rank.byTyped({});
         for (const now of [5, 5, 5 + 14 * day])
             Fading.pickedFor(fading, "fade", "program:members",
                 { now: now, halfLife: 14 * day });
-        expect("a pick a half-life on counts those before it half, each still counted",
-            fading.fade["program:members"], { n: 2, c: 3, t: 5 + 14 * day });
+        for (const now of [5, 5, 5 + 28 * day])
+            Fading.pickedFor(fading, "fades", "program:members",
+                { now: now, halfLife: 14 * day });
+        expect("a pick a half-life on counts those before it half, two on a quarter",
+            [fading.fade["program:members"], fading.fades["program:members"]],
+            [{ n: 2, c: 3, t: 5 + 14 * day }, { n: 1.5, c: 3, t: 5 + 28 * day }]);
         const memberRows = { "program:members": 1 };
         expect("kept through a forgetting",
             Object.keys(Rank.forget(reread, memberRows, 6, 14 * day)),
