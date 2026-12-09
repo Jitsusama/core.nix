@@ -2202,6 +2202,122 @@ mod tests {
     }
 
     #[test]
+    fn a_file_past_a_lines_length_is_no_line_however_it_is_padded() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        // Each opens, once its ends are trimmed, as a line that fits.
+        for (no_line, what) in [
+            (
+                format!("  {}", "x".repeat(401)),
+                "a longer line behind two spaces",
+            ),
+            (
+                format!("\n\n\n{}", "x".repeat(500)),
+                "one far longer behind blank lines",
+            ),
+            (
+                format!("\n{}\nmore", "x".repeat(400)),
+                "a second line past a whole first",
+            ),
+            (
+                format!("short{}\nmore", " ".repeat(400)),
+                "a second line past padding",
+            ),
+        ] {
+            fs::write(&beside, no_line).expect("written");
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{what} is no line, and never read as its opening"
+            );
+        }
+        fs::write(&beside, format!("{}\r\n", "x".repeat(400))).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("x".repeat(400)),
+            "a line of the most with its end is read whole"
+        );
+    }
+
+    #[test]
+    fn a_file_beside_that_is_no_line_leaves_nothing_said_of_what_a_carry_takes() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({"carry_takes": "its own word"}));
+        let beside = folder.path().join("takes");
+        for (no_line, what) in [
+            (String::new(), "an empty file"),
+            ("one\ntwo\n".to_owned(), "two lines"),
+            ("x".repeat(401), "a line past the most"),
+        ] {
+            fs::write(&beside, no_line).expect("written");
+            let before = crate::lines::said().len();
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{what} stands over the configuration's word and says none"
+            );
+            let said = crate::lines::said()[before..].join("\n");
+            assert!(
+                said.contains(&beside.display().to_string()),
+                "and the log names the file that says no line: {said}"
+            );
+        }
+        // A link is never followed, and a pipe never waited on.
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, "a line elsewhere").expect("written");
+        fs::remove_file(&beside).expect("removed");
+        std::os::unix::fs::symlink(&elsewhere, &beside).expect("linked");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::Value::Null,
+            "a link stands there too, and says none"
+        );
+        fs::remove_file(&beside).expect("removed");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&beside)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "mkfifo made no pipe: {made}");
+        let (read, reading) = (file.clone(), std::sync::mpsc::channel());
+        std::thread::spawn(move || reading.0.send(carry_takes_at(&read)));
+        assert_eq!(
+            reading.1.recv_timeout(std::time::Duration::from_secs(30)),
+            Ok(serde_json::Value::Null),
+            "a pipe is read at once as saying none, with nobody writing it"
+        );
+        fs::remove_file(&beside).expect("removed");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("its own word"),
+            "with no file beside it, its own word is read again"
+        );
+    }
+
+    #[test]
+    fn a_line_holds_no_separator_and_no_character_that_steers_how_it_shows() {
+        assert_eq!(
+            carry_takes_read(" it takes trees \n").as_deref(),
+            Some("it takes trees"),
+            "a plain line is read"
+        );
+        for (unseen, what) in [
+            ('\u{2028}', "a line separator"),
+            ('\u{2029}', "a paragraph separator"),
+            ('\u{202e}', "a mark that turns the line's direction"),
+            ('\u{200b}', "a space of no width"),
+        ] {
+            assert_eq!(
+                carry_takes_read(&format!("it takes{unseen}trees")),
+                None,
+                "{what} within it makes it no line"
+            );
+        }
+    }
+
+    #[test]
     fn a_word_of_what_a_carry_takes_that_is_no_line_spoils_only_itself() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
