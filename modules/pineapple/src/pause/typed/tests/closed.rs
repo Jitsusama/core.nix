@@ -94,8 +94,23 @@ fn what_stood_between_two_words_of_a_path_never_joins_them_and_the_kit_changes_n
             "/s/a\u{a0}b\u{2800}c\u{115f}d.json: torn",
             "/s/a b c d.json: torn",
         ),
-        // A word that draws nothing between two blanks.
-        ("/s/a \u{fe0f} b.json: torn", "/s/a b.json: torn"),
+        // A soft hyphen and three selectors, which the kit lets by and
+        // nothing draws, each one character from a record's own name.
+        (
+            "/s/stop-all-1\u{ad}.json: torn",
+            "/s/stop-all-1 .json: torn",
+        ),
+        (
+            "/s/stop-all-1\u{fe0f}.json or stop-all-1\u{e0100}.json: torn",
+            "/s/stop-all-1 .json or stop-all-1 .json: torn",
+        ),
+        (
+            "/s/stop-all-1\u{180b}.json: torn",
+            "/s/stop-all-1 .json: torn",
+        ),
+        // A word that draws nothing between two blanks: a mark with no
+        // letter to be drawn onto.
+        ("/s/a \u{301} b.json: torn", "/s/a b.json: torn"),
         // England's flag, whose tags the kit lets by where they spell
         // it, and a joiner the kit leaves to shape a script: a journal
         // line keeps neither.
@@ -116,9 +131,50 @@ fn what_stood_between_two_words_of_a_path_never_joins_them_and_the_kit_changes_n
                 said.clone()
             ),
             "{path:?} is said with one space wherever a blank of any kind, a character \
-             kept from a terminal or a word that draws nothing stood, and none at \
-             either end, so no name is said as a record's that it only looks like, \
-             and the kit, which draws the list, changes nothing of it"
+             kept from a terminal, one never drawn or a word that draws nothing stood, \
+             and none at either end, so a name such a character parts from a record's \
+             isn't said as the record's, and the kit, which draws the list, changes \
+             nothing of it"
         );
     }
+}
+
+#[test]
+fn no_character_is_taken_from_between_two_words_of_a_path_without_a_blank_left() {
+    // Every character of the three planes that hold one that is no
+    // letter of a script and not for private use, the first two and
+    // the fourteenth, each inside a record's name of its own, a
+    // thousand or so names to a path so the walk stays short.
+    let every: Vec<char> = (0..0x2_0000)
+        .chain(0xE_0000..0xF_0000)
+        .filter_map(char::from_u32)
+        .collect();
+    let mut joined = Vec::new();
+    for some in every.chunks(1024) {
+        let record = |between: &char| format!("stop-all-1{between}.json");
+        let names: Vec<String> = some.iter().map(record).collect();
+        let said = unseen(&names.join(" | "));
+        let told: Vec<&str> = said
+            .strip_suffix(')')
+            .and_then(|said| said.split_once('('))
+            .map_or_else(Vec::new, |(_, told)| told.split(" | ").collect());
+        if spaced(&said) != said || told.len() != names.len() {
+            joined.push((some[0], some[some.len() - 1]));
+            continue;
+        }
+        joined.extend(
+            some.iter()
+                .zip(names.iter().zip(told))
+                .filter(|(_, (name, told))| *told != "stop-all-1 .json" && told != name)
+                .map(|(between, _)| (*between, *between)),
+        );
+    }
+    assert!(
+        joined.is_empty(),
+        "whatever one character of those planes stands inside a record's name, it \
+         is said as a blank or it is said, so the name is never said by the \
+         record's own characters, and the kit changes nothing of what is said; the \
+         characters, or the first and last of \
+         a path that came apart, of which that isn't so: {joined:?}"
+    );
 }

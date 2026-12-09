@@ -63,20 +63,24 @@ fn plain(said: &str, gap: &str) -> String {
 /// `said` whole on one line, as a path another left among the stops
 /// is told with why it couldn't be read: a blank where anything that
 /// [`breaks`] stood, a blank too where the terminal kit keeps a
-/// character from a terminal, and then laid out as the kit lays out
-/// words from outside. Each run of blanks, of whatever kind, is closed
-/// to one space, a blank at either end goes, and so does a word
-/// between two blanks that draws nothing. Nothing that stood between
-/// two words joins them, so a name that differs from a record's by a
-/// character the kit keeps from a terminal isn't said as the
-/// record's; a name holding any of these is said near enough to find
-/// it by, not to the letter. The list of stops draws its words
+/// character from a terminal or where one stood that is [`unseen`],
+/// and then laid out as the kit lays out words from outside. Each run
+/// of blanks, of whatever kind, is closed to one space, a blank at
+/// either end goes, and so does a word between two blanks that draws
+/// nothing. No character that stood between two words is taken out
+/// without a blank left there, so a name that differs from a
+/// record's by a character the kit keeps from a terminal, a soft
+/// hyphen or a selector isn't said as the record's; a name holding
+/// any of these is said near enough to find it by, not to the
+/// letter. A mark drawn onto the letter before it, and any other
+/// character neither rule names, is said as it comes, whatever a
+/// terminal makes of it. The list of stops draws its words
 /// through the kit, which changes nothing of what this answers, so a
 /// press's warning, a look's and a resume's line say a path as the
 /// list does, to the character, and none pads a line to where a
 /// terminal wraps it into a row of its own.
 pub(super) fn closed(said: &str) -> String {
-    spaced(&blanked(&plain(said, " ")))
+    spaced(&blanked(&plain(said, " ")).replace(unseen, " "))
 }
 
 /// Whether a character another machine says breaks its words rather than
@@ -168,7 +172,14 @@ fn sequence(from: &str) -> Option<usize> {
 /// Whether a character is never drawn though it [`breaks`] nothing: a
 /// soft hyphen, or a selector of how the character before it is drawn.
 fn unseen(character: char) -> bool {
-    matches!(character, '\u{AD}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}')
+    matches!(
+        character,
+        '\u{AD}'
+            | '\u{180B}'..='\u{180D}'
+            | '\u{180F}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
 }
 
 /// Whether a line of what a run said says something once made plain:
