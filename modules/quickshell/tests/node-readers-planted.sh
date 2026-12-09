@@ -43,15 +43,15 @@ ends() {
 }
 
 made='    readonly property string nodePath: realm !== ""
-        ? `${run}/mycelium/${realm}.sock` : ""
+        ? run + "/mycelium/" + realm + ".sock" : ""
     // Its nodePath is asked for below.
     readonly property bool there: root.nodePath !== ""'
 
 {
   echo "$made"
   connection 'root.nodePath' 'readBy: "sessions"'
-  connection '`${run}/mycelium/${modelData}.sock`' 'watching: ({ place: root.place })'
-  connection '`${run}/daemons/machine.sock`'
+  connection 'run + "/mycelium/" + modelData + ".sock"' 'watching: ({ place: root.place })'
+  connection 'run + "/daemons/machine.sock"'
 } | shell "each named"
 ends "each named" passes "2 connections to a node, 0 naming no reader"
 
@@ -83,5 +83,5 @@ ends "a socket handed on" fails "Shell.qml:1: a node socket is named outside any
 } | shell "a socket after a handler"
 ends "a socket after a handler" fails "Shell.qml:4: a node socket is named outside any connection"
 
-connection '`${run}/daemons/machine.sock`' 'readBy: "the machine"' | shell "no node"
+connection 'run + "/daemons/machine.sock"' 'readBy: "the machine"' | shell "no node"
 ends "no node" fails "0 connections to a node, 0 naming no reader"

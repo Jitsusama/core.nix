@@ -16,6 +16,7 @@
 set -euo pipefail
 
 cd "$1"
+# shellcheck disable=SC2016 # An awk program, whose $0 is awk's to read.
 find . -name '*.qml' -print0 | sort -z | xargs -0 awk '
   FNR == 1 { inside = 0; made = -1 }
   /Daemon \{[ \t]*$/ { inside = 1; node = 0; named = 0; said = ""; at = FILENAME ":" FNR; next }
