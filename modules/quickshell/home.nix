@@ -591,6 +591,7 @@ let
     firmware = ./launcher/Firmware.qml;
     warp = ./launcher/Warp.qml;
     machines = ./launcher/Machines.qml;
+    receptors = ./launcher/Receptors.qml;
     today = ./launcher/Today.qml;
     light = ./launcher/Light.qml;
     keyboards = ./launcher/Keyboards.qml;
@@ -1488,6 +1489,17 @@ in
       machines = {
         order = 92;
         source = "machines";
+        weight = 0.9;
+        realms =
+          lib.optional ((config.jitsusama.mycelium.realm or null) != null) config.jitsusama.mycelium.realm
+          ++ lib.attrNames (config.jitsusama.mycelium.alsoJoins or { });
+      };
+      # Every receptor of those realms' nodes, each taking in one outside
+      # source for the cells: how it stands and what it took in, watched as
+      # the machines are.
+      receptors = {
+        order = 94;
+        source = "receptors";
         weight = 0.9;
         realms =
           lib.optional ((config.jitsusama.mycelium.realm or null) != null) config.jitsusama.mycelium.realm

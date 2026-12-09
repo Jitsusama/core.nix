@@ -1368,8 +1368,9 @@ Provider {
     // pressed, waking it first where it's parked, as a want's Go To does.
     // Where none is held it says so through the launcher's toldGone, the
     // same as a Go To from outside, his first keys held back, since a press
-    // runs once the launcher has shut: that its session has ended, or has
-    // moved on to another quest where it's still held (Looks.js's movedOn).
+    // runs once the launcher has shut: that its session has ended, has
+    // moved on to another quest where it's still held (Looks.js's movedOn),
+    // or isn't heard yet while no session here was (the launcher's goneSaid).
     // Over a launcher or a talk line Joel has up by then it says nothing
     // on screen, as toldGone never opens over what he's typing, and only
     // the journal says so. The journal names what the look led by, so a

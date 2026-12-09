@@ -759,6 +759,15 @@ in
     console = "g";
     means = "a group its cells named and joined, and its network";
   };
+  # An ear, since a receptor is the mycelium's sense of what's outside it:
+  # it takes in Slack, mail or a host's changes and says nothing back.
+  # Not the microphone, which is sound, nor a network's mark, which is
+  # what cells share among themselves.
+  receptor = {
+    glyph = nerd "f07c5";
+    console = "e";
+    means = "a receptor: what takes in one outside source for the cells";
+  };
   # A plug rather than a bolt, since the bolt is energy as a unit and the
   # battery is the one thing Power holds (VKCF3Z, 2026-11-09).
   power = {

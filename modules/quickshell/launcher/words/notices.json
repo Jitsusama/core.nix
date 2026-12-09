@@ -24,7 +24,7 @@
         },
         "unheard": {
           "gone": "its session isn't heard yet",
-          "why": "the sessions here haven't come in yet; Return on it again in a moment"
+          "why": "nothing is heard of the sessions here yet, so it may be running still"
         }
       }
     },
