@@ -55,6 +55,22 @@
           ]
         },
         {
+          "name": "work",
+          "about": "open work that no live session holds",
+          "actions": [
+            {
+              "name": "show",
+              "runs": ["open-work", "show"],
+              "about": "how much is open with no live owner, and where"
+            },
+            {
+              "name": "list",
+              "runs": ["open-work", "list"],
+              "about": "the same, then each hypha and what it leaves open"
+            }
+          ]
+        },
+        {
           "name": "session",
           "plural": "sessions",
           "was": ["cell", "cells"],

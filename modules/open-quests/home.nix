@@ -34,7 +34,7 @@
 #
 # `open-work`, on that account's path, says the same kept record in a
 # terminal, set to its width: how much is open and where it sits, or
-# all of it (open-work/src/main.rs).
+# all of it (open-work/src/main.rs); omni runs it as `omni mycelium work`.
 {
   config,
   lib,
