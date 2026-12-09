@@ -28944,6 +28944,8 @@ mod tests {
     mod who_asked;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
+    // And a quest's own trees arriving where all the sessions are held.
+    mod trees_laid;
     // And that none ever joined a carried session, said and kept.
     mod none_joined;
     // And a line that reached nobody.
