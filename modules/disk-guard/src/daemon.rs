@@ -20,6 +20,7 @@ mod status;
 mod steps;
 mod survey_says;
 mod surveying;
+mod swapping;
 mod wont_run;
 
 use crate::band::{Band, Space};
