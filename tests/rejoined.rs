@@ -867,6 +867,121 @@ fn a_join_keeps_its_words_where_another_account_could_stand_its_nodes_socket() {
     );
 }
 
+// Our council (000100, four of its reviewers): the height a window
+// was last moved up at was the tallest it had been, so one made
+// shorter while its link was lost and then taller again, on a
+// terminal that fills the new rows from its scrollback, had those
+// rows erased; and one that stopped saying its height, whose lines
+// were then said beneath what it showed, had those erased once it
+// said a height again. So it is moved up whenever it is taller than
+// it was at the try before, a terminal that says no height counted
+// as no rows.
+#[test]
+fn a_window_made_shorter_or_of_no_height_is_moved_up_again_once_it_is_taller() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "case \"$tries\" in\n\
+                1) stty rows 40 cols 80 ;;\n\
+                3) stty rows 24 cols 80 ;;\n\
+                4) stty rows 40 cols 80 ;;\n\
+                5) stty rows 0 cols 0 ;;\n\
+                6) stty rows 40 cols 80 ;;\n\
+                esac\nexit 255";
+    stand_ins_ending(dir.path(), 6, says);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the seventh try joins").replace('\r', "");
+    let moved: Vec<usize> = said
+        .split(TO_THE_LAST_ROW)
+        .skip(1)
+        .map(|part| part.bytes().take_while(|&byte| byte == b'\n').count())
+        .collect();
+    assert_eq!(
+        moved,
+        [40, 40, 40],
+        "moved up by its 40 rows at first, again once it is 40 after 24, and again once it \
+         is 40 after saying no height: {said:?}"
+    );
+    assert_eq!(
+        said.matches(CLEARED).count(),
+        5,
+        "and cleared before each line kept, but the one said while it said no height"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+/// What turns a window's left and right margins off, so a new line at
+/// its last row moves all it shows up.
+const NO_SIDE_MARGINS: &str = "\u{1b}[?69l";
+
+// Our council (000100, three of its reviewers): a program that set
+// left and right margins, whose link dropped before it put them
+// back, left a window where a new line at the last row moved up only
+// the columns between them, and the clear that followed erased the
+// rest. So they are turned off with the rest that gives a window its
+// whole height back, before it is moved up.
+#[test]
+fn a_window_left_with_side_margins_set_has_them_off_before_it_is_moved_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty rows 24 cols 80\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the second try joins");
+    let before = said.split(TO_THE_LAST_ROW).next().unwrap_or_default();
+    assert!(
+        said.contains(TO_THE_LAST_ROW) && before.contains(NO_SIDE_MARGINS),
+        "its side margins are turned off before it is moved up from its last row: {before:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+/// What puts colour, style and the character set back: all attributes
+/// off, the first set named the plain one and shifted in.
+const PLAIN: &str = "\u{1b}[m\u{1b}(B\u{f}";
+
+// Our council (000100, five of its reviewers): colour and style were
+// put back only where a line is kept at the window's top, and a
+// shifted character set nowhere, so where a terminal says no height,
+// or the join through a room ends cut off, the lines said after a
+// program that drew in colour or in the line-drawing set were said
+// in them. They are put back with the rest of a terminal's modes,
+// whatever follows.
+#[test]
+fn a_dropped_link_has_colour_and_the_character_set_put_back_where_no_line_is_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty rows 0 cols 0\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let before = window.said_before(LOST);
+    let before = before.expect("the window says its link is lost");
+    assert!(
+        before.contains(PLAIN) && !before.contains(CLEARED),
+        "colour, style and the character set are put back before the line, where nothing \
+         is cleared: {before:?}"
+    );
+    assert!(window.says("joined by"), "the second try joins");
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.
