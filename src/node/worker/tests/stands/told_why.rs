@@ -197,3 +197,30 @@ async fn a_seat_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_said
         "the log says what it named and that the book names the seat alone"
     );
 }
+
+// The log line of a short reading is said of one alone. No test
+// failed with its guard gone, so a whole reading could say it of
+// every telling (council 000059).
+#[tokio::test(start_paused = true)]
+async fn a_telling_on_a_whole_reading_says_nothing_of_a_short_one_in_the_log() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    shared
+        .store
+        .start_here("0b17", presence("0b17", "LEAD01"), true);
+    lists(&shared, &holdings, &[], Some("LEAD01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told(&shared).len(),
+        1,
+        "the lead, which a session answers to"
+    );
+    assert_eq!(
+        says("could not read every presence"),
+        0,
+        "the log says nothing of a short reading"
+    );
+}

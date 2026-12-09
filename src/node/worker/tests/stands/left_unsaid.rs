@@ -632,3 +632,27 @@ async fn a_seat_whose_presence_lists_its_lead_first_is_told_of_to_that_lead() {
         "the lead, which a session on another machine answers to"
     );
 }
+
+// A presence that reads as no session's answers no lead, and still
+// keeps the names it lists from being the seat's own: its writer
+// may be the cell the book names. No test held that half (council
+// 000059).
+#[tokio::test(start_paused = true)]
+async fn a_name_a_presence_that_reads_as_no_sessions_lists_is_not_the_seats_own() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "ALT002");
+    answered_more(&shared, &holdings);
+    let mut other = presence("0b17", "ALT002");
+    other["addresses"] = json!(["ALT002"]);
+    other["at"] = json!(7);
+    shared.store.start_here("0b17", other, true);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.alt002"],
+        "the starter, which a presence this node can't read as a session's lists"
+    );
+}
