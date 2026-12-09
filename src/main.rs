@@ -661,8 +661,17 @@ enum Action {
     /// and what removes the tree first reads, in its quest's
     /// handover on this machine, that no carry started that
     /// session elsewhere, keeping the tree where that handover
-    /// is gone; one cleared and made again before the end was
-    /// noted shows no such carry, so that reading is no proof.
+    /// is gone or can't be read, and where git shows work that
+    /// clone alone holds; one cleared and made again before the
+    /// end was noted shows no such carry, so that reading is no
+    /// proof. Such a line names the claims whose sessions are
+    /// to be weighed so, by their files in FOLDER: its own or
+    /// another's of that tree, of one around it or of one
+    /// within it, sixteen at most. They follow `see`, with `and
+    /// more` where there are more, and under `-o json` are its
+    /// `from`, with `more` true. Where there are more, or a
+    /// line of an older build names none, what removes the tree
+    /// finds every such claim itself or keeps the tree.
     /// What removes a tree said `free` holds each session's
     /// `by` to those three itself. One
     /// end by the three is still wrong: a session whose leaving
