@@ -11950,7 +11950,7 @@ an agent asking either, or the list, is refused. The stop is
 write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
-"resumes", "reopens", "carried", "machine", "held",
+"resumes", "reopens", "carried", "left_started_by", "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
 "sprouted_from", "made_by", "asked"}`: `at` in milliseconds, `asked` who
@@ -11967,6 +11967,9 @@ counts toward no number, `resumes` the id of the session it brings back
 uncounted,
 `reopens` the id of the session it brings back, counted or not,
 `carried` the id of the session a carry takes uncounted, as below,
+`left_started_by` the cell this node's book named as starting, on
+this machine, the session a carry takes to another, which the book
+then names as the starter of that start, as below,
 `program` the command's first word alone, so no argument is kept,
 `failed` the node's reason alone, before the words naming the command,
 and the rest only where they apply. The node reads it again as it
@@ -12131,7 +12134,10 @@ none, as it keeps no `started_by`. A start relayed carries `owner`
 whole; the quest is not carried, since the node it lands on judges its
 own asker the same way. Each node names a session's `owner` and
 `starter_quest` from its own book as it names its `title`, and a third
-machine names neither. A node older than `owner` passes over it.
+machine names neither; of a carry's arrival whose line names the
+starter its session left with, it names a `starter_quest` only where
+that starter is the cell that asked, since the quest that line keeps
+is the asking cell's. A node older than `owner` passes over it.
 
 A start may carry `made_by`, who asked for its cell: `{"cell": ADDRESS}`
 or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
@@ -17909,7 +17915,8 @@ node it landed on say it, each while its book holds the start's
 line, so one left out says only that this node's record names none,
 not that nobody asked; it comes to a living cell and leaves one as
 `started_by` and `started_by_from` do, each on its own: a person's
-start names a maker and no starter, and a starter another machine's
+start names a maker and no starter, their carry of a session alone
+naming the one that session left with, and a starter another machine's
 book told stays where this book's maker has gone; so the three are
 among the fields that change while a cell lives),
 `plan`, `cwd`, the
@@ -21271,7 +21278,19 @@ nothing, and the log says whose start it was: a hold whose program
 parked before any session ran has no session and no quest, so no
 orchestrator could be proved of it. The book names no starter of the
 person's start, and none is taken of a hold two sessions claim, so no
-cell ends those so. The cell the book
+cell ends those so. A carry moves a session and starts none. As a
+node keeps a carry of a session from its machine, the person's or
+one ordered, it keeps on the carry's line, as `starter`, the cell its
+book names as starting the hold of its own that session runs in
+then. Of the start that brings the session in where it goes, where
+it is that carry's arrival, the book names that cell, in place of
+the cell that asked the carry; where the line keeps none, the
+arrival is as any start is, the person's naming none and an agent's
+the cell that asked. The arrival is the person's carry's where the
+person asks it, and an ordered carry's where its command is word
+for word what that carry gives its session, whoever asks it; the
+carry is the newest the node kept of the session, within the hour.
+The cell the book
 names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends
 it as such, and that machine's node ends it only where its own book
@@ -21280,8 +21299,9 @@ cell and the machine, the log stamping when: an agent's, or the
 person's where a link its key proved relayed it, since where the
 person works a link's end relays as the person, so an agent's start
 sent from afar lands there as theirs. The asking node sends the end
-only for a start its own book says that cell started as an agent, so
-no cell ends one its node booked as the person's. What that machine
+only for a start its own book names that cell the starter of, so no
+cell ends one its node booked as the person's but their carry of a
+session that cell started here. What that machine
 answers is its own word, so a session is answered of the machine and
 the hold this node asked, and refused, naming the hold asked alone,
 where the answer is of another hold; why that machine refused is

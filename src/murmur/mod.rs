@@ -134,6 +134,14 @@ impl Webs {
             let Ok(name) = entry.file_name().into_string() else {
                 continue;
             };
+            // No quest's id opens with a dot, and what a harness keeps
+            // beside the scratches may: its carries' staging, closed
+            // to this node's account. Watched, that folder's watch is
+            // refused, which spends the one telling of a refused watch
+            // a run has ([`crate::watching::watch_all`]).
+            if name.starts_with('.') {
+                continue;
+            }
             let quest = entry.path();
             let web = quest.join(web::FOLDER);
             let events = web::events_in(&web);

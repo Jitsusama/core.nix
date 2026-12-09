@@ -163,6 +163,28 @@ fn a_web_not_made_yet_is_watched_for_from_the_nearest_folder_there() {
     assert_eq!(webs.said_since(0).count(), 0);
 }
 
+// KP0L6A (5f54f15a, 9 Dec 2026): a harness keeps its carries' staging
+// beside the quests' scratches, in a folder named with a dot and closed
+// to the node's account. Watched as a quest's, its watch was refused at
+// each start of a node, which spent the one telling of a refused watch
+// a run has.
+#[test]
+fn a_folder_named_with_a_dot_beside_the_quests_is_not_watched() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = dir.path().join("scratch");
+    let quest = scratch.join("QEST-20261112-HARBOR");
+    for folder in [&quest, &scratch.join(".carrying")] {
+        fs::create_dir_all(folder).expect("a folder");
+    }
+    let mut webs = webs_of(&scratch);
+    assert!(!webs.read(), "neither holds a web");
+    assert_eq!(
+        webs.watched(),
+        &BTreeSet::from([scratch.clone(), quest]),
+        "the scratch folder and the quest's, and nothing a dot names"
+    );
+}
+
 #[test]
 fn a_pipe_in_a_web_is_passed_over_while_the_others_are_heard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
