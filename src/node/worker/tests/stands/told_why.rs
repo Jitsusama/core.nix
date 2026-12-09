@@ -204,11 +204,11 @@ async fn a_starter_whose_address_a_seat_took_can_tell_by_its_hold_it_reads_of_an
     assert_eq!(to, ["peer.oar001"], "the starter the book names");
     assert!(
         said[0].1.contains(
-            "A reader at such an address whose own hold is 5e551011 on skiff, as \
-             `MYCELIUM_HELD` says in its environment, reads here of a connection made from \
-             its own hold, its own earlier one or that of another session its hold ran, \
-             and not of another cell's; any other reader there reads of a session that \
-             answered to its address, and one that can't tell its own hold reads only"
+            "A reader at such an address whose own hold is 5e551011 on skiff reads here of \
+             a connection made from its own hold, its own earlier one or that of another \
+             session its hold ran, which may be another cell's; any other reader there \
+             reads of a session that answered to its address, and one that can't tell its \
+             own hold reads only"
         ),
         "it reads which reader it is by its own hold: {}",
         said[0].1
@@ -493,13 +493,14 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
         assert!(
             text.contains(
                 "By the session's own word its connection answered to OAR001, OWN001. A \
-                 reader at such an address whose own hold is 5e551011 on skiff, as \
-                 `MYCELIUM_HELD` says in its environment, reads here of a connection made \
-                 from its own hold, its own earlier one or that of another session its \
-                 hold ran, and not of another cell's; any other reader there reads of a \
-                 session that answered to its address, and one that can't tell its own \
-                 hold reads only that a session, which may be its own earlier one, \
-                 answered to its address."
+                 reader at such an address whose own hold is 5e551011 on skiff reads here \
+                 of a connection made from its own hold, its own earlier one or that of \
+                 another session its hold ran, which may be another cell's; any other \
+                 reader there reads of a session that answered to its address, and one \
+                 that can't tell its own hold reads only that a session, which may be its \
+                 own earlier one, answered to its address. A reader there reads its own \
+                 hold in `MYCELIUM_HELD` or, on a room, where a fence passes it none, as \
+                 the id of the record `mycelium holds` prints first."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -676,10 +677,10 @@ async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
     assert_eq!(to, ["peer.lead01"], "the one cell, once");
     assert!(
         said[0].1.contains(
-            "whom alone this is told: the book of starts names no other cell to tell for \
-             its hold."
+            "whom alone this is told: the book of starts, this node's own record, names \
+             that address for its hold and no other cell."
         ),
-        "the notice says it is told alone: {}",
+        "the notice says it is told alone, and by the book too: {}",
         said[0].1
     );
     assert_eq!(

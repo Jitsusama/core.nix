@@ -15,18 +15,43 @@ use crate::record::Session;
 /// The most characters of a session's title a notice repeats.
 pub(super) const TITLE_MOST: usize = 80;
 
+/// Whom the book of starts names for a seat's hold, beside the
+/// orchestrator its last presence named.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Book {
+    /// No cell.
+    Nobody,
+    /// That orchestrator and no other cell.
+    Lead,
+    /// A cell that is not that orchestrator.
+    Others,
+}
+
+impl Book {
+    /// What the book's `cells` are beside `lead`.
+    pub(super) fn beside(cells: &BTreeSet<String>, lead: &str) -> Self {
+        if cells.iter().any(|cell| cell != lead) {
+            Self::Others
+        } else if cells.is_empty() {
+            Self::Nobody
+        } else {
+            Self::Lead
+        }
+    }
+}
+
 /// Who the cells told of a seat are ([`super::Present::led_by`]).
 pub(super) enum By {
     /// The orchestrator its last presence named, which another
     /// session answers to, beside those the book of starts names
-    /// for its hold, `book` where it names any other.
-    Lead { book: bool },
+    /// for its hold, `book` saying whom.
+    Lead { book: Book },
     /// That orchestrator and those the book of starts names for its
-    /// hold, `book` where it names any other: the reading came up
-    /// short and no session it did read answers to the first, so
-    /// whether one does is not known, which the notice says whether
-    /// or not the book names any.
-    Both { book: bool },
+    /// hold, `book` saying whom: the reading came up short and no
+    /// session it did read answers to the first, so whether one
+    /// does is not known, which the notice says whomever the book
+    /// names.
+    Both { book: Book },
     /// Those the book names, or nobody where it names none;
     /// `unanswered` where its presence named an orchestrator that no
     /// other session this node reads of answers to.
@@ -109,26 +134,45 @@ impl Seat<'_> {
             ".\nThis node woke no program, started none and ended none by it, and says this \
              once.",
         );
+        self.whose(&mut text);
+        if let Some(held) = held {
+            let _ = write!(
+                text,
+                " `mycelium attach {held}` on {machine} shows what its hold holds."
+            );
+        }
+        text
+    }
+
+    /// Adds to `text` whose words a notice of it repeats, whom it is
+    /// told and on what ground.
+    fn whose(&self, text: &mut String) {
         let lead = (self.last)
             .and_then(|last| last.orchestrated_by.as_deref())
-            .and_then(super::address)
+            .and_then(address)
             .unwrap_or_default();
         let book = "the starter and owner the book of starts names for its hold";
         // Writing to a string can't fail.
         let _ = match (self.last.is_some(), self.by) {
-            (true, By::Lead { book: false }) => write!(
+            (true, By::Lead { book: Book::Nobody }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, whom this is told."
             ),
-            (true, By::Lead { book: true }) => write!(
+            (true, By::Lead { book: Book::Lead }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, whom this is told; the book of starts, this \
+                 node's own record, names that address for its hold too."
+            ),
+            (true, By::Lead { book: Book::Others }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This is told to that orchestrator and, \
                  since the book of starts is this node's own record, to the starter and \
                  owner that book names for its hold."
             ),
-            (true, By::Both { book: true }) => write!(
+            (true, By::Both { book: Book::Others }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
@@ -136,12 +180,20 @@ impl Seat<'_> {
                  to that orchestrator all the same and, since the book of starts is this \
                  node's own record, to the starter and owner that book names for its hold."
             ),
-            (true, By::Both { book: false }) => write!(
+            (true, By::Both { book: Book::Nobody }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
                  it did not check that a session answers to that orchestrator, whom alone \
                  this is told: the book of starts names no other cell to tell for its hold."
+            ),
+            (true, By::Both { book: Book::Lead }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, {lead}. This node could not read every presence, so \
+                 it did not check that a session answers to that orchestrator, whom alone \
+                 this is told: the book of starts, this node's own record, names that \
+                 address for its hold and no other cell."
             ),
             (true, By::Book { unanswered: true }) => write!(
                 text,
@@ -155,13 +207,6 @@ impl Seat<'_> {
             ),
             (false, _) => write!(text, " This is told to {book}."),
         };
-        if let Some(held) = held {
-            let _ = write!(
-                text,
-                " `mycelium attach {held}` on {machine} shows what its hold holds."
-            );
-        }
-        text
     }
 
     /// Its title as its presence last said it: no more than
@@ -195,8 +240,10 @@ impl Seat<'_> {
     /// again runs in too and the cell an address is kept for does
     /// not. A hold is shared by each session its program makes, so
     /// a reader in that hold reads of a connection made from it,
-    /// its own or another's there, and the notice says where a held
-    /// program reads its hold ([`crate::hold::HELD_SAID`]). A
+    /// its own or another's there, which may be another cell's,
+    /// and the notice says where a reader has its hold: a held
+    /// program in [`crate::hold::HELD_SAID`], and a room's
+    /// session, which a fence passes none, of its node. A
     /// reader that can't tell its own hold, as none can where the
     /// hold is no id the node repeats, reads only that a session,
     /// which may be its own, answered to its address. Nothing where
@@ -227,11 +274,12 @@ impl Seat<'_> {
         };
         format!(
             " By the session's own word its connection answered to {own}. A reader at such \
-             an address whose own hold is {held} on {machine}, as `{}` says in its \
-             environment, reads here of a connection made from its own hold, its own \
-             earlier one or that of another session its hold ran, and not of another \
-             cell's; any other reader there reads of a session that answered to its \
-             address, and one that can't tell its own hold {unknown}",
+             an address whose own hold is {held} on {machine} reads here of a connection \
+             made from its own hold, its own earlier one or that of another session its \
+             hold ran, which may be another cell's; any other reader there reads of a \
+             session that answered to its address, and one that can't tell its own hold \
+             {unknown} A reader there reads its own hold in `{}` or, on a room, where a \
+             fence passes it none, as the id of the record `mycelium holds` prints first.",
             crate::hold::HELD_SAID
         )
     }
@@ -275,7 +323,8 @@ mod tests {
         let said = of_itself("5e551011");
 
         for part in [
-            "whose own hold is 5e551011 on skiff, as `MYCELIUM_HELD` says in its environment,",
+            "whose own hold is 5e551011 on skiff reads here of a connection made from its \
+             own hold,",
             "its own earlier one or that of another session its hold ran",
             "one that can't tell its own hold reads only that a session, which may be its own \
              earlier one, answered to its address.",
