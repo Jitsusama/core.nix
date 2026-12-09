@@ -20424,10 +20424,13 @@ impl<S: Store> Shared<S> {
     /// of a carry this node kept ([`Self::carries_arriving`], within
     /// [`ARRIVES_PLACED_WITHIN`]), those booked for the address that
     /// carry's line names, the asker the carry was judged by as it
-    /// was kept ([`Self::carry_fenced_at_least`]), where they take
-    /// that machine. An ordered carry's arrival is held to the one
-    /// its words name, whoever asks it; the person's only where the
-    /// person asks (`persons`).
+    /// was kept ([`Self::carry_fenced_at_least`]), where that machine
+    /// is booked for it: a room for agents that another's make
+    /// booked is opened by no line. An ordered carry's arrival is
+    /// held to the cell its words name, whoever asks it, and never
+    /// to the person; the person's only where the person asks
+    /// (`persons`), as no ordered one. The log says each start
+    /// placed so.
     ///
     /// A carry asks its start once the session it carries has ended,
     /// and one the node carries on with no client at all, so who asks
@@ -20445,24 +20448,43 @@ impl<S: Store> Shared<S> {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return admits;
         };
-        let rooms = self.book.agent_rooms();
-        if self.admitted_among(to, &admits, &rooms, true) {
-            return admits;
-        }
+        // Read off its words first, which costs no file: most starts
+        // are no arrival.
         let (arrives, asked_by) = match crate::carry::ordered_arrival(&asked.command) {
+            // Only the person's own asking is the person's carry's.
+            Some(ordered) if ordered.by.eq_ignore_ascii_case(made::PERSON) => return admits,
             Some(ordered) => (ordered.arrives, (ordered.by, Some(ordered.why))),
             None if persons => match crate::carry::unordered_arrival(&asked.command) {
-                Some(arrives) => (arrives, ("person", None)),
+                Some(arrives) => (arrives, (made::PERSON, None)),
                 None => return admits,
             },
             None => return admits,
         };
-        self.carries_arriving(&arrives, asked_by, to, ARRIVES_PLACED_WITHIN)
+        if self.admitted_among(to, &admits, &self.book.agent_rooms(), true) {
+            return admits;
+        }
+        // Of the machines booked for that address alone, as the keep
+        // judges one the session is carried to as it runs
+        // ([`Self::carry_fenced_at_least`]): never a room for agents
+        // that another's make booked, which the person's own start is
+        // held from whatever agent-rooms names.
+        let no_rooms = std::collections::BTreeSet::new();
+        let placed_as = self
+            .carries_arriving(&arrives, asked_by, to, ARRIVES_PLACED_WITHIN)
             .iter()
             .filter_map(|kept| address_told(kept.said("address")))
-            .map(Admits::Asker)
-            .find(|judged| self.admitted_among(to, judged, &rooms, true))
-            .unwrap_or(admits)
+            .find(|address| {
+                self.admitted_among(to, &Admits::Asker(address.clone()), &no_rooms, true)
+            });
+        let Some(address) = placed_as else {
+            return admits;
+        };
+        said!(
+            "the arrival of {} on {to} is placed as {address}, which the carry this node kept \
+             of it names, since {to} is booked for no start of who asks it",
+            arrives.session
+        );
+        Admits::Asker(address)
     }
 
     /// The starter the line kept of `asked` names its session as
@@ -25029,14 +25051,14 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::carry_fenced_at_least`], or why `to` takes no carry of
     /// `address`: one asked, or one this node makes to ease `itself`.
-    /// The start of its own carry it asks itself, as nobody a make
-    /// knows ([`Self::asker_of_a_make`]), and placement gives that
-    /// start no machine booked here but a room agent-rooms names. A
-    /// room the session's own make booked, which an asked carry takes
-    /// it to as it runs, would be kept and told and its start then
-    /// refused, the session ended here and started nowhere. So its
-    /// own carry is refused there before it is kept, and its look is
-    /// told the same.
+    /// Its own carry is refused, before it is kept, to a room the
+    /// session's own make booked, which an asked carry takes it to
+    /// as it runs, and its look is told the same. It was refused so
+    /// that its start, which the node asks itself as nobody a make
+    /// knows ([`Self::asker_of_a_make`]), wasn't refused there once
+    /// the session had ended here. That start is placed as its
+    /// session now ([`Self::admits_arriving`]), and the refusal
+    /// stands until the node's own carry is shown end to end.
     fn carry_floor(
         &self,
         to: &str,
@@ -37858,6 +37880,199 @@ esac
                     "{what}, so tern takes no start of {arriving}: {answer}"
                 );
             }
+        }
+    }
+
+    /// Keeps in `skiff`'s record of carries a line as
+    /// [`keeps_harbours_carry`] keeps of HARBOR's carry to tern, asked
+    /// by HARBOR just now, each field of `over` said as it gives it.
+    fn keeps_harbours_carry_saying(skiff: &Shared<Memory>, over: &[(&str, &str)]) {
+        let mut carry = json!({"at": jiff::Timestamp::now().to_string(), "by": "HARBOR",
+                               "session": "s-harbour", "address": "HARBOR",
+                               "quest": HARBOURS_QUEST, "from": "skiff", "to": "tern",
+                               "why": "skiff is short of memory", "fence": "fence"});
+        for (field, said) in over {
+            carry[*field] = json!(said);
+        }
+        ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    }
+
+    // What our council (000210) found no test held: a kept line
+    // places an arrival only where it names an address, never the
+    // person or nobody known, and only where it is that very carry:
+    // of that session, in that quest, for that reason, and the
+    // session's newest.
+    #[tokio::test]
+    async fn an_arrival_is_placed_by_no_line_of_another_carry_or_of_no_address() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let cases = [
+            ("person", ("address", "person"), "names the person"),
+            ("HARBOR", ("address", "unknown"), "names nobody known"),
+            ("HARBOR", ("address", ""), "names no address"),
+            ("HARBOR", ("session", "s-other"), "is another session's"),
+            (
+                "HARBOR",
+                ("quest", "QEST-20261115-OTHER"),
+                "is another quest's",
+            ),
+            ("HARBOR", ("why", "another reason"), "gives another reason"),
+        ];
+        for (booked, over, what) in cases {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some(booked)).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry_saying(&shared, &[over]);
+            let answer =
+                harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "its line {what}, so tern takes no start of the session: {answer}"
+            );
+        }
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            let earlier = jiff::SignedDuration::from_mins(10);
+            keeps_harbours_carry(&shared, "HARBOR", "tern", earlier);
+            keeps_harbours_carry(&shared, "HARBOR", "osprey", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), arriving).await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "a newer carry of the session went elsewhere, so tern takes no start of \
+                 {arriving}: {answer}"
+            );
+        }
+    }
+
+    // The window, from inside: a carry the node carries on waits up
+    // to an hour for its session to leave before it asks the start,
+    // so a line an hour and a half old still places its arrival.
+    #[tokio::test]
+    async fn an_arrival_is_placed_by_its_line_past_the_hour_its_carry_may_wait() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+        let _stops = Stops(shared.stopped.clone());
+        keeps_harbours_carry(
+            &shared,
+            "HARBOR",
+            "tern",
+            jiff::SignedDuration::from_mins(90),
+        );
+        let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+        assert!(
+            answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+            "its start is asked of tern: {answer}"
+        );
+    }
+
+    // Our reader of the node's answers: a kept line's starter is said
+    // of the session that arrives and never of the quest's own trees,
+    // which no session is, though their arrival is placed by the
+    // same line.
+    #[tokio::test]
+    async fn the_quests_own_trees_arrive_naming_no_starter_their_sessions_line_kept() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let mut said = Vec::new();
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry_saying(&shared, &[("starter", "OSPREY")]);
+            let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), arriving).await;
+            let relayed = relayed_to(dir.path(), "tern");
+            assert!(
+                answer.starts_with("Started(") && relayed.len() == 1,
+                "{arriving}'s start is asked of tern: {answer}"
+            );
+            said.push(relayed[0]["Relayed"]["start"].get("starter").cloned());
+        }
+        assert_eq!(
+            said,
+            [Some(json!({"cell": "OSPREY"})), None],
+            "the session's start says the starter its line kept, the trees' none"
+        );
+    }
+
+    // Our council (000210) and our placement reader: the address a
+    // kept line names was tried against the rooms made for agents
+    // too, so the person's own start, the arrival of a carry kept,
+    // was placed in a room another agent's make booked, which the
+    // person's starts are held from whatever agent-rooms names. A
+    // carry's arrival is placed by its line only on a machine booked
+    // for the address that line names.
+    #[tokio::test]
+    async fn the_persons_arrival_opens_no_room_for_agents_that_another_booked() {
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("QUAY")).await;
+            let _stops = Stops(shared.stopped.clone());
+            let socket = dir.path().join("skiff").join("work.sock");
+            fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "tern, a room for agents that QUAY's make booked, takes no start of \
+                 {arriving} the person asks: {answer}"
+            );
+        }
+    }
+
+    // Our council (000210): an ordered arrival's words name who
+    // ordered it, and nothing held them from naming the person, so an
+    // agent wording the person's carry's arrival as an ordered one
+    // was placed by the person's line, which only the person's own
+    // asking may be.
+    #[tokio::test]
+    async fn an_agent_wording_the_persons_carry_as_ordered_is_placed_by_no_line() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, agent, Some("person"), arriving).await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "tern takes no start of {arriving} an agent says the person ordered: {answer}"
+            );
+        }
+    }
+
+    // Our council (000210): nothing said that a start was placed as
+    // another address than its asker's, so nobody reading the log
+    // of a room's start could tell why it was let in.
+    #[tokio::test]
+    async fn the_log_says_each_start_placed_as_the_address_its_carry_named() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let placed = "the arrival of s-harbour on tern is placed as HARBOR, which the carry \
+                      this node kept of it names, since tern is booked for no start of who \
+                      asks it";
+        for (booked, says) in [(Some("HARBOR"), true), (None, false)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), booked).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+            let before = crate::lines::said().len();
+            let answer =
+                harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+            assert!(
+                answer.starts_with("Started("),
+                "its start is asked: {answer}"
+            );
+            let logged = crate::lines::said();
+            assert_eq!(
+                logged[before..].iter().any(|line| line == placed),
+                says,
+                "booked for {booked:?}, the log says it only where it placed it so: {:?}",
+                &logged[before..]
+            );
         }
     }
 
