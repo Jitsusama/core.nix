@@ -6,8 +6,10 @@
 # a hello, each ending once, by the answer that ended it and how long the refusing stood,
 # and each hello once, as having the daemon asked again. The cases set each refusing
 # to have begun 42 s back, so a line measured from anything but that beginning, a hello
-# among them, is counted as none. Two searches left unanswered are asked again past their
-# bound, one once and one twice, each said as made. Every count that's off is said before
+# among them, is counted as none. Three searches left unanswered are asked again past their
+# bound, two once and one twice, each said as made, and the two of them searched once the
+# ask made again went unanswered too are each said as left, once, however often they're
+# searched meanwhile. Every count that's off is said before
 # the log, where one run named only the first, and a log that can't be read fails as that,
 # not as an empty count.
 set -euo pipefail
@@ -42,8 +44,10 @@ heard "a refusing notices daemon's hello" 2 -E \
   "launcher: the notices daemon said hello and is asked again, 4[23] s after it first refused"
 heard "a refusing notices daemon's hello or end, each counted above" 5 -E \
   "launcher: the notices daemon .* first refused"
-heard "a notices' ask made again" 3 -E \
+heard "a notices' ask made again" 4 -E \
   "launcher: the notices' search went unanswered, asked [0-9]+ ms ago, and is asked again"
+left="launcher: the notices' search went unanswered a second time, asked [0-9]+ ms ago, "
+heard "a notices' ask made again and left, once each" 2 -E "${left}and is left a minute from then"
 
 if [ "$off" != 0 ]; then
   echo "what the launcher said:"

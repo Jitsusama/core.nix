@@ -175,23 +175,27 @@ function listsAgain(held) {
 
 // What the end of one of a source's asks says to whoever waits on that
 // source, where several may be out at once and only the words searched
-// last are wanted (PastNotices.qml's searchAnswered), as { says, told }:
+// last are wanted (NoticeAsks.qml's searchAnswered), as { says, told }:
 // "found" for an answer to the wanted words, "dropped" for one to other
 // words, "left" for one that never came, its daemon gone or refusing, or
 // null. The ask is { wanted, asked, out, told }: the words wanted, those
-// this ask was for, how many asks are still out, and the wanted words an
-// ending has spoken for since a wait last began, on an ask made then or
-// one already out (the caller clears it at both), given back as `told`
-// now stands. The wanted words' own ending always speaks. Another's speaks
-// only as the last out, and only where the wanted words' own hasn't:
-// typed on from and back to with both asks out, each ending spoke, and one
-// wait was ended twice (a council, 2026-12-08).
+// this ask was for, how many asks have an answer on its way still, and
+// the wanted words an ending has spoken for since a wait last began, on
+// an ask made then or one already out (the caller clears it at both),
+// given back as `told` now stands. The wanted words' own ending always
+// speaks. Another's speaks only as the last out, and only where no ending
+// has spoken for the wanted words yet: typed on from and back to with
+// both asks out, each ending spoke, and one wait was ended twice (a
+// council, 2026-12-08). Whichever ending speaks, it speaks for the wanted
+// words: an ask past its bound counts as out no longer, so its answer can
+// come after the last out has spoken, and spoke again where only the
+// wanted words' own ending was kept (a council, 2026-12-09).
 function endSays(ask, came) {
     const own = ask.wanted === ask.asked;
     if (!own && (ask.out > 0 || ask.told === ask.wanted)) {
         return { says: null, told: ask.told };
     }
-    const told = own ? ask.wanted : ask.told;
+    const told = ask.wanted;
     if (!came) {
         return { says: "left", told };
     }

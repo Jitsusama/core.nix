@@ -1053,9 +1053,24 @@ ShellRoot {
                 askedAgain === true && link.asked === outBefore + 2 && marks.pars.again === true,
                 JSON.stringify([askedAgain, link.asked - outBefore, marks.pars]));
             marks.pars.at -= bound;
+            const droppedLeft = dropped.length;
             expect("an ask made again, unanswered past its bound too, is left, and awaited by none",
                 pastNotices.awaits("pars") === false && link.asked === outBefore + 2,
                 JSON.stringify([link.asked - outBefore, marks.pars]));
+            // Its leaving is said once, to the launcher as an ask that never came, so a
+            // key listed without the notices keeps no mark for the daemon's next answer
+            // to be called late by, and in the journal (the check reads the line,
+            // home.nix), however often its words are searched meanwhile. It speaks for
+            // its words, too: an ask typed over, ending after it as the last out, says
+            // nothing more, where it ended the same wait a second time.
+            const leftStill = pastNotices.awaits("pars");
+            const listedLeft = pastNotices.search("pars").rows.length;
+            pastNotices.answers.asking.parw = placed;
+            pastNotices.searchAnswered("parw", { keys: [] });
+            expect("its leaving is said once, as an ask that never came, however often searched",
+                leftStill === false && listedLeft === 0 && link.asked === outBefore + 2
+                    && JSON.stringify(dropped.slice(droppedLeft)) === "[false]",
+                JSON.stringify([leftStill, listedLeft, dropped.slice(droppedLeft)]));
             // Words asked again have two asks out. The answer to the one before ends the
             // wait, and the one made again's, come after, says nothing: one wait is ended
             // once.
@@ -1087,24 +1102,54 @@ ShellRoot {
             stale.at -= pastNotices.whole.ready.searchlessFor - bound;
             const onceMore = pastNotices.awaits("part");
             const newest = taken();
-            expect("an ask left is asked once more a minute from its making",
+            const saidBy = [dropped.length, leftSaid];
+            expect("an ask left is asked once more a minute from its making, its leaving said",
                 leftAlone === false && onceMore === true && link.asked === leftBefore + 3
-                    && marks.part.again === true,
-                JSON.stringify([leftAlone, onceMore, link.asked - leftBefore, marks.part]));
+                    && marks.part.again === true
+                    && JSON.stringify(dropped.slice(saidThen[0])) === "[false]",
+                JSON.stringify([leftAlone, onceMore, link.asked - leftBefore, marks.part,
+                    dropped.slice(saidThen[0])]));
             older(null);
             stale.placed -= 1;
             madeAgain({ keys: [] });
             expect("earlier asks ending with nothing listable say nothing, the newest still out",
                 saidFound === foundThen + 1 && "part" in pastNotices.answers.asking
-                    && JSON.stringify([dropped.length, leftSaid]) === JSON.stringify(saidThen)
+                    && JSON.stringify([dropped.length, leftSaid]) === JSON.stringify(saidBy)
                     && pastNotices.awaits("part") === true && link.asked === leftBefore + 3,
-                JSON.stringify([saidFound - foundThen, dropped.length, leftSaid, saidThen,
+                JSON.stringify([saidFound - foundThen, dropped.length, leftSaid, saidBy,
                     pastNotices.answers.asking, link.asked - leftBefore]));
             newest({ keys: [] });
             expect("and the newest ask's answer ends the wait",
                 saidFound === foundThen + 2 && !("part" in pastNotices.answers.asking)
                     && !("part" in marks),
                 JSON.stringify([saidFound - foundThen, pastNotices.answers.asking]));
+            // An ask past its bound has no answer on its way, so it counts as out no
+            // longer: counted, words the daemon never answered silenced the ending of
+            // every ask typed back from for as long as the connection lived, and a key
+            // listed without the notices kept its mark till the daemon next answered
+            // anything (a council, 2026-12-09). Its own answers, come once that ending
+            // spoke, say nothing more: one wait is ended once. The words listed back to
+            // are the ones just answered, kept.
+            pastNotices.awaits("paru");
+            const unheard = taken();
+            marks.paru.at -= bound;
+            pastNotices.awaits("paru");
+            const unheardAgain = taken();
+            marks.paru.at -= bound;
+            const typedOnTo = pastNotices.awaits("parv");
+            const typedOver = taken();
+            pastNotices.search("part");
+            const droppedBy = dropped.length;
+            typedOver({ keys: [] });
+            const endedBy = dropped.slice(droppedBy);
+            unheard({ keys: [] });
+            unheardAgain({ keys: [] });
+            expect("an ask past its bound silences no other's ending, and its own say no more",
+                typedOnTo === true && JSON.stringify(endedBy) === "[true]"
+                    && dropped.length === droppedBy + 1 && saidFound === foundThen + 2
+                    && leftSaid === saidBy[1] && !("paru" in pastNotices.answers.asking),
+                JSON.stringify([typedOnTo, endedBy, dropped.slice(droppedBy),
+                    saidFound - foundThen, leftSaid - saidBy[1], pastNotices.answers.asking]));
         }))
             historyPastPage();
     }

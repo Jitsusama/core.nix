@@ -15,4 +15,6 @@
   "Knock.js"
   "Forward.js"
   "launcher/Notice.js"
+  # The notices' asks of their daemon's search, which PastNotices.qml holds.
+  "launcher/NoticeAsks.qml"
 ]

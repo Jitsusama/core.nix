@@ -273,14 +273,21 @@ QtObject {
         Expect.same("an ending for words typed over says nothing, an ask still out",
             [endOf("abc", "ab", 1, null, true), endOf("abc", "ab", 1, null, false)],
             [{ says: null, told: null }, { says: null, told: null }]);
-        Expect.same("one for words typed back from, the last out, is dropped or left",
+        Expect.same("one for words typed back from, the last out, is dropped or left,"
+            + " and speaks for the words wanted",
             [endOf("a", "ab", 0, null, true), endOf("a", "ab", 0, null, false)],
-            [{ says: "dropped", told: null }, { says: "left", told: null }]);
+            [{ says: "dropped", told: "a" }, { says: "left", told: "a" }]);
+        // An ask past its bound counts as out no longer, so its answer can come once
+        // the last out has spoken: it says nothing, the wait ended once already.
+        const spoken = endOf("a", "ab", 0, null, true).told;
+        Expect.same("an ending come after the last out spoke says nothing more",
+            [endOf("a", "abc", 0, spoken, true), endOf("a", "abc", 0, spoken, false)],
+            [{ says: null, told: "a" }, { says: null, told: "a" }]);
         Expect.same("the last out says nothing once the wanted words' own ending spoke",
             [endOf("ab", "abc", 0, "ab", true), endOf("ab", "abc", 0, "ab", false)],
             [{ says: null, told: "ab" }, { says: null, told: "ab" }]);
         Expect.same("but speaks where an ending spoke for other words than those wanted now",
-            endOf("a", "abc", 0, "ab", false), { says: "left", told: "ab" });
+            endOf("a", "abc", 0, "ab", false), { says: "left", told: "a" });
 
         // A key is counted from what the field read before it, a held key's
         // text too, though it isn't searched yet: from what was last
