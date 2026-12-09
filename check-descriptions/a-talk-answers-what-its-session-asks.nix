@@ -5,5 +5,6 @@
   takes them, and read sent, then answered or working, or not delivered and why, kept newest
   first, only those to what it asks while it asks, with any not delivered in the last quarter
   hour, and all of that quarter hour once it asks nothing; one asking what Talk can't answer
-  shows only those not delivered
+  shows only those not delivered; and an answer he gave holds a second to the ask it
+  answered, never to another ask its session says under the same id
 ''
