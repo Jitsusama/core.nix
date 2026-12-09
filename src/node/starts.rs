@@ -12,7 +12,9 @@
 //! start: `{"at", "by", "started_by", "folder", "program"}`, `"made_by"`
 //! where its ask said who asked for the cell, `"resumes"`
 //! with the session's id when it brings one back uncounted, `"reopens"`
-//! with it when it brings one back counted or not, then where it
+//! with it when it brings one back counted or not,
+//! `"left_with_no_starter"` with it when the node itself brings one
+//! back whose failed carry kept no starter of it, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
 //! why it was refused (`"refused"`). The person's stop is the file
 //! `starts.stopped` beside it, there for as long as starts are stopped.
@@ -216,6 +218,26 @@ pub struct Kept {
     /// ([`Starts::starters`]), in place of the cell that asked it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_started_by: Option<String>,
+    /// The session this start brings back, where it is this node's
+    /// own resume of one whose carry failed and the node read no
+    /// starter of it off that carry's line, as of a session the
+    /// person started. The node says it of its own ask alone, from
+    /// its own carry's line, never of a client's start or of one
+    /// relayed here. The start still counts toward whichever cell
+    /// the node's asks for that carry do ([`Kept::started_by`]), as
+    /// the cell that ordered it, which started no hold by it, so
+    /// the book names no starter of a line that says this
+    /// ([`Starts::starters`]), no quest as its starter's
+    /// ([`Starts::named`]) and nobody as asking for its cell
+    /// ([`Kept::asked_by`]): that cell can't end the hold as its
+    /// starter, and hears nothing of the hold as one. The word
+    /// takes a name away and gives none. It is written only where
+    /// it is so, on a line refused or failed too, which lands as no
+    /// hold and so names no starter either way. A line without it,
+    /// as every line an older node wrote or wrote again, reads as
+    /// it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_with_no_starter: Option<String>,
     /// Whether its command had the shape of a carried session's
     /// arrival, as this node read its words (`carry::arrives`),
     /// whoever asked it and however it counted. An arrival moves a
@@ -298,7 +320,9 @@ pub struct Kept {
     /// session left
     /// with ([`Kept::left_started_by`]), the quest of the cell that
     /// asked it, named the starter's only where that cell is the one
-    /// it left with ([`Starts::named`]).
+    /// it left with ([`Starts::named`]), and nobody's where the line
+    /// says its session left with no starter
+    /// ([`Kept::left_with_no_starter`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
     /// The hold on this machine whose session sprouted it through the
@@ -362,6 +386,7 @@ impl Kept {
             reopens: None,
             carried: None,
             left_started_by: None,
+            left_with_no_starter: None,
             arrives: crate::carry::arrives(&asked.command).is_some(),
             machine: None,
             held: None,
@@ -406,8 +431,10 @@ impl Kept {
     /// shape ([`Kept::arrives`], and on an older line
     /// [`Kept::carried`] or [`Kept::left_started_by`]), since
     /// whoever asks to bring back or move a cell makes none; the
-    /// last also marks this node's own bringing back of a session
-    /// whose carry failed, whatever agent it was asked with. It
+    /// last, or [`Kept::left_with_no_starter`] where that carry
+    /// kept no starter, also marks this node's own bringing back of
+    /// a session whose carry failed, whatever agent it was asked
+    /// with. It
     /// reads the line's marks and no more, and they err both ways:
     /// a session brought back by words the node knows as no bringing
     /// back ([`brings_back`]) is booked as new work and names its
@@ -422,7 +449,7 @@ impl Kept {
     fn asked_by(&self) -> Option<crate::wire::Maker> {
         let back = self.resumes.is_some() || self.reopens.is_some();
         let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
-        if back || moved {
+        if back || moved || self.left_with_no_starter.is_some() {
             return None;
         }
         match self.relayed_from {
@@ -1328,12 +1355,16 @@ impl Starts {
             // start is the person's, and before the cell that asked it
             // where an agent's, which gains no end by carrying. So
             // does the node's own resume of a session whose carry
-            // failed, where that carry's line keeps one.
+            // failed, where that carry's line keeps one; where it
+            // keeps none the line says so and names nobody, whichever
+            // cell it counts toward, and so takes away what an older
+            // line named for the same machine and hold.
             let left = one.left_started_by.as_ref();
             let starter = match one.by {
                 By::Agent(_) => left.or(one.started_by.as_ref()),
                 By::Person => left,
             };
+            let starter = starter.filter(|_| one.left_with_no_starter.is_none());
             match starter {
                 Some(by) => starters.insert(landed, by.clone()),
                 None => starters.remove(&landed),
@@ -1355,9 +1386,11 @@ impl Starts {
             };
             // The quest a line keeps is the asking cell's, which a
             // carry's arrival names the starter only where it is the
-            // cell its session left with.
+            // cell its session left with, and which a line that says
+            // its session left with no starter names nobody's.
             let left = one.left_started_by.as_ref();
-            let asked = left.is_none_or(|left| Some(left) == one.started_by.as_ref());
+            let asked = left.is_none_or(|left| Some(left) == one.started_by.as_ref())
+                && one.left_with_no_starter.is_none();
             let naming = Naming {
                 title: one.title.clone(),
                 owner: one.owner.clone(),
@@ -1919,6 +1952,7 @@ mod tests {
             reopens: None,
             carried: None,
             left_started_by: None,
+            left_with_no_starter: None,
             arrives: false,
             machine: None,
             held: None,
@@ -2590,13 +2624,29 @@ mod tests {
             format!("{line}\n")
         };
         let agent = By::Agent(Kind::Fence);
+        // One that says its session left with no starter, as the node's
+        // own resume of a session whose failed carry kept none does.
+        let unstarted = |held: &str, left: Option<&str>| {
+            let said = line(agent, Some("HARBOR"), held, left);
+            let mut kept: serde_json::Value = serde_json::from_str(&said).expect("a line");
+            kept["left_with_no_starter"] = serde_json::json!("s-harbour");
+            format!("{kept}\n")
+        };
         let lines = [
             line(By::Person, None, "h-1", Some("OSPREY")),
             line(By::Person, None, "h-2", None),
             line(agent, Some("HARBOR"), "h-3", Some("OSPREY")),
             line(agent, Some("HARBOR"), "h-4", None),
             line(agent, Some("HARBOR"), "h-5", Some("HARBOR")),
+            unstarted("h-6", None),
+            line(agent, Some("HARBOR"), "h-7", None),
+            unstarted("h-7", None),
+            unstarted("h-8", Some("OSPREY")),
         ];
+        assert!(
+            !lines[3].contains("left_with_no_starter"),
+            "a line says that word only where it is so"
+        );
         let file = dir.path().join("carried.jsonl");
         std::fs::write(&file, lines.concat()).expect("a book");
         let book = Starts::at(file);
@@ -2614,6 +2664,12 @@ mod tests {
              the cell that asked it; the person's other starts name none, and an \
              agent's its asker"
         );
+        assert_eq!(
+            ["h-6", "h-7", "h-8"].map(|held| starters.of("tern", held)),
+            [None, None, None],
+            "one that says its session left with no starter names none, whatever an \
+             older line named for its hold or it says of a starter beside"
+        );
         let named = book.named();
         let quest = |held| {
             named
@@ -2622,10 +2678,20 @@ mod tests {
         };
         let harbours = Some("QEST-20261112-HARBOR");
         assert_eq!(
-            ["h-3", "h-4", "h-5"].map(quest),
-            [None, harbours, harbours],
+            ["h-3", "h-4", "h-5", "h-6"].map(quest),
+            [None, harbours, harbours, None],
             "the quest its line keeps is the asking cell's, so it is named the starter's \
              only where that cell is"
+        );
+        let asker = |held| {
+            named
+                .of("tern", held)
+                .is_some_and(|naming| naming.asked_by.is_some())
+        };
+        assert_eq!(
+            ["h-4", "h-6"].map(asker),
+            [true, false],
+            "and nobody is named as asking for the cell of one that left with no starter"
         );
     }
 
