@@ -17,6 +17,13 @@ const VERSION = 1;
 // What's read from a look's file only for the shell's own use, never
 // written back.
 const OWN = ["since", "resolved", "file", "words", "offers"];
+// What only the shell gives a look, and only to one a session raised as
+// its want (LookWants.js's look): `want`, the session and the want Joel's
+// answer goes back through, and `shows`, by which opening it answers it.
+// A file is written by any session, so one naming them could send his
+// pick on its row to another session's want, a gate's yes among them
+// (#9015's round); they're never read from one.
+const GIVEN = ["want", "shows"];
 // How many of a look's choices are offered, as the harness writes at most
 // four (85PKB2, 2026-11-12).
 const OFFERED = 4;
@@ -54,9 +61,11 @@ function look(text) {
         return null;
     }
     // Never a "__proto__" key, which as an own key of the parse would
-    // become the copy's prototype and so lend it a cell it doesn't name.
+    // become the copy's prototype and so lend it a cell it doesn't name;
+    // nor what only the shell gives one (GIVEN).
     const kept = {};
-    for (const key of Object.keys(read).filter(name => name !== "__proto__")) {
+    const unread = name => name === "__proto__" || GIVEN.includes(name);
+    for (const key of Object.keys(read).filter(name => !unread(name))) {
         kept[key] = read[key];
     }
     return Object.assign(kept, {
