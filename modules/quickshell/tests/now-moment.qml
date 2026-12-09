@@ -2974,13 +2974,22 @@ ShellRoot {
                 && JSON.stringify(now.looksSeenAway) === "{}",
             JSON.stringify([sentFrom(answeredAway), now.looksSeenAway]));
         // A choice pressed on one out of reach is kept the same way, not sent to be said
-        // unsent; and one whose want is lowered before its machine is back is sent nothing,
-        // its session's next want a look of its own.
+        // unsent, where it says only that he saw it: any other is neither kept nor sent,
+        // and its look stays. One whose want is lowered before its machine is back is sent
+        // nothing, its session's next want a look of its own.
         now.lookAnswers = {};
         Sessions.wanting = [];
         Sessions.shownBeyondReach = awayRoom;
         const pressedLook = wantsRead()[0] ?? null;
         const answeredPressed = agents.answered.length;
+        if (pressedLook !== null)
+            now.answerLook(pressedLook, { value: "yes", label: "Yes" });
+        expect("a choice among several pressed on one out of reach is neither kept nor sent",
+            wantsRead().length === 1 && JSON.stringify(now.looksSeenAway) === "{}"
+                && agents.answered.length === answeredPressed
+                && !(pressedLook?.id in now.lookAnswers),
+            JSON.stringify([wantsRead().length, now.looksSeenAway,
+                sentFrom(answeredPressed), now.lookAnswers]));
         if (pressedLook !== null)
             now.answerLook(pressedLook, { value: "seen", label: "Just See" });
         const pressedLeft = [wantsRead().length, agents.answered.length - answeredPressed,

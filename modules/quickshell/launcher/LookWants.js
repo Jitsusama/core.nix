@@ -167,6 +167,13 @@ function openAnswers(one) {
     return one.want !== undefined && one.shows === true ? Shows.SEEN : null;
 }
 
+// Whether `choice` says only that he saw it: the one answer kept to send later, at an instant
+// no Return of his stands behind, since "he saw it" is true of what his Return gave whatever
+// the want has become by then, and a choice among several isn't (HBZALA, 2026-12-09).
+function saysSeen(choice) {
+    return choice?.value === Shows.SEEN;
+}
+
 // `held`, what Joel gave each look he read while its session's machine was out of reach, by
 // the look's id (Now.qml's looksSeenAway), with `choice` kept for `id`, or `id` let go where
 // `choice` is null. One whose want was lowered meanwhile is named by no look again and stays

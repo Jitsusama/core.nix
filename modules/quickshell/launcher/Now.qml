@@ -1536,8 +1536,14 @@ Provider {
         // gave is kept, the look leaves his list at once, and it's sent as the machine
         // comes back (looksSeenAway). A choice pressed then went out as any answer and
         // was said unsent, and one opened stayed to read with nothing he could do to
-        // take it away (2026-12-09).
+        // take it away (2026-12-09). Only that he saw it is kept so: a choice among
+        // several is neither kept nor sent, and its look stays (LookWants.js's saysSeen).
         if (one.want !== undefined && one.unreached === true) {
+            if (!LookWants.saysSeen(choice)) {
+                console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: its `
+                    + "session's machine is out of reach, and only that he saw it is kept");
+                return;
+            }
             looksSeenAway = LookWants.readAway(looksSeenAway, one.id, choice);
             console.info(`Now: look ${Presented.quoted(one.id)} was read while its session's `
                 + "machine is out of reach: off his list, and said so to it once it's back");
