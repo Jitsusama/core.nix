@@ -462,7 +462,7 @@ def test_an_account_says_a_btrfs_disks_own_lines_which_sum_to_it(account: Accoun
     assert 0 < pool["metadata"]["stored_bytes"] < pool["metadata"]["chunks_bytes"], said
     assert said["free_bytes"] <= pool["data"]["empty_bytes"] + pool["unallocated_bytes"], said
     words = account.run(f"{GUARD} account /home")
-    assert "metadata chunks' empty room" in words and "only a balance hands" in words, words
+    assert "only a balance hands those chunks back" in words, words
 
 
 def test_once_filling_an_idle_target_goes_and_a_fresh_one_and_a_cache_stay(
