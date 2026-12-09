@@ -688,6 +688,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Records that a link with `machine` was let in at `at`.
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()>;
 
+    /// When a link with `machine` was last let in on its hello's word
+    /// alone, in milliseconds since the epoch, if one ever was: no
+    /// key its link came in by proved its name and no dial of this
+    /// machine's held it to one, so any end could have said it.
+    fn let_in_by_word_at(&self, machine: &str) -> Option<i64>;
+
+    /// Records that the link with `machine` let in at `at` was let in
+    /// on its hello's word alone.
+    fn mark_let_in_by_word(&self, machine: &str, at: i64) -> io::Result<()>;
+
     /// Until when a link that runs apart from this machine's node, as
     /// the end of one another machine dialled does, last stood over
     /// what this store holds, in milliseconds since the epoch, if one
@@ -1357,6 +1367,10 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
         && said.state == Readiness::Ready
     {
         said.state = Readiness::Unreachable;
+        // But the machines its links stood with, which it named as of
+        // then: no link says them now, and they would read as
+        // standing for as long as it stayed out of reach.
+        said.stands.clear();
         if let Err(error) = store.put_machine(&said) {
             said!("couldn't mark {machine} out of reach: {error}");
         }
@@ -1410,6 +1424,10 @@ pub fn reached(store: &impl Store, machine: &str) -> Revived {
     // made by the same: a node that stays silent begins no lane, so
     // none is asked of it on a word from before its link dropped.
     said.made_by = None;
+    // And the machines its own links stood with, as of its last word
+    // before the drop: its link's end says them anew with its
+    // machine, and until it does none is known to stand.
+    said.stands.clear();
     match store.put_machine(&said) {
         Ok(()) if told => Revived::Unsaid,
         Ok(()) => Revived::Whole,

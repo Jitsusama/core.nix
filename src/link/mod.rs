@@ -1666,7 +1666,7 @@ async fn run_paced(
     // the worker mark it sets as soon as the node can ask anything of
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
-    let began = admitted(&store, &other.machine, worker)?;
+    let began = let_in(&store, &other.machine, (worker, name_pinned))?;
     let (handed_on, handed) = watch::channel(None);
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
@@ -4049,6 +4049,35 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
     Ok(before)
 }
 
+/// Lets a link with `machine` in ([`admitted`]), keeping too where its
+/// name is its hello's word alone: `pinned` says whether a key its
+/// link came in by proved the name, or this node's dial holds it to
+/// one. Any end that dials in by no key says whatever name it
+/// chooses, so a link let in so is named to no other machine as one
+/// that stands ([`links_standing`]). The mark is as of the admission
+/// just kept, so the next link with that machine a key or a dial
+/// holds to its name reads as let in since.
+fn let_in(
+    store: &impl Store,
+    machine: &str,
+    (worker, pinned): (bool, bool),
+) -> io::Result<Option<i64>> {
+    let began = admitted(store, machine, worker)?;
+    if !pinned {
+        let at = store.admitted_at(machine).unwrap_or_else(now);
+        store.mark_let_in_by_word(machine, at)?;
+    }
+    Ok(began)
+}
+
+/// Whether the link last let in with `machine` was let in on its
+/// hello's word alone ([`let_in`]): none let in since its mark.
+fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
+    let admitted = store.admitted_at(machine);
+    (store.let_in_by_word_at(machine))
+        .is_some_and(|at| admitted.is_none_or(|admitted| at >= admitted))
+}
+
 /// Whether a link of this machine's own with `machine` stands, as the
 /// store's marks say: one was let in ([`admitted`]) and none has
 /// dropped since ([`End::leave`]). One that a newer link took over
@@ -4072,7 +4101,9 @@ fn link_stands(store: &impl Store, machine: &str) -> bool {
 /// marks its link at each keep ([`KEEP_EVERY`]), as of when it last
 /// heard the other, so five cover an end slow to keep. A link whose
 /// catch-up takes longer than that leaves its mark where the last
-/// link did until it is done, and its machine unnamed meanwhile.
+/// link did until it is done, and its machine unnamed meanwhile; so
+/// does one whose end spends longer than that in one act of a share,
+/// through which it keeps nothing, until the act ends.
 const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// The machines whose own link with this one stands at `now`, in
@@ -4081,7 +4112,12 @@ const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// whose link was let in with no drop marked since ([`link_stands`])
 /// and was marked standing, or let in, within [`STOOD_WITHIN`], with
 /// a session or none; [`stubs::MOST`] at most, in the order of their
-/// names.
+/// names. None is named whose link was let in on its hello's word
+/// alone ([`let_in_by_word`]): its name is whatever its end chose,
+/// and this names it to a machine that may rest a link of its own
+/// on the word. Nor is one whose mark is more than a keep ahead of
+/// this machine's clock, which no link that stands lays, nor one
+/// whose marks can't be read.
 ///
 /// A link killed outright, or stopped with its node, marks no drop,
 /// and one that held no session marks none out of reach either, so
@@ -4090,10 +4126,12 @@ const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// minute while it does, and stops with it.
 fn links_standing(store: &impl Store, there: &str, now: i64) -> Vec<String> {
     let lately = now.saturating_sub(millis(STOOD_WITHIN));
+    let ahead = now.saturating_add(millis(KEEP_EVERY));
     let stands = |name: &String| {
         name != there
             && link_stands(store, name)
-            && store::last_linked(store, name).is_some_and(|at| at >= lately)
+            && !let_in_by_word(store, name)
+            && store::last_linked(store, name).is_some_and(|at| (lately..=ahead).contains(&at))
     };
     let names: BTreeSet<String> = (store.machines().into_iter())
         .map(|machine| machine.name)
@@ -11905,9 +11943,10 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         machine.links.clone_from(&self.linked.here);
-        // Read with each word of the machine and not as a link moves:
-        // links that drop and return by turns would else have the
-        // machine said, and written where it is heard, at each.
+        // Read with each word of the machine, and not as a link moves,
+        // which says the last reading again ([`Self::relink`]): links
+        // that drop and return by turns would else have the machine
+        // said, and written where it is heard, at each.
         machine.stands = if self.names_standing() {
             links_standing(&self.store, &self.other, now())
         } else {

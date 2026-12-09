@@ -717,13 +717,21 @@ impl Linked {
     }
 }
 
+/// The longest name kept of those an end says ([`links_heard`]), in
+/// bytes: a machine's record is a file under its name, and no file's
+/// name is longer, so no machine this one could link is dropped by
+/// it.
+const LONGEST_NAME: usize = 255;
+
 /// Keeps of `said`, the machines an end says it links itself, each
-/// that is a machine's name as a way's is ([`safe`]), [`MOST`] at
-/// most, and answers how many were dropped: what an end says is
-/// bounded where it is heard.
+/// that is a machine's name as a way's is ([`safe`]) and no longer
+/// than [`LONGEST_NAME`], [`MOST`] at most, and answers how many
+/// were dropped: what an end says is bounded where it is heard, in
+/// how many names and in how long each is, since no line of a link
+/// after its hello is held to a length.
 pub fn links_heard(said: &mut Vec<String>) -> usize {
     let all = said.len();
-    said.retain(|name| safe(name).is_ok());
+    said.retain(|name| name.len() <= LONGEST_NAME && safe(name).is_ok());
     said.truncate(MOST);
     all - said.len()
 }
