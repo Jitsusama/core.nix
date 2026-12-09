@@ -239,7 +239,10 @@ fn camera_check(context: &Context, device: Option<&str>) -> Result<(), Failure> 
         },
     };
     let now = seconds_now() * 1000;
-    // When he was told in the last day, so a fault that came back says so.
+    // When he was warned in the last day, so a warning that isn't the
+    // day's first says so. A file that can't be read counts none: the
+    // worst is a second warning that reads as a first, and it's written
+    // whole again at this one.
     let tellings = folder().join("camera-told.json");
     let mut told = None;
     let what = if read {
@@ -269,19 +272,21 @@ fn camera_check(context: &Context, device: Option<&str>) -> Result<(), Failure> 
         // couldn't be sent keeps the meeting due for the next minute.
         camera::Outcome::Tell(fault) => {
             let earlier = camera::checked(&tellings, now);
-            let again = camera::again(earlier.len()).map_or_else(String::new, |n| format!(", {n}"));
             let noticed = notice(&camera::told(meeting, now, read, &fault, earlier.len()));
             told = Some(earlier);
-            (format!("{}: {fault}{again}", node.display()), noticed)
+            (format!("{}: {fault}", node.display()), noticed)
         }
     };
+    let before = told.as_ref().map_or(0, Vec::len);
+    // The meeting first: one that couldn't be kept is checked again next
+    // minute, and its warning then mustn't count this one as another.
     let kept = if noticed.is_ok() {
-        let telling = told.map_or(Ok(()), |earlier| keep(&tellings, earlier, now));
-        keep(&file, starts, meeting.start).and(telling)
+        keep(&file, starts, meeting.start)
+            .and_then(|()| told.map_or(Ok(()), |earlier| keep(&tellings, earlier, now)))
     } else {
         Ok(())
     };
-    said(format!("{line} before {}", meeting.title))?;
+    said(camera::journalled(&line, &meeting.title, before))?;
     noticed.and(kept)
 }
 
