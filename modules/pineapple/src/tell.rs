@@ -200,19 +200,32 @@ fn sentence(text: &str) -> String {
     })
 }
 
-/// Each saying among `lines` once, as it was first written down. A
-/// round weighed again, its mark never kept, writes a message's line a
-/// second time, and that is the same saying, heard when it first was.
-fn sayings<'a>(lines: impl Iterator<Item = &'a Value>) -> Vec<&'a Value> {
+/// Each saying among `lines` once, in the order each was first written
+/// down: as it was last written, heard when it first was. A round
+/// weighed again, its mark never kept, writes a message's line a second
+/// time, and that is the same saying, no later than it was; what the
+/// later weighing made of it is what a row shows and Joel's press takes
+/// (src/acts.rs). A line that gives no key is a saying of its own.
+fn sayings<'a>(lines: impl Iterator<Item = &'a Value>) -> Vec<Value> {
     let heard = |line: &Value| line["heard_at"].as_u64().unwrap_or(0);
-    let mut first: BTreeMap<&str, &Value> = BTreeMap::new();
+    let mut places: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut said: Vec<Value> = Vec::new();
     for line in lines {
-        let kept = first.entry(text(line, "key")).or_insert(line);
-        if heard(line) < heard(kept) {
-            *kept = line;
+        let place = match text(line, "key") {
+            "" => said.len(),
+            key => *places.entry(key).or_insert(said.len()),
+        };
+        if place == said.len() {
+            said.push(line.clone());
+            continue;
+        }
+        let first = heard(&said[place]).min(heard(line));
+        said[place] = line.clone();
+        if let Some(fields) = said[place].as_object_mut() {
+            fields.insert("heard_at".to_owned(), json!(first));
         }
     }
-    first.into_values().collect()
+    said
 }
 
 fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
@@ -238,7 +251,8 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     }
     let heard_at = record["heard_at"].as_u64().unwrap_or(0);
     // Said again in its thread since, so Joel's row counts the repeats
-    // nobody was answered for.
+    // nobody was answered for: each once, by when it was first heard, so
+    // a stop said before this one and written again after is no repeat.
     let thread = decisions
         .iter()
         .find(|line| line["key"] == stop.id.as_str())
@@ -247,9 +261,10 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
         thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
             && line["verdict"] == "stop"
             && line["key"] != stop.id.as_str()
-            && line["heard_at"].as_u64().unwrap_or(0) >= heard_at
     }))
-    .len();
+    .iter()
+    .filter(|said| said["heard_at"].as_u64().unwrap_or(0) >= heard_at)
+    .count();
     let mut acts = vec![act("resume", &key)];
     if !everything {
         acts.push(act("widen", &key));
@@ -298,7 +313,8 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
             .max()
     };
     let mut groups: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
-    for line in sayings(kept.decisions.iter()) {
+    let said = sayings(kept.decisions.iter());
+    for line in &said {
         let Some((what, _)) = alerted(text(line, "verdict")) else {
             continue;
         };
@@ -413,6 +429,8 @@ pub fn said_reach(reach: &str, words: &Words) -> String {
 mod tests {
     use super::*;
 
+    mod twice;
+
     #[test]
     fn what_was_said_is_shown_on_one_line_and_cut_when_long() {
         assert_eq!(
@@ -509,7 +527,6 @@ mod tests {
             decisions: vec![
                 line("slack:C1:1.0", "slack:C1:0.5", "stop", 10),
                 line("slack:C1:2.0", "slack:C1:0.5", "stop", 20),
-                line("slack:C1:2.0", "slack:C1:0.5", "stop", 25),
             ],
             acted: Vec::new(),
             parked: vec![
@@ -528,10 +545,7 @@ mod tests {
             row["title"], "Someone stopped agents on pull request example/shop#12",
             "titled in the launcher's words, with no ids"
         );
-        assert_eq!(
-            row["count"], 2,
-            "said twice in its thread, the second written down twice"
-        );
+        assert_eq!(row["count"], 2, "said twice in its thread");
         assert_eq!(verbs(row), ["resume", "widen"], "resume and widen");
         assert_eq!(row["acts"][0]["costly"], true, "a resume asks once first");
         assert_eq!(row["acts"][1]["costly"], false, "a widen acts at once");
@@ -676,7 +690,6 @@ mod tests {
     fn alerts_in_one_thread_are_one_row_until_acted_on() {
         let mut kept = Kept {
             decisions: vec![
-                line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 38),
                 line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 20),
                 line("slack:C1:3.0", "slack:C1:0.5", "waved:joke", 30),
                 line("slack:C1:4.0", "slack:C2:0.5", "nothing", 30),
@@ -690,10 +703,7 @@ mod tests {
             row["key"], "pineapple:joke:slack:C1:0.5",
             "keyed by its thread"
         );
-        assert_eq!(
-            row["count"], 2,
-            "counting both, the first written down twice"
-        );
+        assert_eq!(row["count"], 2, "counting both");
         assert_eq!(row["saying"], "slack:C1:3.0", "naming the latest");
         assert_eq!(
             row["title"], "Someone joked, on pull request example/shop#12",
@@ -702,10 +712,7 @@ mod tests {
         assert_eq!(verbs(row), ["stop", "dismiss"], "stop and dismiss");
         kept.acted
             .push(json!({"at": 35, "act": "dismiss", "key": row["key"]}));
-        assert!(
-            rows(&kept, 40, &words()).is_empty(),
-            "gone once dismissed, though one was written down again after, in any order"
-        );
+        assert!(rows(&kept, 40, &words()).is_empty(), "gone once dismissed");
         kept.decisions
             .push(line("slack:C1:5.0", "slack:C1:0.5", "waved:joke", 50));
         let again = rows(&kept, 60, &words());
