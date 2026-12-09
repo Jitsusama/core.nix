@@ -307,6 +307,13 @@ areas sharing one would hide one from a reader:
   asks as who asked it, and goes no further with a done file
   another holds. One it carried on for the person brings its
   session back as any is and tells no cell how it ended.
+  One whose every start began nowhere is brought back as at its
+  share: a start this node's placement answered nowhere, one no
+  link took, one the far end refused in the wire's words that
+  nothing started, or one the far node declined before it began
+  it. One answered otherwise, one whose answer was lost, and one
+  asked again under a name an earlier ask went out by unanswered
+  start nothing here.
   One that runs here again, by
   that start or its own holder, has its done file marked, so no
   carry starts from it as its log opens, but for one written afresh

@@ -7946,8 +7946,11 @@ the room's node serves no such record, the one it says it runs, with
 its own work alone. The node keeps the carry as the person's,
 carries it on as it does a session's own, and starts the session on
 the room beside naming nobody, as the person's carry does. Where
-nothing starts there it runs the session again on the room it left,
-so a room that refuses leaves it running where it was; no cell is
+its node proves that nothing began there (`start-unsent`, below), it
+runs the session again on the room it left, so a room beside that
+refuses the arrival leaves it running where it was; where a start's
+answer was lost or says anything else, the session may have begun
+there and rests closed in its handover. No cell is
 told how it ended, since none ordered it. The machine that asked the
 room goes on telling of that carry, as the person's and not left,
 for an hour from the room's answer, in its memory alone: the room
@@ -8221,16 +8224,30 @@ At its `start`, `close` or `answer` step a start may have been asked
 there, so the node starts nothing here, and says so to whoever
 ordered it and in its log, with the step.
 
-One `start` step asked none. Where this node's own placement
-answered every start the carry asked with `nowhere`, and none went
-to a link, nothing of the carry left this machine: so it is when the
-machine it goes to was stopped after the share. The node keeps that
+One `start` step began none. Where every start the carry asked
+began nowhere, nothing of the carry runs where it went. A start
+began nowhere by one of four readings and no other. This node's own
+placement answered it `nowhere`: so it is when the machine it goes
+to was stopped after the share. No link took the ask. The end of
+the link it went to refused it in words that open
+`nothing started: `, which an end says only of an ask it refused
+before it handed its node anything; this node's own end hands those
+words on so only from an end that said `seats`, and words them
+otherwise from any other. Or that machine's node refused it before
+it began it, in the words a start past room is placed elsewhere on:
+it takes none now, or lacks what would begin one. By then its end
+had marked the quest's handover as taken from this machine, which
+lets that end take what this machine holds under its own folder of
+that handover and nothing more, and stands until a person takes the
+quest back there. The node keeps that
 failure by a step of its own, `start-unsent`, and does of it what it
 does at a `push` or `share` step, the word saying
 `"step": "start-unsent"`. A cell is told the carry's own `start`
-step. A start refused for any other reason, as one under a name an
-earlier ask went out by, proves nothing, and one such leaves the
-carry failed at `start`. A harness that doesn't know the step
+step. A start answered otherwise, one whose answer was lost once a
+link took it, and one asked again under a name an earlier ask went
+out by unanswered each prove nothing, and one such leaves the
+carry failed at `start`: a guess there could start a session
+twice. A harness that doesn't know the step
 refuses the session's log as carried away, so the node starts such a
 session only where its carry's line keeps `start-unsent` among
 `carryFailedSteps`: the steps the session's presence said its
@@ -12845,7 +12862,7 @@ any start is; and so, at the node
 that carries a carry on, are that carry's trees until a start of it
 began there: a carry asks the starts of the sessions it told first,
 then its trees', then those of sessions it didn't tell, and one of
-which nothing left still ends `start-unsent`. While the trees'
+which nothing began still ends `start-unsent`. While the trees'
 start runs, its machine's node counts it among the sessions it
 holds, so a start asked there meanwhile may be refused as full. The
 room a

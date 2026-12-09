@@ -736,7 +736,7 @@ pub fn failed_at(line: &Value) -> Option<(String, String)> {
 /// any start is asked ([`carry_told`]), so nothing of it runs there.
 /// At its start step a start was asked whose answer may be lost, and
 /// past it something started, so neither says that; where its node
-/// proved that no start of it left the machine, it keeps the step as
+/// proved that no start of it began anywhere, it keeps the step as
 /// [`START_UNSENT`], which does.
 #[must_use]
 pub fn asked_no_start(step: &str) -> bool {
@@ -747,9 +747,13 @@ pub fn asked_no_start(step: &str) -> bool {
 }
 
 /// The step this machine's node keeps a carry it carried on as failed
-/// at, in place of `start`, where this node's own placement answered
-/// every start the carry asked with nowhere and none went to a link:
-/// nothing of it runs where it went. Until 9 December 2026 a room
+/// at, in place of `start`, where every start the carry asked began
+/// nowhere: this node's own placement answered it nowhere, or the
+/// link it went to answered in words that prove nothing began there,
+/// and none went to a link that answered otherwise or not at all.
+/// Nothing of it runs where it went. The name is older than the
+/// second reading and is kept, since the harness believes it letter
+/// for letter. Until 9 December 2026 a room
 /// stopped after the share had its carry stand failed at `start`, by
 /// which a start may have been asked, so its session rested closed
 /// here and started nowhere (a reader's read of that day). The word

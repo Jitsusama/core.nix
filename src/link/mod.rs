@@ -6988,8 +6988,26 @@ impl<S: Store> End<S> {
     }
 
     /// Hands the other end's `reply` to `ask` to its asker; one that has
-    /// given up on it is answered to nobody.
+    /// given up on it is answered to nobody. A refusal that opens
+    /// with [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) is
+    /// handed on so only from an end that said it reads and says
+    /// those words (`seats` in its hello): an older end sends its
+    /// node's words back as they came and promises nothing by them,
+    /// so from one they are handed on as that end's words, which no
+    /// asker reads as the promise. What it gives: the node that asked
+    /// may run a session again where it was on those words alone,
+    /// and never on an end that didn't mean them.
     fn started(&mut self, ask: u64, reply: Reply) {
+        let reply = reply.map_err(|why| {
+            if !self.said.seats && crate::wire::nothing_started(&why) {
+                format!(
+                    "{} answered, promising nothing by the words: {why}",
+                    self.other
+                )
+            } else {
+                why
+            }
+        });
         self.carrying_back.answered(ask);
         if let Some(answer) = self.asks.remove(&ask) {
             let _ = answer.send(reply);
@@ -66627,5 +66645,51 @@ mod tests {
             None,
             "it is still asked a take of the harness"
         );
+    }
+
+    // A lead's term of 9 December 2026: a node runs a session again
+    // where it was on the words that nothing started only from an end
+    // that said it reads and says them. An older end sends its node's
+    // words back as they came and promises nothing by them, so a
+    // refusal of its that opens so is handed to its asker as that
+    // end's words, which read as any other failure.
+    #[tokio::test]
+    async fn a_refusal_that_nothing_started_is_handed_on_so_only_from_an_end_that_said_seats() {
+        for seats in [true, false] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let hello = Hello {
+                seats,
+                ..realm("tern").hello()
+            };
+            let (mut lines, mut far_writing, asks) = skiff_asking_tern(dir.path(), hello).await;
+            let Frame::Start { start, .. } = start_of(0) else {
+                panic!("a start");
+            };
+            let mut asking = std::pin::pin!(asks.ask_within("tern", *start, PATIENCE));
+            let asked = tokio::select! {
+                biased;
+                asked = heard_until(&mut lines, |frame| matches!(frame, Frame::Start { .. })) => asked,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            let Some(Frame::Start { ask, .. }) = asked.last() else {
+                panic!("the start crosses: {asked:?}");
+            };
+            let reply = Err(format!(
+                "{}tern starts no arrival for skiff: {UNTOLD}",
+                crate::wire::NOTHING_STARTED
+            ));
+            says(&mut far_writing, &[Frame::Started { ask: *ask, reply }]).await;
+            let why = tokio::time::timeout(PATIENCE, asking)
+                .await
+                .expect("the answer comes back")
+                .expect("tern answered it")
+                .expect_err("tern refused it");
+            assert_eq!(
+                crate::wire::nothing_started(&why),
+                seats,
+                "it reads as nothing started only from an end that said so: {why}"
+            );
+            assert!(why.contains(UNTOLD), "and why is kept whole: {why}");
+        }
     }
 }
