@@ -1,6 +1,6 @@
 //! A stop Joel pressed is weighed by his press where a resume of his is
 //! weighed once it stands (`as_joel` in src/resume.rs): what a press
-//! writes is what that weighing reads.
+//! writes is what that weighing reads, as is what a widening writes.
 
 use super::*;
 
@@ -44,4 +44,78 @@ fn a_stop_joel_pressed_is_weighed_by_his_press_against_a_resume_of_his() {
         );
         let _ = fs::remove_dir_all(&dir);
     }
+}
+
+/// Whether a resume of Joel's said at `said`, in microseconds, leaves
+/// the stop `id` of `dir` standing.
+fn outlasts(dir: &Path, id: &str, said: u128) -> bool {
+    let ended = resume::as_joel(&dir.join("stops"), "all", 80_000, said, false)
+        .expect("the resume is weighed");
+    ended.is_empty() && record_of(dir, id)["resumed"].is_null()
+}
+
+/// Keeps in `dir` a live stop said forty seconds in, which a resume of
+/// Joel's said fifty seconds in would end as it stands, answering its
+/// record.
+fn kept(dir: &Path) -> Value {
+    let said = json!({"id": "s1", "shadow": false, "reaches": ["pr:example/shop#12"],
+        "said_at": "40.000000", "heard_at": 41_000, "fell_back": false, "by_joel": false,
+        "resumed": null});
+    fs::write(dir.join("stops/s1.json"), said.to_string()).expect("a stop is written");
+    said
+}
+
+#[test]
+fn a_press_whose_mark_cant_be_written_answers_all_the_same_and_says_the_stop_is_unmarked() {
+    let dir = state("weighed-unmarked");
+    let said = kept(&dir);
+    let stops = dir.join("stops");
+    // A folder where the marked record would be written first.
+    fs::create_dir(stops.join("s1.new")).expect("a folder in a record's way");
+    let (stands, told) = stood(&stops, "s1", &json!({"id": "s1", "heard_at": 60_000}));
+    fs::remove_dir(stops.join("s1.new")).expect("the folder is taken out of the way");
+    assert!(
+        stands.is_ok()
+            && told.len() == 1
+            && told[0].starts_with("<4>couldn't mark the stop of s1 as pressed where it stands")
+            && record_of(&dir, "s1") == said
+            && !outlasts(&dir, "s1", 50_000_000),
+        "a mark that can't be written fails no press and is said, the stop standing \
+         as it did, for a resume said before the press to end: {stands:?} {told:?}"
+    );
+}
+
+#[test]
+fn a_live_stop_joel_pressed_or_widened_where_it_stood_outlasts_his_resume_said_before() {
+    let dir = state("weighed-untouched");
+    kept(&dir);
+    assert!(
+        !outlasts(&dir, "s1", 50_000_000),
+        "a stop said before the resume, neither pressed nor widened, is ended by it"
+    );
+    let dir = state("weighed-pressed-where-it-stood");
+    kept(&dir);
+    stand(
+        &dir.join("stops"),
+        "s1",
+        &json!({"id": "s1", "heard_at": 60_000}),
+    )
+    .expect("pressed");
+    let made = record_of(&dir, "s1");
+    assert!(
+        made["pressed"] == json!({"at": 60_000, "by": BY})
+            && outlasts(&dir, "s1", 50_000_000)
+            && !outlasts(&dir, "s1", 70_000_000),
+        "a press that found the stop standing marks when it was, so a resume said \
+         before the press leaves the stop and one said after ends it: {made}"
+    );
+    let dir = state("weighed-widened");
+    kept(&dir);
+    widen(&dir.join("stops"), "s1", 60_000).expect("widened");
+    assert!(
+        outlasts(&dir, "s1", 50_000_000) && !outlasts(&dir, "s1", 70_000_000),
+        "a widening keeps when it was, so a resume said before it leaves the stop \
+         and one said after ends it: {}",
+        record_of(&dir, "s1")
+    );
 }
