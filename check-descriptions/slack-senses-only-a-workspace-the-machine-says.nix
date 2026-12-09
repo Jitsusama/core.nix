@@ -8,5 +8,7 @@
   reader's own cases hold it to, and one that doesn't says none; and the machine is warned
   while it says the word and opens no unit of the workspace, of each unit of Slack it opens
   that nothing on it reads, while it says the word and no realm, and while it says the
-  workspace's id and no word
+  workspace's id and no word; and a machine that senses gives the harness's sessions the same
+  word to sense Slack by, beside its other harness settings, and one that doesn't declares
+  none, which says nothing of a word a machine's file already keeps
 ''
