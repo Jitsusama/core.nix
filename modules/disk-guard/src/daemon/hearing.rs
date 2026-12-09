@@ -152,9 +152,10 @@ impl Guard {
     /// walk found are marked again without one. Only the walk is spared:
     /// every target is marked, so a mark lost with a folder made anew is
     /// put back hourly, as before. A target made deeper than the stamp
-    /// reads, as a crate's own target three levels below a work tree is,
-    /// goes unmarked until its folder is walked again for its age, which
-    /// fails safe: its builds keep the hour, as those in a folder that
+    /// reads, as a crate's own target three levels below a checkout that
+    /// is no subvolume of its own is, where a subvolume's record reads any
+    /// depth, goes unmarked until its folder is walked again for its age,
+    /// which fails safe: its builds keep the hour, as those in a folder that
     /// couldn't be marked do. A mark that walked no root journals no
     /// walk, so the journal's walk lines count only what read the disk.
     ///

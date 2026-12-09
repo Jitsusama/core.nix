@@ -319,6 +319,56 @@ fn old_scratch_is_sized_again_only_once_written_again() {
     );
 }
 
+// On 8 December a laptop's guard read 3 GB every hourly survey dating
+// every entry of every working quest's scratch afresh. One found written
+// an hour ago can't be old enough for hours, so it isn't read again until
+// then: here its times are set back by hand, which only a reading shows.
+#[test]
+fn quest_scratch_found_young_is_dated_again_only_once_it_could_be_old_enough() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let quests = dir(&home.join("quests"));
+    file(
+        &quests.join("QEST-20200101-ABCDEF/README.md"),
+        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
+    );
+    let workspaces = dir(&home.join("workspaces"));
+    let workspace = dir(&workspaces.join("QEST-20200101-ABCDEF"));
+    let aged = |folder: PathBuf, seconds: f64| {
+        file(&dir(&folder).join("run.log"), "x");
+        written_ago(&folder.join("run.log"), seconds);
+        written_ago(&folder, seconds);
+        folder
+    };
+    let lab = aged(workspace.join("tmp/lab"), HOUR);
+    let clone = aged(workspace.join("clone"), HOUR);
+    let config = config(&format!(
+        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+        workspaces.display(),
+        quests.display()
+    ));
+    let began = now();
+    let (found, sizes) = offers_sized(&config, began, Sizes::default());
+    assert_eq!(found, [], "scratch written an hour ago was offered");
+    aged(lab.clone(), 8.0 * DAY);
+    aged(clone.clone(), 8.0 * DAY);
+    let (found, sizes) = offers_sized(&config, began + HOUR, sizes);
+    assert_eq!(found, [], "scratch found young an hour ago was dated again");
+    let (found, sizes) = offers_sized(&config, began + 5.5 * HOUR, sizes);
+    assert_eq!(
+        found.len(),
+        1,
+        "six hours from its write only what's in tmp/ could be old: {found:?}"
+    );
+    assert_eq!(find(&found, &lab).candidate.class, Class::QuestTemp);
+    let (found, _) = offers_sized(&config, began + 11.5 * HOUR, sizes);
+    assert_eq!(
+        find(&found, &clone).candidate.class,
+        Class::QuestScratch,
+        "twelve hours from its write what's beside tmp/ wasn't dated again"
+    );
+}
+
 /// The wall seconds of a local time as a Mac's `ps -o lstart` and the
 /// harness's `startToken` give it, `Sun Nov 15 17:43:08 2026`.
 fn lstart_wall(year: i32, month: i32, day: i32, [hour, minute, second]: [i32; 3]) -> u64 {

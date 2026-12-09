@@ -8,7 +8,9 @@
 # with cargo's locks held, keeps its own until it ends. The account takes
 # nothing at all without the machine's guard vouching for the processes it
 # can't read. A target in a Btrfs subvolume is offered as one beside it is,
-# and one in a read-only snapshot isn't. A target on a disk too full to make
+# and one in a read-only snapshot isn't. A folder that is a subvolume is sized
+# again, as what holds the disks is measured, only once something was written
+# in it, which Btrfs itself says at once. A target on a disk too full to make
 # a trash in is deleted in place. With its store filling, the machine's guard expires all but
 # the newest five of a profile's generations and collects what that and
 # anything else left dead. The machine's guard says what an account's
@@ -36,6 +38,9 @@ let
       # Paced as a workstation's is, but resting a second rather than a
       # commit's thirty, so the test waits on what it proves.
       pacing.rest = "1s";
+      # Always past it, so what holds the disks is measured on a healthy
+      # disk too, which takes nothing more.
+      budget = "5%";
       sources = {
         src = {
           kind = "cargo";

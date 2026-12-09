@@ -10,6 +10,10 @@
 //! size is old enough to be walked again, and a size known this way adds
 //! nothing to the survey's shared blocks, so a block two entries share
 //! may count in both; either only misstates what a pass frees.
+//!
+//! The record also carries the entries of quests' scratch found too young
+//! to offer, as `crate::scratch::Young` keeps them, so a survey dates one
+//! again only once it could be old enough.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -71,6 +75,9 @@ pub struct Sizes {
     due: BTreeSet<PathBuf>,
     /// How long the survey under way may still spend walking again.
     left: Duration,
+    /// The entries of quests' scratch surveys found too young to offer,
+    /// kept here since both spare the next survey a read of what it knows.
+    pub young: crate::scratch::Young,
 }
 
 /// An entry's size, the stamp it was sized at, and when it was walked,
@@ -87,6 +94,10 @@ struct Known {
 struct Record {
     version: u32,
     sizes: Vec<Kept>,
+    /// Each entry found too young to offer and its last write. A file
+    /// from before they were kept has none, and each is dated once.
+    #[serde(default)]
+    young: Vec<(String, f64)>,
 }
 
 /// One entry's size as the file holds it.
@@ -106,10 +117,14 @@ impl Sizes {
     /// was kept, and a guard that won't start guards no disk.
     pub fn load(state: &Path) -> Sizes {
         let record: Option<Record> = crate::state::load(&state.join(FILE)).ok().flatten();
-        let known = record
-            .filter(|record| record.version == VERSION)
-            .map(|record| record.sizes)
-            .unwrap_or_default()
+        let record = record.filter(|record| record.version == VERSION);
+        let (sizes, kept) =
+            record.map_or_else(Default::default, |record| (record.sizes, record.young));
+        let mut young = crate::scratch::Young::default();
+        for (path, written) in kept {
+            young.keep(PathBuf::from(path), written);
+        }
+        let known = sizes
             .into_iter()
             .filter(|kept| kept.stamp.is_finite() && kept.walked.is_finite())
             .map(|kept| {
@@ -123,6 +138,7 @@ impl Sizes {
             .collect();
         Sizes {
             known,
+            young,
             ..Sizes::default()
         }
     }
@@ -143,9 +159,15 @@ impl Sizes {
                 })
             })
             .collect();
+        let young = self
+            .young
+            .kept()
+            .filter_map(|(path, written)| Some((path.to_str()?.to_owned(), written)))
+            .collect();
         let record = Record {
             version: VERSION,
             sizes,
+            young,
         };
         crate::state::save(&state.join(FILE), &record)
     }
@@ -232,13 +254,22 @@ impl Sizes {
     pub fn ended(&mut self) {
         let asked = std::mem::take(&mut self.asked);
         self.known.retain(|path, _| asked.contains(path));
+        self.young.ended();
     }
 }
 
-/// When anything near the top of `path` last changed: the newest change
-/// time of the entry and of the folders one and two levels below it that
-/// a walk goes into, its own filesystem and any writable subvolume
-/// `pool::within` lets through, or a plain file's own. A file made, renamed or deleted
+/// When anything near the top of `path` last changed, or, for a folder
+/// that is a Btrfs subvolume of its own holding no other, when anything
+/// in it did, at any depth, as the subvolume's record says
+/// (`subvolume::whole`): one question, where the listing below read
+/// every folder two levels down of each of 1,690 work trees a survey
+/// then spared.
+///
+/// Any other is listed: the newest change time of the entry and of the
+/// folders one and two levels below it that a walk goes into, its own
+/// filesystem and any writable subvolume `pool::within` lets through,
+/// each such subvolume dated whole by its record where one says so, or
+/// a plain file's own. A file made, renamed or deleted
 /// in any of those folders moves it, as does a write to a plain file; a
 /// write to a file already in a folder doesn't, nor a change three levels
 /// down or deeper. Cargo writes each new file of a target in a profile's
@@ -253,6 +284,9 @@ impl Sizes {
 /// is today; a source over a folder other accounts write would need it
 /// read through `anchor`'s no-follow opens instead.
 pub fn stamp(path: &Path) -> f64 {
+    if let Some(changed) = crate::subvolume::whole(path) {
+        return changed;
+    }
     let read = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(f64::NAN, |since| since.as_secs_f64());
@@ -284,8 +318,19 @@ pub fn stamp(path: &Path) -> f64 {
                     // broker clones is, but no other filesystem, so its
                     // size holds nothing a mount changed.
                     let path = entry.path();
-                    if meta.dev() != device && !crate::pool::within(&dir, &path) {
-                        continue;
+                    if meta.dev() != device {
+                        if !crate::pool::within(&dir, &path) {
+                            continue;
+                        }
+                        // A work tree under a root of them: its record
+                        // says more than its listing would, unread.
+                        if let Some(whole) = crate::subvolume::whole(&path) {
+                            if whole.is_nan() {
+                                return f64::NAN;
+                            }
+                            newest = newest.max(whole);
+                            continue;
+                        }
                     }
                     newest = newest.max(changed(&meta));
                     deeper.push((path, meta.dev()));

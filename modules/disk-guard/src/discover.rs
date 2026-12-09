@@ -178,8 +178,9 @@ pub fn walk_until(
 /// walk doesn't go into: a caller that kept what an unchanged one held
 /// reads it no more. One `root` holds as a target or install itself is
 /// found as ever, `spare` never asked of it. A folder the walk couldn't
-/// list, or list all of, is passed over as ever and named in `unread`,
-/// so such a caller keeps nothing for what holds it.
+/// list, or list all of, or couldn't ask what one of its entries is, is
+/// passed over as ever and named in `unread`, so such a caller knows
+/// what holds it wasn't walked whole.
 pub fn walk_sparing(
     root: &Path,
     depth: Option<usize>,
@@ -212,21 +213,22 @@ pub fn walk_sparing(
                 Err(_) => whole = false,
             }
         }
-        if !whole {
-            unread.push(dir.clone());
-        }
         let has = |name: &str| entries.iter().any(|entry| entry.file_name() == name);
         // A cargo home tags its downloads as it tags a target.
         let cargo_home = has(".package-cache") || has(".global-cache");
         for entry in &entries {
             let (name, path) = (entry.file_name(), entry.path());
             let name = name.to_string_lossy();
-            let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+            let Ok(kind) = entry.file_type() else {
+                whole = false;
+                continue;
+            };
             let downloads = cargo_home && (name == "registry" || name == "git");
-            if !is_dir || downloads || name == ".git" || name.ends_with(".git") {
+            if !kind.is_dir() || downloads || name == ".git" || name.ends_with(".git") {
                 continue;
             }
             let Ok(here) = fs::symlink_metadata(&path).map(|m| m.dev()) else {
+                whole = false;
                 continue;
             };
             if here != device && !crate::pool::within(&dir, &path) {
@@ -248,9 +250,21 @@ pub fn walk_sparing(
                 let checkout = checkout_of(&path, home);
                 with_nested(&mut found, path, checkout, home);
             } else if name == "target" {
-                for project in subdirs(&path).into_iter().filter(|p| marked(p)) {
-                    let checkout = checkout_of(&project, home);
-                    with_nested(&mut found, project, checkout, home);
+                // Listed as a walk lists, so one that won't list is named.
+                let Ok(projects) = fs::read_dir(&path) else {
+                    unread.push(path);
+                    continue;
+                };
+                for project in projects {
+                    let kind = project.and_then(|entry| Ok((entry.path(), entry.file_type()?)));
+                    let Ok((project, kind)) = kind else {
+                        whole = false;
+                        continue;
+                    };
+                    if kind.is_dir() && marked(&project) {
+                        let checkout = checkout_of(&project, home);
+                        with_nested(&mut found, project, checkout, home);
+                    }
                 }
             } else if path.join("pyvenv.cfg").is_file() {
                 if name == ".venv" {
@@ -259,6 +273,9 @@ pub fn walk_sparing(
             } else {
                 pending.push((path, level + 1, here));
             }
+        }
+        if !whole {
+            unread.push(dir);
         }
     }
     Ok(found)

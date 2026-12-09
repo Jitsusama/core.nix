@@ -18,7 +18,10 @@
 // the same row, and one not answered is said as none. A search's answer
 // to words typed over is held, and one asked before the search ended is
 // let go, what's typed after asked anew. It exits 0 once every case
-// holds, and otherwise 1, saying which didn't.
+// holds, and otherwise 1, saying which didn't. Long because every case
+// runs in that one turn, on one borrower and its link, each counting its
+// asks from those the last one made, so a part split from it would need
+// a check, a daemon stood in and a turn of its own.
 import qs
 import Quickshell
 import QtQuick

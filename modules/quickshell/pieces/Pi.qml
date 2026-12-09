@@ -9,12 +9,14 @@
 // as a notice too, Go To its window first, so Super+N and Return take him
 // to it; it's taken back once he's there or the want ends, so it never
 // takes him to a session that has moved on (WCJQSG's pivot, 2026-11-12).
-// With no pi running there's nothing to show.
+// One whose want only shows him something, a look to read, isn't one that
+// wants him here (Sessions.qml's needing). With no pi running there's
+// nothing to show.
 import qs
 import QtQuick
 
 Piece {
-    readonly property var wanting: Sessions.wanting
+    readonly property var wanting: Sessions.needing
     readonly property var first: wanting.length > 0 ? wanting[0] : null
     readonly property var ringing: Sessions.ringing
 

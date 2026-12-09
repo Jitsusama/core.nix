@@ -392,13 +392,11 @@ def test_the_launchers_sound_chooses_noise_cancelling_by_ear(desktop: Desktop) -
 
 
 def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
-    """An offer of Choose by Ear is For You's to-do, and Return goes to its microphone's.
+    """An offer of Choose by Ear is in For You's To Try, and Return goes to its microphone's.
 
-    The service leaves the offer after a call on a microphone not chosen for where it is; the
-    stand-in daemon tells it as the trial does. One path through the connection, Sound's to-do
-    reaching For You and its trail reaching Choose by Ear, and its name typed from the top
-    reaching it too; what the offer says, case by case, is
-    modules/quickshell/tests/by-ear.qml's.
+    The service leaves it after a call on a microphone not chosen for where it is; the stand-in
+    daemon tells it as the trial does. One path: Sound's offer reaching To Try, its trail and its
+    name typed from the top reaching Choose by Ear; its words are quickshell's tests/by-ear.qml's.
     """
     offer = json.dumps(
         {
@@ -409,14 +407,16 @@ def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
             "new": "spot",
         }
     )
-    left = "~/.local/state/noise-cancelled/offer"
-    desktop.as_account("mkdir -p ~/.local/state/noise-cancelled")
-    desktop.as_account(f"echo {shlex.quote(offer)} > {left}")
+    left = "~/.local/state/noise-cancelled"
+    desktop.as_account(f"mkdir -p {left} && echo {shlex.quote(offer)} > {left}/offer")
     desktop.as_account("systemctl --user start noise-cancelled-stand-in.service")
     offered = "Choose by Ear for Stand-in microphone"
     desktop.as_account("qs ipc call launcher collection on")
     desktop.launcher_ready()
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "For You")
+    desktop.step_in("ret")
+    desktop.launcher_until(lambda shown: "To Try" in shown["rows"])
+    desktop.down_to("To Try")
     desktop.step_in("ret")
     desktop.launcher_until(lambda shown: offered in shown["rows"])
     desktop.down_to(offered)
@@ -424,7 +424,7 @@ def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
     # Its microphone's Choose by Ear, waiting to record, and the offer taken.
     desktop.launcher_until(lambda shown: shown["rows"] == ["Record"])
     desktop.machine.wait_until_succeeds(
-        desktop.in_session(f"test ! -e {left}"), timeout=timedelta(seconds=10)
+        desktop.in_session(f"test ! -e {left}/offer"), timeout=timedelta(seconds=10)
     )
     desktop.close_launcher()
     # Its name typed from the top finds it again, offered or not.

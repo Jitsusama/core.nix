@@ -115,8 +115,9 @@ fn each_nix_has_what_is_left_of_the_builds_limit_when_it_begins() {
     let checks = named(parts::EACH * 2);
     let mut checks: Vec<&str> = checks.iter().map(String::as_str).collect();
     checks.insert(0, "gone");
-    // Each look at the clock finds it 200 seconds on, and the parts
-    // are built one after another.
+    // Each look at the clock finds it 200 seconds on, one as a nix
+    // begins and one as a part passes, and the parts are built one
+    // after another.
     let clock = AtomicU64::new(0);
     let spent = || clock.fetch_add(200, Ordering::Relaxed);
     let built = built_in(&told(&script), ("/a", "abc"), &checks, 0, &spent, None);
@@ -125,9 +126,10 @@ fn each_nix_has_what_is_left_of_the_builds_limit_when_it_begins() {
     let _ = fs::remove_file(&kept);
     assert_eq!(
         (built, given.as_str()),
-        (Ok(()), "1470\n1270\n1070\n870\n"),
-        "four nix begun 200 seconds apart, one of them its part's second, weren't each \
-         allowed what was left of their build's 1470 seconds then"
+        (Ok(()), "1470\n1270\n870\n470\n"),
+        "four nix, one of them its part's second, begun 200 seconds apart and 200 more \
+         after a part passed, weren't each allowed what was left of their build's 1470 \
+         seconds then"
     );
 }
 

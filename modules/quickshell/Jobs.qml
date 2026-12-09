@@ -59,6 +59,7 @@ Singleton {
         Daemon {
             socket: Sessions.nodePath
             kind: "queue"
+            readBy: "the queue"
             live: root.showing
             changesDiffer: true
             answersWhole: true

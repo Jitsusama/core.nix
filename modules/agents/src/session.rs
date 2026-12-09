@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::joels::{JoelCan, asks_joel};
+use crate::joels::{JoelCan, asks_joel, only_shows};
 use crate::standing::{self, Stands};
 
 /// One session's record, as the node holds it.
@@ -247,9 +247,14 @@ impl<'a> Session<'a> {
     /// (Joel, 2026-12-02 18:53: "we can't have things waiting on me that i
     /// can't interact with"), so its row says, leads with, ranks and acts as
     /// that, and Home's summary and the networks' counts count it so, as
-    /// the shell's For You and bell leave it out.
+    /// the shell's For You and bell leave it out. Nor does one whose want
+    /// only shows him something ask him (`joels::only_shows`).
     pub fn asks(self, joel_can: &JoelCan) -> bool {
-        self.actionable() && asks_joel(self.presence(), joel_can)
+        let shows = self
+            .presence()
+            .and_then(|presence| presence.get("wants"))
+            .is_some_and(only_shows);
+        self.actionable() && !shows && asks_joel(self.presence(), joel_can)
     }
 
     /// The kind of want it has, whoever the want is put to, such as

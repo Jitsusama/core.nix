@@ -113,15 +113,25 @@ fn asking(mut git: Command, within: &Path, commit: &str) -> Command {
 /// Each match in `grep`, as `git grep -n -z` gives it: `COMMIT:FILE`,
 /// a NUL, `LINE`, a NUL, and `TEXT` to the line's end. The file as
 /// named, the line and the text. Read in that order and not line
-/// by line, as only the NUL ends a file's name.
+/// by line, as only the NUL ends a file's name. A match reads whole
+/// to its line's end, which git gives every one. What is left once
+/// no match reads whole is given last, as a file named by all of
+/// it on no line: dropped, the matches before it vouched for a
+/// stretch nobody read.
 fn matches(grep: &str) -> impl Iterator<Item = (&str, &str, &str)> {
     let mut rest = grep;
     std::iter::from_fn(move || {
-        let (named, after) = rest.split_once('\0')?;
-        let (line, after) = after.split_once('\0')?;
-        let (text, after) = after.split_once('\n').unwrap_or((after, ""));
+        let left = std::mem::take(&mut rest);
+        let whole = left.split_once('\0').and_then(|(named, after)| {
+            let (line, after) = after.split_once('\0')?;
+            let (text, after) = after.split_once('\n')?;
+            Some(((named, line, text), after))
+        });
+        let Some((read, after)) = whole else {
+            return (!left.is_empty()).then_some((left, "", ""));
+        };
         rest = after;
-        Some((named, line, text))
+        Some(read)
     })
 }
 
@@ -258,6 +268,36 @@ impl Crates {
                     })
                 })
             })
+            .cloned()
+            .collect()
+    }
+
+    /// What [`Self::beside`] gives by these crates, the branch's, by
+    /// `mains`, or by the two taken as one tree's, in `main`'s order.
+    /// A branch behind main has two trees. A crate main added since
+    /// that reads the branch's is in main's alone, a reading the
+    /// branch added is in its own alone, and a file can reach another
+    /// through one of each. Each tree is asked alone as well, since a
+    /// folder one holds as a crate inside another crate parts files
+    /// the other tree holds as one crate's.
+    #[must_use]
+    pub fn beside_in_either(
+        &self,
+        mains: &Self,
+        branch: &[String],
+        main: &[String],
+    ) -> Vec<String> {
+        let mut joined = Self::default();
+        for (folder, reads) in self.reads.iter().chain(&mains.reads) {
+            let read = joined.reads.entry(folder.clone()).or_default();
+            read.extend(reads.iter().cloned());
+        }
+        let reached: BTreeSet<String> = [self, mains, &joined]
+            .into_iter()
+            .flat_map(|crates| crates.beside(branch, main))
+            .collect();
+        main.iter()
+            .filter(|file| reached.contains(*file))
             .cloned()
             .collect()
     }
