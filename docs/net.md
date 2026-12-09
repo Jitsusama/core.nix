@@ -107,6 +107,18 @@ only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`).
 
+Until ten minutes after it is kept, a weighing stands through what
+main has moved since it began that does reach the change, where all of
+that is files both moved that no build compiles: another writer's merge
+that landed while it ran sends no writer to weigh again behind it, and
+main's own run after the merge reads what the two make together.
+
+What is tied to a build is weighed again whatever the weighing's age: a
+file in a crate or of Rust or C source, a lock, the flake's own file and
+what judges a list file. So is a file naming a path the other side took
+away. Each weighing heard through a landing is kept as a line of
+`through.jsonl` in merge-net's state folder.
+
 A head whose pass went stale takes
 main in and is gated again
 instead. It is told why as it is turned from the merge, but for two
