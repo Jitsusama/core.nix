@@ -7816,6 +7816,40 @@ fn made_for_another(to: &str, address: &str) -> String {
     )
 }
 
+/// What this node's own carry of `address` to `to` is refused with
+/// where `to` holds the `most` sessions it holds at most
+/// ([`full_among`]), in placement's words for it: by the carry as it
+/// is judged, and to the look of a node easing itself, which then
+/// leaves `to` out.
+fn full_for_a_carry(to: &str, most: u32, address: &str) -> String {
+    let full = placement::Because::Full(most);
+    format!("{to} {full}, so {address} isn't carried there")
+}
+
+/// The most sessions each of `machines` holds, for each that holds
+/// that many now, as placement counts a start there
+/// ([`placement::full`]): by the live ones among `sessions` or what
+/// its node says it holds, the starts `loads` says were placed there
+/// since, and the most it declares or, failing that, its make
+/// `promised`.
+fn full_among(
+    machines: &[facts::Machine],
+    sessions: &[Session],
+    loads: &placement::Loads,
+    promised: &BTreeMap<String, u32>,
+) -> BTreeMap<String, u32> {
+    placement::full(machines, &holding(sessions), loads, promised)
+        .into_iter()
+        .filter_map(|miss| {
+            let most = miss.because.iter().find_map(|because| match because {
+                placement::Because::Full(most) => Some(*most),
+                _ => None,
+            })?;
+            Some((miss.machine, most))
+        })
+        .collect()
+}
+
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -16599,25 +16633,58 @@ impl<S: Store> Shared<S> {
     /// Where this node's own carry takes each session of `bound` to no
     /// more among its machines, each with why, for what its look can't
     /// read in the realm: a quest a person took back from the machine
-    /// ([`Self::taken_back_from`]), which is a file read, and a room
+    /// ([`Self::taken_back_from`]), which is a file read, a room
     /// made for another asker that agent-rooms doesn't name
-    /// ([`Self::carry_floor`]). The carry
+    /// ([`Self::carry_floor`]), and a machine of `full`, which holds
+    /// the sessions it holds at most ([`full_among`]), counted by what
+    /// this node placed and its makes promised. The carry
     /// refuses each before it is kept, in these words, so the look is
     /// told and tries the next machine.
-    fn eased_to_no_more(&self, (here, machines): &Bound) -> ease::KeptFrom {
+    fn eased_to_no_more(
+        &self,
+        (here, machines): &Bound,
+        full: &BTreeMap<String, u32>,
+    ) -> ease::KeptFrom {
         let mut kept = ease::KeptFrom::new();
         for (id, address, quest) in here {
             for to in machines {
                 let taken = quest
                     .as_deref()
                     .and_then(|quest| self.taken_back_from(quest, to));
-                let why = taken.or_else(|| self.carry_floor(to, address).err());
+                let why = taken
+                    .or_else(|| self.carry_floor(to, address).err())
+                    .or_else(|| Some(full_for_a_carry(to, *full.get(to)?, address)));
                 if let Some(why) = why {
                     kept.entry(id.clone()).or_default().insert(to.clone(), why);
                 }
             }
         }
         kept
+    }
+
+    /// The sessions this node knows, each of `machines`' load as of
+    /// `now`, and the most sessions each of them holds that holds
+    /// that many now ([`full_among`]): counted under the one lock
+    /// the starts they count are kept under.
+    fn held_and_full(
+        &self,
+        machines: &[facts::Machine],
+        now: jiff::Timestamp,
+    ) -> (Vec<Session>, placement::Loads, BTreeMap<String, u32>) {
+        let mut inner = self.lock();
+        let inner = &mut *inner;
+        let sessions = inner.state.sessions();
+        let loads = inner.starts.loads(machines, running(&sessions), now);
+        let full = full_among(machines, &sessions, &loads, &inner.promised);
+        (sessions, loads, full)
+    }
+
+    /// The most sessions `there` holds, where it holds that many now
+    /// ([`full_among`]).
+    fn full_now(&self, there: &facts::Machine) -> Option<u32> {
+        let machines = std::slice::from_ref(there);
+        let (_, _, mut full) = self.held_and_full(machines, jiff::Timestamp::now());
+        full.remove(&there.name)
     }
 
     /// The places this machine shares quests from, which a carry it
@@ -16680,13 +16747,7 @@ impl<S: Store> Shared<S> {
             Processes::Listed(_) | Processes::Unattended(_) => None,
         };
         let mut machines = easing::felt_here(self.as_carried(self.machines()), &self.machine, felt);
-        let (sessions, loads) = {
-            let mut inner = self.lock();
-            let inner = &mut *inner;
-            let sessions = inner.state.sessions();
-            let loads = inner.starts.loads(&machines, running(&sessions), now);
-            (sessions, loads)
-        };
+        let (sessions, loads, full) = self.held_and_full(&machines, now);
         let here: Vec<&Session> = sessions
             .iter()
             .filter(|session| session.machine == self.machine)
@@ -16748,7 +16809,7 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let kept_from = node.eased_to_no_more(&bound);
+            let kept_from = node.eased_to_no_more(&bound, &full);
             let looked = (holdings, queued, sizes, orchestrators, unparked);
             (looked, holds, (kept_eases, kept_from), on_way, sampler)
         })
@@ -19032,6 +19093,17 @@ impl<S: Store> Shared<S> {
             .find(|machine| machine.name == to);
         if there.as_ref().is_some_and(ground::starts_no_carried) {
             return Err(carried_starts_nowhere(to));
+        }
+        // Nobody asks a machine whether it takes the session of a carry
+        // the node makes to ease itself, as an asked carry's command
+        // does before its session is told: only the start is placed,
+        // once the session has left. So one bound where that start
+        // would be refused as full is refused here, before it is kept.
+        if matches!(for_whom, ForWhom::Itself)
+            && let Some(there) = &there
+            && let Some(most) = self.full_now(there)
+        {
+            return Err(full_for_a_carry(to, most, &address));
         }
         // An unfenced one bound where its node says no person works
         // arrives declaring the agent fence, so it is judged, and its
