@@ -7,5 +7,6 @@
   and leaves a key held waiting; a held key is listed once it waits on no source, never
   before; which end of several asks out at once says so; and nothing shown is listed again
   under the words listed last while a key is held, as the launcher's own source is read to ask
-  at both places that list them
+  at both places that list them and at the one that makes their rows again for an answer
+  asked again
 ''
