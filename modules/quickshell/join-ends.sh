@@ -10,8 +10,9 @@
 # usage: join-ends.sh ADDRESS COMMAND...
 #
 # What tells a join cut from one he closed is how its words ended, never
-# when or where the focus was: ssh ends 255 as its connection drops, and
-# any join that fails ends other than 0. A window Joel closes hangs up
+# when or where the focus was: ssh ends 255 as its connection drops, a
+# join killed under its window ends by its signal's code, and any join
+# that fails ends other than 0. A window Joel closes hangs up
 # everything in it, this script too, which ends there and says nothing,
 # and a join he leaves cleanly ends 0, which says nothing either. The
 # script never holds a hang-up off, or it would go on to say the join it
@@ -20,8 +21,9 @@
 # nowhere. The shell is told
 # the session's address, how the words ended and this window's app id, as
 # opens-in-sessions.sh gave it, so a window still on the session is told
-# from this one; the shell decides whether it's offered, by which codes
-# a way lost ends with (Sessions.qml's joinEnded), within 5 s, so a shell
+# from this one; the shell decides whether it's offered, by which codes a
+# way lost or a join ended from outside ends with (Sessions.qml's
+# joinUncut), within 5 s, so a shell
 # stalled leaves no script behind. A shell not there to hear is told
 # once more two seconds on (JOIN_ENDS_PAUSE, which a test shortens),
 # since it starts again at each switch and a way that drops then is the
