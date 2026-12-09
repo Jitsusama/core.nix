@@ -26,7 +26,9 @@
   most two words after the thing it starts and no colon setting a task off, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
-  no session for is said over the one cell the node says is joined from the kitty drawing
-  it, where that window is a portal's or its kitty's only one, and over nobody where two
-  could be
+  no session for is said over the cell whose own window it is, pane said or not, else over
+  the one cell the node says is joined from the kitty drawing it, where that window is a
+  portal's as the sessions tell one or its kitty's only one, and over nobody where two
+  could be, the cell named by its address in capitals and only where that is the shape of
+  one
 ''

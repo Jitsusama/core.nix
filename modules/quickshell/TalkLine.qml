@@ -215,17 +215,44 @@ Scope {
         if (!asked)
             return;
         session = null;
+        unnamedOver = false;
         agents()?.sessionIn(focused?.id ?? null, found => {
-            if (root.up && (root.window?.id ?? null) === (focused?.id ?? null))
-                root.session = found ?? root.shownIn(focused);
+            if (!root.up || (root.window?.id ?? null) !== (focused?.id ?? null))
+                return;
+            root.unnamedOver = (found ?? null) === null;
+            root.session = found ?? root.shownIn(focused);
         });
     }
     // The session `window` shows where the daemon names none for it, as it names none
-    // for the portal's once he has moved to another cell inside (TalkOver.js): the one
-    // the node says is joined from that window's kitty, or null.
+    // for a cell on another machine or for the portal's once he has moved to another
+    // cell inside (TalkOver.js): the one whose own window it is, else the one the node
+    // says is joined from that window's kitty, or null. Nobody until the node's sessions
+    // are heard, since a list not whole yet could leave one where two would stand.
     function shownIn(window) {
+        if (!Sessions.heard)
+            return null;
         return Over.named(Over.shownIn(window, { sessions: Sessions.running,
-            windows: Object.values(Niri.windows), pidOf: socket => Sessions.kittyPid(socket) }));
+            windows: Object.values(Niri.windows), pidOf: socket => Sessions.kittyPid(socket),
+            isPortal: named => Sessions.aPortalsName(named) }));
+    }
+    // Whether the daemon named none for the window the line is over, so its session is
+    // the shell's own reading: read once, as the daemon answered, a line brought up
+    // before the node said a join, or as the portal moved, stayed nobody's or the cell
+    // just left's for as long as it was up (a council, 2026-12-09). It's read again as
+    // the sessions, their first hearing or niri's windows move.
+    property bool unnamedOver: false
+    function readAgain() {
+        if (up && unnamedOver && window !== null)
+            session = shownIn(window);
+    }
+    Connections {
+        target: root.up ? Sessions : null
+        function onRunningChanged() {
+            root.readAgain();
+        }
+        function onHeardChanged() {
+            root.readAgain();
+        }
     }
     property string looked: ""
     function lookedAs(window) {
@@ -243,6 +270,7 @@ Scope {
         }
         function onWindowsChanged() {
             root.look();
+            root.readAgain();
         }
     }
 
