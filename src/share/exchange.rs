@@ -28630,6 +28630,36 @@ mod tests {
     /// kept.md as the two ends name it.
     const KEPT_KEY: &str = "scratch/notes/kept.md";
 
+    /// Whether `end` keeps the other end's word of kept.md, to hear
+    /// again.
+    fn keeps_word(end: &Exchange) -> bool {
+        let apart = end.apart_beside.get(QUEST);
+        apart.is_some_and(|apart| apart.contains_key(KEPT_KEY))
+    }
+
+    /// Passes `to_far`, which `near` said, and each answer to it
+    /// between the two ends until neither says more: how many asks
+    /// for kept.md `near` said in answer. Two ends still talking
+    /// after twenty rounds fail the case.
+    fn asks_as_passed(near: &mut Exchange, far: &mut Exchange, mut to_far: Vec<Say>) -> usize {
+        let mut asks = 0;
+        let mut rounds = 0;
+        while !to_far.is_empty() {
+            rounds += 1;
+            assert!(rounds <= 20, "the two ends go quiet: {asks} asks so far");
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("skiff hears"));
+            }
+            for say in to_near {
+                let said = near.hear(say).expect("kestrel hears");
+                asks += asks_of_kept(&said);
+                to_far.extend(said);
+            }
+        }
+        asks
+    }
+
     /// How many of `says` ask for kept.md.
     fn asks_of_kept(says: &[Say]) -> usize {
         let of_it = |say: &&Say| matches!(say, Say::Want { file, .. } if file == KEPT_KEY);
@@ -28642,11 +28672,24 @@ mod tests {
     /// and before a look of kestrel's took that in: the two machines,
     /// their ends, and what kestrel said as it heard.
     fn heard_before_a_look() -> ((Machine, Machine), (Exchange, Exchange), Vec<Say>) {
+        heard_with_turns_held(0)
+    }
+
+    /// As [`heard_before_a_look`], with `held` other files of the
+    /// quest set among those kestrel waits on as it hears, each
+    /// holding a turn as an ask out and unanswered does; none was
+    /// said to skiff.
+    fn heard_with_turns_held(held: usize) -> ((Machine, Machine), (Exchange, Exchange), Vec<Say>) {
         let ((lost, other), (mut near, mut far), _) = with_a_copy_beside("kestrel", "skiff");
         put_in_scratch(&other, "notes/kept.md", WRITTEN_LATER);
         far.watch.hear_anything();
         let said = far.look().expect("skiff looks");
         put_in_scratch(&lost, "notes/kept.md", WRITTEN_HERE);
+        for turn in 0..held {
+            let ahead = format!("scratch/notes/ahead-{turn}.md");
+            near.wanted
+                .insert((QUEST.to_owned(), ahead), Instant::now());
+        }
         let mut heard = Vec::new();
         for say in said {
             if matches!(say, Say::Holds { .. }) {
@@ -28683,20 +28726,27 @@ mod tests {
             "so its next look asks no second time"
         );
 
-        let mut to_far: Vec<Say> = heard.into_iter().chain(looked).collect();
-        let mut again = 0;
-        for _ in 0..20 {
-            let mut to_near = Vec::new();
-            for say in to_far.drain(..) {
-                to_near.extend(far.hear(say).expect("skiff hears"));
-            }
-            for say in to_near {
-                let said = near.hear(say).expect("kestrel hears");
-                again += asks_of_kept(&said);
-                to_far.extend(said);
-            }
-        }
+        let to_far: Vec<Say> = heard.into_iter().chain(looked).collect();
+        let again = asks_as_passed(&mut near, &mut far, to_far);
         assert_eq!(again, 0, "nor does taking the answer ask again");
+        // Councils 000094 and 000099: the word is let go as the
+        // answer passes, once skiff says the file anew and kestrel
+        // holds it, so it is read before any look; a look would let
+        // go a word kept that long as well, and ask nothing. The
+        // look after the answer was uncounted too.
+        assert!(
+            !keeps_word(&near),
+            "the word is let go as the answer passes, before a look"
+        );
+        near.watch.hear_anything();
+        let after = near.look().expect("kestrel looks");
+        assert_eq!(
+            (asks_of_kept(&after), keeps_word(&near)),
+            (0, false),
+            "the look after the answer asks nothing, and no word is kept past it"
+        );
+        let passed = asks_as_passed(&mut near, &mut far, after);
+        assert_eq!(passed, 0, "and nothing said by that look has it asked");
         for _ in 0..3 {
             talk(&mut near, &mut far);
         }
@@ -28737,6 +28787,7 @@ mod tests {
             asks_of_kept(&gave_up) == 0 && !near.wanted.contains_key(&kept),
             "unanswered, its turn is given up, and nothing asks for it then"
         );
+        assert!(keeps_word(&near), "the word is kept until then");
         near.watch.hear_anything();
         let again = near.look().expect("kestrel looks");
         assert_eq!(
@@ -28744,12 +28795,74 @@ mod tests {
             1,
             "the kept word, heard at the next look, asks for it again"
         );
+        // Councils 000093 and 000094: the look after it would ask
+        // nothing while that ask is out whether or not the word was
+        // let go, so that it was is held by itself, and by the turn
+        // given up a second time.
+        assert!(
+            !keeps_word(&near) && near.wanted.contains_key(&kept),
+            "and the word is let go as it is heard, its ask holding a turn"
+        );
+        let gave_up = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asks_of_kept(&gave_up) == 0 && !near.wanted.contains_key(&kept),
+            "that ask's turn given up too, nothing asks for it then"
+        );
         near.watch.hear_anything();
         let after = near.look().expect("kestrel looks");
         assert_eq!(
             asks_of_kept(&after),
             0,
-            "once: the word is let go as it is heard"
+            "nor at the next look: the word asked once, and the file waits on skiff's next word"
+        );
+    }
+
+    // Council 000094: a word whose file waits its turn to be asked
+    // is kept on unheard as one whose ask is out is. Heard at a look
+    // while the file waited, it was let go there, and its ask, once
+    // its turn came and was given up unanswered, had nothing to ask
+    // it again.
+    #[test]
+    fn a_word_kept_while_its_file_waits_its_turn_asks_again_once_the_ask_is_given_up() {
+        let (_machines, (mut near, _far), heard) = heard_with_turns_held(ASKED_AT_ONCE);
+        let kept = (QUEST.to_owned(), KEPT_KEY.to_owned());
+        let waits = |near: &Exchange| {
+            let queued = near.to_want.get(QUEST);
+            queued.is_some_and(|queued| queued.contains(KEPT_KEY))
+        };
+        assert!(
+            asks_of_kept(&heard) == 0 && waits(&near),
+            "every turn held, the file waits its turn to be asked: {heard:?}"
+        );
+        near.watch.hear_anything();
+        let looked = near.look().expect("kestrel looks");
+        assert!(
+            asks_of_kept(&looked) == 0 && waits(&near) && keeps_word(&near),
+            "a look leaves it waiting and the word kept: {looked:?}"
+        );
+
+        let turn = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asks_of_kept(&turn) == 1 && near.wanted.contains_key(&kept),
+            "the turns ahead given up, its own comes and it is asked: {turn:?}"
+        );
+        near.watch.hear_anything();
+        let looked = near.look().expect("kestrel looks");
+        assert!(
+            asks_of_kept(&looked) == 0 && keeps_word(&near),
+            "not again while that ask is out: {looked:?}"
+        );
+        let gave_up = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asks_of_kept(&gave_up) == 0 && !near.wanted.contains_key(&kept),
+            "unanswered, its turn is given up: {gave_up:?}"
+        );
+        near.watch.hear_anything();
+        let again = near.look().expect("kestrel looks");
+        assert_eq!(
+            (asks_of_kept(&again), keeps_word(&near)),
+            (1, false),
+            "the kept word, heard at the next look, asks again and is let go"
         );
     }
 
