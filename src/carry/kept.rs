@@ -265,9 +265,19 @@ const FAILED: &str = "failed";
 /// than both, which is all a telling of it says once it is escaped
 /// and cut: a node started again has it to say of a failure a stop
 /// left untold ([`untold`]), and a failure kept with none, as one a
-/// node kept before 9 December 2026, is told of by none.
+/// node kept before 9 December 2026, is told of by none. Where the
+/// node hands `asked`, who asked the carry as it judged them while
+/// the carry ran, the line keeps that too, as it is handed: a node
+/// started again has it to start the session as
+/// ([`Untold::asked`]), and until 9 December 2026 none was kept, so
+/// such a node brought back the session of its own carry alone.
 #[must_use]
-pub fn failure(id: &str, (step, why): (&str, &str), at: jiff::Timestamp) -> Value {
+pub fn failure(
+    id: &str,
+    (step, why): (&str, &str),
+    asked: Option<Value>,
+    at: jiff::Timestamp,
+) -> Value {
     let most = 2 * WHY_KEPT;
     let long = why.chars().count();
     let why: String = if long > most {
@@ -279,8 +289,19 @@ pub fn failure(id: &str, (step, why): (&str, &str), at: jiff::Timestamp) -> Valu
     } else {
         why.to_owned()
     };
-    serde_json::json!({ FAILED: id, "step": step, "said": at.to_string(), WHY: why })
+    let mut line =
+        serde_json::json!({ FAILED: id, "step": step, "said": at.to_string(), WHY: why });
+    if let Some(asked) = asked {
+        line[ASKED] = asked;
+    }
+    line
 }
+
+/// The field of the node's own line that keeps who asked a carry
+/// that failed, as the node judged them while it ran ([`failure`]).
+/// No carry as read holds it ([`carries`]), so no client is shown it:
+/// it is read off the record alone.
+const ASKED: &str = "asked";
 
 /// The field of the node's own line that keeps why a carry's step
 /// failed, as the step said it ([`failure`]).
@@ -314,6 +335,9 @@ pub struct Untold {
     pub said: String,
     /// Why the step failed, as the node kept it.
     pub why: String,
+    /// Who asked the carry, as the node kept its judgement of them,
+    /// word for word as the line holds it; none where it kept none.
+    pub asked: Option<Value>,
 }
 
 /// The carries `file` keeps, ordered since `since`, that this
@@ -332,20 +356,26 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
         .filter_map(|line| line.get(TOLD).and_then(Value::as_str))
         .map(str::to_owned)
         .collect();
-    let owed: HashMap<String, (String, String)> = (lines.iter().filter(own))
+    let owed: HashMap<String, (String, String, Option<Value>)> = (lines.iter().filter(own))
         .filter_map(|line| {
             let id = line.get(FAILED).and_then(Value::as_str)?;
             let why = line.get(WHY).and_then(Value::as_str)?;
             let said = line.get("said").and_then(Value::as_str).unwrap_or_default();
-            Some((id.to_owned(), (said.to_owned(), why.to_owned())))
+            let asked = line.get(ASKED).cloned();
+            Some((id.to_owned(), (said.to_owned(), why.to_owned(), asked)))
         })
         .collect();
     Ok(carries(lines, since)
         .into_iter()
         .filter(|carry| !told.contains(&carry.id))
         .filter_map(|carry| {
-            let (said, why) = owed.get(&carry.id)?.clone();
-            Some(Untold { carry, said, why })
+            let (said, why, asked) = owed.get(&carry.id)?.clone();
+            Some(Untold {
+                carry,
+                said,
+                why,
+                asked,
+            })
         })
         .collect())
 }

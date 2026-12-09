@@ -5291,9 +5291,10 @@ impl FailedHere {
 const TOLD_STOPPED_EACH: usize = 16;
 
 /// Why a node started again brings back no session of a failed carry
-/// a stopped run left untold that it didn't make itself
-/// ([`Shared::stopped_here`]). What it gives: no session starts
-/// again as an asker nobody judged.
+/// a stopped run left untold that it didn't make itself, where the
+/// failure's line keeps no judgement of who asked it that reads
+/// whole ([`Shared::stopped_here`]). What it gives: no session
+/// starts again as an asker nobody judged.
 const ASKER_UNKEPT: &str = "this machine's node was stopped before it brought it back, and \
                             who asked its carry, as whom it would start again, was judged as \
                             that ran and isn't kept";
@@ -5470,6 +5471,63 @@ struct Vouched {
     /// The hold here whose session sprouted the start, which the book
     /// keeps, so the start ends once that hold is gone.
     sprouted_from: Option<String>,
+}
+
+impl Vouched {
+    /// What the node keeps of this judgement beside the line of a
+    /// carry that failed ([`kept::failure`]), for a node started
+    /// again to start the carry's session as
+    /// ([`Shared::stopped_here`]): who asked, the session its starts
+    /// count toward and the sessions that showed it unfenced, each
+    /// where there is one. None of one whose start hangs on a hold
+    /// here, which nothing kept would hold to: no carry's is so today.
+    ///
+    /// What it gives: a session a cell's carry left closed across a
+    /// stop of the node runs again, where before only the node's own
+    /// carry's did. It rests on the node's record of carries in its
+    /// own state folder, as the line's own fence does: whoever can
+    /// write there says as whom a session starts again.
+    fn kept(&self) -> Option<serde_json::Value> {
+        if self.sprouted_from.is_some() {
+            return None;
+        }
+        let mut kept = serde_json::Map::new();
+        kept.insert("by".to_owned(), serde_json::json!(self.by));
+        if let Some(charged) = &self.charged {
+            kept.insert("charged".to_owned(), serde_json::json!(charged));
+        }
+        if let Some(unfenced) = &self.unfenced {
+            kept.insert("unfenced".to_owned(), serde_json::json!(unfenced));
+        }
+        Some(serde_json::Value::Object(kept))
+    }
+
+    /// The judgement `said` keeps ([`Self::kept`]), read whole or not
+    /// at all: none where who asked is no asker this build knows,
+    /// where the session its starts count toward is no bare name of
+    /// one, or where those that showed it unfenced are no list of a
+    /// session and its quest each. A line is whatever was written to
+    /// the file, so one read in part would start a session as less,
+    /// or more, than the node judged.
+    fn of_kept(said: &serde_json::Value) -> Option<Self> {
+        let said = said.as_object()?;
+        let by = serde_json::from_value(said.get("by")?.clone()).ok()?;
+        let bare = |name: &&str| Path::new(name).file_name() == Some(std::ffi::OsStr::new(name));
+        let charged = match said.get("charged") {
+            Some(charged) => Some(charged.as_str().filter(bare)?.to_owned()),
+            None => None,
+        };
+        let unfenced = match said.get("unfenced") {
+            Some(unfenced) => Some(serde_json::from_value(unfenced.clone()).ok()?),
+            None => None,
+        };
+        Some(Self {
+            by,
+            charged,
+            unfenced,
+            sprouted_from: None,
+        })
+    }
 }
 
 /// The start a node asks to bring back a session whose carry it
@@ -18625,6 +18683,9 @@ impl<S: Store> Shared<S> {
     ) -> Vec<String> {
         let carries = kept::read(&self.carries, began).unwrap_or_default();
         let now = jiff::Timestamp::now();
+        // Who asked, as this carrying was judged while its asker ran:
+        // all a node started again has to start its session as.
+        let asked = self.vouched.as_ref().and_then(|vouched| vouched.kept());
         let mut ids = Vec::new();
         for session in sessions {
             let id = easing::id(session);
@@ -18641,7 +18702,8 @@ impl<S: Store> Shared<S> {
                 .ok_or_else(|| "no line of it is kept".to_owned())
                 .and_then(|carry| {
                     self.own_failed(&carry.id);
-                    ordered::keep(&self.carries, &kept::failure(&carry.id, failed, now))
+                    let failure = kept::failure(&carry.id, failed, asked.clone(), now);
+                    ordered::keep(&self.carries, &failure)
                         .map(|()| ids.push(carry.id.clone()))
                         .map_err(|error| error.to_string())
                 });
@@ -18757,9 +18819,15 @@ impl<S: Store> Shared<S> {
     /// ([`Self::carry_eased_on`]). That fence is read off this node's
     /// own record of carries, kept in its own state folder, and is
     /// trusted as the record is: whoever can write there already
-    /// says what this node carries. Of any other carry nothing kept
-    /// says, and a start judged anew would be this node's own, as no
-    /// asker's: none is brought back, and whoever is told hears why.
+    /// says what this node carries. Of any other carry the node
+    /// keeps who asked beside the failure, as it judged them while
+    /// the carry ran ([`Vouched::kept`]), trusted as that record is
+    /// too; until 9 December 2026 it kept none (a lead's order of
+    /// that day). Where a line keeps none, as one kept before then,
+    /// or one that doesn't read whole as a judgement, a start judged
+    /// anew would be this node's own, as no asker's: none is brought
+    /// back, and whoever is told hears why. No judgement kept stands
+    /// over the line of the node's own carry.
     /// Nor is one of a carry that failed at a step by which a start
     /// may have been asked where it went, as when it fails, nor one
     /// whose line names a quest or a session that is no name of one,
@@ -18776,9 +18844,9 @@ impl<S: Store> Shared<S> {
         let session = carry.said("session");
         let named = forage::is_quest_id(carry.said("quest"))
             && Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
-        let why = if carry.said("by") != ease::by(&self.machine) {
-            ASKER_UNKEPT
-        } else if named {
+        let why = if !named {
+            UNNAMED_KEPT
+        } else if carry.said("by") == ease::by(&self.machine) {
             let fence = carry.line.get("fence");
             let fence = fence.and_then(|said| serde_json::from_value(said.clone()).ok());
             return Ok(Vouched {
@@ -18787,8 +18855,10 @@ impl<S: Store> Shared<S> {
                 unfenced: None,
                 sprouted_from: None,
             });
+        } else if let Some(vouched) = one.asked.as_ref().and_then(Vouched::of_kept) {
+            return Ok(vouched);
         } else {
-            UNNAMED_KEPT
+            ASKER_UNKEPT
         };
         Err(FailedHere {
             not: vec![(carry.said("address").to_owned(), why.to_owned())],

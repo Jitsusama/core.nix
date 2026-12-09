@@ -2770,3 +2770,183 @@ fn a_start_that_went_on_after_placement_answered_nowhere_has_left() {
         "a carry that asked no start proved nothing"
     );
 }
+
+/// What skiff's record keeps, on its node's own line of HARBOR's
+/// failed carry, of who asked that carry; null where it keeps none.
+fn asked_kept(skiff: &Shared<Memory>) -> Value {
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line.get("failed").is_some() && line.get("session").is_none())
+        .map(|line| line["asked"].clone())
+        .expect("the failure is kept")
+}
+
+/// Keeps in skiff's record, as a node that stopped there left it, that
+/// the carry of HARBOR's session ordered at `began` failed at its push
+/// step, which said it failed, with `asked` as what the node kept of
+/// who asked it, and answers when it says it kept that.
+fn asked_and_stopped(skiff: &Shared<Memory>, began: jiff::Timestamp, asked: &Value) -> String {
+    let said = jiff::Timestamp::now().to_string();
+    let failure = json!({"failed": format!("s-harbour:{began}"), "step": "push",
+                         "said": said, "why": "it failed", "asked": asked});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    said
+}
+
+// A lead's order of 9 December 2026: who asked a carry was judged
+// while it ran, in the task a stop ends, so a node started again
+// knew as whom to start the session of its own carry alone. The
+// node keeps that judgement on its own line of the failure: who
+// asked, toward whom its starts count, and who showed it unfenced.
+// One that names a hold its start hangs on is kept by none, since
+// nothing here keeps that hold.
+#[tokio::test]
+async fn a_failure_is_kept_with_who_asked_its_carry_as_the_node_judged_them() {
+    use crate::declared::Kind;
+    let agent = |sprouted_from: Option<&str>| Vouched {
+        by: By::Agent(Kind::Fence),
+        charged: Some("s-osprey".to_owned()),
+        unfenced: Some(vec![("s-osprey".to_owned(), json!("QEST-20261120-KESTRL"))]),
+        sprouted_from: sprouted_from.map(str::to_owned),
+    };
+    for (vouched, keeps) in [
+        (None, json!({"by": "Person"})),
+        (
+            Some(agent(None)),
+            json!({"by": {"Agent": "fence"}, "charged": "s-osprey",
+                   "unfenced": [["s-osprey", "QEST-20261120-KESTRL"]]}),
+        ),
+        (Some(agent(Some("0a1b2c3d"))), Value::Null),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, session, began) = carried_on(dir.path(), "OSPREY");
+        if let Some(vouched) = vouched {
+            skiff.vouched = Some(Arc::new(vouched));
+        }
+        carry_fails(&skiff, (&session, began), "OSPREY", ("start", "it failed")).await;
+        assert_eq!(
+            asked_kept(&skiff),
+            keeps,
+            "beside the failure, as it was judged"
+        );
+    }
+}
+
+// So the session of a carry a cell ordered comes back at the look
+// after a stop too: started again as the agent that ordered it was
+// judged, within its fence, and asked to go on; its orderer hears
+// that it runs here again.
+#[tokio::test]
+async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_its_session_back_as_who_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    let asked = json!({"by": {"Agent": "fence"}, "charged": "s-osprey"});
+    asked_and_stopped(&skiff, began, &asked);
+    skiff.settle_carries();
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    assert!(
+        given.iter().any(|word| word == "--within")
+            && given_after(&given, "--within").contains("\"PI_SANDBOX=fence\""),
+        "as the agent that ordered it was judged, within its fence: {given:?}"
+    );
+    let told = said_to(&skiff, "OSPREY");
+    let [told] = told.as_slice() else {
+        panic!("its orderer is told once, however many looks follow: {told:?}");
+    };
+    for words in [
+        "This machine's node was stopped before it told of a carry it kept as failed at",
+        "HARBOR runs again here, on skiff",
+    ] {
+        assert!(told.text.contains(words), "{words}: {}", told.text);
+    }
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("its session is asked once: {said:?}");
+    };
+    assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
+    assert_eq!(told_kept(&skiff, began), 1, "and the record keeps it once");
+}
+
+// And one the session asked of itself as the person's, which ran in
+// no fence, comes back as theirs: in none.
+#[tokio::test]
+async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session_back_as_theirs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    asked_and_stopped(&skiff, began, &json!({"by": "Person"}));
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    assert!(
+        !given.iter().any(|word| word == "--within"),
+        "within no fence, as the person's start is: {given:?}"
+    );
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("its session is asked once: {said:?}");
+    };
+    assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
+}
+
+// What the node keeps of who asked is read whole or not at all: a
+// line it can't read as a judgement it wrote brings none back, as
+// one kept before any was, and whoever is told hears why.
+#[tokio::test]
+async fn a_kept_judgement_the_node_cant_read_brings_none_back_at_the_look() {
+    for asked in [
+        json!({"by": "Root"}),
+        json!({"by": {"Agent": "open"}}),
+        json!("Person"),
+        json!({"charged": "s-osprey"}),
+        json!({"by": "Person", "charged": 7}),
+        json!({"by": "Person", "charged": "../s-osprey"}),
+        json!({"by": {"Agent": "fence"}, "unfenced": "all"}),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+        asked_and_stopped(&skiff, began, &asked);
+        skiff.settle_carries();
+        let told = said_to(&skiff, "OSPREY");
+        let [told] = told.as_slice() else {
+            panic!("its orderer is told once of {asked}: {told:?}");
+        };
+        assert!(told.text.ends_with(UNBROUGHT), "of {asked}: {}", told.text);
+        assert!(
+            !dir.path().join("given").exists(),
+            "no holder is given anything to start of {asked}"
+        );
+        assert_eq!(word_left(&skiff, "s-harbour"), None, "nor a word left");
+    }
+}
+
+// The node's own carry comes back as its line says, as an agent in
+// the fence the line keeps, whatever judgement stands beside its
+// failure: no word there stands over the line's own.
+#[tokio::test]
+async fn the_nodes_own_carry_comes_back_by_its_line_whatever_judgement_is_kept_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    asked_and_stopped(&skiff, began, &json!({"by": "Person"}));
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert!(
+        given.iter().any(|word| word == "--within")
+            && given_after(&given, "--within").contains("\"PI_SANDBOX=fence\""),
+        "as the node's own carry vouches, within the agent fence: {given:?}"
+    );
+}
