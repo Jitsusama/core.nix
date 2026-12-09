@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -57,6 +58,15 @@ impl Machine {
                 .write_all(b"no the App isn't installed\n")
                 .expect("it is refused");
         });
+    }
+
+    /// A gh in the folder that has no sign-in, and keeps beside it that
+    /// it was asked.
+    fn gh_signed_out(&self) -> PathBuf {
+        let gh = self.at("gh");
+        fs::write(&gh, "#!/bin/sh\necho \"$@\" > \"$0.asked\"\nexit 1\n").expect("a gh");
+        fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).expect("it runs");
+        gh
     }
 
     /// The command as the reader starts it.
@@ -161,6 +171,40 @@ fn a_broker_that_gives_no_token_ends_it_as_unavailable_with_each_unit_refused() 
     assert!(
         !ran.errors.contains("the App isn't installed"),
         "the broker's own reason was said on: {}",
+        ran.errors
+    );
+}
+
+#[test]
+fn an_owner_read_through_gh_is_asked_with_gh_s_sign_in_and_never_the_broker() {
+    let machine = Machine::new();
+    let gh = machine.gh_signed_out();
+    // Owners match whatever their case, as GitHub matches them.
+    let ran = run(
+        machine
+            .command()
+            .env("CHANGES_GITHUB_THROUGH_GH", "someone JSama")
+            .env("CHANGES_GITHUB_GH", &gh),
+        TERN,
+    );
+    assert_eq!(ran.code, Some(69), "{}", ran.errors);
+    assert_eq!(
+        refusals(&ran),
+        [(
+            "changes/github.com/jsama/tern".to_owned(),
+            "GitHub couldn't be asked".to_owned()
+        )]
+    );
+    let asked = fs::read_to_string(machine.at("gh.asked")).expect("gh was asked");
+    assert_eq!(asked.trim(), "auth token --hostname github.com");
+    assert!(
+        ran.errors.contains("gh has no sign-in for github.com"),
+        "that gh had none wasn't said: {}",
+        ran.errors
+    );
+    assert!(
+        !ran.errors.contains("broker"),
+        "the broker was asked or blamed: {}",
         ran.errors
     );
 }
