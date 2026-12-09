@@ -12,6 +12,7 @@ use super::{Beside, Took, Typed, after, line, refused_here};
 static ALONE: Beside = Beside {
     narrower: 0,
     unread: None,
+    held: false,
 };
 
 fn took(machine: &str, failed: &[&str]) -> Took {
@@ -196,6 +197,7 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
     let unseen = Beside {
         narrower: 0,
         unread: Some("the stops' folder: Permission\ndenied (os error 13)".to_owned()),
+        held: false,
     };
     let may = "; a stop that couldn't be read here may stand still, so agents may stay \
                stopped\n";
@@ -246,20 +248,22 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
             format!(
                 "resumed stop-all-1; resuming every session on here; here couldn't read \
                  its stop's record, which holds again if it reads as standing: \
-                 Input/output error, tried again once that record reads as resumed; mac \
-                 its stop's record here can't be read, tried again once that record \
-                 reads as resumed{may}"
+                 Input/output error, tried again once that record reads as resumed or \
+                 is taken away; mac its stop's record here can't be read, tried again \
+                 once that record reads as resumed or is taken away{may}"
             ),
             format!(
                 "resuming every session on here; here its stop's record wasn't listed \
                  and reads as standing, so it holds again once listed, tried again \
-                 once that record reads as resumed; mac its stop's record here reads \
-                 as standing, tried again once that record reads as resumed{may}"
+                 once that record reads as resumed or is taken away; mac its stop's \
+                 record here reads as standing, tried again once that record reads \
+                 as resumed or is taken away{may}"
             ),
         ),
         "an undo whose own stop's record couldn't be read, or reads as standing \
          unlisted, is of a stop on everything that may stand: no look undoes until \
-         it reads as resumed, and one that reads it standing holds every agent again"
+         it reads as resumed or is taken away, and one that reads it standing holds \
+         every agent again"
     );
     assert!(
         line(&Typed {
@@ -336,6 +340,7 @@ fn beside(narrower: usize, unread: Option<&str>) -> Beside {
     Beside {
         narrower,
         unread: unread.map(str::to_owned),
+        held: false,
     }
 }
 
@@ -371,15 +376,16 @@ fn a_resume_beside_a_stop_on_less_and_one_unread_says_both() {
         format!(
             "resumed slack:C1:1.0; resuming every session on here; here couldn't thaw \
              work-1.scope: refused, {listed}, tried again once that record reads as \
-             resumed; mac couldn't resume there: refused, not tried again while a \
-             stop's record here is unread or reads as standing; 1 other stop still \
-             stands, so what it names stays stopped; a stop that couldn't be read here \
-             may stand still, so other agents may stay stopped too\n"
+             resumed or is taken away; mac couldn't resume there: refused, not tried \
+             again while a stop's record here is unread or reads as standing; 1 other \
+             stop still stands, so what it names stays stopped; a stop that couldn't \
+             be read here may stand still, so other agents may stay stopped too\n"
         ),
-        "a machine with one step that waits on its stop's record waits on it for \
-         all its steps, and so does each machine beside it: no look undoes while \
-         that record is unread or reads as standing, so none is said tried each \
-         minute, and what the undo itself couldn't read names no file"
+        "two stops' undos, given as one as a typed resume gives them: a machine \
+         with one step that waits on its stop's record waits on it for all its \
+         steps, and another stop's step beside it isn't tried either, as no look \
+         undoes while that record is unread or reads as standing, so none is said \
+         tried each minute, and what the undo itself couldn't read names no file"
     );
 }
 
@@ -460,15 +466,15 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
         fs::write(stops.join(file), record.to_string()).expect("a record is written");
     }
     fs::create_dir_all(stops.join("folder.json")).expect("a folder in a record's place");
+    fs::create_dir_all(stops.join("zz.json")).expect("another, later by name");
+    let folder = stops.join("folder.json");
+    let unread = format!("{}: Is a directory (os error 21)", folder.display());
     assert_eq!(
         after(&state),
-        (
-            None,
-            beside(1, Some("stops/folder.json: Is a directory (os error 21)"))
-        ),
+        (None, beside(1, Some(&unread))),
         "one on less in shadow holds nothing and isn't counted, and what is in a \
-         record's place and can't be read is a stop that may stand unseen, named \
-         by its file with why"
+         record's place and can't be read is a stop that may stand unseen, the \
+         first of them by name named by its path with why"
     );
     assert_eq!(
         after(&state.join("none")),
@@ -476,14 +482,83 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
         "where there is no stops' folder, none stands and none went unread"
     );
     // A state that is a file: its stops' folder is there to no one.
+    let unlisted = stops.join("a.json/stops");
+    let unread = format!("{}: Not a directory (os error 20)", unlisted.display());
     assert_eq!(
         after(&stops.join("a.json")),
-        (
-            None,
-            beside(0, Some("the stops' folder: Not a directory (os error 20)"))
-        ),
+        (None, beside(0, Some(&unread))),
         "where the stops' folder can't be listed, and not for want of one, a stop \
          may stand unseen, and the folder is what is named"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_not_yet_undone_that_went_unread_holds_back_what_is_left_which_is_said() {
+    let state = state("held-back");
+    fs::create_dir_all(state.join("paused")).expect("a folder of pauses");
+    let pause = |undone: serde_json::Value| {
+        let paused = json!({"id": "stop-all-1", "undone": undone});
+        fs::write(state.join("paused/stop-all-1.json"), paused.to_string())
+            .expect("a pause is written");
+    };
+    let record = state.join("stops/stop-all-1.json");
+    fs::create_dir_all(&record).expect("a folder in its stop's record's place");
+    pause(json!(null));
+    let (_, waits) = after(&state);
+    pause(json!(5));
+    let (_, undone) = after(&state);
+    let unread = format!("{}: Is a directory (os error 21)", record.display());
+    assert_eq!(
+        (waits.clone(), undone),
+        (
+            Beside {
+                held: true,
+                ..beside(0, Some(&unread))
+            },
+            beside(0, Some(&unread)),
+        ),
+        "a stop kept paused here and not yet undone, its record unread, holds every \
+         undo back as a look weighs it; one undone holds none back"
+    );
+    let ids = ["stop-all-9".to_owned()];
+    let stuck = [took("here", &["couldn't thaw work-1.scope: refused"])];
+    let left = ["work-1.scope frozen".to_owned()];
+    let said = [
+        line(&Typed {
+            beside: &waits,
+            ..typed(&ids, &stuck, &[])
+        }),
+        line(&Typed {
+            beside: &waits,
+            ..typed(&ids, &[], &left)
+        }),
+        line(&Typed {
+            beside: &waits,
+            unplanned: Some("no plan"),
+            ..typed(&ids, &[], &left)
+        }),
+    ];
+    let back = "not tried again while a stop's record here is unread or reads as standing";
+    let may = format!(
+        "; a stop that couldn't be read here may stand still ({unread}), so agents may \
+         stay stopped\n"
+    );
+    assert_eq!(
+        said,
+        [
+            format!(
+                "resumed stop-all-9; resuming every session on here; here couldn't thaw \
+                 work-1.scope: refused, {back}{may}"
+            ),
+            format!("resumed stop-all-9; still work-1.scope frozen, {back}{may}"),
+            format!(
+                "resumed stop-all-9; still work-1.scope frozen, left to the daemon where \
+                 it read a plan, as none could be read here (no plan), {back}{may}"
+            ),
+        ],
+        "what an undo left, or a pause resumed elsewhere still holds, isn't said \
+         tried each minute while a look undoes nothing, with or without a plan read"
     );
     let _ = fs::remove_dir_all(&state);
 }

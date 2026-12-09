@@ -50,6 +50,17 @@ fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
         "a folder listed whole leaves unread only what is there and can't be read, \
          here a folder in a record's place: {stood:?} {whole:?} {unread:?}"
     );
+    fs::create_dir(dir.join("zz.json")).expect("another folder in a record's place");
+    let first = read(&dir)
+        .1
+        .first()
+        .map(|(stem, _)| stem.map(str::to_owned));
+    assert_eq!(
+        first,
+        Some(Some("folder".to_owned())),
+        "of two records unread, the first by name is what went unread first"
+    );
+    fs::remove_dir(dir.join("zz.json")).expect("it is taken away");
     // A listing that fails part way, as no folder here can be made
     // to: each entry it gave but a stop's that stands, and its error.
     let unreached = stop("unreached", &["everything"]).to_string();
@@ -74,6 +85,12 @@ fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
         "each record the listing reached was read, standing, resumed, torn, no text \
          or a link to nothing, and isn't unread for what the listing missed; one it \
          didn't reach is, for the folder's reason: {reached:?} {unread:?}"
+    );
+    let first = unread.first().map(|(stem, why)| (stem, why.to_string()));
+    assert_eq!(
+        first,
+        Some((None, "the listing was cut short".to_owned())),
+        "and what went unread first is then the folder, ahead of a record in it"
     );
     let _ = fs::remove_dir_all(dir.parent().expect("its state folder"));
 }

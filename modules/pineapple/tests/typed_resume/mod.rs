@@ -88,6 +88,53 @@ fn a_typed_resume_counts_the_narrower_stops_left_standing_in_its_close() {
 }
 
 #[test]
+fn a_typed_resume_under_a_stop_on_everything_says_agents_stay_stopped() {
+    let state = scratch("resumed-under-everything");
+    fs::write(
+        state.join("pineapple/stops/slack-C2-2.0.json"),
+        json!({
+            "id": "slack:C2:2.0",
+            "shadow": false,
+            "said_by": "U0OTHER001",
+            "where": "https://example.slack.com/archives/C2/p2",
+            "reaches": ["everything"],
+            "resumed": null,
+        })
+        .to_string(),
+    )
+    .expect("a stop on everything is written");
+    let Some(out) = typed_resume_says(&state, "the resume under a stop on everything") else {
+        return;
+    };
+    assert_eq!(
+        out,
+        "resumed slack:C1:1.0; slack:C2:2.0 still stands, so agents stay stopped at least \
+         until it is resumed too\n",
+        "the command hands the line the stop on everything it read standing after the \
+         resume, so no agent is said to carry on under it"
+    );
+}
+
+#[test]
+fn a_typed_resume_names_what_it_couldnt_read_beside_what_it_resumed() {
+    let state = scratch("resumed-beside-unread");
+    let unread = state.join("pineapple/stops/folder.json");
+    fs::create_dir_all(&unread).expect("a folder in a record's place");
+    let Some(out) = typed_resume_says(&state, "the resume beside a record unread") else {
+        return;
+    };
+    assert_eq!(
+        out,
+        format!(
+            "resumed slack:C1:1.0; a stop that couldn't be read here may stand still ({}: \
+             Is a directory (os error 21)), so agents may stay stopped\n",
+            unread.display()
+        ),
+        "the command hands the line what went unread, by its path"
+    );
+}
+
+#[test]
 fn a_typed_resume_names_the_stops_whose_refused_starts_it_doesnt_let_go() {
     let state = scratch("resumed-refused-here");
     for mark in ["slack-C1-1.0.stopped", "slack-C1-1.0.stopped-work"] {

@@ -204,10 +204,16 @@ const STANDS_HERE: &str = "its stop's record here reads as standing";
 /// record here can't be read.
 const UNREAD_HERE: &str = "its stop's record here can't be read";
 
+/// What is said of a step no look tries while another stop's record,
+/// or its own where its undo read that by name, holds every undo back.
+pub(super) const HELD_BACK: &str =
+    ", not tried again while a stop's record here is unread or reads as standing";
+
 /// Whether `step`, one an undo is told it couldn't take, says its
 /// stop's own record couldn't be read or reads as standing: the stop
 /// may stand, so a look that reads it as standing holds again all it
-/// names, and no look tries the undo again until it reads as resumed.
+/// names, and no look tries the undo again until it reads as resumed
+/// or is taken away.
 pub(super) fn may_stand(step: &str) -> bool {
     let unread = step
         .strip_prefix("couldn't ")

@@ -457,7 +457,13 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// each step a machine couldn't take, with why, and for "resuming"
 /// that it is tried again each minute, or, where a step says the
 /// stop's own record can't be read or reads as standing, once that
-/// reads as resumed, since no look undoes until then. The machines nothing
+/// reads as resumed or is taken away, since no look undoes until
+/// then. A step beside such a one is said not tried again meanwhile:
+/// a look undoes nothing while any stop not yet undone stands or went
+/// unread. One stop's undo has every machine wait so or none, so that
+/// is said only of several stops' undos given as one, as a resume
+/// Joel typed gives them, and of another stop's step than the one
+/// whose record it is. The machines nothing
 /// here is a record to ask with ([`undoing::NO_RECORD`]) are said last
 /// and together, so its words are said once however many they are,
 /// and without the minute's try: the stop's record is read for again
@@ -468,6 +474,13 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// lending it to those named before it.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
+    said_held(act, took, sessions, false)
+}
+
+/// As [`said`], where `held` says a look undoes nothing for what no
+/// step here says: a stop not yet undone went unread where its undo
+/// read its record by name ([`typed::Beside`]).
+fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> String {
     let reached = recorded(took);
     let count = match sessions {
         Some(1) => "1 session".to_owned(),
@@ -485,10 +498,11 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         ""
     };
     // A look undoes nothing while one stop's record is unread or
-    // reads as standing, so no step beside such a one is tried either.
-    let held = took
-        .iter()
-        .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
+    // reads as standing, so no step of another stop is tried either.
+    let held = held
+        || took
+            .iter()
+            .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<(&str, Option<&str>)> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
@@ -505,9 +519,9 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         };
         let waits = one.failed.iter().any(|step| undoing::may_stand(step));
         let so = if waits && act == "resuming" {
-            ", tried again once that record reads as resumed"
+            ", tried again once that record reads as resumed or is taken away"
         } else if held && act == "resuming" {
-            ", not tried again while a stop's record here is unread or reads as standing"
+            undoing::HELD_BACK
         } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {

@@ -17,7 +17,7 @@ use std::fs;
 use std::path::Path;
 
 use super::words::{and, one_line, plain};
-use super::{Took, file_of, said, undoing};
+use super::{Took, file_of, said_held, undoing};
 use crate::resume;
 
 /// What a resume Joel typed came to, as [`line`] says it.
@@ -53,8 +53,12 @@ pub struct Beside {
     pub narrower: usize,
     /// What went unread first and why, where a stop may stand unseen:
     /// the stops' folder, which couldn't be listed whole, or a record
-    /// in it, by its file.
+    /// in it, each by its path.
     pub unread: Option<String>,
+    /// Whether a look undoes nothing as the stops read: a stop here
+    /// that isn't yet undone went unread, which holds every stop's
+    /// undo back until it reads or is taken away.
+    pub held: bool,
 }
 
 /// The line, ended. Where a stop on everything stands still, agents
@@ -66,7 +70,9 @@ pub struct Beside {
 /// its sessions stay parked. Otherwise what is left is tried again
 /// each minute, by the daemon alone where no plan was read here,
 /// which is said with why none was, and only the agents nothing was
-/// left of are said to carry on. That isn't said where a stop may
+/// left of are said to carry on. Where a stop not yet undone went
+/// unread no look undoes, so what is left is said not tried again
+/// meanwhile ([`Beside::held`]). Agents aren't said to carry on where a stop may
 /// stand unseen, since one on everything would hold them all: where
 /// the stops couldn't all be read, or an undo's step says its own
 /// stop's record couldn't be read or reads as standing, agents are
@@ -77,7 +83,7 @@ pub struct Beside {
 /// still, names, which is counted whether or not another went
 /// unread. What a
 /// stop names came from whoever said it, so each id and each thing
-/// left is made plain, as the machines [`said`] names are. An id is
+/// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
 /// plain. Starts a given stop refused in a realm are let go by hand
@@ -96,19 +102,26 @@ pub fn line(typed: &Typed) -> String {
         .map_or_else(String::new, |why| format!("; {why}"));
     let (act, tried) = match (typed.stands, typed.unplanned) {
         (Some(_), _) => ("thawing", String::new()),
+        (None, None) if typed.beside.held => ("resuming", undoing::HELD_BACK.to_owned()),
         (None, None) => ("resuming", ", tried again each minute".to_owned()),
         (None, Some(why)) => (
             "resuming",
             format!(
-                ", left to the daemon where it read a plan, as none could be read here ({})",
-                plain(why, " ")
+                ", left to the daemon where it read a plan, as none could be read here ({}){}",
+                plain(why, " "),
+                if typed.beside.held {
+                    undoing::HELD_BACK
+                } else {
+                    ""
+                }
             ),
         ),
     };
+    let undone = || said_held(act, typed.undone, None, typed.beside.held);
     let body = if !typed.undone.is_empty() && typed.resumed.is_empty() {
-        said(act, typed.undone, None)
+        undone()
     } else if !typed.undone.is_empty() {
-        format!("resumed {resumed}; {}", said(act, typed.undone, None))
+        format!("resumed {resumed}; {}", undone())
     } else if typed.left.is_empty() {
         format!("resumed {resumed}")
     } else {
@@ -177,10 +190,14 @@ pub fn line(typed: &Typed) -> String {
 /// does. Then what stands beside it: how many live stops reach less
 /// than everything, each holding what it names whatever was resumed,
 /// and what of the stops went unread, among which one on everything
-/// may stand unseen. One in shadow holds nothing, so is neither.
+/// may stand unseen, named by its path so it can be found whatever
+/// folder Joel types in. One in shadow holds nothing, so is neither.
+/// And whether a stop kept paused here, not yet undone, is among what
+/// went unread, as a look weighs it (`tend_minding`).
 #[must_use]
 pub fn after(state: &Path) -> (Option<String>, Beside) {
-    let (standing, unread) = resume::read(&state.join("stops"));
+    let stops = state.join("stops");
+    let (standing, unread) = resume::read(&stops);
     let ids: Vec<String> = standing.iter().map(|stop| stop.id.clone()).collect();
     let live = || {
         standing
@@ -190,12 +207,21 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
     let whole = |stop: &&resume::Standing| resume::reaches(&stop.record).contains(&"everything");
     let stands =
         super::stands_among(state, &ids).or_else(|| live().find(whole).map(|stop| stop.id.clone()));
+    let held = super::pauses(state).iter().any(|(_, paused)| {
+        let id = paused["id"].as_str().unwrap_or_default();
+        paused["undone"].is_null() && unread.of(&file_of(id)).is_some()
+    });
     let unread = unread.first().map(|(record, why)| match record {
-        Some(stem) => format!("stops/{stem}.json: {why}"),
-        None => format!("the stops' folder: {why}"),
+        Some(stem) => format!("{}: {why}", stops.join(format!("{stem}.json")).display()),
+        None => format!("{}: {why}", stops.display()),
     });
     let narrower = live().filter(|stop| !whole(stop)).count();
-    (stands, Beside { narrower, unread })
+    let beside = Beside {
+        narrower,
+        unread,
+        held,
+    };
+    (stands, beside)
 }
 
 /// The stops among `resumed` whose script refused agents' starts on

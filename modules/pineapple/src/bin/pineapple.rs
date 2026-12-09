@@ -478,7 +478,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
     // The plan is read first: a stop on everything whose pause couldn't be
     // undone is left standing whole, rather than resumed with its agents'
     // work still frozen.
-    let (plan, unplanned) = match plan() {
+    let (plan, no_plan) = match plan() {
         Ok(plan) => (Some(plan), None),
         Err(why) if pause::stands(&state()).is_some() => return Err(unplanned(why)),
         Err(why) => (None, Some(why)),
@@ -535,7 +535,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
                 resumed: &resumed,
                 undone: &undone,
                 left: &left,
-                unplanned: unplanned.as_deref(),
+                unplanned: no_plan.as_deref(),
                 refused: &refused,
                 stands: stands.as_deref(),
                 beside: &beside,

@@ -616,8 +616,8 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
         said,
         format!(
             "resuming every session on here; mini its stop's record here can't be read, \
-             tried again once that record reads as resumed; mac, studio (in work) and \
-             studio (in home) {HOLDS_ON}"
+             tried again once that record reads as resumed or is taken away; mac, studio \
+             (in work) and studio (in home) {HOLDS_ON}"
         ),
         "what ends the wait of machines nothing here can ask is said once for them \
          all, after each other machine's own line, so a stop given to many leaves \
