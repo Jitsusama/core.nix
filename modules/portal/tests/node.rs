@@ -631,6 +631,56 @@ fn a_cell_is_closed_by_its_person_s_steer_and_a_refusal_is_said_in_the_node_s_wo
 }
 
 #[test]
+fn a_cell_s_session_is_read_just_before_it_is_closed_and_no_read_stops_the_close() {
+    // What brings a closed cell back is in its session's record,
+    // which the node may hold no more once the session has ended.
+    let (_folder, node, told) = answering(|asked| {
+        if asked["ask"] == "get" {
+            let gate = json!({"key": "session:id-GATE01", "here": true,
+                "presence": {"cwd": "/home/joel/notes"}});
+            json!({"id": asked["id"], "records": [gate]})
+        } else {
+            json!({"id": asked["id"], "steered": {"machine": "skiff"}})
+        }
+    });
+    let gate = cells::at(&held_of("GATE01"), "GATE01").expect("it's held");
+    let reach = Reach { node, socket: None };
+    let session = reach.closes(&gate).expect("the node hands it on");
+    assert_eq!(
+        session.map(|session| session["presence"]["cwd"].clone()),
+        Some(json!("/home/joel/notes"))
+    );
+    assert_eq!(
+        heard(&told, "the read")["keys"],
+        json!(["session:id-GATE01"])
+    );
+    assert_eq!(heard(&told, "the steer")["ask"], "steer");
+    // A node that won't say the session closes the cell all the same.
+    let (_folder, node, told) = answering(|asked| {
+        if asked["ask"] == "get" {
+            daemon_serve::asks::error(&asked["id"], "refused", "not yours to read")
+        } else {
+            json!({"id": asked["id"], "steered": {"machine": "skiff"}})
+        }
+    });
+    let reach = Reach { node, socket: None };
+    assert_eq!(reach.closes(&gate).map_err(|no| no.what), Ok(None));
+    heard(&told, "the read");
+    assert_eq!(heard(&told, "the steer")["address"], "GATE01");
+    // And a refusal to close is the cell's, whatever was read.
+    let (_folder, node, _told) = answering(|asked| {
+        if asked["ask"] == "get" {
+            json!({"id": asked["id"], "records": [{"key": "session:id-GATE01"}]})
+        } else {
+            daemon_serve::asks::error(&asked["id"], "refused", "only its person closes it")
+        }
+    });
+    let reach = Reach { node, socket: None };
+    let refused = reach.closes(&gate).expect_err("the node refused it");
+    assert_eq!(refused.code(), Exit::Refused.code());
+}
+
+#[test]
 fn the_realm_the_node_keeps_is_read_where_none_is_named() {
     let folder = Folder::new();
     std::fs::create_dir_all(folder.0.join("mycelium")).expect("its folder");

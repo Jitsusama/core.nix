@@ -12,16 +12,20 @@
 //! line says that. Several cells are asked about by how many, which
 //! names none: so an ask about several is let go, closing nothing,
 //! once the list lays other cells on the rows it was asked over.
+//! What each close took is kept, for `u` to bring back
+//! (bringing.rs).
 
 use std::io::Write;
 
 use serde_json::Value;
+use terminal_kit::Exit;
 use terminal_kit::layout::cut;
-use terminal_kit::{Exit, Failure};
 
 use super::NAMED;
+use super::bringing::Shuts;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::Found;
+use crate::reach::Ended;
 use crate::window::Window;
 
 /// What a finder holds of cells Joel said to close.
@@ -36,6 +40,8 @@ pub(super) struct Ends {
     /// The cells being closed with what the line said of them, until
     /// the line says something else or every one of them has ended.
     going: Option<(Vec<Cell>, Vec<String>)>,
+    /// The cells closed from here, which `u` brings back.
+    pub(super) shut: Shuts,
 }
 
 /// What stays of one cell that is closed, as the launcher's Close
@@ -86,7 +92,7 @@ fn asks(cells: &[Cell], session: Option<&Value>) -> Vec<String> {
 /// closing, how many more it didn't close and how many it was never
 /// asked to. A node that didn't answer may have closed the cell all
 /// the same, so that one is said as it is: it may not have closed.
-fn unclosed(asked: &[(Cell, Result<(), Failure>)], unasked: usize) -> Option<Vec<String>> {
+fn unclosed(asked: &[(Cell, Ended)], unasked: usize) -> Option<Vec<String>> {
     let mut failed = asked
         .iter()
         .filter_map(|(cell, ended)| Some((cell, ended.as_ref().err()?)));
@@ -187,15 +193,13 @@ impl<Out: Write> Window<Out> {
     /// took say no more: the line said they were closing, and their
     /// rows go as they end. One it didn't close is said, over
     /// whatever the line says by then, an ask of his included: that
-    /// ask is then asked no more, and closes nothing.
-    pub(in crate::window) fn closed(
-        &mut self,
-        asked: &[(Cell, Result<(), Failure>)],
-        unasked: usize,
-    ) {
-        if let Some(said) = unclosed(asked, unasked) {
+    /// ask is then asked no more, and closes nothing. Those it did
+    /// close are kept, as one change `u` takes back.
+    pub(in crate::window) fn closed(&mut self, asked: Vec<(Cell, Ended)>, unasked: usize) {
+        if let Some(said) = unclosed(&asked, unasked) {
             self.modes.note = Some(said);
         }
+        self.shut(asked);
     }
 
     /// Keeps what the line says of cells he said to close true to
@@ -235,6 +239,7 @@ impl<Out: Write> Window<Out> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use terminal_kit::Failure;
 
     use super::*;
 
@@ -322,7 +327,7 @@ mod tests {
             .because("it answered: only its person closes it");
         let silent = Failure::new(Exit::Unavailable, "the node isn't answering");
         // Every one taken says nothing more than was said as it went.
-        assert_eq!(unclosed(&[(gate.clone(), Ok(()))], 0), None);
+        assert_eq!(unclosed(&[(gate.clone(), Ok(None))], 0), None);
         assert_eq!(
             unclosed(&[(gate.clone(), Err(refused.clone()))], 0),
             Some(vec![
@@ -338,7 +343,7 @@ mod tests {
         );
         // A node that didn't answer may have closed it all the same.
         let mirror = cell("mirror", Standing::Quiet);
-        let asked = [(mirror.clone(), Ok(())), (gate.clone(), Err(silent))];
+        let asked = [(mirror.clone(), Ok(None)), (gate.clone(), Err(silent))];
         assert_eq!(
             unclosed(&asked, 2),
             Some(vec![
@@ -350,7 +355,7 @@ mod tests {
         );
         let asked = [
             (gate.clone(), Err(refused.clone())),
-            (mirror.clone(), Ok(())),
+            (mirror.clone(), Ok(None)),
             (mirror, Err(refused)),
         ];
         assert_eq!(

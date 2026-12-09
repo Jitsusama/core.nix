@@ -7,8 +7,8 @@
 //! it too and does what it always does. The ask stands only while the
 //! list has the keys and its line is still what the line says, so
 //! Return never closes a cell under words that ask something else.
-//! `u` brings nothing back yet, and says so in words that can't be
-//! read as a close that failed.
+//! `u` has the window bring back the cells last closed from here,
+//! as his editor's `u` takes back one change (finding/bringing.rs).
 
 use std::time::Instant;
 
@@ -67,14 +67,6 @@ impl Modes {
             }
             _ => None,
         }
-    }
-
-    /// `u` over the finder's list: no cell closed is brought back by
-    /// it yet, said so that it never reads as a close that failed.
-    pub(super) fn brings_nothing_back(&mut self) -> Vec<Does> {
-        let unbuilt = "u can't bring a closed cell back yet";
-        self.note = Some(parts(&[unbuilt, "the launcher's :reopen can"]));
-        Vec::new()
     }
 }
 
@@ -193,21 +185,23 @@ mod tests {
     }
 
     #[test]
-    fn u_says_no_closed_cell_is_brought_back_yet_and_asks_for_nothing() {
+    fn u_has_the_window_bring_back_what_was_last_closed_and_answers_no_ask() {
         let mut modes = over_the_list();
-        assert_eq!(pressed(&mut modes, &[letter('u')]), []);
-        let said = noted(&modes).join(" ");
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo]);
+        // A count before it is no part of it: one change is taken
+        // back, whatever was counted.
         assert_eq!(
-            noted(&modes),
-            [
-                "u can't bring a closed cell back yet",
-                "the launcher's :reopen can"
-            ]
+            pressed(&mut modes, &[letter('3'), letter('u')]),
+            [Does::Undo]
         );
-        // It answers a close that went through, so it never says one
-        // didn't: no word of it reads as failure.
-        for failed in ["fail", "couldn't close", "not closed", "nothing"] {
-            assert!(!said.contains(failed), "it reads as a failed close: {said}");
-        }
+        // Over an ask it keeps the cells asked about, as any key but
+        // Return does, and then does its own work.
+        modes.asks_to_end(&ASKS);
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo]);
+        assert!(!modes.asks_an_end(), "u left the ask standing");
+        // While rows are selected it leaves them selected.
+        pressed(&mut modes, &[letter('V')]);
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo]);
+        assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(1)]);
     }
 }
