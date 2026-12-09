@@ -12801,20 +12801,23 @@ impl<S: Store> Shared<S> {
     /// Which of the machines whose claim its own process holds this
     /// node would let its link with rest ([`rests::of`]): read from
     /// the store's claims, the sessions held, each machine's mark as
-    /// a worker and each one's record as this run heard it
+    /// a worker, the rows each tells of rooms beside it and each
+    /// one's record as this run heard it
     /// ([`Self::others`]), so asking it moves nothing, and no link
     /// rests by it. Read one after another, as [`Self::business`]
     /// reads its own.
     fn rests(&self) -> crate::wire::Rests {
         let held = business::counted(self.lock().state.each_session());
+        let claimed = self.store.claimed_here();
         let seen = |machine: String| {
             let seen = rests::Seen {
                 worker: self.store.is_worker(&machine),
                 held: held.get(&machine).copied().unwrap_or_default(),
+                tells: self.shown.told_by(&machine, &claimed),
             };
             (machine, seen)
         };
-        let linked = self.store.claimed_here().into_iter().map(seen).collect();
+        let linked = claimed.iter().cloned().map(seen).collect();
         rests::of(&linked, &self.others(), jiff::Timestamp::now())
     }
 
@@ -26342,6 +26345,7 @@ mod tests {
     mod business;
     // And which of those links it says it would let rest.
     mod rests;
+    mod rests_weighed;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.

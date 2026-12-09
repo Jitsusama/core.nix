@@ -2152,15 +2152,21 @@ pub struct Rest {
     /// Its name.
     pub machine: String,
     /// What keeps its link, each by a name of [`Rest::WEIGHS`], in
-    /// that order; left out where nothing weighed does, which is the
-    /// machine whose link would rest.
+    /// that order; left out where nothing weighed does.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keeps: Vec<String>,
+    /// Whether its link would rest by all that was weighed: said, and
+    /// never read from `keeps` being left out, so a reader that loses
+    /// a word of `keeps` reads no machine as one to rest. Left out
+    /// where it wouldn't.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rests: bool,
     /// How many rooms beside it name it as one their own link stands
     /// with ([`crate::facts::Machine::stands`]), counting only a
-    /// worker of the node's that the node links itself and whose word
-    /// of itself is fresh; left out where none does, and of a machine
-    /// that is no worker of the node's.
+    /// worker of the node's that the node links itself and hears,
+    /// and whose own link the node keeps for what is on it or as
+    /// ground; left out where none does, and of a machine that is no
+    /// worker of the node's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub named_by: Option<usize>,
 }
@@ -2172,11 +2178,16 @@ impl Rest {
     /// `sessions`, the node holds a session there that hasn't ended;
     /// `parked`, it holds one that ended and stands still; `unheard`,
     /// the machine's own word of itself isn't fresh; `holds`, its
-    /// node holds a program running or hasn't said; `unnamed`, no
-    /// room beside it names it; `ground`, it is one of the few rooms
-    /// kept linked so that work has somewhere to land.
-    pub const WEIGHS: [&'static str; 7] = [
-        "lasting", "sessions", "parked", "unheard", "holds", "unnamed", "ground",
+    /// node holds a program running or hasn't said; `runs`, its
+    /// harness has a heavy run running or waiting, or it says none
+    /// of its harness's runs; `leaving`, it declares a leaving it
+    /// means; `tells`, it tells the node of a session on a machine
+    /// the node links none of; `unnamed`, no room beside it names
+    /// it; `ground`, it is one of the few rooms kept linked so that
+    /// work has somewhere to land.
+    pub const WEIGHS: [&'static str; 10] = [
+        "lasting", "sessions", "parked", "unheard", "holds", "runs", "leaving", "tells", "unnamed",
+        "ground",
     ];
 }
 

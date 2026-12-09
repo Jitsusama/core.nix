@@ -297,11 +297,12 @@ enum Action {
     /// a sentence, `weighs` names what the node weighed, and
     /// `machines` names each machine this node links itself with
     /// what `keeps` its link: a session there, a program its node
-    /// holds, its own word gone old, no room beside it naming it as
+    /// holds, a heavy run in hand, a leaving it declares, a session
+    /// it tells of, its own word gone old, no room beside it naming it as
     /// one its own link stands with (`named_by` counts those), or
-    /// its place among the few kept as ground. A machine with no
-    /// `keeps` is one whose link would rest by what was weighed;
-    /// more is to be weighed before any does. Nothing is rested or
+    /// its place among the few kept as ground. A machine said with
+    /// `rests` is one whose link would rest by what was weighed;
+    /// more is to be weighed before any does, which `says` names. Nothing is rested or
     /// dialled by asking. A node started before it took this word
     /// refuses it, an answer that names nothing it weighed is not
     /// printed, and one that weighs more than this build reads is
@@ -7094,6 +7095,10 @@ fn print_rests(socket: &Path) -> io::Result<()> {
         let unknown = |one: &&String| !Rest::WEIGHS.contains(&one.as_str());
         said.weighs.iter().filter(unknown).cloned().collect()
     };
+    let unweighed = |said: &mycelium::wire::Rests| -> Vec<&str> {
+        let weighed = |one: &&&str| !said.weighs.iter().any(|name| name == **one);
+        Rest::WEIGHS.iter().filter(weighed).copied().collect()
+    };
     match Client::connect(socket)?.ask(&Request::Rests)? {
         Ok(Response::Rests(said)) if said.weighs.is_empty() => Err(io::Error::other(
             "the node here names nothing it weighed, so no machine of its answer can be \
@@ -7105,6 +7110,14 @@ fn print_rests(socket: &Path) -> io::Result<()> {
             said.weighs.join(", "),
             unread(&said).join(", ")
         ))),
+        Ok(Response::Rests(said)) if !unweighed(&said).is_empty() => {
+            Err(io::Error::other(format!(
+                "the node here weighs none of {}, which this build of mycelium does, so it \
+                 says no machine's link would rest in words this build reads: restart it on \
+                 this build",
+                unweighed(&said).join(", ")
+            )))
+        }
         answer @ Ok(Response::Rests(_)) => print_line(&answer),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than which links it would let rest",
