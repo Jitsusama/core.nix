@@ -290,6 +290,76 @@ async fn starts_left_unsaid_are_counted_by_the_clock_with_the_last_of_them() {
     );
 }
 
+// Mutants of the pace that lived on its first tests (the same
+// council): a pace of a second, a key with no socket in it, and a
+// key with no error in it each passed them.
+#[tokio::test(start_paused = true)]
+async fn a_start_unread_a_second_short_of_the_hour_is_unsaid_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    unread_stat(&processes, 41);
+    let before = crate::lines::said().len();
+    assert_eq!(start_taken(41, &processes, "client"), None);
+    tokio::time::advance(Duration::from_secs(60 * 60 - 1)).await;
+    assert_eq!(start_taken(41, &processes, "client"), None);
+    let said = crate::lines::said().split_off(before);
+    let opens: Vec<&String> = (said.iter())
+        .filter(|line| line.starts_with("when process 41, a client just taken up"))
+        .collect();
+    assert_eq!(opens.len(), 1, "one line in the hour: {said:?}");
+}
+
+#[test]
+fn a_start_unread_is_paced_for_each_socket_and_each_error_apart() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    unread_stat(&processes, 41);
+    let Processes::Folder(procs) = &processes else {
+        panic!("a folder of processes");
+    };
+    // One whose stat is cut short: a read that ends in no number
+    // of the kernel's.
+    fs::create_dir_all(procs.join("42")).expect("a process");
+    fs::write(procs.join("42").join("stat"), "42 (cut) S 1").expect("a stat cut short");
+
+    let before = crate::lines::said().len();
+    for _ in 0..2 {
+        assert_eq!(start_taken(41, &processes, "client"), None);
+        assert_eq!(start_taken(41, &processes, "worker"), None);
+        assert_eq!(start_taken(42, &processes, "client"), None);
+    }
+    let said = crate::lines::said().split_off(before);
+    let opens = |opening: &str| {
+        (said.iter())
+            .filter(|line| line.starts_with(opening))
+            .count()
+    };
+    assert_eq!(
+        [
+            opens("when process 41, a client just taken up"),
+            opens("when process 41, a worker just taken up"),
+            opens("when process 42, a client just taken up"),
+        ],
+        [1, 1, 1],
+        "each socket and each error says its own line, once: {said:?}"
+    );
+}
+
+// A worker that had gone as it was taken up is no failed read, at
+// the worker's socket as at the node's own.
+#[test]
+fn a_workers_start_gone_as_it_is_taken_up_is_not_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = procs_in(dir.path());
+    let before = crate::lines::said().len();
+    assert_eq!(start_taken(41, &processes, "worker"), None);
+    let said = crate::lines::said().split_off(before);
+    assert!(
+        unread_told(&said).is_empty(),
+        "a start there was none of to read is no failed read: {said:?}"
+    );
+}
+
 // A process names itself, and the kernel writes the name into its
 // stat as it is. A name that is no text failed the read, so such a
 // process's start was unread, and since the node says a failed read
