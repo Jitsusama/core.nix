@@ -12,9 +12,9 @@
 #   own     how the script ends a failure of its own
 #   realm   the realm whose starts are asked of, nothing for mycelium's own
 #   record  the stop as it was said
-#   sent    when the stop was said, for a stop, and when the undo
-#           that sends this resume began, for one, in the sender's
-#           clock's seconds
+#   sent    when the stop was said, for a stop, and for a resume when
+#           it was typed or the look that sends it began, in the
+#           sender's clock's seconds
 #   told    how many bytes of an answer are told
 #   within  how many seconds from its stop's sending a resume takes
 #           that stop to be running still
@@ -141,8 +141,8 @@ sweep() {
 #
 # Two things are left open. A stop that still asks `within` seconds
 # after it was said, as one held up on the way and begun that late
-# does from its start, or one whose sender's clock was moved that far
-# between the two, isn't waited for: a resume that crosses it then
+# does from its start, or one whose sender's clock reads the two that
+# far apart, isn't waited for: a resume that crosses it then
 # may let go starts it refuses after, or resume a record it puts back
 # standing, with nothing sent after, as before there were turns. And
 # the resume's mark is only where a resume ran: one mycelium says it

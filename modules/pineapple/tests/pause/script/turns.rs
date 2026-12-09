@@ -12,6 +12,7 @@ use pineapple::pause;
 use serde_json::{Value, json};
 
 use super::super::shell::{Ran, SENT, on_path, script_bare_with};
+use super::super::synced::Reopens;
 use super::super::{json as kept, scratch};
 use super::late::{said_and_resumed, stops};
 
@@ -456,11 +457,25 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
     let home = scratch("script-turns-unwritten");
     let (_, resumed) = said_and_resumed();
     let folder = stops(&home);
-    fs::create_dir_all(&folder).expect("the stops' folder");
     let shut = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode));
     // A stop's mark, sent a second before the resume.
     let stop = format!("stop-all-1.asking.{}.7", SENT - 1);
     marked(&home, &stop);
+    // In an open folder first, which shows what the shut one is held
+    // to, and has the case run the script wherever it runs: one that
+    // ran none would pass with no shell at all (script.rs).
+    let open = alone(&home, &resumed, "resume", None);
+    let waited = (Some(70), Some(waits(1)), vec![stop.clone()]);
+    assert_eq!(
+        (open.ended, open.told().map(str::to_owned), names(&home)),
+        waited,
+        "a resume that leaves its own turn's mark finds its stop's, sent a second \
+         from it, and waits its turn: {:?}",
+        open.said
+    );
+    // Opened again however the case ends: a run that panics under a
+    // shut folder, as one with no shell does, leaves it to be cleared.
+    let _reopens = Reopens(folder.clone());
     shut(0o555).expect("the folder shut");
     // Root writes through a shut folder, so there the case has nothing
     // to show, and says so (held.rs).
@@ -473,8 +488,12 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
     let waiting = alone(&home, &resumed, "resume", None);
     shut(0o755).expect("the folder opened");
     assert_eq!(
-        (waiting.ended, waiting.told(), names(&home)),
-        (Some(70), Some(waits(1).as_str()), vec![stop.clone()]),
+        (
+            waiting.ended,
+            waiting.told().map(str::to_owned),
+            names(&home)
+        ),
+        waited,
         "a resume that can't leave its own turn's mark looks for its stop's all the \
          same, and waits its turn: {:?}",
         waiting.said

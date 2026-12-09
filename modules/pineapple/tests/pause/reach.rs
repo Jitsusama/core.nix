@@ -772,7 +772,7 @@ fn a_machine_is_sent_when_its_stop_was_said_and_when_each_resume_is_sent() {
         (mac.len(), sent, pause::TURN),
         (3, vec![true, true, true], 60),
         "a stop's script is given the second the stop was said, and its resume's the \
-         second the undo that sends it began, a resume sent again its own later one, with how \
+         second it was typed or its look began, a resume sent again its own later one, with how \
          near the two are for the resume to wait: as long as a resume that failed \
          waits to be sent again: {mac:?}"
     );
