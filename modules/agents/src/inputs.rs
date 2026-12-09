@@ -1526,6 +1526,39 @@ mod tests {
     }
 
     #[test]
+    fn a_line_said_over_a_portal_opened_by_hand_names_the_cell_it_shows() {
+        // Joel's line of 2026-12-09 21:02Z, from the node's word to who's named: a
+        // hosted session the node says is in a pane of a kitty of its own, with
+        // no app id, and that kitty's one window; its own viewer is open too,
+        // which left the portal's window naming nobody.
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:reef", "standing": "running", "here": true,
+             "window": {"terminal": "kitty", "within": "unix:@kitty-7", "id": 1},
+             "presence": {"addresses": ["REEF"], "hosted": true, "session": "s-reef"}}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:2", "id": 2, "pid": 7, "opened": "kitty"},
+            {"key": "window:4", "id": 4, "pid": 9, "opened": "kitty"},
+            {"key": "window:6", "id": 6, "pid": 1, "opened": "pi-hosted.s-reef"}
+        ]}));
+        let served = served(&inputs);
+        let routes = crate::tell::Routes::default();
+        routes.hold(
+            inputs.sessions.records().map(|(_, one)| Session(one)),
+            inputs.quests.records().map(|(_, one)| one),
+            served.but_landed(),
+        );
+        let named = |window: u64| routes.in_window(&json!(window)).map(|heard| heard.to);
+        assert_eq!(
+            (named(2), named(6), named(4)),
+            (Some("REEF".to_owned()), Some("REEF".to_owned()), None),
+            "the portal's window names the cell it shows, as its own viewer does, and \
+             another kitty's names nobody"
+        );
+    }
+
+    #[test]
     fn an_orchestrators_rows_wear_its_teams_shape_once_the_node_says_it() {
         let mut inputs = inputs();
         let mut shown = served(&inputs);

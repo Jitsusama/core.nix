@@ -19,8 +19,9 @@
 //! is never taken for one, and the same shape is what an answer may
 //! name, what's read as a receipt and what's passed over as no talk:
 //! what's kept from his talks is only what this daemon would steer. The
-//! shell's own fold of the node's talk records (Orchestrators.qml's
-//! `talksOf`) still tells one by its words alone.
+//! shell's own fold of the node's talk records passes over the same ids
+//! by a copy of that rule (Orchestrators.qml's `answers`), which no check
+//! holds to this one: change the two together.
 
 use std::collections::HashMap;
 
