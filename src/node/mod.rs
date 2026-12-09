@@ -39118,6 +39118,36 @@ esac
         );
     }
 
+    // The node owner ruled on 9 December 2026: a look never chooses
+    // one of the person's own machines outside the cloud, however much
+    // room it has. Through a node's own look, which reads the machines
+    // a carry reads: tern saying nothing of being paid for is one of
+    // theirs, left out in the look's words, and chosen once it says it
+    // is paid for, as their ground in the cloud is.
+    #[tokio::test]
+    async fn a_nodes_look_carries_nothing_to_one_of_the_persons_own_outside_the_cloud() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _) = easing_skiff_over(&socket).await;
+        let unpaid = |tern: &mut facts::Machine| {
+            tern.declared.as_mut().expect("declared").costs_money = false;
+        };
+        let none = last_look_beside(&shared, &[], unpaid).await;
+        let why = "tern is one of the person's own machines outside the cloud, which easing \
+                   keeps light, so no session is carried there";
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"].as_str().is_some_and(|said| said.contains(why)),
+            "{none}"
+        );
+        let chose = last_look_beside(&shared, &[], |_| ()).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "paid for, it is cloud ground and chosen: {chose}"
+        );
+    }
+
     // Our council on the lift (9 December 2026), the row the node
     // owner weighs hardest: nothing between the look and the start
     // asked whether a room holds as many sessions as it may, which

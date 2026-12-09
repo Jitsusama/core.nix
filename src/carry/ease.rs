@@ -2043,15 +2043,15 @@ pub(super) mod tests {
         };
         let roomy = [
             laptop("skiff", 86.0),
-            laptop("tern", 4.6),
-            laptop("osprey", 4.6),
+            machine("tern", 4.6),
+            machine("osprey", 4.6),
         ];
         // Tern has just filled up, which the watch holds back for a few
         // readings.
         let filled = [
             laptop("skiff", 86.0),
-            laptop("tern", 86.0),
-            laptop("osprey", 4.6),
+            machine("tern", 86.0),
+            machine("osprey", 4.6),
         ];
         assert_eq!(
             carries(&choosing(&roomy, &filled)),
@@ -2061,8 +2061,8 @@ pub(super) mod tests {
         );
         let full = [
             laptop("skiff", 86.0),
-            laptop("tern", 86.0),
-            laptop("osprey", 86.0),
+            machine("tern", 86.0),
+            machine("osprey", 86.0),
         ];
         assert!(
             why_not(&choosing(&roomy, &full)).starts_with("skiff isn't held past its memory limit"),
@@ -2098,8 +2098,8 @@ pub(super) mod tests {
         }
         let tern_only = [
             laptop("skiff", 86.0),
-            laptop("tern", 4.6),
-            laptop("osprey", 86.0),
+            machine("tern", 4.6),
+            machine("osprey", 86.0),
         ];
         assert!(
             why_not(&choosing(&tern_only, &filled)).starts_with("no machine with room is a peer"),
@@ -2897,11 +2897,11 @@ pub(super) mod tests {
             sleeps(&["s1"], None),
             "a sleep moves no tree, so it is put to sleep as any is"
         );
-        let own = vec![laptop("skiff", 86.0), laptop("wren", 20.0)];
+        let own = vec![laptop("skiff", 86.0), machine("wren", 20.0)];
         assert_eq!(
             carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
             Some(("s1", "wren")),
-            "one saying nothing goes to a machine of the person's own"
+            "one saying nothing goes to cloud ground of the person's own"
         );
         assert_eq!(
             why_not(&chose(&own, &[refusing(true)], &hot_for(&own, 11))),
@@ -3202,11 +3202,11 @@ pub(super) mod tests {
         );
         let mut both = paid;
         // Under a quarter stalled, so with room.
-        both.push(laptop("wren", 20.0));
+        both.push(machine("wren", 20.0));
         assert_eq!(
             carries(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
             Some(("s1", "wren")),
-            "one of the person's own with room goes before a worker with more"
+            "cloud ground of the person's own with room goes before a worker with more"
         );
         let mut linked = laptops();
         linked[1].worker = true;
@@ -3379,24 +3379,24 @@ pub(super) mod tests {
         let own = vec![
             laptop("skiff", 86.0),
             wordless(a_room("tern", 1.0)),
-            laptop("wren", 20.0),
+            machine("wren", 20.0),
         ];
         assert_eq!(
             why_not(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
             nowhere("tern", 0),
             "easing moves load into the cloud, so while a room with room is set aside \
-             none goes to one of the person's own instead"
+             none goes to cloud ground of the person's own instead"
         );
         let own = vec![
             laptop("skiff", 86.0),
             a_room("tern", 86.0),
-            laptop("wren", 20.0),
+            machine("wren", 20.0),
         ];
         assert_eq!(
             carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
             Some(("s1", "wren")),
-            "with no room set aside, one of the person's own takes it, starting a \
-             carried session with no word of it"
+            "with no room set aside, cloud ground of the person's own takes it, \
+             starting a carried session with no word of it"
         );
     }
 
@@ -3453,7 +3453,7 @@ pub(super) mod tests {
     #[test]
     fn any_lent_machine_saying_no_start_holds_the_persons_own_and_is_named() {
         let choosing = |silent: Vec<Machine>| {
-            let mut realm = vec![laptop("skiff", 86.0), laptop("wren", 20.0)];
+            let mut realm = vec![laptop("skiff", 86.0), machine("wren", 20.0)];
             realm.extend(silent);
             let history = hot_for(&realm, 11);
             chose(&realm, &[cell("s1")], &history)
@@ -3502,7 +3502,7 @@ pub(super) mod tests {
         );
         let mut realm = vec![
             laptop("skiff", 86.0),
-            laptop("wren", 20.0),
+            machine("wren", 20.0),
             a_room("tern", 86.0),
         ];
         assert_eq!(
@@ -3598,8 +3598,75 @@ pub(super) mod tests {
         );
     }
 
+    // The node owner ruled on 9 December 2026: easing is there to keep
+    // the person's own machines light, so a look never chooses one of
+    // them outside the cloud, however much room it has and however the
+    // cloud stands. Where no cloud ground and no worker takes a session
+    // nothing is carried, and the look says which of theirs it left
+    // out, once.
     #[test]
-    fn a_session_a_room_refuses_goes_to_other_cloud_ground_then_the_persons_own() {
+    fn a_look_carries_nothing_to_one_of_the_persons_own_outside_the_cloud() {
+        let kept_light = |name: &str| {
+            format!(
+                "{name} is one of the person's own machines outside the cloud, which easing \
+                 keeps light, so no session is carried there"
+            )
+        };
+        let own = laptops();
+        let none = chose(&own, &[cell("s1"), cell("s2")], &hot_for(&own, 11));
+        assert_eq!(carries(&none), None, "tern, idle, takes none");
+        assert_eq!(
+            why_not(&none).matches(kept_light("tern").as_str()).count(),
+            1,
+            "said once, for the look and not for each session: {}",
+            why_not(&none)
+        );
+        let ahead = ago(-30).to_string();
+        let lent = [
+            laptop("skiff", 86.0),
+            laptop("osprey", 4.6),
+            lent_whole(a_room("tern", 4.6), &ahead),
+        ];
+        let none = chose(&lent, &[cell("s1")], &hot_for(&lent, 11));
+        assert_eq!(
+            carries(&none),
+            None,
+            "with the one room lent whole, nothing is carried"
+        );
+        assert!(
+            why_not(&none).contains("tern is lent whole to bench-run")
+                && why_not(&none).contains(kept_light("osprey").as_str()),
+            "and the look says why of each: {}",
+            why_not(&none)
+        );
+        let full = [
+            laptop("skiff", 86.0),
+            laptop("osprey", 4.6),
+            a_room("tern", 86.0),
+        ];
+        let none = chose(&full, &[cell("s1")], &hot_for(&full, 11));
+        assert_eq!(
+            carries(&none),
+            None,
+            "with the one room over, nothing is carried"
+        );
+        assert!(
+            why_not(&none).contains(kept_light("osprey").as_str()),
+            "and the look says osprey is kept light: {}",
+            why_not(&none)
+        );
+        let mut cloud = laptop("wren", 20.0);
+        cloud.declared.as_mut().expect("declared").costs_money = true;
+        let paid = [laptop("skiff", 86.0), laptop("osprey", 4.6), cloud];
+        assert_eq!(
+            carries(&chose(&paid, &[cell("s1")], &hot_for(&paid, 11))),
+            Some(("s1", "wren")),
+            "one of theirs that says it is paid for is cloud ground, which takes it"
+        );
+    }
+
+    #[test]
+    fn a_session_a_room_refuses_goes_to_other_cloud_ground_and_never_to_the_persons_own() {
         let mut cloud = laptop("wren", 20.0);
         cloud.declared.as_mut().expect("declared").costs_money = true;
         let mut realm = vec![
@@ -3616,10 +3683,17 @@ pub(super) mod tests {
              person's cloud machine, though osprey has more room"
         );
         realm.pop();
+        let none = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));
         assert_eq!(
-            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
-            Some(("s1", "osprey")),
-            "with no other cloud ground, it leaves it to osprey"
+            carries(&none),
+            None,
+            "with no other cloud ground nothing is carried, though osprey has room"
+        );
+        let why = why_not(&none);
+        assert!(
+            why.contains("tern leaves at")
+                && why.contains("osprey is one of the person's own machines outside the cloud"),
+            "the look says why the room refused and that osprey is kept light: {why}"
         );
     }
 
@@ -3663,7 +3737,7 @@ pub(super) mod tests {
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let realm = vec![
             laptop("skiff", 86.0),
-            serviced(laptop("wren", 4.6)),
+            serviced(machine("wren", 4.6)),
             worker,
             serviced(a_room("tern", 4.6)),
         ];
@@ -3675,10 +3749,9 @@ pub(super) mod tests {
             to, "osprey",
             "with tern and wren refusing, osprey, a worker, takes it"
         );
-        let (tern, wren) = (why.find("; \"tern "), why.find("; \"wren "));
         assert!(
-            tern.is_some() && wren.is_some() && tern < wren,
-            "the reason names both refusals, the cloud's first: {why}"
+            why.contains("; \"tern ") && why.contains("; \"wren "),
+            "the reason names both refusals, each cloud ground: {why}"
         );
     }
 
@@ -3702,8 +3775,8 @@ pub(super) mod tests {
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let realm = vec![
             laptop("skiff", 86.0),
-            serviced(laptop("kestrel", 4.6)),
-            serviced(laptop("wren", 4.6)),
+            serviced(machine("kestrel", 4.6)),
+            serviced(machine("wren", 4.6)),
             worker,
         ];
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -3786,7 +3859,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn the_persons_own_machine_heard_and_idle_takes_a_session_before_a_tainted_room() {
+    fn a_tainted_room_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
         for (room, said) in tainted_rooms() {
             let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), room];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -3794,12 +3867,12 @@ pub(super) mod tests {
                 panic!("expected a carry");
             };
             assert_eq!(
-                to, "osprey",
-                "osprey, heard and idle, goes before a room unheard, saturated or over"
+                to, "tern",
+                "the room takes it, unheard, saturated or over, before osprey, kept light"
             );
             assert!(
-                why.ends_with(&format!("; \"tern passed over, as it {said}\"")),
-                "and the reason says why the room was passed over: {why}"
+                why.ends_with(&format!(" while tern takes it though it {said}")),
+                "and the reason says how the room stands: {why}"
             );
         }
     }
@@ -3829,30 +3902,6 @@ pub(super) mod tests {
             misshapen: Vec::new(),
         };
         kept_lively(machine, ceiling)
-    }
-
-    /// `machine` saying it runs on its battery, well charged, so it
-    /// would rather not take work by the condition placement reads
-    /// off its power, which it only weighs.
-    fn on_battery(mut machine: Machine) -> Machine {
-        machine.power = Some(facts::Power {
-            on_battery: true,
-            charge: Some(80),
-        });
-        machine
-    }
-
-    /// `machine` declaring that it would rather not take work, by a key
-    /// of its own that placement knows nothing of and only weighs.
-    fn minding(mut machine: Machine) -> Machine {
-        use crate::declared::{Effect, Taint};
-        let taints = &mut machine.declared.as_mut().expect("declared").taints;
-        taints.push(Taint {
-            key: "fleets-later".to_owned(),
-            effect: Effect::PreferNot,
-            why: "its fleet runs later".to_owned(),
-        });
-        machine
     }
 
     /// `machine` with `memory` GiB available and `disk` GiB free of the
@@ -3894,17 +3943,13 @@ pub(super) mod tests {
         }
     }
 
-    // A cordon stands over the order of easing's steps too: a room
-    // being emptied is passed over for one of the person's own machines
-    // that stands clear, since a session carried onto it is one more to
-    // move before it goes, and the reason says it was passed over as
-    // being emptied. It still refuses nothing and makes no work worse
-    // off: where theirs is unheard, saturated, over, cordoned too,
-    // kept lively for the person or would rather not take work by any
-    // other taint, as on its battery, the cordoned room takes the
-    // session, said as it was.
+    // A cordon refuses nothing, and easing keeps the person's own
+    // machines outside the cloud light: a cordoned room, the only cloud
+    // ground, takes the session though one of theirs stands clear, said
+    // as being emptied, and a room that isn't cordoned still goes before
+    // it.
     #[test]
-    fn a_cordoned_room_is_passed_over_for_one_of_the_persons_own_standing_clear() {
+    fn a_cordoned_room_takes_a_session_though_one_of_the_persons_own_stands_clear() {
         let realm = vec![
             laptop("skiff", 86.0),
             laptop("osprey", 4.6),
@@ -3915,225 +3960,19 @@ pub(super) mod tests {
             panic!("expected a carry");
         };
         assert_eq!(
-            to, "osprey",
-            "the person's own machine, clear, goes before the one room, cordoned"
+            to, "tern",
+            "the one room, cordoned, takes it before the person's own machine, clear"
         );
         assert!(
-            why.ends_with(
-                " while osprey has room; \"tern passed over, as it is cordoned, so being emptied\""
-            ),
-            "and the reason says the room was passed over as being emptied: {why}"
+            why.ends_with(" while tern takes it though it is cordoned, so being emptied"),
+            "and the reason says it is being emptied: {why}"
         );
         let mut realm = realm;
         realm.push(with_free(a_room("wren", 20.0), 16, 10));
         assert_eq!(
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
             Some(("s1", "wren")),
-            "a room that isn't cordoned still goes before the person's own machine"
-        );
-        let theirs = [
-            (unheard(laptop("osprey", 4.6)), "unheard"),
-            (saturated(laptop("osprey", 4.6)), "saturated"),
-            (over(laptop("osprey", 4.6)), "over a limit"),
-            (cordoned(laptop("osprey", 4.6)), "cordoned too"),
-            (kept_within(laptop("osprey", 4.6)), "kept lively"),
-            (on_battery(laptop("osprey", 4.6)), "on its battery"),
-            (minding(laptop("osprey", 4.6)), "minding by its own word"),
-        ];
-        for (own, stands) in theirs {
-            let realm = vec![laptop("skiff", 86.0), own, cordoned(a_room("tern", 20.0))];
-            let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
-            else {
-                panic!("expected a carry");
-            };
-            assert_eq!(
-                to, "tern",
-                "with the person's own machine {stands}, the cordoned room still takes it"
-            );
-            assert!(
-                why.ends_with(" while tern takes it though it is cordoned, so being emptied"),
-                "said as it was, with their own machine {stands}: {why}"
-            );
-        }
-    }
-
-    // Round 000091: what the first cut left unproven. The cloud's step
-    // is its best alone, and that one is what theirs is weighed
-    // against, cordoned or not; a room passed over is said as it
-    // stands, and one that takes the session is said before theirs
-    // refusing.
-    #[test]
-    fn a_cordoned_room_weighed_against_theirs_is_the_clouds_best_said_as_it_stands() {
-        // Round 000091, F2: the cloud's step is its best alone, which a
-        // room cordoned is before one kept lively, so theirs standing
-        // clear goes before that one and the room kept lively isn't
-        // weighed against theirs.
-        let realm = vec![
-            laptop("skiff", 86.0),
-            laptop("osprey", 20.0),
-            cordoned(with_free(a_room("wren", 20.0), 16, 10)),
-            kept_within(with_free(a_room("tern", 4.6), 64, 100)),
-        ];
-        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
-        else {
-            panic!("expected a carry");
-        };
-        assert_eq!(
-            to, "osprey",
-            "theirs goes before the cordoned room, the best of the cloud beside one kept lively"
-        );
-        assert!(
-            why.ends_with(
-                " while osprey has room; \"wren passed over, as it is cordoned, so being emptied\""
-            ),
-            "and the reason names the room passed over: {why}"
-        );
-        // Round 000091, F5: a room cordoned that is unheard, saturated
-        // or over too is passed over for how it stands, which the
-        // reader needs first, as any room standing so is.
-        for (room, said) in tainted_rooms() {
-            let realm = vec![
-                laptop("skiff", 86.0),
-                laptop("osprey", 20.0),
-                cordoned(room),
-            ];
-            let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
-            else {
-                panic!("expected a carry");
-            };
-            assert_eq!(
-                to, "osprey",
-                "theirs goes before a cordoned room that {said}"
-            );
-            assert!(
-                why.ends_with(&format!(
-                    " while osprey has room; \"tern passed over, as it {said}\""
-                )),
-                "and the reason says how the room stands, not its cordon: {why}"
-            );
-        }
-        // Round 000091, F8: one of theirs that refuses the session is
-        // tried before the cordoned room takes it, so its refusal is
-        // said after how the room stands.
-        let mut refusing = laptop("osprey", 4.6);
-        let taints = &mut refusing.declared.as_mut().expect("declared").taints;
-        taints.push(crate::declared::Taint {
-            key: "serviced".to_owned(),
-            effect: Effect::Never,
-            why: "it is being serviced".to_owned(),
-        });
-        let realm = vec![
-            laptop("skiff", 86.0),
-            refusing,
-            cordoned(a_room("tern", 20.0)),
-        ];
-        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
-        else {
-            panic!("expected a carry");
-        };
-        assert_eq!(to, "tern", "theirs refusing, the cordoned room takes it");
-        assert!(
-            why.contains(" while tern takes it though it is cordoned, so being emptied; \"osprey"),
-            "said as it was, then why theirs refused: {why}"
-        );
-    }
-
-    // Round 000092, F22, F24 and F25: of several of theirs the one
-    // placement chooses is the one asked; and where the room or theirs
-    // stands other than clear, the tiers alone decide, as they did.
-    // The cordon reaches across the steps only from a room standing
-    // clear to one of theirs standing clear.
-    #[test]
-    fn a_cordon_reaches_across_the_steps_only_between_two_standing_clear() {
-        let eased = |realm: &[Machine]| {
-            let Choice::Carry { to, why, .. } = chose(realm, &[cell("s1")], &hot_for(realm, 11))
-            else {
-                panic!("expected a carry");
-            };
-            (to, why)
-        };
-        let passes_tern = " while osprey has room; \"tern passed over, as it is cordoned, so \
-                           being emptied\"";
-        for (other, said) in [
-            (kept_within(laptop("kestrel", 4.6)), "kept lively"),
-            (cordoned(laptop("kestrel", 4.6)), "cordoned too"),
-        ] {
-            let realm = [
-                laptop("skiff", 86.0),
-                other,
-                laptop("osprey", 20.0),
-                cordoned(a_room("tern", 20.0)),
-            ];
-            let (to, why) = eased(&realm);
-            assert_eq!(
-                to, "osprey",
-                "of theirs, placement chooses the one not {said}, with the less room"
-            );
-            assert!(
-                why.ends_with(passes_tern),
-                "and that one goes before the cordoned room: {why}"
-            );
-        }
-        // Round 000094, F36, F38 and F41: one of theirs that minds,
-        // though placement would choose it for its room, hides none
-        // that minds nothing.
-        let realm = [
-            laptop("skiff", 86.0),
-            with_free(on_battery(laptop("kestrel", 4.6)), 64, 100),
-            with_free(laptop("osprey", 20.0), 16, 10),
-            cordoned(a_room("tern", 20.0)),
-        ];
-        let (to, why) = eased(&realm);
-        assert_eq!(
-            to, "osprey",
-            "the one that minds nothing takes it, though one on its battery has more room"
-        );
-        assert!(why.ends_with(passes_tern), "said as passed over: {why}");
-        let room = || a_room("tern", 4.6);
-        let theirs = || laptop("osprey", 20.0);
-        let crossed = [
-            (
-                cordoned(over(room())),
-                kept_within(theirs()),
-                "osprey",
-                "theirs kept lively goes before a cordoned room over, by its tier",
-            ),
-            (
-                cordoned(saturated(room())),
-                cordoned(theirs()),
-                "osprey",
-                "theirs cordoned too goes before a cordoned room saturated, by its tier",
-            ),
-            (
-                cordoned(over(room())),
-                over(theirs()),
-                "tern",
-                "theirs over leaves it to a cordoned room over",
-            ),
-            (
-                cordoned(kept_within(room())),
-                kept_within(theirs()),
-                "tern",
-                "theirs kept lively leaves it to a cordoned room kept lively",
-            ),
-        ];
-        for (room, own, takes, said) in crossed {
-            let (to, _) = eased(&[laptop("skiff", 86.0), own, room]);
-            assert_eq!(to, takes, "{said}");
-        }
-        // Round 000096, F45: a cordoned room standing other than clear
-        // is weighed against the one placement chooses of them all,
-        // one that minds among them, as it was.
-        let realm = [
-            laptop("skiff", 86.0),
-            with_free(on_battery(laptop("kestrel", 4.6)), 64, 100),
-            with_free(laptop("osprey", 20.0), 16, 10),
-            cordoned(over(a_room("tern", 20.0))),
-        ];
-        let (to, _) = eased(&realm);
-        assert_eq!(
-            to, "kestrel",
-            "before a cordoned room over, theirs are placed as ever, one that minds too"
+            "a room that isn't cordoned goes before it"
         );
     }
 
@@ -4266,11 +4105,12 @@ pub(super) mod tests {
         }
     }
 
-    // #619's second Mac round, F28/F17: why the room was passed over is
-    // said first, so rooms refusing past the most a reason names never
-    // count it among those cut.
+    // #619's second Mac round, F28/F17, as it stands since easing left
+    // the person's own machines out: how the room that takes a session
+    // stands is said first, so rooms refusing past the most a reason
+    // names never count it among those cut.
     #[test]
-    fn a_room_passed_over_is_said_though_more_rooms_refuse_than_are_named() {
+    fn a_room_taking_a_session_as_it_stands_is_said_though_more_rooms_refuse_than_are_named() {
         use crate::declared::{Effect, Taint};
         let mut realm = vec![
             laptop("skiff", 86.0),
@@ -4294,42 +4134,16 @@ pub(super) mod tests {
         else {
             panic!("expected a carry");
         };
-        assert_eq!(to, "osprey", "osprey goes before the unheard room");
-        let first = " while osprey has room; \"tern passed over, as it hasn't said its room \
-                     lately\"; ";
+        assert_eq!(to, "tern", "the unheard room takes it, osprey kept light");
+        let first = " while tern takes it though it hasn't said its room lately; ";
         assert!(
             why.contains(&format!("{first}\"cloud")),
-            "the room passed over is said first, then the rooms refusing: {why}"
+            "how the room stands is said first, then the rooms refusing: {why}"
         );
         assert!(
             why.ends_with("; 2 more"),
-            "the note is said outside the cap, so only the rooms past it are counted: {why}"
+            "only the rooms past the cap are counted: {why}"
         );
-    }
-
-    // #619's second Mac round, F22: one of the person's own that placement
-    // ranks better, though not clear, still goes before the room.
-    #[test]
-    fn the_persons_own_machine_ranked_better_though_tainted_takes_a_session_before_the_room() {
-        for (room, own, says) in [
-            (
-                unheard(a_room("tern", 4.6)),
-                saturated(laptop("osprey", 20.0)),
-                "osprey, saturated, goes before a room unheard",
-            ),
-            (
-                saturated(a_room("tern", 4.6)),
-                over(laptop("osprey", 20.0)),
-                "osprey, only over a limit, goes before a room saturated",
-            ),
-        ] {
-            let realm = vec![laptop("skiff", 86.0), own, room];
-            assert_eq!(
-                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
-                Some(("s1", "osprey")),
-                "{says}"
-            );
-        }
     }
 
     // #619's Mac round (29 November), F6 and F10: one of the person's own
