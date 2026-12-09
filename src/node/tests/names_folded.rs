@@ -136,6 +136,40 @@ async fn a_holder_here_keeps_its_address_from_a_cell_one_that_holds_nothing_brou
     );
 }
 
+// The address was kept only from a session that holds nothing (our
+// round 000067 F10): one that arrived saying a subject still took
+// the address of a holder here, and with it every name that holder
+// lists, for the cell it brought, and a subject is free to say.
+// WADE01's session arrives as DRIFT2 holding a subject; a holder
+// that did not arrive goes by WADE01 and lists SPARE9.
+#[tokio::test]
+async fn a_holder_that_arrived_takes_no_address_of_a_holder_that_did_not() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    let came = says("a-wade", &["WADE01"], &["harbour:oars"]);
+    store.start_here("a-wade", came, true);
+    let stayed = says("s-wade", &["WADE01", "SPARE9"], &["harbour:tides"]);
+    store.start_here("s-wade", stayed, true);
+    shared.read_sessions();
+    let _scratch = arrived(&mut shared, "a-wade", "DRIFT2");
+    let who = shared.who();
+    assert_eq!(
+        who.get("DRIFT2").map(String::as_str),
+        Some("DRIFT2"),
+        "the cell arrived and names itself"
+    );
+    assert_eq!(
+        who.get("WADE01").map(String::as_str),
+        Some("WADE01"),
+        "the holder that did not arrive keeps its address"
+    );
+    assert_eq!(
+        who.get("SPARE9").map(String::as_str),
+        Some("WADE01"),
+        "and each name it lists"
+    );
+}
+
 // Of two sessions that hold no subject and list one name, this
 // machine's is read first (our round 000063 F5, F9): nothing failed
 // where the sessions another machine says were read before it.
