@@ -8,7 +8,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{in_agents_cgroup, pineapple, scratch};
+use serde_json::{Value, json};
+
+use super::{in_agents_cgroup, pineapple, record, scratch};
+
+/// The one stop a scratch state is made with, as the list says it.
+const LISTED: &str = "slack:C1:1.0  (noted only: nothing was stopped)\n  \
+    stops pr:example/shop#12\n  \
+    said by U0OTHER001, https://example.slack.com/archives/C1/p1\n";
 
 /// Puts a folder in a record's place among the stops of `state`, which
 /// reads as no record and as nothing gone, and answers its path.
@@ -31,25 +38,27 @@ fn none_read(state: &Path) {
     fs::remove_file(state.join("pineapple/stops/slack-C1-1.0.json")).expect("the stop taken away");
 }
 
+/// What `pineapple stops` says of `state` on its output.
+fn listing(state: &Path) -> String {
+    String::from_utf8_lossy(&pineapple(state, &["stops"], false).stdout).into_owned()
+}
+
 #[test]
 fn a_stop_that_couldnt_be_read_is_said_after_the_stops_listed() {
     let state = scratch("unseen-listed");
     let may = may_stand(&unread(&state));
-    let beside = pineapple(&state, &["stops"], false);
+    let beside = listing(&state);
     none_read(&state);
-    let alone = pineapple(&state, &["stops"], false);
-    let (beside, alone) = (
-        String::from_utf8_lossy(&beside.stdout),
-        String::from_utf8_lossy(&alone.stdout),
-    );
-    assert!(
-        beside.starts_with("slack:C1:1.0  (noted only: nothing was stopped)\n")
-            && beside.ends_with(&format!("\n{may}\n"))
-            && beside.matches("may stand").count() == 1
-            && alone == format!("no stop that could be read stands\n{may}\n"),
-        "a record that couldn't be read is said once, by its path and why, after the \
-         stops that were, and where none was read no stop is said to stand of those \
-         read only: {beside:?} {alone:?}"
+    let alone = listing(&state);
+    assert_eq!(
+        (beside, alone),
+        (
+            format!("{LISTED}{may}\n"),
+            format!("no stop that could be read stands\n{may}\n")
+        ),
+        "a record that couldn't be read is said once, by its path and why, straight \
+         after the stops that were, and where none was read no stop is said to \
+         stand of those read only"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -57,17 +66,54 @@ fn a_stop_that_couldnt_be_read_is_said_after_the_stops_listed() {
 #[test]
 fn a_listing_with_every_record_read_says_nothing_of_one_unread() {
     let state = scratch("unseen-none");
-    let beside = pineapple(&state, &["stops"], false);
+    let beside = listing(&state);
     none_read(&state);
-    let alone = pineapple(&state, &["stops"], false);
-    let (beside, alone) = (
-        String::from_utf8_lossy(&beside.stdout),
-        String::from_utf8_lossy(&alone.stdout),
+    let alone = listing(&state);
+    assert_eq!(
+        (beside.as_str(), alone.as_str()),
+        (LISTED, "no stop stands\n"),
+        "where every record was read the listing is as it was, to the byte, and \
+         with none it says no stop stands"
     );
-    assert!(
-        !beside.contains("couldn't be read") && alone == "no stop stands\n",
-        "where every record was read the listing is as it was, and with none it says \
-         no stop stands: {beside:?} {alone:?}"
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_record_unread_under_a_name_padded_with_blanks_is_said_on_one_closed_line() {
+    let state = scratch("unseen-padded");
+    none_read(&state);
+    let padded = state.join("pineapple/stops/a    no stop stands    b.json");
+    fs::create_dir_all(&padded).expect("a folder in a record's place");
+    let said = listing(&state);
+    let closed = state.join("pineapple/stops/a no stop stands b.json");
+    assert_eq!(
+        said,
+        format!(
+            "no stop that could be read stands\n{}\n",
+            may_stand(&closed)
+        ),
+        "each run of blanks in a name from outside is closed to one, as the list \
+         lays out its other words, so none pads the line to where a terminal \
+         wraps it into a row of its own"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_answer_for_a_program_is_the_same_beside_a_record_unread() {
+    let state = scratch("unseen-json");
+    unread(&state);
+    let said = pineapple(&state, &["stops", "--json"], false);
+    let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    assert_eq!(
+        (answer, said.stderr.is_empty(), said.status.code()),
+        (
+            Some(json!({"schema": "pineapple.stops/1", "stops": [record(&state)]})),
+            true,
+            Some(0)
+        ),
+        "a program is answered the stops read and nothing else, as before: a word \
+         for one unread would be a wire word, which this doesn't add: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -88,10 +134,13 @@ fn a_resume_that_finds_no_stop_says_one_that_couldnt_be_read_may_stand() {
     ));
     assert!(
         (under_pi && said.status.code() == Some(77))
-            || (said.status.code() == Some(66) && why.contains(&expected)),
+            || (said.status.code() == Some(66)
+                && why.contains(&expected)
+                && why.ends_with("trypineapplestops")),
         "out of pi's reach a resume that found no stop its scope names says first \
-         that one which couldn't be read may stand, by its path and why, and then \
-         what it says of the resume kept; under pi it is refused: {said:?}"
+         that one which couldn't be read may stand, by its path and why, then what \
+         it says of the resume kept, and still sends Joel to the list; under pi it \
+         is refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

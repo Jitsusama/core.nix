@@ -211,20 +211,16 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
     let whole = |stop: &&resume::Standing| resume::reaches(&stop.record).contains(&"everything");
     let stands =
         super::stands_among(state, &ids).or_else(|| live().find(whole).map(|stop| stop.id.clone()));
-    let named = |record: Option<&str>, why: &std::io::Error| match record {
-        Some(stem) => format!("{}: {why}", stops.join(format!("{stem}.json")).display()),
-        None => format!("{}: {why}", stops.display()),
-    };
     let holds = super::pauses(state).iter().find_map(|(_, paused)| {
         let missed = undoing::unread_of(paused, &unread).filter(|_| paused["undone"].is_null())?;
         let file = file_of(paused["id"].as_str().unwrap_or_default());
         Some(match missed {
-            resume::Missed::Record(why) => named(Some(&file), why),
-            resume::Missed::Folder(why) => named(None, why),
+            resume::Missed::Record(why) => named(&stops, Some(&file), why),
+            resume::Missed::Folder(why) => named(&stops, None, why),
         })
     });
     let held = holds.is_some();
-    let unread = holds.or_else(|| unread.first().map(|(record, why)| named(record, why)));
+    let unread = holds.or_else(|| first_unread(&stops, &unread));
     let narrower = live().filter(|stop| !whole(stop)).count();
     let beside = Beside {
         narrower,
@@ -232,6 +228,26 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
         held,
     };
     (stands, beside)
+}
+
+/// What went unread of the folder `stops`, by its path with why: the
+/// record kept there under `record`, or the folder itself for none.
+fn named(stops: &Path, record: Option<&str>, why: &std::io::Error) -> String {
+    match record {
+        Some(stem) => format!("{}: {why}", stops.join(format!("{stem}.json")).display()),
+        None => format!("{}: {why}", stops.display()),
+    }
+}
+
+/// What a read of the folder `stops` left `unread` first, by its path
+/// with why, as [`Beside`] names it where no undo is held back: for
+/// whoever lists the stops or resumes them from that one read, and
+/// reads no pause.
+#[must_use]
+pub fn first_unread(stops: &Path, unread: &resume::Unread) -> Option<String> {
+    unread
+        .first()
+        .map(|(record, why)| named(stops, record, why))
 }
 
 /// What is said of what went `unread` among the stops, as [`Beside`]

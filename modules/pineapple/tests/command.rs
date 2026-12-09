@@ -50,7 +50,12 @@ fn pineapple(state: &Path, args: &[&str], pi_says: bool) -> Output {
         .args(args)
         .env("XDG_STATE_HOME", state)
         // Never the machine's own plan, which pauses its real agents.
-        .env("PINEAPPLE_PAUSE", state.join("no-plan.json"));
+        .env("PINEAPPLE_PAUSE", state.join("no-plan.json"))
+        // Nor the account's theme or what would ink a stream that is no
+        // terminal, so a case reads what failed and why as bare words.
+        .env("XDG_CONFIG_HOME", state.join("config"))
+        .env_remove("FORCE_COLOR")
+        .env_remove("COLORTERM");
     for var in ["PI_SESSION_ID", "PI_BASH_CALL", "PI_HOST_CONVERSATION"] {
         command.env_remove(var);
     }

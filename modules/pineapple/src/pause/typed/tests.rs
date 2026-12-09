@@ -6,7 +6,8 @@ use std::path::PathBuf;
 
 use serde_json::json;
 
-use super::{Beside, Took, Typed, after, line, unfound, unseen};
+use super::{Beside, Took, Typed, after, first_unread, line, unfound, unseen};
+use crate::resume;
 
 mod marks;
 
@@ -506,6 +507,12 @@ fn what_went_unread_is_said_plain_as_a_stop_that_may_stand() {
         "a path and why it couldn't be read are said whole on one line, with nothing \
          in them that moves a terminal or turns the line around"
     );
+    let long = format!("/state/stops/{}.json: Is a directory", "a".repeat(500));
+    assert_eq!(
+        unseen(&long),
+        format!("a stop that couldn't be read here may stand ({long})"),
+        "and whole however long the path is, so the record can be found by it"
+    );
     assert_eq!(
         (
             unfound(Some("a.json: torn"), "the resume is kept".to_owned()),
@@ -519,6 +526,29 @@ fn what_went_unread_is_said_plain_as_a_stop_that_may_stand() {
         "a resume that found no stop says it first, before what it says of the resume \
          kept, and where nothing went unread says only that"
     );
+}
+
+#[test]
+fn what_one_read_of_the_stops_left_unread_first_is_named_by_its_path_with_why() {
+    let state = state("first-unread");
+    let stops = state.join("stops");
+    let (_, read) = resume::read(&stops);
+    fs::create_dir_all(stops.join("folder.json")).expect("a folder in a record's place");
+    fs::create_dir_all(stops.join("zz.json")).expect("another, later by name");
+    let (_, unread) = resume::read(&stops);
+    assert_eq!(
+        (first_unread(&stops, &read), first_unread(&stops, &unread)),
+        (
+            None,
+            Some(format!(
+                "{}: Is a directory (os error 21)",
+                stops.join("folder.json").display()
+            ))
+        ),
+        "a read that read every record names none, and one that didn't names the \
+         first by name it couldn't, by its path with why, reading nothing more"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
