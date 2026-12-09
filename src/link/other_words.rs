@@ -1,14 +1,19 @@
-//! What a link's log says of the other words a worker says under ids
-//! this machine keeps as another's.
+//! What a link's log says of the words a worker says, bare of their
+//! label, under ids this machine keeps as another worker's.
 //!
-//! Each is a try at writing over another's word, never taken, and its
-//! line in the log is its only trace, so each was said whole with its
-//! id. Three rooms older than the rule that a worker passes on no word
-//! it heard read a sibling's day back so on 9 December 2026, each word
-//! bare of the label this machine keeps it by: 427 lines on one home
-//! as that sibling's link came back. So the first [`WHOLE_MOST`] in
+//! Other words under such an id are a try at writing over another's
+//! word, never taken, and the line in the log is its only trace, so
+//! each is said whole with its id. Three rooms older than the rule
+//! that a worker passes on no word it heard read a sibling's day back
+//! on 9 December 2026, each word as it is kept but for the label this
+//! machine keeps it by: 427 lines on one home as that sibling's link
+//! came back. Such a word aims at nothing, so of those alone
+//! ([`super::bare_of_its_label`]) the first [`WHOLE_MOST`] in
 //! [`SAID_EVERY`] are said whole, each with its id, and those past
-//! them are counted. The count is said with the next such line said
+//! them are counted. The time is counted from the first said whole,
+//! and starts over with the first said after it is up, so twice
+//! [`WHOLE_MOST`] less one may be said either side of its end. The
+//! count is said with the next such line said
 //! whole, by the clock once that time is up and none came
 //! ([`OtherWords::owed`]), or as the link ends, so none goes
 //! uncounted. A word said back as it was told is no part of this
@@ -22,8 +27,8 @@ use tokio::time::Instant;
 pub(super) const SAID_EVERY: Duration = Duration::from_secs(600);
 
 /// How many such lines one link says whole in [`SAID_EVERY`]: more
-/// than a hand at a worker tries, and a sixth of a line a minute at
-/// the most for as long as an old room reads a day back.
+/// than a hand at a worker tries, and under two lines a minute for
+/// as long as an old room reads a day back.
 pub(super) const WHOLE_MOST: u64 = 16;
 
 /// What one link's log said lately of the other words its worker said

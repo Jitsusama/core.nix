@@ -7,3 +7,6 @@ grow no further:
 - `other_words_paced.rs`: a worker that says other words under many ids
   kept here as another's. The first few in a while are said whole,
   each with its id, and those past them are counted.
+- `other_words_narrowed.rs`: which of them are counted, the kept word
+  bare of its label alone, and the count said by the clock while the
+  link stands.

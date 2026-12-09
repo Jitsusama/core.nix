@@ -22,6 +22,8 @@ areas sharing one would hide one from a reader:
   hour and not each ten minutes, said once, and dialled at once
   where what names its machine names it afresh; said over a link
   that came up, the words slow no dial.
+- `ran_out_sooner.rs`: what dials such a way sooner than its hour,
+  how often, and what the log says of it for each kind of way.
 - `braked.rs`: a room's mark that keeps it on the build it runs. Its
   node lays and lifts it only at the word of the machine that made it,
   handed on by the end of its link with that machine, reads it back

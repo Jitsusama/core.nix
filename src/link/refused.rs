@@ -733,11 +733,14 @@ impl Refusals {
 /// Passes on each line `said` holds, as SSH's own error output, answering
 /// the first that says the other machine turned this one away, or else
 /// the first that says it is gone, or else the first that says it is
-/// stopped, or else the first that says this machine's account there
-/// has run out, or else the first in which it says it holds this
-/// machine off, once all of it has been said. A refusal wins, since it
+/// stopped, or else the first in which it says it holds this machine
+/// off, or else the first that says this machine's account there has
+/// run out, once all of it has been said. A refusal wins, since it
 /// is the one a person must act on, and a machine gone can't be started
-/// again; a hold comes last, since it ends by itself.
+/// again; a hold ends by itself, and is said by the far end's own
+/// program, so where one is said the login went through and a line
+/// beside it that says the account ran out is no word of the login's
+/// (council 000020: F3).
 /// Each line is said behind `from`, the source the node names, such as
 /// `link to kestrel` or `release of kestrel`, so none reads as a line
 /// of the node's own; it is matched as it came. What the node itself
@@ -807,8 +810,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         .map(Said::TurnedAway)
         .or(gone.map(Said::Gone))
         .or(stopped.map(Said::Stopped))
-        .or(ran_out.map(Said::RanOut))
         .or(held.map(Said::HeldOff))
+        .or(ran_out.map(Said::RanOut))
 }
 
 /// Says that no more could be read from `from`, and why: a pipe that

@@ -40,3 +40,36 @@ async fn an_account_run_out_is_read_as_that_and_as_no_refusal() {
         "and so does its provider's word that it is stopped"
     );
 }
+
+// Council 000020 (F3): a hold is said by the far end's own program,
+// so where one is said the login went through, and a line beside it
+// that says the account ran out is no word of the login's. Read as
+// run out, the hold went unkept and its machine read as out of reach.
+#[tokio::test]
+async fn a_hold_beside_words_of_an_account_run_out_is_read_as_the_hold() {
+    let ran_out = "Your account has expired; please contact your system administrator.";
+    let held = "mycelium: wren holds skiff off until 2026-12-09T09:00:00Z (mycelium hold-off)";
+    assert_eq!(
+        read(&format!("{ran_out}\n{held}\n")).await,
+        format!("Some(HeldOff({held:?}))"),
+        "the hold wins, said after it"
+    );
+    assert_eq!(
+        read(&format!("{held}\n{ran_out}\n")).await,
+        format!("Some(HeldOff({held:?}))"),
+        "and said before it"
+    );
+}
+
+// A machine its provider says is gone can't be started again,
+// whatever its last login said.
+#[tokio::test]
+async fn a_machine_gone_beside_words_of_an_account_run_out_is_read_as_gone() {
+    let ran_out = "Your account has expired; please contact your system administrator.";
+    let gone = "mycelium-gone: wren no longer exists";
+    assert_eq!(
+        read(&format!("{ran_out}\n{gone}\n")).await,
+        format!("Some(Gone({gone:?}))"),
+        "its provider's word that it is gone wins"
+    );
+}

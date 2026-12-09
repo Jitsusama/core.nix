@@ -7350,9 +7350,12 @@ impl<S: Store> End<S> {
     /// it passed on no word it heard says each back. Other words under
     /// an id held as another's, a worker's or none's, are said each
     /// with whose it is kept as, since that is a try at writing over
-    /// another's word and the line is its only trace, but past the
-    /// first few in a while, which are counted ([`other_words`]).
-    /// Nothing that steers this
+    /// another's word and the line is its only trace. Only the kept
+    /// word with nothing but its label gone ([`bare_of_its_label`]),
+    /// which aims at no word, is counted past the first few in a
+    /// while ([`other_words`]): counted whatever they said, a worker
+    /// had a try that mattered go unnamed behind sixteen that didn't
+    /// (council 000020: F2, F12). Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -7396,9 +7399,13 @@ impl<S: Store> End<S> {
             } else if own {
                 Untaken::Dropped(format!("{other} said {id} again, {cant}"))
             } else {
-                Untaken::OtherWords(format!(
-                    "{other} said {id} again in other words, kept here as {whose}, {cant}"
-                ))
+                let line =
+                    format!("{other} said {id} again in other words, kept here as {whose}, {cant}");
+                if bare_of_its_label(&held, body) {
+                    Untaken::OtherWords(line)
+                } else {
+                    Untaken::Dropped(line)
+                }
             });
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
@@ -15482,6 +15489,16 @@ fn said_back(held: &Value, body: &Value, here: Option<&str>) -> bool {
     held == body || here.is_some_and(|here| said_on_worker(held, here) == body)
 }
 
+/// Whether `body` is the worker's word kept here as `held` with
+/// nothing but its label gone: labelled as `held` is, it is `held`.
+/// An end older than the rule that a worker passes on no word it
+/// heard reads a sibling's day back so, and such a word aims at
+/// nothing: what it would write is what is kept. Any other body
+/// under the id is other words in earnest.
+fn bare_of_its_label(held: &Value, body: &Value) -> bool {
+    said_on(held).is_some_and(|worker| said_on_worker(unfiled(body.clone()), worker) == *held)
+}
+
 /// Whether this machine heard the message `body` over a link: it is
 /// kept as a worker's word, or marked as heard from a machine that is
 /// no worker to it ([`heard_from`]). Either is written as it is kept
@@ -16228,6 +16245,7 @@ fn begins(command: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     // The tests past this file's, by area, a file each.
+    mod other_words_narrowed;
     mod other_words_paced;
 
     use serde_json::json;
