@@ -108,6 +108,7 @@ import {
 } from "./words.js";
 import { labelsApart, toldApart } from "./labels.js";
 import { agoWords as agoWordsAt, atWords as atWordsAt, clock } from "./when.js";
+import { latestLeftFirst, windowsOf, windowWords } from "./windows.js";
 import {
   ageOf as ageOfAt,
   heldFirst,
@@ -483,6 +484,8 @@ import {
       machine: s.machine,
       quest: s.quest,
       since: s.since,
+      joined: s.joined,
+      unjoined_since: s.unjoined_since,
       title: s.purpose || s.title,
       window: s.purpose ? s.title : undefined,
       standing: s.wants ? "needs-you" : s.paused ? "stuck" : s.parked ? "dormant" : s.state === "busy" ? "moving" : "quiet",
@@ -567,6 +570,10 @@ import {
         machine: standOf.get(c.machine) ?? c.machine,
         host: c.machine,
         since: c.since,
+        // Whether anybody has a terminal on it, as its holder counts
+        // them (windows.ts): none where its record says no count, which
+        // is not known and never nobody there.
+        windows: receptor ? null : windowsOf(c),
         window: c.window || (windowed ? c.title : null),
         // What it is for: its quest's title, else what it said it works
         // on, as mycelium names it; never a window's title, nor mycelium's
@@ -1072,6 +1079,8 @@ import {
     foundDashed: groundLayers.flat().filter((l) => l.cls.includes("m-found") && inkOf(l.tag, l.cls, l.parent).dash.length > 0).length,
     // And those a choice lights: one of the line's two cells is chosen.
     foundLit: groundLayers.flat().filter((l) => l.cls.includes("m-found") && l.cls.includes(" lit")).length,
+    // The rings on cells that had a terminal joined and have none now.
+    unwindowed: cellLayer.filter((l) => l.cls.includes("m-unwindowed")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1197,6 +1206,14 @@ import {
   // A cell that leads a network draws its membrane in its dot's ink, so
   // the one holding a network reads apart from those working in it.
   const leadsClass = (s) => (s.leads.length ? " m-leads" : "");
+  // A cell that had a terminal joined and has none now (windows.ts),
+  // which is one whose window was lost, parked or not: a parked
+  // session's window stays joined to its holder. A cell nobody has
+  // joined on its first start is not one, nor one whose record says
+  // no count; one started again and not joined since is (windows.ts).
+  const lostWindow = (s) => s.windows?.lost === true;
+  const SHOULDER = 0.8; // of a cell's radius, up and to the right, to its lost window's ring
+  const UNWINDOWED_R = 3.5;
   const cellShapes = (s, at) => {
     const key = `c:${s.address}`;
     const parent = cellClasses(s);
@@ -1229,6 +1246,12 @@ import {
       disc(`m-membrane${leadsClass(s)}${ring}`, R);
       if (s.standing === "moving" || ring) disc("m-nucleus", NUCLEUS);
       else disc("m-quiet", QUIET_DOT);
+    }
+    // A lost window is a small empty ring at the cell's shoulder, over
+    // its membrane: a place somebody sat at, with nobody in it.
+    if (lostWindow(s)) {
+      const [x, y] = at;
+      parts.push({ tag: "circle", cls: "m-unwindowed", at: [x + R * SHOULDER, y - R * SHOULDER], r: UNWINDOWED_R, key, parent });
     }
     return parts;
   };
@@ -1867,7 +1890,7 @@ import {
       if (!p) continue;
       const key = `c:${address}`;
       const strong = (chosen?.kind === "cell" && chosen.id === address) || (chosen?.kind === "talk" && chosen.id.split("|").includes(key)) || key === pointed;
-      const sub = s.standing === "asks" ? "needs you" : s.standing === "stuck" ? "stuck" : s.owes.length ? waitingWords(s.owes) : s.holds.length ? "holding" : "";
+      const sub = s.standing === "asks" ? "needs you" : s.standing === "stuck" ? "stuck" : s.owes.length ? waitingWords(s.owes) : s.holds.length ? "holding" : lostWindow(s) ? "lost its window" : "";
       // What he hovers is named beyond the cap, as what he points at is.
       const hovered = address === hoverAddress;
       const sought = foundSet.has(key);
@@ -3619,6 +3642,21 @@ import {
       `<p class="hint"><kbd>a</kbd> opens each in turn; once one is open, <kbd>g</kbd> goes to its window and <kbd>t</kbd> talks to it in the Launcher.</p>`
     );
   };
+  // Who lost a window: the cells that had a terminal joined and have
+  // none now, the latest first, each a row to open, so a window that
+  // quit is found without remembering which it was (Joel, 9 December
+  // 2026). A cell never joined on its first start is not among them. Then, once, how
+  // many cells say no count at all, which is not known and is never
+  // said as no window.
+  const windowLines = (cells) => {
+    const sessions = cells.filter((s) => s.kind === "session");
+    const lost = sessions.filter(lostWindow).sort((a, b) => latestLeftFirst(a.windows, b.windows));
+    const unknown = sessions.filter((s) => !s.windows).length;
+    return (
+      (lost.length ? rowsUnder(`${howMany(lost, "One has lost its window", "have lost their windows")}:`, lost) : "") +
+      (unknown ? `<p class="hint">${esc(`Whether a terminal is joined is not known for ${plural(unknown, "cell")}: their records say no count.`)}</p>` : "")
+    );
+  };
   // What the marks of a map laid out by its cells say, for its legend:
   // the ring, the line of a making and the arc a cell stands by.
   const WEAVE_LEGEND =
@@ -3660,6 +3698,7 @@ import {
       `<h2 id="panel-title">Now</h2>` +
       needsLines(m.cells) +
       heldUp(m.cells) +
+      windowLines(m.cells) +
       `<p class="carries">${esc(`Your whole network: ${plural(m.cells.length - sensing, "cell")}${BY_QUESTS ? ` in ${plural(tops.length, "orchestration")}` : ""}${sensing ? `, ${plural(sensing, "receptor")} at its edge` : ""}, on ${used.size} of ${plural(everyMachine().length, "machine")}.`)}</p>` +
       (BY_QUESTS ? "" : `<p class="carries">${esc(standsWords(m))}</p>`) +
       glance(
@@ -3692,6 +3731,7 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane m-asks" r="11"/><circle class="m-nucleus" r="6.5"/></svg></dt><dd>Needs you, or stuck: its ring says so, and its name shows as you come close</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-waits" r="13"/><circle class="m-membrane" r="9"/><circle class="m-quiet" r="4.5"/></svg></dt><dd>An answer owed: a dashed ring round a cell another cell asked something three minutes or more ago, which ${m.judged ? "hasn't answered it yet" : "has said nothing since"}, never one waiting on you; wider the more questions and the older the first; a network holding any is ringed round its ground</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-holds" d="M0,-14V14"/><circle class="m-membrane" r="9"/><circle class="m-quiet" r="4.5"/></svg></dt><dd>A hold standing: a wall drawn across a cell that asked the others to put something off until it says it's over</dd></div>` +
+      `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-membrane" r="9"/><circle class="m-quiet" r="4.5"/><circle class="m-unwindowed" cx="7.5" cy="-7.5" r="3.5"/></svg></dt><dd>Lost its window: a small empty ring at the shoulder of a cell that had a terminal joined and has none now, or was started again and not joined since; one whose record says no count wears none</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord" d="M-14,0H-9M9,0H14" style="--w:2px"/><rect class="m-box" x="-9" y="-6" width="18" height="12"/></svg></dt><dd>${BY_QUESTS ? "A machine: its name in a hairline box, its cords leaving the box's edge; the box is dashed while the machine is off" : "A machine, beside the map when shown: its name in a hairline box, dashed while the machine is off; no line runs to it, since a machine places no cell"}</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><rect class="m-box m-lent" x="-10" y="-7" width="20" height="14" style="stroke-dasharray:9 11 9 5;stroke-dashoffset:4.5"/></svg></dt><dd>A lent machine, here until its lease ends: only its box's corners</dd></div>` +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><rect class="m-box m-lent" x="-10" y="-7" width="20" height="14" style="stroke-dasharray:0 20 48"/></svg></dt><dd>A basin: machines borrowed from a pool in the cloud, drawn as one box open at the top and named by the basin; its drawer lists each machine</dd></div>` +
@@ -3865,6 +3905,9 @@ import {
       // cell its start doesn't or says it once the start is let go: a split
       // from the cell that started it or asked for it is said once, as that.
       ["Split from", from ? m.byAddress.get(from)?.short || from : ""],
+      // Whether anybody has a terminal on it, as its holder counts them;
+      // where its record says no count it says so, never that none is.
+      ["Terminals", s.kind === "session" ? windowWords(s.windows, atWords) : ""],
       ["Last turn", u.last_turn ? agoWords(u.last_turn) : ""],
     ].filter(([, v]) => v);
     // Its machine as drawn, a basin for a basin's machine; and the machine
@@ -3963,7 +4006,7 @@ import {
     // that needs Joel is one he must reach; Carry It Home only on a
     // basin's machine, the one the map knows to be away from home, and
     // only of a cell on a quest, which is what is carried.
-    const acts = cellActs({ address: s.address, host: s.host, receptor, foraged: m.foraged.has(s.address), lent: Boolean(runs?.basin), quest: s.quest })
+    const acts = cellActs({ address: s.address, host: s.host, receptor, foraged: m.foraged.has(s.address), lent: Boolean(runs?.basin), quest: s.quest, windowless: s.windows?.joined === 0 })
       .map((a) =>
         a.act === "sprout"
           ? `<p class="led"><button type="button" class="inline" data-sprout-from="${esc(a.from)}">${esc(a.words)}</button></p>`
