@@ -255,10 +255,11 @@ pub struct Window<Out: Write> {
     passed: Vec<String>,
     /// The addresses of the cells `:bn` and `:bp` go round, in the
     /// order the finder's list had them when the first of a run was
-    /// asked, until Joel does anything else: a cell that takes a turn
-    /// while he goes round moves in the list and not under his feet,
-    /// so the same command over and over still visits every cell
-    /// once. Empty while he isn't going round.
+    /// asked, until Joel does anything but go on to another cell: a
+    /// cell that takes a turn while he goes round moves in the list
+    /// and not under his feet, so the same command over and over
+    /// still visits every cell once. Empty while he isn't going
+    /// round.
     ring: Vec<String>,
     /// The addresses of the cells that couldn't be opened when last
     /// asked for, each until it opens: the line names the key to the
@@ -3979,6 +3980,26 @@ mod tests {
         opened.struck_at(KeyCode::Char('e'), KeyModifiers::CONTROL, later);
         runs(&mut opened, "bn");
         asked_for_and_shown(&mut opened, "NEARBY");
+    }
+
+    #[test]
+    fn from_a_cell_the_node_let_go_bn_is_the_list_s_first_and_bp_its_last() {
+        // The node lets the gate go while it is the cell shown, so the
+        // cells gone round are the mirror, the lanes and the rooms,
+        // and he is on none of them.
+        let let_go = |opened: &mut Opened| {
+            let gone = json!({"gone": ["cell:GATE01"]});
+            let heard = Told::Node(Heard::Answer(gone));
+            opened.window.hear(heard).expect("it hears");
+        };
+        let mut opened = among_turns();
+        let_go(&mut opened);
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        let mut opened = among_turns();
+        let_go(&mut opened);
+        runs(&mut opened, "bp");
+        asked_for_and_shown(&mut opened, "ROOMS1");
     }
 
     #[test]

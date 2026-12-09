@@ -494,7 +494,6 @@ impl<Out: Write> Window<Out> {
         // command's to go on from: he is still on the cell shown.
         if self.by != By::Along {
             self.passed.clear();
-            self.ring.clear();
         }
         if self.ring.is_empty() {
             self.ring = self.listed();
@@ -525,15 +524,17 @@ impl<Out: Write> Window<Out> {
             .collect()
     }
 
-    /// The cell after the one he is on in the ring, or the one
-    /// before, round either end: the first the node still holds that
-    /// isn't the cell shown nor one that couldn't be opened. He is on
-    /// the last that couldn't be, or else on the cell shown; from a
-    /// cell the ring doesn't hold, on is its first and back its last.
+    /// The cell after the one shown in the ring, or the one before,
+    /// round either end: the first the node still holds that isn't
+    /// one that couldn't be opened. Those are the cells next to the
+    /// one shown, each asked for from the last, so going on from the
+    /// cell shown past them is going on from the last of them. From
+    /// a cell the ring doesn't hold, one the node has let go, on is
+    /// the ring's first and back its last.
     fn beside(&self, back: bool) -> Option<Cell> {
         let many = self.ring.len();
-        let from = self.passed.last().unwrap_or(&self.cell.address);
-        let at = self.ring.iter().position(|address| address == from);
+        let shown = &self.cell.address;
+        let at = self.ring.iter().position(|address| address == shown);
         (1..=many)
             .map(|step| match (at, back) {
                 (Some(at), false) => (at + step) % many,
@@ -542,7 +543,7 @@ impl<Out: Write> Window<Out> {
                 (None, true) => many - step,
             })
             .map(|nth| &self.ring[nth])
-            .filter(|address| **address != self.cell.address)
+            .filter(|address| *address != shown)
             .filter(|address| !self.passed.contains(address))
             .find_map(|address| cells::at(&self.held, address))
     }
