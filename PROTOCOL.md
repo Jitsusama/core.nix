@@ -9172,7 +9172,11 @@ is followed by why each machine was left out or set aside; where
 each session there was chosen within the day, which a look passes
 over whether or not anything carried it, it says instead `no
 session on NAME is one a look may choose, each of the N it chose
-within the day being passed over`. Rooms and workers alike are
+within the day being passed over`. Where the node makes no carry,
+one it chose never left, so a look still puts it to sleep as any
+waiting session, and chooses it to carry no more within the day; a
+node that makes its carries hands a look none it chose. Rooms and
+workers alike are
 ranked as placement
 ranks machines it heard: within its limits, then over one, then
 saturated, and in each, one kept lively after one that isn't; then
