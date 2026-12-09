@@ -230,6 +230,12 @@ pub enum Does {
     /// Normal's cursor moves, as many times as the count before the
     /// key said, once where none was typed.
     Go(Motion, u32),
+    /// Normal's cursor is put on a square of the window, where the
+    /// mouse's button was pressed.
+    Point {
+        column: u16,
+        row: u16,
+    },
     Scroll(Move),
     /// A fold of the cell's screen is closed or opened, or every one.
     Fold(Fold),

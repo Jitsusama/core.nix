@@ -9,10 +9,14 @@
 //! his editor's wheel goes, and takes the keys from the cell first,
 //! since those lines are read with the window's keys. In a finder it
 //! moves the choice. A button is the cell's only while the keys are,
-//! and only if the cell asked.
+//! and only if the cell asked. While the keys are the window's over
+//! a cell, the left button pressed puts Normal's cursor on the square
+//! under it, as a click does in his editor, whatever the cell asked.
 
 use alacritty_terminal::term::TermMode;
-use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 
 use super::{Does, Mode, Modes, Move, Step};
 use crate::{keys, mouse};
@@ -27,9 +31,16 @@ impl Modes {
         let back = match pointed.kind {
             MouseEventKind::ScrollUp => true,
             MouseEventKind::ScrollDown => false,
-            // A button, or the wheel turned sideways, which nothing
-            // of the window's goes by.
+            // A button, or the wheel turned sideways: the cell's
+            // while the keys are. While they're the window's the left
+            // button pressed places Normal's cursor, and nothing of
+            // the window's goes by the rest.
             _ if self.mode == Mode::Cell => return sent(pointed, cell),
+            MouseEventKind::Down(MouseButton::Left)
+                if self.mode == Mode::Normal && pointed.modifiers.is_empty() =>
+            {
+                return self.placed(pointed);
+            }
             _ => return Vec::new(),
         };
         match self.mode {
@@ -39,6 +50,20 @@ impl Modes {
             }
             Mode::Command(_) | Mode::Search { .. } => Vec::new(),
         }
+    }
+
+    /// What the left button does pressed over the cell while the keys
+    /// are the window's: Normal's cursor goes to the square under it,
+    /// and a selection, a count and a key waiting for its second end
+    /// there, as his editor's click ends them.
+    fn placed(&mut self, pointed: MouseEvent) -> Vec<Does> {
+        self.unled();
+        self.selects = None;
+        self.note = None;
+        vec![Does::Point {
+            column: pointed.column,
+            row: pointed.row,
+        }]
     }
 
     /// What the wheel does turned over the cell, back or on.
@@ -80,8 +105,8 @@ mod tests {
     use alacritty_terminal::term::TermMode;
     use crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-    use super::super::tests::pi;
-    use super::super::{Does, Mode, Modes, Move, Step};
+    use super::super::tests::{letter, noted, pi};
+    use super::super::{Does, Mode, Modes, Motion, Move, Step};
     use crate::pressed::{CONTROL, NONE, key};
 
     /// The mouse doing `kind` at the fifth column of the third row.
@@ -259,10 +284,58 @@ mod tests {
         );
         assert_eq!(modes.mode, Mode::Cell, "a button took the keys");
         let mut modes = in_mode(Mode::Normal);
-        assert_eq!(
-            took(&mut modes, MouseEventKind::Down(left), pi_s()),
-            Vec::new(),
-            "a cell was sent a button while the keys were the window's"
-        );
+        for kind in [MouseEventKind::Drag(left), MouseEventKind::Up(left)] {
+            assert_eq!(
+                took(&mut modes, kind, pi_s()),
+                Vec::new(),
+                "a cell was sent {kind:?} while the keys were the window's"
+            );
+        }
+    }
+
+    #[test]
+    fn the_left_button_pressed_in_normal_puts_its_cursor_there_and_ends_what_waited() {
+        let left = MouseEventKind::Down(MouseButton::Left);
+        let there = vec![Does::Point { column: 4, row: 2 }];
+        // Whatever the cell asked of its terminal: the keys are the
+        // window's, and so is the button.
+        for cell in [TermMode::empty(), pi_s()] {
+            let mut modes = in_mode(Mode::Normal);
+            assert_eq!(took(&mut modes, left, cell), there, "over {cell:?}");
+            assert_eq!(modes.mode, Mode::Normal, "a click left Normal");
+        }
+        // A selection ends at it, as his editor's does, and so do a
+        // count and a key that waited for its second.
+        let mut modes = in_mode(Mode::Normal);
+        let now = Instant::now();
+        modes.take(&letter('v'), TermMode::empty(), now);
+        assert!(modes.selects().is_some(), "v selected nothing");
+        assert_eq!(took(&mut modes, left, TermMode::empty()), there);
+        assert_eq!(modes.selects(), None, "a click left the selection");
+        for waiting in ['3', 'g'] {
+            modes.take(&letter(waiting), TermMode::empty(), now);
+        }
+        assert_eq!(noted(&modes), ["g"], "what waits isn't said");
+        assert_eq!(took(&mut modes, left, TermMode::empty()), there);
+        assert!(noted(&modes).is_empty(), "what waited is said still");
+        let after = modes.take(&letter('j'), TermMode::empty(), now);
+        assert_eq!(after, [Does::Go(Motion::Down, 1)], "they outlived a click");
+        // The other buttons, the left one held with a modifier, and
+        // any button outside Normal place nothing.
+        let held = Event::Mouse(MouseEvent {
+            kind: left,
+            column: 4,
+            row: 2,
+            modifiers: KeyModifiers::CONTROL,
+        });
+        assert_eq!(modes.take(&held, TermMode::empty(), now), []);
+        for button in [MouseButton::Right, MouseButton::Middle] {
+            let other = MouseEventKind::Down(button);
+            assert_eq!(took(&mut modes, other, TermMode::empty()), [], "{button:?}");
+        }
+        for mode in [Mode::Find(String::new()), Mode::Listed(String::new())] {
+            let mut modes = in_mode(mode.clone());
+            assert_eq!(took(&mut modes, left, TermMode::empty()), [], "in {mode:?}");
+        }
     }
 }

@@ -6127,7 +6127,9 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
     row he had stepped into by then still held the dead one (the round on #9133). The node
     is held stopped as the shell starts and Agents is opened and stepped into the row, so
     its acts are made with no session heard. Pressed then, its Go To has nowhere to go and
-    says so on Agents. Stepped into again and left there, once the node goes on the
+    says so on Agents, as a session not heard yet and never as one that has ended, which
+    nothing has said (the round on #9154). Stepped into again and left there, once the node
+    goes on the
     sessions are said heard, which this waits on and on no time, and the same Go To, made
     before, goes to the session: it runs in no window the sandbox can reach, so Go To says
     so on the next opening, which shows the key did go to it.
@@ -6149,11 +6151,15 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
                 lambda shown: (
                     shown["open"]
                     and any(
-                        "its session isn't here" in said.replace("\xa0", " ")
-                        for said in shown["saying"]
+                        "its session isn't" in said.replace("\xa0", " ") for said in shown["saying"]
                     )
                 )
             )
+            early = " ".join(shell.showing()["saying"]).replace("\xa0", " ")
+            assert "its session isn't heard yet" in early, (
+                f"a Go To pressed before any session was heard wasn't said as not heard: {early}"
+            )
+            assert "ended" not in early, f"it was said ended on no evidence: {early}"
             shell.close_launcher()
             stepped_into_its_acts(shell, "Early Quest")
             since = shell.mark()

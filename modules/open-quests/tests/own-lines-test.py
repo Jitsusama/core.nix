@@ -308,6 +308,62 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
     assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
 
 
+def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -> None:
+    # Joined here, so the source never holds the shape of a token.
+    token = "gh" + "p" + "_" + "A1b2C3d4" * 3
+    # Each mark that parts words where one thing shows it and is nothing where another does,
+    # but a carriage's return, which what was said holds a space for: the quests' cases
+    # hold that one.
+    parting = "\x0b\x0c\x1c\x1d\x1e\x1f\x85"
+    # What may split a token and show as nothing: an unseen mark, such a mark, an order.
+    within = ("\u200b", "\x0c", "\x1b[1m")
+    # A key that is one only where a word neither runs into it nor out of it.
+    key = "AK" + "IA" + "1234567890ABCDEF"
+    said.quest(WORKED)
+    said.day(
+        DAY,
+        # A mark that shows as nothing joins a token to the word before it, which is no
+        # token by its shape: a line is weighed with a space where such a mark stood too.
+        line(f"run it\u200b{token}"),
+        line(f"run it\x07{token} now"),
+        # As does an order, which a terminal shows as nothing.
+        line(f"run it\x1b[0m{token}"),
+        # And a mark may part words where an order between two halves of a token is gone.
+        line(f"run it\u200b{token[:9]}\x1b[0m{token[9:]}"),
+        # Or an order may, alone, where whatever else splits the token is gone.
+        *(line(f"run it\x1b[0m{token[:9]}{split}{token[9:]}") for split in within),
+        # The second order of a line as the first is, where the word before is in a colour.
+        line(f"\x1b[1mrun it\x1b[0m{token[:9]}\u200b{token[9:]}"),
+        # And a mark and an order both, where each sets a word apart from one key's end.
+        line(f"run it\u200b{key}\x1b[0mnow"),
+        # Each parting mark is read both ways by itself: here a space, where another mark
+        # that shows as nothing splits the token and must be read as gone.
+        *(line(f"run it{mark}{token[:9]}\u200b{token[9:]}") for mark in parting),
+        # And one a space where another is nothing.
+        line(f"run it\x0c{token[:9]}\x1c{token[9:]}"),
+        # An order of more such marks than a line is weighed with is turned away before any
+        # reading of it is made: each more would double them.
+        line("\x1b]" + "\x0c" * 250 + "\x07"),
+        # What shows as nothing between two words goes out as nothing, as it shows, the
+        # mark a gap is kept as among them.
+        line("two\u200bwords\x00here\x01too"),
+    )
+    assert said.run().returncode == 0
+    *secrets, fed_often, joined = said.lines()
+    joined_by = ("a mark", "a bell", "an order", "a mark, an order gone", "a second order", "both")
+    counted = len(joined_by) + len(within) + len(parting) + len(("one of each",))
+    assert len(secrets) == counted
+    for one in secrets:
+        assert (one.get("withheld"), one.get("text")) == (
+            "it holds something shaped like a secret",
+            None,
+        ), one
+    ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
+    assert (fed_often.get("withheld"), fed_often.get("text")) == (ordered, None)
+    assert joined["text"] == "twowordsheretoo"
+    assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
+
+
 def the_last_days_by_the_clock_go_out(said: Said) -> None:
     said.quest(WORKED)
     for back in range(-3, 7):
@@ -574,6 +630,7 @@ def main() -> None:
         a_line_nobody_typed_is_counted_and_left_out,
         only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out,
         a_secret_said_is_withheld_and_a_long_line_is_cut,
+        a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld,
         the_last_days_by_the_clock_go_out,
         what_is_no_line_of_the_record_is_counted_and_goes_nowhere,
         half_a_pair_of_marks_costs_a_pass_nothing,

@@ -128,15 +128,6 @@ ShellRoot {
         })
     }
 
-    // People on a machine whose settings name no zone list, and no source:
-    // only what it says of a zone is asked, which once read a plain table.
-    // It's given no launcher, so it asks no frame of the one the cases count.
-    Launcher.People {
-        id: unzoned
-
-        settings: ({ name: "people", sources: [] })
-    }
-
     // A meeting's guest, asked after as Calendar's rows ask (guesting)
     // before the daemon has answered, and how many merges People had
     // once it was named.
@@ -611,21 +602,35 @@ ShellRoot {
                 // A source's record names a person's zone, so one named for a
                 // member every object has is no zone: with no list its table
                 // was a plain object, the name read as Object itself, and
-                // telling its time threw inside the row's making.
-                const members = ["constructor", "toString", "__proto__"];
-                let saidOf = "";
-                try {
-                    saidOf = JSON.stringify([people, unzoned].map(each => members.map(member =>
-                        [each.there(member), each.away(member, 0)])));
-                } catch (error) {
-                    saidOf = `a throw, ${error}`;
-                }
-                const nothing = JSON.stringify([0, 1].map(() => members.map(() => ["", ""])));
+                // telling its time threw inside the row's making. People is
+                // handed that plain table, then its own back: asked over the
+                // tables Zones.js makes alone, either of its two reads put
+                // back bare passed, a table with no prototype giving none for
+                // such a name whatever reads it, and the second People that
+                // asked it was a second client of the daemon the cases count
+                // on (a council, 2026-12-09).
+                const written = ["constructor", "toString", "__proto__"];
+                const members = written.concat(Object.getOwnPropertyNames(Object.prototype)
+                    .filter(name => !written.includes(name)));
+                const listed = people.zones();
+                const saidOver = table => {
+                    people.zonesRead.zones = table;
+                    try {
+                        return JSON.stringify(members.map(member =>
+                            [people.there(member), people.away(member, 0)]));
+                    } catch (error) {
+                        return `a throw, ${error}`;
+                    }
+                };
+                const saidOf = [saidOver({ zones: {}, named: {} }), people.there("Asia/Kolkata"),
+                    saidOver(listed), people.there("Asia/Kolkata")];
+                const nothing = JSON.stringify(members.map(() => ["", ""]));
                 expect("a zone named for a member every object has says no time, a list or none",
-                    saidOf === nothing, saidOf);
+                    saidOf[0] === nothing && saidOf[2] === nothing && members.length >= 10,
+                    JSON.stringify([saidOf[0], saidOf[2], members.length]));
                 expect("and with no list a zone tzdata names says none either",
-                    unzoned.there("Asia/Kolkata") === "" && people.there("Asia/Kolkata") !== "",
-                    JSON.stringify([unzoned.there("Asia/Kolkata"), people.there("Asia/Kolkata")]));
+                    saidOf[1] === "" && saidOf[3] !== "" && people.zones() === listed,
+                    JSON.stringify([saidOf[1], saidOf[3]]));
                 // Her team is said under her name instead, once (VKCF3Z, a807ddcd).
                 const head = open[0].drawer().preview;
                 expect("their team under their name, quiet, and not among the facts",

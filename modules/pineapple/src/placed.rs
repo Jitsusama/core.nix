@@ -62,8 +62,8 @@ pub(crate) enum Unsynced {
     Placed,
     /// It is synced first, and where that fails it is answered as
     /// unwritten and the record there is left. So a stop being
-    /// widened: the narrower stop there holds what it holds either
-    /// way, and a wider one lost as unreadable would end both.
+    /// widened, or marked as pressed: the stop there holds what it
+    /// holds either way, and one lost as unreadable would end it.
     Left,
 }
 
@@ -200,20 +200,14 @@ fn folder_of(path: &Path) -> &Path {
 }
 
 /// Puts `record` in place at `path` as [`place`] does, unless a
-/// record reads there and `stays`. What is there is read once, so
-/// what was judged is what is left or written over. Answers whether
-/// the record was placed.
+/// record reads there, which is left. Answers whether the record was
+/// placed.
 ///
 /// # Errors
 ///
 /// As [`there`] and [`place`] fail.
-pub(crate) fn unless(
-    path: &Path,
-    record: &Value,
-    unsynced: Unsynced,
-    stays: impl FnOnce(&Value) -> bool,
-) -> io::Result<bool> {
-    if there(path)?.is_some_and(|there| stays(&there)) {
+pub(crate) fn unless(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<bool> {
+    if there(path)?.is_some() {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
@@ -253,6 +247,7 @@ mod tests {
     use std::path::PathBuf;
 
     mod holding;
+    mod marking;
     mod stopping;
 
     /// What was there as a sync was asked.
@@ -694,6 +689,18 @@ mod tests {
         let _ = fs::remove_dir_all(&state);
     }
 
+    /// Keeps `there` in `state` as the stop of a saying waved through
+    /// as a joke, with its alert, and answers the press of Stop on it.
+    fn joked(state: &Path, there: &Value) -> Value {
+        crate::record::keep(&state.join("stops"), "slack:C1:2.0", there).expect("a stop is kept");
+        let joke = json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0",
+            "verdict": "waved:joke", "heard_at": 10, "by_joel": false, "shadow": false,
+            "text": "pineapple override jk", "author": "U0OTHER001", "link": "",
+            "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
+        crate::record::append(&state.join("decisions.jsonl"), &joke).expect("its alert");
+        json!({"ask": "stop", "key": "pineapple:joke:slack:C1:1.0"})
+    }
+
     #[test]
     fn a_stop_pressed_over_one_resumed_stands_first_though_it_cant_be_synced() {
         let state = scratch("pressed-unsynced");
@@ -701,14 +708,8 @@ mod tests {
         let mut there = said_stop();
         there["id"] = json!("slack:C1:2.0");
         there["resumed"] = json!({"at": 7, "by": "joel"});
-        crate::record::keep(&stops, "slack:C1:2.0", &there).expect("a resumed stop is kept");
-        let joke = json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0",
-            "verdict": "waved:joke", "heard_at": 10, "by_joel": false, "shadow": false,
-            "text": "pineapple override jk", "author": "U0OTHER001", "link": "",
-            "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
-        crate::record::append(&state.join("decisions.jsonl"), &joke).expect("its alert");
+        let stop = joked(&state, &there);
         let words = crate::vocabulary::Words::default();
-        let stop = json!({"ask": "stop", "key": "pineapple:joke:slack:C1:1.0"});
         let (pressed, told, synced) = placing(Some(Refused::Records), || {
             crate::acts::press(&state, &stop, 20, &words)
         });

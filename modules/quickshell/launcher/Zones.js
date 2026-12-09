@@ -48,6 +48,21 @@ function prepare(text) {
     return table;
 }
 
+// The table a list's text makes, and why it's the empty one where the text
+// won't read as zones.py's lines, a half-read list kept by nobody: a line that
+// isn't JSON, or isn't a zone's three parts, threw out of `prepare`, which
+// Clocks.qml outlived only by setting its empty table first and People.qml
+// didn't, reading the file again and throwing inside each row's making (a
+// council, 2026-12-09). Only the throw's kind is given, so the line said of it
+// reads the same whatever the list held.
+function tableOf(text) {
+    try {
+        return { table: prepare(text), unread: "" };
+    } catch (error) {
+        return { table: prepare(""), unread: error?.name ?? "a throw" };
+    }
+}
+
 // How a zone stands at a moment, in seconds: [minutes east of UTC, its
 // abbreviation].
 function standing(zone, seconds) {
@@ -120,9 +135,13 @@ function find(table, place) {
 // made plain, as each shell's empty one was, a member's name read as a zone all
 // the same (the council on the change that brought this read). Asked by the
 // member's own record, since Qt's engine has no Object.hasOwn and the lint
-// holds hasOwnProperty back.
+// holds hasOwnProperty back. An id that is no string names none: a lookup's
+// reply is whatever a server sent, and a list of one zone's name there read as
+// that zone, an object that gives no string threw as it was made a key (the
+// same council).
 function zoneOf(table, id) {
-    const own = id ? Object.getOwnPropertyDescriptor(table.zones, id) : undefined;
+    const own = typeof id === "string" && id !== ""
+        ? Object.getOwnPropertyDescriptor(table.zones, id) : undefined;
     return own ? own.value : null;
 }
 

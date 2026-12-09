@@ -1918,7 +1918,9 @@ Scope {
     // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
     // and a look's Go in Now, which runs once the launcher has shut, while he may be typing
     // into the terminal he expected. Where it's `moved`, a look's session still held on
-    // another quest, it says that it has moved on, not that it has ended. Whether it said so.
+    // another quest, it says that it has moved on, not that it has ended; where "unheard", a
+    // session's own Go To pressed before any session here was heard, that it isn't heard yet
+    // (Looks.goneWords). Whether it said so.
     function toldGone(moved) {
         if (inUse())
             return false;
