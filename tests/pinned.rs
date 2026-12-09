@@ -589,6 +589,7 @@ fn a_real_ssh_reads_the_held_dial_as_held_whatever_the_node_was_given() {
 const QUEST: &str = "QEST-20261115-HARBOR";
 const LATER: &str = "QEST-20261116-HARBOR";
 const THEIRS: &str = "QEST-20261117-HARBOR";
+const KEPT: &str = "QEST-20261118-HARBOR";
 
 /// A line of a file of keys whose key reads whole, and that key's
 /// fingerprint as `ssh-keygen -l` prints it.
@@ -693,6 +694,7 @@ fn a_quest_of_every_kind(home: &Path) {
     written(&ours, "README.md", "# Harbour\n");
     written(&ours, "JOURNEY.md", "# Journey\n");
     written(&ours, "plans/PLAN-20261115-HARBOR.md", "# A plan\n");
+    written(&ours, "harness.log", "a line of the harness\n");
     written(&ours, "attachments/chart.md", "a chart\n");
     written(&ours, "attachments/journey/2026-11-15.md", "a day\n");
     written(&scratch(home, QUEST), "notes/tide.md", "low at six\n");
@@ -702,7 +704,29 @@ fn a_quest_of_every_kind(home: &Path) {
 /// What an open view of a quest reads of the record
 /// [`a_quest_of_every_kind`] writes, and what it doesn't.
 const READ: [&str; 3] = ["README.md", "JOURNEY.md", "plans/PLAN-20261115-HARBOR.md"];
-const UNREAD: [&str; 2] = ["attachments/chart.md", "attachments/journey/2026-11-15.md"];
+const UNREAD: [&str; 3] = [
+    "harness.log",
+    "attachments/chart.md",
+    "attachments/journey/2026-11-15.md",
+];
+
+/// Every folder under `root` named `name`, however deep.
+fn folders_named(root: &Path, name: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut left = vec![root.to_owned()];
+    while let Some(folder) = left.pop() {
+        for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                if entry.file_name() == name {
+                    found.push(path.clone());
+                }
+                left.push(path);
+            }
+        }
+    }
+    found
+}
 
 // The second commit of home's half: over the link the held dial made,
 // the far end is sent what an open view of a quest reads and nothing
@@ -733,8 +757,15 @@ fn the_machine_that_keeps_copies_is_sent_what_a_view_reads_and_no_more() {
         !scratch(far, QUEST).join("notes").exists(),
         "nothing of the quest's scratch is sent, nor is its folder named"
     );
+    let ledger = far.join("s/mycelium/shared").join(format!("{QUEST}.json"));
+    let ledger = fs::read_to_string(ledger).expect("tern's ledger of the quest");
     assert!(
-        !home.join("s/mycelium/shared/given").exists(),
+        !ledger.contains("notes"),
+        "no folder of its scratch is named in the ledger tern keeps of it: {ledger}"
+    );
+    assert_eq!(
+        folders_named(home, "given"),
+        Vec::<PathBuf>::new(),
         "and it is served by its link alone, no mark of a gift written"
     );
 }
@@ -835,4 +866,51 @@ fn a_machine_dialled_with_no_word_of_copies_is_shared_a_quest_whole() {
         !said.contains("keeps copies"),
         "and the log says of no machine that it keeps copies: {said}"
     );
+}
+
+// Our council on #1982 (000042, F2): an open view keeps more than a
+// file's place tells. A quest whose README keeps its documents home
+// is said by its id and no more, and a document holding something
+// shaped like a token is kept; that machine was sent both whole.
+#[test]
+fn the_machine_that_keeps_copies_is_sent_nothing_an_open_view_would_keep() {
+    let home = tempfile::tempdir().expect("a home");
+    let far = tempfile::tempdir().expect("tern's home");
+    let (home, far) = (home.path(), far.path());
+    let ours = record(home, QUEST);
+    written(&ours, "README.md", "# Harbour\n");
+    written(&ours, "plans/PLAN-20261115-HARBOR.md", "# A plan\n");
+    written(
+        &ours,
+        "plans/PLAN-20261116-PASSED.md",
+        "clone https://kestrel:hunter2@forge.example/nest\n",
+    );
+    let kept = record(home, KEPT);
+    written(
+        &kept,
+        "README.md",
+        "---\ndocuments: home\n---\n# The matter itself\n",
+    );
+    written(&kept, "plans/PLAN-20261118-HARBOR.md", "# Its plan\n");
+    written(&record(home, LATER), "README.md", "# Later\n");
+    let (_kestrel, _tern) = kestrel_beside_tern(home, far, Some(A_KEY));
+    shares(home, KEPT, false);
+    shares(home, QUEST, false);
+    let theirs = record(far, QUEST);
+    made(far, &theirs.join("README.md"), PATIENCE);
+    made(far, &theirs.join("plans/PLAN-20261115-HARBOR.md"), PATIENCE);
+    // A quest shared after, and held there, is past the looks that
+    // would have sent the rest of the first two.
+    shares(home, LATER, false);
+    made(far, &record(far, LATER).join("README.md"), PATIENCE);
+    assert!(
+        !theirs.join("plans/PLAN-20261116-PASSED.md").exists(),
+        "a document holding a password stays home, as a view keeps it"
+    );
+    for unsent in ["README.md", "plans/PLAN-20261118-HARBOR.md"] {
+        assert!(
+            !record(far, KEPT).join(unsent).exists(),
+            "{unsent} of a quest that keeps its documents home stays home"
+        );
+    }
 }

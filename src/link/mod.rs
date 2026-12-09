@@ -1351,6 +1351,12 @@ impl Homed {
             )
     }
 
+    /// Whether the other end is the machine that keeps copies, by the
+    /// way this end reached it ([`Reached::KeepingCopies`]).
+    const fn keeps_copies(&self) -> bool {
+        matches!(self.reached, Reached::KeepingCopies)
+    }
+
     /// Whether the two ends are sibling rooms, as far as each has said:
     /// this machine declares itself a worker, the other end said its
     /// machine declares itself one too, and it didn't make this one.
@@ -8961,6 +8967,14 @@ impl<S: Store> End<S> {
         self.worker || self.homed.hears_a_worker()
     }
 
+    /// Whether the other end is a worker a provider lent: any worker
+    /// by its way in but the machine that keeps copies
+    /// ([`Homed::keeps_copies`]), which the store keeps as no worker
+    /// and no gift is read for.
+    const fn lent(&self) -> bool {
+        self.worker && !self.homed.keeps_copies()
+    }
+
     /// Whether the other end's name is more than its hello's word:
     /// the key its link came in by proved it ([`Self::proven`]), or it
     /// is the machine this node's own dial of a line of its SSH file
@@ -11887,8 +11901,10 @@ impl<S: Store> End<S> {
         // machine, and a link up says it isn't.
         said.stopped = None;
         // Whether it is a worker is this end's to say: a worker saying it
-        // isn't one, or a peer saying it is, changes nothing.
-        said.worker = self.worker;
+        // isn't one, or a peer saying it is, changes nothing. The
+        // machine that keeps copies is kept as none, as its admission
+        // marked it, whatever it says and however often.
+        said.worker = self.lent();
         // So is whom it is held for, by the node placing work.
         said.held_for = facts::HeldFor::AsBooked;
         // A node restarting, or too slow to answer its end, has it say its
@@ -14279,6 +14295,8 @@ impl<S: Store> End<S> {
     /// come to keep home. A machine that shares no quests keeps none
     /// home.
     fn reads(&self, body: &Value, wanted: bool) -> interest::Reads {
+        // No gift is read for the machine that keeps copies, whose
+        // name is its own word: its link pins none.
         let kept = (self.places.as_ref())
             .zip(interest::quest_of(body))
             .map(|(places, quest)| (places, quest, mark_here(&places.quests, quest)))
@@ -14289,7 +14307,7 @@ impl<S: Store> End<S> {
                 // worker's way in holds an end to: no gift opens a
                 // session to a room beside this one.
                 let given = wanted
-                    && self.worker
+                    && self.lent()
                     && places.given_by_a_person(&self.other, quest)
                     && (mark == Mark::Home || !places.began(&self.other, quest));
                 interest::Reads::of(given, true)
@@ -27657,6 +27675,65 @@ mod tests {
         });
         until(&kestrel, |store| store.admitted_at("skiff").is_some()).await;
         kestrel.is_worker("skiff")
+    }
+
+    // Our council on #1982 (000042, F1, F21, F31): the admission
+    // took the worker mark back, and the first word that machine
+    // said of itself laid it again, since the end put what it heard
+    // with its own mark, a worker's.
+    #[tokio::test]
+    async fn the_machine_that_keeps_copies_is_kept_no_worker_once_it_says_its_machine() {
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        kestrel.mark_worker("skiff", true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _near_end = end(&skiff, "skiff", near);
+        let (reading, writing) = tokio::io::split(far);
+        let kept = kestrel.clone();
+        let held = dial::Held {
+            keys: PathBuf::from("/keys/known"),
+        };
+        let _far_end = tokio::spawn(async move {
+            let connection = Connection {
+                worker: true,
+                keeps_copies: Some(held),
+                ..connection(reading, writing)
+            };
+            run(kept, &realm("kestrel"), connection, None, None).await
+        });
+        let said = |store: &Memory| {
+            let mut all = store.machines().into_iter();
+            all.find(|one| one.name == "skiff" && one.state == Readiness::Ready)
+        };
+        until(&kestrel, |store| said(store).is_some()).await;
+        assert!(
+            !kestrel.is_worker("skiff"),
+            "the mark the node places work and judges takes by keeps it as no worker \
+             once it has said its machine"
+        );
+        assert!(
+            said(&kestrel).is_some_and(|skiff| !skiff.worker),
+            "and so does the record kept of what it said"
+        );
+    }
+
+    // Our council on #1982 (000042, F16) and a hand mutant that
+    // passed: the arm that shares with the machine that keeps copies
+    // as its link was made, whatever either end declares, could be
+    // taken out with every test passing.
+    #[test]
+    fn the_machine_that_keeps_copies_is_shared_with_as_made_before_any_end_declares() {
+        // Named from the module above: a test here has a `There` and
+        // a `Reached` of its own.
+        let homed =
+            |reached| Homed::new(true, Here::Lasting, super::There::Unheard, false, reached).now();
+        assert!(
+            matches!(homed(super::Reached::KeepingCopies), Some(Carrying::AsMade)),
+            "it is shared with as its link was made, having said nothing yet"
+        );
+        assert!(
+            homed(super::Reached::AsItDeclares).is_none(),
+            "where a lasting machine waits on any other end to say its machine"
+        );
     }
 
     // Our council, on #408's fix-forward (2026-11-24): a link another
