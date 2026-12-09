@@ -403,7 +403,12 @@ impl Arrivals {
     /// whose address is none ([`forage::is_address`]) is passed over,
     /// as [`tie::aliases`] passes over it: one that lists no name
     /// that is an address goes by its id ([`crate::mesh::session`]),
-    /// which is no name a cell's ties are told by.
+    /// which is no name a cell's ties are told by. The address is
+    /// given to the cell whoever else `aliases` gave it to, so the
+    /// node passes no session whose address a holder elsewhere keeps
+    /// where the session holds no subject itself: this machine's own
+    /// address is laid first, yet among a subject's fits that address
+    /// is the holder's, and its talk is counted by it.
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
@@ -652,7 +657,11 @@ fn settled(mut brought: Brought, then: i64) -> Brought {
 /// machine the carry names, by its short name, as a leaving machine
 /// names its folder. The handover is its sessions' to write, so no
 /// folder of it is read through a link, nor any name that would leave
-/// the folder it names.
+/// the folder it names. A cell whose name is no address
+/// ([`forage::is_address`]) is none: a cell's file may name it with
+/// `-` or `_`, and a session named so would hold no subject's hub
+/// ([`super::hub::one_each`]) while the names it lists were folded to
+/// it as a holder's.
 fn left_for(scratch: &Path, carried: &Carried, id: &str) -> Option<Brought> {
     let machine = through::short_host(&carried.from);
     if ![carried.quest.as_str(), machine, id]
@@ -671,6 +680,7 @@ fn left_for(scratch: &Path, carried: &Carried, id: &str) -> Option<Brought> {
         return None;
     }
     cell::arrived(&from.join(format!("{id}{}", cell::FILE)), id)
+        .filter(|brought| forage::is_address(&brought.cell))
 }
 
 /// Whether `path` is a folder itself, never a link to one.
