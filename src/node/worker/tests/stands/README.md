@@ -24,8 +24,9 @@ helpers:
 - `left_unsaid.rs`: what the telling of a seat nothing said again
   said untruly or to the seat itself: the reason the log gives
   where a seat this node can not read is told to nobody, and a seat
-  that names its own session as its orchestrator or is unread
-  and named by the book as the starter of its own hold.
+  that names its own session as its orchestrator, is unread and
+  named by the book as the starter of its own hold, is named by
+  the book alone, or names an address past those kept of it.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a

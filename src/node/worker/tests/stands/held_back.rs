@@ -322,19 +322,22 @@ async fn each_finding_held_back_before_the_last_is_counted_as_told_to_nobody() {
 
 // A finding held back is told as it was written, up to five minutes
 // before, and its words said nothing of when that was (council
-// 000052). It says from when the node held it back, by the clock.
+// 000052). It says from when the node held it back, by the clock:
+// five minutes before it is told here, where the node's count of
+// time has moved so far and the clock has not, so a notice stamped
+// as it is told says another time (council 000053).
 #[tokio::test(start_paused = true)]
-async fn a_finding_held_back_says_from_when_it_was_held() {
+async fn a_finding_held_back_says_when_it_was_held_and_not_when_it_is_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
     second.leave();
-    let before = jiff::Timestamp::now();
     let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
     later(5).await;
     holdings.let_go_ended(&shared);
+    let now = jiff::Timestamp::now();
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the one held back is told: {said:?}");
     let text = &said[1].1;
@@ -344,6 +347,9 @@ async fn a_finding_held_back_says_from_when_it_was_held() {
     let Some(at) = at else {
         panic!("it says from when, to the second: {text}");
     };
-    let late = at.as_second() - before.as_second();
-    assert!((-1..=60).contains(&late), "when it was held back: {text}");
+    let ago = now.as_second() - at.as_second();
+    assert!(
+        (299..=360).contains(&ago),
+        "five minutes before it is told, {ago} s: {text}"
+    );
 }
