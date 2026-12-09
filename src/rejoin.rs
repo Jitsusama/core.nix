@@ -236,8 +236,8 @@ pub trait Joining {
 
     /// Drops what was typed at the try that ended, which was meant for
     /// the program joined, and answers what hears the person's next
-    /// key that says anything ([`Key`]): Ctrl+C where the terminal
-    /// hands it over as a key, the end of what is typed, that the
+    /// key that says anything ([`Key`]): Ctrl+C or Ctrl+D where the
+    /// terminal hands it over as a key, the end of what is typed, that the
     /// terminal has gone, as an answer that never comes is read too,
     /// or Return, which joins again, but only once `returns` says
     /// the person was asked: a Return typed before answers nothing.
@@ -440,7 +440,7 @@ fn typed(returns: &AtomicBool) -> Key {
 
 /// What `key`, heard at a window that stays on a join that ended
 /// with `ended`, ends the command with: none at Return, which joins
-/// again; 130 at Ctrl+C and at the end of what is typed, each the
+/// again; 130 at Ctrl+C and at Ctrl+D, each the
 /// person's own close and no failure of the join; and the join's
 /// own code where the terminal has gone.
 fn closes(key: Key, ended: u8) -> Option<u8> {
@@ -453,7 +453,7 @@ fn closes(key: Key, ended: u8) -> Option<u8> {
 
 /// `title` between quotes, each quote and backslash of its own behind
 /// a backslash: it is the session's own word, so none of it may read
-/// as this window's (HBZALA dd4ad858).
+/// as this window's.
 fn quoted(title: &str) -> String {
     let mut quoted = String::from('"');
     for letter in title.chars() {
@@ -646,7 +646,7 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// same. A terminal that has gone ends it with the code,
 /// where the hang-up signal it sends as it goes has not ended the
 /// command first. A key is heard from
-/// the moment the try has ended, so Ctrl+C closes the window while
+/// the moment the try has ended, so Ctrl+C or Ctrl+D closes the window while
 /// it still finds out whether the session runs, though a Return
 /// typed then joins nothing; it is heard while the node is asked
 /// as between asks, before the node's answer where both come
