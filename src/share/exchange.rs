@@ -22428,6 +22428,206 @@ mod tests {
         held.flat_map(BTreeMap::into_keys).collect()
     }
 
+    // Our council on #1982 (000042, F2, F14): what the machine that
+    // keeps copies is sent was judged by where a file stands alone,
+    // so a name no hypha lists, one that says a secret and one
+    // shaped like a token each passed for a document a view reads.
+    #[test]
+    fn the_least_sent_is_a_file_an_open_view_names_and_no_other() {
+        for read in [
+            "record/README.md",
+            "record/JOURNEY.md",
+            "record/plans/PLAN-20261115-HARBOR.md",
+            "record/research/RSCH-20261115-HARBOR.md",
+            "record/briefs/BRIF-20261115-HARBOR.md",
+            "record/reports/RPRT-20261115-HARBOR.md",
+        ] {
+            assert!(least_sent(read), "{read} is one an open view reads");
+        }
+        for kept in [
+            "README.md",
+            "record/harness.log",
+            "record/attachments/chart.md",
+            "record/attachments/journey/2026-11-15.md",
+            "record/plans/deep/PLAN-20261115-HARBOR.md",
+            "record/plans/PLAN-20261115-HARBOR.txt",
+            "record/plans/PLAN-20261115-HARBOR.MD",
+            "record/notes/PLAN-20261115-HARBOR.md",
+            "scratch/notes/PLAN-20261115-HARBOR.md",
+            "record/plans/My notes.md",
+            "record/plans/.draft.md",
+            "record/plans/.md",
+            "record/plans/PLAN-20261119-TOKENS.md",
+            "record/plans/tern_0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d.md",
+        ] {
+            assert!(!least_sent(kept), "{kept} is none an open view reads");
+        }
+    }
+
+    // Our council on #1982 (000042, F2): an open view of a quest that
+    // keeps its documents home says which quest it is and no more,
+    // its title among what stays, and that machine was sent its
+    // README, its journey and every document.
+    #[test]
+    fn the_machine_that_keeps_copies_is_sent_nothing_of_a_quest_kept_home() {
+        const PLAN: &str = "record/plans/PLAN-20261115-HARBOR.md";
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("JOURNEY.md", "- the day it began\n");
+        kestrel.write("plans/PLAN-20261115-HARBOR.md", "# A plan\n");
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let all = [README, JOURNEY, PLAN].map(str::to_owned);
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::from(all),
+            "a quest that keeps nothing home is said as a view reads it"
+        );
+        kestrel.write(
+            "README.md",
+            "---\ndocuments: home\n---\n# The matter itself\n",
+        );
+        kestrel.write("plans/PLAN-20261115-HARBOR.md", "# A plan, changed\n");
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::new(),
+            "once its README keeps its documents home nothing of it is said, the README \
+             that holds its title among them"
+        );
+        for file in [README, JOURNEY, PLAN] {
+            assert!(
+                wanted(&mut near, file, None).is_empty(),
+                "nor is {file} sent for the asking"
+            );
+        }
+    }
+
+    // Our council on #1982 (000042, F2): a view keeps a document that
+    // is too long, is no text, holds something shaped like a token or
+    // is named as a secret, and that machine was sent each whole.
+    #[test]
+    fn the_machine_that_keeps_copies_is_sent_no_document_a_view_would_keep() {
+        const PLAN: &str = "record/plans/PLAN-20261115-HARBOR.md";
+        const PASSED: &str = "record/plans/PLAN-20261116-PASSED.md";
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("plans/PLAN-20261115-HARBOR.md", "# A plan\n");
+        kestrel.write(
+            "plans/PLAN-20261116-PASSED.md",
+            "clone https://kestrel:hunter2@forge.example/nest\n",
+        );
+        let long = "a line of a plan\n".repeat(16 * 1024 + 1);
+        kestrel.write("plans/PLAN-20261117-LONGER.md", &long);
+        kestrel.write("plans/PLAN-20261118-BINARY.md", "no\0text\n");
+        kestrel.write("plans/PLAN-20261119-TOKENS.md", "# Named as a secret\n");
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::from([README, PLAN].map(str::to_owned)),
+            "only what a view would say whole is said: not one holding a password, one \
+             past the longest a view says, one that is no text or one named as a secret"
+        );
+        for kept in [
+            PASSED,
+            "record/plans/PLAN-20261117-LONGER.md",
+            "record/plans/PLAN-20261118-BINARY.md",
+            "record/plans/PLAN-20261119-TOKENS.md",
+        ] {
+            assert!(
+                wanted(&mut near, kept, None).is_empty(),
+                "nor is {kept} sent for the asking"
+            );
+        }
+        assert!(
+            matches!(
+                wanted(&mut near, PLAN, None).as_slice(),
+                [Say::File { body: Some(_), .. }]
+            ),
+            "while a plain plan is sent"
+        );
+        kestrel.write("plans/PLAN-20261116-PASSED.md", "# With no password\n");
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::from([PASSED.to_owned()]),
+            "and one that holds a token no longer is said as it changes"
+        );
+    }
+
+    // Our council on #1982 (000042, F6, F25, F26, F36): each ask of
+    // that machine for a gate's file wrote a line, past the one a
+    // link says, and both lines a link says echoed what it wrote
+    // whole, as long as it liked.
+    #[test]
+    fn what_the_machine_that_keeps_copies_asks_past_a_view_is_said_once_and_cut() {
+        const LOG: &str = "scratch/handover/gates/run.log";
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let before = crate::lines::said().len();
+        let long = "Q".repeat(300);
+        let asks = |near: &mut Exchange, quest: &str, file: String| {
+            let want = Say::Want {
+                quest: quest.to_owned(),
+                file,
+                at: None,
+            };
+            assert!(near.hear(want).expect("heard").is_empty(), "sent nothing");
+        };
+        asks(&mut near, &long, format!("{LOG}{long}"));
+        for _ in 0..3 {
+            asks(&mut near, QUEST, LOG.to_owned());
+        }
+        asks(&mut near, QUEST, "record/attachments/chart.md".to_owned());
+        let holds = Say::Holds {
+            quest: long.clone(),
+            files: BTreeMap::new(),
+        };
+        near.hear(holds).expect("heard");
+        let said = crate::lines::said();
+        let said: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("wren"))
+            .collect();
+        let asked = "asked for by wren, the machine that keeps copies";
+        assert_eq!(
+            said.iter().filter(|line| line.contains(asked)).count(),
+            1,
+            "one line a link says it is not sent what it asks for: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains("no worker is served")),
+            "and its ask for a gate's file says no line of its own: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains(&long[..65])),
+            "what it wrote is said by its first 64 letters: {said:?}"
+        );
+    }
+
+    // G2E0EI on #1982 (ee504c62): who was given a quest is named to
+    // a worker this end made, and that machine is a worker by its
+    // way in, so only the word of who made it kept those names home.
+    #[test]
+    fn the_machine_that_keeps_copies_is_named_no_machine_given_a_quest() {
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.places.give("osprey", QUEST).expect("given");
+        let mut near = kestrel.exchange(&wren).for_keeper().judged_by(noting_judge);
+        near.made = Made::ByThisEnd;
+        JUDGINGS.with_borrow_mut(Vec::clear);
+        let mut shares = BTreeMap::from([(QUEST.to_owned(), Told::default())]);
+        let reached = near.name_given(&mut shares);
+        assert!(
+            JUDGINGS.with_borrow(Vec::is_empty) && reached.is_empty(),
+            "nobody's gift is looked at for it, and no machine a quest reaches is named"
+        );
+        assert!(
+            shares[QUEST].given.is_empty(),
+            "nor is it named a machine the quest was given"
+        );
+    }
+
     // On 4 December a room given a quest only to read took 343 MB of its
     // handover at 9 MB a minute, the whole uplink, most of it one 218 MB
     // tar under two names that no carry had put there. A worker is sent

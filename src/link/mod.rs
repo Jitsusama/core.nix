@@ -27627,6 +27627,45 @@ mod tests {
         kestrel.is_worker("skiff")
     }
 
+    // Our council on #1982 (000042, F1, F21, F31): the admission
+    // took the worker mark back, and the first word that machine
+    // said of itself laid it again, since the end put what it heard
+    // with its own mark, a worker's.
+    #[tokio::test]
+    async fn the_machine_that_keeps_copies_is_kept_no_worker_once_it_says_its_machine() {
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        kestrel.mark_worker("skiff", true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _near_end = end(&skiff, "skiff", near);
+        let (reading, writing) = tokio::io::split(far);
+        let kept = kestrel.clone();
+        let held = dial::Held {
+            keys: PathBuf::from("/keys/known"),
+        };
+        let _far_end = tokio::spawn(async move {
+            let connection = Connection {
+                worker: true,
+                keeps_copies: Some(held),
+                ..connection(reading, writing)
+            };
+            run(kept, &realm("kestrel"), connection, None, None).await
+        });
+        let said = |store: &Memory| {
+            let mut all = store.machines().into_iter();
+            all.find(|one| one.name == "skiff" && one.state == Readiness::Ready)
+        };
+        until(&kestrel, |store| said(store).is_some()).await;
+        assert!(
+            !kestrel.is_worker("skiff"),
+            "the mark the node places work and judges takes by keeps it as no worker \
+             once it has said its machine"
+        );
+        assert!(
+            said(&kestrel).is_some_and(|skiff| !skiff.worker),
+            "and so does the record kept of what it said"
+        );
+    }
+
     // Our council, on #408's fix-forward (2026-11-24): a link another
     // machine dialled runs apart from the node and may drop while it is
     // stopped, so its drop must not be marked as seen.
