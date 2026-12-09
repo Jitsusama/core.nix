@@ -1900,6 +1900,14 @@ pub struct Keeps {
     /// by one that reads them from a build before it said so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holds: Option<PathBuf>,
+    /// The name it is told the machine that keeps copies of the
+    /// quests its machine shares says in its hello, for a link that
+    /// comes in: a process of its own, which never hears its node's
+    /// start line. Left out by a node told of no such machine, and
+    /// by one of a build before it said so, which a link reads
+    /// alike, as no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copies: Option<String>,
 }
 
 /// Where a node keeps the quests it shares.
@@ -2749,6 +2757,23 @@ mod tests {
                 "nor does one whose shares lack their {place}"
             );
         }
+    }
+
+    // A link that comes in never hears its node's start line, so the
+    // node says the name it is told the machine that keeps copies
+    // says with its folders (the design row of 9 December 2026).
+    #[test]
+    fn a_nodes_folders_carry_the_name_it_is_told_for_copies() {
+        let told = serde_json::json!({"Ok": {"Keeps": {
+            "steers": "/s", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": "/st", "copies": "tern",
+        }}});
+        let read: Answer = serde_json::from_value(told.clone()).expect("its answer reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            told,
+            "the name is read, and written again as it was said"
+        );
     }
 
     // KP0L6A's 93b90d67, 6 December 2026: a room's node started where

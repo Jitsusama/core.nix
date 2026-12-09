@@ -84,15 +84,9 @@ impl Drop for Claimed {
 /// How what another machine says it is ends, beside its claim.
 const SAID: &str = ".machine";
 
-/// The file, beside the claims, that holds the name this node is told
-/// the machine that keeps copies says ([`Store::keep_copies_named`]).
-/// It opens with a dot, which no machine's name holds ([`safe`]), and
-/// ends in nothing a reader of the claims takes, so it is no machine's
-/// mark and tells no change.
-const COPIES_NAMED: &str = ".copies-named";
-
-/// The longest name kept there, which leaves a file's name room for
-/// any ending the claims use.
+/// The longest name a node may be told the machine that keeps copies
+/// says ([`copies_name`]), which leaves a file's name room for any
+/// ending the claims use.
 pub const COPIES_NAME_MOST: usize = 200;
 
 /// The file, beside the claims, that says until when a link apart from
@@ -256,6 +250,9 @@ pub struct Folders {
     /// Whether this store writes each word of a far session whole
     /// ([`Self::writing_each`]).
     each: bool,
+    /// The name this store's node is told the machine that keeps
+    /// copies says ([`Self::told_copies`]): held, never written.
+    copies: Option<Arc<str>>,
     /// The presence files the scans couldn't read, and when one last said
     /// why it came up short.
     patience: Arc<Mutex<Patience>>,
@@ -757,6 +754,7 @@ impl Folders {
             kept: Arc::default(),
             said: Arc::default(),
             each: false,
+            copies: None,
             patience: Arc::default(),
             reading: Arc::default(),
             leased: Arc::default(),
@@ -1175,6 +1173,19 @@ impl Folders {
     #[must_use]
     pub fn writing_each(mut self) -> Self {
         self.each = true;
+        self
+    }
+
+    /// This store as one whose node is told `name` is what the
+    /// machine that keeps copies of the quests this machine shares
+    /// says in its hello, or is told of no such machine
+    /// ([`Store::copies_named`]). It is held for this process, in
+    /// this store and each clone made of it from here on, and
+    /// written nowhere: a node gives its start line's, and a link
+    /// that comes in what its node said.
+    #[must_use]
+    pub fn told_copies(mut self, name: Option<&str>) -> Self {
+        self.copies = name.map(Arc::from);
         self
     }
 
@@ -2383,37 +2394,8 @@ impl Store for Folders {
         }
     }
 
-    fn keep_copies_named(&self, name: Option<&str>) -> io::Result<()> {
-        let Some(name) = name else {
-            let path = self.claims.join(COPIES_NAMED);
-            return match fs::remove_file(&path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                    let said = format!("{} can't be taken away: {error}", path.display());
-                    Err(io::Error::new(error.kind(), said))
-                }
-                _ => Ok(()),
-            };
-        };
-        write_whole(&self.claims, COPIES_NAMED, &Value::from(copies_name(name)?))
-    }
-
-    fn copies_named(&self) -> io::Result<Option<String>> {
-        let path = self.claims.join(COPIES_NAMED);
-        let unread = |why: &dyn std::fmt::Display| {
-            let said = format!("{} holds no name that reads: {why}", path.display());
-            io::Error::new(io::ErrorKind::InvalidData, said)
-        };
-        // Asked of the entry itself, no link followed: a link to
-        // nothing lies in the name's place, and is no name that reads.
-        match fs::symlink_metadata(&path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(unread(&error)),
-            Ok(_) => {}
-        }
-        let held = read_plain(&path).map_err(|error| unread(&error))?;
-        let name: String = serde_json::from_slice(&held).map_err(|error| unread(&error))?;
-        copies_name(&name).map_err(|error| unread(&error))?;
-        Ok(Some(name))
+    fn copies_named(&self) -> Option<String> {
+        self.copies.as_deref().map(str::to_owned)
     }
 
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
@@ -3945,7 +3927,7 @@ pub fn safe(name: &str) -> io::Result<&str> {
 }
 
 /// `name` if a node can be told it as the name the machine that keeps
-/// copies says ([`Store::keep_copies_named`]): one a machine's record
+/// copies says ([`Store::copies_named`]): one a machine's record
 /// is kept under ([`safe`]), of [`COPIES_NAME_MOST`] letters at most.
 pub fn copies_name(name: &str) -> io::Result<&str> {
     if name.len() > COPIES_NAME_MOST {

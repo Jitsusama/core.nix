@@ -12,7 +12,9 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Output, Stdio};
 use std::sync::mpsc;
@@ -20,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use notify::{RecursiveMode, Watcher};
 use process::{made, mycelium};
+use serde_json::{Value, json};
 
 mod process;
 
@@ -934,43 +937,9 @@ fn the_machine_that_keeps_copies_is_sent_nothing_an_open_view_would_keep() {
     }
 }
 
-// The name is kept where each link of the machine reads it, as the
-// node starts, and a node started without the word takes it away
-// and says so (the security seat's row and the keeper of the store,
-// 9 December 2026): a link that comes in is a process of its own
-// and never hears the node's start line.
-#[test]
-fn a_node_keeps_the_name_it_is_told_for_copies_and_one_started_without_takes_it_away() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
-    let known = keys(home, "known", A_KEY);
-    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
-    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
-
-    let (node, bin) = dialling(
-        home,
-        &["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies", &word],
-    );
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-    assert_eq!(
-        fs::read_to_string(&kept).ok().as_deref(),
-        Some("\"tern\""),
-        "the name is kept beside the claims by the time the node dials"
-    );
-    drop(node);
-
-    let (_node, _) = dialling(home, &["--ssh", "mycelium@192.0.2.7"]);
-    let said = says(home, "tern is kept no longer as the name");
-    assert!(
-        said.contains("started without --ssh-keeps-copies"),
-        "it says why the name went: {said}"
-    );
-    assert!(!kept.exists(), "and the name is taken away");
-}
-
-// The name is what a link by another way is refused by, and the
-// store keeps it as it keeps a machine's record: one no record is
-// kept under could be kept nowhere, so it is a wrong start line.
+// The name is what a link by another way is refused by, held to
+// what a machine's record is kept under: a far end could say no
+// other, so one that isn't is a wrong start line.
 #[test]
 fn a_word_of_copies_whose_name_no_record_is_kept_under_is_a_wrong_start_line() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -994,81 +963,166 @@ fn a_word_of_copies_whose_name_no_record_is_kept_under_is_a_wrong_start_line() {
     }
 }
 
-// Our council on the change that kept the name (000061): a node
-// started beside one that serves, without the word, took the name
-// away before it learnt it may not serve, and the one that serves
-// went on refusing nothing of a link that came in.
-#[test]
-fn a_node_started_beside_one_that_serves_leaves_the_name_that_one_keeps() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
+// The name a node is told the machine that keeps copies says is
+// held by the node and told to each link that comes in, which asks
+// its node where it keeps its folders before it says hello, so
+// nothing of the name lies on disk to be spoiled, swapped or taken
+// away (the design row of 9 December 2026, second version).
+
+/// How a link that comes in beside `home`'s node fares once its far
+/// end says hello as `far`, in a hello otherwise the link's own:
+/// and then goes: let in where it says more after its hello, else
+/// what it said as it ended, or as it was stopped for saying nothing.
+fn came_in(home: &Path, far: &str) -> Result<(), String> {
+    let mut end = Running(
+        mycelium(home, &["link"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the link starts"),
+    );
+    let says = end.0.stdout.take().expect("what it says is kept");
+    let (telling, told) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(says).lines().map_while(Result::ok) {
+            if telling.send(line).is_err() {
+                return;
+            }
+        }
+    });
+    let why = |end: &mut Running| {
+        // One that still runs has said nothing in time: stopped, so
+        // its words end.
+        let _ = end.0.kill();
+        let mut why = String::new();
+        let mut errors = end.0.stderr.take().expect("why it ended is kept");
+        errors.read_to_string(&mut why).expect("why it ended");
+        why
+    };
+    let Ok(hello) = told.recv_timeout(PATIENCE) else {
+        return Err(why(&mut end));
+    };
+    let mut ours: Value = serde_json::from_str(&hello)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
+    ours["Hello"]["machine"] = json!(far);
+    let mut hears = end.0.stdin.take().expect("what it hears is kept");
+    writeln!(hears, "{ours}").expect("the far end says hello");
+    // The far end says no more and goes: a link that let it in says
+    // its machine all the same, and one that refused its hello ends
+    // only once its far end has gone.
+    drop(hears);
+    match told.recv_timeout(PATIENCE) {
+        Ok(_) => Ok(()),
+        Err(_) => Err(why(&mut end)),
+    }
+}
+
+/// What `home`'s node answers a link that asks where it keeps its
+/// folders.
+fn keeps(home: &Path) -> Value {
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    let mut asking = UnixStream::connect(socket).expect("the node is reached");
+    asking
+        .set_read_timeout(Some(PATIENCE))
+        .expect("its answer is waited for");
+    asking
+        .write_all(b"{\"Keeps\":{}}\n")
+        .expect("the node is asked");
+    let mut line = String::new();
+    BufReader::new(asking)
+        .read_line(&mut line)
+        .expect("the node answers");
+    let said: Value = serde_json::from_str(&line)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {line}"));
+    said["Ok"]["Keeps"].clone()
+}
+
+/// A node serving in `home` as kestrel that has dialled, told tern
+/// keeps copies where `told`, with the stand-in for SSH's folder.
+fn kestrel_dialling(home: &Path, told: bool) -> (Running, PathBuf) {
     let known = keys(home, "known", A_KEY);
     let word = format!("tern=mycelium@192.0.2.7={}", known.display());
-    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
-    let (_node, bin) = dialling(
-        home,
-        &["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies", &word],
-    );
+    let mut words = vec!["--ssh", "mycelium@192.0.2.7"];
+    if told {
+        words.extend(["--ssh-keeps-copies", word.as_str()]);
+    }
+    let (node, bin) = dialling(home, &words);
     let _ = asked(home, &bin, "mycelium@192.0.2.7");
+    (node, bin)
+}
 
-    let (ended, _) = ends(home, &["--ssh", "mycelium@192.0.2.7"]);
-    let said = String::from_utf8_lossy(&ended.stderr);
-    assert!(!ended.status.success(), "the second serves nothing: {said}");
+#[test]
+fn a_link_that_comes_in_is_told_the_name_for_copies_by_its_node_and_none_is_kept_on_disk() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, true);
+    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
+    assert!(
+        !kept.exists(),
+        "nothing of the name is kept beside the claims"
+    );
+    for said in ["tern", "TERN"] {
+        let why = came_in(home, said).expect_err("a far end that says the name the node is told");
+        assert!(
+            why.contains("is the machine that keeps copies"),
+            "{said} is refused in words that say why: {why}"
+        );
+    }
+    came_in(home, "osprey").unwrap_or_else(|why| panic!("another name was refused: {why}"));
+}
+
+// What a build from before this left beside the claims is read by
+// nothing: the node is the one that says the name.
+#[test]
+fn a_link_that_comes_in_beside_a_node_told_no_name_for_copies_reads_none_from_disk() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, false);
+    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
+    fs::write(&kept, "\"tern\"").expect("what an earlier build left there");
+    came_in(home, "tern")
+        .unwrap_or_else(|why| panic!("tern was refused by what lay on disk: {why}"));
+}
+
+#[test]
+fn a_node_says_the_name_it_is_told_for_copies_with_its_folders() {
+    let told = tempfile::tempdir().expect("a node's home");
+    let (_node, _) = kestrel_dialling(told.path(), true);
     assert_eq!(
-        fs::read_to_string(&kept).ok().as_deref(),
-        Some("\"tern\""),
-        "and the name the first keeps stands as it kept it: {said}"
+        keeps(told.path())["copies"],
+        json!("tern"),
+        "a node told the name says it to a link that asks where it keeps its folders"
+    );
+    let untold = tempfile::tempdir().expect("another node's home");
+    let (_node, _) = kestrel_dialling(untold.path(), false);
+    assert_eq!(
+        keeps(untold.path())["copies"],
+        Value::Null,
+        "and one told no name says none"
     );
 }
 
-// Council 000061 again: a node started told another name wrote it
-// over the one kept and said nothing, though what was refused by
-// the old name is let in from then on.
+// A link that comes in says why it ends to the far end alone, so a
+// refusal of the name left no trace on the machine that refused it
+// (our council on the change that kept the name, 000061).
 #[test]
-fn a_node_told_another_name_for_copies_says_the_one_it_keeps_no_longer() {
+fn a_link_refused_the_name_for_copies_is_kept_among_its_machines_refusals() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let known = keys(home, "known", A_KEY);
-    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
-    let word = |name: &str| format!("{name}=mycelium@192.0.2.7={}", known.display());
-    let dials = ["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies"];
-
-    let (node, bin) = dialling(home, &[dials.as_slice(), &[&word("tern")]].concat());
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-    drop(node);
-
-    let (_node, _) = dialling(home, &[dials.as_slice(), &[&word("wren")]].concat());
-    let said = says(home, "tern is kept no longer as the name");
+    let (_node, _) = kestrel_dialling(home, true);
+    let why = came_in(home, "tern").expect_err("a far end that says the name the node is told");
+    let refusals = home.join("s").join("mycelium").join("refused-keys.jsonl");
+    let kept = fs::read_to_string(refusals).unwrap_or_default();
+    let lines: Vec<Value> = (kept.lines())
+        .map(|line| serde_json::from_str(line).expect("a JSON line"))
+        .collect();
+    let [line] = &lines[..] else {
+        panic!("one refusal is kept, of one link refused: {kept:?}; it said {why}");
+    };
+    assert_eq!(line["from"], "tern", "under the name the far end said");
     assert!(
-        said.contains("told that machine is wren"),
-        "it says which name it goes by now: {said}"
-    );
-    assert_eq!(
-        fs::read_to_string(&kept).ok().as_deref(),
-        Some("\"wren\""),
-        "and keeps that one"
-    );
-}
-
-// And again: a node that keeps no copies did not start where what
-// lay in the name's place could not be taken away, over a file it
-// has no use for.
-#[test]
-fn a_node_given_no_word_of_copies_starts_whatever_lies_in_the_names_place() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
-    let claims = home.join("s").join("mycelium").join("claims");
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(claims.join(".copies-named"))
-        .expect("a folder in the name's place");
-
-    let (_node, bin) = dialling(home, &["--ssh", "mycelium@192.0.2.7"]);
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-    let said = says(home, "can't be taken away");
-    assert!(
-        said.contains("starts all the same"),
-        "it says it starts all the same: {said}"
+        (line["why"].as_str()).is_some_and(|why| why.contains("is the machine that keeps copies")),
+        "with why it was refused: {line}"
     );
 }
