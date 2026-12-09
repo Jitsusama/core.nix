@@ -58,10 +58,11 @@
 //! no cell could be told, the store refusing each finding, is tried
 //! again whole once its hold's pace is over. What the store refused
 //! of any other telling, for one cell or for each, is owed to the
-//! cells it refused and told them as that pace ends, as written and
-//! saying it is told again and when it was written
-//! ([`Paces::owe`]), whatever that pace held back since, which is
-//! told beside it: so a starter or owner
+//! cells it refused and told them once that pace is over, at the
+//! node's look or as the next finding of that hold comes, whichever
+//! is first, as written and saying it is told again and when it was
+//! written ([`Paces::owe`]), whatever that pace held back since,
+//! which is told beside it: so a starter or owner
 //! the store refused is not left out because the orchestrator a
 //! seat named was told.
 //!
@@ -95,9 +96,10 @@
 //! store refused is told again once: refused then too, it is in the
 //! log alone, which says it is tried no more. One told again takes
 //! none of its hold's pace, so a cell the store refused may read two
-//! findings of one hold together, and one owed as the next finding
-//! of its hold comes, before the node looks, waits that pace out
-//! too. A hold's starter
+//! findings of one hold together. What is owed is kept in the
+//! node's memory alone, as a finding held back is, so a node that
+//! stops before it is told again tells it to nobody, whatever the
+//! log said of it. A hold's starter
 //! and owner are told of each seat of it that is told, the at-once
 //! tellings among them, so one finding a hold in five minutes
 //! reaches them where its seats name an orchestrator too. A seat
@@ -204,9 +206,11 @@ struct Pace {
     told: Instant,
     /// The last finding held back since, and how many before it were.
     owed: Option<(Finding, u32)>,
-    /// What the store refused of each finding told since, kept for
+    /// What the store refused of the finding told since, kept for
     /// the cells it refused ([`Paces::owe`]): no finding held back
-    /// takes its place.
+    /// takes its place. One at most where no two tellings of the
+    /// hold cross, since each telling that takes the pace tells what
+    /// is kept here first.
     again: Vec<Finding>,
 }
 
@@ -240,25 +244,65 @@ struct Finding {
     again: bool,
 }
 
+/// What is left of a finding once it is said ([`Finding::say`]).
+enum Left {
+    /// Nothing: each cell was told, or it was told twice.
+    Nothing,
+    /// Itself for the cells the store refused, to be told them again
+    /// ([`Paces::owe`]).
+    Owed(Finding),
+    /// All of it, the store having refused every cell of one that
+    /// stands on then: it is owed to no cell, and tried whole where
+    /// its seat stands unsaid still.
+    Whole,
+}
+
 impl Finding {
     /// Says it to each of its cells as the node of `shared`, and
     /// what is left of it: itself for the cells the store refused,
-    /// where it refused any, to be told them again ([`Paces::owe`]),
-    /// and nothing of one told again already, which is told twice
-    /// and no more. One a pace held back says so and from when,
-    /// since it is told as it was written then, and how many of its
-    /// hold `held_back` before it, told to nobody; one told again
-    /// says that, and when it was written.
-    fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>) -> Option<Self> {
+    /// where it refused any, to be told them again; all of it where
+    /// it refused each and the finding `stands` on then; and nothing
+    /// of one told again already, which is told twice and no more.
+    /// One a pace held back says so and from when, since it is told
+    /// as it was written then, and how many of its hold `held_back`
+    /// before it, told to nobody; one told again says that, and when
+    /// it was written. The log says of each cell the store refused
+    /// what comes of it, by which of the three is left.
+    fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>, stands: bool) -> Left {
         let twice = self.again;
         if twice {
             self.told_again();
         } else if let Some(more) = held_back {
             self.held_back(more);
         }
-        (self.cells).retain(|cell| !says(shared, cell, &self.text, &self.of, twice));
+        let all = self.cells.len();
+        let mut refused = Vec::new();
+        (self.cells).retain(|cell| match says(shared, cell, &self.text, &self.of) {
+            Ok(()) => false,
+            Err(error) => {
+                refused.push((cell.clone(), error));
+                true
+            }
+        });
+        let whole = stands && refused.len() == all;
+        let next = if twice {
+            "This node tried it twice and tries it no more."
+        } else if whole {
+            "This node tries each cell again in 5 min if the seat stands unsaid still."
+        } else {
+            "This node tells it again in 5 min."
+        };
+        for (cell, error) in &refused {
+            said!("{cell} can't be told that {}: {error}. {next}", self.of);
+        }
         self.again = true;
-        (!twice && !self.cells.is_empty()).then_some(self)
+        if twice || refused.is_empty() {
+            Left::Nothing
+        } else if whole {
+            Left::Whole
+        } else {
+            Left::Owed(self)
+        }
     }
 
     /// Adds to its words that it is told again, the store not having
@@ -300,38 +344,48 @@ impl Paces {
     }
 
     /// Takes the turn of `new`, a finding of the hold `wake` names:
-    /// the finding to tell now, with how many were held back before
-    /// it where it was itself, and whether `new` is held back. Inside
-    /// the hold's pace `new` is held back in place of any held back
-    /// before it, and none is told. Past it the one held back is told
-    /// first, being the older, and `new` held back in its place; else
-    /// `new` is. What is told counts toward the pace from now, and
+    /// the findings to tell now, in their order, each held back with
+    /// how many were held back before it, and whether `new` is held
+    /// back. Inside the hold's pace `new` is held back in place of
+    /// any held back before it, and none is told. Past it what the
+    /// store refused of the one told before is told first, again
+    /// ([`Self::owe`]), so that no finding that comes before the
+    /// node looks leaves it waiting a pace more; then the one held
+    /// back, being the older, and `new` held back in its place; else
+    /// `new`. What is told counts toward the pace from now, and
     /// each hold whose pace is over and that is owed nothing is
-    /// forgotten. What the store refused of a finding told is kept
-    /// apart ([`Self::owe`]), and nothing here takes its place.
-    fn turn(&mut self, wake: &str, new: Finding) -> (Option<(Finding, Option<u32>)>, bool) {
+    /// forgotten.
+    fn turn(&mut self, wake: &str, new: Finding) -> (Vec<(Finding, Option<u32>)>, bool) {
         self.holds.retain(|_, pace| !pace.spent());
         let free = self.free(wake);
         let pace = self.holds.entry(wake.to_owned()).or_insert_with(Pace::now);
         if !free {
             let before = (pace.owed.take()).map_or(0, |(_, before)| before + 1);
             pace.owed = Some((new, before));
-            return (None, true);
+            return (Vec::new(), true);
         }
         pace.told = Instant::now();
-        match pace.owed.replace((new, 0)) {
-            Some((older, before)) => (Some((older, Some(before))), true),
-            None => (pace.owed.take().map(|(new, _)| (new, None)), false),
-        }
+        let mut now: Vec<_> = (pace.again.drain(..)).map(|again| (again, None)).collect();
+        let Some((older, before)) = pace.owed.take() else {
+            now.push((new, None));
+            return (now, false);
+        };
+        pace.owed = Some((new, 0));
+        now.push((older, Some(before)));
+        (now, true)
     }
 
     /// Keeps `left`, what the store refused of a finding just told
-    /// of the hold `wake` names, to be told the cells it refused as
-    /// that hold's pace ends ([`Self::due`]), once, whatever finding
-    /// of that hold is held back by then.
+    /// of the hold `wake` names, to be told the cells it refused once
+    /// that hold's pace is over ([`Self::due`], [`Self::turn`]),
+    /// once, whatever finding of that hold is held back by then. A
+    /// hold that keeps no pace is owed nothing: one made for it here
+    /// would hold its next finding back, and a finding is told
+    /// inside a pace, so none is without.
     fn owe(&mut self, wake: &str, left: Finding) {
-        let pace = self.holds.entry(wake.to_owned()).or_insert_with(Pace::now);
-        pace.again.push(left);
+        if let Some(pace) = self.holds.get_mut(wake) {
+            pace.again.push(left);
+        }
     }
 
     /// Takes what each hold whose pace is over is owed, by its wake:
@@ -367,7 +421,7 @@ impl super::Holdings {
     pub(super) fn tell_held_back<S: Store>(&self, shared: &Shared<S>) {
         let due = self.lock().told.due();
         for (wake, finding, before) in due {
-            if let Some(left) = finding.say(shared, before) {
+            if let Left::Owed(left) = finding.say(shared, before, false) {
                 self.lock().told.owe(&wake, left);
             }
         }
@@ -485,7 +539,6 @@ impl<S: Store> Present<'_, S> {
             true
         } else {
             let text = seat.told(became) + &itself(&answered, &cells, &of);
-            let all = cells.len();
             let new = Finding {
                 cells,
                 text,
@@ -500,15 +553,17 @@ impl<S: Store> Present<'_, S> {
                 );
                 self.holdings.say_paced(Paced::HeldBack, &session, &line);
             }
-            let left = now.and_then(|(finding, late)| finding.say(shared, late));
             // A five-minute telling the store refused to every cell
             // stands on, and is tried again whole once the pace is
             // over. What it refused of any other is owed to the
             // cells it refused.
-            let stands = (unsaid && !held_back)
-                && (left.as_ref()).is_some_and(|left| left.cells.len() == all);
-            if let Some(left) = left.filter(|_| !stands) {
-                self.holdings.lock().told.owe(&wake, left);
+            let mut stands = false;
+            for (finding, late) in now {
+                match finding.say(shared, late, unsaid && !held_back) {
+                    Left::Owed(left) => self.holdings.lock().told.owe(&wake, left),
+                    Left::Whole => stands = true,
+                    Left::Nothing => {}
+                }
             }
             !stands
         };
@@ -623,10 +678,10 @@ fn listed(presence: &Presence) -> impl Iterator<Item = String> + '_ {
 }
 
 /// Says `text` to `cell` as the node of `shared`, a finding, and
-/// whether the store took it; the log says which, `of` being the
-/// seat, and of one it refused whether it is tried again: not where
-/// this is the second try, `twice`.
-fn says<S: Store>(shared: &Shared<S>, cell: &str, text: &str, of: &str, twice: bool) -> bool {
+/// why the store refused it where it did; the log says a cell is
+/// told, `of` being the seat, and the caller says what comes of one
+/// refused.
+fn says<S: Store>(shared: &Shared<S>, cell: &str, text: &str, of: &str) -> Result<(), String> {
     let draft = super::super::peer(cell).map(|group| Draft {
         from: shared.speaker(),
         groups: vec![group],
@@ -637,17 +692,10 @@ fn says<S: Store>(shared: &Shared<S>, cell: &str, text: &str, of: &str, twice: b
         proposes: false,
     });
     let said = draft.and_then(|draft| shared.say(&draft));
-    match &said {
-        Ok(_) => said!("told {cell} that {of}"),
-        Err(error) if twice => said!(
-            "{cell} can't be told that {of}: {error}. This node tried it twice and tries it \
-             no more."
-        ),
-        Err(error) => {
-            said!("{cell} can't be told that {of}: {error}. This node tries it again in 5 min.");
-        }
+    if said.is_ok() {
+        said!("told {cell} that {of}");
     }
-    said.is_ok()
+    said.map(|_| ())
 }
 
 #[cfg(test)]
