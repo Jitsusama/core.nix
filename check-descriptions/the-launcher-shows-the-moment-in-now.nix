@@ -94,5 +94,9 @@
   again and unanswered too is left a minute from its making and awaited by no key, its
   leaving said once in the journal and to the launcher as an ask that never came, of two
   asks out for the same words one answer ends the wait once, and an ask past its bound
-  silences no other ask's ending, its own answers saying nothing once that ending spoke
+  silences no other ask's ending, its own answers saying nothing once that ending spoke;
+  and an answer to a look read from its file is kept for the showing it names, staying
+  while the look is told again as that showing and let go once it names another, so the
+  look waits on him again, a press on a row drawn before it was shown again, or on one
+  its session took back, sending nothing and saying so on the foot
 ''

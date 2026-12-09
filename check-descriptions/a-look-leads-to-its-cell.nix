@@ -7,7 +7,9 @@
   look a session raised as its want is read back as a look leading to that session, keeping
   the count of its raising where its session says one, by which a look raised again alike
   in every word reads as another, an answer
-  or a read kept for one being named to let go once another look is heard under its id, and
+  or a read kept for one being named to let go once another look is heard under its id, an
+  answer to a look read from its file once the look names another showing than it was
+  given to, and
   a read sent back with nothing heard of it too soon to try again until a second answer goes,
   though never one dated after now, as a clock set back leaves it
 ''
