@@ -448,12 +448,33 @@ fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
             };
             context.say(&format!("{stands}{}", may_stand.unwrap_or_default()))
         }
-        _ => context.answer(&json!({
-            "schema": "pineapple.stops/1",
-            "stops": standing.iter().map(|stop| &stop.record).collect::<Vec<_>>(),
-        })),
+        _ => answer_beside(
+            context,
+            &unread,
+            &json!({
+                "schema": "pineapple.stops/1",
+                "stops": standing.iter().map(|stop| &stop.record).collect::<Vec<_>>(),
+            }),
+        ),
     };
     written.map_err(|error| couldnt_write(&error))
+}
+
+/// Answers a program `answer`, and notes beside it what a read of
+/// the stops left `unread`, among which a stop may stand, where it
+/// left anything. The answer has no word for it, which would be a
+/// wire word, so it is a note on the error output, ahead of the
+/// answer: whoever reads what the program said there hears of it. A
+/// note that can't be written fails nothing, the answer least of all.
+fn answer_beside(
+    context: &terminal_kit::Context,
+    unread: &resume::Unread,
+    answer: &Value,
+) -> io::Result<()> {
+    if let Some(unread) = pause::typed::first_unread(&folder(), unread) {
+        let _ = context.tell("caution", "warning", &pause::typed::unseen(&unread));
+    }
+    context.answer(answer)
 }
 
 /// The stops standing, for Joel's terminal. What a stop names came from
@@ -565,11 +586,17 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
                 unkept: unkept.as_deref(),
             }))
         }
-        _ => context.answer(&json!({
-            "schema": "pineapple.resumed/1",
-            "resumed": resumed,
-            "unkept": unkept,
-        })),
+        // Beside what the read the scope was matched against left
+        // unread: a stop there is among none of those resumed.
+        _ => answer_beside(
+            context,
+            &unread,
+            &json!({
+                "schema": "pineapple.resumed/1",
+                "resumed": resumed,
+                "unkept": unkept,
+            }),
+        ),
     };
     written.map_err(|error| couldnt_write(&error))
 }

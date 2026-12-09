@@ -131,20 +131,51 @@ fn a_record_unread_under_a_name_padded_with_blanks_is_said_on_one_closed_line() 
 }
 
 #[test]
-fn the_answer_for_a_program_is_the_same_beside_a_record_unread() {
+fn the_answer_for_a_program_is_the_same_beside_a_record_unread_which_a_note_says() {
     let state = scratch("unseen-json");
-    unread(&state);
+    let read = pineapple(&state, &["stops", "--json"], false);
+    let may = may_stand(&unread(&state));
     let said = pineapple(&state, &["stops", "--json"], false);
     let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    let note = String::from_utf8_lossy(&said.stderr);
     assert_eq!(
-        (answer, said.stderr.is_empty(), said.status.code()),
+        (answer, note.trim(), said.status.code()),
         (
             Some(json!({"schema": "pineapple.stops/1", "stops": [record(&state)]})),
-            true,
+            may.as_str(),
             Some(0)
         ),
         "a program is answered the stops read and nothing else, as before: a word \
-         for one unread would be a wire word, which this doesn't add: {said:?}"
+         for one unread would be a wire word, which this doesn't add. That one may \
+         stand is a note on its error output, so whoever reads that hears of it: \
+         {said:?}"
+    );
+    assert!(
+        read.stderr.is_empty() && read.stdout == said.stdout,
+        "and with every record read the same answer comes with no note: {read:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_answered_for_a_program_notes_a_record_unread_beside_its_answer() {
+    let state = scratch("unseen-json-resumed");
+    let may = may_stand(&unread(&state));
+    let under_pi = agents_run_this("the resume for a program beside a record unread");
+    let said = pineapple(&state, &["resume", "pr:example/shop#12", "--json"], false);
+    let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    let note = String::from_utf8_lossy(&said.stderr);
+    assert!(
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(0)
+                && answer.is_some_and(|answer| answer["resumed"] == json!(["slack:C1:1.0"]))
+                && note.contains(&may)
+        },
+        "out of pi's reach a resume answers a program what it resumed, as before, \
+         and notes on its error output that a stop its read left unread may stand, \
+         which is among none of those resumed; under pi it is refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
