@@ -56,8 +56,8 @@ fn kept(shared: &Shared<Memory>, mut line: serde_json::Value) {
 }
 
 // Our council on the notice that says what the book's word of a
-// cell rests on (000085, F2, F6, F14 and F22): it said the address
-// the session that asked for the start went by or named. An owner
+// cell rests on (000085, F2, F6, F14 and F22): it said an address
+// of the session that asked for the start, or one it named. An owner
 // is the word of whoever asked, the person with `--owner` as much
 // as a session, and the starter of a session a carry moved is what
 // that carry kept, so of either line the notice said what was not

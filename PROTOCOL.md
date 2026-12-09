@@ -16391,9 +16391,10 @@ where it is left none and is named a worker socket in
 passes it no hold, as the id of the record `mycelium holds` prints
 first, which its node answers, such a reader being one that can't
 tell its own hold where that command says the hold it runs in
-wasn't read of its node, since the record it then prints first is
-another hold's; and that a reader left neither runs in no hold it
-was told of and is any other reader. The hold a finding names is
+wasn't read of its node, which it says on standard error and still
+ends well, since any record it then prints is another hold's; and
+that a reader left neither was told of no hold and can't tell its
+own either. The hold a finding names is
 the node's own reading, which no session shapes, and each session
 its program makes shares it; where a reader has its own is what
 its holder or its node told it. The
@@ -16432,8 +16433,9 @@ unchecked. Where the orchestrator a session named is told as one
 and the book names it and no other cell, on a whole reading where
 a session answers to it as on a short one, the finding names it
 and says that the book, the node's own record, names it for its
-hold too, as its starter or owner, by the address the session that
-asked for its start went by or named: a session's word as well.
+hold too, as its starter or owner, on the word of whoever asked
+for its start, a session or the person, or on what a carry of its
+session kept: none of them this node's own finding.
 On a whole reading where no session answers to it the finding says
 that instead, and that the book's cells are told. The finding names
 the session's address, no more than 80 characters of its title,
@@ -16868,7 +16870,13 @@ says nothing of it. `mycelium holds` asked of a worker socket asks
 it and prints that record, then each hold the session's own account
 holds, and `mycelium holds <id>` prints the one of them held as
 `<id>`; a node that answers no record, as one from before the ask,
-is said on standard error and the rest is listed as before. An
+is said on standard error and the rest is listed as before. Asked
+by a process that is named a worker socket and told no hold in
+`MYCELIUM_HELD` where it asks no worker socket, since a socket was
+named with `--socket`, one stands where the realm's node serves or
+`MYCELIUM_REALM` doesn't name the realm asked, either says on
+standard error that the hold it runs in wasn't read of its node,
+and which of those is why, and lists or fails as anywhere. An
 `<id>` that account held which has ended is answered how it ended
 and its last words, as anywhere (A Held Session); only one of which
 nothing is kept there is said to be another's to read.

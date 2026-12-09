@@ -242,10 +242,12 @@ reader.
   them with the state let go, the time each took said and not held
 - `seat_hold.rs`: `mycelium holds` and `holds ID` asked by a session
   on a room, which may not read the folder of holds: the record of the
-  hold it runs in asked of its node's worker socket and listed, another
-  hold of the room's refused with its own named, and a node from
-  before the ask said so with the list as it was; and a hold of its
-  own account's that ended still told how it ended
+  hold it runs in asked of its node's worker socket and listed, ahead
+  of an older hold of its account's, another hold of the room's
+  refused with its own named, and a node from before the ask said so
+  with the list as it was; a process told no hold whose worker socket
+  is not asked told on its error output that its hold was not read;
+  and a hold of its own account's that ended still told how it ended
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
