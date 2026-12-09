@@ -45,6 +45,27 @@ fn a_folder_another_lets_go_of_in_its_wait_is_held_and_nothing_is_said() {
 }
 
 #[test]
+fn a_folder_let_go_only_as_its_wait_is_up_is_asked_for_once_more_and_held() {
+    let folder = scratch("hold-last");
+    let other = alone(&folder).sure();
+    let wait = Duration::from_millis(20);
+    // Let go only once the folder was found held, as by one kept from
+    // running.
+    hold::tests::waiting(move || {
+        // Twice the wait passes, so it is up before the folder is asked for again.
+        std::thread::sleep(2 * wait);
+        drop(other);
+    });
+    let (held, said, _) = placing(None, || hold::within(&folder, wait));
+    assert!(
+        held.holds() && said.is_empty() && hold::tests::ran_out().is_none(),
+        "a folder is asked for a last time once its wait is up, so one let go by \
+         then is held however late, and nothing is said: {held:?} {said:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn a_folder_still_held_once_its_wait_is_up_is_gone_on_without_which_is_said_once() {
     let folder = scratch("hold-kept");
     let other = alone(&folder).sure();
@@ -148,4 +169,27 @@ fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said() {
         "no folder to hold refuses nothing: what asked goes on unheld and says why, \
          naming it: {held:?} {said:?}"
     );
+    // The next asks on this thread, as for a resume's later records.
+    let (again, more, _) = placing(None, || [alone(&folder), alone(&folder)]);
+    assert!(
+        again.iter().all(|one| !one.holds()) && more.is_empty(),
+        "it is said once in the thread's minute, not for each record asked for \
+         after: {again:?} {more:?}"
+    );
+    hold::tests::said_none_since(Duration::from_secs(60));
+    let (after, more, _) = placing(None, || alone(&folder));
+    assert!(
+        !after.holds() && more == said,
+        "and again once that minute is up: {after:?} {more:?}"
+    );
+    // A folder taken ends the minute, as what couldn't be held then is.
+    let there = scratch("hold-none-taken");
+    drop(alone(&there).sure());
+    let (unheld, more, _) = placing(None, || alone(&folder));
+    assert!(
+        !unheld.holds() && more == said,
+        "having taken a folder since, the thread says the next it can't hold: \
+         {unheld:?} {more:?}"
+    );
+    let _ = fs::remove_dir_all(&there);
 }
