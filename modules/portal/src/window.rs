@@ -5266,7 +5266,7 @@ mod tests {
         let gate = row_of(&opened, "Gate on a Room");
         assert!(gate.contains("1 %a"), "{gate:?} isn't the one shown");
         let mirror = row_of(&opened, "The Mirror Builds");
-        assert!(mirror.contains("2  h"), "{mirror:?} isn't a buffer kept");
+        assert!(mirror.contains("2 #h"), "{mirror:?} isn't a buffer kept");
         // One taken off is kept off.
         runs(&mut opened, "bd 1");
         assert_eq!(read(), "MIRROR\n", "a buffer taken off is kept");
@@ -5284,7 +5284,62 @@ mod tests {
         let gate = row_of(&opened, "Gate on a Room");
         assert!(gate.contains("2 %a"), "{gate:?} isn't after those kept");
         let mirror = row_of(&opened, "The Mirror Builds");
-        assert!(mirror.contains("1  h"), "{mirror:?} isn't numbered anew");
+        assert!(mirror.contains("1 #h"), "{mirror:?} isn't numbered anew");
+    }
+
+    #[test]
+    fn the_realm_s_next_window_goes_back_to_the_cell_its_last_one_left_him_on() {
+        let script = "echo ready; sleep 30";
+        let state = State::of("window-alternate");
+        let next = |state: &State, on: &str| {
+            let mut opens = opens_on(script, Came::Named);
+            opens.cell = cells::at(&opens.held, on).expect("it's held");
+            opens.last = state.last("home");
+            let mut opened = window_on(opens, (60, 14));
+            opened.until("ready");
+            opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+            opened
+        };
+        let caret = |opened: &mut Opened, seconds: u64| {
+            let at = Instant::now() + Duration::from_secs(seconds);
+            opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+        };
+        // A window he opened and went nowhere from is the one he was
+        // last in: the next, on another cell, goes back to its cell.
+        drop(next(&state, "GATE01"));
+        let mut opened = next(&state, "MIRROR");
+        caret(&mut opened, 60);
+        asked_for_and_shown(&mut opened, "GATE01");
+        caret(&mut opened, 62);
+        asked_for_and_shown(&mut opened, "MIRROR");
+        drop(opened);
+        // The next window opens on the gate: the mirror, which the
+        // last one showed, is the cell before it.
+        let mut opened = next(&state, "GATE01");
+        runs(&mut opened, "ls");
+        let mirror = row_of(&opened, "The Mirror Builds");
+        assert!(mirror.contains("2 #h"), "{mirror:?} isn't the one before");
+        let _looked = opened.asked();
+        caret(&mut opened, 60);
+        left_the_list_for(&mut opened, "MIRROR");
+        caret(&mut opened, 62);
+        asked_for_and_shown(&mut opened, "GATE01");
+        drop(opened);
+        // One that opens on the cell the last showed goes back to the
+        // one that window showed before it.
+        let mut opened = next(&state, "GATE01");
+        caret(&mut opened, 60);
+        asked_for_and_shown(&mut opened, "MIRROR");
+        caret(&mut opened, 62);
+        asked_for_and_shown(&mut opened, "GATE01");
+        // A cell taken off the list since is none to go back to.
+        runs(&mut opened, "bd 2");
+        drop(opened);
+        let mut opened = next(&state, "GATE01");
+        caret(&mut opened, 60);
+        said_in_normal(&opened, "no cell before this one");
+        let asked = opened.asked();
+        assert_eq!(asked, [""; 0], "a cell that is no buffer was asked for");
     }
 
     #[test]

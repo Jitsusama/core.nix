@@ -10,7 +10,7 @@ use std::io::Write;
 use terminal_kit::layout::cut;
 
 use super::{NAMED, OFFERED};
-use crate::buffers::Buffers;
+use crate::buffers::{self, Buffers};
 use crate::cells::{self, Cell};
 use crate::finder::{self, Found, Lists};
 use crate::modes::{Does, Step};
@@ -80,12 +80,28 @@ impl<Out: Write> Window<Out> {
     /// node still holds a cell for, and lists the cell this window
     /// opens on among them: the last of them where it wasn't one
     /// already, as a file his editor is started on joins the buffers
-    /// it kept.
+    /// it kept. The cell before this one is the one that window left
+    /// him to go back to, where it's a buffer still: so Ctrl+^ in a
+    /// window just opened is the cell he was last in, as it would be
+    /// had the last window stayed.
     pub(in crate::window) fn takes_up_buffers(&mut self) {
         let file = self.where_he_was.beside("buffers");
         let held = &self.held;
         self.buffers = Buffers::kept(file, |address| cells::at(held, address).is_some());
         self.buffers.opened(&self.cell.address);
+        let left = self.where_he_was.beside("alternate");
+        let before = buffers::before(left.as_deref(), &self.cell.address);
+        let listed = before.filter(|address| self.buffers.number(address).is_some());
+        self.before = listed.and_then(|address| cells::at(&self.held, &address));
+        self.keeps_the_cell_before();
+    }
+
+    /// Keeps the cell shown and the one shown before it for the
+    /// realm's next window to go back by.
+    pub(in crate::window) fn keeps_the_cell_before(&self) {
+        let file = self.where_he_was.beside("alternate");
+        let before = self.before.as_ref().map(|cell| cell.address.as_str());
+        buffers::shows(file.as_deref(), &self.cell.address, before);
     }
 
     /// The buffer on the chosen row of the list of buffers, where
