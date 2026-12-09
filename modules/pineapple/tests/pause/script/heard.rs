@@ -49,14 +49,26 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
          only what sh itself does"
     );
     for home in [&well, &badly] {
+        let there = fs::read_to_string(home.join("there")).expect("what stood there");
+        let (turn, rest): (Vec<&str>, Vec<&str>) = there
+            .lines()
+            .partition(|name| name.starts_with("stop-all-1.asking."));
         assert_eq!(
-            fs::read_to_string(home.join("there")).ok().as_deref(),
-            Some("stop-all-1.json\nstop-all-1.realms-noted\nstop-all-1.stopped\n"),
+            (turn.len(), rest),
+            (
+                1,
+                vec![
+                    "stop-all-1.json",
+                    "stop-all-1.realms-noted",
+                    "stop-all-1.stopped"
+                ]
+            ),
             "and what it says is kept in no file while it is asked, so a run killed as \
-             it asks leaves none behind and no two runs share one; nor is mycelium left \
-             a copy of either pipe the script hears it through beyond its own output \
-             and error output, which whatever it left running could keep the script \
-             waiting on"
+             it asks leaves behind only the mark of its turn, which holds that turn \
+             no longer than a minute after its stop was said; nor is mycelium \
+             left a copy of either pipe the script hears it through beyond its own \
+             output and error output, which whatever it left running could keep the \
+             script waiting on"
         );
         let _ = fs::remove_dir_all(home);
     }

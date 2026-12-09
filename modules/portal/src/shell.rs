@@ -17,8 +17,22 @@
 //! it is started with again, as the shell's own wake of one nothing
 //! holds does (`reopensUnwoken`), so it never comes back looser
 //! than it ran; one whose record names no fence isn't handed over.
+//!
+//! The same door is told when the join of the cell the window shows
+//! ends badly by itself: `qs ipc call sessions joinEnded ADDRESS CODE
+//! APPID`, as the script around each join the shell opens itself
+//! tells it (modules/quickshell/join-ends.sh). Joel's laptop fell
+//! from wire to wifi on 9 December 2026, the windows he had on two
+//! rooms' sessions shut, and nothing said which they were; the shell
+//! now offers such a session in Sessions to Reopen, and a portal's
+//! window moves among cells, so only the portal knows which cell its
+//! join was of (0AC8C136 [f43b877b]). The shell weighs how it ended
+//! (Sessions.qml, `joinUncut`); the portal says every end that wasn't
+//! a good one, of a cell the node doesn't say this machine runs.
 
-use std::process::{Command, Stdio};
+use std::io;
+use std::os::unix::process::ExitStatusExt;
+use std::process::{Command, ExitStatus, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,6 +51,17 @@ const ANSWERS: Duration = Duration::from_secs(5);
 
 /// How long between two looks at whether it has answered.
 const LOOKS: Duration = Duration::from_millis(20);
+
+/// How long after the shell wasn't there to hear of a join's end, or
+/// knew no session where it ended, it is told once more: it starts
+/// again at each switch, and knows no session until the node has
+/// said them, and a join cut then is the same loss (join-ends.sh).
+const AGAIN: Duration = Duration::from_secs(2);
+
+/// The variable a window of the sessions' kitty is given its app id
+/// by (opens-in-sessions.sh), which tells the shell this window from
+/// another on the same session.
+pub const NAMED: &str = "MYCELIUM_APP_ID";
 
 /// What the harness reads a session's fence from, as the shell
 /// passes it on to one it starts again.
@@ -66,7 +91,7 @@ pub fn back(cell: &Cell, session: Option<&Value>) -> Result<Back, String> {
     let Some(session) = session else {
         return Err("the node never said its session".to_owned());
     };
-    if session.get("here").and_then(Value::as_bool) == Some(false) {
+    if elsewhere(session) {
         let machine = session.get("machine").and_then(Value::as_str);
         let machine = one_line(machine.unwrap_or_default());
         let machine = Some(machine.trim()).filter(|machine| !machine.is_empty());
@@ -89,6 +114,12 @@ pub fn back(cell: &Cell, session: Option<&Value>) -> Result<Back, String> {
         folder: folder.to_owned(),
         fence,
     })
+}
+
+/// Whether a session's record says another machine runs it: one that
+/// doesn't say where is read as one here, as a join reads it.
+fn elsewhere(session: &Value) -> bool {
+    session.get("here").and_then(Value::as_bool) == Some(false)
 }
 
 /// The words after the shell's command that hand sessions over to
@@ -125,32 +156,134 @@ pub fn reopen(backs: &[Back]) -> Result<(), Failure> {
 /// Hands `backs` to the shell that `shell` runs, which has `within`
 /// to answer.
 fn handed(mut shell: Command, backs: &[Back], within: Duration) -> Result<(), Failure> {
-    let unasked = |why: std::io::Error| {
-        Failure::new(Exit::Unavailable, "the shell wasn't asked to reopen it")
-            .because(format!("{SHELL} didn't run: {why}"))
-    };
-    shell.args(words(backs)).stdin(Stdio::null());
+    shell.args(words(backs));
+    let said = answered(shell, within).map_err(|unanswered| match unanswered {
+        Unanswered::Unrun(why) => {
+            Failure::new(Exit::Unavailable, "the shell wasn't asked to reopen it")
+                .because(format!("{SHELL} didn't run: {why}"))
+        }
+        Unanswered::Late => Failure::new(Exit::Unavailable, "the shell may not have reopened it")
+            .because(format!("{SHELL} hadn't answered in {} s", within.as_secs())),
+    })?;
+    let (answered, erred) = (
+        String::from_utf8_lossy(&said.stdout),
+        String::from_utf8_lossy(&said.stderr),
+    );
+    took(said.status.success(), &answered, &erred)
+}
+
+/// Why the shell gave no answer: its command didn't run, or hadn't
+/// ended in the time it had.
+enum Unanswered {
+    Unrun(io::Error),
+    Late,
+}
+
+/// Runs the shell's command with nothing to read, and gives what it
+/// wrote and how it ended, where it ended `within` its time.
+fn answered(mut shell: Command, within: Duration) -> Result<Output, Unanswered> {
+    shell.stdin(Stdio::null());
     shell.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut asked = shell.spawn().map_err(unasked)?;
+    let mut asked = shell.spawn().map_err(Unanswered::Unrun)?;
     let since = Instant::now();
     while !matches!(asked.try_wait(), Ok(Some(_))) {
         if since.elapsed() >= within {
             // One that never answers is ended, so none is left behind.
             let _ = asked.kill();
             let _ = asked.wait();
-            return Err(
-                Failure::new(Exit::Unavailable, "the shell may not have reopened it")
-                    .because(format!("{SHELL} hadn't answered in {} s", within.as_secs())),
-            );
+            return Err(Unanswered::Late);
         }
         thread::sleep(LOOKS);
     }
-    let said = asked.wait_with_output().map_err(unasked)?;
-    let (answered, erred) = (
-        String::from_utf8_lossy(&said.stdout),
-        String::from_utf8_lossy(&said.stderr),
-    );
-    took(said.status.success(), &answered, &erred)
+    asked.wait_with_output().map_err(Unanswered::Unrun)
+}
+
+/// How a join's end is said to the shell, as a shell says any end:
+/// its code, or 128 and the signal that killed it. None for one that
+/// ended well, which is no join cut.
+pub fn cut(ended: ExitStatus) -> Option<i32> {
+    let killed = || ended.signal().map(|signal| 128 + signal);
+    ended.code().or_else(killed).filter(|how| *how != 0)
+}
+
+/// The words after the shell's command that tell it the join of
+/// `cell` ended `how`, in the window `named`; none where there is
+/// nothing to tell. The node's record of its session says this
+/// machine runs it, and the shell offers no join of one of those; or
+/// its address hasn't an address's shape, the node's word being
+/// another machine's, and the shell's command would read one that
+/// opens with a hyphen as its own option. A session the node didn't
+/// say is told all the same, since the shell weighs it by the
+/// sessions it knows itself. A name that isn't an app id's is said
+/// as none, which the shell reads as a window it never named.
+fn ended(cell: &Cell, session: Option<&Value>, how: i32, named: &str) -> Option<[String; 7]> {
+    let lettered = |word: &str| word.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    let address = Some(cell.address.as_str()).filter(|address| !address.is_empty());
+    let address = address.filter(|address| lettered(address))?;
+    if session.is_some_and(|session| !elsewhere(session)) {
+        return None;
+    }
+    let an_id = |named: &&str| {
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"._".contains(&byte);
+        named
+            .split('-')
+            .all(|part| !part.is_empty() && part.bytes().all(plain))
+    };
+    let named = Some(named).filter(an_id).unwrap_or_default();
+    let how = how.to_string();
+    Some(["ipc", "call", "sessions", "joinEnded", address, &how, named].map(str::to_owned))
+}
+
+/// What the shell made of being told a join ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Made {
+    /// It heard, and weighs the end itself.
+    Heard,
+    /// It knew no session there, as one just started knows none yet.
+    Unknown,
+    /// It wasn't there to hear.
+    Away,
+    /// It hadn't answered in time, and may yet hear.
+    Stalled,
+    /// Its command didn't run: this machine has no such shell.
+    Absent,
+}
+
+/// Tells the shell that `shell` runs those words, which has `within`
+/// to answer.
+fn made(mut shell: Command, words: &[String; 7], within: Duration) -> Made {
+    shell.args(words);
+    match answered(shell, within) {
+        Err(Unanswered::Unrun(_)) => Made::Absent,
+        Err(Unanswered::Late) => Made::Stalled,
+        Ok(said) if !said.status.success() => Made::Away,
+        Ok(said) if String::from_utf8_lossy(&said.stdout).trim() == "unknown" => Made::Unknown,
+        Ok(_) => Made::Heard,
+    }
+}
+
+/// Tells once, and once more after `pause` where the shell wasn't
+/// there or knew no session. One that stalled isn't told again: the
+/// first telling may yet be heard, and a second would say one cut
+/// twice. Nor is one whose command didn't run, which won't then.
+fn twice(mut tell: impl FnMut() -> Made, pause: Duration) -> Made {
+    let first = tell();
+    if !matches!(first, Made::Unknown | Made::Away) {
+        return first;
+    }
+    thread::sleep(pause);
+    tell()
+}
+
+/// Tells the shell that the join of `cell` ended `how` by itself, in
+/// the window whose app id is `named`, `session` being its session's
+/// record as the node holds it now. The shell has 5 s to answer each
+/// time it is told, and nothing is made here of what it answers: the
+/// window's end is said as it would be untold.
+pub fn join_ended(cell: &Cell, session: Option<&Value>, how: i32, named: &str) {
+    if let Some(words) = ended(cell, session, how, named) {
+        twice(|| made(Command::new(SHELL), &words, ANSWERS), AGAIN);
+    }
 }
 
 /// Whether the shell took every session it was handed: it answers
@@ -387,5 +520,167 @@ mod tests {
             "it said: No running instances"
         );
         assert_eq!(refused(true, " \n", ""), "it said nothing");
+    }
+
+    /// The words that tell the shell a join at `address` ended `how`
+    /// in the window `named`.
+    fn door(address: &str, how: &str, named: &str) -> [String; 7] {
+        ["ipc", "call", "sessions", "joinEnded", address, how, named].map(str::to_owned)
+    }
+
+    /// A session's record as the node says one a room runs.
+    fn in_a_room() -> Value {
+        json!({"here": false, "machine": "kestrel"})
+    }
+
+    #[test]
+    fn an_end_is_said_by_its_code_or_128_and_its_signal_and_a_good_one_not_at_all() {
+        let ended = |script: &str| stand_in(script).status().expect("a shell runs");
+        assert_eq!(cut(ended("exit 0")), None, "a good end is no join cut");
+        assert_eq!(cut(ended("exit 255")), Some(255));
+        assert_eq!(cut(ended("exit 3")), Some(3));
+        assert_eq!(cut(ended("kill -TERM $$")), Some(143));
+        assert_eq!(cut(ended("kill -KILL $$")), Some(137));
+    }
+
+    #[test]
+    fn a_join_s_end_is_told_by_its_cell_s_address_how_it_ended_and_its_window_s_name() {
+        let room = in_a_room();
+        let named = "pi-session.00010300097";
+        assert_eq!(
+            ended(&cell("0d6c"), Some(&room), 143, named),
+            Some(door("GATE01", "143", named))
+        );
+        // A session the node didn't say is told all the same: the
+        // shell weighs it by the sessions it knows.
+        assert_eq!(
+            ended(&cell("0d6c"), None, 255, named),
+            Some(door("GATE01", "255", named))
+        );
+        // A name that isn't an app id's is said as none, so no word
+        // opens with a hyphen the shell's command would take for its
+        // own.
+        for odd in [
+            "",
+            "--help",
+            "-v",
+            "a--b",
+            "kitty-",
+            "two words",
+            "a;b",
+            "a/b",
+        ] {
+            assert_eq!(
+                ended(&cell("0d6c"), Some(&room), 143, odd),
+                Some(door("GATE01", "143", "")),
+                "a window named {odd:?} was said by that name"
+            );
+        }
+    }
+
+    #[test]
+    fn nothing_is_told_of_a_cell_this_machine_runs_or_one_whose_address_has_no_such_shape() {
+        // One that doesn't say where is read as one here.
+        for here in [under(&json!("none")), json!({}), json!({"here": "no"})] {
+            assert_eq!(
+                ended(&cell("0d6c"), Some(&here), 143, ""),
+                None,
+                "the end of a join to a session said as {here} was told"
+            );
+        }
+        for odd in ["", "--help", "GATE 01", "GATE01\n", "gate/01", "g\u{e2}te"] {
+            let shaped = Cell {
+                address: odd.to_owned(),
+                ..cell("0d6c")
+            };
+            assert_eq!(
+                ended(&shaped, Some(&in_a_room()), 143, ""),
+                None,
+                "a cell addressed {odd:?} was told of"
+            );
+        }
+    }
+
+    #[test]
+    fn the_shell_is_told_those_words_and_what_it_made_of_them_is_read_from_how_it_answers() {
+        let words = door("GATE01", "143", "pi-session.0");
+        let brief = Duration::from_secs(20);
+        // What it is told reaches it word for word, the first as
+        // `$0`: it answers only where they are the door's own.
+        let reads = "[ \"$0 $1 $2 $3 $4 $5 $6 $#\" = \
+            'ipc call sessions joinEnded GATE01 143 pi-session.0 6' ] && echo heard";
+        assert_eq!(made(stand_in(reads), &words, brief), Made::Heard);
+        let other = door("MIRROR", "143", "pi-session.0");
+        assert_eq!(made(stand_in(reads), &other, brief), Made::Away);
+        assert_eq!(made(stand_in("echo unknown"), &words, brief), Made::Unknown);
+        // A shell not running is its command failing, whatever it
+        // wrote as it did.
+        let away = "echo unknown; echo No running instances >&2; exit 1";
+        assert_eq!(made(stand_in(away), &words, brief), Made::Away);
+        let absent = Command::new("no-such-program-as-this");
+        assert_eq!(made(absent, &words, brief), Made::Absent);
+        // One that never answers is waited on no longer than it has.
+        let never = Duration::from_secs(30);
+        let started = Timed::start().short_of(never);
+        let moment = Duration::from_millis(60);
+        assert_eq!(
+            made(stand_in("exec sleep 30"), &words, moment),
+            Made::Stalled
+        );
+        let soon = Duration::from_secs(5);
+        assert!(
+            started.within(soon),
+            "a shell that never answered was waited on: it {}",
+            started.said(soon)
+        );
+        // And it is ended, so none is left behind to do later what
+        // it was given up on for.
+        let left = format!("portal-shell-left-behind-{}", std::process::id());
+        let left = std::env::temp_dir().join(left);
+        let late = format!("sleep 0.3; : > '{}'", left.display());
+        assert_eq!(made(stand_in(&late), &words, moment), Made::Stalled);
+        thread::sleep(Duration::from_millis(900));
+        let stayed = left.exists();
+        let _ = std::fs::remove_file(&left);
+        assert!(!stayed, "a shell given up on was left running");
+    }
+
+    #[test]
+    fn a_shell_away_or_that_knew_no_session_is_told_once_more_after_a_pause_and_no_other_is() {
+        for (first, times) in [
+            (Made::Heard, 1),
+            (Made::Stalled, 1),
+            (Made::Absent, 1),
+            (Made::Unknown, 2),
+            (Made::Away, 2),
+        ] {
+            let mut told = 0;
+            let tell = || {
+                told += 1;
+                if told == 1 { first } else { Made::Heard }
+            };
+            let last = twice(tell, Duration::ZERO);
+            let wanted = if times == 2 { Made::Heard } else { first };
+            assert_eq!((told, last), (times, wanted), "told first {first:?}");
+        }
+        // The second telling waits out the pause, in which a shell
+        // just started is told the node's sessions.
+        let pause = Duration::from_millis(80);
+        let since = Instant::now();
+        twice(|| Made::Away, pause);
+        assert!(
+            since.elapsed() >= pause,
+            "it was told again {:?} after the first",
+            since.elapsed()
+        );
+        let never = Duration::from_secs(30);
+        let started = Timed::start().short_of(never);
+        twice(|| Made::Heard, never);
+        let soon = Duration::from_secs(5);
+        assert!(
+            started.within(soon),
+            "a shell that heard was waited on: it {}",
+            started.said(soon)
+        );
     }
 }

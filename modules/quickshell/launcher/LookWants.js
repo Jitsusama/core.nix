@@ -225,6 +225,15 @@ function tried(held, id) {
         : Object.assign({}, held, { [id]: Object.assign({}, one, { tries: one.tries + 1 }) });
 }
 
+// Whether a send of the answer kept for a look (`answer`, Now.qml's lookAnswers') is too
+// soon to try again at `nowMs`: one that went with nothing heard of it may have arrived, so
+// the launcher takes no second answer to its session for `standsMs` (TalkAnswers.js's
+// SENT_STANDS_MS). A try inside that sends nothing, and counted, it spent one of the few a
+// look read away is given (#9118's round). One the node refused, or never sent, isn't held.
+function tooSoon(answer, nowMs, standsMs) {
+    return answer?.failed === "dropped" && nowMs - answer.at < standsMs;
+}
+
 // Look `one` as `found` hears it now, by its id, or `one` where it's heard no longer: a row
 // held still on screen gives the look as it stood when the row was made, and its machine
 // may have come back, or gone, since (#9078's round).

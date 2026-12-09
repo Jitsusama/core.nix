@@ -155,6 +155,8 @@ struct Asked {
     named: Named,
     /// Whether an end he didn't ask for is held on the screen.
     holds: bool,
+    /// The folder pi keeps its sessions' logs in on this machine.
+    logs: Option<PathBuf>,
 }
 
 /// The cell and the node the line names.
@@ -187,6 +189,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     let folder = |name: &str| named(std::env::var_os(name));
     Ok(Asked {
         holds,
+        logs: portal::wrote::folder(folder),
         cell: (!words.is_empty()).then(|| words.join(" ")),
         named: Named {
             socket,
@@ -335,6 +338,7 @@ fn open(
         waits,
         last,
         seen,
+        logs: asked.logs,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);

@@ -548,11 +548,18 @@ pub fn session_ids(plan: &Plan, machines: &[&str], runs: &mut dyn Runs) -> Optio
 /// linted and read as the shell it is.
 const SCRIPT: &str = include_str!("stop.sh");
 
+/// How many seconds from its stop's sending a resume takes that stop
+/// to be running still on a machine, and waits its turn there: as
+/// long as a resume that failed waits to be sent again, so one that
+/// waited goes ahead when it is.
+pub const TURN: u64 = super::RETRY_MS / 1000;
+
 /// The script a machine runs for `act`, stop or resume, of the stop
-/// `said` in `realm`: what `stop.sh` reads of this run, each as one word
-/// for sh, and then the script, which says what it does with each.
+/// `said` in `realm`, sent at `sent` by this machine's clock, in
+/// seconds: what `stop.sh` reads of this run, each as one word for
+/// sh, and then the script, which says what it does with each.
 #[must_use]
-pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
+pub fn script(said: &Value, act: &str, realm: Option<&str>, sent: u64) -> String {
     let id = said.get("id").and_then(Value::as_str).unwrap_or_default();
     let mark = realm.map_or_else(String::new, |realm| format!("-{}", file_of(realm)));
     let named = [
@@ -563,7 +570,9 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
         ("own", OWN_FAILURE.to_string()),
         ("realm", realm.unwrap_or_default().to_owned()),
         ("record", said.to_string()),
+        ("sent", sent.to_string()),
         ("told", ANSWER_TOLD.to_string()),
+        ("within", TURN.to_string()),
     ];
     let named: Vec<String> = named
         .iter()
@@ -572,8 +581,16 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
     format!("{}\n{SCRIPT}", named.join("\n"))
 }
 
-/// The stop `said` asked of the machine `at` reaches, for `act`.
-pub fn elsewhere(plan: &Plan, runs: &mut dyn Runs, at: &Reached, said: &Value, act: &str) -> Took {
+/// The stop `said` asked of the machine `at` reaches, for `act`, as
+/// one sent at `sent`, in milliseconds.
+pub fn elsewhere(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    at: &Reached,
+    said: &Value,
+    act: &str,
+    sent: u64,
+) -> Took {
     let Some(mycelium) = &plan.mycelium else {
         return Took {
             machine: at.machine.clone(),
@@ -586,7 +603,7 @@ pub fn elsewhere(plan: &Plan, runs: &mut dyn Runs, at: &Reached, said: &Value, a
     let args = run_there(
         &at.machine,
         at.realm.as_deref(),
-        script(said, act, at.realm.as_deref()),
+        script(said, act, at.realm.as_deref(), sent / 1000),
     );
     let (failed, reached) = match runs.run(mycelium, &args) {
         Ok(_) => (Vec::new(), true),

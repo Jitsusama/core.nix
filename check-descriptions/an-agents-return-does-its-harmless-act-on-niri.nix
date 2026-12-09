@@ -19,8 +19,9 @@
   them making no row; and an opening at home says its wrapping ended though it owed no row;
   and the first opening at home after the shell restarts owes none of the top level's rows,
   the shell having made them as it started and said how many, and with the node held
-  stopped as the shell starts it says them made only once the node goes on, and a row an
-  opening made meanwhile is let go then, so its Go To, a step inside, goes to its session;
+  stopped as the shell starts it says them made only once the node goes on, and the Go To
+  of a row stepped into meanwhile says its session isn't here while none is heard, and,
+  made before and pressed once they are, goes to its session;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a
   session come while shut and gives no turn away, where one after an arrow the launcher

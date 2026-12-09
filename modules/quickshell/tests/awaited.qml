@@ -42,7 +42,9 @@ QtObject {
     // held key's aren't yet. The window is the key's few milliseconds, so
     // what the launcher does in it is read from its own source, which the
     // check copies beside this file: each place that lists the words
-    // listed last asks first whether it may, and there are no others.
+    // listed last asks first whether it may, and there are no others. A
+    // source's answer asked again out at the top makes the rows again by
+    // another road, composing them with no search, and asks the same.
     function listedAgain() {
         Expect.same("with no key held what's shown is listed again; with one held, never",
             [Awaited.listsAgain(null), Awaited.listsAgain({ text: "fo", sources: [] }),
@@ -56,6 +58,13 @@ QtObject {
             [true, true]);
         Expect.same("and lists the words listed last nowhere but in those two",
             view.split("search(typed)").length - 1, 2);
+        const drawsNothing = "{ updateDrawn(place, false, refreshedAt); return; }";
+        Expect.same("an answer asked again out at the top makes no rows again under a held key,"
+            + " and is let go as one that showed nothing new",
+            view.includes(`if (!Awaited.listsAgain(answersAwaited)) ${drawsNothing} const at =`
+                + " current; steadying = true; try { compose(false); }"), true);
+        Expect.same("and rows are composed with no search nowhere but there",
+            view.split("compose(false)").length - 1, 1);
     }
 
     function cases() {

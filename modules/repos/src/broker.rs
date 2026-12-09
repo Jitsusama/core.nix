@@ -41,6 +41,13 @@ impl NoToken {
         }
     }
 
+    /// A failure in its caller's own words alone, as where a token was
+    /// asked of something other than the broker.
+    #[must_use]
+    pub fn elsewhere(why: String) -> Self {
+        Self::own(why)
+    }
+
     /// The broker's refusal, for the `reason` it gave.
     #[must_use]
     pub fn refused(reason: &str) -> Self {

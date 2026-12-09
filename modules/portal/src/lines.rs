@@ -106,7 +106,7 @@ impl Line {
 pub type Under = (Cell, Vec<Line>);
 
 /// A cell's line as a row; none where it says nothing.
-fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line> {
+pub fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line> {
     // Each is a word from outside, drawn on one line.
     let words = one_line(words);
     let words = words.trim();
