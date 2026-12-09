@@ -17,6 +17,9 @@ const THERE: &str = "this machine names no mycelium to reach it";
 const NAMED: &str = " until the plan it reads names one that is there: a resume typed here \
      reads the plan anew, the daemon only as it starts";
 
+/// The wait as a line says it again, once it has said that plan.
+const SUCH: &str = " until such a plan is read";
+
 const MINUTE: &str = ", tried again each minute";
 const UNLISTED: &str =
     "its stop's record wasn't listed and reads as standing, so it holds again once listed";
@@ -112,10 +115,50 @@ fn a_resume_under_a_plan_naming_no_mycelium_says_one_wait_of_starts_and_machines
     let line = pause::said("resuming", &took, None);
     let wait = format!(", and no try finds one{NAMED}");
     assert!(
-        line.ends_with(&format!("; here {STARTS}{wait}; mac {THERE}{wait}")),
+        line.ends_with(&format!(
+            "; here {STARTS}{wait}; mac {THERE}, and no try finds one{SUCH}"
+        )),
         "the starts here and the machine the stop reached are left for the one cause, \
          and each is said to wait on the plan, neither as mended by a try each \
-         minute: {line}"
+         minute; the plan is said whole once: {line}"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_plan_a_try_must_read_is_said_whole_once_in_a_line_of_many_machines() {
+    let thaw = "couldn't thaw a.scope: why";
+    let alone = format!(", and no try finds one{NAMED}");
+    let beside = format!("{MINUTE}, and no try finds a mycelium{NAMED}");
+    let rows: [(&[&[&str]], String); 3] = [
+        (
+            &[&[THERE], &[thaw, STARTS], &[THERE]],
+            format!(
+                "here {THERE}{alone}; here {thaw}, {STARTS}{MINUTE}, and no try finds a \
+                 mycelium{SUCH}; here {THERE}, and no try finds one{SUCH}"
+            ),
+        ),
+        (
+            &[&[thaw, STARTS], &[thaw], &[THERE]],
+            format!(
+                "here {thaw}, {STARTS}{beside}; here {thaw}{MINUTE}; here {THERE}, and no \
+                 try finds one{SUCH}"
+            ),
+        ),
+        (
+            &[&[thaw], &[THERE]],
+            format!("here {thaw}{MINUTE}; here {THERE}{alone}"),
+        ),
+    ];
+    for (machines, parts) in rows {
+        let took: Vec<Took> = machines.iter().map(|failed| left("s1", failed)).collect();
+        assert_eq!(
+            pause::said("resuming", &took, None),
+            format!("resuming nothing fully; {parts}"),
+            "the want of a mycelium is one cause for each machine the plan leaves, so \
+             the plan a try must read is said whole after the first of them and by \
+             a few words after the rest, and a machine left for another cause says \
+             its own wait between them"
+        );
+    }
 }

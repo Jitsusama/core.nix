@@ -128,6 +128,8 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
             .iter()
             .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<Owed> = Vec::new();
+    // Whether the plan a try must read is said whole yet.
+    let mut plan_said = false;
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
             let (machine, realm) = (one.machine.as_str(), one.realm.as_deref());
@@ -153,7 +155,13 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
             None => machine,
         };
         let so = if act == "resuming" {
-            undoing::waits(&one.failed, held).unwrap_or(after)
+            let wait = undoing::waits(&one.failed, held).unwrap_or(after);
+            let again = undoing::said_again(wait);
+            if again != wait && std::mem::replace(&mut plan_said, true) {
+                again
+            } else {
+                wait
+            }
         } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {
