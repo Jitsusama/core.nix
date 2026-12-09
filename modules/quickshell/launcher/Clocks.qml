@@ -62,12 +62,19 @@ Provider {
     function loaded() {
         if (table === null) {
             // The empty table as Zones.js makes it, so no second place knows
-            // its shape: it stands with no list, or where the list won't read.
-            table = Zones.prepare("");
+            // its shape: it stands with no list, and where the list won't read,
+            // which is said the once, where it only threw out of the answer
+            // that first asked and every place after was told unknown.
+            let text = "";
             if (settings.list) {
                 file.path = settings.list;
-                table = Zones.prepare(read(file));
+                text = read(file);
             }
+            const list = Zones.tableOf(text);
+            if (list.unread !== "")
+                console.warn("launcher: the time zones' list wouldn't read "
+                    + `(${list.unread}), so no zone is kept here`);
+            table = list.table;
         }
         return table;
     }
