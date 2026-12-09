@@ -291,3 +291,42 @@ fn a_carry_its_node_refuses_to_have_carried_between_two_others_says_its_find_fai
         "and closes the step it opened with why, as every carry does"
     );
 }
+
+// What the change of 9 December 2026 left as it was: where the node's
+// sessions say the quest's run on the machine typed on, on several
+// machines or on one the node can't say, the carry's own steps run
+// where it is typed and say which, and no node is asked a carry in
+// one act; an ordered carry never asks one, wherever they run.
+#[test]
+fn a_carry_whose_sessions_run_here_or_on_several_machines_runs_its_own_steps() {
+    let home = tempfile::tempdir().expect("a home");
+    let here = harbour_on("skiff");
+    let several = format!("{},{}", harbour_on("tern"), harbour_on("kestrel"));
+    let unread = "{";
+    let elsewhere = harbour_on("tern");
+    let cases = [
+        ("here", &here[..], &["--to", "wren"][..]),
+        ("several", &several[..], &["--to", "wren"][..]),
+        ("unread", unread, &["--to", "wren"][..]),
+        (
+            "ordered",
+            &elsewhere[..],
+            &["--to", "wren", "--why", "tern is short of memory"][..],
+        ),
+    ];
+    for (name, sessions, args) in cases {
+        let socket = home.path().join(format!("{name}.sock"));
+        let heard = node_saying(&socket, r#"{"id":1,"carried":{"sessions":[]}}"#, sessions);
+        let (ran, printed) = carry(home.path(), &socket, args);
+        assert!(!ran.status.success(), "{name} carries nothing: {ran:?}");
+        assert!(
+            carries_asked(&heard).is_empty(),
+            "{name}: no node is asked a carry in one act"
+        );
+        assert_eq!(
+            printed.first().map(|line| &line["said"]),
+            Some(&json!(format!("finding {QUEST}'s sessions here"))),
+            "{name}: a carry's own steps run where it is typed: {printed:?}"
+        );
+    }
+}
