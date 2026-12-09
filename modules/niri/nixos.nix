@@ -295,6 +295,17 @@
     # to take it, what the output was doing then, when its frame rendered
     # and reached the screen, and how fast the screen refreshed over the
     # spell before. It adds no setting.
+    #
+    # Those lines, joined to the shell's, showed where a 60 Hz screen's
+    # slow openings went: 21 of some 145 since 5 December reached it three
+    # or more refreshes after the swap, and each was a frame rendered at
+    # its deadline that missed its vblank (9 December). The deadline waits
+    # for a late commit, and the launcher's buffer is that commit, already
+    # here, on a frame that costs more than the steady ones its budget is
+    # learned from. The patch (renders-a-first-buffer-at-once.patch, made
+    # on the rest) renders at once the frame carrying a layer surface's
+    # first buffer after 100 ms quiet, and stamps that buffer whatever
+    # niri logs at. It adds no setting.
     package = pkgs.niri.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
         ./touchscreen-gestures.patch
@@ -339,6 +350,7 @@
         ./renders-by-the-deadline-up-to-a-rate.patch
         ./renders-by-the-deadline-holds-after-misses.patch
         ./blur-kept-for-its-size.patch
+        ./renders-a-first-buffer-at-once.patch
       ];
     });
     # The GTK file chooser, rather than installing Nautilus to provide one.
