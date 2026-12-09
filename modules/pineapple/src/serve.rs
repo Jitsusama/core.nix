@@ -1173,7 +1173,8 @@ mod tests {
             "in shadow, slack:C7:1.0@pineapple override".to_owned(),
         );
         // Each look starts from a told.json as it was kept before, and
-        // keeps there what it leaves told.
+        // the file reads after it as what the look leaves told: the look
+        // in shadow alone moves a name, so it alone writes the file.
         let look = |kept: String, live: &[Value], shadow: &[Value]| {
             fs::write(state.join("told.json"), kept).expect("what was told before");
             let (mut told, mut unknocked) = (read_told(&state), BTreeMap::new());
@@ -1187,7 +1188,11 @@ mod tests {
                 &mut unknocked,
                 now,
             );
-            assert_eq!(read_told(&state), told, "a look keeps what it leaves told");
+            assert_eq!(
+                read_told(&state),
+                told,
+                "told.json reads as what a look leaves told"
+            );
             (told, knocked_closed_written(&state))
         };
         // As the build before this kept a row with no notice, and as

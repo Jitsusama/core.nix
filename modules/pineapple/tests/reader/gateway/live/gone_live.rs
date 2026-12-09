@@ -2,7 +2,8 @@
 //! wrote down in shadow and then, of the same key and saying, live: the
 //! line kept of it in shadow counts only that one done, so Joel's phone
 //! is told the live one, once, and one left untold past its ten minutes
-//! is said let go.
+//! is said let go. Where no line was kept of it, the reader writes the
+//! shadow one down unsent itself and tells the live one after it.
 
 use std::path::Path;
 
@@ -44,8 +45,9 @@ fn gone_live(home: &Path, shadowed: u64, live: u64) {
         .expect("the line kept of it in shadow");
 }
 
-/// Whether a live reader, over twelve rounds of an alert gone live a
-/// minute ago, sent Joel's phone once and kept two lines of it, the one
+/// Whether a live reader, over twelve more asks of the gateway with an
+/// alert gone live a minute ago, which is some rounds past the one that
+/// sends, sent Joel's phone once and kept two lines of it, the one
 /// in shadow unsent and then the live one sent; and what it sent, kept
 /// and said. With `unkept`, no line was kept of it in shadow before, as
 /// where no reader was there then, so the reader meets both untold.
