@@ -48,7 +48,24 @@ impl OtherWords {
     /// [`WHOLE_MOST`] such lines were said whole within
     /// [`SAID_EVERY`], and then it is counted.
     pub(super) fn said(&mut self, other: &str, line: String, now: Instant) -> Option<String> {
-        todo!()
+        if !self.lately(now) {
+            (self.since, self.whole) = (Some(now), 0);
+        }
+        if self.whole >= WHOLE_MOST {
+            if self.unsaid == 0 {
+                other.clone_into(&mut self.other);
+            }
+            self.unsaid += 1;
+            return None;
+        }
+        self.whole += 1;
+        Some(match std::mem::take(&mut self.unsaid) {
+            0 => line,
+            unsaid => format!(
+                "{line}; {unsaid} more it said in other words went unsaid before it, {}",
+                past()
+            ),
+        })
     }
 
     /// What the log says at `now` of those that went unsaid, where
@@ -56,7 +73,15 @@ impl OtherWords {
     /// and no other came to say them with: how many. Nothing where
     /// none went unsaid or that time isn't up.
     pub(super) fn owed(&mut self, now: Instant) -> Option<String> {
-        todo!()
+        if self.unsaid == 0 || self.lately(now) {
+            return None;
+        }
+        let unsaid = std::mem::take(&mut self.unsaid);
+        Some(format!(
+            "{} said {unsaid} more again in other words, {UNDER}, unsaid {}",
+            self.other,
+            past()
+        ))
     }
 
     /// Whether the time the lines said whole are counted over still

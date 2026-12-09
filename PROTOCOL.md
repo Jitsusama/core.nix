@@ -4306,8 +4306,13 @@ Three seams shape a link:
   back each word it is told, and a line for each was 1,038 in six
   minutes on one home. Other words under an id held as another's
   word, said on another worker or by no worker, are a try at writing
-  over that word: each is named in the log as it comes, with whose
-  word it is kept as, and none is counted. So is a word that comes
+  over that word, and its line in the log is its only trace: the
+  first sixteen a link hears in ten minutes are each named as they
+  come, with whose word each is kept as, and those past them are
+  counted. That count is said with the next such line named, at a
+  keep of the link's once the ten minutes are up, or as the link
+  ends. Three rooms older than that rule read a sibling's day back
+  bare of its label, 427 lines on one home. So is a word that comes
   back to a lasting machine labelled as said on it: no end keeps a
   lasting machine's word as a worker's, and such a machine marks
   nothing it hears, so it can't tell a word it heard from one said

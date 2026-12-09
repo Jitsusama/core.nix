@@ -11,8 +11,9 @@
 //! such line, by the clock once that time is up and none came
 //! ([`SaidAgain::owed`]), so a burst that stops is dated within it,
 //! or as the link ends. Other words under an id this machine holds
-//! are no part of this, the worker's own or another's: each is said
-//! as it comes, with its id.
+//! are no part of this: the worker's own are said each as they come,
+//! with the id, and those under an id kept as another's are paced
+//! apart ([`super::other_words`]).
 
 use std::time::Duration;
 
