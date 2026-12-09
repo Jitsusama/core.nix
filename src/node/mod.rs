@@ -26011,6 +26011,8 @@ mod tests {
     mod shown_weighed;
     // And what a node says it has on each machine it links itself.
     mod business;
+    // And which of those links it says it would let rest.
+    mod rests;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.
