@@ -2373,7 +2373,7 @@ def test_what_a_carry_step_opens_takes_no_return_before_a_key(shell: Shell) -> N
     """
     did = followed(shell, "carryTo", "LISTEN")
     assert not did["done"], did
-    told_in_agents(shell, "its row offers one only while it runs on another machine")
+    told_in_agents(shell, "one is listed only while it runs on another machine")
     shell.launcher_until(lambda shown: shown["keys"])
     was = shell.showing()
     shell.send_key("ret")
