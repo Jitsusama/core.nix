@@ -67,19 +67,6 @@ struct Voucher {
     asked_about: Vec<(u32, u64)>,
 }
 
-/// How long to wait for the system daemon, which scans every process to
-/// answer, one ask at a time. A scan of 1,900 processes took 1.8 s, and
-/// more at background weight on a loaded machine, so at 2 s the ask failed
-/// in spells: every process this account can't read then counted as maybe
-/// using every target, and nothing short of critically full was freed.
-/// On 14 November 27 targets were kept at nearly full for "process 1
-/// can't be read" while one build filled cargo's filesystem.
-const ASK_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// How long to go without asking a system daemon that didn't answer, so
-/// one that hangs costs a pass its wait now and then, not every scan.
-const ASK_AGAIN: Duration = Duration::from_secs(30);
-
 impl Scan {
     pub fn new(proc: &Path, locks: &Path, me: u32, fresh: Duration) -> Self {
         Scan {
@@ -155,14 +142,14 @@ impl Scan {
                         .iter()
                         .all(|process| voucher.asked_about.contains(process))
             }
-            Some((at, Err(_))) => at.elapsed() < ASK_AGAIN,
+            Some((at, Err(_))) => at.elapsed() < vouch::ASK_AGAIN,
             None => false,
         };
         if !current {
             // Only those it couldn't read: the system's guard reads no
             // more processes than it's asked about.
             let pids: Vec<u32> = unread.iter().map(|&(pid, _)| pid).collect();
-            let heard = vouch::ask(&voucher.socket, &voucher.roots, &pids, ASK_TIMEOUT);
+            let heard = vouch::ask(&voucher.socket, &voucher.roots, &pids, vouch::ASK_TIMEOUT);
             self.went_unheard |= heard.is_err();
             voucher.heard = Some((Instant::now(), heard));
             voucher.asked_about = unread;
@@ -225,6 +212,19 @@ impl Looker for Scan {
 
     fn waiters(&mut self, inodes: &[u64]) -> io::Result<Vec<i32>> {
         crate::sys::lock_waiters(&self.locks, self.me, inodes)
+    }
+
+    fn hand(&mut self, folder: &Path) -> bool {
+        let Some(voucher) = self.voucher.as_ref() else {
+            return false;
+        };
+        // Said why, since the entry's failure names only the permission.
+        let handed = vouch::hand(&voucher.socket, folder);
+        if let Err(why) = &handed {
+            let folder = crate::quoted(folder);
+            say!("disk-guard: root left the trash in {folder}: {why}");
+        }
+        handed.is_ok()
     }
 }
 

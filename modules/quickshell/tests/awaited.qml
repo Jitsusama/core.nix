@@ -170,6 +170,9 @@ QtObject {
         Expect.same("an answer dropped as it came is late to the marked key, a held one left be",
             Awaited.droppedTakes(heldGr, lateG, emoji, true), { late: { text: "g", began: 100 },
                 left: null, lateLeft: null, waiting: null });
+        Expect.same("one of two late sources' answers dropped as it came leaves the other late",
+            Awaited.droppedTakes(null, lateTwo, slow, true), { late: { text: "fo", began: 7 },
+                left: null, lateLeft: { text: "fo", sources: [emoji], began: 7 }, waiting: null });
         Expect.same("one that never came is late for nothing: its ask is left, the held key let go",
             Awaited.droppedTakes(heldGr, lateG, emoji, false), { late: null,
                 left: { text: "g", began: 100 }, lateLeft: null, waiting: [] });

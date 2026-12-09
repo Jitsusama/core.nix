@@ -820,6 +820,14 @@ ShellRoot {
             expect("asks the daemon refused are said as left once, by the one searched last",
                 leftSaid === 1 && JSON.stringify(dropped) === "[true]",
                 JSON.stringify([leftSaid, dropped]));
+            // A daemon that said it can't search isn't asked again for a minute, so
+            // a key waits on it no more than on one that's gone, and its refusal
+            // is said in the journal once (the check reads the line, home.nix).
+            expect("a daemon that can't search isn't asked again inside a minute",
+                pastNotices.searchless && pastNotices.awaits("parchx") === false
+                    && Object.keys(pastNotices.answers.asking).length === 0,
+                JSON.stringify([pastNotices.searchless, pastNotices.answers.asking]));
+            pastNotices.searchlessAt -= pastNotices.searchlessFor + 1;
             // One refused once typed back from, nothing asked since, is the
             // last a key listed without the notices could wait on, so it's
             // said as left too: it says nothing as dropped, never having come.
@@ -847,6 +855,34 @@ ShellRoot {
             expect("two asks left, the wanted one ending first, are said as left once",
                 leftSaid === 3 && Object.keys(pastNotices.answers.asking).length === 0,
                 JSON.stringify([leftSaid, pastNotices.answers.asking]));
+            // An answer come says the daemon can search again. One to words typed
+            // over, an ask still out, so it says nothing a stage would read.
+            const refusedStill = pastNotices.searchless;
+            Object.assign(pastNotices.answers.asking, { parqy: 0, parqz: 0 });
+            pastNotices.answers.wanted = "parqy";
+            pastNotices.searchAnswered("parqz", { keys: [] });
+            delete pastNotices.answers.asking.parqy;
+            expect("a daemon that refused is held as searchless till an answer comes",
+                refusedStill && !pastNotices.searchless,
+                JSON.stringify([refusedStill, pastNotices.searchless]));
+            // A key that starts waiting on an ask already out begins a wait no ending
+            // has spoken for. Left as `told` stood, what the wanted words' earlier
+            // ending said silenced that ask's own, come once typed back from it, so a
+            // key listed without the notices kept its mark till the daemon next
+            // answered anything, which was called late (a council, 2026-12-09). The
+            // waits go through `awaits`, where `told` is kept; the endings by hand.
+            const placed = pastNotices.whole.ready.placings;
+            Object.assign(pastNotices.answers.asking, { parr: placed, parro: placed });
+            pastNotices.awaits("parr");
+            pastNotices.searchAnswered("parr", { keys: [] });
+            const waitsAnew = pastNotices.awaits("parro");
+            const keptBack = pastNotices.awaits("parr");
+            const droppedBefore = dropped.length;
+            pastNotices.searchAnswered("parro", { keys: [] });
+            expect("a wait begun on an ask already out is ended as that ask ends",
+                waitsAnew === true && keptBack === false
+                    && JSON.stringify(dropped.slice(droppedBefore)) === "[true]",
+                JSON.stringify([waitsAnew, keptBack, dropped.slice(droppedBefore)]));
         }))
             historyPastPage();
     }
@@ -2894,7 +2930,26 @@ ShellRoot {
             readSide !== null && !readSide.startsWith("asks you")
                 && String(wordedSide).startsWith("asks you"),
             JSON.stringify([readSide, wordedSide]));
+        // A machine out of reach takes no look to read from his list: its session is left off
+        // those wanting him, and its look is listed still, said out of reach; opened, nothing
+        // is answered, the answer having nowhere to go, so it stays to read.
         Sessions.wanting = [];
+        Sessions.shownBeyondReach = posted({})
+            .map(one => Object.assign({ reachable: false }, one));
+        const awayLook = now.looks.reading.find(one => one.want !== undefined) ?? null;
+        const awaySide = sideOf(awayLook);
+        const answeredAway = agents.answered.length;
+        const openedAway = awayLook !== null && now.openLook(awayLook);
+        const awayStill = now.looks.reading.filter(one => one.want !== undefined).length;
+        expect("a look to read whose machine is out of reach stays, says so, and is answered"
+            + " nothing as it's opened",
+            String(awaySide).startsWith("out of reach \u00b7 ") && openedAway === true
+                && agents.answered.length === answeredAway && awayStill === 1
+                && now.looks.waiting.every(one => one.want === undefined)
+                && !(awayLook.id in now.lookAnswers),
+            JSON.stringify([awaySide, openedAway, agents.answered.slice(answeredAway),
+                awayStill, now.lookAnswers]));
+        Sessions.shownBeyondReach = [];
         now.lookAnswers = {};
         // The cases after count the answers from their own, so these go.
         agents.answered = agents.answered.slice(0, answeredFrom);

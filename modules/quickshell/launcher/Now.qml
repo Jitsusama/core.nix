@@ -1308,10 +1308,12 @@ Provider {
             Niri.spawn(["xdg-open", one.target]);
         }
         // One raised as a want has no file to settle: one asking nothing back is answered as
-        // seen, which lowers it, and one with choices waits for one of them.
+        // seen, which lowers it, and one with choices waits for one of them. One whose
+        // session's machine is out of reach is answered nothing, since no answer reaches
+        // it: it stays to read, and is seen once opened with its machine back.
         if (one.want !== undefined) {
             const seen = LookWants.openAnswers(one);
-            if (seen !== null)
+            if (seen !== null && one.unreached !== true)
                 answerLook(one, { value: seen, label: one.offers[0].label });
             return true;
         }
@@ -1854,7 +1856,9 @@ Provider {
     // form "asks you" where it wants an answer, then the strongest reason it
     // waits, so those that want something read apart down the column
     // (QGB4ON's layout), and in its first form what it asks, else that
-    // reason; or, in History, how it went and when.
+    // reason; or, in History, how it went and when. One whose session's
+    // machine is out of reach says so first, since a look that leads to
+    // its session opens none then and opening it answers nothing.
     function lookSide(one, now, say) {
         const given = Looks.answering(one, lookAnswers, now);
         if (given !== "")
@@ -1868,10 +1872,11 @@ Provider {
         // One that opening answers only shows him something, so it never says it asks.
         const asked = LookWants.openAnswers(one) === null
             && LookForm.asksBack(one, lookOffers(one));
-        if (LookForm.secondForm(one))
-            return [asked ? waitingSaid("asksYou", {}) : "", reason]
-                .filter(part => part !== "").join(" \u00b7 ");
-        return Looks.askOf(one) || reason;
+        const away = one.unreached === true ? waitingSaid("outOfReach", {}) : "";
+        const said = LookForm.secondForm(one)
+            ? [away, asked ? waitingSaid("asksYou", {}) : "", reason]
+            : [away, Looks.askOf(one) || reason];
+        return said.filter(part => part !== "").join(" \u00b7 ");
     }
 
     // A look's row, kept while its file reads the same and its side says
@@ -2293,8 +2298,12 @@ Provider {
     readonly property var sessions: LookWants.asking(Holding.wanting(wantingHeard))
     // The looks sessions raised as their wants, as a cloud room's session does, since no
     // launcher reads its own looks folder (LookWants.js): listed among the looks, not as
-    // what those sessions ask.
-    readonly property var wantLooks: LookWants.looks(wantingHeard)
+    // what those sessions ask. Those that only show him something are listed though their
+    // session's machine is out of reach (Sessions.qml's shownBeyondReach), each said so, so
+    // a link that drops takes no look to read from his list.
+    readonly property var wantLooks: LookWants.looks(wantingHeard.concat(beyondHeard))
+    readonly property var beyondKept: ({ said: null, held: [] })
+    readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach)
     // The sessions wanting Joel, the same list while none of them moved
     // what For You reads (ForYou.js's toldOf), so a session working or
     // stepping, its want the same, weighs, bands and counts nothing again:
@@ -2302,14 +2311,15 @@ Provider {
     // and the node says one every few seconds (2026-11-10). What a row
     // does goes to the session as it is then (wantingNow).
     readonly property var wantingKept: ({ said: null, held: [] })
-    readonly property var wantingHeard: {
-        const wanting = Sessions.wanting;
-        const said = wanting.map(session => ForYou.toldOf(session)).join("\n");
-        if (said !== wantingKept.said) {
-            wantingKept.said = said;
-            wantingKept.held = wanting;
+    readonly property var wantingHeard: toldAlike(wantingKept, Sessions.wanting)
+    // `sessions`, or the list `kept` holds while each says what that one's said.
+    function toldAlike(kept, sessions) {
+        const said = sessions.map(session => ForYou.toldOf(session)).join("\n");
+        if (said !== kept.said) {
+            kept.said = said;
+            kept.held = sessions;
         }
-        return wantingKept.held;
+        return kept.held;
     }
     function wantingNow(session) {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;

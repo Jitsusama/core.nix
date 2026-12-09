@@ -6,8 +6,9 @@
 //! can send the guard somewhere else. A Btrfs subvolume reads as another
 //! device too. One reached through the same mount and writable, as the work
 //! broker clones each tree, is opened on the way down to what's reclaimed,
-//! since the walk that found it went in; emptying never enters one, so one
-//! inside what's emptied is left whole.
+//! since the walk that found it went in, and emptied with what holds it,
+//! as a folder is; a read-only snapshot can't be, so one inside what's
+//! emptied is left whole and the emptying ends saying so.
 
 #[cfg(target_os = "linux")]
 use rustix::fs::ResolveFlags;
@@ -175,7 +176,9 @@ fn remove(parent: &Dir, name: &OsStr, depth: usize, unlinked: &mut dyn FnMut()) 
             unlinked,
         );
     }
-    if stat.st_dev != parent.dev {
+    // Where the open itself refuses a mount, a change of device is left to
+    // it: a subvolume has a device of its own too, and goes as a folder.
+    if stat.st_dev != parent.dev && !cfg!(target_os = "linux") {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "another filesystem",
@@ -225,6 +228,13 @@ impl Dir {
         let resolve = ResolveFlags::NO_SYMLINKS;
         let fd = rustix::fs::openat2(rustix::fs::CWD, path, DIRECTORY, Mode::empty(), resolve)?;
         Dir::from_fd(fd)
+    }
+
+    /// The account that owns this directory. Only the machine's guard
+    /// asks, of a folder it's handed, and only Linux runs one.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn owner(&self) -> io::Result<u32> {
+        Ok(rustix::fs::fstat(&self.fd)?.st_uid)
     }
 
     /// The open directory itself, for a call on what lies in it.
@@ -372,8 +382,8 @@ impl Dir {
 
     /// Opens a directory entry to reclaim it whole: on this filesystem, or
     /// a subvolume of its own that `pool::beneath` lets through, as the
-    /// harness makes each quest's scratch. Emptying it still never enters
-    /// another subvolume within, such as a tree cloned there.
+    /// harness makes each quest's scratch. Emptying it goes on into a
+    /// subvolume within by the same test, such as a tree cloned there.
     pub(crate) fn whole_entry(&self, name: &OsStr) -> io::Result<Option<Dir>> {
         let fd = rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())?;
         let child = Dir::from_fd(fd)?;
@@ -550,18 +560,44 @@ impl Dir {
         Ok(found)
     }
 
+    /// Opens the directory `name` here to empty it, never through a mount:
+    /// a folder bound into what's emptied is this filesystem seen again,
+    /// with the same device, and emptying went on into it, as into a home
+    /// bound into a root that a command run as root left in scratch.
+    #[cfg(target_os = "linux")]
+    fn unmounted(&self, name: &OsStr) -> Result<OwnedFd, Errno> {
+        let resolve = ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV;
+        rustix::fs::openat2(&self.fd, name, DIRECTORY, Mode::empty(), resolve)
+    }
+
+    /// Opens the directory `name` here to empty it. A Mac's open can't be
+    /// asked to refuse a mount, so there it's told only by its device.
+    #[cfg(not(target_os = "linux"))]
+    fn unmounted(&self, name: &OsStr) -> Result<OwnedFd, Errno> {
+        rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())
+    }
+
     /// Opens a directory entry to change what's in it, making it readable
-    /// and writable by its owner first if it isn't.
+    /// and writable by its owner first if it isn't. A writable subvolume
+    /// reached through no mount is one: on 9 December a laptop's guard had
+    /// three trashes in quests' scratch, each holding a subvolume moved
+    /// there, that it had failed to empty on the 3rd and 4th.
     fn writable(&self, name: &OsStr) -> io::Result<Dir> {
-        let fd = match rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty()) {
+        let fd = match self.unmounted(name) {
             Err(Errno::ACCESS) => {
                 self.chmod_entry(name)?;
-                rustix::fs::openat(&self.fd, name, DIRECTORY, Mode::empty())?
+                self.unmounted(name)?
+            }
+            Err(Errno::XDEV) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "another filesystem",
+                ));
             }
             other => other?,
         };
         let dir = Dir::from_fd(fd)?;
-        if dir.dev != self.dev {
+        if self.foreign(&dir) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "another filesystem",

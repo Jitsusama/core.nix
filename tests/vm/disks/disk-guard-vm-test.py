@@ -464,6 +464,95 @@ def test_once_filling_an_idle_target_goes_and_a_fresh_one_and_a_cache_stay(
     on_test_bands.there("/home/joel/src/idle/Cargo.toml")
 
 
+def test_roots_files_in_an_idle_target_go_and_emptying_stops_at_a_mount(
+    on_test_bands: Account, filling: Callable[[float], None]
+) -> None:
+    """Root's files in an idle target go by the machine's guard, and emptying stops at a mount.
+
+    A command run as root left a folder of its own in one target, which Joel's guard can move
+    aside but not empty, so it hands that trash to the machine's, which hears it since it asks
+    from the guard's own unit, and says in its journal what it emptied. Root bound Joel's cache
+    into another, where it is /home again by its device: emptying ends there, the cache whole.
+    """
+    joel, machine, src = on_test_bands, on_test_bands.machine, "/home/joel/src"
+    for name in ("rooted", "bound"):
+        joel.built(name, 50)
+    joel.run(f"mkdir {src}/bound/target/debug/cache")
+    roots = f"{src}/rooted/target/debug/roots"
+    machine.succeed(f"mkdir {roots} && echo reading > {roots}/reading")
+    # Built a day ago: past a filling disk's six hours.
+    machine.succeed(f"find {src}/rooted {src}/bound -exec touch -h -d '1 day ago' {{}} +")
+    machine.succeed(f"mount --bind /home/joel/.cache/thing {src}/bound/target/debug/cache")
+    failed = f'.event == "action" and .path == "{src}/bound/target" and .outcome == "failed"'
+    try:
+        filling(0.26)
+        machine.wait_until_fails(
+            f"find {src}/rooted/target -name reading | grep -q .", timeout=FOLLOWING
+        )
+        # The file goes before the trash that held it does.
+        machine.wait_until_fails(
+            f"ls -a {src}/rooted/target | grep -q disk-guard-trash", timeout=FOLLOWING
+        )
+        # The folder is said quoted, so a name with a line break in it stays on its line.
+        said = (
+            f"emptied 1 of the trashes account [0-9]+'s guard handed over in .{src}/rooted/target."
+        )
+        machine.succeed(f'journalctl -u disk-guard --no-pager | grep -qE "{said}"')
+        machine.wait_until_succeeds(
+            f"jq -es 'any(.[]; {failed})' {STATE}/journal.jsonl", timeout=FOLLOWING
+        )
+        last = f"jq -rs 'map(select({failed})) | last | .reason' {STATE}/journal.jsonl"
+        why = machine.succeed(last)
+        assert "another filesystem" in why, why
+        joel.there("/home/joel/.cache/thing/blob")
+    finally:
+        machine.succeed(
+            f"findmnt -rno TARGET | grep '^{src}/bound/' | xargs -r umount",
+            f"rm -rf {src}/rooted {src}/bound",
+        )
+
+
+def test_emptying_goes_on_into_a_subvolume_and_leaves_a_read_only_snapshot(
+    on_test_bands: Account, filling: Callable[[float], None]
+) -> None:
+    """An idle target holding a subvolume goes whole, and one holding a read-only snapshot stays.
+
+    A subvolume has a device number of its own, as a mount does, and emptying stopped at every
+    change of device: a work snapshot moved into scratch was put in a trash and left there by
+    each pass after. A writable one reached through no mount is emptied and removed as a folder
+    is, by the account that owns it. A read-only snapshot can't be, so its removal ends there.
+    """
+    joel, machine, src = on_test_bands, on_test_bands.machine, "/home/joel/src"
+    moved, held = f"{src}/nested/target/debug/moved", f"{src}/frozen/target/debug/held"
+    for name in ("nested", "frozen"):
+        joel.built(name, 50)
+    for subvolume, file in ((moved, "deep/left"), (held, "deep/precious")):
+        machine.succeed(f"btrfs subvolume create {subvolume} && chown joel:users {subvolume}")
+        joel.run(f"mkdir {subvolume}/deep && echo scratch > {subvolume}/{file}")
+    # Built a day ago: past a filling disk's six hours.
+    machine.succeed(f"find {src}/nested {src}/frozen -exec touch -h -d '1 day ago' {{}} +")
+    machine.succeed(f"btrfs property set {held} ro true")
+    failed = f'.event == "action" and .path == "{src}/frozen/target" and .outcome == "failed"'
+    try:
+        filling(0.26)
+        machine.wait_until_fails(f"find {src}/nested -name left | grep -q .", timeout=FOLLOWING)
+        machine.wait_until_fails(
+            f"ls -a {src}/nested/target | grep -q disk-guard-trash", timeout=FOLLOWING
+        )
+        machine.wait_until_succeeds(
+            f"jq -es 'any(.[]; {failed})' {STATE}/journal.jsonl", timeout=FOLLOWING
+        )
+        last = f"jq -rs 'map(select({failed})) | last | .reason' {STATE}/journal.jsonl"
+        why = machine.succeed(last)
+        assert "another filesystem" in why, why
+        machine.succeed(f"find {src}/frozen -name precious | grep -q .")
+    finally:
+        machine.succeed(
+            f"find {src}/frozen -type d -inum 256 -exec btrfs property set {{}} ro false ';'",
+            f"rm -rf {src}/nested {src}/frozen",
+        )
+
+
 @pytest.fixture
 def imaged(on_test_bands: Account) -> Iterator[str]:
     """Give a cargo root on an ext4 image in a file on /home, mounted to discard as cargo's is.

@@ -17,7 +17,9 @@
 // within it, and its answer's rows held beside the watch's, the same key
 // the same row, and one not answered is said as none. A search's answer
 // to words typed over is held, and one asked before the search ended is
-// let go, what's typed after asked anew. It exits 0 once every case
+// let go, what's typed after asked anew. Words whose answer is on its
+// way are asked once, whatever they name, and again only past their
+// bound or once refused. It exits 0 once every case
 // holds, and otherwise 1, saying which didn't. Long because every case
 // runs in that one turn, on one borrower and its link, each counting its
 // asks from those the last one made, so a part split from it would need
@@ -341,6 +343,55 @@ ShellRoot {
                 JSON.stringify([borrower.found.words, saidOf]));
             borrower.searched.disconnect(heard);
             borrower.ended();
+            // What's typed can name a member every object has. Kept in a plain object, such
+            // words read as on their way before they were asked, and never were (a council,
+            // 2026-12-09).
+            const membersFrom = link.asked;
+            const memberAnswers = ["constructor", "valueOf", "__proto__"]
+                .map(words => asked(words));
+            Expect.expect("words naming a member every object has are asked as any are",
+                link.asked === membersFrom + 3, link.asked - membersFrom);
+            borrower.search("constructor");
+            Expect.expect("and on their way, aren't asked twice",
+                link.asked === membersFrom + 3 && borrower.asking === "constructor",
+                JSON.stringify([link.asked - membersFrom, borrower.asking]));
+            memberAnswers.forEach(answer => answer());
+            Expect.expect("their answer the one taken", borrower.found.words === "constructor",
+                borrower.found.words);
+            borrower.ended();
+            // An answer asked before the search ended leaves alone the mark of the same
+            // words asked after it: dropped by it, those words were asked a third time.
+            const staleFrom = link.asked;
+            const staleAnswer = asked("tea");
+            borrower.ended();
+            const anewAnswer = asked("tea");
+            staleAnswer();
+            const awayAnswer = asked("teas");
+            borrower.search("tea");
+            Expect.expect("an answer asked before the end leaves the same words on their way",
+                link.asked === staleFrom + 3 && borrower.asking === "tea",
+                JSON.stringify([link.asked - staleFrom, borrower.asking]));
+            anewAnswer();
+            awayAnswer();
+            Expect.expect("whose own answer is the one taken", borrower.found.words === "tea",
+                borrower.found.words);
+            borrower.ended();
+            // An ask not answered within its bound is asked again: one a live daemon never
+            // answered left its words unasked till the daemon went.
+            const slowFrom = link.asked;
+            const slowAnswer = asked("slow");
+            const slowerAnswer = asked("slower");
+            borrower.onTheirWay.set("slow", Date.now() - borrower.onTheirWayFor);
+            const againAnswer = asked("slow");
+            Expect.expect("words whose answer is past its bound are asked again",
+                link.asked === slowFrom + 3 && borrower.asking === "slow",
+                JSON.stringify([link.asked - slowFrom, borrower.asking]));
+            borrower.search("slower");
+            borrower.search("slow");
+            Expect.expect("and are on their way anew, asked no third time",
+                link.asked === slowFrom + 3, link.asked - slowFrom);
+            borrower.ended();
+            [slowAnswer, slowerAnswer, againAnswer].forEach(answer => answer());
             link.wire = null;
             // Ended, what was typed inside a row is asked anew too, and its
             // answer still to come let go.
@@ -587,6 +638,43 @@ ShellRoot {
                     && link.asked === awaitedFrom + 21,
                 JSON.stringify([ends, borrower.searchless, link.asked - awaitedFrom]));
             borrower.searchless = false;
+            // Refused, the words are on their way no longer: kept so, they were asked of
+            // nobody once the daemon was asked again.
+            borrower.search("refuser");
+            Expect.expect("and words refused are asked again once the daemon is asked anything",
+                link.asked === awaitedFrom + 22, link.asked - awaitedFrom);
+            // A refusal of an ask let go, its words typed back from to ones answered, is
+            // no answer come either: said as one, it ended a key's mark as answered late,
+            // where the notices say theirs left (a council, 2026-12-09).
+            borrower.typedAwaits(move, "late");
+            const lateAsk = `find-${link.asked}`;
+            link.awaited[lateAsk]({ id: lateAsk, keys: [], rows: {} });
+            borrower.typedAwaits(move, "later");
+            const laterAsk = `find-${link.asked}`;
+            borrower.typedAwaits(move, "late");
+            ends = [];
+            link.awaited[laterAsk]({ id: laterAsk, error: no });
+            Expect.expect("an ask let go that the daemon refused is said dropped, as not come",
+                dropped === 5 && cameLast === false && ends.length === 0
+                    && link.asked === awaitedFrom + 24,
+                JSON.stringify([dropped, cameLast, ends, link.asked - awaitedFrom]));
+            // A search's refusal to words typed over says nothing, as one that never came
+            // does, the ask made after still to end: said as searched, Emoji took it as an
+            // answer found and a key listed without it was called late (the same council).
+            borrower.search("refus");
+            const refusOf = `find-${link.asked}`;
+            borrower.search("refuse");
+            const refuseOf = `find-${link.asked}`;
+            link.awaited[refusOf]({ id: refusOf, error: no });
+            Expect.expect("a search typed over that the daemon refused is said by nothing",
+                ends.length === 0 && borrower.searchless && borrower.asking === "refuse",
+                JSON.stringify([ends, borrower.searchless, borrower.asking]));
+            link.awaited[refuseOf]({ id: refuseOf, error: no });
+            Expect.expect("and the one asked after it, refused, is said left, then its rows",
+                JSON.stringify(ends) === '["left","searched"]'
+                    && link.asked === awaitedFrom + 26,
+                JSON.stringify([ends, link.asked - awaitedFrom]));
+            borrower.searchless = false;
             borrower.searched.disconnect(rowsSaid);
             borrower.typedDropped.disconnect(gone);
             borrower.ended();
@@ -599,17 +687,23 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 21 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 26 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // An ask the link refuses at once, its wire gone, was never out: nobody waits
             // on it, and nothing is said left, or it was said from inside the launcher's
-            // own weighing and listing at every key typed while the daemon was down.
+            // own weighing and listing at every key typed while the daemon was down. Each
+            // ask is shown made and ended there: the words inside the row read as refused,
+            // and the search's, its rows drawn, are kept to ask again (`lost`).
             ends = [];
             borrower.typedIn(move, "lunches");
+            borrower.drawn = true;
             borrower.search("roadless");
             Expect.expect("an ask the link refuses at once is said left by neither",
-                ends.length === 0 && borrower.asking === "" && borrower.typedAsking === "",
-                JSON.stringify([ends, borrower.asking, borrower.typedAsking]));
+                ends.length === 0 && borrower.asking === "" && borrower.typedAsking === ""
+                    && borrower.typing.words === "lunches" && borrower.typing.refused
+                    && borrower.lost?.words === "roadless",
+                JSON.stringify([ends, borrower.asking, borrower.typedAsking, borrower.typing,
+                    borrower.lost]));
             borrower.leftUnanswered.disconnect(leftSaid);
             // One the daemon couldn't answer, gone or not yet there, is
             // asked again once it says hello, since nothing else asks it

@@ -2,7 +2,7 @@ use disk_guard::activity::Use;
 use disk_guard::anchor::Dir;
 use disk_guard::pass::Outcome;
 use disk_guard::plan::{Candidate, Class};
-use disk_guard::reclaim::{Looker, entry, left_unemptied, remove_in_place, target};
+use disk_guard::reclaim::{Looker, entry, handed, left_unemptied, remove_in_place, target};
 use std::collections::VecDeque;
 use std::fs;
 use std::io;
@@ -16,6 +16,8 @@ pub(crate) struct Script {
     pub(crate) asked_waiters_for: Vec<Vec<u64>>,
     /// What it was asked or told, in order.
     pub(crate) heard: Vec<&'static str>,
+    /// Whether the machine's guard empties what it's handed.
+    pub(crate) hands: bool,
 }
 
 impl Looker for Script {
@@ -32,6 +34,11 @@ impl Looker for Script {
         self.heard.push("waiters");
         self.asked_waiters_for.push(inodes.to_vec());
         Ok(self.waiters.pop_front().unwrap_or_default())
+    }
+
+    fn hand(&mut self, _folder: &Path) -> bool {
+        self.heard.push("hand");
+        self.hands
     }
 }
 
@@ -107,6 +114,32 @@ fn an_idle_target_is_emptied_but_for_its_benchmarks() {
     assert_eq!(script.asked_waiters_for[0].len(), 1);
     // Told of the move before judging again, so it looks afresh.
     assert_eq!(script.heard, ["judge", "moved", "waiters", "judge"]);
+}
+
+/// A trash an earlier pass left in a target, as one whose hand-over the
+/// machine's guard refused that once, goes with the next pass: nothing
+/// else looks for it, and moving aside never takes it.
+#[test]
+fn a_trash_an_earlier_pass_left_in_a_target_goes_with_the_next() {
+    let root = tempfile::tempdir().unwrap();
+    let path = built(root.path());
+    let left = path.join(".disk-guard-trash-1-1");
+    fs::create_dir_all(left.join("debug")).unwrap();
+    fs::write(left.join("debug/old"), "left").unwrap();
+    let anchor = Dir::open(root.path()).unwrap();
+    let mut script = Script::default();
+    let candidate = candidate(&path, false);
+    let outcome = target(
+        &anchor,
+        root.path(),
+        &candidate,
+        None,
+        &mut script,
+        &mut || {},
+    );
+    assert_eq!(outcome, Outcome::Reclaimed);
+    assert_eq!(names(&path), ["criterion"]);
+    assert!(!script.heard.contains(&"hand"), "nothing was refused");
 }
 
 #[test]
@@ -250,6 +283,38 @@ fn a_trash_holding_what_the_account_cannot_remove_is_kept() {
         matches!(&outcome, Outcome::Kept(why) if why.contains("may not remove")),
         "failed rather than kept: {outcome:?}"
     );
+}
+
+/// A trash holding what the account can't remove is handed to the
+/// machine's guard, and is emptied once that says so. One it didn't
+/// empty, or couldn't be asked of, stays refused as it was, and any
+/// other trouble is never handed over: root is asked only for what only
+/// root can do.
+#[test]
+fn a_trash_the_account_cannot_empty_is_handed_to_the_machines_guard() {
+    let folder = Path::new("/scratch/QEST-1");
+    let refused = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    let mut emptying = Script {
+        hands: true,
+        ..Script::default()
+    };
+    let emptied = handed(refused(), folder, &mut emptying);
+    assert!(emptied.is_ok(), "root emptied it, yet: {emptied:?}");
+    assert_eq!(emptying.heard, ["hand"]);
+    let mut unheard = Script::default();
+    let kept = handed(refused(), folder, &mut unheard).unwrap_err();
+    assert_eq!(kept.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(unheard.heard, ["hand"]);
+    let broken = Err(io::Error::from(io::ErrorKind::Other));
+    let failed = handed(broken, folder, &mut emptying).unwrap_err();
+    assert_eq!(
+        failed.kind(),
+        io::ErrorKind::Other,
+        "any other trouble stays"
+    );
+    let whole = handed(Ok(()), folder, &mut emptying);
+    assert!(whole.is_ok(), "nothing was refused, yet: {whole:?}");
+    assert_eq!(emptying.heard, ["hand"], "asked for what it could do");
 }
 
 /// Any other trouble emptying an earlier pass's trash still fails the

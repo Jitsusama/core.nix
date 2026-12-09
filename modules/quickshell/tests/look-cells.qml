@@ -433,6 +433,11 @@ QtObject {
             [LookWants.asking([showing(hull)]).length,
                 LookWants.looks([showing(hull)]).reading.map(one => one.kind)],
             [0, ["terminal"]]);
+        expect("and it says whether its session's machine is out of reach, as its row does",
+            [LookWants.look(showing(hull)).unreached,
+                LookWants.look(Object.assign(showing(hull), { reachable: false })).unreached,
+                LookWants.look(Object.assign(showing(hull), { reachable: true })).unreached],
+            [false, true, false]);
         const older = raised("2026-11-08T12:30:00.000Z");
         older.address = "OLDER1";
         older.presence.wants.ask = chosen.presence.wants.ask;

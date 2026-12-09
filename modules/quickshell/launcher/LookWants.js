@@ -141,6 +141,9 @@ function look(session) {
     // that also takes his words asks, as the daemon says its session does.
     one.shows = Shows.only(wants);
     one.asks = one.offers.length > 0 && !one.shows;
+    // Whether its session's machine is out of reach (PiSource.js's `reachable`), which its
+    // row says, and where opening it answers nothing, the answer having nowhere to go.
+    one.unreached = session.reachable === false;
     return one;
 }
 
