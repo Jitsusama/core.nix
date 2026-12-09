@@ -5,7 +5,7 @@ use super::*;
 use crate::pause::standing::{Asked, Gathered};
 
 /// What a tend couldn't hold of `what`.
-fn fails(what: &str) -> Unheld {
+pub(super) fn fails(what: &str) -> Unheld {
     Unheld {
         what: what.to_owned(),
         why: format!("couldn't hold {what}"),
@@ -14,7 +14,7 @@ fn fails(what: &str) -> Unheld {
 
 /// A tend that listed agents' starts while `stop-all-1` stood and
 /// couldn't hold each of `whats`.
-fn failing(whats: &[&str]) -> Tended {
+pub(super) fn failing(whats: &[&str]) -> Tended {
     Tended {
         unheld: whats.iter().map(|what| fails(what)).collect(),
         ..asked("stop-all-1", &[])
@@ -22,7 +22,7 @@ fn failing(whats: &[&str]) -> Tended {
 }
 
 /// The line told of `what` that couldn't be held, as the hour's `nth`.
-fn told_of(what: &str, nth: usize) -> String {
+pub(super) fn told_of(what: &str, nth: usize) -> String {
     rationed(&format!("<4>couldn't hold {what}"), nth)
 }
 
@@ -337,6 +337,71 @@ fn a_look_where_something_else_fails_still_says_what_is_held_again() {
     ] {
         rests_on_none_of(what, other, over);
     }
+}
+
+/// What each thing a stop couldn't hold is told as being of, but its
+/// own record unread, and how the end of each is said.
+const THINGS: [(&str, &str); 11] = [
+    ("work", UNNOTED),
+    ("timers", "none of agents' timers is left running"),
+    ("work's freeze", UNFROZEN),
+    ("work's show", SHOWN),
+    ("work's parts", ONE_ASK),
+    ("work's list", LISTED),
+    ("timers' list", "agents' timers are listed again"),
+    (
+        "record",
+        "what a stop notes of agents' starts can be written again",
+    ),
+    (
+        "record's sync",
+        "the folder a stop's record is kept in is synced again",
+    ),
+    ("starts", "agents' starts stand refused"),
+    ("starts in late", "agents' starts in late stand refused"),
+];
+
+#[test]
+fn a_look_that_couldnt_read_a_stops_own_record_says_no_end_of_anything_else() {
+    let read = "no stop's own record is left unread";
+    for (what, over) in THINGS {
+        rests(what, "stop's record", over, read);
+        rests_on_none_of("stop's record", what, read);
+    }
+}
+
+#[test]
+fn a_stops_record_unread_by_turns_is_rationed_though_no_stop_stands_between() {
+    let read = "no stop's own record is left unread";
+    let what = "stop's record";
+    // The look that reads it finds the stop resumed, its undo not yet
+    // due: no stop stands, and nothing is told of the undo.
+    let (unread, resumed) = (failing(&[what]), Tended::default());
+    let mut tending = Tending::default();
+    for nth in 1..=4_usize {
+        let at = u64::try_from(nth - 1).expect("a small count") * 2 * MINUTE;
+        assert_eq!(
+            tending.lines(&unread, at),
+            vec![told_of(what, nth)],
+            "unread for the {nth}th time in the hour, it is told as the hour's {nth}th \
+             line, though no stop stood at the look between"
+        );
+        let over = if nth == 4 {
+            spent(read, "that failing")
+        } else {
+            read.to_owned()
+        };
+        assert_eq!(
+            tending.lines(&resumed, at + MINUTE),
+            vec![over],
+            "and the look that reads it says so, though it finds no stop standing"
+        );
+    }
+    assert!(
+        tending.lines(&unread, 8 * MINUTE).is_empty()
+            && tending.lines(&resumed, 9 * MINUTE).is_empty(),
+        "the hour's lines spent, a fifth time unread goes untold, and so does its end"
+    );
 }
 
 #[test]
