@@ -695,30 +695,42 @@ async fn an_arrival_asked_in_its_carrys_second_hour_reads_its_line_all_the_same(
     let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
     let _relayed = tern_keeping_what_it_is_asked(dir.path());
     skiff.carries = dir.path().join("carries.jsonl");
-    // Two carries this node kept to tern by WCJQSG's order, each of a
-    // session its book said OSPREY started: one ninety minutes ago,
-    // one past the two hours an arrival is placed by.
+    // Three carries this node kept to tern by WCJQSG's order: two
+    // ten minutes inside the two hours an arrival is placed by, one
+    // of a session its book said OSPREY started and one of a session
+    // it named no starter of, and one ten minutes past them. Our
+    // round on this test (000012) had it hold each end of the bound,
+    // and tell a line left unread from one read as naming none.
     let ago = jiff::SignedDuration::from_mins;
-    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), ago(90));
-    let mut gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), ago(150));
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), ago(110));
+    let kelps = carry_line(QUEST, "s-kelp", "tern", ("WCJQSG", WHY), ago(110));
+    let mut gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), ago(130));
     (ferrys["starter"], gulls["starter"]) = (json!("OSPREY"), json!("OSPREY"));
-    fs::write(&skiff.carries, format!("{ferrys}\n{gulls}\n")).expect("its carries are kept");
-    let mut left = Vec::new();
-    for session in ["s-ferry", "s-gull"] {
+    let kept = format!("{ferrys}\n{kelps}\n{gulls}\n");
+    fs::write(&skiff.carries, kept).expect("its carries are kept");
+    let mut booked = Vec::new();
+    for session in ["s-ferry", "s-kelp", "s-gull"] {
         let by = By::Agent(crate::declared::Kind::None);
         let by = (by, Some("s-asker".to_owned()));
         let start = ordered_start(QUEST, session, ("skiff", "tern"), WHY);
         let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
-        assert!(
-            asked.is_ok(),
-            "tern's node answers {session} as started: {asked:?}"
-        );
-        left.push(booked_last(dir.path())["left_started_by"].clone());
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers {session} as started: {asked:?}");
+        };
+        let starters = skiff.starts.starters();
+        let starter = starters.of("tern", &began.held).map(str::to_owned);
+        let unstarted = booked_last(dir.path())["left_with_no_starter"].clone();
+        booked.push((starter, unstarted));
     }
+    let named = |cell: &str| Some(cell.to_owned());
     assert_eq!(
-        left,
-        [json!("OSPREY"), Value::Null],
-        "a line is read for the two hours an arrival is placed by, and no longer"
+        booked,
+        [
+            (named("OSPREY"), Value::Null),
+            (None, json!("s-kelp")),
+            (named("KESTRL1"), Value::Null),
+        ],
+        "each hold's starter by the book, and the session its line says left with none"
     );
 }
 
