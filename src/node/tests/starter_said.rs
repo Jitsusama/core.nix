@@ -1183,6 +1183,9 @@ async fn a_carry_a_node_makes_to_ease_itself_keeps_who_started_the_hold_it_leave
         let held = held_of(&socket);
         let (holder, program) = holds_for_real(&held, "5e551011");
         stand_ins.0.extend([holder, program]);
+        // The hold's program is the session's own pi, as of a session
+        // started held.
+        records(&held, "5e551011", Some(P7003.cast_unsigned()));
         let woken = json!({"wake": hold::wake(&held, "5e551011")});
         let mut skiff = easing_skiff_with(&socket, &["remote"], &woken, &harbour_quests()).await;
         // Its book's one line of the hold the session runs in.
@@ -1226,4 +1229,141 @@ async fn a_carry_a_node_makes_to_ease_itself_keeps_who_started_the_hold_it_leave
         "the line names the cell the book says started an agent's hold, and none for \
          the person's: {lines:?}"
     );
+}
+
+/// Tells the stand-in for /proc beside `socket` that the pi of
+/// s-harbour runs below process `parent`.
+fn harbours_pi_below(socket: &Path, parent: i32) {
+    let status = procs_of(socket).join(P7003.to_string()).join("status");
+    fs::write(status, format!("Name:\tpi\nPPid:\t{parent}\n")).expect("its parent is told");
+}
+
+/// Stands a second session on `skiff`, s-above, proved owned by a pi
+/// of its own, with the pi of s-harbour running below that pi.
+fn above_harbours_pi(skiff: &Shared<Memory>, socket: &Path) {
+    let at = jiff::Timestamp::now().to_string();
+    let above = json!({
+        "session": "s-above", "addresses": ["above"], "groups": [], "busy": false,
+        "state": "listening", "at": at, "fence": "strict",
+        "owner": {"pid": P7004, "startTicks": started_at(P7004)},
+    });
+    skiff.store.start_here("s-above", above, true);
+    pi_runs(socket, P7004, STRICT);
+    holds_log(socket, P7004, "s-above");
+    harbours_pi_below(socket, P7004);
+    skiff.read_sessions();
+}
+
+/// A book beside `socket` of two holds agents started on skiff:
+/// 5e551011 by KESTRL and 5e552022 by OSPREY.
+fn two_booked(socket: &Path) -> Arc<starts::Starts> {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let booked = [("5e551011", "KESTRL"), ("5e552022", "OSPREY")].map(|(hold, starter)| {
+        json!({"at": 1, "by": agent, "started_by": starter, "machine": "skiff", "held": hold})
+            .to_string()
+    });
+    let book = socket.with_file_name("starts.jsonl");
+    fs::write(&book, format!("{}\n", booked.join("\n"))).expect("its book is written");
+    Arc::new(starts::Starts::at(book))
+}
+
+// The security register's row on a carry's kept starter (9 December
+// 2026): the hold a carry read its starter of was the one the
+// session's own presence names. So a session that said a pi host
+// holds it left with no starter kept, and one that said it was parked
+// by the wake file of another hold left with that hold's. A carry
+// that proves which process owns its session reads the starter of
+// the hold that process runs in: its program, or below it. It reads
+// none where another session's pi is that hold's program and its own
+// runs below it, where by reading it left with none before, since no
+// carry makes a cell its starter; and none where its process runs in
+// no hold, whatever hold its presence names.
+#[tokio::test]
+async fn a_carrys_line_keeps_the_starter_of_the_hold_its_sessions_process_runs_in() {
+    const READS: &str = "reads its starter of 5e551011, the hold its process runs in, where \
+                         its presence names";
+    const KEEPS_NONE: &str = "keeps no starter, where its presence names";
+    // Each case, the program of the hold KESTRL started, where it is
+    // no stand-in sleeping, the starter its line must keep, and
+    // what the log must say of the hold the line went by.
+    let cases = [
+        (
+            "hosted",
+            Some(P7003),
+            Some("KESTRL"),
+            format!("{READS} no hold of its own"),
+        ),
+        (
+            "anothers-wake",
+            Some(P7003),
+            Some("KESTRL"),
+            format!("{READS} 5e552022"),
+        ),
+        (
+            "below-another",
+            Some(P7004),
+            None,
+            format!("{KEEPS_NONE} no hold of its own: another"),
+        ),
+        (
+            "launcher-between",
+            Some(P7005),
+            Some("KESTRL"),
+            format!("{READS} no hold of its own"),
+        ),
+        (
+            "in-no-hold",
+            None,
+            None,
+            format!("{KEEPS_NONE} 5e551011: its process"),
+        ),
+    ];
+    let dirs = [(); 5].map(|()| tempfile::tempdir().expect("a temporary folder"));
+    let mut stand_ins = LetGo::default();
+    for ((case, program, starter, logged), dir) in cases.into_iter().zip(&dirs) {
+        let socket = dir.path().join("work.sock");
+        let held = held_of(&socket);
+        let (holder, sleeps) = holds_for_real(&held, "5e551011");
+        let (other, others) = holds_for_real(&held, "5e552022");
+        stand_ins.0.extend([holder, sleeps, other, others]);
+        if let Some(program) = program {
+            records(&held, "5e551011", Some(program.cast_unsigned()));
+        }
+        // The other hold is parked, its session gone.
+        records(&held, "5e552022", None);
+        let says = match case {
+            "hosted" => json!({"hosted": {"host": "x-background", "conversation": "c7"}}),
+            "anothers-wake" => json!({"state": "parked", "wake": hold::wake(&held, "5e552022")}),
+            "in-no-hold" => json!({"wake": hold::wake(&held, "5e551011")}),
+            _ => json!({}),
+        };
+        let mut skiff = easing_skiff_with(&socket, &["remote"], &says, &harbour_quests()).await;
+        match case {
+            "below-another" => above_harbours_pi(&skiff, &socket),
+            "launcher-between" => {
+                // The hold's program is a process no session owns,
+                // and the session's pi runs below it.
+                pi_runs(&socket, P7005, STRICT);
+                harbours_pi_below(&socket, P7005);
+            }
+            _ => {}
+        }
+        skiff.starts = two_booked(&socket);
+        let before = crate::lines::said().len();
+        let carried = skiff.carry_to_ease(&chose("s-harbour", "tern"), None).await;
+        assert_eq!(carried, Ok(()), "{case}: the node carries its session");
+        let kept = carry_kept(&socket);
+        assert_eq!(
+            kept.get("starter"),
+            starter.map(|cell| json!(cell)).as_ref(),
+            "{case}: the starter of the hold its pi runs in, or none: {kept}"
+        );
+        let said = crate::lines::said();
+        let told = said[before..].iter().filter(|line| line.contains(&logged));
+        assert_eq!(
+            told.count(),
+            1,
+            "{case}: the log says once which hold the line went by: {said:?}"
+        );
+    }
 }
