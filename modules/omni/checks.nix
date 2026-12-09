@@ -31,13 +31,17 @@ let
     lib.concatStringsSep " " (
       lib.take (lib.lists.findFirstIndex (lib.hasPrefix "-") (lib.length words) words) words
     );
-  # A line for each, its fields parted by tabs: the command it means, then
-  # its words as omni hands them over.
-  asks = pkgs.writeText "omni-mycelium-routes" (
-    lib.concatMapStrings (
-      words: lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
-    ) myceliumRuns
-  );
+  # A line for each of `runs`, its fields parted by tabs: the command it
+  # means, then its words after the program's name, as omni hands them
+  # over.
+  asksOf =
+    runs:
+    pkgs.writeText "omni-routes-asked" (
+      lib.concatMapStrings (
+        words: lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
+      ) runs
+    );
+  asks = asksOf myceliumRuns;
   locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
@@ -55,24 +59,6 @@ in
     pkgs.runCommandLocal "omni-runs-only-what-mycelium-takes" { }
       ''
         bash ${./runs-what-mycelium-takes.sh} ${locked}/bin/mycelium ${asks}
-        touch $out
-      '';
-
-  # open-work is built from this tree, and nothing joined the table's
-  # words to its own: commands-agree runs its commands by a list of its
-  # own, which a rename inside open-work would move and the table's not.
-  # So the open-work built here is asked for the help of each command
-  # the table runs. It refuses a word it doesn't hold, so a route fails
-  # here until it moves with the command, and a table that runs none of
-  # open-work's fails too, as this check would then hold nothing.
-  omni-runs-only-what-open-work-takes =
-    pkgs.runCommandLocal "omni-runs-only-what-open-work-takes"
-      {
-        nativeBuildInputs = [ (pkgs.callPackage ../open-quests/open-work/package.nix { }) ];
-      }
-      ''
-        ${lib.concatMapStrings (words: "${lib.escapeShellArgs words} --help\n") openWorkRuns}
-        test ${toString (lib.length openWorkRuns)} -gt 0
         touch $out
       '';
 
@@ -111,6 +97,25 @@ in
 # The portal's tests run on a pseudo-terminal, which the checks'
 # builders, all Linux, have, so it builds for a check only there.
 // onLinux {
+  # open-work is built from this tree, for Linux alone, and nothing
+  # joined the table's words to its own: commands-agree runs its commands
+  # by a list of its own, which a rename inside open-work would move and
+  # the table's not. So the open-work built here is asked for the help
+  # of each command the table runs. It refuses a word it doesn't hold,
+  # and its usage line names the command it read, so a route fails here
+  # until it moves with the command, each said with whose it is and
+  # where to change it; a table that runs none of open-work's fails too,
+  # as this check would then hold nothing. A flag in a route is not
+  # held: the kit answers help before it refuses one it lacks.
+  omni-runs-only-what-open-work-takes =
+    pkgs.runCommandLocal "omni-runs-only-what-open-work-takes" { }
+      ''
+        bash ${./runs-what-open-work-takes.sh} ${
+          pkgs.callPackage ../open-quests/open-work/package.nix { }
+        }/bin/open-work ${asksOf openWorkRuns}
+        touch $out
+      '';
+
   # omni's tests hold what it becomes on Tab past a route to a command
   # that completes, and no test of its own runs that command. Here the
   # omni and the portal built from this tree are joined: asked as the

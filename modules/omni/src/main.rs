@@ -114,7 +114,12 @@ fn become_it(words: &[String]) -> Failure {
     let Some((program, rest)) = words.split_first() else {
         return Failure::new(Exit::Bug, "omni was given no command to run");
     };
-    let error = Command::new(program).args(rest).exec();
+    unstarted(program, &Command::new(program).args(rest).exec())
+}
+
+/// Why `program` didn't start, from what the system said of it: one
+/// PATH lacks is no failure of omni's, and has an exit of its own.
+fn unstarted(program: &str, error: &io::Error) -> Failure {
     if error.kind() == io::ErrorKind::NotFound {
         Failure::new(
             Exit::Unavailable,
@@ -136,12 +141,11 @@ mod tests {
         // A route may name a program only some accounts carry, as open
         // work's does, and this is its answer on every other: not a
         // failure of omni's, so a script can tell the two apart.
-        let words = ["a-program-no-machine-holds".to_owned(), "show".to_owned()];
-        let unstarted = become_it(&words);
-        assert_eq!(unstarted.exit, Exit::Unavailable, "{unstarted:?}");
-        assert_eq!(
-            unstarted.what,
-            "a-program-no-machine-holds isn't on this machine"
-        );
+        let lacked = unstarted("open-work", &io::ErrorKind::NotFound.into());
+        assert_eq!(lacked.exit, Exit::Unavailable, "{lacked:?}");
+        assert_eq!(lacked.what, "open-work isn't on this machine");
+        let barred = unstarted("open-work", &io::ErrorKind::PermissionDenied.into());
+        assert_eq!(barred.exit, Exit::Failed, "{barred:?}");
+        assert_eq!(barred.what, "omni couldn't start open-work");
     }
 }
