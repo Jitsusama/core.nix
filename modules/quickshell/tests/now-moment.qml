@@ -939,27 +939,34 @@ ShellRoot {
                 waitsAnew === true && keptBack === false
                     && JSON.stringify(dropped.slice(droppedBefore)) === "[true]",
                 JSON.stringify([waitsAnew, keptBack, dropped.slice(droppedBefore)]));
-            // A refresh lists the words last listed, inside the wait of a key typed on
-            // from them. Listed from a kept answer it asks nothing, and the key's words
-            // stay the ones wanted: moved to the refresh's, the key's own answer was
-            // said as dropped, which ends no held key's wait, so the key waited out its
-            // bound with its answer come (a council, 2026-12-09).
+            // The words a listing gives are the ones wanted from then, whether it asks
+            // or lists a kept answer, and with no `awaits` before it, as Return's listing
+            // inside a key's turn has none. The launcher lists nothing but a held key's
+            // own words while one is held (awaited.qml holds that), so a listing's words
+            // are never ones typed over. Typed back to kept words and listed with
+            // nothing weighed, the ask typed over is wanted no longer and its answer is
+            // said as dropped: left as the words wanted, it was said as found, and
+            // what's typed was listed once more for nothing (a council, 2026-12-09).
             pastNotices.answers.asking.parx = placed;
-            const heldWaits = pastNotices.awaits("parx");
-            const relisted = pastNotices.search("parcel").rows.length;
+            const typedOn = pastNotices.awaits("parx");
+            const back = pastNotices.search("parcel").rows.length;
             const foundBefore = saidFound;
             const droppedThen = dropped.length;
             pastNotices.searchAnswered("parx", { keys: [] });
-            expect("a refresh listing kept words leaves a held key's answer said as found",
-                heldWaits === true && relisted === 1 && saidFound === foundBefore + 1
-                    && dropped.length === droppedThen,
-                JSON.stringify([heldWaits, relisted, saidFound - foundBefore,
+            expect("kept words listed over an ask leave that ask's answer said as dropped",
+                typedOn === true && back === 1 && saidFound === foundBefore
+                    && JSON.stringify(dropped.slice(droppedThen)) === "[true]",
+                JSON.stringify([typedOn, back, saidFound - foundBefore,
                     dropped.slice(droppedThen)]));
-            // With no ask of the wanted words out, a listing of kept words is what's
-            // wanted from then, as any search's words are.
-            pastNotices.search("parcel");
-            expect("kept words listed with nothing out are the words wanted",
-                pastNotices.answers.wanted === "parcel", pastNotices.answers.wanted);
+            // A listing that asks, nothing weighed before it, wants its own answer: said
+            // as found, so what's typed is listed again with it.
+            pastNotices.answers.asking.pary = placed;
+            const asks = pastNotices.search("pary").rows.length;
+            pastNotices.searchAnswered("pary", { keys: [] });
+            expect("a listing that asks with nothing weighed has its answer said as found",
+                asks === 0 && saidFound === foundBefore + 1
+                    && dropped.length === droppedThen + 1,
+                JSON.stringify([asks, saidFound - foundBefore, dropped.slice(droppedThen)]));
             // An ask out is weighed as the rows' are (ReadyRows' askStands): asked again
             // past its bound, and an ask made again that goes unanswered too left a
             // minute from its making. Unweighed, words a live daemon never answered

@@ -540,16 +540,14 @@ Provider {
         const asked = words.join(" ");
         const kept = answers.kept.find(one => one.words === asked
             && one.at === mixed.placings) ?? null;
-        // A listing from a kept answer asks nothing, so it leaves the wanted
-        // words be while their ask is out. The launcher's refresh lists the
-        // words last listed, not a held key's: moved to them, the key's own
-        // answer was said as dropped, which ends no held key's wait, and the
-        // key waited out its bound with its answer come (a council,
-        // 2026-12-09). Typed back to kept words, `awaits` has moved it by
-        // then; where no key could be held, so nothing asked `awaits`, that
-        // ask's answer is said as found and what's typed is listed once more.
-        if (kept === null || !(answers.wanted in answers.asking))
-            answers.wanted = asked;
+        // The words listed are the ones wanted, whether the listing asks or
+        // lists a kept answer: the launcher lists nothing but a held key's
+        // own words while one is held (Awaited.js's listsAgain), so a
+        // listing's words are never ones typed over. Left as they were
+        // while their ask was out, words typed back to with no `awaits`
+        // before them had the ask typed over said as found, and what's
+        // typed was listed once more for nothing (a council, 2026-12-09).
+        answers.wanted = asked;
         if (kept === null) {
             searchAsked(asked);
             return { rows: [], grade: 3 };
