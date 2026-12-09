@@ -39,6 +39,7 @@ macro_rules! record_fields {
     ($($more:expr),* $(,)?) => {
         &[
     ("address", Whole),
+    ("asked_by", Whole),
     ("counts", Whole),
     ("doing", Whole),
     ("events", Whole),

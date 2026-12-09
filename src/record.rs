@@ -182,6 +182,24 @@ pub struct Session {
         deserialize_with = "maker_or_none"
     )]
     pub made_by: Option<Box<crate::wire::Maker>>,
+    /// Who the node that counted its start found asking it, a cell or
+    /// the person, where the same book keeps a line that says: of a
+    /// start this node counted at its own socket, who its line is
+    /// booked as asked by, and of one its maker's node relayed to
+    /// it, what that node said. It is a node's reading and no proof,
+    /// apart from [`Session::made_by`], the asker's own word, and
+    /// like it to be drawn and never weighed. None says only that
+    /// the book names nobody now: an agent's start no session
+    /// claimed, a start its line says brought a session back or was
+    /// a carry's arrival, a relayed one whose asker nobody said and
+    /// a line the book let go each say none. Read and boxed as
+    /// [`Session::made_by`] is.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "maker_or_none"
+    )]
+    pub asked_by: Option<Box<crate::wire::Maker>>,
     /// The words that join it from a terminal on this machine, when it
     /// is held, or in a pi host, and its machine is in reach. They are
     /// the node's own, to be run as given, but for a session in a pi
@@ -400,5 +418,35 @@ mod tests {
             serde_json::from_str::<Session>(&twice).is_err(),
             "a record saying it twice doesn't read"
         );
+    }
+
+    // Who a node found asking a start is said in the shape a maker
+    // is, so a reader of one reads the other, and one a later build
+    // says otherwise costs a reader that word alone.
+    #[test]
+    fn who_a_record_says_its_node_found_asking_reads_as_its_maker_does() {
+        let said = |found: &str| {
+            let record = format!(
+                r#"{{"id":"019a0000-0000-7000-8000-000000000000","address":"REEF01",
+                    "machine":"kestrel","groups":[],"state":"busy","asked_by":{found},
+                    "at":"2026-11-15T15:50:00Z"}}"#
+            );
+            let read: Session = serde_json::from_str(&record)
+                .unwrap_or_else(|why| panic!("a record saying {found} reads: {why}"));
+            let said = serde_json::to_value(&read).expect("a record is said");
+            said.get("asked_by").cloned()
+        };
+        assert_eq!(
+            said(r#"{"cell":"7WRKR1"}"#),
+            Some(json!({"cell": "7WRKR1"}))
+        );
+        assert_eq!(said(r#""person""#), Some(json!("person")));
+        for unreadable in [r#"{"cell":"not an address"}"#, r#""people""#, "7", "null"] {
+            assert_eq!(
+                said(unreadable),
+                None,
+                "{unreadable} costs a reader the word and not the record"
+            );
+        }
     }
 }

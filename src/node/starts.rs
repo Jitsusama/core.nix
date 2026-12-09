@@ -208,6 +208,19 @@ pub struct Kept {
     /// that asked it, and it ends it there as it could have here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_started_by: Option<String>,
+    /// Whether its command had the shape of a carried session's
+    /// arrival, as this node read its words (`carry::arrives`),
+    /// whoever asked it and however it counted. An arrival moves a
+    /// cell and makes none, so such a line names nobody as asking
+    /// for one ([`Kept::asked_by`]). The shape is the asker's own
+    /// words, read with any words after it let by, so a start
+    /// worded as an arrival that begins other work names nobody
+    /// either: the mark can take a name away and gives none. Only a
+    /// build that keeps it writes it: a line an older one wrote, or
+    /// wrote again, says none, and is known an arrival only by
+    /// [`Kept::carried`] or [`Kept::left_started_by`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub arrives: bool,
     /// The machine it started on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<String>,
@@ -339,6 +352,7 @@ impl Kept {
             reopens: None,
             carried: None,
             left_started_by: None,
+            arrives: crate::carry::arrives(&asked.command).is_some(),
             machine: None,
             held: None,
             failed: None,
@@ -368,6 +382,41 @@ impl Kept {
         self.relayed_from
             .as_deref()
             .filter(|_| self.relay_proven && self.started_by.is_none())
+    }
+
+    /// Who the node that counted it at its own socket found asking
+    /// it, where its line says it began a cell: of a line this node
+    /// counted itself, who the line is booked as asked by
+    /// ([`found_asking`]); of one relayed here, what the node that
+    /// relayed it said, which is kept of its maker's relay alone
+    /// ([`Kept::asked`]). None of an agent's start no session
+    /// claimed, of a relayed line that keeps no asker, and of a line
+    /// that says its start brought a session back
+    /// ([`Kept::resumes`], [`Kept::reopens`]) or had an arrival's
+    /// shape ([`Kept::arrives`], and on an older line
+    /// [`Kept::carried`] or [`Kept::left_started_by`]), since
+    /// whoever asks to bring back or move a cell makes none. It
+    /// reads the line's marks and no more, and they err both ways:
+    /// a session brought back by words the node knows as no bringing
+    /// back ([`brings_back`]) is booked as new work and names its
+    /// asker, and new work worded as an arrival names nobody. The
+    /// marks are read before the relay's word, so a relayed arrival
+    /// that keeps an asker names nobody too. The line of its maker's
+    /// relay, the one relayed line that keeps an asker, is made with
+    /// no mark but [`Kept::arrives`]; an agent's relayed line may
+    /// say the others and keeps no asker. It is the line's word and
+    /// not the hold's: what a hold's own process named for it to
+    /// start next has no line, and is read as the first start's.
+    fn asked_by(&self) -> Option<crate::wire::Maker> {
+        let back = self.resumes.is_some() || self.reopens.is_some();
+        let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
+        if back || moved {
+            return None;
+        }
+        match self.relayed_from {
+            Some(_) => self.asked.as_ref().map(|asked| asked.by.clone()),
+            None => found_asking(self.by, self.started_by.as_deref()),
+        }
     }
 
     /// Whether it counts toward its cell's number and agents' number
@@ -660,6 +709,26 @@ pub struct Naming {
     pub quest: Option<String>,
     /// Who its asker said asked for its cell.
     pub made_by: Option<crate::wire::Maker>,
+    /// Who the node that counted it found asking it, apart from what
+    /// its asker said: this node's own judgement of a start it
+    /// counted, and of one relayed here what its maker's node said.
+    pub asked_by: Option<crate::wire::Maker>,
+}
+
+/// Who a node that judged a start's asker `by` at its own socket
+/// found asking it: the person, or the cell `started_by` an agent's
+/// start counted toward, where that could be an address
+/// ([`crate::wire::Maker::fit`]); nobody for an agent's no session
+/// claimed. A claim proves nothing, and the person is what a node
+/// takes its asker for where nothing says otherwise, so this is a
+/// reading to count and draw by and never a proof.
+pub(super) fn found_asking(by: By, started_by: Option<&str>) -> Option<crate::wire::Maker> {
+    use crate::wire::Maker;
+    match (by, started_by) {
+        (By::Person, _) => Some(Maker::Person),
+        (By::Agent(_), Some(cell)) => Maker::Cell(cell.to_owned()).fit(),
+        (By::Agent(_), None) => None,
+    }
 }
 
 /// What each session a node's book of starts names, as
@@ -1280,6 +1349,7 @@ impl Starts {
                 owner: one.owner.clone(),
                 quest: one.quest.clone().filter(|_| asked),
                 made_by: one.made_by.clone(),
+                asked_by: one.asked_by(),
             };
             named.insert((machine.clone(), held.clone()), naming);
         }
@@ -1835,6 +1905,7 @@ mod tests {
             reopens: None,
             carried: None,
             left_started_by: None,
+            arrives: false,
             machine: None,
             held: None,
             failed: None,

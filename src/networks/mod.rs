@@ -360,6 +360,13 @@ pub struct Cell {
     /// ten thousand cells pays for its room and few name one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub made_by: Option<Box<crate::wire::Maker>>,
+    /// Who the node that counted a session's start found asking it,
+    /// as its record names them, in `made_by`'s shape: that node's
+    /// reading, which proves nothing either, said beside the asker's
+    /// own word and never in its place, so a reader tells the two
+    /// apart, draws each and weighs neither. Boxed as `made_by` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<Box<crate::wire::Maker>>,
     /// What a session's plan does next and what it chose last, as its
     /// presence's `doing` says: `plan`, `item`, `next`, `chose` and `at`.
     #[serde(skip_serializing_if = "Option::is_none")]

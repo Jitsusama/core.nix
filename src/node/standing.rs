@@ -301,6 +301,7 @@ mod tests {
             owner: None,
             starter_quest: None,
             made_by: None,
+            asked_by: None,
             attach: None,
             host: None,
             conversation: None,
