@@ -485,14 +485,14 @@ const QUIET_MOST: usize = 8;
 /// of it. Each reach but those counted below has a line of its own
 /// ([`told`]), told once that reach is weighed and before the next
 /// is, so a reader stopped part-way has told each such reach it
-/// finished weighing. Of the reaches past [`QUIET_MOST`] that ended
-/// no stop, one last line tells together, once every reach is
-/// weighed: how many they were, the stops they name that weren't
-/// ended, and the first thing one of them couldn't read; a reader
-/// stopped before that line leaves those reaches untold. No line
-/// tells what a reach ended before it failed ([`told`]), or before a
-/// reader was stopped within it. A reach that failed is told however
-/// many ended none, as it ever was.
+/// finished weighing but, at most, the last. Of the reaches past
+/// [`QUIET_MOST`] that ended no stop, one last line tells together,
+/// once every reach is weighed: how many they were, the stops they
+/// name that weren't ended, and the first thing one of them couldn't
+/// read; a reader stopped before that line leaves those reaches
+/// untold. None of these lines tells what a reach ended before it
+/// failed ([`told`]), or before a reader was stopped within it. A
+/// reach that failed is told however many ended none, as it ever was.
 pub fn told_each(
     folder: &Path,
     reaches: &[Target],
