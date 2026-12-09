@@ -5,6 +5,10 @@ use super::*;
 use std::fs::TryLockError;
 use std::time::Duration;
 
+/// What a holder waited out in 20 ms is said to have been.
+const KEPT: &str = "another still holds it after 20ms, and a folder asked for here in the \
+                    next minute is waited for no longer than 50ms";
+
 /// Whether `folder` is held now, as another open of it finds it.
 fn held_now(folder: &Path) -> bool {
     let other = File::open(folder).expect("the folder opens");
@@ -33,8 +37,9 @@ fn a_folder_another_lets_go_of_in_its_wait_is_held_and_nothing_is_said() {
     );
     drop(held);
     assert!(
-        !held_now(&folder),
-        "and it is held no longer than what was answered is kept"
+        !held_now(&folder) && hold::tests::ran_out().is_none(),
+        "and it is held no longer than what was answered is kept, by a thread no \
+         wait has spent, as its wait got the folder"
     );
     let _ = fs::remove_dir_all(&folder);
 }
@@ -45,15 +50,12 @@ fn a_folder_still_held_once_its_wait_is_up_is_gone_on_without_which_is_said_once
     let other = alone(&folder).sure();
     let wait = Duration::from_millis(20);
     let (gone_on, said, _) = placing(None, || hold::within(&folder, wait));
-    let names = unheld(
-        &folder,
-        "another still holds it after 20ms, and none is waited for again here for a minute",
-    );
+    let names = unheld(&folder, KEPT);
     let asked = hold::tests::found_held();
     assert!(
-        !gone_on.holds() && said == [names] && asked > 1,
+        !gone_on.holds() && said == [names.clone()],
         "what waited out a holder that kept the folder goes on without the hold, \
-         having asked more than once, and says so: {gone_on:?} {said:?} {asked}"
+         and says so: {gone_on:?} {said:?}"
     );
     // The next asks on this thread, as for a resume's later records.
     let (again, said, _) = placing(None, || [alone(&folder), alone(&folder)]);
@@ -62,8 +64,8 @@ fn a_folder_still_held_once_its_wait_is_up_is_gone_on_without_which_is_said_once
             && said.is_empty()
             && hold::tests::found_held() == asked + 2
             && held_now(&folder),
-        "a thread that waited a holder out asks once for each record after, waits \
-         for none and says no more: {again:?} {said:?}"
+        "a thread that waited a holder out asks for each record after, waits the \
+         less for it and says no more: {again:?} {said:?}"
     );
     drop(other);
     assert!(
@@ -75,6 +77,55 @@ fn a_folder_still_held_once_its_wait_is_up_is_gone_on_without_which_is_said_once
         free.holds() && said.is_empty(),
         "and it still takes a folder that is free: {free:?} {said:?}"
     );
+    drop(free);
+    let other = alone(&folder).sure();
+    let (gone_on, said, _) = placing(None, || hold::within(&folder, wait));
+    assert!(
+        !gone_on.holds() && said == [names],
+        "having taken the folder, the thread is spent no longer: the next that \
+         keeps it is waited out in full, which is said again: {gone_on:?} {said:?}"
+    );
+    drop(other);
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_thread_that_waited_a_holder_out_still_waits_a_little_for_one_that_lets_go() {
+    let folder = scratch("hold-brief");
+    let other = alone(&folder).sure();
+    hold::tests::ran_out_since(Duration::from_secs(30));
+    hold::tests::waiting(move || drop(other));
+    let (held, said, _) = placing(None, || alone(&folder));
+    assert!(
+        held.holds() && said.is_empty() && hold::tests::ran_out().is_none(),
+        "within its minute it asks again for a folder found held, so has one let \
+         go meanwhile, which ends its minute: {held:?} {said:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_thread_that_waited_a_holder_out_waits_in_full_again_once_its_minute_is_up() {
+    let folder = scratch("hold-minute");
+    let other = alone(&folder).sure();
+    let wait = Duration::from_millis(20);
+    // Half its minute gone: what it asks for and doesn't get leaves
+    // the minute counted from the wait that ran out.
+    let at = hold::tests::ran_out_since(Duration::from_secs(30));
+    let (within, said, _) = placing(None, || hold::within(&folder, wait));
+    assert!(
+        !within.holds() && said.is_empty() && hold::tests::ran_out() == at,
+        "within its minute it goes on unheld and says nothing, and its minute \
+         isn't begun again: {within:?} {said:?}"
+    );
+    hold::tests::ran_out_since(Duration::from_secs(60));
+    let (after, said, _) = placing(None, || hold::within(&folder, wait));
+    assert!(
+        !after.holds() && said == [unheld(&folder, KEPT)],
+        "its minute up, it waits a holder out in full again, which is said: \
+         {after:?} {said:?}"
+    );
+    drop(other);
     let _ = fs::remove_dir_all(&folder);
 }
 

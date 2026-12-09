@@ -12,9 +12,12 @@ const WAIT: Duration = Duration::from_secs(5);
 /// How long until a folder found held is asked for again.
 const AGAIN: Duration = Duration::from_millis(5);
 
-/// How long a thread that waited a folder out asks for one without
-/// waiting again.
+/// How long a thread that waited a folder out waits no longer than
+/// [`BRIEF`] for one.
 const SPENT: Duration = Duration::from_secs(60);
+
+/// How long such a thread waits for a folder another holds.
+const BRIEF: Duration = Duration::from_millis(50);
 
 thread_local! {
     /// When this thread last waited a folder out.
@@ -28,8 +31,11 @@ thread_local! {
 pub(crate) struct Hold(Option<File>);
 
 impl Drop for Hold {
-    /// Lets the folder go as this is dropped, said outright and not
-    /// left to its file's close alone; where that fails the close does.
+    /// Lets the folder go as this is dropped, by unlocking it and not
+    /// by its file's close alone: a child another thread started while
+    /// this held keeps a copy of the file until it runs its program,
+    /// and the unlock lets go for each copy. Where it fails the close
+    /// does, as soon as no copy is left.
     fn drop(&mut self) {
         if let Some(held) = &self.0 {
             let _ = held.unlock();
@@ -62,10 +68,13 @@ impl Hold {
 /// folder found held is asked for again, so a press may wait through
 /// all of them.
 ///
-/// Two writers take no hold. A reader keeping a stop said doesn't,
-/// so a stop said waits on no other record's syncs. It writes only
-/// where it read no record, and nothing holds it off a press of the
-/// same saying between that read and its place. A reader seldom
+/// Whoever keeps a stop said takes no hold, so a stop said waits on
+/// no other record's syncs. Joel's own stop on everything is kept so,
+/// by the daemon or his command, under an id of its own moment that
+/// no alert offers a press under, so it meets none. A reader keeping
+/// one said writes only where it read no record, and nothing holds
+/// it off a press of the same saying between that read and its
+/// place. A reader seldom
 /// keeps a stop under a saying whose alert offers the press, as it
 /// does one weighed again as a stop; where both fall in that moment
 /// the reader's record lands over the press's. A live reader's
@@ -77,7 +86,10 @@ impl Hold {
 /// through the one file beside it, so two writing one record at
 /// once, as one gone on unheld and the holder it waited for, may
 /// each put the other's bytes in place, or fail at its rename and
-/// answer so of a record the other placed.
+/// answer so of a record the other placed; where both open that
+/// file before either writes, what is placed may be the shorter's
+/// bytes with the longer's end after them, a record that can't be
+/// read and so stands for no stop.
 ///
 /// A stop comes before its record's lasting, so the folder is never
 /// what refuses a press, a widening or a resume. One still held once
@@ -87,10 +99,15 @@ impl Hold {
 /// that holds nothing so, isn't held at all. What asked goes on with
 /// it unheld, which is said as a warning, and what it then places
 /// may be a copy read before another placed its own. A thread that
-/// waited one out waits for none in the minute after: it asks once
-/// each time, takes the folder where it is free and goes on unheld,
-/// saying no more, where it isn't, so a resume of many stops, or a
-/// reader's round, waits out a holder once and not for each record.
+/// waited one out waits no longer than [`BRIEF`] for each folder it
+/// asks for in the minute after, and goes on unheld, saying no more,
+/// where that isn't enough, so a resume of many stops, or a reader's
+/// round, waits out a holder once and not for each record. Taking a
+/// folder ends that minute, as what was waited out has let go. The
+/// minute is the thread's, which in the daemon is a connection's,
+/// the launcher's for as long as it is open: a press there within
+/// the minute, behind another writer's syncs longer than that brief
+/// wait, goes on unheld with only the earlier warning said.
 pub(crate) fn alone(folder: &Path) -> Hold {
     within(folder, WAIT)
 }
@@ -111,26 +128,35 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
         Err(why) => return unheld(&format!("it couldn't be opened: {why}")),
     };
     let spent = RAN_OUT.get().is_some_and(|at| at.elapsed() < SPENT);
+    let wait = if spent { wait.min(BRIEF) } else { wait };
     let began = Instant::now();
+    #[cfg(test)]
+    let mut first = true;
     loop {
         match held.try_lock() {
-            Ok(()) => return Hold(Some(held)),
+            Ok(()) => {
+                RAN_OUT.set(None);
+                return Hold(Some(held));
+            }
             Err(TryLockError::Error(why)) => {
                 return unheld(&format!("it couldn't be asked for: {why}"));
             }
             Err(TryLockError::WouldBlock) => {}
         }
         #[cfg(test)]
-        tests::waited();
-        if spent {
-            // Said when its wait ran out, within the minute.
-            return Hold(None);
+        {
+            tests::waited(first);
+            first = false;
         }
         if began.elapsed() >= wait {
+            if spent {
+                // Said when its wait ran out, within the minute.
+                return Hold(None);
+            }
             RAN_OUT.set(Some(Instant::now()));
             return unheld(&format!(
-                "another still holds it after {wait:?}, and none is waited for again here \
-                 for a minute"
+                "another still holds it after {wait:?}, and a folder asked for here in \
+                 the next minute is waited for no longer than {BRIEF:?}"
             ));
         }
         std::thread::sleep(AGAIN);
@@ -154,10 +180,24 @@ pub(crate) mod tests {
         static FOUND: Cell<usize> = const { Cell::new(0) };
     }
 
-    /// How often a folder asked for on this thread was found held by
-    /// another, each ask of one that waits counted.
+    /// How many asks for a folder on this thread found it held by
+    /// another, one that then waited counted once.
     pub(in crate::placed) fn found_held() -> usize {
         FOUND.get()
+    }
+
+    /// When this thread last waited a folder out, if it is spent by it.
+    pub(in crate::placed) fn ran_out() -> Option<Instant> {
+        RAN_OUT.get()
+    }
+
+    /// Makes this thread one that waited a folder out `ago`, and
+    /// answers when that was.
+    pub(in crate::placed) fn ran_out_since(ago: Duration) -> Option<Instant> {
+        let at = Instant::now().checked_sub(ago);
+        assert!(at.is_some(), "the machine has run for {ago:?}");
+        RAN_OUT.set(at);
+        at
     }
 
     /// Has `then` done on this thread, once, where it next finds a
@@ -166,9 +206,10 @@ pub(crate) mod tests {
         WAITING.set(Some(Box::new(then)));
     }
 
-    /// Does what [`waiting`] was given, where a folder is found held.
-    pub(super) fn waited() {
-        FOUND.set(FOUND.get() + 1);
+    /// Does what [`waiting`] was given, where a folder is found held,
+    /// and counts the ask that `first` found it so.
+    pub(super) fn waited(first: bool) {
+        FOUND.set(FOUND.get() + usize::from(first));
         if let Some(then) = WAITING.take() {
             then();
         }

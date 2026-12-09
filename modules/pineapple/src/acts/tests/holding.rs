@@ -55,17 +55,18 @@ fn a_press_a_widening_and_a_resume_each_wait_while_another_holds_the_folder() {
             placed::waiting(move || {
                 let _ = found.send(());
             });
-            press(&state, &asked, 20, &Words::default())
+            placed::held(|| press(&state, &asked, 20, &Words::default()))
         });
         // Ends only once the press finds the folder held, or ends
         // never having asked for it, which is no wait.
         let waited = waits.recv();
         drop(held);
-        let pressed = acting.join().expect("the press ends");
+        let (pressed, kept) = acting.join().expect("the press ends");
         assert!(
-            waited.is_ok() && pressed.is_ok(),
-            "{said} finds the folder another writer holds and waits for it, and is \
-             done once that lets go: {waited:?} {pressed:?}"
+            waited.is_ok() && pressed.is_ok() && kept == [true, true],
+            "{said} finds the folder another writer holds and waits for it, and \
+             once that lets go holds it itself until its record is in place: \
+             {waited:?} {pressed:?} {kept:?}"
         );
     }
 }
@@ -152,8 +153,8 @@ fn a_resume_of_several_that_waited_a_holder_out_resumes_each_waiting_for_none() 
             && ended == [true; 3]
             && found == 3,
         "a resume of three, its thread having waited out a holder that never lets \
-         go, asks for the folder once for each record, waits for none, and resumes \
-         each unheld: {ended:?} {found}"
+         go, asks for the folder for each record, waits it out for none, and \
+         resumes each unheld: {ended:?} {found}"
     );
     drop(other);
 }
