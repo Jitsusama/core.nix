@@ -268,3 +268,41 @@ fn a_process_told_its_hold_is_told_nothing_where_its_node_is_not_asked() {
     assert!(why.is_empty(), "and nothing is said: {why}");
     assert!(asked.lock().expect("heard").is_empty(), "its node unasked");
 }
+
+// Our council on the notice that sends a reader here for its own
+// hold (000085, F1, F7, F12 and F19): one named a worker socket and
+// told no hold takes the first record printed for its own, and the
+// command asks its node only where it is told the realm asked and
+// no node's socket stands in its reach. Off that path it listed
+// what its account holds, oldest first, and said nothing, so the
+// first record read as that reader's own. It says there too that
+// its own hold wasn't read, in the words the notice names.
+#[test]
+fn a_process_told_no_hold_whose_node_is_not_asked_is_told_its_hold_was_not_read() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+    let unread = |told: &str, shape: &str| {
+        let listed = listing(home.path(), &worker, told, "");
+        let why = said(&listed.stderr);
+        assert!(listed.status.success(), "{shape}: it ends well: {why}");
+        assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "{shape}: as before");
+        assert!(
+            why.contains("mycelium: the hold this runs in wasn't read of its node: "),
+            "{shape}: it says its own hold wasn't read: {why}"
+        );
+    };
+    unread(
+        "play",
+        "told it is held in another realm than the one asked",
+    );
+    fs::write(home.path().join("mycelium").join("work.sock"), b"").expect("a socket's place");
+    unread(
+        "work",
+        "with a socket standing where its realm's node serves",
+    );
+    assert!(
+        asked.lock().expect("heard").is_empty(),
+        "its node was asked neither time"
+    );
+}

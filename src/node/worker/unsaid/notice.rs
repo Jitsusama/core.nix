@@ -445,4 +445,43 @@ mod tests {
             assert!(said.contains(part), "it says {part:?}: {said}");
         }
     }
+
+    // Councils 000082 (F1, F7, F11 and F17) and 000085 (F3, F13 and
+    // F21): the record `mycelium holds` prints first is a room's
+    // reader's own only where its node answered it. Where it did
+    // not, the command says so and still ends well, and the notice
+    // said the record it then prints first is another hold's: it
+    // prints none where the account holds nothing, and nothing said
+    // its words come on the error output of a run that ends well.
+    #[test]
+    fn a_reader_is_told_where_the_command_says_its_hold_was_not_read_and_what_it_prints() {
+        let said = of_itself("5e551011");
+
+        assert!(
+            said.contains(
+                "where that command says `the hold this runs in wasn't read of its node`, \
+                 which it says on its error output and still ends well, any record it \
+                 prints is another hold's, and that reader can't tell its own."
+            ),
+            "it says where the words come and what is printed then: {said}"
+        );
+    }
+
+    // Councils 000082 (F4 and F18) and 000085 (F15 and F20): a
+    // reader in no hold it was told of, left neither variable, was
+    // told it is any other reader, one that reads of another
+    // session. A fence may have passed it neither, so the reading
+    // that fails safe is the one that can't tell its own hold.
+    #[test]
+    fn a_reader_left_no_hold_and_no_worker_socket_is_told_it_cant_tell_its_own_hold() {
+        let said = of_itself("5e551011");
+
+        for part in [
+            "One left none there and named a worker socket in `MYCELIUM_WORKER_SOCKET`, as \
+             a room's session is,",
+            "One left neither was told of no hold and can't tell its own either.",
+        ] {
+            assert!(said.contains(part), "it says {part:?}: {said}");
+        }
+    }
 }
