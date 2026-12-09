@@ -1647,6 +1647,13 @@ fn own_hold(session: &Session) -> Option<&str> {
     session.held.as_deref().filter(|_| !hosted)
 }
 
+/// The words of a carry's kept line that are this node's own and
+/// there only where it has one to say: its hold and who started it,
+/// written as the carry is judged, and how the carry settled, laid
+/// on the line as it is read. No caller's word stands for one
+/// ([`Shared::carry_judged_from_here`]).
+const OWN_WORDS: [&str; 3] = ["held", "starter", "settle"];
+
 /// Those of `sessions` whose presence says parked in no host, which
 /// only a holder here keeps.
 fn parked_in_no_host(sessions: &[&Session]) -> Vec<Session> {
@@ -18808,7 +18815,10 @@ impl<S: Store> Shared<S> {
     /// Judges the carry [`Self::carry_from_here`] makes, writing
     /// nothing and telling nobody: what to tell its session, the
     /// session as it is told, and the line to keep in the record of
-    /// carries; refused where the carry may not be made.
+    /// carries; refused where the carry may not be made. The line
+    /// keeps `extra`'s words beside its own and none of them over
+    /// one this node judged, nor as one it writes or lays on the
+    /// line itself where it has one to say ([`OWN_WORDS`]).
     async fn carry_judged_from_here(
         &self,
         target: &Session,
@@ -18939,11 +18949,16 @@ impl<S: Store> Shared<S> {
             .as_ref()
             .filter(|_| self.processes.is_unattended());
         if let Some(kept) = kept.as_object_mut() {
-            kept.extend(extra.as_object().cloned().unwrap_or_default());
+            // What its caller hands rides beside what this node
+            // judged and never over it: no word of the line above,
+            // nor its hold or who started it, which are this node's
+            // own reading or nothing, nor how it settled, which the
+            // node lays on the line as it reads it.
+            let mut extra = extra.as_object().cloned().unwrap_or_default();
+            let own = |word: &str| kept.contains_key(word) || OWN_WORDS.contains(&word);
+            extra.retain(|word, _| !own(word));
+            kept.extend(extra);
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
-            // Who started it is this node's own reading or nothing:
-            // no word its caller hands the line stands for it.
-            kept.remove("starter");
             kept.extend(self.starter_left(&told));
         }
         Ok((steer, told, kept))

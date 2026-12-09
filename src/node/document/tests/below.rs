@@ -271,9 +271,9 @@ fn a_byte_of_nothing_is_read_as_far_as_the_last_byte_read_and_no_further() {
 }
 
 // Council 000095: every closing line here had a line end after it.
-// One that is the last thing read closes all the same, where the
-// last line of a front matter left open says nothing, being cut
-// short for all that is known.
+// One at the end of a README that ends short of what is read closes
+// all the same, where the last line of a front matter left open
+// says nothing, being cut short for all that is known.
 #[test]
 fn a_closing_line_closes_with_no_line_end_after_it() {
     for (readme, says) in [
