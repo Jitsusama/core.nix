@@ -266,6 +266,84 @@ impl From<Attended> for Option<bool> {
     }
 }
 
+/// Whether the person is at a machine, the word of [`HereMark`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Here {
+    /// At it.
+    Here,
+    /// Away from it.
+    Away,
+}
+
+/// Whether the person is at a machine or away from it, as its desktop
+/// marks it in a file the machine's node is told of (`mycelium node
+/// --here-mark`): the one word the file holds and when the file was
+/// last written. A room has no other way to learn it, reading none
+/// of its maker's files, so the node that reads the file says it
+/// with its machine, and a node keeps it only of the machine that
+/// made its own, with when it heard it ([`Machine::here_mark`]). It
+/// is the machine's own word, as all it says of itself is, and opens
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HereMark {
+    /// The word the file held.
+    pub mark: Here,
+    /// When the file was last written, in milliseconds since 1970.
+    pub written: i64,
+    /// When the node that keeps this heard it, in milliseconds since
+    /// 1970 by its own clock: set by the end of the link that kept
+    /// it, whatever was said, and none as a machine says its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard: Option<i64>,
+}
+
+impl HereMark {
+    /// The most bytes read of the file: a word and a line's end fit
+    /// in fewer, and one holding more holds neither word alone.
+    const MOST: u64 = 16;
+
+    /// The mark `file` holds, with when it was last written, or none
+    /// where it is no plain file, can't be read, or holds anything
+    /// but `here` or `away` with or without space about it. No more
+    /// than [`Self::MOST`] bytes are read, whatever the file holds.
+    #[must_use]
+    pub fn read(file: &Path) -> Option<Self> {
+        use std::io::Read as _;
+        // A plain file alone is opened: a pipe laid there would hold
+        // whoever opens it, which is the node as it says its machine.
+        if !std::fs::metadata(file).ok()?.is_file() {
+            return None;
+        }
+        let opened = std::fs::File::open(file).ok()?;
+        let written = opened.metadata().ok()?.modified().ok()?;
+        let written = jiff::Timestamp::try_from(written).ok()?.as_millisecond();
+        let mut word = String::new();
+        opened.take(Self::MOST).read_to_string(&mut word).ok()?;
+        let mark = match word.trim() {
+            "here" => Here::Here,
+            "away" => Here::Away,
+            _ => return None,
+        };
+        Some(Self {
+            mark,
+            written,
+            heard: None,
+        })
+    }
+}
+
+/// Whether the person is at a machine, as another machine's node
+/// said it ([`Machine::here_mark`]), or none where the word isn't
+/// one: so a newer node's word costs its record only this, never the
+/// whole machine, and what can't be read is never taken as either.
+fn here_mark_heard<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<HereMark>, D::Error> {
+    let said = serde_json::Value::deserialize(said)?;
+    Ok(serde_json::from_value(said).ok().flatten())
+}
+
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
@@ -545,6 +623,20 @@ pub struct Machine {
         deserialize_with = "talk_heard"
     )]
     pub talked: Option<BTreeMap<String, f64>>,
+    /// Whether the person is at it or away, as its desktop marks it
+    /// in the file its node is told of ([`HereMark`]). None from
+    /// measuring, which reads no such file, from a node told of none
+    /// or too old to say, and where the file holds no such word.
+    /// Only a node says it, and an end keeps it only of the machine
+    /// that made its own, over a link a key proved, with when it
+    /// heard it; of any other machine the record keeps none,
+    /// whatever it said. A word that is no such mark reads as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "here_mark_heard"
+    )]
+    pub here_mark: Option<HereMark>,
 }
 
 /// The runs a machine takes for the rooms beside it: what a room's
@@ -1440,6 +1532,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the record it reads for itself.
         made_by: None,
         talked: None,
+        // Only a node says it, of the file it is told of.
+        here_mark: None,
     }
 }
 

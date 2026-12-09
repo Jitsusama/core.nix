@@ -11990,6 +11990,16 @@ impl<S: Store> End<S> {
         said.worker = self.lent();
         // So is whom it is held for, by the node placing work.
         said.held_for = facts::HeldFor::AsBooked;
+        // Whether the person is at it is kept only of the machine
+        // that made this one, over a link a key proved, with when
+        // this end heard it, whatever it said of that; of any other
+        // machine none is kept: a seat on a room reads its maker's
+        // alone ([`facts::Machine::here_mark`]).
+        let makers = self.homed.made && self.proven;
+        said.here_mark = (said.here_mark.take().filter(|_| makers)).map(|mark| facts::HereMark {
+            heard: Some(now()),
+            ..mark
+        });
         // A node restarting, or too slow to answer its end, has it say its
         // machine with nothing declared; what the machine last declared
         // stands for a while, so a carry isn't refused for ground the
@@ -16360,6 +16370,7 @@ fn begins(command: &[String]) -> String {
 mod tests {
     // The tests past this file's, by area, a file each.
     mod copies_alone;
+    mod here_mark;
     mod other_words_narrowed;
     mod other_words_paced;
 

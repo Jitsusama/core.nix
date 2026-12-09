@@ -204,6 +204,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 scratch: None,
                 eases: None,
                 eases_onto: None,
+                here_mark: None,
                 settles: None,
                 lends_from: None,
                 feeds_to: None,

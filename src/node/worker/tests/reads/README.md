@@ -63,3 +63,8 @@ worker socket, a module of `../reads.rs` that shares its helpers: a
 hold that reads the realm lists the node's cells, ties and hubs, as
 a session's harness lists them to find who works on a thing, and is
 handed no tie of what was found, listed or got.
+
+`here_mark.rs` holds the read of whether the person is at the machine
+that made a room, a module of `../reads.rs` that shares its helpers:
+a hold that reads the realm is answered as the node's own socket
+answers it, and a strict hold is told nothing of it.

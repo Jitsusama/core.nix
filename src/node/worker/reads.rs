@@ -108,6 +108,9 @@ pub(super) enum Wire {
     Sessions,
     /// What every machine of the realm is.
     Machines,
+    /// Whether the person is at the machine that made this one, as
+    /// that machine last said it.
+    HereMark,
     /// The builders its machines lend, which `mycelium machines` says
     /// beside them.
     Builders,
@@ -145,6 +148,7 @@ impl Wire {
         match self {
             Self::Sessions => Some("the realm's sessions"),
             Self::Machines => Some("the realm's machines"),
+            Self::HereMark => Some("whether the person is at the machine that made this one"),
             Self::Builders => Some("the realm's builders"),
             Self::Place(_) => Some("where work would go"),
             Self::Messages { .. } => Some("the latest messages its node holds"),
@@ -637,6 +641,7 @@ pub(super) async fn keep<S: Store>(
                 }
             }
             Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
+            Wire::HereMark => Some(as_line(&node.answer(Request::HereMark))),
             Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),
             Wire::Stood { machine } => {
                 let reads = (held.as_str(), kind);

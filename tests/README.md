@@ -90,6 +90,10 @@ reader.
   no person works on its machine and its sessions run as another
   account, and removing it unread anywhere else, its log saying why
   and never the key
+- `here_marked.rs`: a node given `--here-mark` saying with its machine
+  whether the person is at it, as the file named holds the one word,
+  with when the file was last written; and nothing where the file
+  isn't there, is no plain file or holds any other word
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`

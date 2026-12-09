@@ -24,6 +24,7 @@ use crate::wire::Request;
 
 mod apart;
 mod given_up;
+mod here_mark;
 mod needs;
 mod refused;
 mod shares;

@@ -9681,6 +9681,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Business"` | `{"Business": business}`, what it has on machines it links |
 | `"Rests"` | `{"Rests": rests}`, which of those links it would let rest |
 | `"Machine"` | `{"Machine": machine}`, this machine as measured now |
+| `"HereMark"` | `{"HereMark": mark}`, the person at its maker or away |
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
@@ -10595,6 +10596,35 @@ one thing
 alone: a worker that says the maker a node reads as its own is a
 room beside that node (see `"Sprout"`). It is no reason to believe
 anything else of the machine, and nothing of a person's goes by it.
+
+Its `here_mark` says whether the person is at it or away, as its
+desktop marks it: `{"mark", "written"}`, the `mark` one of `here`
+and `away`, the one word held by a file the node is told of as it
+starts (`mycelium node --here-mark FILE`), and `written` when that
+file was last written, in milliseconds since 1970. Only a node says
+it, in its answer to `"Machine"`, and so to each of its links' ends
+that takes facts, each time the end says the machine, a minute
+apart while the link stands: a change is said at the next. The file
+is read each time, 16 bytes at most, and one that isn't there, is
+no plain file, can't be read or holds anything but the one word,
+space about it aside, is said as nothing, as it is by a node told
+of no file, a machine only measured and a node too old to say. An
+end keeps it in the machine's record only of the machine that made
+its own, as that end's hello said and the record of which machine
+made this one weighs it, over a link a key proved, and adds
+`heard`, when it heard it by its own clock in milliseconds since
+1970, whatever the machine said of that. Of any other machine it
+keeps none, whatever was said, and a word that is no such mark
+costs a record only the mark. A room reads none of its maker's
+files, so this is how a seat there tells here from away: it asks
+its node `"HereMark"` (The Socket), which answers
+`{"HereMark": {"mark", "written", "heard"}}`, what the machine it
+reads for itself as its maker last said, and `{"HereMark": null}`
+where it reads none so, keeps no record of that machine or was said
+none. The answer stands as last heard after the link has gone, so
+`heard` says how old it is. It asks no other machine and changes
+nothing. It is the machine's own word, as all it says of itself
+is, and opens nothing.
 
 Its `talked` says how much each cell of its own that declares a
 subject talked lately, by the address the cell is reached at, in
@@ -17513,10 +17543,11 @@ session's asks wait already. No such line holds a word of the ask.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
-`"Sessions"`, `"Machines"`, `"Builders"`, `{"Place": {...}}` or
-`{"Stood": {"machine"}}`, each the line the node's own socket takes,
-is answered as that socket answers it, `{"Ok": {"Sessions": [...]}}`
-and so on, and takes those five again until it hangs up. Any other
+`"Sessions"`, `"Machines"`, `"Builders"`, `"HereMark"`,
+`{"Place": {...}}` or `{"Stood": {"machine"}}`, each the line the
+node's own socket takes, is answered as that socket answers it,
+`{"Ok": {"Sessions": [...]}}` and so on, and takes those six again
+until it hangs up. Any other
 line on it is answered `{"Err": "not a read of the realm: ..."}`,
 which closes it. How a take went (`Stood`, Taking a Build) is the one
 word of a build asked here: a take, a stay mark and an update are no

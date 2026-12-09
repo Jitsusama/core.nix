@@ -1643,6 +1643,16 @@ struct Node {
     /// machine is answered as unread.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     recalls_with: Option<Words>,
+    /// The file this machine's desktop keeps one word in, `here` or
+    /// `away`, as the person is at the machine or not. The node says
+    /// the word, and when the file was last written, with its machine
+    /// to each link, so a seat on a room this machine made can tell
+    /// here from away. Read each time the node says its machine, 16
+    /// bytes at most; a file that isn't there, isn't a plain file,
+    /// can't be read or holds any other word is said as nothing.
+    /// Unnamed, nothing is said.
+    #[arg(long, value_name = "FILE")]
+    here_mark: Option<PathBuf>,
     /// A JSON file saying how fast the links this node keeps together send
     /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
@@ -4991,6 +5001,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
         recalls: node.recalls_with.unwrap_or_default(),
+        here_mark: node.here_mark,
     };
     let said = mycelium::declared::said_at_start(&declared, &given.runs.declarers);
     tell!("mycelium: {said}");

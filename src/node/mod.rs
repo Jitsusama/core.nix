@@ -2617,6 +2617,11 @@ pub struct Given {
     /// The file of the machines its looks may carry onto, a name a
     /// line, if it is held to one ([`EasesOnto`]).
     pub eases_onto: Option<PathBuf>,
+    /// The file its machine's desktop keeps one word in, `here` or
+    /// `away`, as the person is at the machine or not, if it is told
+    /// of one: read each time it says its machine
+    /// ([`facts::Machine::here_mark`]).
+    pub here_mark: Option<PathBuf>,
     /// How it lets go of the trees a carry it ordered left here, once the
     /// carry has arrived, if it does (`carry::settle`).
     pub settles: Option<Settles>,
@@ -6394,6 +6399,9 @@ struct Shared<S> {
     /// Whether it starts an agent's held session through its fence's
     /// launcher, as it says it does.
     fences_held: bool,
+    /// The file that says whether the person is at this machine, if
+    /// it was told of one ([`Given::here_mark`]).
+    here_mark: Option<PathBuf>,
     /// Whether it counts how busy its machine's processors are.
     counts_busy: bool,
     /// The queue's record it was told of, which another account than
@@ -9384,6 +9392,7 @@ impl<S: Store> Shared<S> {
             eases: _,
             rests: _,
             eases_onto: _,
+            here_mark,
             settles,
             lends_from,
             feeds_to,
@@ -9519,6 +9528,7 @@ impl<S: Store> Shared<S> {
             realm: hello.realm,
             starter: starter.map(Arc::new),
             fences_held,
+            here_mark,
             counts_busy,
             queue_record: queue_record.map(|file| {
                 Arc::new(ToldQueue {
@@ -12864,7 +12874,22 @@ impl<S: Store> Shared<S> {
         // Which machine made this one, so a room that one made too
         // can tell this is a room beside it.
         here.made_by = self.reads_its_maker().ok();
+        // Whether the person is at it, where the node is told the
+        // file that says: a room reads none of this machine's files.
+        here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
         here
+    }
+
+    /// Whether the person is at the machine that made this one, as
+    /// that machine last said it over its link, with when the file
+    /// that says so was written there and when this machine heard
+    /// it ([`facts::Machine::here_mark`]): none where this node
+    /// reads no maker for itself ([`Self::reads_its_maker`]), keeps
+    /// no record of that machine, or its maker said none.
+    fn makers_here_mark(&self) -> Option<facts::HereMark> {
+        let maker = self.reads_its_maker().ok()?;
+        let mut machines = self.store.machines().into_iter();
+        machines.find(|one| one.name == maker)?.here_mark
     }
 
     /// The realm's kit as this node was given it, if it was.
@@ -13998,6 +14023,7 @@ impl<S: Store> Shared<S> {
             Request::Business => Ok(Response::Business(self.business())),
             Request::Rests => Ok(Response::Rests(self.rests())),
             Request::Machine => Ok(Response::Machine(Box::new(self.measure_said()))),
+            Request::HereMark => Ok(Response::HereMark(self.makers_here_mark())),
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
             Request::Machines => Ok(Response::Machines(
@@ -29169,6 +29195,8 @@ mod tests {
     mod nowhere;
     // And who says how lines fare where a listing tells processes.
     mod fares_listed;
+    // And whether the person is at the machine that made this one.
+    mod here_mark;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
@@ -29540,6 +29568,7 @@ mod tests {
             eases: None,
             rests: None,
             eases_onto: None,
+            here_mark: None,
             lends_from: None,
             feeds_to: None,
             lend: None,
@@ -29973,6 +30002,7 @@ mod tests {
             eases: None,
             rests: None,
             eases_onto: None,
+            here_mark: None,
             settles,
             lends_from: None,
             feeds_to: None,
