@@ -66,7 +66,7 @@ struct Written {
 /// follows it goes with a cut that takes what it joined; one such is
 /// never kept before another. Quoted, a peer's words read as what it
 /// said, never as an act of the steer's own.
-pub(super) fn one_line(said: &str) -> String {
+pub(crate) fn one_line(said: &str) -> String {
     let each: Vec<char> = crate::forage::one_line(said).chars().collect();
     let mut quoted = String::from('"');
     let mut kept = 0;

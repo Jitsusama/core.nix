@@ -272,7 +272,9 @@ async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
     assert_eq!(
         said,
         json!({"Err": "7WRKR1 isn't carried to tern, as the start that brings it back there \
-                       would be refused: tern refuses: not yet keyed"}),
+                       would be refused: tern refuses: \"not yet keyed\"; 7WRKR1 was told \
+                       nothing and this node kept nothing of its carry, so it can be asked \
+                       again once tern carries no taint that refuses it"}),
         "refused in one line that names why the room would refuse its start"
     );
     assert_eq!(

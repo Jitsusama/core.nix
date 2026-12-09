@@ -7457,35 +7457,41 @@ fn carried_starts_nowhere(to: &str) -> String {
     )
 }
 
-/// The most characters of a taint's reason a carry's refusal says.
-const TAINT_SAID_MOST: usize = 200;
-
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
 /// node gave it, as from its maker's marks or the taints file
-/// ([`placement::taints`], [`Shared::others`]). The reason is said
-/// on one line and cut to [`TAINT_SAID_MOST`] characters, since it
-/// is another machine's free text or a file's. The
+/// ([`placement::taints`], [`Shared::others`]), as this node holds
+/// that machine's facts when the carry is asked. Its reason is
+/// another machine's free text or a file's, so it is said as
+/// [`crate::carry::refusal::one_line`] quotes and cuts it, and one
+/// blank once laid on one line by the taint's key, quoted the same. The
 /// start that brings a session back tolerates none
 /// ([`crate::carry::arriving`]), and placement refuses such a machine
 /// whoever names it, so that start, asked once the session had ended
 /// here, would start nowhere. Judged by the node's own carries
 /// ([`Shared::carry_from_here`]) before a session is told; the ask a
 /// carry's command makes of its starts ([`Shared::would_take`]) places
-/// each, so it weighs the same there.
+/// each, so it weighs the same there. That judging tells the session
+/// nothing and writes nothing ([`Shared::carry_judged_from_here`]),
+/// which the refusal says of the one session it names: of a carry of
+/// several, one told before it stays told and kept.
 fn arrival_tainted(address: &str, there: &facts::Machine) -> Option<String> {
+    use crate::carry::refusal::one_line;
     let taints = placement::taints(there);
     let taint = taints
         .iter()
         .find(|taint| taint.effect == crate::declared::Effect::Never)?;
-    let why: String = forage::one_line(&taint.why)
-        .chars()
-        .take(TAINT_SAID_MOST)
-        .collect();
+    let why = if forage::one_line(&taint.why).trim().is_empty() {
+        format!("its taint {} says no reason", one_line(&taint.key))
+    } else {
+        one_line(&taint.why)
+    };
     Some(format!(
         "{address} isn't carried to {to}, as the start that brings it back there would be \
-         refused: {to} refuses: {why}",
+         refused: {to} refuses: {why}; {address} was told nothing and this node kept \
+         nothing of its carry, so it can be asked again once {to} carries no taint that \
+         refuses it",
         to = there.name
     ))
 }
@@ -36145,7 +36151,7 @@ esac
     // it back: one of effect `never` refused that start once the session
     // had ended here. A taint that only would rather not refuses none,
     // and the reason a taint gives, another machine's free text, is
-    // said on one line (council 000100).
+    // said on one line (council 000100), quoted (000101).
     #[tokio::test]
     async fn an_ordered_carry_isnt_sent_where_a_taint_refuses_its_arrival() {
         let (none, fence) = (("none", UNFENCED), ("fence", UNFENCED));
@@ -36158,7 +36164,9 @@ esac
             harbour_ordered_to(none, fence, &tern).await,
             Err(
                 "HARBOR isn't carried to tern, as the start that brings it back there would be \
-                 refused: tern refuses: not yet keyed"
+                 refused: tern refuses: \"not yet keyed\"; HARBOR was told nothing and this \
+                 node kept nothing of its carry, so it can be asked again once tern carries \
+                 no taint that refuses it"
                     .to_owned()
             ),
             "a machine whose taint refuses every start it doesn't tolerate takes no carry"
@@ -36169,7 +36177,9 @@ esac
             harbour_ordered_to(none, fence, &tern).await,
             Err(
                 "HARBOR isn't carried to tern, as the start that brings it back there would be \
-                 refused: tern refuses: down orchestrator: push"
+                 refused: tern refuses: \"down orchestrator: push\"; HARBOR was told nothing \
+                 and this node kept nothing of its carry, so it can be asked again once \
+                 tern carries no taint that refuses it"
                     .to_owned()
             ),
             "a reason that breaks its line is said on one"
