@@ -1178,7 +1178,12 @@ or launchd, and [`home.nix`][2] the account's.
   an hour old, said in its sentence from a gibibyte, and one that grew
   5 GiB or more is listed beside the ten biggest, so a leak shows by name
   before it's big. A folder that measurement didn't size isn't said to
-  grow. `src/ledger.rs` holds it.
+  grow. `src/ledger.rs` holds it. A quest's scratch holding more than
+  5 GiB is listed beside them too, says in its sentence that it's past
+  what a quest's scratch is meant to stay under, and carries that budget
+  as `over`, for whoever judges the quest to read; nothing is taken for
+  it, since a budget says and never acts. On 9 December five quests'
+  scratch on one laptop held 10 to 19 GB each and read as any holder did.
 - **Keeps.** `disk-guard keeps FOLDER add REASON...` tells the account's
   guard never to clear anything in a folder, or holding one, for Joel's
   reason, every word after `add` kept as typed, so a flag for the command

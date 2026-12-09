@@ -26,6 +26,12 @@ pub const SHOWN: usize = 10;
 /// biggest, so a leak shows by name before it's big.
 const GROWING: u64 = 5 << 30;
 
+/// How much a quest's scratch may hold before its holder says it's past
+/// that and is listed whatever its rank: said, for whoever judges the
+/// quest, and never acted on. On 9 December five quests' scratch on one
+/// laptop held 10 to 19 GB each, and nothing told them from the rest.
+pub const QUEST_BUDGET: u64 = 5 << 30;
+
 /// How much a holder must have grown in a day for its sentence to say so.
 const SAID_GROWING: u64 = 1 << 30;
 
@@ -99,6 +105,9 @@ pub struct Holder {
     /// How much it grew within the last day, from the ledger, when it did.
     #[serde(default)]
     pub grew: Option<Growth>,
+    /// The budget it's past, when it's a quest's scratch holding more.
+    #[serde(default)]
+    pub over: Option<u64>,
     pub says: String,
 }
 
@@ -455,9 +464,15 @@ impl Offers {
     }
 }
 
-/// The biggest holders, and any that grew fast, from what was measured,
-/// what the last survey offered, none before the first, the trees it kept
-/// for their use, and how much each grew in the last day.
+/// The budget a place holding `bytes` is past, when it has one and is.
+fn over(place: &Place, bytes: u64) -> Option<u64> {
+    (place.owner.kind == Kind::Quest && bytes > QUEST_BUDGET).then_some(QUEST_BUDGET)
+}
+
+/// The biggest holders, and any that grew fast or is past its budget,
+/// from what was measured, what the last survey offered, none before the
+/// first, the trees it kept for their use, and how much each grew in the
+/// last day.
 pub fn holders(
     measured: &[(Place, u64)],
     offered: Option<&Offers>,
@@ -475,8 +490,9 @@ pub fn holders(
     sized
         .into_iter()
         .enumerate()
-        .filter(|(rank, (place, _))| {
+        .filter(|(rank, (place, bytes))| {
             *rank < SHOWN
+                || over(place, *bytes).is_some()
                 || grew
                     .get(&place.path)
                     .is_some_and(|grew| grew.bytes >= GROWING)
@@ -508,6 +524,7 @@ pub fn holders(
                 why,
                 kept: None,
                 grew: grew.get(&place.path).copied(),
+                over: over(place, *bytes),
                 says: String::new(),
             };
             holder.says = says(&holder, home);
@@ -531,9 +548,17 @@ pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: O
 }
 
 /// What a holder says: whose it is, how much it holds, what keeps it or
-/// how much of it the guard clears, and how much it grew in a day.
+/// how much of it the guard clears, the budget it's past, and how much it
+/// grew in a day.
 fn says(holder: &Holder, home: Option<&Path>) -> String {
     let said = held(holder, home);
+    let said = match holder.over {
+        Some(budget) => format!(
+            "{said} That's past the {} a quest's scratch is meant to stay under.",
+            shown(budget)
+        ),
+        None => said,
+    };
     match holder.grew {
         Some(grew) if grew.bytes >= SAID_GROWING => {
             format!(
