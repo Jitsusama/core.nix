@@ -185,8 +185,10 @@ fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A state named `name` whose stops' folder gives no listing at all,
-/// a file standing in its place, beside what the journal says of it.
+/// A state named `name` where a resume of everything was asked for in
+/// the thread `t`, which offers Joel an approval, and whose stops'
+/// folder gives no listing at all, a file standing in its place;
+/// beside it, what the journal says of that folder.
 fn unlisted(name: &str) -> (PathBuf, String) {
     let dir = state(name);
     asked(&dir, &["everything"]);
