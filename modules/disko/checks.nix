@@ -19,7 +19,9 @@
   '';
 
   # Data chunks are balanced only while too little of the disk is in no
-  # chunk, a step fuller each time, stopping as soon as enough is free.
+  # chunk, a step fuller each time, stopping as soon as enough is free,
+  # and metadata chunks are packed only with enough in no chunk and while
+  # they hold empty more than half of what's in them.
   chunks-are-given-back-only-while-short =
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
@@ -69,7 +71,7 @@
       autoScrub.enable && autoScrub.fileSystems == [ "/" ]
     );
 
-  # The root's data chunks are given back each night, from a bounded unit
+  # The root's empty chunks are given back each night, from a bounded unit
   # that waits behind other work.
   chunks-are-given-back-each-night =
     let
