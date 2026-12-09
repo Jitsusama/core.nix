@@ -10,7 +10,11 @@
 //! folder, it is the one program the portal runs: by its own words,
 //! through no `sh`, what a session's record says of itself going as
 //! one word of JSON, which the shell holds to an id that is a plain
-//! word and a folder that is a whole path.
+//! word and a folder that is a whole path. A session that ran under
+//! a fence is handed over with that fence's word as the one thing
+//! it is started with again, as the shell's own wake of one nothing
+//! holds does (`reopensUnwoken`), so it never comes back looser
+//! than it ran; one whose record names no fence isn't handed over.
 
 use std::process::{Command, Stdio};
 use std::thread;
@@ -32,12 +36,18 @@ const ANSWERS: Duration = Duration::from_secs(5);
 /// How long between two looks at whether it has answered.
 const LOOKS: Duration = Duration::from_millis(20);
 
-/// What brings a closed session back: its id, which is pi's own, and
-/// the folder it worked in.
+/// What the harness reads a session's fence from, as the shell
+/// passes it on to one it starts again.
+const FENCE: &str = "PI_SANDBOX";
+
+/// What brings a closed session back: its id, which is pi's own, the
+/// folder it worked in, and the fence it ran under, none where it
+/// ran under none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Back {
     pub id: String,
     pub folder: String,
+    pub fence: Option<&'static str>,
 }
 
 /// What brings back the session of a cell that was closed, read from
@@ -48,7 +58,8 @@ pub struct Back {
 /// # Errors
 ///
 /// The node never said the session, said it ran on another machine,
-/// or said no folder that is a whole path.
+/// said no folder that is a whole path, or said no fence it ran
+/// under, not even that it ran under none.
 pub fn back(cell: &Cell, session: Option<&Value>) -> Result<Back, String> {
     let Some(session) = session else {
         return Err("the node never said its session".to_owned());
@@ -61,20 +72,35 @@ pub fn back(cell: &Cell, session: Option<&Value>) -> Result<Back, String> {
         return Err(format!("it ran on {there}, where nothing reopens one yet"));
     }
     let folder = session["presence"]["cwd"].as_str();
-    match folder.filter(|folder| folder.starts_with('/')) {
-        Some(folder) if !cell.session.is_empty() => Ok(Back {
-            id: cell.session.clone(),
-            folder: folder.to_owned(),
-        }),
-        _ => Err("the node never said its folder".to_owned()),
-    }
+    let folder = folder.filter(|folder| folder.starts_with('/'));
+    let Some(folder) = folder.filter(|_| !cell.session.is_empty()) else {
+        return Err("the node never said its folder".to_owned());
+    };
+    let fence = match session["presence"]["fence"].as_str() {
+        Some("none") => None,
+        Some("fence") => Some("fence"),
+        Some("strict") => Some("strict"),
+        _ => return Err("its record names no fence it can come back under".to_owned()),
+    };
+    Ok(Back {
+        id: cell.session.clone(),
+        folder: folder.to_owned(),
+        fence,
+    })
 }
 
 /// The words after the shell's command that hand sessions over to
 /// reopen: an object that lists them, since the shell's command
-/// doesn't pass a bare list through whole.
+/// doesn't pass a bare list through whole. One that ran under a
+/// fence is started with that fence again, and with nothing else.
 fn words(backs: &[Back]) -> [String; 5] {
-    let session = |back: &Back| json!({"id": back.id, "cwd": back.folder});
+    let session = |back: &Back| {
+        let mut said = json!({"id": back.id, "cwd": back.folder});
+        if let Some(fence) = back.fence {
+            said["env"] = json!({ FENCE: fence });
+        }
+        said
+    };
     let sessions: Vec<Value> = backs.iter().map(session).collect();
     let handed = json!({ "sessions": sessions }).to_string();
     ["ipc", "call", "sessions", "reopen", &handed].map(str::to_owned)
@@ -147,6 +173,8 @@ fn took(ended_well: bool, answered: &str, erred: &str) -> Result<(), Failure> {
 
 #[cfg(test)]
 mod tests {
+    use test_pace::Timed;
+
     use super::*;
     use crate::cells::Standing;
 
@@ -164,7 +192,15 @@ mod tests {
         Back {
             id: "0d6c".to_owned(),
             folder: "/home/joel/world/trees/gate-1".to_owned(),
+            fence: None,
         }
+    }
+
+    /// A session's record as the node says one here in the gate's
+    /// folder, under the fence named.
+    fn under(fence: &Value) -> Value {
+        json!({"here": true,
+            "presence": {"cwd": "/home/joel/world/trees/gate-1", "fence": fence}})
     }
 
     /// A shell standing in for the shell's command: it reads the
@@ -177,18 +213,50 @@ mod tests {
 
     #[test]
     fn a_session_here_in_a_folder_the_node_said_is_brought_back_by_its_id_and_folder() {
-        let here = json!({"here": true, "presence": {"cwd": "/home/joel/world/trees/gate-1"}});
+        let here = under(&json!("none"));
         assert_eq!(back(&cell("0d6c"), Some(&here)), Ok(gate()));
         // A record that doesn't say where is read as one here, as a
         // join reads it.
-        let unsaid = json!({"presence": {"cwd": "/home/joel/world/trees/gate-1"}});
+        let mut unsaid = here;
+        unsaid.as_object_mut().expect("a record").remove("here");
         assert_eq!(back(&cell("0d6c"), Some(&unsaid)), Ok(gate()));
+    }
+
+    #[test]
+    fn a_session_comes_back_under_the_fence_it_ran_under_or_not_at_all() {
+        for fence in ["fence", "strict"] {
+            let fenced = back(&cell("0d6c"), Some(&under(&json!(fence))));
+            let fenced = fenced.expect("it names its fence");
+            assert_eq!(fenced.fence, Some(fence));
+            assert_eq!(
+                Back {
+                    fence: None,
+                    ..fenced
+                },
+                gate()
+            );
+        }
+        // One that doesn't say it ran under none might come back
+        // looser than it ran, so nothing brings it back.
+        for unsaid in [
+            json!(null),
+            json!("off"),
+            json!(""),
+            json!(true),
+            json!("Strict"),
+        ] {
+            assert_eq!(
+                back(&cell("0d6c"), Some(&under(&unsaid))),
+                Err("its record names no fence it can come back under".to_owned()),
+                "a session whose fence is said as {unsaid} is brought back"
+            );
+        }
     }
 
     #[test]
     fn a_session_elsewhere_or_with_no_whole_folder_has_nothing_to_bring_it_back() {
         let said = |session: Value| back(&cell("0d6c"), Some(&session)).expect_err("none");
-        let folder = json!({"cwd": "/home/joel/notes"});
+        let folder = json!({"cwd": "/home/joel/notes", "fence": "none"});
         assert_eq!(
             said(json!({"here": false, "machine": "kestrel", "presence": folder})),
             "it ran on kestrel, where nothing reopens one yet"
@@ -209,9 +277,9 @@ mod tests {
         );
         for no_folder in [
             json!({"here": true}),
-            json!({"presence": {"cwd": "notes"}}),
-            json!({"presence": {"cwd": 7}}),
-            json!({"presence": {"cwd": ""}}),
+            json!({"presence": {"cwd": "notes", "fence": "none"}}),
+            json!({"presence": {"cwd": 7, "fence": "none"}}),
+            json!({"presence": {"cwd": "", "fence": "none"}}),
         ] {
             assert_eq!(said(no_folder), "the node never said its folder");
         }
@@ -232,6 +300,7 @@ mod tests {
         let notes = Back {
             id: "0e7d".to_owned(),
             folder: "/home/joel/my \"notes\"".to_owned(),
+            fence: Some("strict"),
         };
         let said = words(&[gate(), notes]);
         assert_eq!(said[..4], ["ipc", "call", "sessions", "reopen"]);
@@ -240,7 +309,8 @@ mod tests {
             handed,
             json!({"sessions": [
                 {"id": "0d6c", "cwd": "/home/joel/world/trees/gate-1"},
-                {"id": "0e7d", "cwd": "/home/joel/my \"notes\""},
+                {"id": "0e7d", "cwd": "/home/joel/my \"notes\"",
+                    "env": {"PI_SANDBOX": "strict"}},
             ]})
         );
     }
@@ -271,9 +341,22 @@ mod tests {
         assert_eq!(unasked.exit, Exit::Unavailable);
         assert_eq!(unasked.what, "the shell wasn't asked to reopen it");
         // One that never answers is waited on no longer than it has,
-        // and may have reopened it all the same.
-        let silent = handed(stand_in("sleep 30"), &[gate()], Duration::from_millis(60))
-            .expect_err("it said nothing in time");
+        // ended so none is left behind, and may have reopened it all
+        // the same.
+        let never = Duration::from_secs(30);
+        let started = Timed::start().short_of(never);
+        let silent = handed(
+            stand_in("exec sleep 30"),
+            &[gate()],
+            Duration::from_millis(60),
+        )
+        .expect_err("it said nothing in time");
+        let soon = Duration::from_secs(5);
+        assert!(
+            started.within(soon),
+            "a shell that never answered was waited on: it {}",
+            started.said(soon)
+        );
         assert_eq!(silent.exit, Exit::Unavailable);
         assert_eq!(silent.what, "the shell may not have reopened it");
         assert_eq!(silent.why.as_deref(), Some("qs hadn't answered in 0 s"));

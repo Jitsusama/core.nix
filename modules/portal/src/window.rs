@@ -1674,13 +1674,15 @@ mod tests {
         }
 
         /// What the window has had the shell reopen since this was
-        /// last read, each session by its id and folder, each time
-        /// it did apart.
+        /// last read, each session by its id and folder, and its
+        /// fence where it ran under one, each time it did apart.
         fn reopens(&self) -> Vec<String> {
+            let one = |(_, back): &(Cell, Back)| {
+                let fenced = back.fence.map(|fence| format!(" under {fence}"));
+                format!("{} {}{}", back.id, back.folder, fenced.unwrap_or_default())
+            };
             let said = |shut: Vec<(Cell, Back)>| {
-                let backs = shut
-                    .iter()
-                    .map(|(_, back)| format!("{} {}", back.id, back.folder));
+                let backs = shut.iter().map(one);
                 backs.collect::<Vec<String>>().join(", ")
             };
             self.reopened.try_iter().map(said).collect()
@@ -7024,10 +7026,47 @@ mod tests {
         opened.window.hear(Told::Reach(took)).expect("it hears");
     }
 
-    /// A session here that works in a worktree named for `address`.
+    /// A session here that works in a worktree named for `address`,
+    /// under no fence.
     fn works_here(address: &str) -> Value {
         let folder = format!("/home/joel/world/trees/{}", address.to_lowercase());
-        json!({"here": true, "presence": {"cwd": folder}})
+        json!({"here": true, "presence": {"cwd": folder, "fence": "none"}})
+    }
+
+    /// That session as its record says it ran under `fence`.
+    fn fenced(address: &str, fence: &Value) -> Value {
+        let mut session = works_here(address);
+        session["presence"]["fence"] = fence.clone();
+        session
+    }
+
+    #[test]
+    fn a_cell_that_ran_under_a_fence_comes_back_under_it_and_one_that_names_none_doesn_t() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", |address| {
+            fenced(address, &json!("strict"))
+        });
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("u");
+        assert_eq!(
+            opened.reopens(),
+            ["MIRROR /home/joel/world/trees/mirror under strict"]
+        );
+        // A record that says nothing of a fence might be a fenced
+        // cell's: it is brought back by nothing here.
+        closes_with(&mut opened, "dd", |address| fenced(address, &Value::Null));
+        node_lets_go(&mut opened, "GATE01");
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "can't bring Gate on a Room back \u{b7} its record names no fence it can come back \
+             under"
+        );
+        assert_eq!(
+            opened.reopens(),
+            [""; 0],
+            "a cell that names no fence was handed to the shell"
+        );
     }
 
     #[test]
@@ -7057,6 +7096,7 @@ mod tests {
         let back = Back {
             id: "MIRROR".to_owned(),
             folder: "/home/joel/world/trees/mirror".to_owned(),
+            fence: None,
         };
         let cell = Cell {
             address: "MIRROR".to_owned(),
@@ -7191,6 +7231,7 @@ mod tests {
         Back {
             id: "ROOMS1".to_owned(),
             folder: "/home/joel/world/trees/rooms1".to_owned(),
+            fence: None,
         }
     }
 

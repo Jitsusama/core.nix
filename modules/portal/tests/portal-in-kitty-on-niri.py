@@ -51,9 +51,10 @@ by its deadline:
   and Return close it: the line says it is closing, and once the stand-in
   node says it has ended its row goes and the line says it closed, no key
   pressed; then u has the line say the cell is being brought back in a
-  window of its own, which takes the portal handing its session and folder
-  to the `qs` on the path, a stand-in for the desktop's shell that tells
-  the stand-in node the session runs again, and its row returns and the
+  window of its own, which takes the portal handing its session, its folder
+  and the fence it ran under to the `qs` on the path, a stand-in for the
+  desktop's shell that tells the stand-in node the session runs again under
+  that fence, and its row returns and the
   line says it is back, no key pressed; and `:q` and
   Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two

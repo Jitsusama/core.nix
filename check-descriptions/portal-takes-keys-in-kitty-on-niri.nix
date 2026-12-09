@@ -21,8 +21,8 @@
   cut at the list's width is said whole beside it once it is chosen, asks at d twice
   over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
   says it is closing, its row going and the line saying it closed with no key pressed
-  once the node says it ended, and at u hands that cell's session and folder to a stand-in
-  for the desktop's shell in the words its door takes, the line saying it is being brought
+  once the node says it ended, and at u hands that cell's session, its folder and the fence it
+  ran under to a stand-in for the desktop's shell in the words its door takes, the line saying it is being brought
   back in a window of its own, its row returning and the line saying it is back once the
   node says it runs,
   lists at g and O the parts of

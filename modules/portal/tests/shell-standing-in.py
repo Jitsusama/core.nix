@@ -5,12 +5,17 @@
 Run as `qs`, the command the portal runs to have the shell bring closed
 sessions back. It holds the portal to the words the shell's door takes:
 HANDED is one object whose `sessions` lists each session by its `id`, a
-plain word, and the folder it worked in as `cwd`, a path from the root.
-Anything else is answered as the shell refuses it, in words that begin
-"refused: ". Nothing here starts a session again, so it says which it was
-handed to the stand-in node (node-standing-in.py), whose socket is named by
-SHELL_STANDING_IN_TELLS, which holds each among its cells once more; then it
-answers "taken", as the shell does once it has taken them all.
+plain word, and the folder it worked in as `cwd`, a path from the root. A
+session may name what it is started with again as `env`, of which the shell
+passes on its fence alone, so here it is held to naming PI_SANDBOX as
+"fence" or "strict" and nothing else. Anything else is answered as the
+shell refuses it, in words that begin "refused: ". Nothing here starts a
+session again, so it says which it was handed, and the fence each would
+start under, to the stand-in node (node-standing-in.py), whose socket is
+named by SHELL_STANDING_IN_TELLS. That node holds each among its cells once
+more only where the fence is the one its session ran under; then this
+answers "taken", as the shell does once it has taken them all, or how many
+of them it took.
 """
 
 import json
@@ -23,10 +28,25 @@ import sys
 DOOR = ["ipc", "call", "sessions", "reopen"]
 # What the shell takes for a session's id: a plain word.
 PLAIN = re.compile(r"[A-Za-z0-9._-]+")
+# What a session started again reads its fence from, the fences one is
+# started under, and how the stand-in node says a session ran under none.
+FENCE = "PI_SANDBOX"
+FENCES = ["fence", "strict"]
+UNFENCED = "none"
 
 
-def handed(words: list[str]) -> list[str] | None:
-    """Give the ids of the sessions handed over in the words the door takes, or nothing."""
+def fence(session: dict[str, object]) -> str | None:
+    """Give the fence a session handed over starts under, or nothing where it names more."""
+    env = session.get("env")
+    if env is None:
+        return UNFENCED
+    if isinstance(env, dict) and list(env) == [FENCE] and env[FENCE] in FENCES:
+        return str(env[FENCE])
+    return None
+
+
+def handed(words: list[str]) -> list[dict[str, object]] | None:
+    """Give each session handed over in the words the door takes, by its id and fence."""
     if words[:-1] != DOOR:
         return None
     try:
@@ -36,12 +56,13 @@ def handed(words: list[str]) -> list[str] | None:
     if not isinstance(sessions, list):
         return None
     taken = [
-        session["id"]
+        {"id": session["id"], "fence": fence(session)}
         for session in sessions
         if isinstance(session, dict)
         and isinstance(session.get("id"), str)
         and PLAIN.fullmatch(session["id"])
         and str(session.get("cwd")).startswith("/")
+        and fence(session) is not None
     ]
     return taken if taken and len(taken) == len(sessions) else None
 

@@ -451,6 +451,7 @@ mod tests {
         let back = |id: &str| Back {
             id: id.to_owned(),
             folder: format!("/home/joel/{id}"),
+            fence: None,
         };
         let shut = vec![
             (cell("GATE01"), back("0d6c")),

@@ -21,11 +21,13 @@ answers one it handed on, and a moment later every watch of cells still open
 is told that cell has gone, as a session that closed is no more among the
 node's cells; the one whose session ended is refused, the node holding
 nothing at its address. Every session works in a worktree but the
-steward's, which works in a folder. The stand-in for the desktop's shell
-(shell-standing-in.py) says here which sessions it brought back, by an ask
-no node has, as nothing in a check starts a session again: a moment later
-each is among the cells once more, and every watch of cells still open is
-told so, as a session started again registers. Once a file is there beside SOCKET, named as
+steward's, which works in a folder, and every one ran under no fence but
+the launcher's, which ran strict. The stand-in for the desktop's shell
+(shell-standing-in.py) says here which sessions it brought back and the
+fence it started each under, by an ask no node has, as nothing in a check
+starts a session again: a moment later each that came back under the fence
+it ran under is among the cells once more, and every watch of cells still
+open is told so, as a session started again registers. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
 it's ended.
@@ -123,6 +125,10 @@ REOPENED = "standing-in-reopened"
 RUNS = 6.0
 # Where the one session that works outside a worktree does.
 FOLDERS = {"STEWRD": "/home/joel/notes"}
+# The fence the one fenced session ran under, which is the cell the check
+# closes and brings back, and how a session's record says it ran under none.
+FENCED = {"LAUNCH": "strict"}
+UNFENCED = "none"
 # How long the cell that needs Joel has waited on him, which its row in the
 # finder says as "2 h" for the half hour after the check starts.
 WAITED = dt.timedelta(hours=2, minutes=30)
@@ -232,10 +238,11 @@ def talks() -> list[dict[str, object]]:
 
 
 def presence(now: str, address: str) -> dict[str, object]:
-    """Give a session's presence: the three lines it keeps, and where it works."""
+    """Give a session's presence: the three lines it keeps, where it works and its fence."""
     said = {"landed": LANDED, "now": now, "waitingOn": WAITS_ON}
     works = FOLDERS.get(address, f"/home/joel/core.nix/trees/{address.lower()}")
-    return {"strip": {line: {"text": text} for line, text in said.items()}, "cwd": works}
+    strip = {line: {"text": text} for line, text in said.items()}
+    return {"strip": strip, "cwd": works, "fence": FENCED.get(address, UNFENCED)}
 
 
 def session(address: str, command: list[str]) -> dict[str, object]:
@@ -369,9 +376,13 @@ def closed(address: str) -> None:
 
 
 def shut(sessions: object) -> list[tuple[str, str, str, str]]:
-    """Give the closed cells whose sessions are among those named."""
+    """Give the closed cells whose sessions are among those named, each under its own fence."""
     named = sessions if isinstance(sessions, list) else []
-    return [of for of in CELLS if of[0] in CLOSED and f"id-{of[0]}" in named]
+    return [
+        of
+        for of in CELLS
+        if of[0] in CLOSED and {"id": f"id-{of[0]}", "fence": FENCED.get(of[0], UNFENCED)} in named
+    ]
 
 
 def reopened(sessions: object, quiet: Path) -> None:
