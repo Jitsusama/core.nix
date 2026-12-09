@@ -1035,3 +1035,48 @@ fn ctrl_c_spelt_out_with_its_modifiers_first_closes_a_window_that_stays() {
     );
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
+
+// The same key with a lock on: a spelling counts Caps Lock and Num
+// Lock among a key's modifiers, and neither is a key held, so Ctrl+C
+// under one is Ctrl+C still. With Shift held it is another key, as
+// it is to a terminal that spells nothing out, and closes nothing.
+#[test]
+fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_not() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{1b}[99;6u");
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "with Shift held it closes nothing, and Return joins again: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "it stays again as that join ends: {:?}",
+        window.said
+    );
+    window.press("\u{1b}[99;69u");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "as a shell says Ctrl+C: {:?}",
+        window.said
+    );
+    assert_eq!(
+        asked(dir.path()).lines().count(),
+        2,
+        "joined once more, as Return was pressed once"
+    );
+}
