@@ -107,14 +107,28 @@ impl DoneFile {
     }
 
     /// Each message the file says was done no more than a day before
-    /// `now`; none from no file, or one that doesn't read as it's written.
+    /// `now`; none from no file, or one that doesn't read as it's written,
+    /// which is said, as a file not yet there isn't: that's a first run.
     pub fn read(&mut self, now: u64) -> Vec<Raised> {
-        let kept: Vec<Kept> = self
-            .path
-            .as_deref()
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        let Some(path) = self.path.as_deref() else {
+            return Vec::new();
+        };
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+            Err(error) => {
+                eprintln!("<4>couldn't read the messages done with: {error}");
+                return Vec::new();
+            }
+        };
+        let kept: Vec<Kept> = match serde_json::from_str(&text) {
+            Ok(kept) => kept,
+            // serde says where it stopped reading, never what it read.
+            Err(error) => {
+                eprintln!("<4>the messages done with aren't as they were kept: {error}");
+                return Vec::new();
+            }
+        };
         kept.into_iter()
             .filter(|one| now.saturating_sub(one.done) <= KEPT)
             .filter_map(Kept::raised)
