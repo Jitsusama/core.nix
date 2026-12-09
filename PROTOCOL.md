@@ -19104,7 +19104,7 @@ in milliseconds.
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
 | `carry` with `quest` and `to` | `carried`, where its sessions went, as `mycelium carry` says it |
-| `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, and `unread`, each session not read |
+| `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
 
 A record carries `key` (`session:<id>`, `machine:<name>`,
 `message:<id>`, `team:<address>`, `network:<name>`, `cell:<name>`,
@@ -20264,7 +20264,17 @@ started, ends badly, prints no answer, or has not both printed one
 and ended within `within`, when it is ended. A machine's answer holds a
 mebibyte of text at most: the session whose lines would pass it
 keeps those that fit and says `more`, and each session after it is
-`unread`. The node keeps nothing of a recall or of its answer, and
+`unread`. Beside `unread` the answer carries `unread_why`, an object,
+empty where none is unread, from the id of each session unread to
+why it is: one of these lines, the first of them that holds.
+`not on this machine`; `no reader here`; `not in time`, of a reader
+ended as `within` ran out; `its reader answered nothing`, of one
+that failed any other way; `left out by its reader`;
+`its answer was out of shape`; `past a mebibyte of text`. Each is a
+line of the node's own, 96 characters at most, and never a word a
+reader or an asker wrote. A node from before the field says no
+`unread_why`, so its caller tells it from one that says why. The
+node keeps nothing of a recall or of its answer, and
 its log says that a reader answered nothing and how it failed,
 with no word asked for, session named or line found. A daemon that
 is no machine's node refuses a `recall` as `refused`, and a node

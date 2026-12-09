@@ -23,7 +23,7 @@ pub(super) async fn skiff(dir: &Path) -> (Speaking, Node) {
 }
 
 /// [`skiff`], its node keeping what it knows in `store`.
-async fn skiff_keeping(dir: &Path, store: &Memory) -> (Speaking, Node) {
+pub(super) async fn skiff_keeping(dir: &Path, store: &Memory) -> (Speaking, Node) {
     let socket = socket_in(dir);
     let dials = Vec::<Piped>::new();
     let node = node_sharing(store, "skiff", dials, None, &socket, None);
@@ -54,7 +54,7 @@ fn reader(dir: &Path, then: &str) {
 
 /// Leaves skiff's node in `dir` a reader, before it starts, that does
 /// `script`, a shell's words, whole.
-fn reader_doing(dir: &Path, script: &str) {
+pub(super) fn reader_doing(dir: &Path, script: &str) {
     let beside = dir.join("skiff");
     // This account's alone to enter, as the node asks of its socket's.
     fs::DirBuilder::new()
@@ -227,7 +227,7 @@ async fn a_recall_is_answered_from_what_this_machines_reader_says() {
     named.sort_unstable();
     assert_eq!(
         named,
-        ["id", "recalled", "took", "unread"],
+        ["id", "recalled", "took", "unread", "unread_why"],
         "and nothing else the reader said is in the answer: {answered}"
     );
     assert_eq!(

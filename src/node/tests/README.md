@@ -436,6 +436,11 @@ areas sharing one would hide one from a reader:
   once an hour for each socket and error, with its process, the
   error and what holds at that socket, and the clock says how many
   more went unsaid, with the last four of them.
+- `unread_why.rs`: why a recall leaves a session unread, said beside
+  `unread` in one of a few fixed lines for each: on another machine,
+  no reader here, a reader that answered nothing or not in time, a
+  session its reader left out or answered out of shape, and one past
+  the mebibyte.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that
