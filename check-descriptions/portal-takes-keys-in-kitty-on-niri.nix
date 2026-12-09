@@ -18,7 +18,10 @@
   the list, and to what every cell says of itself, did lately, was last told by him and
   last murmured under each cell, where a word typed keeps the two cells that say it, were
   told it or murmured it with the rows of each that hold it, and a row
-  cut at the list's width is said whole beside it once it is chosen, asks at d twice
+  cut at the list's width is said whole beside it once it is chosen, and a word only the log
+  of one cell's session holds, written as pi writes its own, keeps that cell with what he
+  typed to it and what its model wrote back, a row each, and nothing a tool printed or the
+  model thought, asks at d twice
   over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
   says it is closing, its row going and the line saying it closed with no key pressed
   once the node says it ended, and at u hands that cell's session, its folder, the fence it
