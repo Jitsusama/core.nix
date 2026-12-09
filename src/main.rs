@@ -9857,6 +9857,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         reached: None,
         takes,
         told: None,
+        unstarted: None,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {

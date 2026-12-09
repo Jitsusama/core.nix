@@ -1307,6 +1307,12 @@ fn reached_now(sessions: &[Session], on: &str, target: &Target) -> Option<Vec<St
 /// last did, this machine's node having said them since.
 const BY_THE_NODES_WORDS: &str = "Joining by the node's words of now.";
 
+/// What a join says where the node's words of now name `program`,
+/// which can't be started here for `error`.
+fn unstarted_line(program: &str, error: &io::Error) -> String {
+    format!("{program} can't be started here ({error}), so this join runs the words it ran last.")
+}
+
 /// What this machine's node says of a carry of one session from one
 /// machine.
 enum Carried {
@@ -1545,6 +1551,27 @@ pub struct Over {
     /// as long as it stands ([`tells`]); none where its terminal says
     /// no window, as a hold's program's never does.
     pub told: Option<Told>,
+    /// The words taken of the node last that started no program
+    /// here, as where they name one this terminal can't find: they
+    /// are taken no more while the node says the same, the words
+    /// run before them standing.
+    pub unstarted: Option<Vec<String>>,
+}
+
+/// What a join given no words fails with.
+fn no_words() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, "no words to join it by")
+}
+
+/// The program `words` name, started with the rest of them as a
+/// join's own: Ctrl+C drops a join midway, and what it started goes
+/// with it, so none is left behind.
+fn started(words: &[String]) -> io::Result<tokio::process::Child> {
+    let (program, arguments) = words.split_first().ok_or_else(no_words)?;
+    tokio::process::Command::new(program)
+        .args(arguments)
+        .kill_on_drop(true)
+        .spawn()
 }
 
 impl Over {
@@ -1711,32 +1738,38 @@ impl Joining for Over {
         // so dialled by a provider its node had long left (Joel's
         // home, 9 December 2026). The node's words of now are run
         // where it said any since the last try, and said once as
-        // they change; the words it has stand where it said none.
-        if let Some(reached) = self.reached.take()
-            && reached != self.words
-        {
-            self.words = reached;
-            self.say(BY_THE_NODES_WORDS);
-        }
-        let Some((program, arguments)) = self.words.split_first() else {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "no words to join it by",
-            ));
+        // they change; the words it has stand where it said none,
+        // and where it says again words that started nothing here.
+        let before = match self.reached.take() {
+            Some(reached) if reached != self.words && self.unstarted.as_ref() != Some(&reached) => {
+                self.say(BY_THE_NODES_WORDS);
+                Some(std::mem::replace(&mut self.words, reached))
+            }
+            _ => None,
         };
-        let (program, arguments) = (program.clone(), arguments.to_vec());
+        if self.words.is_empty() {
+            return Err(no_words());
+        }
         if let Some(ended) = self.waits_for_a_window().await {
             return Ok(ended);
         }
         if let Some(windows) = self.windows.as_mut() {
             windows.learns(&self.node, &self.on, &self.target);
         }
-        // Ctrl+C drops this join midway; SSH goes with it, so none is
-        // left behind.
-        let mut joined = tokio::process::Command::new(program)
-            .args(arguments)
-            .kill_on_drop(true)
-            .spawn()?;
+        // Words taken of the node at this try that start nothing
+        // here, as a program this terminal can't find, ended the
+        // window where the words before them had run: those stand,
+        // which is said, and the node's are taken again only once
+        // it says others (our council 000102 of 9 December 2026).
+        let mut joined = match (started(&self.words), before) {
+            (Err(error), Some(before)) => {
+                let named = self.words.first().cloned().unwrap_or_default();
+                self.say(&unstarted_line(&named, &error));
+                self.unstarted = Some(std::mem::replace(&mut self.words, before));
+                started(&self.words)?
+            }
+            (joined, _) => joined?,
+        };
         let ended = match self.windows.take() {
             None => joined.wait().await?,
             Some(mut windows) => {
@@ -3185,6 +3218,7 @@ mod tests {
             reached: None,
             takes: Takes::AtEachTry,
             told: None,
+            unstarted: None,
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
