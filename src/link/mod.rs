@@ -71,6 +71,7 @@ mod left_out;
 mod line;
 pub mod membership;
 pub mod moved;
+mod other_words;
 mod outbox;
 mod paced;
 mod patch;
@@ -16180,6 +16181,9 @@ fn begins(command: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    // The tests past this file's, by area, a file each.
+    mod other_words_paced;
+
     use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
 

@@ -1,0 +1,9 @@
+# The Link's Tests, by Area
+
+The link's tests past those in `../mod.rs`, one file to an area, each
+a module of its `tests` that shares its helpers, so that file's tests
+grow no further:
+
+- `other_words_paced.rs`: a worker that says other words under many ids
+  kept here as another's. The first few in a while are said whole,
+  each with its id, and those past them are counted.
