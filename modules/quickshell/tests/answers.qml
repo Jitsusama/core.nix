@@ -47,13 +47,25 @@ QtObject {
         };
         const fromRoot = { maths: patient, url: file => Qt.resolvedUrl(file) };
         let asked = 0;
-        const places = [AccessoriesCases, AddressesCases, CamerasCases, CharactersCases,
-            ClockCases, ColoursCases, CommandExamplesCases, CoreCases, HeatCases,
-            KeepAwakeCases, MachineCases, MeasuresCases, NetworksCases, NowDrawersCases,
-            PowerCases, ShortcutsCases, SoundCases, SubnetsCases, SumsCases, TimesCases,
-            WaitsCases, WarpCases];
-        for (const place of places)
-            asked += place.run(failures, fromRoot);
+        const places = {
+            accessories: AccessoriesCases, addresses: AddressesCases, cameras: CamerasCases,
+            characters: CharactersCases, clock: ClockCases, colours: ColoursCases,
+            "command-examples": CommandExamplesCases, core: CoreCases, heat: HeatCases,
+            "keep-awake": KeepAwakeCases, machine: MachineCases, measures: MeasuresCases,
+            networks: NetworksCases, "now-drawers": NowDrawersCases, power: PowerCases,
+            shortcuts: ShortcutsCases, sound: SoundCases, subnets: SubnetsCases,
+            sums: SumsCases, times: TimesCases, waits: WaitsCases, warp: WarpCases
+        };
+        // A place whose cases throw is said by its file and the rest still run: thrown
+        // past here, the error never reached Qt.exit, so the check sat out its limit
+        // and said nothing of the places after it (a council, 2026-12-09).
+        for (const [name, place] of Object.entries(places)) {
+            try {
+                asked += place.run(failures, fromRoot);
+            } catch (error) {
+                failures.push(`answers/${name}.js threw: ${error}`);
+            }
+        }
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

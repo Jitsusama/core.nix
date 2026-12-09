@@ -142,7 +142,7 @@ function look(session) {
     one.shows = Shows.only(wants);
     one.asks = one.offers.length > 0 && !one.shows;
     // Whether its session's machine is out of reach (PiSource.js's `reachable`), which its
-    // row says, and where opening it answers nothing, the answer having nowhere to go.
+    // row says, and where what he gives it is kept until it's back (Now.qml's answerLook).
     one.unreached = session.reachable === false;
     return one;
 }
@@ -174,18 +174,58 @@ function saysSeen(choice) {
     return choice?.value === Shows.SEEN;
 }
 
+// How many times a look read away is said so to its session once it's back, before it's put
+// on his list again as one unanswered: a send the node refuses each time would else go out
+// at every word of its sessions, for as long as the want stood.
+const AWAY_TRIES = 3;
+
 // `held`, what Joel gave each look he read while its session's machine was out of reach, by
-// the look's id (Now.qml's looksSeenAway), with `choice` kept for `id`, or `id` let go where
-// `choice` is null. One whose want was lowered meanwhile is named by no look again and stays
-// held until the shell next starts: a few words for each such look, as often as a machine
-// drops away.
+// the look's id (Now.qml's looksSeenAway), with `choice` kept for `id` and no send tried yet,
+// or `id` let go where `choice` is null. One whose want was lowered meanwhile is named by no
+// look again and stays held until the shell next starts: a few words for each such look, as
+// often as a machine drops away.
 function readAway(held, id, choice) {
     const next = Object.assign({}, held);
     delete next[id];
     if (choice !== null) {
-        next[id] = { value: choice.value, label: choice.label };
+        next[id] = { value: choice.value, label: choice.label, tries: 0 };
     }
     return next;
+}
+
+// `held` with one more send tried for `id`, where it holds it.
+function tried(held, id) {
+    const one = held[id];
+    return one === undefined ? held
+        : Object.assign({}, held, { [id]: Object.assign({}, one, { tries: one.tries + 1 }) });
+}
+
+// Look `one` as `found` hears it now, by its id, or `one` where it's heard no longer: a row
+// held still on screen gives the look as it stood when the row was made, and its machine
+// may have come back, or gone, since (#9078's round).
+function heardAs(found, one) {
+    return found.waiting.concat(found.reading).find(each => each.id === one.id) ?? one;
+}
+
+// The looks of `found` whose kept answer is due to go: in reach again, still only showing
+// him something, held by `held`, and with no answer of `answers` (Now.qml's lookAnswers) on
+// its way or taken. One whose send failed is due again, and one refused before it went.
+function dueBack(found, held, answers) {
+    return found.waiting.concat(found.reading).filter(one => {
+        const answer = answers[one.id];
+        return one.unreached !== true && one.shows === true && held[one.id] !== undefined
+            && (answer === undefined || Boolean(answer.failed));
+    });
+}
+
+// The ids `held` names whose answer the node took and whose look `found` hears no longer:
+// said, and its session's want lowered, so there's nothing left to hold. Until its session
+// lowers it the look is heard still, and let go then it would come back on his list, said
+// answered, for as long as its session took to read the answer.
+function saidBack(found, held, answers) {
+    const heard = found.waiting.concat(found.reading).map(one => one.id);
+    return Object.keys(held)
+        .filter(id => answers[id]?.taken === true && !heard.includes(id));
 }
 
 // `found`, as looks gives them, less those `held` names (readAway): read while their machine

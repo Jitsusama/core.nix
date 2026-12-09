@@ -1142,6 +1142,36 @@ in
         touch $out
       '';
 
+  # The picks and the latches are each read from their own file into their own
+  # table, by the rows each keeps, and a file not read whole is said with
+  # where it is and what it held kept beside it before a pick writes it: read
+  # as empty in silence, one slip of the hand in the file cost every learnt
+  # query at the next pick. A file that is there and can't be loaded is never
+  # written (modules/quickshell/tests/picks-kept.qml, through Quickshell, the
+  # only check that loads Picks.qml's two reads; what the journal says is read
+  # by modules/quickshell/tests/picks-kept-heard.sh).
+  the-launcher-sets-aside-picks-it-cant-read =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, or sets what Quickshell runs it with.
+    pkgs.runCommandLocal "the-launcher-sets-aside-picks-it-cant-read"
+      {
+        LANG = "C.UTF-8";
+        QT_QPA_PLATFORM = "offscreen";
+        FONTCONFIG_FILE = noFonts;
+      }
+      ''
+        export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_RUNTIME_DIR=$TMPDIR/runtime
+        mkdir -m 700 $XDG_RUNTIME_DIR
+        ${copied [ "Picks.qml" ]}
+        cp ${../tests/picks-kept.qml} shell.qml
+        cp ${../../../tests/lib/Expect.js} Expect.js
+        ${shellFolderLint}
+        set -o pipefail
+        timeout 60 ${qs} -p shell.qml 2>&1 | tee said
+        ${pkgs.lib.getExe pkgs.bash} ${../tests/picks-kept-heard.sh} said
+        touch $out
+      '';
+
   # Each opening of the launcher is a trace: its steps, backs, acts and searches
   # spans under it, a void above a list's first row told from a list scrolled
   # down, and the whole sent in OTLP's JSON mapping, as

@@ -2,7 +2,9 @@
 //! reader's rows (pineapple's `missed`), so he can look there himself for
 //! a stop said then, rather than find it only in the journal: what a
 //! search cut short or failing left out of his own words (own.rs), and a
-//! thread failing so long it's let go (owed.rs), with its link.
+//! thread failing so long it's let go (owed.rs), with its link. And a
+//! stop it heard whose record it never could keep, in a row of its own,
+//! as that thread was read and its stop is known: it may not stand.
 
 use std::path::{Path, PathBuf};
 
@@ -79,6 +81,51 @@ impl Left {
             at,
             say,
             |_: &str| aloud,
+        )
+    }
+
+    /// Tells Joel a stop said on `thread`, judged from `from`, in seconds,
+    /// was heard and its record never kept, so it may not stand, with the
+    /// thread's link, and whether that's written: as [`Self::thread`]
+    /// does, in a row of the stop's own kind, which meets no row saying
+    /// the thread went unread.
+    pub(super) fn unkept(&self, thread: &Thread, from: u64, aloud: bool) -> bool {
+        let at = now();
+        let say = |from: Option<u64>, to: u64, _: bool| self.unkept_row(thread, from, to, at);
+        self.keep(
+            say(Some(from.saturating_mul(1000)), at, true),
+            at,
+            say,
+            |_: &str| aloud,
+        )
+    }
+
+    /// The row saying a stop said on `thread` from `from` to `to`, in
+    /// milliseconds, raised `at`, couldn't be kept. Named for the thread and
+    /// as its own kind, so it meets only rows saying the same of it.
+    fn unkept_row(&self, thread: &Thread, from: Option<u64>, to: u64, at: u64) -> Value {
+        let kind = if thread.pull { "pull" } else { "issues" };
+        missed::row(
+            &missed::named(
+                &self.prefix,
+                &format!("unkept-{:016x}", fnv(&thread.key())),
+                from,
+                to,
+            ),
+            &format!("The Safe Word Couldn't Keep a Stop on {}", self.name),
+            &format!(
+                "The safe word heard a stop said on {}#{} {} and couldn't keep its record \
+                 however often it tried, so that stop may not stand",
+                thread.repo,
+                thread.number,
+                missed::when(from, Some(to), at)
+            ),
+            &format!(
+                "Read {}/{}/{kind}/{} for the stop said then",
+                self.web, thread.repo, thread.number
+            ),
+            at,
+            true,
         )
     }
 
