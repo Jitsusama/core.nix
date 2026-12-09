@@ -312,6 +312,9 @@ pub struct History {
     /// How many of the machine's sessions the latest look was handed
     /// none of, each chosen within [`PIN`].
     passed_over: usize,
+    /// The sessions the latest look was handed though it chose each
+    /// within [`PIN`], as where its node makes no carry.
+    chosen: BTreeSet<String>,
 }
 
 impl Default for History {
@@ -331,6 +334,7 @@ impl Default for History {
             kept_from: KeptFrom::new(),
             carries_none: None,
             passed_over: 0,
+            chosen: BTreeSet::new(),
             kept_eases: Err(
                 "the carries kept here haven't been read, so how many this machine \
                              carried within the day can't be told"
@@ -525,10 +529,27 @@ impl History {
         self.passed_over = count;
     }
 
-    /// Why a look handed no session of `here` has none to choose: none
-    /// runs there, or each that does was chosen within [`PIN`].
+    /// Notes the sessions the look about to be made is handed though
+    /// it chose each within [`PIN`], as where its node makes no carry
+    /// and one chosen never left. None of them is chosen to carry
+    /// again, and each counts with those passed over
+    /// ([`History::passed_over`]); a sleep takes one as it takes any
+    /// waiting session.
+    pub fn chose(&mut self, sessions: BTreeSet<String>) {
+        self.chosen = sessions;
+    }
+
+    /// Whether the latest look chose `cell` within [`PIN`] and was
+    /// handed it all the same ([`History::chose`]).
+    fn chose_lately(&self, cell: &Cell) -> bool {
+        self.chosen.contains(&cell.session.id)
+    }
+
+    /// Why a look with no session of `here` to choose has none: none
+    /// runs there, or each that does was chosen within [`PIN`],
+    /// handed to it or not.
     fn none_to_choose(&self, here: &str) -> String {
-        match self.passed_over {
+        match self.passed_over + self.chosen.len() {
             0 => format!("no session runs on {here}"),
             chosen => format!(
                 "no session on {here} is one a look may choose, each of the {chosen} it chose \
@@ -745,8 +766,13 @@ pub fn choose(
     }
     // One waiting anew is never carried before it has slept, as no
     // session was before a carry could go while others slept, and a
-    // sleep says why only of those that had.
-    let asleep: Vec<Cell> = cells.iter().filter(|cell| cell.asleep).cloned().collect();
+    // sleep says why only of those that had. One it chose within the
+    // day is carried by none, so it is none of them.
+    let asleep: Vec<Cell> = cells
+        .iter()
+        .filter(|cell| cell.asleep && !history.chose_lately(cell))
+        .cloned()
+        .collect();
     if asleep.is_empty() {
         return Choice::Sleep {
             sessions: sleepy,
@@ -1031,7 +1057,14 @@ fn carried(
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now);
     let peers = heard_and_staying(peers, &mut left_out, now);
-    let mut smallest_first: Vec<&Cell> = cells.iter().collect();
+    // One it chose within the day and was handed all the same is
+    // chosen by none, and said nothing of beside the rest, as one it
+    // was never handed is.
+    let mut smallest_first: Vec<&Cell> = cells
+        .iter()
+        .filter(|cell| !history.chose_lately(cell))
+        .collect();
+    let none = smallest_first.is_empty();
     // One not refused within the day goes before any whose carry was,
     // and of those the one refused longest ago, so a session that
     // refuses each time it is asked holds back none of the rest.
@@ -1117,7 +1150,7 @@ fn carried(
     }
     // Why each machine was left out is still said after it: that is
     // what whoever reads the line waits on.
-    if cells.is_empty() {
+    if none {
         why_not.push(history.none_to_choose(here.name));
     }
     if !left_out.is_empty() {
