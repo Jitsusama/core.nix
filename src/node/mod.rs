@@ -29946,6 +29946,8 @@ mod tests {
     mod recalled;
     // And a recall whose asker's start was never read.
     mod recall_start;
+    // And why a recall leaves a session unread.
+    mod unread_why;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
