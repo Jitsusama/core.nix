@@ -236,6 +236,11 @@ reader.
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
   own, for the sessions rooms told it of that live on rooms beside
   them, and printing its answer as one line
+- `business.rs`: `mycelium business` asking the node, by a word of
+  its own, what it has on each machine it links, and printing its
+  answer as one line; and failing, saying to restart it, at a node
+  started before it took the word, and at one that weighs more than
+  this build reads, where its rows would be printed short
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
   owner's alone, and each word it refuses, so nothing a receptor read can
   reach the file, each ending 64 but a process that isn't running;

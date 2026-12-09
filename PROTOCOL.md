@@ -9127,6 +9127,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | --- | --- |
 | `"Sessions"` | `{"Sessions": [session]}`, this machine's and others' |
 | `"Shown"` | `{"Shown": [session]}`, those workers tell of rooms they link |
+| `"Business"` | `{"Business": business}`, what it has on machines it links |
 | `"Machine"` | `{"Machine": machine}`, this machine as measured now |
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
@@ -9202,6 +9203,30 @@ file says, as a hold's `starts` and `ends`, a watch says as the file
 does, beside these, so a field a sender adds reaches those reading
 through a node built before it. None of them crosses into another
 realm, and a link carries a message's file whole, as it always has.
+
+`Business` answers what the node has on each machine whose claim its
+own process holds now, as `{"says", "weighs", "linked"}`. A link holds
+its machine's claim while it runs, so these are the machines the node
+links itself, never one whose link another machine dialled; what puts
+a machine away as its link ends holds the claim for that moment too,
+so a row is no proof a link stands. `linked` names each by `machine`,
+in the order of their names, with what the node has there: `sessions`,
+how many it holds under that machine that haven't ended, one out of
+reach among them; `parked`, how many it holds there that read as ended
+and stand still, as a parked one does for its address; and `lasting`
+where the machine is no worker of the node's. Each is left out where
+there is none. `weighs` names what the node weighed, by those names: a
+machine with none of them is unknown in all else, since a quest shared
+with it, a lend, a start or a carry on its way there, a line waiting
+for it and the sessions it tells of rooms beside it are not weighed
+yet. A row is said once its link holds the claim, before that
+machine's sessions are heard, so one read just after the node started
+may say none where some are. `says` is the whole in one line. Nothing
+is ended, rested or dialled by this: it is read first, so the number
+is known where it matters. The reply is made apart from the node's one
+thread. `mycelium business` prints it, and fails where the node
+refuses the word, saying to restart a node started before it, and
+where the node's `weighs` names what its own build reads none of.
 
 A `Present` connection counts the process at its other end, as the
 kernel names it, present until the connection closes; then every session
