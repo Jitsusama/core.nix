@@ -14554,7 +14554,8 @@ impl<S: Store> Shared<S> {
                 // proved asking here, ends it where it went, and the
                 // machine holding it takes that only where it booked the
                 // start as relayed from here. The book names no starter of
-                // the person's start, so no cell ends one of theirs.
+                // the person's start but, of their carry of a session, the
+                // cell it left with, so no cell ends any other of theirs.
                 hold::end::Asker::Session(address)
                     if self.starts.starters().of(machine, held) == Some(address.as_str()) =>
                 {
@@ -14877,7 +14878,7 @@ impl<S: Store> Shared<S> {
             return unkept("no quest's record holds a session of it running here");
         };
         let fence = self.carried_in(Some(session));
-        let kept = serde_json::json!({
+        let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
             "by": "person",
             "session": known.session,
@@ -14889,6 +14890,9 @@ impl<S: Store> Shared<S> {
             // ([`Self::brought_back_declaring`]).
             "fence": fence,
         });
+        if let Some(kept) = kept.as_object_mut() {
+            kept.extend(self.starter_left(session));
+        }
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
         self.said.sessions_said();
@@ -17536,6 +17540,7 @@ impl<S: Store> Shared<S> {
         if let Some(kept) = kept.as_object_mut() {
             kept.extend(extra.as_object().cloned().unwrap_or_default());
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
+            kept.extend(self.starter_left(&told));
         }
         Ok((steer, told, kept))
     }
@@ -18730,6 +18735,7 @@ impl<S: Store> Shared<S> {
             resumes,
             reopens,
             carried,
+            left_started_by: self.started_what_it_carries(by, &asked),
             once,
             again: again.is_some(),
             relayed_from: relayed.map(|(from, _)| from.to_owned()),
@@ -19050,6 +19056,69 @@ impl<S: Store> Shared<S> {
             parked,
             turning,
         }
+    }
+
+    /// What a carry's line keeps of who started `leaving`, a session
+    /// carried from here: `starter`, the cell this node's book names
+    /// as starting the hold of its own it runs in as the carry is
+    /// kept, which is before it is told, so while its holder stands.
+    /// Nothing where it runs in no hold of its own, or the book names
+    /// no starter of that hold, as of one the person started or one
+    /// two sessions claim. The start that brings the session in where
+    /// it goes is booked as that cell's
+    /// ([`Self::started_what_it_carries`]).
+    fn starter_left(&self, leaving: &Session) -> Option<(String, serde_json::Value)> {
+        let held = own_hold(leaving)?;
+        let sessions = self.lock().state.sessions();
+        let starters = self.starts.starters().but_shared(claims(&sessions));
+        let starter = starters.of(&self.machine, held)?;
+        Some(("starter".to_owned(), starter.into()))
+    }
+
+    /// The cell that started the session `asked` carries away, where
+    /// that session ran here, as the newest carry this node kept of
+    /// the session says ([`Self::starter_left`]): for a start, asked
+    /// by one judged `by`, that is the arrival of that carry. The
+    /// carry is from here, to the one machine the start needs, in the
+    /// arrival's quest, kept within the last
+    /// [`crate::carry::ORDERED_ARRIVES_WITHIN`] and never dated ahead
+    /// of now; an ordered carry's where the start is word for word
+    /// its arrival (`carry::ordered_arrival`), by the one its command
+    /// names and for the reason it gives, whoever asks it; else the
+    /// person's, and only where the person asks. It is read off the
+    /// carry's line and never off the session, which has ended here
+    /// by the time its arrival is asked, and whose hold may stand no
+    /// more. A carry moves a session and starts none, so the line
+    /// kept of that start names this cell
+    /// ([`starts::Kept::left_started_by`]) and it ends the session
+    /// where it went as it could have here. None for the quest's own
+    /// trees, which no session is.
+    fn started_what_it_carries(&self, by: By, asked: &Start) -> Option<String> {
+        let arrives = crate::carry::arrives(&asked.command)?;
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return None;
+        };
+        let (carried_by, why) = match crate::carry::ordered_arrival(&asked.command) {
+            Some(ordered) => (ordered.by, Some(ordered.why)),
+            None if by == By::Person => ("person", None),
+            None => return None,
+        };
+        let now = jiff::Timestamp::now();
+        let since = now
+            .checked_sub(crate::carry::ORDERED_ARRIVES_WITHIN)
+            .unwrap_or(now);
+        let kept = settle::newest_each(self.carries_looked_at())
+            .into_iter()
+            .find(|carry| carry.said("session") == arrives.session)?;
+        let its_arrival = (since..=now).contains(&kept.at)
+            && kept.said("by").eq_ignore_ascii_case(carried_by)
+            && arrives.from == self.machine
+            && kept.said("from") == self.machine
+            && kept.said("to") == to.as_str()
+            && kept.said("quest") == arrives.quest
+            && why.is_none_or(|why| kept.said("why") == why);
+        let starter = kept.said("starter");
+        (its_arrival && !starter.is_empty()).then(|| starter.to_owned())
     }
 
     /// The session `asked` starts uncounted as the arrival of a carry its
