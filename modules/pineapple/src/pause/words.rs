@@ -44,7 +44,7 @@ pub fn one_line(said: &str, gap: &str) -> String {
 
 /// `said` with each run of characters that [`breaks`] told as `gap`,
 /// whole however long it is.
-fn plain(said: &str, gap: &str) -> String {
+pub(super) fn plain(said: &str, gap: &str) -> String {
     said.split(breaks)
         .filter(|piece| !piece.is_empty())
         .collect::<Vec<_>>()
