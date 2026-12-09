@@ -14,5 +14,10 @@
   and where its session counts each raising, the count alone tells its asks apart and his
   answer names the one drawn, a row that read the ask by its id and count held to it the same;
   and an answer names a talk of its own, and one its session says it took nothing of reads
-  not delivered, with why, its words never given back, and holds no second answer
+  not delivered, with why, its words never given back, and holds no second answer; what
+  its session said of an answer stands whichever of its word and the node's came first,
+  one it took reading answered and holding a second Return whatever the node said, only
+  the answer whose talk a receipt names turning, its giver told it's answered where its
+  session took it first, the journal each turn once, and the words of one the node hadn't
+  put, taken since, named to take back from his field
 ''
