@@ -320,6 +320,18 @@ areas sharing one would hide one from a reader:
   that waited on it, none is taken while something is asked of its
   machine, and a start dials a machine at rest though its link also
   ended lately.
+- `rest_marks.rs`: what marks a machine out of reach as its link is
+  let rest. Over two ways whichever takes the rest, and a rest that
+  can't be marked taken back.
+- `rest_said.rs`: what a node says of a machine whose link it let
+  rest to readers that would read it lost. Its health names it
+  stopped on the node's own word, never a refused source, and a
+  start that names a machine just dialled out of its rest waits for
+  its link as the first to name it did.
+- `rest_stands.rs`: a link that stands while a rest asked of its
+  machine is taken back under an ask. It is neither dropped nor
+  dialled again, and rests once nothing is asked of it. And a way
+  kept no longer ends the rest the other way waits on.
 - `rests.rs`: the rooms a rest's tests play, each saying its own
   machine as the test has it, and that a room with a session or a
   program its node holds is kept linked.

@@ -28170,6 +28170,10 @@ mod tests {
     // And what keeps a rest honest: it goes with its way, none is
     // taken under an ask, and a start dials one though it dropped.
     mod rest_kept;
+    // And what marks one out of reach, over two ways or unclaimed.
+    mod rest_marks;
+    // And what it says of one to readers that would read it lost.
+    mod rest_said;
     // And a way in whose machine says this one's login ran out.
     mod ran_out;
     // And what dials such a way sooner, and how often.
