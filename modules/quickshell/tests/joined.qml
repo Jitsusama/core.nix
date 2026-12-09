@@ -77,6 +77,25 @@ QtObject {
         const named = (indexed.namedAs["kitty terminal"] ?? []).join(" ");
         if (named !== "program:kitty window:kitty")
             failures.push(`"kitty terminal" named "${named}", not both rows in their order`);
+        // The names are read by what's typed, which can name a member every
+        // object has. In a plain object "constructor" read as Object itself
+        // where no row was named it, which the launcher took for the keys of
+        // rows so named and threw on once that word was learnt and latched,
+        // and a row so named threw as it was joined.
+        const members = ["constructor", "__proto__", "toString", "hasOwnProperty"];
+        const unnamed = members.filter(name => indexed.namedAs[name] !== undefined);
+        if (unnamed.length > 0)
+            failures.push(`with no row named them, ${unnamed.join(" ")} named something`);
+        let membersNamed = "";
+        try {
+            const rows = members.map(name => ({ key: `program:${name}`, name: name }));
+            const names = Joined.indexes(rows, name => name, new Map()).namedAs;
+            membersNamed = members.map(name => (names[name] ?? []).join("+")).join(" ");
+        } catch (error) {
+            membersNamed = `threw ${error}`;
+        }
+        if (membersNamed !== members.map(name => `program:${name}`).join(" "))
+            failures.push(`rows named for members every object has named "${membersNamed}"`);
         const parts = (indexed.partsOfRows["program:kitty"] ?? []).map(row => row.key).join(" ");
         if (parts !== "action:kitty-new action:kitty-tab")
             failures.push(`kitty's parts were "${parts}"`);
