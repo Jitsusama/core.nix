@@ -574,6 +574,9 @@ mod tests {
         keys: Option<VecDeque<Key>>,
         /// What would say the key a window that stays still waits for.
         unpressed: Option<oneshot::Sender<Key>>,
+        /// The ask the node is a second in answering, and the key
+        /// the person presses as it is asked.
+        presses_at: Option<(usize, Key)>,
     }
 
     impl Scripted {
@@ -612,13 +615,27 @@ mod tests {
             let unlisted = self.unlisted
                 || (self.unlisted_from.is_some_and(|from| self.asked >= from) && !again);
             let title = self.titled.unwrap_or("Harbour work").to_owned();
-            std::future::ready(if unlisted {
+            let slow = match self.presses_at {
+                Some((at, key)) if at == self.asked => {
+                    let unpressed = self.unpressed.take().expect("a key is waited for");
+                    unpressed.send(key).expect("its answer is waited for");
+                    true
+                }
+                _ => false,
+            };
+            let answer = if unlisted {
                 Still::Unknown
             } else if Some(self.asked) == self.ends_at {
                 Still::Ended(title)
             } else {
                 Still::Runs(title)
-            })
+            };
+            async move {
+                if slow {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+                answer
+            }
         }
 
         fn reset(&mut self) {
@@ -872,6 +889,31 @@ mod tests {
         );
         assert_eq!(joining.said.len(), 1, "having said what it stayed for");
         assert_eq!(joining.tried.len(), 1, "and never joined again");
+    }
+
+    // Council 000066 (F2, F8, F13, F18): a key was heard only between
+    // one ask of the node and the next, so Ctrl+C pressed as the node
+    // was asked, where its answer was that the session ended, closed
+    // the window with its join's code all the same. A key is heard
+    // through the ask.
+    #[tokio::test(start_paused = true)]
+    async fn ctrl_c_as_a_key_pressed_as_the_node_is_asked_closes_a_window_as_ctrl_c_does() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            presses_at: Some((6, Key::CtrlC)),
+            ends_at: Some(6),
+            ..Scripted::ending(&[(7, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as a shell says Ctrl+C, though the node then says it ended"
+        );
+        assert_eq!(joining.said, [STAYS], "saying no more than it stayed for");
+        assert_eq!(joining.asked, 6, "at the first ask made as it stays");
     }
 
     // EBA482F1 (2026-12-09): a home node holds a room's word that its

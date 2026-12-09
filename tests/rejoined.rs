@@ -620,3 +620,57 @@ fn a_window_whose_terminal_goes_as_it_stays_ends_as_its_join_did() {
     assert_eq!(ended.code(), Some(7), "as the join there ended: {ended:?}");
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
+
+// Council 000066 (F14): a join's program may leave the terminal it
+// shares answering a read with nothing where nothing is typed, as
+// one read by the character with no least count does. That read as
+// a terminal gone, so the window said it stayed and closed with its
+// join's code before any key. Nothing typed is waited on, and a
+// terminal gone is told by its hang-up.
+#[test]
+fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -icanon min 0 time 0\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    );
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("its join ended with 7. Return joins it again, Ctrl+C closes this window."),
+        "the window stays, saying how its join ended: {:?}",
+        window.said
+    );
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "it is there still, and Return joins it again: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("\"Harbour work\" is still listed on skiff, and its join ended with 3."),
+        "it stays again as that join ends: {:?}",
+        window.said
+    );
+    // Ctrl+C as the terminal hands it on: a signal to what runs there.
+    window.press("\u{3}");
+
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+    assert_eq!(
+        asked(dir.path()).lines().count(),
+        2,
+        "joined once more, as Return was pressed once"
+    );
+}
