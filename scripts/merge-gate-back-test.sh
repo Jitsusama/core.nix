@@ -1168,23 +1168,50 @@ pass "${rehalve_tip}"
 expect refuses "${rehalve_tip}" \
   "${rehalve:0:12} says it takes back ${halved:0:12}, ${other} ${braced:0:12}" \
   "a taking back whose words and whose part of the folder are two commits counts"
+# Whether git still reads the short name `$1` as the commit `$2`,
+# left in `kept`. A name cut to four letters is one any commit made
+# after it can come to share, one time in 65536 for each, and git
+# then reads it as none, as the gate must. A case that names a
+# commit so goes on to make commits of its own before the gate is
+# asked, and on 9 December 2026 one of those shared the name: the
+# gate passed it over, rightly, and the case failed for a commit the
+# test had made. So the name is asked again once those are made,
+# and where git no longer keeps it the case is made once more,
+# under the longer name git cuts by then.
+kept=0
+names_still() {
+  local full=""
+  kept=0
+  full=$(git rev-parse --verify --quiet "$1^{commit}") || return 0
+  [[ ${full} != "$2" ]] || kept=1
+}
 # So does a name git cut short there, read from four letters on.
-short=$(git rev-parse --short=4 "${snagged}")
-git checkout -q -B head "${braced}"
-git revert --no-commit -m 1 "${snagged}" > /dev/null
-git checkout -q HEAD -- src/share
-git commit -q -m "Take one back" -m "This reverts commit ${short}."
-if ((${#short} > 6)); then
-  echo "FAIL the taking back of the case below names its commit in under seven" >&2
+pared_short() {
+  short=$(git rev-parse --short=4 "${snagged}")
+  git checkout -q -B head "${braced}"
+  git revert --no-commit -m 1 "${snagged}" > /dev/null
+  git checkout -q HEAD -- src/share
+  git commit -q -m "Take one back" -m "This reverts commit ${short}."
+  if ((${#short} > 6)); then
+    echo "FAIL the taking back of the case below names its commit in under seven" >&2
+    failed=1
+  fi
+  git checkout -q "${unsnag}" -- src/share
+  pare=$(commit "the snag out by hand, its merge named short")
+  tests_kept "${pare}"
+  pared=$(lands "${braced}" "${pare}")
+  repare=$(taken_back "${pared}" "${pared}")
+  repare_tip=$(laid "${pared}" "${repare}")
+  pass "${repare_tip}"
+  names_still "${short}" "${snagged}"
+}
+pared_short
+((kept)) || pared_short
+if ((!kept)); then
+  echo "FAIL git reads ${short} as no one commit, twice running, so the case" \
+    "below asks the gate of a name that names nothing" >&2
   failed=1
 fi
-git checkout -q "${unsnag}" -- src/share
-pare=$(commit "the snag out by hand, its merge named short")
-tests_kept "${pare}"
-pared=$(lands "${braced}" "${pare}")
-repare=$(taken_back "${pared}" "${pared}")
-repare_tip=$(laid "${pared}" "${repare}")
-pass "${repare_tip}"
 expect refuses "${repare_tip}" \
   "${repare:0:12} says it takes back ${pared:0:12}, ${other} ${braced:0:12}" \
   "and one whose words name the merge in under seven, the folder left to another"
@@ -1306,6 +1333,8 @@ expect refuses "${unlate_tip}" \
   "${unlate:0:12} says it takes back ${lated:0:12}, ${other} ${both:0:12}" \
   "a taking back of the break and a later change as one, named for the later, counts"
 # Git cuts a name as short as four where a writer's settings ask.
+# This one changed the folder itself, so it counts whatever git
+# reads its name as, and the name isn't asked again.
 git checkout -q -B back "${both}"
 git -c core.abbrev=4 -c revert.reference=true revert --no-edit -m 1 "${cracked}" > /dev/null
 curt=$(git rev-parse HEAD)
