@@ -13536,12 +13536,19 @@ Scope {
         }
         const over = led - ledPlaces.length;
         if (over < warmedOvers.length) {
-            warmOver(warmedOvers[over]);
+            const one = warmedOvers[over];
+            if (warmOver(one))
+                warmedOversKept.push(`${one.name} over ${JSON.stringify(one.under)}`);
             warmedTook += KeyTimes.now() - began;
-            warmedTurnEnds(`${warmedOvers[over].name} kept over ${warmedOvers[over].under}`);
+            warmedTurnEnds(`${one.name} kept over ${one.under}`);
             warmingOn.start();
             return;
         }
+        // What was kept over, said once: by the count of places alone, a
+        // pass that kept none over any window read as one that kept all.
+        if (warmedOversKept.length > 0)
+            console.info("launcher: kept ahead as the shell started: "
+                + warmedOversKept.join(", "));
         warmingOn.stop();
         // Home is found with no place held, as the last place kept left
         // its step held.
@@ -13788,19 +13795,22 @@ Scope {
     // Shortcuts opened whole, as did the first over each kind of window
     // after it: 60 ms to its frame on Joel's machine against 12 as kept,
     // and his shell started seven times that day, once a switch
-    // (2026-12-09).
+    // (2026-12-09). The bare desktop's and the front window's are kept
+    // whatever else is open (Wanted.oversAhead).
     property var warmedOvers: null
+    // Those kept, as the pass's last turn says them.
+    readonly property var warmedOversKept: []
     function oversToWarm() {
         const front = cameFrom();
-        const windows = [null].concat(Object.values(Niri.windows), front === null ? [] : [front]);
+        const windows = Object.values(Niri.windows);
         // Joined by concat: Qt's engine has no flatMap, and with it the
         // whole warm pass threw at this turn and home was never kept.
         return [...new Set(Shortcuts.actions.map(action => action.opens))].reduce((all, name) => {
             const source = collections.find(one => one.settings.name === name);
             if (typeof source?.keptOver !== "function" || typeof source.openedOver !== "function")
                 return all;
-            return all.concat(Wanted.oversWarmed(windows.map(window =>
-                ({ name: name, window: window, under: source.keptOver(window) })), keptOverMost));
+            return all.concat(Wanted.oversAhead(windows, front, window => source.keptOver(window),
+                keptOverMost).map(one => ({ name: name, window: one.window, under: one.under })));
         }, []);
     }
 
@@ -13808,9 +13818,15 @@ Scope {
     // its source told the window, its rows listed whole, and the part it
     // leads into held as a step with its rows listed, as intoWhole's step
     // in leaves them, but stepping into none, since a step in is timed,
-    // counted as a look and may teach what was typed (enter).
+    // counted as a look and may teach what was typed (enter). Says whether
+    // it kept it: not where an opening since the shell started kept it
+    // over that already, which is the newer (as warmPlace steps aside),
+    // nor where it threw. Its source is left as a close leaves it, since
+    // no launcher was open to close (KeyMap.qml's shut).
     function warmOver(one) {
         const source = collections.find(each => each.settings.name === one.name);
+        if (Object.keys(placesKeptOver[one.name] ?? {}).includes(one.under))
+            return false;
         unhold(`warming was keeping ${one.name}`);
         keeping = true;
         try {
@@ -13826,11 +13842,15 @@ Scope {
             }
             homeDepth = held.length;
             keepPlace(one.name, one.under);
+            return true;
         } catch (thrown) {
             console.warn(`launcher: ${one.name} wasn't kept over ${one.under} as the shell`
                 + ` started: ${thrown}`);
+            return false;
         } finally {
             keeping = false;
+            if (typeof source?.shut === "function")
+                source.shut();
         }
     }
 

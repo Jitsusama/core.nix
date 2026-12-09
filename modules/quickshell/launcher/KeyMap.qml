@@ -260,6 +260,15 @@ Provider {
             leads = now;
     }
 
+    // As the launcher closes: the desktop's lead again. Said by the launcher
+    // too once it has kept Shortcuts over a window as the shell warms
+    // (warmOver), which told it that window with no launcher open to close:
+    // left so, the shell's first opening ranked that window's keys first
+    // from home, whatever was in front by then.
+    function shut() {
+        leads = ["desktop"];
+    }
+
     // What its rows follow of the window the launcher opens over, the layers
     // whose keys work there, so Shortcuts kept shut is drawn again only over
     // a window with the same keys (Launcher.qml's keptUnder).
@@ -398,7 +407,7 @@ Provider {
         target: provider.launcher
         function onOpenChanged() {
             if (!provider.launcher.open)
-                provider.leads = ["desktop"];
+                provider.shut();
         }
     }
 }
