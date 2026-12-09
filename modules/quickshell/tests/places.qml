@@ -2298,6 +2298,13 @@ QtObject {
             SessionStarts.leftByWalk(walkWith({}, null), listBrings, walkTakes, false),
             [{ id: "s-a", why: "windowed" }, { id: "s-c", why: "windowed" },
                 { id: "s-f", why: "begun" }, { id: "s-j", why: "begun" }]);
+        // A look naming no session, as the case over a walk's focus stands
+        // one in, has none by it: read for its session's id, the joining
+        // threw (tests/sessions-reopen-gives-back.qml).
+        expect("and a look that names no session is read as none",
+            SessionStarts.leftByWalk(walkWith({}, []), listBrings, walkTakes, false),
+            [{ id: "s-a", why: "windowed" }, { id: "s-c", why: "windowed" },
+                { id: "s-f", why: "begun" }, { id: "s-j", why: "begun" }]);
         expect("and with nothing joining, or all of it taken, none is",
             [SessionStarts.leftByWalk(inRealm, [], walkHas, true),
                 SessionStarts.leftByWalk({ queue: [], begun: [], begunHeld: {}, looking: null },

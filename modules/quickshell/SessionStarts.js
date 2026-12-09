@@ -116,13 +116,17 @@ function wordBecomes(back, found, holds) {
 // now (`walk.looking`) the same, and one begun as the walk began it
 // (`walk.begunHeld`, which Sessions.qml keeps for those begun with
 // none). The table is keyed by ids from outside, so it has no prototype.
+// A look that names no session has none had by it: a case over the
+// walk's focus stands a look in as an empty list, and a list joining
+// that walk threw reading its session's id.
 function hadByWalk(walk, holds) {
     const had = Object.create(null);
     for (const id of walk.begun) {
         had[id] = { held: walk.begunHeld[id] === true, queued: false };
     }
-    if (walk.looking) {
-        had[walk.looking.one.id] = { held: comesHeld(walk.looking.back, holds), queued: false };
+    const looked = walk.looking?.one;
+    if (looked) {
+        had[looked.id] = { held: comesHeld(walk.looking.back, holds), queued: false };
     }
     for (const entry of walk.queue) {
         had[entry.one.id] = { held: comesHeld(entry.back, holds), queued: true };
