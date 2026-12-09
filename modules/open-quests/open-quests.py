@@ -57,10 +57,12 @@ each for what it keeps:
 - A document that can't be read, is no plain file, goes by no document's name, or leaves
   more lines open than a plan does is counted in its quest's `unread_documents`, as is a
   folder of documents that is a link: what they leave open isn't listed, and that is said.
-- A title or line goes out without the characters that show as nothing or steer a terminal,
-  and one holding more of a terminal's orders than a word in a colour takes is withheld: what
-  reads as an order may be words to what shows it, and a line is weighed in each such reading.
-  A heading of as many is left blank. What is withheld says why, and is counted as one.
+- A title or line goes out without the characters that show as nothing or steer a terminal.
+  One holding more of a terminal's control codes than a word in a colour takes, or showing
+  as nothing for longer than a line is gone through, is withheld and counted as one shaped
+  like a secret is, and says which of the three it was: what reads as such a code may be
+  words, or a space, to what shows it, and a line is weighed in each such reading. A
+  heading of as many codes is left blank and says nothing, as one shaped like a secret does.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
 The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
@@ -252,15 +254,21 @@ MOST_NAMES = 20_000
 # as the choice of a set of characters that a reset opens with.
 ORDER = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[0-~])")
 MOST_OF_AN_ORDER = 256
-# The orders a line may hold and be weighed: a word in a colour is two, and each more doubles
-# the readings a line is weighed in.
+# What sets words apart where one thing shows it and is nothing where another does: a line's
+# turn, a form's feed, the marks that part a file's records. A tab is a space to both.
+PARTING = "\n\x0b\x0c\r\x1c\x1d\x1e\x1f\x85"
+PARTING_MARK = re.compile(f"[{PARTING}]")
+# The codes a line may hold and be weighed, an order one and such a mark one, in an order or
+# out of it: a word in a colour is two, and each more doubles the readings a line is weighed in.
 MOST_ORDERS = 2
 NO_QUEST = "it was said to a session with no quest"
 NOT_LISTED = "its quest has ended or is not listed"
 AT_HOME = "its quest keeps its documents home"
 WITHHELD = "it holds something shaped like a secret"
 UNSEEN = "it shows as nothing for longer than a line is gone through"
-ORDERED = f"it holds more of a terminal's orders than the {MOST_ORDERS} a line is weighed with"
+ORDERED = (
+    f"it holds more of a terminal's control codes than the {MOST_ORDERS} a line is weighed with"
+)
 NO_PLAIN_FILE = "it is no plain file"
 NO_FOLDER = "it is no folder of its own"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -497,34 +505,54 @@ def contents(path: pathlib.Path, most: int) -> str:
     return raw(path, most).decode("utf-8", errors="replace")
 
 
-def in_parts(words: str, most: int) -> tuple[list[tuple[str, bool]], str]:
-    """Give what shows of words in turn, an order's marks told from the rest, or why none goes.
+def code_at(words: str, at: int) -> str:
+    """Give the code words hold at a place: an order whole, a mark that may set words apart."""
+    if words[at] == "\x1b":
+        order = ORDER.match(words, at, min(at + MOST_OF_AN_ORDER, MOST_GONE_THROUGH))
+        return order.group() if order else ""
+    return words[at] if words[at] in PARTING else ""
+
+
+def in_parts(words: str, most: int) -> tuple[list[tuple[str, ...]], str]:
+    """Give what shows of words in turn, each part in every reading of it, or why none goes.
 
     Words that show as nothing for longer than a pass goes through are withheld, since what
     follows is unweighed, and an order is taken whole only inside that. So are words that
-    hold more orders than a line is weighed with.
+    hold more codes than a line is weighed with.
     """
-    parts: list[tuple[str, bool]] = []
+    parts: list[tuple[str, ...]] = []
     run: list[str] = []
-    plain = orders = at = 0
+    plain = codes = at = 0
     while at < len(words) and plain < most + WEIGHED:
         if at >= MOST_GONE_THROUGH:
             return [], UNSEEN
         mark = words[at]
-        order = None
-        if mark == "\x1b":
-            order = ORDER.match(words, at, min(at + MOST_OF_AN_ORDER, MOST_GONE_THROUGH))
-        if order:
-            orders += 1
-            if orders > MOST_ORDERS:
+        code = code_at(words, at)
+        if code:
+            codes += code.startswith("\x1b") + len(PARTING_MARK.findall(code))
+            if codes > MOST_ORDERS:
                 return [], ORDERED
-            parts += [("".join(run), False), (unsteered(order.group()), True)]
+            parts += [("".join(run),), readings(code)]
             run = []
         elif mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}:
             run.append(" " if mark == "\t" else mark)
             plain += 1
-        at = order.end() if order else at + 1
-    return [*parts, ("".join(run), False)], ""
+        at += len(code) or 1
+    return [*parts, ("".join(run),)], ""
+
+
+def readings(code: str) -> tuple[str, ...]:
+    """Give what a code may show as: nothing first, as a terminal shows an order, then its marks.
+
+    A mark that may set words apart is a space in one reading and nothing in another,
+    whether it stands alone or inside an order.
+    """
+    runs = [unsteered(run) for run in PARTING_MARK.split(code)]
+    kept = (
+        "".join(run + space for run, space in zip(runs, (*between, ""), strict=True))
+        for between in itertools.product(("", " "), repeat=len(runs) - 1)
+    )
+    return tuple(dict.fromkeys(("", *kept)))
 
 
 def unsteered(marks: str) -> str:
@@ -542,22 +570,18 @@ def weighed(words: str, most: int) -> tuple[str, str]:
     What shows as nothing is taken out first, a terminal's order whole, so a secret split by
     such a mark or standing against one is weighed as it would go out: joined, and as far
     past the cut as any other is. What reads as an order is none to a page, which shows its
-    marks as words, so words are weighed in every reading, each order gone or its marks kept,
-    and withheld if any holds a secret: one order may take a secret's first letter with it
-    where another hides the rest. Each reading is weighed by shape, as any words are, so a
-    token that an order's own last mark stands against is none in it.
+    marks as words, and a mark that is nothing to one is a space to another, so words are
+    weighed in every reading, each code gone or kept, and withheld if any holds a secret:
+    one order may take a secret's first letter with it where another hides the rest, and a
+    form's feed may join a secret to the word before it. Each reading is weighed by shape,
+    as any words are, so a token that an order's own last mark stands against is none in it.
     """
     parts, why = in_parts(words, most)
     if why:
         return "", why
-    orders = [at for at, (_, order) in enumerate(parts) if order]
-    readings = (
-        "".join(seen for at, (seen, _) in enumerate(parts) if at not in gone)
-        for size in range(len(orders), -1, -1)
-        for gone in map(set, itertools.combinations(orders, size))
-    )
-    plain = next(readings)
-    if secret(plain) or any(map(secret, readings)):
+    each = map("".join, itertools.product(*parts))
+    plain = next(each)
+    if secret(plain) or any(map(secret, each)):
         return "", WITHHELD
     return plain, ""
 

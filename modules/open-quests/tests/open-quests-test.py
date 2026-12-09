@@ -631,7 +631,7 @@ def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
     ]
 
 
-def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
+def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
     # Joined here, so the source never holds the shape of a token.
     token = "gh" + "p_" + "A1b2C3d4" * 3
     # Past its cut a line is weighed a little further, and what shows as nothing takes none
@@ -655,11 +655,13 @@ def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
     assert quest["title"] == "Title"
     first, second, third, fourth, fifth, sixth, *under = quest["documents"][0]["items"]
     assert [item["heading"] for item in under] == ["Bold", ""]
+    # Each line and title withheld is counted, whatever it was withheld for.
+    assert kept.index()["withheld"] == len(("behind", "coloured", "eaten", "sixth", "a title"))
     assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
     for withheld in (second, third, fifth):
         assert "text" not in withheld, "a line holding a token went out"
         assert withheld["withheld"] == "it holds something shaped like a secret"
-    ordered = "it holds more of a terminal's orders than the 2 a line is weighed with"
+    ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
     assert (sixth.get("text"), sixth["withheld"]) == (None, ordered)
     titled = kept.listed()[HOME]
     assert (titled["title"], titled.get("title_withheld")) == ("", ordered)
@@ -1031,7 +1033,7 @@ def main() -> None:
         a_line_shaped_like_a_secret_is_withheld,
         a_long_line_is_cut_and_says_so,
         a_box_inside_a_fence_is_no_open_line,
-        what_shows_as_nothing_is_left_out,
+        what_no_page_shows_is_left_out_or_withheld_with_why,
         a_document_no_person_wrote_costs_a_pass_little,
         a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little,
         a_part_is_under_its_most_at_every_size,

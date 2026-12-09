@@ -256,6 +256,16 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
         line(f"a title \x1b]{token[:9]}{unseen}{token[9:]}\x07 and words"),
         # And a tab in them as the space it shows as, which sets a token off as one.
         line(f"use \x1b]0;a\t{token[0]}\x07{token[1:]} for it"),
+        # A mark that is nothing to a terminal sets words apart on a page, in an order or
+        # out of one, and one that sets them apart there is nothing elsewhere: both are read.
+        line(f"run it\x0c{token}"),
+        line(f"use \x1b]0;a\x0b{token[0]}\x07{token[1:]} for it"),
+        line(f"use {token[:9]}\x1c{token[9:]} for it"),
+        line(f"use \x1b]0;{token[:9]}\x1f{token[9:]}\x07 for it"),
+        # Such a mark is a code, counted with the orders, and goes out as nothing.
+        line("fed\x0conce \x1b[32mand green"),
+        line("fed\x0cthree\x0btimes\x1cover"),
+        line("titled \x1b]0;a\x0cb\x0bc\x07 and fed twice in it"),
         line(f"{green} words"),
         line(f"{linked} words"),
         # A line of more orders than a word in a colour takes is withheld as that, however
@@ -274,18 +284,21 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
     assert said.run().returncode == 0
     token_said, split, cut, straddles, behind, coloured, recoloured, *rest = said.lines()
     reset, eaten, unsigned, astride, head_eaten, rest_hidden, titled, tabbed, *rest = rest
+    fed, fed_in_an_order, parted, parted_in_an_order, fed_once, fed_often, fed_in_it, *rest = rest
     in_green, in_a_link, both, three, all_orders, long_order, far, *rest = rest
     whole, over, whole_as_shown = rest
     secrets = [token_said, split, straddles, behind, coloured, recoloured]
     secrets += [reset, eaten, unsigned, head_eaten, rest_hidden, titled, tabbed]
-    ordered = "it holds more of a terminal's orders than the 2 a line is weighed with"
+    secrets += [fed, fed_in_an_order, parted, parted_in_an_order]
+    ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
     too_far = "it shows as nothing for longer than a line is gone through"
     withheld = [(one, "it holds something shaped like a secret") for one in secrets]
-    withheld += [(one, ordered) for one in (both, three, all_orders)]
+    withheld += [(one, ordered) for one in (both, three, all_orders, fed_often, fed_in_it)]
     withheld += [(one, too_far) for one in (astride, far)]
     for one, reason in withheld:
         assert (one.get("withheld"), one.get("text")) == (reason, None), one
     assert (in_green["text"], in_a_link["text"]) == ("green words", "linked words")
+    assert fed_once["text"] == "fedonce and green"
     assert long_order["text"] == f"{'w' * 300} after"
     assert (cut["text"], cut["cut"]) == (long[:MOST], True)
     assert (whole["text"], whole.get("cut")) == ("y" * MOST, None)

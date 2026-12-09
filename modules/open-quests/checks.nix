@@ -45,7 +45,9 @@ onLinux {
   # apart; names a quest by its folder whatever its README claims; says of
   # a quest that keeps its documents home, by any word or by front matter
   # that can't be read, only how much it leaves open; withholds a title,
-  # heading or line shaped like a secret; takes a box inside a fence as no
+  # heading or line shaped like a secret, and a title or line of more of
+  # a terminal's control codes than are weighed, saying which and counting
+  # each, a heading of as many left blank; takes a box inside a fence as no
   # open line; lists what fits of a quest larger than a part and counts
   # the rest; lists the sessions its record calls active, a room's laid
   # over the README's; lays parts no larger than a part may be, named by
