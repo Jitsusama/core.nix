@@ -392,7 +392,8 @@ areas sharing one would hide one from a reader:
 - `recalled.rs`: a recall, the search of what sessions wrote. Only
   the person's own login is answered, a process a fence marks
   refused as an agent's is, and so is one that took its asker's
-  number since it connected; an ask past its bounds is refused saying
+  number since the node took its connection up, a start never read
+  then said apart; an ask past its bounds is refused saying
   which; this machine's reader is handed the ask as read, and a
   session it answers out of shape, late or not at all is unread, the
   log saying how a reader that answered nothing failed; a session
