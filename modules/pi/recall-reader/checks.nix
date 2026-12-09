@@ -2,9 +2,7 @@
 # machine's sessions wrote (package.nix, home.nix).
 {
   account,
-  bareNixos,
   holds,
-  lib,
   macWorkstation,
   onLinux,
   pkgs,
@@ -12,11 +10,14 @@
   workstation,
   ...
 }:
+let
+  inherit (pkgs) lib;
+in
 onLinux {
   # The reader, as core builds it from the harness's source, run by the
   # words a node is handed, loads and answers a search from a log.
   pi-recall-reader-answers = pkgs.runCommandLocal "pi-recall-reader-answers" { } ''
-    ${pkgs.lib.getExe pkgs.bash} ${./answers.sh} \
+    ${lib.getExe pkgs.bash} ${./answers.sh} \
       ${lib.escapeShellArgs (pkgs.callPackage ./package.nix { }).words}
     touch $out
   '';
@@ -29,13 +30,11 @@ onLinux {
   # is built from a mycelium other than core's lock's are told none.
   pi-hands-mycelium-its-reader =
     let
-      on =
-        machine: settings:
-        account (
-          machine.extendModules {
-            modules = [ { home-manager.users.someone.jitsusama.mycelium = settings; } ];
-          }
-        );
+      # A machine's account with `home` added to it.
+      given =
+        machine: home:
+        account (machine.extendModules { modules = [ { home-manager.users.someone = home; } ]; });
+      on = machine: settings: given machine { jitsusama.mycelium = settings; };
       inRealm = {
         realm = "home";
       };
@@ -44,18 +43,11 @@ onLinux {
       # A Linux machine in the realm whose node is built from `input`.
       from =
         input: settings:
-        account (bareNixos [
-          self.nixosModules.workstation
-          {
-            home-manager.users.someone = {
-              disabledModules = [ (toString ../../mycelium/home.nix) ];
-              imports = [
-                (lib.modules.importApply ../../mycelium/home.nix { mycelium = input; })
-              ];
-              jitsusama.mycelium = inRealm // settings;
-            };
-          }
-        ]);
+        given workstation {
+          disabledModules = [ (toString ../../mycelium/home.nix) ];
+          imports = [ (lib.modules.importApply ../../mycelium/home.nix { mycelium = input; }) ];
+          jitsusama.mycelium = inRealm // settings;
+        };
       # One whose repository put another mycelium in the lock's place:
       # the same source, so it reads the flag, under a revision the lock
       # doesn't name.
