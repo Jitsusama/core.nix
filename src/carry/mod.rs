@@ -3456,10 +3456,11 @@ mod tests {
                 let refusing = self.refusing.iter().find(|one| one.session == id);
                 self.refused.extend(refusing.cloned());
             }
-            let persons = self
-                .steered
-                .last()
-                .is_some_and(|(_, steer)| steer["act"] == "carry");
+            // Only the person's own carry, as its steps tell it: a
+            // node carries on no other steer whose act is a carry.
+            let persons = self.steered.last().is_some_and(|(_, steer)| {
+                steer["act"] == "carry" && steer["from"] == super::BY_THE_PERSON
+            });
             let carries_on = carries_with
                 || ((steer_is_ordered || persons) && self.carrying_on.contains(address));
             Ok(Told {

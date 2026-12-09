@@ -5473,6 +5473,20 @@ impl CarriedBeside {
     }
 }
 
+/// How often a node says in its log why the person's carry of a seat
+/// to a room beside isn't carried on, for each seat and cause.
+const BESIDE_LEFT_SAID_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// The most seats and causes a node remembers it said so of. Past
+/// them, those it said longer ago than [`BESIDE_LEFT_SAID_EVERY`] are
+/// let go, and what still finds no place is paced by its cause alone.
+const BESIDE_LEFT_KEPT_MOST: usize = 64;
+
+/// When a node last said why a carry beside wasn't carried on, with
+/// how many more it has left unsaid since: by the address told, in
+/// capitals, and the cause.
+type BesideLeftSaid = BTreeMap<(String, &'static str), (tokio::time::Instant, u64)>;
+
 /// How long a told carry is kept for a later one to name `with`. A
 /// command tells each of a quest's sessions in a row, a few seconds
 /// apart, so this is ample, and a carry asked again later is its own.
@@ -6544,6 +6558,9 @@ struct Shared<S> {
     /// own node, each as it is told for the hour its arrival may be
     /// let by ([`Self::tell_handed`]).
     carries_handed: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// What it said lately of the person's carries to a room beside
+    /// that it didn't carry on ([`Self::beside_left_said`]).
+    beside_left: Arc<Mutex<BesideLeftSaid>>,
     /// The asks among them that may have given a machine a seat on the
     /// quest carried, counted by carry ([`Self::asking_seat`]).
     seats_asked: SeatsAsked,
@@ -9757,6 +9774,7 @@ impl<S: Store> Shared<S> {
             unreadable: Arc::default(),
             carries_asking: Arc::default(),
             carries_handed: Arc::default(),
+            beside_left: Arc::default(),
             seats_asked: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
@@ -15754,7 +15772,9 @@ impl<S: Store> Shared<S> {
     /// tell that counted on an earlier carry would leave the seat
     /// ended in the handover where that one had failed and run it
     /// here again. Where it isn't carried on for a room beside, the
-    /// log says why and its steps run where it was asked, as before.
+    /// log says why, once in a while for a seat and a cause
+    /// ([`Self::beside_left_said`]), and its steps run where it was
+    /// asked, as before.
     async fn carries_beside(&self, steer: &Steer, sessions: &[Session]) -> Option<CarriedBeside> {
         let said = serde_json::Value::Object(steer.body.clone());
         let act = steer.body.get("act").and_then(serde_json::Value::as_str);
@@ -15768,17 +15788,21 @@ impl<S: Store> Shared<S> {
             return None;
         }
         let address = &steer.address;
-        let left = |why: &str| {
-            said!(
-                "the person's carry of {address} to {}, a room beside this one, isn't \
-                 carried on by this node, so its steps run where it was asked: {why}",
-                to.escape_debug()
-            );
+        let left = |cause: &'static str, why: &str| {
+            if let Some(unsaid) = self.beside_left_said(address, cause) {
+                said!(
+                    "the person's carry of {address} to {}, a room beside this one, isn't \
+                     carried on by this node, so its steps run where it was asked: {why}; \
+                     said once in ten minutes for a seat and a cause, {unsaid} more unsaid \
+                     since the last",
+                    to.escape_debug()
+                );
+            }
             None
         };
         let target = match self.alone_here(sessions, address) {
             Ok(target) => target,
-            Err(why) => return left(&why),
+            Err(why) => return left("no seat", &why),
         };
         let id = easing::id(target);
         let (quest, recorded) = match recorded_quest(target, &self.served_quests()) {
@@ -15787,6 +15811,7 @@ impl<S: Store> Shared<S> {
                 Some(quest) => (quest, false),
                 None => {
                     return left(
+                        "no quest",
                         "no quest's record holds its session, and it says none that is a \
                          plain name",
                     );
@@ -15796,14 +15821,17 @@ impl<S: Store> Shared<S> {
         let standing = self.lock().state.sessions();
         if !carries_whole(true, (&quest, &[id], &self.machine), &standing) {
             return left(
+                "several",
                 "another session of its quest stands here, and only the carry that tells \
                  them knows which it told",
             );
         }
         let vouched = match self.vouched_on().await {
             Ok(Some((_, vouched))) if matches!(vouched.by, By::Person) => vouched,
-            Ok(_) => return left("who asks it isn't judged the person's own login"),
-            Err(why) => return left(&why),
+            Ok(_) => {
+                return left("asker", "who asks it isn't judged the person's own login");
+            }
+            Err(why) => return left("unjudged", &why),
         };
         Some(CarriedBeside {
             target: target.clone(),
@@ -15813,6 +15841,39 @@ impl<S: Store> Shared<S> {
             shares,
             vouched,
         })
+    }
+
+    /// Whether the log says now why the person's carry of `address`
+    /// to a room beside isn't carried on for `cause`, and then how
+    /// many such lines went unsaid since it last did: once in
+    /// [`BESIDE_LEFT_SAID_EVERY`] for a seat and a cause. Whoever may
+    /// tell a seat the person's carry chooses how often, and which
+    /// address it names, so the seats remembered are bounded
+    /// ([`BESIDE_LEFT_KEPT_MOST`]) and the rest are paced together by
+    /// their cause, under no address. What it gives: a log nobody who
+    /// may ask can fill, that still says each cause as it first comes
+    /// and how many times it came since.
+    fn beside_left_said(&self, address: &str, cause: &'static str) -> Option<u64> {
+        let now = tokio::time::Instant::now();
+        let lately = self.beside_left.lock();
+        let mut lately = lately.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut key = (address.to_owned(), cause);
+        if !lately.contains_key(&key) && lately.len() >= BESIDE_LEFT_KEPT_MOST {
+            lately.retain(|_, (at, _)| now.saturating_duration_since(*at) < BESIDE_LEFT_SAID_EVERY);
+            if lately.len() >= BESIDE_LEFT_KEPT_MOST {
+                key.0.clear();
+            }
+        }
+        let unsaid = match lately.get_mut(&key) {
+            Some((at, unsaid)) if now.saturating_duration_since(*at) < BESIDE_LEFT_SAID_EVERY => {
+                *unsaid = unsaid.saturating_add(1);
+                return None;
+            }
+            Some((_, unsaid)) => *unsaid,
+            None => 0,
+        };
+        lately.insert(key, (now, 0));
+        Some(unsaid)
     }
 
     /// Carries on, in the background, the person's carry `beside` this

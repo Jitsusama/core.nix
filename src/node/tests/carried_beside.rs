@@ -219,24 +219,27 @@ async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &room);
-    for (to, why) in [
-        ("kestrel", "the machine that made this room"),
-        ("wren", "a machine its maker never named"),
-    ] {
-        let told = tells_its_seat(&asked, to).await;
-        assert!(
-            told_carrying(&told, false),
-            "a carry to {to}, {why}, is told and not carried on here: {told:?}"
-        );
-    }
+    let home = tells_its_seat(&asked, "kestrel").await;
+    let past = tells_its_seat(&asked, "wren").await;
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
     room.read_sessions();
     let told = tells_its_seat(&asked, "tern").await;
+    // Before any is read: a node that carried one of them on would
+    // wait on its seat for an hour, and a failed assertion with it.
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
+    for (to, why, told) in [
+        ("kestrel", "the machine that made this room", &home),
+        ("wren", "a machine its maker never named", &past),
+    ] {
+        assert!(
+            told_carrying(told, false),
+            "a carry to {to}, {why}, is told and not carried on here: {told:?}"
+        );
+    }
     assert!(
         told_carrying(&told, false),
         "with another session of its quest standing here, its steps run where the \
@@ -276,4 +279,76 @@ async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_besi
         told_its_seat(dir.path()).is_empty() && !dir.path().join("carries.jsonl").exists(),
         "so its seat is told nothing and no carry is kept"
     );
+}
+
+// A room where a person may work tells its own end of its maker's
+// link as the person's own login, whether or not the carry came
+// marked as one a key proved: the mark is weighed only where no
+// person works. So an unmarked tell is told and carried on as a
+// marked one is, and a seat it ends is run again where nothing
+// starts.
+#[tokio::test]
+async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let steer = Request::Steer {
+        address: "7wrkr1".to_owned(),
+        steer: persons_carry("tern"),
+        proven: false,
+    };
+    let told = answered(&asked, Ok(steer)).await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&told, true),
+        "its seat is told, and its node carries the carry on: {told:?}"
+    );
+    assert!(
+        dir.path().join("carries.jsonl").exists(),
+        "and the carry is kept, as the marked one's is"
+    );
+}
+
+// Until 9 December 2026 the node said in its log, once for each
+// tell, why a carry bound for a room beside wasn't carried on. Who
+// may tell a seat the person's carry chooses how often, and three of
+// its causes are read before who asks is judged again, so the line
+// could be written as fast as it was asked (a keeper's read of the
+// head that brought it). It is said once for a seat and a cause, and
+// the tells go on as they did.
+#[tokio::test]
+async fn why_a_carry_isnt_carried_on_is_said_once_for_a_seat_and_a_cause() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    // Heron too is a room beside by its maker's word, and the person's
+    // carry of this seat is bound there in no other test, so the
+    // lines read below are this test's alone.
+    let state = dir.path().join("places").join("state");
+    let mark = state.join("siblings").join("heron").join(QUEST);
+    fs::create_dir_all(&mark).expect("the mark's folder");
+    fs::write(mark.join("given"), "").expect("the mark");
+    let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
+                       "busy": false, "state": "listening", "quest": QUEST,
+                       "at": jiff::Timestamp::now().to_string()});
+    store.start_here("01b3", other, true);
+    room.read_sessions();
+    let first = tells_its_seat(&asked, "heron").await;
+    let again = tells_its_seat(&asked, "heron").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&first, false) && told_carrying(&again, false),
+        "each is told and not carried on, another session of its quest standing \
+         here: {first:?}, then {again:?}"
+    );
+    let said = crate::lines::said();
+    let left: Vec<&String> = said
+        .iter()
+        .filter(|line| line.contains("carry of 7WRKR1 to heron, a room beside this one, isn't"))
+        .collect();
+    assert_eq!(left.len(), 1, "said once for the two tells: {left:?}");
 }
