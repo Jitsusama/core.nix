@@ -308,6 +308,20 @@ fn ended_early(id: &str, how: &str, after: Duration) -> String {
         format!("hold {id} {how}, {}s after it was started", after.as_secs())
     }
 }
+/// How a holder is told to hold, past where and what: whether it
+/// enters its folder `exactly` as it was judged, and whether its
+/// session `never_joined` a terminal before this hold, so its record
+/// says no time a last one left until one joins it and leaves
+/// (`--never-joined`). Only a node says the second, of a session it
+/// can prove it of; a hold started from a terminal is joined from it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct How {
+    /// Whether the folder is entered only as it was judged.
+    pub exactly: bool,
+    /// Whether no terminal was joined to its session before this hold.
+    pub never_joined: bool,
+}
+
 impl Starter {
     /// Starts holding `command` in `folder` for `realm`, answering its id
     /// once a terminal can join it, the moment its holder holds: nothing
@@ -337,7 +351,11 @@ impl Starter {
         login: bool,
         exactly: bool,
     ) -> io::Result<String> {
-        self.start_telling(realm, folder, told, login, exactly, |_| ())
+        let how = How {
+            exactly,
+            never_joined: false,
+        };
+        self.start_telling(realm, folder, told, login, how, |_| ())
             .map(|(id, _)| id)
     }
 
@@ -350,7 +368,8 @@ impl Starter {
     /// runs the id is that holder's and no later process's, the
     /// holder still being this process's unwaited child even where it
     /// has ended. None where a service manager runs the holder in a
-    /// scope of its own, whose process this one doesn't name.
+    /// scope of its own, whose process this one doesn't name. The
+    /// holder is told `how` to hold ([`How`]).
     ///
     /// # Errors
     ///
@@ -361,7 +380,7 @@ impl Starter {
         folder: &Path,
         (within, command): (&[String], &[String]),
         login: bool,
-        exactly: bool,
+        how: How,
         reads: impl FnOnce(u32) -> Read,
     ) -> io::Result<(String, Option<Read>)> {
         let id = super::new_id();
@@ -371,8 +390,11 @@ impl Starter {
         crate::open_files::as_started(&mut holder);
         self.tell_worker_socket(&mut holder);
         self.name(&mut holder, realm, &id, folder, login);
-        if exactly {
+        if how.exactly {
             holder.arg("--exactly");
+        }
+        if how.never_joined {
+            holder.arg("--never-joined");
         }
         if !within.is_empty() {
             // One word, so none of the launcher's is read as the holder's.
@@ -862,9 +884,14 @@ mod tests {
         let command = ["true".to_owned()];
         let told = (&[][..], &command[..]);
         let (id, holder) = starter
-            .start_telling("a-realm", dir.path(), told, false, false, |holder| {
-                (holder, "read")
-            })
+            .start_telling(
+                "a-realm",
+                dir.path(),
+                told,
+                false,
+                How::default(),
+                |holder| (holder, "read"),
+            )
             .expect("its holder says it holds");
         let said = fs::read_to_string(dir.path().join("holder.pid")).expect("the holder's id");
         let said: Option<u32> = said.trim().parse().ok();
@@ -877,7 +904,8 @@ mod tests {
         );
         crate::stand_in::program(&program, "#!/bin/sh\necho 'no room'\n");
         let unread = |_: u32| -> u32 { panic!("a holder that holds nothing is read of nothing") };
-        let refused = starter.start_telling("a-realm", dir.path(), told, false, false, unread);
+        let refused =
+            starter.start_telling("a-realm", dir.path(), told, false, How::default(), unread);
         assert!(refused.is_err(), "and it holds nothing: {refused:?}");
     }
 
