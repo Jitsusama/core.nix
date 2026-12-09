@@ -1138,9 +1138,10 @@ impl Chooser {
         self.held.take()
     }
 
-    /// Takes in whether the machine's cable lost its reach within the
-    /// span (`State::cable_fell_within`), told before each choice and each
-    /// give-way, so neither moves the card for echoes lost as it fell.
+    /// Takes in whether the machine's cable fell lately (`State::cables`),
+    /// told before each choice and each give-way, each with how lately
+    /// its own echoes reach back (`moves::FELL_LATELY`), so neither moves
+    /// the card for echoes lost as it fell.
     pub fn cable_fell(&mut self, lately: bool) {
         self.cable = match (lately, self.cable) {
             (false, _) => Cable::Steady,
@@ -2528,26 +2529,51 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_faint_link_losing_as_the_cable_fell_is_left_all_the_same() {
-        let faint = Measured {
-            signal: Some(-75),
-            ..lost_as_the_cable_fell()
+    fn a_link_losing_as_the_cable_fell_is_held_down_to_the_bar_and_left_below_it() {
+        let heard_at = |signal: i16| {
+            let lost = Measured {
+                signal: Some(signal.into()),
+                ..lost_as_the_cable_fell()
+            };
+            let (mut chooser, near) = (Chooser::default(), [untried_on_ch6()]);
+            chooser.cable_fell(true);
+            chooser.choose(Instant::now(), (DESK, &lost, signal, CH52), &near, false)
         };
-        let mut chooser = Chooser::default();
-        chooser.cable_fell(true);
-
-        let choice = chooser.choose(
-            Instant::now(),
-            (DESK, &faint, -75, CH52),
-            &[untried_on_ch6()],
-            false,
-        );
 
         assert_eq!(
-            choice,
+            heard_at(-72),
+            Choice::Stay,
+            "a link heard at the bar itself was left as the cable fell"
+        );
+        assert_eq!(
+            heard_at(-73),
             Choice::Try(NEAR.into()),
             "a card carried off its cable, its link faded, was held on it"
         );
+    }
+
+    #[test]
+    fn a_call_s_hold_as_the_cable_fell_is_said_once_a_spell_and_anew_after_a_steady_one() {
+        let mut chooser = Chooser::default();
+        let untold = chooser.call_held_as_the_cable_fell(true);
+        chooser.cable_fell(true);
+        let began = chooser.call_held_as_the_cable_fell(true);
+        chooser.cable_fell(true);
+        let still = chooser.call_held_as_the_cable_fell(true);
+        let let_go = chooser.call_held_as_the_cable_fell(false);
+        let held_again = chooser.call_held_as_the_cable_fell(true);
+        chooser.cable_fell(false);
+        let steady = chooser.cable_has_fallen();
+        chooser.cable_fell(true);
+        let anew = chooser.call_held_as_the_cable_fell(true);
+
+        assert!(!untold, "a hold was said with no cable fallen");
+        assert!(began, "the hold's beginning went unsaid");
+        assert!(!still, "a hold going on was said again a second later");
+        assert!(!let_go, "a call no longer held was said as held");
+        assert!(held_again, "a hold begun anew in the same fall went unsaid");
+        assert!(!steady, "a fall out of its span was still told as lately");
+        assert!(anew, "a later fall's hold went unsaid");
     }
 
     #[test]

@@ -71,7 +71,7 @@ mod words;
 mod worse;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::error::Error;
 use std::fs::{self, OpenOptions};
 use std::future;
@@ -802,9 +802,18 @@ impl Networks {
     fn follow_all(&mut self, links: Links) -> Vec<String> {
         let Links {
             cards: links,
-            wired,
+            cables,
         } = links;
-        change(&self.state, |state| state.wired(wired));
+        let mut fell = None;
+        change(&self.state, |state| {
+            fell = state.cables(&cables, boot::Instant::now());
+        });
+        if let Some(cable) = fell {
+            println!(
+                "<6>{cable} is still there but its cable no longer reaches beyond the machine, \
+                 so no card is moved for echoes it loses about now"
+            );
+        }
         let there: Vec<i32> = links.iter().map(|link| link.index).collect();
         self.followed.retain(|index, _| there.contains(index));
         change(&self.state, |state| state.keep_only(&there));
@@ -2195,11 +2204,11 @@ fn say(link: &Link, verdict: &Verdict) {
     println!("{}", verdict.said(network, &link.name));
 }
 
-/// What networkd describes: every Wi-Fi card's link, and whether a cable
-/// reaches beyond the machine.
+/// What networkd describes: every Wi-Fi card's link, and each cable with
+/// whether it reaches beyond the machine (`link::cables`).
 struct Links {
     cards: Vec<Link>,
-    wired: bool,
+    cables: BTreeMap<String, bool>,
 }
 
 async fn all_links(bus: &Connection) -> Links {
@@ -2215,7 +2224,7 @@ async fn all_links(bus: &Connection) -> Links {
     let Some(described) = json(described) else {
         return Links {
             cards: Vec::new(),
-            wired: false,
+            cables: BTreeMap::new(),
         };
     };
     let links = described["Interfaces"]
@@ -2224,7 +2233,7 @@ async fn all_links(bus: &Connection) -> Links {
         .unwrap_or_default();
     Links {
         cards: links.iter().filter_map(Link::described).collect(),
-        wired: link::wired(links),
+        cables: link::cables(links),
     }
 }
 
