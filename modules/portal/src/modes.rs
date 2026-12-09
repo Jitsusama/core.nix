@@ -19,7 +19,8 @@
 //! while he types into it; Escape there stops the typing, and its list
 //! is then moved through by the keys his editor moves a cursor by.
 //! `v` and `V` select from the cursor as his editor's visual mode does
-//! (modes/selecting.rs), and `y` copies what's selected.
+//! (modes/selecting.rs), `o` goes to a selection's other end, and `y`
+//! copies what's selected.
 //!
 //! Long because each mode's keys are tested here beside them, a press
 //! at a time.
@@ -265,6 +266,9 @@ pub enum Does {
     Select(Span),
     /// What's selected is copied to his clipboard.
     Yank,
+    /// Normal's cursor goes to the selection's other end, which is
+    /// then where it began.
+    OtherEnd,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected

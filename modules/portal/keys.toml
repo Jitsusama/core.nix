@@ -490,6 +490,13 @@ act = "select-lines"
 group = "selecting"
 
 [[key]]
+chord = "o"
+does = "To the selection's other end"
+when = "while selecting"
+act = "other-end"
+group = "selecting"
+
+[[key]]
 chord = "y"
 does = "Copy what's selected"
 when = "while selecting"

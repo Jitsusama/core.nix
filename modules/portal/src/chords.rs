@@ -563,6 +563,7 @@ mod tests {
             "select" => (vec![Does::Select(Span::Letters)], Mode::Normal),
             "select-lines" => (vec![Does::Select(Span::Lines)], Mode::Normal),
             "copy-selection" => (vec![Does::Yank], Mode::Normal),
+            "other-end" => (vec![Does::OtherEnd], Mode::Normal),
             "open" => (vec![Does::Open], from.clone()),
             "outline" => (vec![Does::Outline], Mode::Listed(String::new())),
             "show-keys" => (vec![Does::Keys], Mode::Listed(String::new())),

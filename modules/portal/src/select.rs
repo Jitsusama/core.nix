@@ -67,6 +67,30 @@ pub fn follow<T>(screen: &mut Term<T>) {
     }
 }
 
+/// Takes the window's own cursor to the selection's other end, where
+/// it began, and has it begin where the cursor stood, as `o` does in
+/// his editor's visual mode: what's selected is the same, and the end
+/// the keys then move is the one they hadn't. By lines the cursor
+/// goes to the square it began on, as Vim's does, not its line's
+/// first. Nothing where the screen holds no selection.
+pub fn other<T>(screen: &mut Term<T>) {
+    let stands = screen.vi_mode_cursor.point;
+    let Some(held) = screen.selection.as_ref() else {
+        return;
+    };
+    // Read by squares, a selection by lines says the two squares it
+    // was made between, where by lines it says its lines' ends.
+    let mut between = held.clone();
+    between.ty = SelectionType::Simple;
+    let Some(SelectionRange { start, end, .. }) = between.to_range(screen) else {
+        return;
+    };
+    let began = if stands == start { end } else { start };
+    screen.selection = Some(Selection::new(held.ty, stands, Side::Left));
+    screen.vi_mode_cursor.point = began;
+    follow(screen);
+}
+
 /// Whether the screen holds a selection: the cell takes one away by
 /// drawing over what was selected, and a window resized takes it too.
 pub fn held<T>(screen: &Term<T>) -> bool {
@@ -186,6 +210,51 @@ mod tests {
         );
         screen.selection = None;
         assert!(whole(&screen, fold).is_none(), "with nothing selected");
+    }
+
+    #[test]
+    fn the_other_end_takes_the_cursor_to_where_a_selection_began_and_holds_the_same() {
+        let at = |screen: &Term<VoidListener>| {
+            let point = screen.vi_mode_cursor.point;
+            (point.line.0, point.column.0)
+        };
+        let held = |screen: &Term<VoidListener>| screen.selection_to_string();
+        let mut screen = screen("one two\r\nthree four\r\nfive");
+        // With nothing selected it does nothing.
+        stand(&mut screen, 0, 4);
+        other(&mut screen);
+        assert_eq!(at(&screen), (0, 4), "with nothing selected");
+        assert!(screen.selection.is_none(), "it began a selection");
+        // On the one square a selection began on, the cursor stays.
+        begin(&mut screen, Span::Letters);
+        other(&mut screen);
+        assert_eq!(at(&screen), (0, 4), "over one square");
+        assert_eq!(held(&screen).as_deref(), Some("t"), "over one square");
+        // From its end the cursor goes to where it began, what's held
+        // is the same, and that's the end the cursor then moves.
+        stand(&mut screen, 1, 4);
+        other(&mut screen);
+        assert_eq!(at(&screen), (0, 4), "from its end");
+        assert_eq!(held(&screen).as_deref(), Some("two\nthree"), "from its end");
+        stand(&mut screen, 0, 0);
+        assert_eq!(held(&screen).as_deref(), Some("one two\nthree"), "moved");
+        // And from its start to its end, which then moves instead.
+        other(&mut screen);
+        assert_eq!(at(&screen), (1, 4), "from its start");
+        stand(&mut screen, 1, 9);
+        let all = Some("one two\nthree four");
+        assert_eq!(held(&screen).as_deref(), all, "moved from its start");
+        // By lines the cursor goes to the square it began on.
+        screen.selection = None;
+        stand(&mut screen, 2, 3);
+        begin(&mut screen, Span::Lines);
+        stand(&mut screen, 0, 1);
+        other(&mut screen);
+        assert_eq!(at(&screen), (2, 3), "by lines");
+        assert_eq!(picked(&screen), Some(Picked::Lines(3)), "by lines");
+        stand(&mut screen, 1, 0);
+        let two = Some("one two\nthree four\n");
+        assert_eq!(held(&screen).as_deref(), two, "by lines, moved");
     }
 
     #[test]
