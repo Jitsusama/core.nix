@@ -3683,7 +3683,11 @@ Three seams shape a link:
   takes every key that authority signed, and a `HostKeyAlias` or a
   `HostName` among the node's options chooses the name the lines are
   matched by. What the dial needs to reach the machine, a jump or a
-  port, is said among the node's options, since no file says it. The
+  port, is said among the node's options, since no file says it.
+  What a file tightened for every dial goes unread by this one as
+  well, a list of revoked keys or a choice of algorithms: a revoked
+  key is named by an `@revoked` line of KNOWN_HOSTS, and the rest is
+  said among the node's options. The
   words the node gives for a window's join of a session there say the
   ten too, where that dial is the one that reached the machine, and
   read the terminal's own configuration, which names the person's way

@@ -516,7 +516,12 @@ fn the_dial_of_the_machine_that_keeps_copies_reads_no_configuration_file() {
 
 // Round council-20261209T010421702-000035 (F11, F29): what the words
 // come to is asked of a real SSH, not read off a stand-in, with an
-// option of the node's own saying the opposite of each.
+// option of the node's own saying the opposite of each. Round
+// council-20261209T052250294-000040 (F3, F9, F18): that proves SSH
+// takes the first it is told of each of the ten; it can't prove that
+// no file is read, since SSH finds the account's file by the
+// account's record and not by anything a test may set, so the empty
+// file's place in the line is held by the words alone.
 #[test]
 fn a_real_ssh_reads_the_held_dial_as_held_whatever_the_node_was_given() {
     let home = tempfile::tempdir().expect("the node's home");
