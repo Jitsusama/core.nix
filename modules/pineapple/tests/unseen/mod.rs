@@ -169,10 +169,13 @@ fn a_resume_that_finds_no_stop_names_first_the_pause_nothing_undoes() {
         paused.join("stop-all-1.json").display()
     ));
     assert!(
-        (under_pi && said.status.code() == Some(77))
-            || (said.status.code() == Some(66)
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(66)
                 && why.contains(&expected)
-                && why.ends_with("trypineapplestops")),
+                && why.ends_with("trypineapplestops")
+        },
         "out of pi's reach a resume that ended and undid nothing says first what a \
          stop paused here that couldn't be read, by its path and why, which nothing \
          undoes and the list doesn't name; under pi it is refused: {said:?}"
@@ -195,10 +198,13 @@ fn a_resume_that_finds_no_stop_says_one_that_couldnt_be_read_may_stand() {
         "no stop standing is named by all {may}; the resume is still kept, so"
     ));
     assert!(
-        (under_pi && said.status.code() == Some(77))
-            || (said.status.code() == Some(66)
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(66)
                 && why.contains(&expected)
-                && why.ends_with("trypineapplestops")),
+                && why.ends_with("trypineapplestops")
+        },
         "out of pi's reach a resume that found no stop its scope names says first \
          that one which couldn't be read may stand, by its path and why, then what \
          it says of the resume kept, and still sends Joel to the list; under pi it \

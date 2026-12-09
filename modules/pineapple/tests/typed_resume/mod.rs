@@ -48,7 +48,7 @@ fn typed_resume_says(state: &Path, case: &str) -> Option<String> {
     if under_pi {
         // An agent running this case is under pi, or where only agents
         // and services run, whatever it clears.
-        assert!(!said.status.success(), "refused under pi: {said:?}");
+        assert_eq!(said.status.code(), Some(77), "refused under pi: {said:?}");
         assert_eq!(
             record(state)["resumed"],
             Value::Null,
@@ -231,11 +231,14 @@ fn a_typed_resume_with_no_plan_leaves_joels_stop_on_everything_standing() {
     );
     let why = String::from_utf8_lossy(&said.stderr);
     assert!(
-        under_pi
-            || (said.status.code() == Some(78)
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.code() == Some(78)
                 && why.contains("this machine has no pause plan")
-                && why.contains("no-plan.json")),
+                && why.contains("no-plan.json")
+        },
         "out of pi's reach it is the missing plan that refuses it, named with its \
-         file: {said:?}"
+         file; under pi it is refused as any resume is: {said:?}"
     );
 }

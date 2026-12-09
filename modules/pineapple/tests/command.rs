@@ -193,21 +193,29 @@ fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
     command
 }
 
-/// Whether the command refuses where this process runs, whatever a case
-/// clears from what it hands the command: pi's mark is set here, so pi is
-/// among the command's parents, or the place is agents' by the rule the
-/// command reads, which its own cases in tests/pause/main.rs pin. Said
-/// whichever it is, so a case it cuts short isn't read as proof of the
-/// rest.
+/// Whether a case is cut short where this process runs, since the
+/// command refuses there whatever a case clears from what it hands the
+/// command: pi's mark is set here, which is taken to mean pi is among
+/// the command's parents, as it is in a shell pi started, or the place
+/// is agents' by the rule the command reads, which its own cases in
+/// tests/pause/main.rs pin. Said whichever it is, so a case cut short
+/// isn't read as proof of the rest: it proves the refusal at most.
 fn agents_run_this(case: &str) -> bool {
     let why = if std::env::var_os("PI_SESSION_ID").is_some() {
-        Some("PI_SESSION_ID is set, so pi started this".to_owned())
+        Some("PI_SESSION_ID is set here, as pi sets it in its shells".to_owned())
     } else {
         let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
         pineapple::pause::agents_cgroup(&cgroup)
     };
     if let Some(why) = &why {
-        eprintln!("{case} checks only the refusal here: {why}");
+        // Written to the stream itself: what a test prints is kept back
+        // while it passes, and a pass is where this must be read. A
+        // line that can't be written fails no case.
+        let _ = writeln!(
+            std::io::stderr().lock(),
+            "{case} is cut short here, where the command refuses, so it proves the \
+             refusal at most: {why}"
+        );
     }
     why.is_some()
 }
