@@ -368,6 +368,21 @@ mod tests {
     }
 
     #[test]
+    fn holders_at_one_address_are_one_fit_of_a_subject_they_both_say() {
+        let made = read_back(&[
+            holder("WADE01", &["harbour:tides", "harbour:kelp"], 1.0),
+            holder("OSPREY", &["harbour:tides"], 2.0),
+            holder("wade01", &["Harbour:Tides"], 1.0),
+        ]);
+        assert_eq!(
+            made["hub:harbour:tides"]["fits"],
+            json!(["WADE01", "OSPREY"]),
+            "an address takes one fit of a subject, however many hold it there"
+        );
+        assert_eq!(made["hub:harbour:kelp"]["fits"], json!(["WADE01"]));
+    }
+
+    #[test]
     fn cells_saying_a_subject_in_any_case_share_its_hub_as_the_cap_folds_it() {
         // Each cell's subjects pass the cap alone, as the node's do, so
         // only the hub's own fold can join what two cells say.
