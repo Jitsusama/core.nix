@@ -62,8 +62,27 @@ exec bash "${gate}" "\$@"
 EOF
 XDG_STATE_HOME="${work}/state" gate="${work}/no-folder.sh" ends "${unnamed[@]}" \
   "with no folder named the gate reads the machine's own, and says which" "${head}"
+unsaid=${said_last}
 XDG_STATE_HOME="${work}/state" MERGE_GATE_PASSED="" ends "${unnamed[@]}" \
   "a folder named as nothing is no folder named" "${head}"
+if [[ ${unsaid}${said_last} == *"MERGE_GATE_PASSED names"* ]]; then
+  echo "FAIL a folder not named is said to be named: ${unsaid} ${said_last}" >&2
+  failed=1
+fi
+# A folder named is said to be named, beside a yes and beside a
+# refusal, since one left named from an earlier carry is read too.
+named="MERGE_GATE_PASSED names ${MERGE_GATE_PASSED}, so every pass is read there"
+ends 0 "${named}" "a folder named is said to be named, beside a yes" "${head}"
+mkdir "${work}/no pass" "${work}/"$'two\nlines'
+MERGE_GATE_PASSED="${work}/no pass" ends 1 "MERGE_GATE_PASSED names ${work}/no\\ pass, so" \
+  "and beside a refusal, its name said so a space in it shows" "${head}"
+# A folder's name is said on one line, however it is spelled, in a
+# yes and in a refusal, so none of it passes for the gate's words.
+MERGE_GATE_PASSED="${work}/no pass" ends 1 "nothing kept in ${work}/no\\ pass says these" \
+  "a refusal says a folder's name with its space marked" "${head}"
+cp "${MERGE_GATE_PASSED}/${head}" "${work}/"$'two\nlines'"/${head}"
+MERGE_GATE_PASSED="${work}/"$'two\nlines' ends 0 "by what \$'${work}/two\\nlines' keeps. No Mac" \
+  "a yes says a folder's name on one line, though the name holds two" "${head}"
 # A refusal it chose ends 1.
 ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" "${head:0:12}"
 ends 1 "isn't on main" "a head asked of as a landing ends 1" --after "${head}"

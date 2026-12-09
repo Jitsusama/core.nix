@@ -701,7 +701,7 @@ owed() {
     failed=1
   fi
 }
-none="owes no tests the keeper lacks"
+none="owes no tests ${MERGE_GATE_PASSED} lacks"
 # A tip that changes nothing under src/share owes none, with no check
 # kept at it, and that is no yes: asked whether it merges, the same
 # tip is refused for the checks it lacks.

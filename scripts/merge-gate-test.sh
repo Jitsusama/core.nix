@@ -240,8 +240,8 @@ fine=$(counted 'src/fine.rs=fn fine() {}')
 elsewhere=$(counted 'tools/loose.rs=#[allow(dead_code)]')
 cd src
 expect merges "${fine}" "holds main" "the gate run from a folder below the top finds the rule"
-MERGE_GATE_PASSED=../../passed expect merges "${fine}" "holds main" \
-  "the kept checks named from a folder below the top are read from there"
+MERGE_GATE_PASSED=../../passed expect merges "${fine}" "passed there, by what ${PWD}/../../passed keeps" \
+  "the kept checks named from a folder below the top are read from there, and said so"
 expect refuses "${elsewhere}" "tools/loose.rs: 1, listed 0" \
   "the gate run from a folder below the top counts the whole tree"
 cd ..
