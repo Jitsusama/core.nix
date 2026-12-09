@@ -563,13 +563,56 @@ async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_rooms_own()
     room.store.start_here("01c3", eases, true);
     room.store
         .start_elsewhere("0e11", "kestrel", hubbing("0e11", "KELP01"));
-    // One read before the room's own cell lists the cell's second
-    // name, and one read after it lists its first.
+    // Sessions are read by id: one whose id comes before the room's
+    // own cell's lists the cell's second name, and one whose id comes
+    // after lists its first.
     for (session, own, listed) in [("00a1", "FAR001", "EASES2"), ("0e14", "FAR002", "EASES1")] {
         let mut far = presence(session, own);
         far["addresses"] = json!([own, listed]);
         room.store.start_elsewhere(session, "kestrel", far);
     }
+    room.read_sessions();
+    asks(&room, "EASES1", "@OTHER1");
+    asks(&room, "EASES2", "@OTHER1");
+    kestrel_says(&room, &json!({"KELP01": 1.5}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "EASES1"]),
+            "the room's own cell is heard twice, under each name it lists: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// Each session's own address was laid before any name another listed,
+// a far session's too (our round 000061 F1, F5, F11, F15): a machine
+// that said a session at a name the room's own cell lists second kept
+// that name, so what the cell said under it was counted for nobody
+// and the cell read as less heard than it was.
+#[tokio::test]
+async fn a_far_session_at_a_name_a_cell_lists_second_takes_no_talk_of_the_cells() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let hubbing = |session: &str, address: &str| {
+        let mut one = presence(session, address);
+        one["subjects"] = json!(["mycelium:hubs"]);
+        one
+    };
+    let mut eases = hubbing("01c3", "EASES1");
+    eases["addresses"] = json!(["EASES1", "EASES2"]);
+    room.store.start_here("01c3", eases, true);
+    room.store
+        .start_elsewhere("0e11", "kestrel", hubbing("0e11", "KELP01"));
+    // Its own address is the cell's second name, and it lists more.
+    let mut far = presence("0e14", "EASES2");
+    far["addresses"] = json!(["EASES2", "SPARE1"]);
+    room.store.start_elsewhere("0e14", "kestrel", far);
     room.read_sessions();
     asks(&room, "EASES1", "@OTHER1");
     asks(&room, "EASES2", "@OTHER1");
@@ -680,13 +723,14 @@ async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_u
         one["subjects"] = json!(["mycelium:hubs"]);
         one
     };
-    // Heron's, a machine named before kestrel: a holder at kestrel's
-    // TERN01, and one parked at kestrel's KELP01.
+    // Heron's, a machine named before kestrel, whose ids come after
+    // kestrel's: a holder at kestrel's TERN01, and one parked at
+    // kestrel's KELP01.
     room.store
-        .start_elsewhere("0d02", "heron", hubbing("0d02", "TERN01"));
-    let mut parked = hubbing("0d01", "KELP01");
+        .start_elsewhere("0f02", "heron", hubbing("0f02", "TERN01"));
+    let mut parked = hubbing("0f01", "KELP01");
     parked["state"] = json!("parked");
-    room.store.start_elsewhere("0d01", "heron", parked);
+    room.store.start_elsewhere("0f01", "heron", parked);
     for (session, address) in [("0e11", "KELP01"), ("0e12", "TERN01")] {
         room.store
             .start_elsewhere(session, "kestrel", hubbing(session, address));
@@ -695,7 +739,8 @@ async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_u
     kestrel_says(&room, &json!({"KELP01": 1.5, "TERN01": 0.5}));
     let mut said = serde_json::to_value(facts::measure("heron", &facts::Sources::nowhere()))
         .expect("its facts write");
-    said["talked"] = json!({"TERN01": 3.0, "KELP01": 0.0});
+    // By heron's count KELP01 would stand last.
+    said["talked"] = json!({"TERN01": 3.0, "KELP01": 9.0});
     let heron: facts::Machine = serde_json::from_value(said).expect("a machine");
     room.store
         .put_machine(&heron)

@@ -356,7 +356,9 @@ impl Arrivals {
 
     /// `aliases`, as the tie kind names cells, with each session's
     /// address, and every alias of it, naming the cell it arrived with
-    /// instead, as `sessions` say each session's address. A session
+    /// instead, as `sessions`, this machine's, say each session's
+    /// address: a session carried on is said under its own id by the
+    /// machine it runs on, whose word names no cell here. A session
     /// whose address is none ([`forage::is_address`]) is passed over,
     /// as [`tie::aliases`] passes over it: one that lists no name
     /// that is an address goes by its id ([`crate::mesh::session`]),
