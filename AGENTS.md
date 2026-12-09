@@ -72,10 +72,11 @@ How this repository keeps Joel's repository standard:
   (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. Among
   the checks a merge does wait for, `mycelium-passes-clippy` also
-  runs the command's own tests, those in `src/main.rs`, and those of
-  `tests/sources.rs`, which read the source alone, and no other
-  test, so a red there is clippy's or those tests', and its last
-  lines say which. The other tests a
+  runs the command's own tests, those in `src/main.rs`, those of
+  `tests/sources.rs`, which read the source alone, and those of
+  `tests/written.rs`, which read `PROTOCOL.md` against what the
+  crate makes public, and no other test, so a red there is clippy's
+  or those tests', and its last lines say which. The other tests a
   change can break are its writer's to run before it merges, and its
   pull's Validation says which it ran.
   A change under `src/share` is held to that by the gate: those tests
@@ -227,9 +228,10 @@ How this repository keeps Joel's repository standard:
   whoever builds the checks left for main, so a red there is known
   when it comes.
   Of the tests, in `src/` or of the command as its own process, a
-  merge waits for those in `src/main.rs` and `tests/sources.rs`
-  alone, which clippy's check runs, but one that changes `src/share`
-  is held to them all by the gate, and on 7 December 2026 eight
+  merge waits for those in `src/main.rs`, `tests/sources.rs` and
+  `tests/written.rs` alone, which clippy's check runs, but one that
+  changes `src/share` is held to them all by the gate, and on 7
+  December 2026 eight
   mains stood red on two that held a refusal's old words. Main is
   grepped since a test it gained after the head was cut is the join
   no head's own run shows; short runs since a test may fill in its
@@ -242,7 +244,8 @@ How this repository keeps Joel's repository standard:
 - **Tests:** unit tests beside the code they prove, with the fakes in
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
-  `tests/sources.rs`, which every merge's checks run.
+  `tests/sources.rs`, and one that reads `PROTOCOL.md` against the
+  crate in `tests/written.rs`: every merge's checks run both.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or
