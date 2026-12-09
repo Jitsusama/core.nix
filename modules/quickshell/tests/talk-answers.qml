@@ -307,6 +307,30 @@ QtObject {
                         { asksNow: asksNow }), moved, "Skiff"),
                     Answers.answerRefused(false, movedTo, moved, "Skiff")],
                 ["Skiff moved", null, "walked"]);
+            // His words left the field at such a refusal with only the foot to say why, gone
+            // at his next key: its Talk shows them, not delivered, under the ask that replaced
+            // theirs, and they're never given back to answer it.
+            const pressed = Object.assign(Answers.said("Partly", at + 500, answers.want),
+                { says: asksNow });
+            const heldTo = Object.assign({}, movedTo, { list: [putTo] });
+            const unsent = Answers.refusedKept(pressed, true, heldTo, "Skiff moved");
+            Expect.same("his answer refused for its ask having moved is kept not delivered,"
+                + " with why, first among his answers and shown under what it asks now, its"
+                + " words never given back",
+                [unsent.map(each => each.stage), unsent[0].why, unsent[0].words,
+                    Answers.standing(unsent, answers.want, at + 1000, gateNow).length,
+                    Answers.shown(unsent[0], false, words, dayOf).stands,
+                    Answers.stale(unsent, answers.want, gateNow),
+                    Answers.answeredAlready(unsent, answers.want, at + 1000, gateNow)],
+                [["failed", "answered"], "Skiff moved", "Partly", 1,
+                    "not delivered \u00b7 Skiff moved", [], false]);
+            Expect.same("and nothing is kept of one refused any other way: a walk's, one to"
+                + " the ask it still asks, or one where nothing says what was drawn",
+                [Answers.refusedKept(pressed, false, heldTo, "walked"),
+                    Answers.refusedKept(pressed, true, Object.assign({}, heldTo,
+                        { asksNow: asksNow }), "again"),
+                    Answers.refusedKept(pressed, true, { list: [] }, "again")],
+                [null, null, null]);
             Expect.same("while it asks its next under the id, his answer to its last no longer"
                 + " shows as answering it; one kept with nothing of what it asked still does",
                 [Answers.standing([putTo], answers.want, at + 1000, asksNow),
