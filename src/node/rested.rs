@@ -94,7 +94,13 @@ impl<S: Store> Shared<S> {
     /// waited for. The dial comes first: a machine at rest whose link
     /// also ended lately was waited for with nothing dialling it.
     pub(super) fn start_awaits(&self, machine: &str, since: i64) -> Option<&'static str> {
-        todo!()
+        if self.at_rest.dial(machine, "a start names it") {
+            Some("which was let rest")
+        } else if self.store.endings(machine, since) > 0 {
+            Some("which dropped lately")
+        } else {
+            None
+        }
     }
 
     /// Has each machine `work` names dialled again where its link was

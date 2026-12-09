@@ -1049,6 +1049,10 @@ impl Asks {
             why: format!("the link to {machine} dropped before it answered"),
             sent: true,
         };
+        // Said before the dial, so a rest asked from here on is taken
+        // by no way until this is answered: one taken already is
+        // dialled, and none is taken between the two.
+        let _asked = self.at_rest().asked_of(machine);
         self.dialled_first(machine).await;
         // Kept apart, as its wait is below, so an ask made once holds
         // no more for the one made again.

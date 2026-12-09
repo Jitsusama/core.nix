@@ -127,7 +127,11 @@ impl AtRest {
     /// as a room's update may be, shows in no reading.
     #[must_use]
     pub fn asked_of(&self, machine: &str) -> Busy {
-        todo!()
+        *self.of().asking.entry(machine.to_owned()).or_default() += 1;
+        Busy {
+            at_rest: self.clone(),
+            machine: machine.to_owned(),
+        }
     }
 
     /// Takes the rest asked of `machine`, as its link is dropped at
@@ -180,7 +184,7 @@ impl AtRest {
     /// Whether `machine` is at rest: a way that took no rest of it
     /// drops its link all the same where another way did.
     pub fn rests(&self, machine: &str) -> bool {
-        todo!()
+        self.of().resting.contains_key(machine)
     }
 
     /// `machine`'s rest, where it is at rest.
