@@ -2691,7 +2691,7 @@ Singleton {
                 { begun: root.begunAt, handedBack: root.handedBack });
             // One the walk queued or began already stays as the walk has it,
             // and what this list asked of its window is left, which is said.
-            for (const left of SessionStarts.leftByWalk(reopening.queue, queue, joined))
+            for (const left of SessionStarts.leftByWalk(reopening, queue, joined, root.holds))
                 console.info(SessionLines.walkLeaves(left.id, left.why, wordsShown));
             reopening.queue = joined;
             // It begins again where Joel is, so a wait gives back to him, or
@@ -2743,6 +2743,11 @@ Singleton {
             focused: false,
             // Each it has begun, by id, so one handed over again isn't.
             begun: [],
+            // Those of them it began held with no window, so one handed
+            // over again is told what the walk did, not that it began it
+            // (SessionStarts.leftByWalk). Keyed by ids from outside, so it
+            // has no prototype.
+            begunHeld: Object.create(null),
             // What Reopen Them All's lists found gone, or null for a walk
             // only the harness's lists are in.
             tally
@@ -3080,10 +3085,9 @@ Singleton {
             owner => Places.hostSays(owner, root.hostList(owner)));
         // A hand-over's word to open no window is left where its session is
         // parked here, and below where no realm holds it, and said so.
-        const word = SessionStarts.wordBecomes(next.back, found.as, root.holds);
         if (found.as === "parked") {
-            if (word === "parked")
-                console.info(SessionLines.wordUnkept(next.one.id, word, wordsShown));
+            if (SessionStarts.wordBecomes(next.back, found.as, root.holds) === "parked")
+                console.info(SessionLines.wordUnkept(next.one.id, "parked", wordsShown));
             root.wakeReopened(found.session, next);
             reopenNext();
             return;
@@ -3124,10 +3128,15 @@ Singleton {
             // One that had no window as the boot ended, or was handed over
             // to open none, comes back without one, held, and the next is
             // begun at the pace; with no realm to hold it in, it opens as
-            // any other.
-            if (word === "realm")
-                console.info(SessionLines.wordUnkept(next.one.id, word, wordsShown));
-            if (next.back?.window === false && root.holds) {
+            // any other. Whether a realm holds it is read the once, here,
+            // for the word said and for the act, each from its own step of
+            // SessionStarts.js: the word was read before the look and the
+            // act after it, by a test of its own (a council, 2026-12-09).
+            const holds = root.holds;
+            if (SessionStarts.wordBecomes(next.back, found.as, holds) === "realm")
+                console.info(SessionLines.wordUnkept(next.one.id, "realm", wordsShown));
+            if (SessionStarts.comesHeld(next.back, holds)) {
+                reopening.begunHeld[next.one.id] = true;
                 const waits = next.told === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);
                 console.info(SessionLines.heldWithout(next.one.id, next.back.asked === true,
