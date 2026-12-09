@@ -61,7 +61,9 @@ Provider {
 
     function loaded() {
         if (table === null) {
-            table = { zones: {}, named: {} };
+            // The empty table as Zones.js makes it, so no second place knows
+            // its shape: it stands with no list, or where the list won't read.
+            table = Zones.prepare("");
             if (settings.list) {
                 file.path = settings.list;
                 table = Zones.prepare(read(file));
