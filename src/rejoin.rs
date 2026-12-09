@@ -1745,6 +1745,8 @@ mod tests {
         tried: Vec<Instant>,
         said: Vec<String>,
         told: Vec<String>,
+        /// When each line of a lost link was said.
+        counted: Vec<Instant>,
         asked: usize,
         ends_at: Option<usize>,
         unlisted: bool,
@@ -1843,6 +1845,7 @@ mod tests {
         }
 
         fn counts(&mut self, lost: &Lost) {
+            self.counted.push(Instant::now());
             self.say(&lost.said());
         }
 
@@ -1987,6 +1990,26 @@ mod tests {
             joining.said,
             [lost(0, 1), lost(51, 1), lost(51, 2)],
             "the try that held 50 seconds ended 51 seconds in, and its drop is the first of its own"
+        );
+    }
+
+    // Our council (000099): said as a try ended, the line cleared
+    // what that try had said the moment it failed, and nobody could
+    // read why. Said as the next begins, the wait between is the
+    // failed try's to be read in.
+    #[tokio::test(start_paused = true)]
+    async fn the_line_of_a_lost_link_is_said_as_the_try_it_counts_begins() {
+        let mut joining = Scripted::ending(&[(DROPPED, 0), (DROPPED, 3), (DROPPED, 0), (0, 0)]);
+
+        rejoin("skiff", &mut joining, Waits::default(), never())
+            .await
+            .expect("it joins");
+
+        assert_eq!(
+            joining.counted,
+            joining.tried[1..],
+            "each line is said the moment its try begins, once the wait before it is over, \
+             and never as the try before it ends"
         );
     }
 

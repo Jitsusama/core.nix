@@ -388,6 +388,137 @@ fn a_control_in_a_machines_name_is_escaped_in_the_line_kept_of_its_lost_link() {
     assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
+/// What a join writes last as it puts a terminal back, which it does
+/// once a try has dropped.
+const PUT_BACK: &str = "\u{1b}[?2004l";
+
+// Our council (000099, three of its reviewers): the line was said as
+// a try ended, so what that try had said was cleared the moment it
+// failed, a refused host key among it, and a window that could never
+// join again showed its count alone. The line is said as each try
+// begins: what the try before said stands beneath the last line
+// through the wait, where its person can read it.
+#[test]
+fn what_a_failed_try_says_stands_beneath_the_line_until_the_next_try_begins() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "[ \"$tries\" = 1 ] && stty rows 24 cols 80\n\
+                [ \"$tries\" = 2 ] && echo 'Host key verification failed.' >&2\n\
+                exit 255";
+    stand_ins_ending(dir.path(), 1000, says);
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "5000", "5e55"],
+    ));
+
+    assert!(
+        window.says("Host key verification failed."),
+        "the first try again says why it failed"
+    );
+    assert!(window.says(PUT_BACK), "and drops, its terminal put back");
+    // Told to wait five seconds and then ten, the join is ten seconds
+    // from its next try: Ctrl+C reaches it waiting, however loaded
+    // the machine.
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "Ctrl+C closes it as it waits");
+    assert!(
+        !window.said.contains(LOST) && !window.said.contains(CLEARED),
+        "nothing was cleared and no line said once the try had failed: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 2, "and no try followed");
+}
+
+/// What gives a window its whole height back: origin mode turned off,
+/// the scroll margins put back to the first and last rows, and colour
+/// and style put back, in that order.
+const WHOLE: &str = "\u{1b}[?6l\u{1b}[r\u{1b}[m";
+
+/// What puts the cursor on a window's last row, however many it has.
+const TO_THE_LAST_ROW: &str = "\u{1b}[9999;1H";
+
+// Our council (000099, three of its reviewers): a program that set
+// scroll margins or origin mode, whose link dropped before it put
+// them back, left a window where new lines at the last row moved
+// nothing up, and the clear that followed erased all it showed. So
+// the window is given its whole height back before it is moved up,
+// and the cursor sent to its last row by no count of rows, which
+// origin mode would have counted from the margin.
+#[test]
+fn a_window_left_with_margins_set_has_its_whole_height_back_before_it_is_moved_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "stty rows 24 cols 80\nprintf '\\033[2;10r\\033[?6h' >&2\nexit 255";
+    stand_ins_ending(dir.path(), 1, says);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the second try joins").replace('\r', "");
+    let before = said.split(CLEARED).next().unwrap_or_default();
+    let up = format!("{WHOLE}{TO_THE_LAST_ROW}{}", "\n".repeat(24));
+    assert!(
+        before.ends_with(&up),
+        "its margins and origin mode are put back, then it is moved up from its last row \
+         by its 24 rows, all before the clear: {before:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+// Our council (000099, two of its reviewers): the window was moved
+// up at the first try alone, by the height it said then. One that
+// said no height until a later try was cleared with nothing moved up;
+// one made taller while its link was lost, on a terminal that fills
+// the new rows from its scrollback, had those rows erased. So it is
+// moved up whenever it is taller than it was last moved up at: moving
+// up erases nothing.
+#[test]
+fn a_window_is_moved_up_whenever_it_is_taller_than_it_was_last_moved_up_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "case \"$tries\" in\n\
+                1) stty rows 0 cols 0 ;;\n\
+                2) stty rows 24 cols 80 ;;\n\
+                4) stty rows 40 cols 80 ;;\n\
+                esac\nexit 255";
+    stand_ins_ending(dir.path(), 5, says);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the sixth try joins").replace('\r', "");
+    let mut parts = said.split(TO_THE_LAST_ROW);
+    let unmoved = parts.next().unwrap_or_default();
+    assert!(
+        unmoved.contains(LOST) && !unmoved.contains(CLEARED),
+        "while it says no height the line is a line of its own and nothing is cleared: \
+         {unmoved:?}"
+    );
+    let moved: Vec<usize> = parts
+        .map(|part| part.bytes().take_while(|&byte| byte == b'\n').count())
+        .collect();
+    assert_eq!(
+        moved,
+        [24, 40],
+        "moved up by its 24 rows once it says them, and by its 40 once it is taller: {said:?}"
+    );
+    assert_eq!(
+        said.matches(CLEARED).count(),
+        4,
+        "and cleared before each line kept since, moved up or not"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
 // A terminal that says no height can't be told how far to move up
 // what it shows, and clearing it would erase that. There the line is
 // said as it is where no terminal reads it: a line of its own each
