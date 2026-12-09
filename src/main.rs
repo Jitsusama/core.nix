@@ -9656,6 +9656,11 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         on: on.to_owned(),
         target,
         closes,
+        windows: rejoin::Windows::of_own_hold(),
+        watches_again: waits.most,
+        // Thirty first waits: the 30 seconds within which a session
+        // says its presence again to a node replaced under it.
+        returns_within: waits.first * 30,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {
