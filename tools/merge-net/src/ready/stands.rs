@@ -41,9 +41,29 @@ thread_local! {
     static WEIGHED: RefCell<Option<(String, Option<String>)>> = const { RefCell::new(None) };
 }
 
+/// How many times main is fetched where a fetch beside this one held
+/// the lock of the name both write: two asks in two trees of one
+/// repository did on 9 December, and the one that lost said no yes.
+const FETCHES: usize = 3;
+
+/// Fetch with `fetch`, again where git says another fetch held the
+/// lock of the name this one writes, up to [`FETCHES`] times. The one
+/// that held it has written main as it read it, so fetching again
+/// reads main no older; any other failure is said as it is.
+fn fetched_with(fetch: &dyn Fn() -> Result<String, String>) -> Result<(), String> {
+    let lost = |why: &str| why.contains("cannot lock ref");
+    let mut tried = 1;
+    loop {
+        match fetch() {
+            Err(why) if lost(&why) && tried < FETCHES => tried += 1,
+            other => return other.map(drop),
+        }
+    }
+}
+
 /// Origin's main as it is now.
 fn mains_head() -> Result<String, String> {
-    git(&["fetch", "--quiet", "origin", "main"])?;
+    fetched_with(&|| git(&["fetch", "--quiet", "origin", "main"]))?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     // Nix is handed main to read, and what merges into it.
     super::partial::fetched(Path::new("."), &main);
@@ -187,6 +207,40 @@ pub fn left_to_merge(head: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fetch_that_lost_the_names_lock_is_made_again_and_any_other_failure_said() {
+        // What git said to the ask that lost, on 9 December.
+        let lost = "git fetch --quiet origin main failed: error: cannot lock ref \
+                    'refs/remotes/origin/main': is at b404c026 but expected 68ebc000";
+        let fetched = |fails: usize, why: &str| {
+            let made = RefCell::new(0);
+            let came = fetched_with(&|| {
+                *made.borrow_mut() += 1;
+                if *made.borrow() > fails {
+                    Ok(String::new())
+                } else {
+                    Err(why.to_owned())
+                }
+            });
+            (came, made.into_inner())
+        };
+        assert_eq!(
+            [fetched(0, lost), fetched(1, lost), fetched(2, lost)],
+            [(Ok(()), 1), (Ok(()), 2), (Ok(()), 3)],
+            "a fetch that lost the lock of main's name to one beside it wasn't made \
+             again, or one that passed was"
+        );
+        assert_eq!(
+            [fetched(3, lost), fetched(1, "no such remote")],
+            [
+                (Err(lost.to_owned()), FETCHES),
+                (Err("no such remote".to_owned()), 1)
+            ],
+            "a fetch that kept losing the lock was made without end or its failure \
+             unsaid, or one that failed otherwise was made again"
+        );
+    }
 
     #[test]
     fn a_ready_head_is_told_nothing_queued_it() {
