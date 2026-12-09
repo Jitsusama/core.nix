@@ -1835,8 +1835,9 @@ mod tests {
                 at("BEGUN1", "09:30:00"),
                 at("ROOMS2", "10:00:00"),
                 // A wait still held for a cell that needs him no more
-                // places nothing.
-                at("GATE01", "01:00:00"),
+                // places nothing: that cell is after the gate still,
+                // by its name.
+                at("ROOMS1", "01:00:00"),
             ]),
         };
         let listed = matching(&all, "", &order);
