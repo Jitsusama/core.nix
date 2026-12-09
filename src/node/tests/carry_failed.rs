@@ -2083,3 +2083,31 @@ async fn a_starter_told_of_a_carry_left_untold_as_another_hears_once() {
         );
     }
 }
+
+// The cell that started a session is read off the carry's own line.
+// Where the record of carries can't be read nobody is told as that
+// cell, which the log said nothing of (a reader's row of 9 December
+// 2026): it says so, and why, never silence.
+#[tokio::test]
+async fn a_record_of_carries_that_cant_be_read_has_it_said_that_no_starter_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    // A folder where the record should be reads as no file.
+    skiff.carries = dir.path().join("carries-unread");
+    fs::create_dir(&skiff.carries).expect("a folder in its place");
+    let before = crate::lines::said().len();
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let logged = crate::lines::said();
+    let words = "nobody is told as the cell that started a session of QEST-20261115-HARBOR's \
+                 failed carry to tern, since this node's record of carries can't be read: ";
+    assert!(
+        logged[before..].iter().any(|line| line.contains(words)),
+        "the log says no starter was told, and why: {:?}",
+        &logged[before..]
+    );
+}
