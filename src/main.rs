@@ -1255,6 +1255,17 @@ struct Node {
     /// An SSH option for every link, as `-o` takes it.
     #[arg(long = "ssh-option")]
     options: Vec<String>,
+    /// The one `--ssh` destination that is the machine that keeps
+    /// copies of the quests this node shares, and the one file the
+    /// key it answers SSH with is read from, as `DEST=KNOWN_HOSTS`.
+    /// That dial says, before any `--ssh-option`, that it proves the
+    /// key itself and takes none but one in that file ([`held_to`]).
+    /// The file is named whole from the root; a node whose word names
+    /// none of its `--ssh` destinations, or a file it doesn't take as
+    /// its own to read or that names no key, doesn't start.
+    /// PROTOCOL.md says what a node does with it.
+    #[arg(long = "ssh-keeps-copies", value_name = "DEST=KNOWN_HOSTS", value_parser = keeper_said)]
+    keeps_copies: Option<(String, PathBuf)>,
     /// The `mycelium` command on the other machines.
     #[arg(long, default_value = "mycelium")]
     remote_command: String,
@@ -1591,6 +1602,68 @@ fn words_of(said: &str) -> Result<Words, String> {
     Ok(words)
 }
 
+/// What `--ssh-keeps-copies` says, as `DEST=KNOWN_HOSTS`: the
+/// destination and the file its key is read from.
+///
+/// # Errors
+///
+/// When it names no destination or no file, a file not whole from the
+/// root, since SSH would read it from wherever it runs, or one whose
+/// name SSH would read as more than a name: an SSH from before 8.7
+/// cuts an option at every `=`.
+fn keeper_said(said: &str) -> Result<(String, PathBuf), String> {
+    let shape = "DEST=KNOWN_HOSTS, one of the node's --ssh destinations and the one file \
+                 its key is read from";
+    let Some((keeper, known)) = said.split_once('=') else {
+        return Err(format!("{shape}: it says no `=`"));
+    };
+    if keeper.is_empty() || known.is_empty() {
+        return Err(format!("{shape}: it names no destination, or no file"));
+    }
+    if !Path::new(known).is_absolute() {
+        return Err(format!(
+            "{shape}: {known} is not whole from the root, so SSH would read it from \
+             wherever it runs"
+        ));
+    }
+    let odd = |letter: char| letter.is_whitespace() || "%$=\"'\\".contains(letter);
+    if known.contains(odd) {
+        return Err(format!(
+            "{shape}: {known} holds a space, `%`, `$`, `=`, a quote or a backslash, which \
+             SSH reads as more than a file's name"
+        ));
+    }
+    Ok((keeper.to_owned(), PathBuf::from(known)))
+}
+
+/// The most bytes of a file of keys a node reads to see that it names
+/// one, as it starts.
+const KEYS_MOST: u64 = 1 << 20;
+
+/// What the dial of the machine that keeps copies says before any
+/// other option the node was given, so it proves the far end's key
+/// itself and takes none but one in `known`: SSH takes the first it
+/// is told of each, and its command line before any file, so neither
+/// the account's own SSH configuration nor a `--ssh-option` says
+/// otherwise. A key found in DNS, by a command or in the system's
+/// file counts for nothing; SSH writes no key into the file; none is
+/// taken unproved for a name that is this machine's own; and the
+/// dial rides no connection opened before it, which would prove no
+/// key at all, nor leaves one open for another to ride.
+fn held_to(known: &Path) -> [String; 9] {
+    [
+        "StrictHostKeyChecking=yes".to_owned(),
+        "VerifyHostKeyDNS=no".to_owned(),
+        "KnownHostsCommand=none".to_owned(),
+        format!("UserKnownHostsFile={}", known.display()),
+        "GlobalKnownHostsFile=/dev/null".to_owned(),
+        "UpdateHostKeys=no".to_owned(),
+        "NoHostAuthenticationForLocalhost=no".to_owned(),
+        "ControlPath=none".to_owned(),
+        "ControlMaster=no".to_owned(),
+    ]
+}
+
 /// Readies this process to run `node`: it may hold as many open files as
 /// its limit lets it, and its links send files at the pace it names.
 fn process_readied(node: &Node) -> io::Result<()> {
@@ -1701,11 +1774,66 @@ impl Node {
         })
     }
 
+    /// Holds `--ssh-keeps-copies` to what it says: the destination it
+    /// names is one this node dials over SSH itself, and the file it
+    /// names is one the node takes as its own to read now, as a links
+    /// file is taken, and names a key. The word lets nothing in by
+    /// itself, so a node that can't keep it says so and stops, rather
+    /// than run on as if none were given and leave whoever wrote it to
+    /// find out.
+    ///
+    /// # Errors
+    ///
+    /// When it names none of the `--ssh` destinations, which is the
+    /// start line asked wrongly, or a file that isn't taken or that
+    /// holds no line that could name a key.
+    fn keeper_held(&self) -> io::Result<()> {
+        let Some((keeper, known)) = &self.keeps_copies else {
+            return Ok(());
+        };
+        if !self.destinations.contains(keeper) {
+            let dialled = if self.destinations.is_empty() {
+                "it has none".to_owned()
+            } else {
+                self.destinations.join(", ")
+            };
+            return Err(asked_wrongly_by(format!(
+                "--ssh-keeps-copies names {keeper}, which is none of this node's --ssh \
+                 destinations ({dialled}): the word holds one of this node's own dials over \
+                 SSH to the keys in a file, and there is no such dial to hold"
+            )));
+        }
+        let untrusted = |why: &str| {
+            io::Error::other(format!(
+                "--ssh-keeps-copies names {} as the one file {keeper}'s key is read from, \
+                 and {why}, so that dial could trust no key",
+                known.display()
+            ))
+        };
+        let said = link::discovery::taken_within(known, KEYS_MOST)
+            .map_err(|why| untrusted(&format!("it isn't taken: {why}")))?;
+        let names_a_key = |line: &str| !line.trim().is_empty() && !line.trim().starts_with('#');
+        if !said.lines().any(names_a_key) {
+            return Err(untrusted("it holds no line that could name a key"));
+        }
+        Ok(())
+    }
+
+    /// The options `destination` is dialled with over SSH: the node's
+    /// own, behind what holds the dial of the machine that keeps
+    /// copies to its file of keys where this is that one.
+    fn options_to(&self, destination: &str) -> Vec<String> {
+        let held = (self.keeps_copies.iter())
+            .filter(|(keeper, _)| keeper == destination)
+            .flat_map(|(_, known)| held_to(known));
+        held.chain(self.options.iter().cloned()).collect()
+    }
+
     /// The ways its links are dialled: over SSH, then through programs.
     fn dials(&self) -> Vec<Way> {
         let over_ssh = self.destinations.iter().map(|destination| Ssh {
             destination: destination.clone(),
-            options: self.options.clone(),
+            options: self.options_to(destination),
             command: self.remote_command.clone(),
             named: None,
         });
@@ -4693,6 +4821,7 @@ fn keeps(declared: PathBuf, ways: Option<link::ways::Given>) {
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
+    node.keeper_held()?;
     started_with_what_its_unit_said(&node)?;
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
