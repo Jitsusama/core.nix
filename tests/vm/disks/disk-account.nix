@@ -15,10 +15,12 @@
 # read again, and one written to is. The runs kept are root's alone, and
 # an account may neither count nor read them; the count kept stays any
 # account's to read when the machine's guard starts again. A count asked
-# for while another is under way is told to try again, as is one asked
-# for while a balance moves the disk, and one of a disk that isn't Btrfs
-# is refused before anything is kept. The account's
-# guard keeps the day's most swap in use.
+# for while another is under way is told to try again, and one of a
+# disk that isn't Btrfs is refused before anything is kept. While a
+# balance moves the disk, a count asked for is told to try again and
+# the guard's own waits or stands down, neither keeping anything, and
+# the disk is counted once it is still. The account's guard keeps the
+# day's most swap in use.
 # Each turns on Btrfs's own trees, runs shared by reference and stamps,
 # so only a mounted Btrfs disk shows them. The tests are
 # disk-account-vm-test.py, which pytest runs inside the driver

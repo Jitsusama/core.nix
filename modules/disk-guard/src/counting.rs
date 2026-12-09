@@ -98,32 +98,6 @@ pub fn may_go(hours: Option<&crate::hours::Hours>, now: f64, held: bool) -> bool
     !held && hours.is_none_or(|hours| hours.hold_at(now))
 }
 
-/// The operation a Btrfs disk's own line names, where it is one that
-/// moves the disk's blocks or changes its devices: a balance, or a
-/// device added, removed, replaced or resized. None where nothing is
-/// under way or a balance is paused, which moves nothing until it is
-/// taken up again.
-#[must_use]
-pub fn operation(said: &str) -> Option<&str> {
-    match said.trim() {
-        "" | "none" | "balance paused" => None,
-        operation => Some(operation),
-    }
-}
-
-/// The operation moving the Btrfs disk `path` is on, as the kernel
-/// names it in the disk's `exclusive_operation`. A count beside one
-/// would count a run at the place it was moved from and again where it
-/// went, so none begins or goes on until it ends.
-#[must_use]
-pub fn moving(path: &Path) -> Option<String> {
-    let pool = crate::pool::btrfs_sysfs(path).ok()??;
-    // A kernel before 5.10 names no operation, and a disk taken away
-    // has none: neither is one to wait for.
-    let said = fs::read_to_string(pool.join("exclusive_operation")).ok()?;
-    operation(&said).map(str::to_owned)
-}
-
 /// Whether a count is due at `now`, the last one that ran to its end
 /// having begun at `last`.
 #[must_use]
@@ -601,7 +575,11 @@ fn marked(
 /// each of `swaps`, the swap files the kernel lists, its own class's
 /// where it is on this disk. The runs read are kept beneath the state
 /// folder `state`. None where `stop` said to stop; unsupported where
-/// the disk isn't Btrfs, before anything is made.
+/// the disk isn't Btrfs, and busy where an operation is moving it
+/// (`crate::moving`), each before anything is made. Busy too where one
+/// began to move it while it was read: a run may then have been read
+/// where it was and again where it went, so nothing is tallied, and the
+/// subvolumes finished are kept, each read again if what moved was its.
 #[cfg(target_os = "linux")]
 pub fn disk(
     path: &Path,
@@ -621,6 +599,10 @@ pub fn disk(
                 path.display()
             ),
         ));
+    }
+    let watch = crate::moving::Watch::on(path);
+    if let Some(operation) = watch.ended() {
+        return Err(crate::moving::moved(&operation));
     }
     let disk = crate::pool::pool(path)?;
     // Class 0 is no class; swap files are a class though none declares
@@ -659,14 +641,21 @@ pub fn disk(
         _ => path,
     };
     let trees = crate::tree_search::Search::through(through)?;
+    let stopped = || stop() || watch.seen();
     let asked = Asked {
         classes: &names,
         marks: marks.into_iter().collect(),
         declared: declared_as,
         folder: &folder,
-        stop,
+        stop: &stopped,
     };
-    let Some(count) = count(&trees, &asked)? else {
+    let counted = count(&trees, &asked);
+    // Asked before a failure is looked at: a count moved under may fail
+    // of that alone.
+    if let Some(operation) = watch.ended() {
+        return Err(crate::moving::moved(&operation));
+    }
+    let Some(count) = counted? else {
         return Ok(None);
     };
     let_go(&account, &folder, std::time::SystemTime::now());

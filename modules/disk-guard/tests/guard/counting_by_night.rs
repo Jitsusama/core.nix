@@ -9,8 +9,8 @@ use disk_guard::config::{Class, Config, Scope};
 use disk_guard::daemon::{Counter, Guard, Moving, Senses};
 use disk_guard::units::Size;
 use std::fs;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How long a case waits for the count's thread before it fails: far
@@ -63,6 +63,14 @@ fn counting(guard: &mut Guard, asked: &Arc<AtomicUsize>, held: bool) {
         Ok(None)
     });
     guard.count_with(counter);
+    still(guard);
+}
+
+/// Has `guard` find its disks still, whatever the disk the case runs on
+/// is doing.
+fn still(guard: &mut Guard) {
+    let nothing: Moving = Arc::new(|_| None);
+    guard.moving_with(nothing);
 }
 
 /// The `step`th tick of a guard, five seconds after the one before,
@@ -142,24 +150,84 @@ fn moving(guard: &mut Guard, moved: &Arc<AtomicBool>) {
     guard.moving_with(moving);
 }
 
+/// Steps `guard` once at `wall` and says whether a count is under way
+/// after it, which needs no turn of the count's own thread.
+fn begins(guard: &mut Guard, wall: f64) -> bool {
+    guard.step(&tick(wall, 1000), &CALM).unwrap();
+    guard.counting()
+}
+
+/// Five minutes on from `NIGHT`: how long a disk has to have been still.
+const STILL: f64 = NIGHT + 300.0;
+
 #[test]
-fn a_count_stands_down_while_a_balance_moves_the_disk_and_begins_again_once_it_ends() {
+fn no_count_begins_while_a_disk_is_moved_nor_until_it_has_been_still_five_minutes() {
     let home = Home::new();
     let mut guard = home.guard(declaring(&home));
-    let (asked, moved) = (Arc::default(), Arc::default());
-    counting(&mut guard, &asked, true);
+    let asked = Arc::new(AtomicUsize::new(0));
+    counting(&mut guard, &asked, false);
+    let moved = Arc::new(AtomicBool::new(true));
     moving(&mut guard, &moved);
-    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    moved.store(true, Ordering::Relaxed);
+    assert!(!begins(&mut guard, NIGHT), "none beside a balance");
+    moved.store(false, Ordering::Relaxed);
+    let in_a_gap = begins(&mut guard, STILL - 1.0);
+    assert!(!in_a_gap, "nor in a gap between two of a night's balances");
+    assert!(begins(&mut guard, STILL), "one does once it has been still");
+    until(&mut guard, STILL, &|| asked.load(Ordering::Relaxed) == 1);
+}
+
+#[test]
+fn a_count_its_disk_is_moved_under_keeps_nothing_and_begins_again_once_it_is_still() {
+    let home = Home::new();
+    let mut guard = home.guard(declaring(&home));
+    let asked = AtomicUsize::new(0);
+    let counter: Counter = Arc::new(move |root, _, _, _, _| {
+        if asked.fetch_add(1, Ordering::Relaxed) == 0 {
+            return Err(disk_guard::moving::moved("balance"));
+        }
+        found(root)
+    });
+    guard.count_with(counter);
+    still(&mut guard);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let cut = walks(&home, "account")[0]["cut_short"].clone();
     assert_eq!(cut, true, "what it read by then is journalled as cut short");
-    for step in 0..20 {
-        guard.step(&tick(NIGHT, 1000 + step), &CALM).unwrap();
+    assert_eq!(kept(&home.root.join("state")), [], "and nothing is kept");
+    let too_soon = begins(&mut guard, STILL - 1.0);
+    assert!(!too_soon, "none begins until the disk has been still");
+    assert!(begins(&mut guard, STILL), "one does once it has been");
+    until(&mut guard, STILL, &|| walks(&home, "account").len() == 2);
+    assert_eq!(kept(&home.root.join("state")).len(), 1, "then it is kept");
+}
+
+#[test]
+fn a_disk_is_asked_about_through_its_first_real_root_and_never_through_a_link() {
+    let home = Home::new();
+    let mut config = declaring(&home);
+    let (link, more) = (home.root.join("link"), home.root.join("more"));
+    std::os::unix::fs::symlink(&home.root, &link).unwrap();
+    fs::create_dir(&more).unwrap();
+    for (name, root) in [("a link", &link), ("more of it", &more)] {
+        let class = Class {
+            roots: vec![root.clone()],
+            ..Class::default()
+        };
+        config.account.classes.insert(name.to_owned(), class);
     }
-    assert_eq!(asked.load(Ordering::Relaxed), 1, "none begins beside it");
-    moved.store(false, Ordering::Relaxed);
-    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 2);
+    let mut guard = home.guard(config);
+    let asked = Arc::new(AtomicUsize::new(0));
+    counting(&mut guard, &asked, false);
+    let of = Arc::new(Mutex::new(Vec::new()));
+    let noted = Arc::clone(&of);
+    let moving: Moving = Arc::new(move |root| {
+        noted.lock().unwrap().push(root.to_owned());
+        None
+    });
+    guard.moving_with(moving);
+    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+    let of = of.lock().unwrap();
+    let first = std::slice::from_ref(&home.root);
+    assert_eq!(of.as_slice(), first, "one root, and not the link");
 }
 
 /// Steps a guard of `config` sensing `senses` for a while, and gives
@@ -243,6 +311,7 @@ fn a_count_that_fails_is_said_journalled_as_cut_short_and_left_until_tomorrow() 
         Err(std::io::Error::other("the tree wouldn't read"))
     });
     guard.count_with(counter);
+    still(&mut guard);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let walk = &walks(&home, "account")[0];
     assert_eq!(walk["cut_short"], true, "{walk}");

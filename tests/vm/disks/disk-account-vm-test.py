@@ -228,25 +228,38 @@ def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
     assert laid_out.succeed("ls /var/lib/disk-guard/account | wc -l").strip() == "1"
 
 
-def test_a_count_asked_for_while_a_balance_moves_the_disk_is_told_to_try_again(
+def test_no_count_is_kept_while_a_balance_moves_the_disk_by_hand_or_by_night(
     laid_out: BaseMachine,
 ) -> None:
-    """A count asked for while a balance moves the disk ends at once, and one after it counts."""
+    """A count beside a balance is told to try again or waits, keeps nothing, and counts after."""
     counted(laid_out)
     # One balance after another, since a small disk's is over in a moment. A unit's own path
     # names no program, so each is named whole.
     balance = "$(command -v btrfs) balance start --full-balance /home"
     balancing = f'$(command -v sh) -c "while {balance}; do :; done"'
     laid_out.succeed(f"systemd-run --unit=moves-the-disk {balancing}")
-    # The driver's shell ends at a command that fails, so how the count ended is kept.
-    count = f"{GUARD} account --count /home > /run/refused 2>&1"
-    refused = f"ended=0; {count} || ended=$?; test $ended -eq {TRY_AGAIN}"
-    laid_out.wait_until_succeeds(refused, timeout=SOON)
-    said = laid_out.succeed("cat /run/refused")
-    assert "balance is moving what a count reads" in said, said
-    laid_out.succeed("systemctl is-active moves-the-disk.service")
-    laid_out.succeed("systemctl stop moves-the-disk.service")
-    counted(laid_out)
+    try:
+        # The driver's shell ends at a command that fails, so how the count ended is kept. A
+        # count that fell whole between two balances is asked again.
+        count = f"{GUARD} account --count /home > /run/refused 2>&1"
+        ended = f"ended=0; {count} || ended=$?; test $ended -eq {TRY_AGAIN}"
+        refused = f"touch /run/asked; {ended} && test ! {KEPT} -nt /run/asked"
+        laid_out.wait_until_succeeds(refused, timeout=SOON)
+        said = laid_out.succeed("cat /run/refused")
+        assert "balance moves what a count reads" in said, said
+        # The guard's own count, due at once with nothing kept, reads every tree again, which
+        # outlasts the moment between two balances: it waits, or stands down as it is moved.
+        laid_out.succeed(f"rm -r {KEPT} /var/lib/disk-guard/account")
+        laid_out.succeed("systemctl restart disk-guard.service")
+        waits = "waits for the balance|stands down, to begin again once the disk is still"
+        said_so = f"journalctl -u disk-guard.service --grep '{waits}'"
+        laid_out.wait_until_succeeds(said_so, timeout=SOON)
+        laid_out.succeed(f"test ! -e {KEPT}")
+        # A loop that ended by itself proved none of this.
+        laid_out.succeed("systemctl is-active moves-the-disk.service")
+    finally:
+        laid_out.succeed("systemctl stop moves-the-disk.service")
+    assert counted(laid_out)["counted_at"] is not None, "a still disk is counted"
 
 
 def test_the_accounts_guard_keeps_the_days_most_swap_in_use(laid_out: BaseMachine) -> None:

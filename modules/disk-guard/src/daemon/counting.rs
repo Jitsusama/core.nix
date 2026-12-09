@@ -31,6 +31,7 @@ mod by_night {
     use crate::config::{Class, Scope};
     use crate::disk_reads::Walk;
     use crate::journal::Line;
+    use crate::linux::Rooted;
     use std::collections::{BTreeMap, BTreeSet};
     use std::io;
     use std::path::{Path, PathBuf};
@@ -54,15 +55,31 @@ mod by_night {
     >;
 
     /// What names the operation moving the disk a path is on, where one
-    /// is, as `crate::counting::moving` does.
+    /// is, as `crate::moving::moving` does.
     pub type Moving = Arc<dyn Fn(&Path) -> Option<String> + Send + Sync>;
+
+    /// How a count of the disks ended.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    pub(super) enum Ended {
+        /// Every disk was counted whole.
+        Whole,
+        /// It was told to stop, or a disk's count failed where it began.
+        Short,
+        /// An operation moved a disk as it was read.
+        Moved,
+    }
+
+    /// How long a disk has to have been still before a count of it
+    /// begins: a night's balance is a dozen short ones a moment apart,
+    /// and a count begun between two is read for nothing.
+    const STILL_FOR: f64 = 300.0;
 
     /// The guard's counts of its disks.
     #[derive(Default)]
     pub struct Counts {
         /// The thread counting, while it does: it gives the journal's lines
-        /// for what it did, and whether it counted every disk whole.
-        thread: Option<JoinHandle<(Vec<Line>, bool)>>,
+        /// for what it did, and how it ended.
+        thread: Option<JoinHandle<(Vec<Line>, Ended)>>,
         /// Set for it to stop at the next file's runs.
         stop: Arc<AtomicBool>,
         /// When the count under way began, and when the last one that ran to
@@ -70,41 +87,56 @@ mod by_night {
         began: f64,
         last: Option<f64>,
         looked: bool,
+        /// When a disk was last found being moved, in wall seconds, and
+        /// whether the wait for it has been said.
+        moved: Option<f64>,
+        waits: bool,
         /// What counts a disk, where a case gave its own.
         counter: Option<Counter>,
         /// What says a disk is being moved, where a case gave its own.
         moving: Option<Moving>,
     }
 
+    /// The first of the `classes`' roots on each disk, which a count of
+    /// that disk is asked through. A root that isn't there is on none,
+    /// and one that is a link, or reached through one, is no root: who
+    /// owns a folder on the way could aim it at any disk.
+    fn first_on_each(classes: &BTreeMap<String, Class>) -> Vec<&PathBuf> {
+        let mut seen = BTreeSet::new();
+        let real = |root: &&PathBuf| !matches!(crate::linux::rooted(root), Ok(Rooted::Linked));
+        let roots = classes.values().flat_map(|class| &class.roots);
+        roots
+            .filter(real)
+            .filter(|root| crate::pool::pool(root).is_ok_and(|disk| seen.insert(disk)))
+            .collect()
+    }
+
     /// Counts the disk each of the `classes`' roots is on, once each,
     /// with `by`, and gives the journal's lines for what it read
-    /// and whether every disk was counted whole. A count that failed is
-    /// said and journalled as cut short, and the next disk is counted.
+    /// and how it ended. A count that failed is said and journalled as
+    /// cut short, and the next disk is counted; one whose disk an
+    /// operation moved ends the count there, to begin again once the
+    /// disk is still.
     fn count_each(
         classes: &BTreeMap<String, Class>,
         swaps: &Path,
         state: &Path,
         (by, stop): (&Counter, &dyn Fn() -> bool),
         now: f64,
-    ) -> (Vec<Line>, bool) {
+    ) -> (Vec<Line>, Ended) {
         // A machine that swaps to no file has none to place.
         let listed = std::fs::read_to_string(swaps).unwrap_or_default();
         let swaps: Vec<_> = crate::accounting::swap_files(&listed)
             .into_iter()
             .map(|swap| swap.path)
             .collect();
-        let (mut lines, mut seen) = (Vec::new(), BTreeSet::new());
-        for root in classes.values().flat_map(|class| &class.roots) {
-            // A root that isn't there is on no disk to count.
-            let Ok(disk) = crate::pool::pool(root) else {
-                continue;
-            };
-            if !seen.insert(disk) {
-                continue;
-            }
+        let mut lines = Vec::new();
+        for root in first_on_each(classes) {
             let walk = Walk::start();
             let counted = by(root, classes, &swaps, state, stop);
             let walked = walk.end();
+            let on = root.display();
+            let mut moved = false;
             let spared = match counted {
                 Ok(Some(counted)) => {
                     let spared = counted.subvolumes.saturating_sub(counted.read);
@@ -116,11 +148,18 @@ mod by_night {
                 Ok(None) => None,
                 // A disk of another kind is none a count reads.
                 Err(error) if error.kind() == io::ErrorKind::Unsupported => continue,
+                Err(error) if error.kind() == io::ErrorKind::ResourceBusy => {
+                    say!(
+                        "disk-guard: the count of the disk that {on} is on stands down, to \
+                         begin again once the disk is still: {error}"
+                    );
+                    moved = true;
+                    None
+                }
                 Err(error) => {
                     say!(
-                        "disk-guard: counting the disk that {} is on, which is tried \
-                         again tomorrow: {error}",
-                        root.display()
+                        "disk-guard: counting the disk that {on} is on, which is tried \
+                         again tomorrow: {error}"
                     );
                     None
                 }
@@ -133,11 +172,14 @@ mod by_night {
                 spared,
                 cut_short: spared.is_none(),
             });
+            if moved {
+                return (lines, Ended::Moved);
+            }
             if stop() {
-                return (lines, false);
+                return (lines, Ended::Short);
             }
         }
-        (lines, true)
+        (lines, Ended::Whole)
     }
 
     impl Guard {
@@ -155,16 +197,36 @@ mod by_night {
             self.counts.moving = Some(moving);
         }
 
-        /// The operation moving a disk one of the `classes`' roots is on,
-        /// where one is.
-        fn moved(&self, classes: &BTreeMap<String, Class>) -> Option<String> {
-            let roots = classes.values().flat_map(|class| &class.roots);
-            match &self.counts.moving {
-                Some(moving) => roots.into_iter().find_map(|root| moving(root)),
-                None => roots
-                    .into_iter()
-                    .find_map(|root| crate::counting::moving(root)),
+        /// Whether a count is under way, or has ended and isn't yet
+        /// taken up: what a case asks after a step, since the count's
+        /// own thread runs when the machine gives it a turn.
+        pub fn counting(&self) -> bool {
+            self.counts.thread.is_some()
+        }
+
+        /// Whether a count has to wait at `now` for a disk that is being
+        /// moved, or was within the last few minutes, saying the first
+        /// time which disk and what moves it.
+        fn waits_for_stillness(&mut self, classes: &BTreeMap<String, Class>, now: f64) -> bool {
+            let real: Moving = Arc::new(crate::moving::moving);
+            let moving = self.counts.moving.as_ref().unwrap_or(&real);
+            let found = first_on_each(classes)
+                .into_iter()
+                .find_map(|root| Some((root, moving(root)?)));
+            if let Some((root, operation)) = found {
+                self.counts.moved = Some(now);
+                if !std::mem::replace(&mut self.counts.waits, true) {
+                    say!(
+                        "disk-guard: the count of the disks for their account waits for the \
+                         {operation} of the disk that {} is on to end, and for the disk to \
+                         have been still five minutes",
+                        root.display()
+                    );
+                }
             }
+            self.counts
+                .moved
+                .is_some_and(|moved| (0.0..STILL_FOR).contains(&(now - moved)))
         }
 
         /// Starts a count of the disks its classes' roots are on, when the
@@ -172,10 +234,10 @@ mod by_night {
         /// stands, the last count is most of a day old, the machine is
         /// `powered`, on the charger or well charged and not saving power,
         /// no disk is nearly full, since a count keeps its runs on one, and
-        /// none is being moved, as by a balance; one under way is stopped
-        /// as a hold or such an operation begins or the hours end, and
-        /// goes on from the subvolumes it finished the next time one may
-        /// start.
+        /// none is being moved, as by a balance, or was in the last five
+        /// minutes; one under way is stopped as a hold begins or the hours
+        /// end, stops itself when its disk is moved, and goes on from the
+        /// subvolumes it finished the next time one may start.
         pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
             let asked = &self.config.account;
             if self.config.scope != Scope::System || asked.classes.is_empty() {
@@ -186,21 +248,16 @@ mod by_night {
             if let Some(thread) = &self.counts.thread
                 && !thread.is_finished()
             {
-                let why = match self.moved(&classes) {
-                    Some(operation) => format!("the disk's {operation}, which moves what it reads"),
-                    None if may => return,
-                    None => "a writers' hold or the end of its hours".to_owned(),
-                };
-                if !self.counts.stop.swap(true, Ordering::Relaxed) {
+                if !may && !self.counts.stop.swap(true, Ordering::Relaxed) {
                     say!(
-                        "disk-guard: the count of the disks for their account stands down for \
-                         {why}, keeping what it read"
+                        "disk-guard: the count of the disks for their account stands down, for \
+                         a writers' hold or the end of its hours, keeping what it read"
                     );
                 }
                 return;
             }
             if let Some(thread) = self.counts.thread.take() {
-                self.count_ended(thread);
+                self.count_ended(thread, now);
             }
             if !self.counts.looked {
                 // A guard started again counts again only once the count
@@ -214,9 +271,10 @@ mod by_night {
                 return;
             }
             // Asked last, and only of a count that would begin.
-            if self.moved(&classes).is_some() {
+            if self.waits_for_stillness(&classes, now) {
                 return;
             }
+            self.counts.waits = false;
             let state = self.state().to_owned();
             let swaps = self.processes.join("swaps");
             let stop = Arc::new(AtomicBool::new(false));
@@ -238,17 +296,21 @@ mod by_night {
             }
         }
 
-        /// Journals what a count that ended did, and keeps when it began
-        /// where it ran to its end, so the next waits most of a day.
-        fn count_ended(&mut self, thread: JoinHandle<(Vec<Line>, bool)>) {
-            let Ok((lines, whole)) = thread.join() else {
+        /// Journals what a count that ended at `now` did, and keeps when
+        /// it began where it ran to its end, so the next waits most of a
+        /// day, or that a disk was moved under it, so the next waits for
+        /// the disk to be still.
+        fn count_ended(&mut self, thread: JoinHandle<(Vec<Line>, Ended)>, now: f64) {
+            let Ok((lines, ended)) = thread.join() else {
                 say!("disk-guard: the count of the disks ended without saying what it did");
                 // Not tried again until tomorrow, as one that ran through.
                 self.counts.last = Some(self.counts.began);
                 return;
             };
-            if whole {
-                self.counts.last = Some(self.counts.began);
+            match ended {
+                Ended::Whole => self.counts.last = Some(self.counts.began),
+                Ended::Moved => self.counts.moved = Some(now),
+                Ended::Short => {}
             }
             for line in &lines {
                 if let Err(error) = self.journal.write(line) {

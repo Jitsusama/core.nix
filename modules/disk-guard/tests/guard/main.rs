@@ -58,6 +58,7 @@ mod macos;
 #[cfg(target_os = "linux")]
 mod marks;
 mod memorystatus;
+mod moving;
 mod nix_builds;
 #[cfg(target_os = "linux")]
 mod nix_database;

@@ -1192,17 +1192,25 @@ or launchd, and [`home.nix`][2] the account's.
   nearly full, since it keeps its runs on one, a few bytes a run. Under
   way, it stands down as a writers' hold begins or the hours end,
   through the tally too, and goes on from the subvolumes it finished.
-  Nor does one begin or go on while the kernel says the disk is under a
+  A count also watches the kernel's own word that the disk is under a
   balance or another operation that moves its blocks
-  (`exclusive_operation`; a paused balance moves nothing): a run read
-  where it was and again where it went would be counted twice. A
-  balance of the metadata gives every subvolume a new stamp, so the
-  count after it reads them all once. It
+  (`exclusive_operation`; a paused balance moves nothing), since a run
+  read where it was and again where it went would be counted twice. It
+  looks before it begins, five times a second as it reads and tallies,
+  and once more as it ends; an operation seen at any look ends it
+  failed, with nothing tallied or kept but the subvolumes it finished,
+  and each of those is read again if what moved was its, since a
+  relocation restamps the subvolume. The guard begins no count while a
+  root's disk is being moved nor until five minutes after it last was,
+  since a night's balance is a dozen short ones (`src/moving.rs`); an
+  operation on one disk holds back the count of every disk. A balance
+  of the metadata gives every subvolume a new stamp, so the count after
+  it reads them all once. It
   journals a `walk` line for step `account` with what it read, cut short
   where it stood down or failed; one that failed is tried again the
   next night. `sudo disk-guard account --count` counts at once: a count
   holds its disk's `lock`, so one asked for while another runs ends 75,
-  as does one asked for while the disk is being moved, and a disk that
+  as does one the disk is moved before or under, and a disk that
   isn't Btrfs ends 69 with nothing made. The result is
   `account.json` in the machine's state folder, kept through a start of
   the guard and read by any account, as its status file is: it names
@@ -1518,6 +1526,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
 | `src/places.rs`           | the class and item a file's runs are counted in          |
+| `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
 | `src/runs.rs`             | files of runs, and the tally that counts each run once   |
 | `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |

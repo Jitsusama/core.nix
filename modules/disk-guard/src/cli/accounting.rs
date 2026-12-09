@@ -55,7 +55,10 @@ pub(super) fn help() -> Help {
             Exit::Refused,
             "--count was asked by an account that isn't root",
         )
-        .exit(Exit::TryAgain, "a count of the disk is already under way")
+        .exit(
+            Exit::TryAgain,
+            "a count of the disk is under way, or a balance is moving it",
+        )
         .exit(
             Exit::Unavailable,
             "--count was asked of a disk that isn't Btrfs",
@@ -109,10 +112,6 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         )
         .try_this("sudo disk-guard account --count"));
     }
-    if let Some(operation) = crate::counting::moving(path) {
-        let moved = format!("the disk's {operation} is moving what a count reads");
-        return Err(Failure::new(Exit::TryAgain, moved).try_this("count it once that ends"));
-    }
     let config = super::read_config(&env.system_config)?;
     // A machine that swaps to no file has none to place.
     let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
@@ -126,6 +125,11 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         std::io::ErrorKind::WouldBlock => {
             Failure::new(Exit::TryAgain, "a count of this disk is already under way")
         }
+        std::io::ErrorKind::ResourceBusy => Failure::new(
+            Exit::TryAgain,
+            "this disk can't be counted until it's left still",
+        )
+        .because(error.to_string()),
         std::io::ErrorKind::NotFound => {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         }

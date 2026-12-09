@@ -155,8 +155,9 @@
 # leaves a subvolume nothing changed unread, and only the machine's unit
 # started again shows the count kept still any account's to read; the
 # placing, the tally and the kept runs are the guard's own cases, then
-# by 16 that day for a count asked for while a balance moves the disk:
-# only a mounted Btrfs disk has the kernel name one under way.
+# by 25 that day for a count beside a balance that moves the disk, by
+# hand and by night: only a mounted Btrfs disk has the kernel name one
+# under way.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -173,7 +174,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46996;
+    vm-test-lines = 47005;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

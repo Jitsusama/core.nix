@@ -86,6 +86,7 @@ pub mod macos;
 pub mod marks;
 pub mod memorystatus;
 pub mod moments;
+pub mod moving;
 pub mod nix_builds;
 pub mod nix_database;
 #[cfg(any(target_os = "linux", target_os = "macos"))]

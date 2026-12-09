@@ -6,9 +6,7 @@
 use crate::places::{
     ACCOUNT, CLASSES, DEEP, Disk, FIRST, HOME, NESTED, SCRATCH, SWAP, SWAPFILE, TREE_A, TREE_B,
 };
-use disk_guard::counting::{
-    Asked, Count, KEPT_FOR, count, due, fingerprint, let_go, may_go, moving, operation,
-};
+use disk_guard::counting::{Asked, Count, KEPT_FOR, count, due, fingerprint, let_go, may_go};
 use disk_guard::hours::Hours;
 use disk_guard::places::Mark;
 use disk_guard::runs::Held;
@@ -555,17 +553,4 @@ fn a_count_goes_only_in_its_hours_with_no_hold_and_most_of_a_day_after_the_last(
         "a declaration changed is told from the one before"
     );
     assert_eq!(fingerprint(""), 0xcbf2_9ce4_8422_2325, "FNV-1a's start");
-}
-
-#[test]
-fn a_disk_is_being_moved_under_any_operation_but_none_and_a_paused_balance() {
-    assert_eq!(operation("none\n"), None, "nothing is under way");
-    assert_eq!(operation(""), None, "nor where the line is empty");
-    let paused = operation("balance paused\n");
-    assert_eq!(paused, None, "a paused balance moves nothing");
-    assert_eq!(operation("balance\n"), Some("balance"), "named as said");
-    let removal = operation("device remove\n");
-    assert_eq!(removal, Some("device remove"), "as any other is");
-    let nowhere = Path::new("/nowhere/a/disk/is");
-    assert_eq!(moving(nowhere), None, "no disk there is one to wait for");
 }
