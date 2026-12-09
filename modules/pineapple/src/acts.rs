@@ -76,7 +76,7 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     let row = rows
         .iter()
         .find(|row| row["key"] == key && row["shadow"] == false)
-        .ok_or_else(|| Refused::new("gone", format!("no row {key:?} is offered now")))?;
+        .ok_or_else(|| gone(state, verb, key))?;
     let offered = row["acts"]
         .as_array()
         .into_iter()
@@ -116,6 +116,32 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     )
     .map_err(failed)?;
     Ok(done)
+}
+
+/// Refuses a press on the row `key`, which isn't offered now. A row
+/// that offers `resume` is made of a stop that was read, so where
+/// something among the stops of `state` couldn't be, the stop such a
+/// press meant may be that, and stand: the journal is warned of what
+/// went unread first, as it is by a press that resumes ([`ended`]).
+/// That takes a read of the stops of its own, after the one the rows
+/// were made of.
+fn gone(state: &Path, verb: &str, key: &str) -> Refused {
+    let stops = state.join("stops");
+    let unread = (verb == "resume")
+        .then(|| resume::read(&stops).1)
+        .and_then(|unread| first_unread(&stops, &unread));
+    if let Some(what) = unread {
+        journalled(&may_stand(&what));
+    }
+    Refused::new("gone", format!("no row {key:?} is offered now"))
+}
+
+/// What a press says in the journal, as a warning, of `what` among
+/// the stops that went unread: the words `pineapple stops` says of
+/// it ([`unseen`]), which keep a name there from writing a line of its
+/// own, and that no press resumes it.
+fn may_stand(what: &str) -> String {
+    format!("<4>{}; a press resumes none it can't read", unseen(what))
 }
 
 /// What the alert's saying `id` said, whole, as the reader heard it: its
@@ -270,10 +296,7 @@ fn ended(stops: &Path, resumed: resume::Resumed, told: &mut bool) -> Vec<String>
         journalled(&format!("<3>{why}"));
     }
     if let Some(what) = first_unread(stops, &resumed.unread).filter(|_| !*told) {
-        journalled(&format!(
-            "<4>{}; a press resumes none it can't read",
-            unseen(&what)
-        ));
+        journalled(&may_stand(&what));
         *told = true;
     }
     resumed.ended
