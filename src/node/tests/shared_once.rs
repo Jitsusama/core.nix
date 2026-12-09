@@ -305,6 +305,31 @@ async fn a_session_elsewhere_under_a_kept_cells_id_renames_no_cell_of_this_machi
     );
 }
 
+// This machine's sessions were folded whole before any other's (our
+// round 000062 F3, F9, F14, F19), so one here that listed the own
+// address of a cell elsewhere took that name, whatever it held. Only
+// a holder here unseats a holder elsewhere among a subject's fits, so
+// that cell stayed a fit and read as never heard. REEF01 declares no
+// subject and lists GULL01, which kestrel's session goes by.
+#[tokio::test]
+async fn a_session_here_that_holds_no_subject_takes_no_own_address_of_a_cell_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let at = jiff::Timestamp::now().to_string();
+    let lists = json!({"session": "s-reef", "addresses": ["REEF01", "GULL01"], "groups": [],
+           "busy": true, "state": "working", "at": at});
+    store.start_here("s-reef", lists, true);
+    let gull = json!({"session": "s-gull", "addresses": ["GULL01"], "groups": [],
+           "busy": true, "state": "working", "subjects": ["harbour:tides"], "at": at});
+    store.start_elsewhere("s-gull", "kestrel", gull);
+    shared.read_sessions();
+    assert_eq!(
+        shared.who().get("GULL01").map(String::as_str),
+        Some("GULL01"),
+        "a cell elsewhere keeps its own address from one here that holds nothing"
+    );
+}
+
 // A session whose time can't be read is said heard as its record is
 // made, which no count says. What is made of one is shared by the
 // kinds one word wakes, as any is, and by no build a later word

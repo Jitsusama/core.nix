@@ -829,7 +829,7 @@ mod tests {
         for carried in ["s-harbour", "s-kelp", "s-twin", "s-alias"] {
             arrivals.carried(carried, from("tern"));
         }
-        let mut other = session("s-other", "other1", "tern");
+        let mut other = session("s-other", "other1", "skiff");
         Arc::make_mut(&mut other.presence)["addresses"] = json!(["other2"]);
         let mut sessions = [
             session("s-harbour", "stand1", "skiff"),
@@ -860,6 +860,59 @@ mod tests {
             BTreeMap::from([("s-harbour".to_owned(), "HARBOR".to_owned())]),
             "two that said one name stand as neither once both have ended"
         );
+    }
+
+    // A session elsewhere that only listed a brought cell's name stood
+    // that cell down, and then took the name (our round 000062 F5): a
+    // presence lists what it likes. Its own address still does.
+    #[test]
+    fn a_cell_a_session_elsewhere_only_lists_stands_all_the_same() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut lister = session("s-lister", "other1", "tern");
+        Arc::make_mut(&mut lister.presence)["addresses"] = json!(["other1", "harbor"]);
+        let mut sessions = vec![session("s-harbour", "stand1", "skiff"), lister];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert_eq!(
+            arrivals.cells(),
+            BTreeMap::from([("s-harbour".to_owned(), "HARBOR".to_owned())]),
+            "a name a session elsewhere lists is no cell's it goes by here"
+        );
+        sessions.push(session("s-real", "harbor", "tern"));
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert!(
+            arrivals.cells().is_empty(),
+            "a live session elsewhere whose own address it is still takes it"
+        );
+    }
+
+    // A cell is kept a day after its session last ran here, and each
+    // reader picked it by the session's id alone (our round 000062 F1,
+    // F13, F18): a session carried on is said by the next machine
+    // under that id, and was named the cell brought here, which was
+    // said to go by whatever address that machine gave it.
+    #[test]
+    fn a_session_another_machine_says_under_a_kept_cells_id_is_no_cell_here() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let here = [session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &here, NOW);
+        let mut gone = vec![session("s-harbour", "reef01", "kestrel")];
+        arrivals.read(scratch.path(), "skiff", &gone, NOW + 1);
+        assert_eq!(
+            arrivals.own(&gone),
+            HashMap::new(),
+            "the cell brought goes by no address another machine says"
+        );
+        arrivals.named(&mut gone);
+        assert_eq!(gone[0].address, "reef01", "and names no session of its");
+        let mut aliases = HashMap::new();
+        arrivals.alias(&gone, &mut aliases);
+        assert_eq!(aliases, HashMap::new(), "nor any name in the fold");
     }
 
     #[test]
