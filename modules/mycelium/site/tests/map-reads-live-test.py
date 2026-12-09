@@ -5372,9 +5372,9 @@ def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
         made_node.tell("cell", changed=[stands])
         page.evaluate("location.hash = '#cell=TERN01'")
         the_drawer_is(page, HEADED["TERN01"], why="TERN01's drawer never opened")
-        expect(said, "a cell standing by its maker didn't say who was found asking").to_contain_text(
-            "by its node's book", timeout=PACE_MS
-        )
+        expect(
+            said, "a cell standing by its maker didn't say who was found asking"
+        ).to_contain_text("by its node's book", timeout=PACE_MS)
         painted = page.evaluate(PAINTED)
         assert painted["found"] == 0, "a cell standing by the cell found asking gained a line"
         assert painted["made"] == len(MADE_BY), "who a node found asking changed the made lines"
