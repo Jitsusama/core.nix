@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::json;
 
-use super::{Beside, Took, Typed, after, line};
+use super::{Beside, Took, Typed, after, line, unfound, unseen};
 
 mod marks;
 
@@ -495,6 +495,30 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
          may stand unseen, and the folder is what is named"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn what_went_unread_is_said_plain_as_a_stop_that_may_stand() {
+    assert_eq!(
+        unseen("/state/stops/a\u{1b}[2K\nb.json: Is a directory\r\u{202e}(os error 21)"),
+        "a stop that couldn't be read here may stand \
+         (/state/stops/a [2K b.json: Is a directory (os error 21))",
+        "a path and why it couldn't be read are said whole on one line, with nothing \
+         in them that moves a terminal or turns the line around"
+    );
+    assert_eq!(
+        (
+            unfound(Some("a.json: torn"), "the resume is kept".to_owned()),
+            unfound(None, "the resume is kept".to_owned()),
+        ),
+        (
+            "a stop that couldn't be read here may stand (a.json: torn); the resume is kept"
+                .to_owned(),
+            "the resume is kept".to_owned(),
+        ),
+        "a resume that found no stop says it first, before what it says of the resume \
+         kept, and where nothing went unread says only that"
+    );
 }
 
 #[test]

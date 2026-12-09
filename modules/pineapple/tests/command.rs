@@ -22,6 +22,7 @@ use test_pace::Timed;
 mod pause_plan;
 mod shell_written;
 mod typed_resume;
+mod unseen;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pineapple-command-{name}-{}", std::process::id()));

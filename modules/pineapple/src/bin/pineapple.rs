@@ -433,14 +433,31 @@ fn serve(rest: &[&str]) -> Result<(), Failure> {
 fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
     let standing = resume::standing(&folder());
     let written = match context.format() {
-        Format::Text if standing.is_empty() => context.say("no stop stands\n"),
-        Format::Text => context.say(&listed(&standing)),
+        Format::Text => {
+            // A record that couldn't be read is among none of those
+            // standing, and may stand: it is said after them.
+            let unseen = unread().map_or_else(String::new, |unread| {
+                format!("{}\n", pause::typed::unseen(&unread))
+            });
+            let listed = match (standing.is_empty(), unseen.is_empty()) {
+                (true, true) => "no stop stands\n".to_owned(),
+                (true, false) => "no stop that could be read stands\n".to_owned(),
+                (false, _) => listed(&standing),
+            };
+            context.say(&format!("{listed}{unseen}"))
+        }
         _ => context.answer(&json!({
             "schema": "pineapple.stops/1",
             "stops": standing.iter().map(|stop| &stop.record).collect::<Vec<_>>(),
         })),
     };
     written.map_err(|error| couldnt_write(&error))
+}
+
+/// What went unread among the stops, where a stop may stand unseen:
+/// the first of them, by its path with why, as a resume's line has it.
+fn unread() -> Option<String> {
+    pause::typed::after(&state()).1.unread
 }
 
 /// The stops standing, for Joel's terminal. What a stop names came from
@@ -506,15 +523,20 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         None => Vec::new(),
     };
     if resumed.is_empty() && undone.is_empty() {
+        let kept = unkept.unwrap_or_else(|| {
+            "the resume is still kept, so a stop of yours it names, said in Slack just \
+             before it and heard late, stays resumed"
+                .to_owned()
+        });
+        // The stop meant may be one that couldn't be read, which no
+        // scope finds: that is said first, and listing the stops says
+        // it again.
+        let why = pause::typed::unfound(unread().as_deref(), kept);
         return Err(Failure::new(
             Exit::NotFound,
             format!("no stop standing is named by {scope}"),
         )
-        .because(unkept.unwrap_or_else(|| {
-            "the resume is still kept, so a stop of yours it names, said in Slack just \
-             before it and heard late, stays resumed"
-                .to_owned()
-        }))
+        .because(why)
         .try_this("pineapple stops"));
     }
     let written = match context.format() {

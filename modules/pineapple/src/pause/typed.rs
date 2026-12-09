@@ -234,6 +234,30 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
     (stands, beside)
 }
 
+/// What is said of what went `unread` among the stops, as [`Beside`]
+/// names it, where no resume's line says it: by `pineapple stops`
+/// after the stops it lists, and by a resume that found no stop its
+/// scope names. A stop that couldn't be read is left out of both, and
+/// may stand.
+#[must_use]
+pub fn unseen(unread: &str) -> String {
+    format!(
+        "a stop that couldn't be read here may stand ({})",
+        plain(unread, " ")
+    )
+}
+
+/// Why a resume found no stop its scope names: `kept`, what it says of
+/// the resume it kept, after what went `unread` where something did,
+/// since the stop meant may be the one that couldn't be read.
+#[must_use]
+pub fn unfound(unread: Option<&str>, kept: String) -> String {
+    match unread {
+        Some(unread) => format!("{}; {kept}", unseen(unread)),
+        None => kept,
+    }
+}
+
 /// The stops among `resumed` whose script refused agents' starts on
 /// this machine when another gave it the stop, and that no resume
 /// asked from there has let go since, as the marks beside each record
