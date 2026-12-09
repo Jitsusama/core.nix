@@ -280,7 +280,7 @@ reader.
   sources alone, running no command and calling no code of the crate:
   no line reaching stderr but through the log's writer, the link, the
   exchange and its clones printing only through `said!`, and no test
-  under `src` reading the source, or `PROTOCOL.md` but the link's one.
+  under `src` reading the source, or `PROTOCOL.md`.
   A test that reads the source alone lives here, since the checks a
   merge waits for run this file and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias
@@ -384,8 +384,9 @@ reader.
 - `written.rs`: what `PROTOCOL.md` says of the node's own words and
   limits, read against what the crate makes public and running no
   command: the fixed words a desk's cell is fed, a named folder's
-  limits, a worker's largest scratch file and the words that open a
-  refusal for cores taken now. A test that reads `PROTOCOL.md`
+  limits, a worker's largest scratch file, the words that open a
+  refusal for cores taken now and what an end or a link too old to
+  be asked a build by name answers. A test that reads `PROTOCOL.md`
   against the crate lives here, since the checks a merge waits for
   run this file and no test of the library's
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped

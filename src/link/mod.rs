@@ -44534,6 +44534,38 @@ mod tests {
         }
     }
 
+    // Council 000024 (F6): nothing held how far a leaving's stamp
+    // leads the clock, and the test under this one, which met a lead
+    // once, waits any lead out now. A stamp is later than the one
+    // before it, and is the clock's own once the clock is past the
+    // last: the links of other tests leave meanwhile and may take
+    // that millisecond first, so it is looked for until one is,
+    // each look after the clock has passed the stamp before, which
+    // pushes the leaving clock no further than the links do.
+    #[test]
+    fn a_leaving_is_stamped_later_than_the_last_and_as_the_clock_reads_once_past_it() {
+        let mut last = left_now();
+        let next = left_now();
+        assert!(last < next, "no millisecond twice: {last}, then {next}");
+        last = next;
+        let began = std::time::Instant::now();
+        loop {
+            assert!(
+                began.elapsed() < PATIENCE,
+                "a leaving was stamped {last}, ahead of the clock at {} still",
+                now()
+            );
+            if now() <= last {
+                std::thread::yield_now();
+                continue;
+            }
+            last = left_now();
+            if last <= now() {
+                break;
+            }
+        }
+    }
+
     // Council 000007 (F2, F9): no test let a link a key proved in
     // after one let in on its hello's word alone, so nothing held
     // that the machine is named again from then.
@@ -44548,6 +44580,9 @@ mod tests {
             ended.await.is_ok(),
             "the link wren's word let in ran and ended"
         );
+        // The wait below is of that drop, and is none where none was
+        // kept (council 000024: F3, F7).
+        assert_eq!(skiff.endings("wren", 0), 1, "and its drop was kept");
         // A drop stamped at the millisecond the next link is let in
         // reads as one since it, so the clock moves past the drop:
         // past the mark the store keeps of it, and not past a reading
@@ -44559,9 +44594,19 @@ mod tests {
         // this test waited one millisecond past its own, and failed
         // twice on 9 December 2026 under a whole run, the keyed link
         // let in before its drop's mark and read as dropped since.
-        while skiff.endings("wren", now()) > 0 {
-            tokio::task::yield_now().await;
-        }
+        // The wait is as long as the mark is ahead, which the code
+        // under test says, so it is held to the machine's own clock
+        // and fails saying why (council 000024: F2, F5, F10, F13).
+        let passed = within_patience(async {
+            while skiff.endings("wren", now()) > 0 {
+                tokio::task::yield_now().await;
+            }
+        });
+        assert!(
+            passed.await.is_some(),
+            "the clock, at {}, never passed the mark of wren's drop",
+            now()
+        );
         let keyed = Far {
             proved: true,
             ..SIBLING
@@ -64963,23 +65008,6 @@ mod tests {
         );
     }
 
-    /// Whether PROTOCOL.md says `sentence`, a refusal as the code
-    /// words it, once each machine `names` gives reads as the
-    /// document writes it. The document wraps its lines, so a run
-    /// of spaces of any kind counts as one.
-    pub(super) fn protocol_says(sentence: &str, names: &[(&str, &str)]) -> bool {
-        let written = include_str!("../../PROTOCOL.md")
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        let sentence = names
-            .iter()
-            .fold(sentence.to_owned(), |said, (name, as_written)| {
-                said.replace(name, as_written)
-            });
-        written.contains(&format!("`{sentence}`"))
-    }
-
     // HBZALA 413ef2a9, on council 000177 (F21), 7 December 2026: an
     // end from before the hold of a take that names its machine
     // hands one heard ahead of its asker's facts to its node as a
@@ -65014,10 +65042,9 @@ mod tests {
             matches!(&heard, Ok(Err(why)) if why == too_old),
             "an end that doesn't say it holds a take by name is asked none: {heard:?}"
         );
-        assert!(
-            protocol_says(too_old, &[("tern", "MACHINE"), ("skiff", "HERE")]),
-            "and PROTOCOL.md says the refusal as the end does (council 000191, F6)"
-        );
+        // That PROTOCOL.md says the refusal as the end does (council
+        // 000191, F6) is a test of tests/written.rs, by the words
+        // both take from [`too_old`].
         assert!(
             !asked_a_take_before_it_answered(&mut lines, &mut far).await,
             "and nothing crossed for it"
