@@ -226,12 +226,16 @@ function wordUnkept(id, why, shown) {
 
 // One of a list joining the walk that the walk queued or began already
 // another way, so what the list asked of its window is left, for `why`,
-// the shell's own (SessionStarts.js's leftByWalk).
+// the shell's own (SessionStarts.js's leftByWalk). One the walk holds with
+// no window is said as one that would have opened one, never as asked for
+// in one: a hand-over with no word of a window asks nothing of it, and it
+// was said to have (a council, 2026-12-09).
 function walkLeaves(id, why, shown) {
     const said = Viewers.idSaid(id, shown);
-    if (why === "held") {
-        return `sessions: ${said} was asked for in a window, but it's queued to reopen with `
-            + "none already, so that's left";
+    if (why === "held" || why === "begunHeld") {
+        return `sessions: ${said} would have opened a window, but `
+            + (why === "held" ? "it's queued to reopen with" : "this walk began it with")
+            + " none already, so it opens none";
     }
     if (why === "windowed") {
         return `sessions: ${said} was to open no window, but it's queued to reopen in one `

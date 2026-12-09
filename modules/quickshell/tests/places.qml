@@ -2247,38 +2247,69 @@ QtObject {
                 + "woken as it is, its window with it",
                 "sessions: s-5 was handed over to open no window, but no realm here holds it, "
                 + "so it opens one"]);
-        // One of a list joining a walk that the walk queued already the
-        // other way stays as the queue has it, and is named with how that
-        // is; one the walk began already is named where it was handed over
-        // to open none. Queued the same way, whoever's word it was, nothing
-        // is left; nor for one the walk takes; nor for one begun with no
+        // One comes held with no window only where it comes back with none
+        // and a realm holds starts here: the walk's act, the word said of it
+        // and what a joining list is told all read this one step.
+        const bootKeptNone = { window: false, home: true };
+        expect("one comes held where it comes back with no window and a realm holds it",
+            [toOpenNone, bootKeptNone, byWalk, { window: "false" }, null, undefined]
+                .map(back => [true, false, "harbour", undefined]
+                    .map(holds => SessionStarts.comesHeld(back, holds)).join()),
+            ["true,false,false,false", "true,false,false,false", "false,false,false,false",
+                "false,false,false,false", "false,false,false,false", "false,false,false,false"]);
+        // One of a list joining a walk that the walk has another way stays
+        // as the walk has it, and is named once with how that is: queued or
+        // begun with no window where the list's would have opened one, and
+        // queued or begun in one where the list's was to open none. Had the
+        // same way, whoever's word it was, nothing is left, so one the walk
+        // began held by its hand-over's word, handed over with the word
+        // again, isn't said begun against it, as it was (a council,
+        // 2026-12-09); nor for one the walk takes; nor for one begun with no
         // word of its hand-over's, though its id be a name every object has.
         const entryOf = (id, back) => ({ one: { id }, back });
-        const bootKeptNone = { window: false, home: true };
         const walkHas = [entryOf("s-a", byWalk), entryOf("s-b", toOpenNone),
             entryOf("s-c", bootKeptNone), entryOf("s-d", byWalk)];
         const listBrings = [entryOf("s-a", toOpenNone), entryOf("s-b", byWalk),
             entryOf("s-c", toOpenNone), entryOf("s-d", { window: true, home: true }),
             entryOf("s-e", toOpenNone), entryOf("constructor", byWalk),
             entryOf("s-b", undefined), entryOf("s-f", toOpenNone), entryOf("s-g", byWalk),
-            entryOf("s-h", bootKeptNone)];
-        // As Reopening.js's queuedOnce joins them, the last four begun.
-        const walkTakes = Reopening.queuedOnce(walkHas, listBrings,
-            ["constructor", "s-f", "s-g", "s-h"], { begun: {}, handedBack: {} });
+            entryOf("s-h", bootKeptNone), entryOf("s-i", byWalk), entryOf("s-j", toOpenNone),
+            entryOf("s-k", byWalk), entryOf("s-i", byWalk)];
+        // The walk began the last seven: s-h, s-i and s-j held with no
+        // window, and s-k's folder is looked for now, to be held too.
+        const walkBegan = ["constructor", "s-f", "s-g", "s-h", "s-i", "s-j", "s-k"];
+        const walkWith = (begunHeld, looking) => ({ queue: walkHas, begun: walkBegan,
+            begunHeld: Object.assign(Object.create(null), begunHeld), looking });
+        const inRealm = walkWith({ "s-h": true, "s-i": true, "s-j": true },
+            entryOf("s-k", toOpenNone));
+        // As Reopening.js's queuedOnce joins them.
+        const walkTakes = Reopening.queuedOnce(walkHas, listBrings, walkBegan,
+            { begun: {}, handedBack: {} });
         expect("the walk takes only those it neither queued nor began",
             walkTakes.slice(walkHas.length).map(one => one.one.id), ["s-e"]);
-        expect("one the walk queued the other way, or began, is named with why its word is left",
-            SessionStarts.leftByWalk(walkHas, listBrings, walkTakes),
+        expect("one the walk has another way is named once, with how the walk has it",
+            SessionStarts.leftByWalk(inRealm, listBrings, walkTakes, true),
             [{ id: "s-a", why: "windowed" }, { id: "s-b", why: "held" },
-                { id: "s-b", why: "held" }, { id: "s-f", why: "begun" }]);
+                { id: "s-f", why: "begun" }, { id: "s-i", why: "begunHeld" },
+                { id: "s-k", why: "begunHeld" }]);
+        // With no realm nothing is held, so nothing is said to keep a window
+        // shut: only a word to open none is left, queued or begun.
+        expect("and with no realm only a word to open none is left, for every one in a window",
+            SessionStarts.leftByWalk(walkWith({}, null), listBrings, walkTakes, false),
+            [{ id: "s-a", why: "windowed" }, { id: "s-c", why: "windowed" },
+                { id: "s-f", why: "begun" }, { id: "s-j", why: "begun" }]);
         expect("and with nothing joining, or all of it taken, none is",
-            [SessionStarts.leftByWalk(walkHas, [], walkHas),
-                SessionStarts.leftByWalk([], listBrings, listBrings)],
+            [SessionStarts.leftByWalk(inRealm, [], walkHas, true),
+                SessionStarts.leftByWalk({ queue: [], begun: [], begunHeld: {}, looking: null },
+                    listBrings, listBrings, true)],
             [[], []]);
         expect("what a walk leaves of a list's word says how the walk has that one",
-            ["held", "windowed", "begun"].map(why => SessionLines.walkLeaves("s-6", why, 80)),
-            ["sessions: s-6 was asked for in a window, but it's queued to reopen with none "
-                + "already, so that's left",
+            ["held", "begunHeld", "windowed", "begun"]
+                .map(why => SessionLines.walkLeaves("s-6", why, 80)),
+            ["sessions: s-6 would have opened a window, but it's queued to reopen with none "
+                + "already, so it opens none",
+                "sessions: s-6 would have opened a window, but this walk began it with none "
+                + "already, so it opens none",
                 "sessions: s-6 was to open no window, but it's queued to reopen in one "
                 + "already, so that's left",
                 "sessions: s-6 was handed over to open no window, but this walk began it "

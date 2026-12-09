@@ -80,6 +80,16 @@ function backFor(one, otherwise) {
     return one?.windowless === true ? { window: false, home: true, asked: true } : otherwise;
 }
 
+// Whether the walk begins one held with no window: where it comes back
+// with none (`back`, as backFor gives it) and a realm holds starts here
+// (`holds`), since with no realm nothing holds it and it opens as any
+// other. The walk's act, the word said of it and what a joining list is
+// told was left all read this, where each read `back.window` its own way
+// and the three could part (a council, 2026-12-09).
+function comesHeld(back, holds) {
+    return holds === true && back?.window === false;
+}
+
 // What becomes of a hand-over's word to open no window (`back.asked`) as
 // the walk takes its session up, `found` being how it's found here
 // (Places.foundHere's `as`) and `holds` whether a realm holds starts here:
@@ -97,34 +107,65 @@ function wordBecomes(back, found, holds) {
     if (found === "parked") {
         return "parked";
     }
-    return holds ? "kept" : "realm";
+    return comesHeld(back, holds) ? "kept" : "realm";
+}
+
+// How `walk` has each session it has queued or begun, by id: true where
+// it's held with no window, false where it opens one. One queued is read
+// as the walk will begin it (comesHeld), one whose folder is looked for
+// now (`walk.looking`) the same, and one begun as the walk began it
+// (`walk.begunHeld`, which Sessions.qml keeps for those begun with
+// none). The table is keyed by ids from outside, so it has no prototype.
+function hadByWalk(walk, holds) {
+    const had = Object.create(null);
+    for (const id of walk.begun) {
+        had[id] = { held: walk.begunHeld[id] === true, queued: false };
+    }
+    if (walk.looking) {
+        had[walk.looking.one.id] = { held: comesHeld(walk.looking.back, holds), queued: false };
+    }
+    for (const entry of walk.queue) {
+        had[entry.one.id] = { held: comesHeld(entry.back, holds), queued: true };
+    }
+    return had;
 }
 
 // What a list joining a walk leaves behind: those of `more`, its entries,
 // that `joined`, the walk's queue with the list joined (Reopening.js's
-// queuedOnce), took none of, the walk having queued or begun each already,
-// and that asked of their window what the walk won't do. Each is given as
-// its id and why: "held", the queue's own entry opens no window and this
-// one asked for one; "windowed", the queue's opens one and this was to
-// open none; "begun", the walk began it already and this was handed over
-// to open none. Unsaid, a hand-over answered "taken" opened a window it
-// asked not to, or none where one was asked, with nothing in the journal
-// (the same council). The table is keyed by ids from outside, so it has
-// no prototype.
-function leftByWalk(queue, more, joined) {
-    const held = Object.create(null);
-    for (const entry of queue) {
-        held[entry.one.id] = entry.back?.window === false;
+// queuedOnce), took none of, the walk having queued or begun each already
+// (hadByWalk) another way than the list would have. Each is given once,
+// as its id and why. "held" and "begunHeld": the walk has it queued, or
+// began it, with no window, and this would have opened one. "windowed":
+// the queue's opens one, and this was to open none. "begun": the walk
+// began it in a window, and this was handed over to open none. Unsaid, a
+// hand-over answered "taken" opened a window it asked not to, or none
+// where it would have, with nothing in the journal (a council,
+// 2026-12-09).
+// One the walk began held by that very word leaves nothing, where it was
+// said left for any the walk had begun; and with no realm nothing is
+// held, where one queued to open none was said to keep a window shut that
+// then opened (the council on that change).
+function leftByWalk(walk, more, joined, holds) {
+    const had = hadByWalk(walk, holds);
+    const told = Object.create(null);
+    for (const entry of joined.slice(walk.queue.length)) {
+        told[entry.one.id] = true;
     }
     const left = [];
-    for (const entry of more.filter(one => !joined.includes(one))) {
+    for (const entry of more) {
         const id = entry.one.id;
-        if (!(id in held)) {
-            if (entry.back?.asked === true) {
-                left.push({ id, why: "begun" });
-            }
-        } else if (held[id] !== (entry.back?.window === false)) {
-            left.push({ id, why: held[id] ? "held" : "windowed" });
+        const has = had[id];
+        if (id in told || has === undefined) {
+            continue;
+        }
+        told[id] = true;
+        const none = comesHeld(entry.back, holds);
+        if (has.held && !none) {
+            left.push({ id, why: has.queued ? "held" : "begunHeld" });
+        } else if (!has.held && has.queued && (none || entry.back?.asked === true)) {
+            left.push({ id, why: "windowed" });
+        } else if (!has.held && entry.back?.asked === true) {
+            left.push({ id, why: "begun" });
         }
     }
     return left;
