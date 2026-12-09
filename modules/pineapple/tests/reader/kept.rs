@@ -5,7 +5,9 @@
 //! mark never kept, writes each stop down as heard when its record says
 //! and ages, counts and dates its reply by the reader's own clock; and a
 //! stop with no record in place to read has its reply held for want of
-//! one, as a reply that says no stop is not.
+//! one, as a reply that says no stop is not. One whose record couldn't
+//! be kept is tried again each round, said and written down the once,
+//! and answered in the round that keeps it.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -13,7 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::live::{millis, records};
+use super::live::{millis, records, whole};
 use super::{
     JOEL, answer, answering, decisions, each, holds_a_line, home, journal, reader, stand_in,
     stops_of_a_round, the_one_reply, until, until_decided, until_marked_anew,
@@ -264,6 +266,90 @@ fn a_stop_never_kept_has_its_reply_held_whether_no_record_is_there_or_none_can_b
         );
         std::fs::remove_dir_all(&home).expect("the case's home goes");
     }
+}
+
+#[test]
+fn a_stop_whose_record_couldnt_be_kept_is_tried_each_round_and_answered_once_it_is_kept() {
+    let (origin, _) = stand_in();
+    let home = home();
+    let stops = home.join("state/pineapple/stops");
+    a_file(&stops);
+    let mut reader = reader(&home, &origin);
+    until_decided(&home, 4);
+    // The first mark may be the deciding round's own, so three marks
+    // make at least two rounds more, each trying the three again.
+    for _ in 0..3 {
+        until_marked_anew(&home, "judged.json");
+    }
+    let barred = decisions(&home);
+    // The folder can be made now, so the next round keeps each.
+    std::fs::remove_file(&stops).expect("the file in the folder's place goes");
+    until_decided(&home, 7);
+    for _ in 0..3 {
+        until_marked_anew(&home, "judged.json");
+    }
+    reader.kill().expect("the reader stops");
+    reader.wait().expect("the reader is gone");
+
+    let stop = |line: &&Value| line["verdict"] == "stop";
+    let first: Vec<Value> = barred.iter().filter(stop).cloned().collect();
+    assert!(
+        barred.len() == 4
+            && each(&first, "gate") == ["held:too-old", "held:not-kept", "held:not-kept"],
+        "rounds on, each stop whose record couldn't be kept is written down the once, \
+         its reply held for want of a record: {barred:?}"
+    );
+    let said = decisions(&home);
+    let kept = records(&stops);
+    let again = &said[4..];
+    let as_kept = |line: &Value| {
+        kept.iter()
+            .any(|stop| stop["id"] == line["key"] && stop["heard_at"] == line["heard_at"])
+    };
+    assert_eq!(
+        (
+            said.len(),
+            kept.len(),
+            each(again, "verdict"),
+            each(again, "gate")
+        ),
+        (
+            7,
+            3,
+            vec!["stop"; 3],
+            vec![
+                "held:too-old",
+                "through:first-in-thread",
+                "held:repeat-in-thread"
+            ]
+        ),
+        "the round that can keep them keeps each of the three, none of them kept as \
+         judged while it had no record, and writes each down again, the thread told \
+         once his agents have stopped, now that a record says so; rounds on, nothing \
+         more is written of them: {said:?} {kept:?}"
+    );
+    let journal = journal(&home);
+    let told = |opens: &str| {
+        whole(&journal)
+            .lines()
+            .filter(|line| line.starts_with(opens))
+            .count()
+    };
+    assert!(
+        again.iter().all(as_kept)
+            && again
+                .iter()
+                .zip(&first)
+                .all(|(now, then)| now["key"] == then["key"])
+            && the_one_reply(&home)["key"] == again[1]["key"]
+            && told(UNKEPT) == 3
+            && told("<5>a stop, in shadow: https://") == 3,
+        "each is written down as heard when its record says, the reply is the one to \
+         the first of its thread, and the journal says of each once that its record \
+         couldn't be kept, however many rounds tried it, and once that it is a stop: \
+         {said:?} {kept:?} {journal}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
 /// What Slack would answer when someone other than Joel asks him, by
