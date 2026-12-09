@@ -11771,6 +11771,13 @@ impl<S: Store> End<S> {
             facts::Attended::Untold => {}
         }
         self.bound_named(&mut said);
+        // A node that is nobody's worker counts its realm's talk
+        // itself and reads no machine's count, so its end keeps none:
+        // a count moves with each message, and kept it would write the
+        // machine's row, and wake each watch of it, as often.
+        if self.unstubbed.is_some() {
+            said.talked = None;
+        }
         let links: BTreeSet<String> = said.links.iter().cloned().collect();
         let relinked = links != self.linked.there;
         self.linked.there = links;

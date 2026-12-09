@@ -246,7 +246,8 @@ fn talk_heard<'de, D: serde::Deserializer<'de>>(
         .into_iter()
         .filter(|(name, _)| named(name))
         .filter_map(|(name, count)| Some((name, count.as_f64()?)))
-        .filter(|(_, count)| count.is_finite() && *count >= 0.0)
+        // Minus nothing is no less than nothing, and no count either.
+        .filter(|(_, count)| count.is_finite() && count.is_sign_positive())
         .collect();
     // By name, whatever order the word came in.
     while talked.len() > MOST_TALKED {
