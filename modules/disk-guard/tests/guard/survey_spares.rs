@@ -19,7 +19,6 @@ use disk_guard::sizes::{SETTLED, Sizes};
 use disk_guard::survey::{LedgerNotes, Offer, Reads, World, survey};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// What says of a folder whether it is so: finished, or pinned.
@@ -749,7 +748,8 @@ fn scratch_no_pass_reaching_its_disk_takes_is_offered_as_found_and_not_dated() {
     let root = workspace.join("tmp/result");
     std::os::unix::fs::symlink("/nix/store/0000-shell", &root).unwrap();
     written_ago(&root, 2.0 * DAY);
-    let device = fs::metadata(&workspace).unwrap().dev();
+    // As a survey names a disk: its pool, on a Mac an APFS container.
+    let device = disk_guard::pool::pool(&workspace).unwrap();
     let (calm, reached) = (BTreeSet::from([device]), BTreeSet::new());
     let began = now();
     let (found, kept) = offers_calm(&config, began, Sizes::default(), &calm);
