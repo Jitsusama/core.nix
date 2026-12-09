@@ -330,6 +330,35 @@ async fn a_session_here_that_holds_no_subject_takes_no_own_address_of_a_cell_els
     );
 }
 
+// A session elsewhere whose own address is a name a holder here lists
+// names no cell here, so no name it lists is folded to it. TERN01
+// declares a subject and lists GULL02, which kestrel's session goes
+// by, listing SPARE1.
+#[tokio::test]
+async fn no_name_folds_to_a_session_elsewhere_at_a_name_a_holder_here_lists() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let at = jiff::Timestamp::now().to_string();
+    let holds = json!({"session": "s-tern", "addresses": ["TERN01", "GULL02"], "groups": [],
+           "busy": true, "state": "working", "subjects": ["harbour:tides"], "at": at});
+    store.start_here("s-tern", holds, true);
+    let gull = json!({"session": "s-gull", "addresses": ["GULL02", "SPARE1"], "groups": [],
+           "busy": true, "state": "working", "at": at});
+    store.start_elsewhere("s-gull", "kestrel", gull);
+    shared.read_sessions();
+    let who = shared.who();
+    assert_eq!(
+        who.get("GULL02").map(String::as_str),
+        Some("TERN01"),
+        "a name a holder here lists is its own"
+    );
+    assert_eq!(
+        who.get("SPARE1"),
+        None,
+        "and no name folds to the session there"
+    );
+}
+
 // A session whose time can't be read is said heard as its record is
 // made, which no count says. What is made of one is shared by the
 // kinds one word wakes, as any is, and by no build a later word
