@@ -269,6 +269,13 @@ reader.
   said with one kept as the address after its number's `@`, and
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
+- `sources.rs`: what the crate's sources may not hold, read from the
+  sources alone, running no command and calling no code of the crate:
+  no line reaching stderr but through the log's writer, the link, the
+  exchange and its clones printing only through `said!`, and no test
+  under `src` reading the source. A test that reads the source alone
+  lives here, since the checks a merge waits for run this file and no
+  test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says; each read that prints only JSON lines asked
