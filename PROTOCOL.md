@@ -5261,7 +5261,9 @@ unshared on that machine, which keeps a mark of it,
 share it there again, which the node's log says once a link, until
 `mycelium share` names it there or a carry from that machine shares
 it, which lifts the mark, as `mycelium share` does even where the
-quest's record isn't on that machine and it shares nothing. A carry
+quest's record isn't on that machine and it shares nothing; the
+carry a node makes to ease itself, which nobody asked, is refused
+before it is kept while the mark stands, and lifts none. A carry
 to that machine lifts no mark: what it hands over of the quest waits
 at the machine it left until the quest is shared there by name. The
 mark holds the quest's ledger as
@@ -9062,20 +9064,25 @@ them, is refused before it is kept. Refused before it is kept too,
 its line saying `kept: false`, is every carry of a node that shares
 no quest, which reads no handover; every carry while the person's
 stop of agents' starts stands on this machine, or whether it stands
-can't be told, since that stop would refuse the start; and a carry of
+can't be told, since that stop would refuse the start; every carry
+of a quest a person stopped sharing here (`mycelium unshare QUEST`)
+and nobody shared here by name since, which its share step would
+share again; and a carry of
 a quest to a machine a person took it back from here and gave it by
 hand no more since, or where whether they did can't be told. Sharing
 gives a room or a worker the quest to write, as any carry does, and
 what a person took back from a machine stays back until a person
 gives it; a carry a person or a cell orders shares as it did. That
-is asked as the carry is chosen, and of the taking back `mycelium
-unshare` keeps alone: a quest taken back once its carry is kept is
+is asked as the carry is chosen, and of the stop and the taking back
+`mycelium unshare` keeps alone: a quest taken back once its carry is kept is
 still given by it, and one a person narrowed to read there is given
 to write, as by any carry. The look leaves out, for an unfenced
 session, a machine that would refuse its start in the agent fence,
 and for any session a machine its quest was taken back from and a
 room made for one asker that agent-rooms doesn't name, and tries the
-next; it chooses no carry while the stop of agents' starts stands.
+next; it leaves out every machine for a session whose quest a person
+stopped sharing here, and chooses no carry while the stop of agents'
+starts stands.
 The room a session's own make booked is such a room: the node asks
 the start as itself, which that make wasn't for, so its carry there
 is refused before it is kept too.

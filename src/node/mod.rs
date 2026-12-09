@@ -16022,7 +16022,9 @@ impl<S: Store> Shared<S> {
     /// Why this node carries no session of `quest` to `to` to ease
     /// itself, where a person took the quest back from `to` here
     /// (`mycelium unshare`) and gave it there by hand no more since, or
-    /// whether they did can't be told. A carry shares its quest with
+    /// whether they did can't be told, or stopped sharing the whole
+    /// quest here and nobody shared it here by name since. A carry
+    /// shares its quest by name, which lifts that stop, with
     /// the machine it goes to, and gives a room or a worker it to
     /// write, so this one, which nobody asked, would give again what
     /// the person took back. What it gives: what a person took back
@@ -16037,6 +16039,15 @@ impl<S: Store> Shared<S> {
     fn taken_back_from(&self, quest: &str, to: &str) -> Option<String> {
         let places = self.shares.as_ref()?;
         let machine = &self.machine;
+        // A person's stop of the whole quest keeps no time for any
+        // machine, and a carry's share step shares the quest by name,
+        // which lifts it: asked first, whichever machine it goes to.
+        if places.ledgers().unshared(quest) {
+            return Some(format!(
+                "a person stopped sharing {quest} here and nobody shared it here by name \
+                 since, so {machine} carries none of it to ease itself"
+            ));
+        }
         match places.taken_back(to, quest) {
             Ok(None) => None,
             Ok(Some(_)) if places.given_by_hand_since(to, quest) => None,
