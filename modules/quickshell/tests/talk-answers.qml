@@ -390,6 +390,47 @@ QtObject {
                 [`answer-${at}-3`, ["failed", "answered"], "it had moved on",
                     "not delivered \u00b7 it had moved on", [], false, true, ["answered"], true,
                     true]);
+            // A receipt turns the answer whose talk it names, and no other that names one:
+            // turned by any failed receipt, an answer its session took read not delivered
+            // and stopped holding a second Return (#9217's round).
+            const namedAfter = Object.assign({}, putTo,
+                { at: new Date(at + 2000).toISOString(), talk: Answers.receiptId(at + 2000, 4) });
+            Expect.same("a receipt turns the answer whose talk it names and no other naming one",
+                Answers.receipted([namedAfter, named], untaken, "x").map(each => each.stage),
+                ["answered", "failed"]);
+            // Its session may say of an answer before the node does. What it said stands,
+            // whichever came first: laid over by the node's word, one it took nothing of
+            // read answered again. And one it took reads answered though the node said
+            // nothing of putting it, where it stayed not known to have arrived and, half a
+            // minute on, held no second Return.
+            const sentTo = Object.assign({}, one,
+                { says: asksNow, talk: Answers.receiptId(at, 5) });
+            const refusedBy = [{ id: sentTo.talk, stage: "failed", why: "gone" }];
+            const takenBy = [{ id: sentTo.talk, stage: "taken", why: "" }];
+            const unheardTo = Answers.put(sentTo, false, "", true);
+            const unputBy = Answers.put(sentTo, false, "no");
+            const early = Answers.receipted([sentTo], refusedBy, "it took nothing");
+            const tookSent = Answers.receipted([sentTo], takenBy, "x");
+            const tookUnheard = Answers.receipted([unheardTo], takenBy, "x");
+            Expect.same("what its session said of an answer stands whichever came first, its"
+                + " word or the node's: one it took nothing of stays not delivered under the"
+                + " node's put, and one it took reads answered and holds a second Return,"
+                + " though the node says nothing or that it wasn't put",
+                [early.map(each => each.stage),
+                    Answers.kept(early, Answers.put(sentTo, true, ""))
+                        .map(each => [each.stage, each.why, each.untaken]),
+                    Answers.receipted(Answers.kept([sentTo], Answers.put(sentTo, true, "")),
+                        refusedBy, "it took nothing").map(each => each.stage),
+                    tookSent.map(each => [each.stage, each.taken]),
+                    tookUnheard.map(each => [each.stage, each.taken]),
+                    Answers.kept(tookSent, unheardTo).map(each => each.stage),
+                    Answers.kept(tookSent, unputBy).map(each => each.stage),
+                    Answers.receipted([unputBy], takenBy, "x").map(each => each.stage),
+                    Answers.answeredAlready(tookUnheard, answers.want, at + 60000, asksNow),
+                    Answers.answeredAlready([unheardTo], answers.want, at + 60000, asksNow)],
+                [["failed"], [["failed", "it took nothing", true]], ["failed"],
+                    [["answered", true]], [["answered", true]], ["answered"], ["answered"],
+                    ["failed"], true, false]);
             Expect.same("while it asks its next under the id, his answer to its last no longer"
                 + " shows as answering it; one kept with nothing of what it asked still does",
                 [Answers.standing([putTo], answers.want, at + 1000, asksNow),
