@@ -638,13 +638,13 @@ fn unconfirmed(message: &Message) -> String {
 /// shadow. `at` is when it's heard, in milliseconds, and when it was
 /// said, in microseconds; `named` is what the journal names it by.
 /// The journal is told what each reach came to, one that ended no
-/// stop too, and past a few that ended none only how many more did
-/// (`resume::told_each`).
+/// stop too, as each is weighed, and those past a few that ended none
+/// together on one line (`resume::told_each`).
 fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), named: &str, shadow: bool) {
     let shadow = shadow || !SLACK_RESUMES_LIVE;
-    for line in resume::told_each(stops, reaches, at, shadow, named) {
+    resume::told_each(stops, reaches, at, shadow, named, |line| {
         eprintln!("{line}");
-    }
+    });
 }
 
 /// Say a reply the rules let through, and whether it counts as said: in

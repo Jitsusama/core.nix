@@ -27,6 +27,23 @@ fn ids(ids: &[&str]) -> Vec<String> {
     ids.iter().map(|id| (*id).to_owned()).collect()
 }
 
+/// Each line a resume said at fifty seconds, of `reaches`, tells.
+fn each(dir: &Path, reaches: &[Target], shadow: bool, named: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    told_each(dir, reaches, (1, 50_000_000), shadow, named, |line| {
+        lines.push(line);
+    });
+    lines
+}
+
+/// A reach of pull request `number` of the one repository.
+fn pull(number: u64) -> Target {
+    Target::Pr {
+        repo: Some("example/shop".to_owned()),
+        number,
+    }
+}
+
 #[test]
 fn joels_resume_answers_beside_what_it_ended_each_stop_it_names_that_it_left() {
     const PULL: &str = "pr:example/shop#12";
@@ -106,6 +123,22 @@ fn joels_resume_answers_what_of_the_stops_it_couldnt_read_and_claims_none_stands
         ),
         "a resume that ended a stop says what it couldn't read beside it"
     );
+    let reaches: Vec<Target> = (1..=10).map(pull).collect();
+    let lines = each(&dir, &reaches, true, AT);
+    assert!(
+        lines.len() == 9
+            && lines[7].ends_with(&format!(
+                "{AT}; it couldn't read {unread}, where a stop it names may stand"
+            ))
+            && lines[8]
+                == format!(
+                    "<5>a resume, in shadow, ended no stop in 2 more of the reaches it \
+                     names, each weighed and not told one by one: {AT}; it couldn't read \
+                     {unread}, where a stop it names may stand"
+                ),
+        "and of ten reaches that end none, the line that counts those past the \
+         eighth says what one of them couldn't read: {lines:?}"
+    );
     let state = dir.parent().expect("the state folder");
     let file = state.join("no-folder");
     fs::write(&file, "").expect("a file where the stops' folder goes");
@@ -123,14 +156,10 @@ fn joels_resume_answers_what_of_the_stops_it_couldnt_read_and_claims_none_stands
 #[test]
 fn a_resume_naming_many_reaches_tells_a_few_that_ended_none_and_counts_the_rest() {
     const AT: &str = "a-link";
-    let pull = |number: u64| Target::Pr {
-        repo: Some("example/shop".to_owned()),
-        number,
-    };
     let records = [said("on-eleven", "pr:example/shop#11", "1.000100")];
     let dir = folder("as-joel-many", &records);
     let mut reaches: Vec<Target> = (1..=12).map(pull).collect();
-    let lines = told_each(&dir, &reaches, (1, 50_000_000), true, AT);
+    let lines = each(&dir, &reaches, true, AT);
     let quiet = |number: u64| {
         format!(
             "<5>a resume, in shadow, ended no stop (pr:example/shop#{number}), and none it \
@@ -150,12 +179,12 @@ fn a_resume_naming_many_reaches_tells_a_few_that_ended_none_and_counts_the_rest(
          counts the three more that ended none"
     );
     reaches.truncate(8);
-    let eight = told_each(&dir, &reaches, (1, 50_000_000), false, AT);
+    let eight = each(&dir, &reaches, false, AT);
     let late = said("late", "pr:example/shop#99", "1.000100");
     fs::write(dir.join("late.json"), late.to_string()).expect("a stop kept since");
     reaches.push(Target::Everything);
-    let nine = told_each(&dir, &reaches, (1, 50_000_000), false, AT);
-    let again = told_each(&dir, &reaches, (1, 50_000_000), false, AT);
+    let nine = each(&dir, &reaches, false, AT);
+    let again = each(&dir, &reaches, false, AT);
     let live = |scope: &str| {
         format!("<5>a resume of Joel's ended no stop ({scope}), and none it names stands: {AT}")
     };
@@ -170,12 +199,103 @@ fn a_resume_naming_many_reaches_tells_a_few_that_ended_none_and_counts_the_rest(
                     "<5>a resume of Joel's ended no stop in 1 more of the reaches it names, \
                      each weighed and not told one by one: {AT}"
                 )]
-            && told_each(&dir, &[], (1, 50_000_000), true, AT).is_empty(),
+            && each(&dir, &[], true, AT).is_empty(),
         "eight reaches that ended none are each told and nothing is counted; a ninth, \
          of everything, ends a stop on another pull request and is told; said again, \
          it ends none and is counted and not told, in the words of a resume that may \
          end a live stop; and a resume of no reach tells nothing: {eight:?} {nine:?} \
          {again:?}"
+    );
+}
+
+#[test]
+fn each_reach_is_told_as_it_is_weighed_and_those_past_the_quiet_ones_keep_what_they_left() {
+    const AT: &str = "a-link";
+    let records = [
+        said("after", "pr:example/shop#20", "99.000100"),
+        said("first", "pr:example/shop#30", "1.000100"),
+        said("second", "pr:example/shop#31", "1.000100"),
+        said("stuck", "pr:example/shop#40", "1.000100"),
+    ];
+    let dir = folder("as-joel-as-weighed", &records);
+    // A folder where the fourth record, ended, would be written first.
+    fs::create_dir(dir.join("3.new")).expect("a folder in a record's way");
+    let mut reaches: Vec<Target> = (1..=9).map(pull).collect();
+    reaches.extend([20, 30, 40, 31, 20].map(pull));
+    let stands = |file: &str| {
+        let kept = fs::read_to_string(dir.join(file)).expect("the record reads");
+        serde_json::from_str::<Value>(&kept).expect("the record parses")["resumed"].is_null()
+    };
+    let mut lines = Vec::new();
+    told_each(&dir, &reaches, (1, 50_000_000), true, AT, |line| {
+        lines.push((line, stands("2.json")));
+    });
+    let quiet = |number: u64| {
+        format!(
+            "<5>a resume, in shadow, ended no stop (pr:example/shop#{number}), and none it \
+             names stands: {AT}"
+        )
+    };
+    let mut expected: Vec<(String, bool)> = (1..=8).map(|number| (quiet(number), true)).collect();
+    expected.push((format!("<5>a resume, in shadow, of first: {AT}"), true));
+    let failed = format!("<3>couldn't resume what Joel named (pr:example/shop#40): {AT}: ");
+    assert!(
+        lines.len() == 12
+            && lines[..9] == expected[..]
+            && lines[9].0.starts_with(&failed)
+            && lines[9].1
+            && lines[10] == (format!("<5>a resume, in shadow, of second: {AT}"), false)
+            && lines[11].0
+                == format!(
+                    "<5>a resume, in shadow, ended no stop in 3 more of the reaches it \
+                     names, each weighed and not told one by one: {AT}; it didn't end: after"
+                ),
+        "the stop a reach ended is told while the stop a later reach ends still \
+         stands, not once all are weighed; a reach that failed past the eight that \
+         ended none is told as failed and not counted; and those counted, one of them \
+         said twice, keep the stop they name that wasn't ended, said once: {lines:?}"
+    );
+}
+
+#[test]
+fn a_resumes_line_keeps_each_stops_id_and_its_scope_short_and_on_the_line() {
+    const AT: &str = "a-link";
+    let fill = |most: usize| "\u{e9}".repeat(most);
+    let most = crate::pause::SAID_MOST;
+    let ends = Ok(Ends {
+        ended: ids(&["a\n<3>forged", "b"]),
+        left: ids(&["c\u{1b}[2K\rd"]),
+        unread: Some("their folder: gone".to_owned()),
+    });
+    let beside = "; it didn't end: c [2K d; it couldn't read their folder: gone, where a stop \
+                  it names may stand";
+    assert_eq!(
+        told(&ends, "all", false, AT),
+        format!("<5>Joel resumed a <3>forged, b: {AT}{beside}"),
+        "an id that would break the line, of a stop ended or of one not, is told as a \
+         blank, and what wasn't ended is said before what couldn't be read"
+    );
+    let many: Vec<String> = (0..45).map(|at| format!("s{at}")).collect();
+    let none = Ok(Ends {
+        ended: Vec::new(),
+        left: many,
+        unread: Some("their folder: gone".to_owned()),
+    });
+    let scope = format!("a{}b", fill(3 * most));
+    let line = told(&none, &scope, true, AT);
+    let head = format!(
+        "<5>a resume, in shadow, ended no stop (a{} ... {}b): {AT}; it didn't end: s0, s1, ",
+        fill(most - 101),
+        fill(99)
+    );
+    assert!(
+        line.starts_with(&head)
+            && line.ends_with(
+                ", s39 and 5 more; it couldn't read their folder: gone, where a stop it \
+                 names may stand"
+            ),
+        "a scope past a short line's length is cut to its start and its end, and of \
+         more stops not ended than a line names, the rest are counted: {line:?}"
     );
 }
 
