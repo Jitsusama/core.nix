@@ -187,21 +187,23 @@ mod tests {
     #[test]
     fn u_has_the_window_bring_back_what_was_last_closed_and_answers_no_ask() {
         let mut modes = over_the_list();
-        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo]);
-        // A count before it is no part of it: one change is taken
-        // back, whatever was counted.
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo(1)]);
+        // A count before it says how many closes are taken back, as
+        // one before his editor's says how many changes, and is
+        // spent by it.
         assert_eq!(
             pressed(&mut modes, &[letter('3'), letter('u')]),
-            [Does::Undo]
+            [Does::Undo(3)]
         );
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo(1)]);
         // Over an ask it keeps the cells asked about, as any key but
         // Return does, and then does its own work.
         modes.asks_to_end(&ASKS);
-        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo]);
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo(1)]);
         assert!(!modes.asks_an_end(), "u left the ask standing");
         // While rows are selected it leaves them selected.
         pressed(&mut modes, &[letter('V')]);
-        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo]);
+        assert_eq!(pressed(&mut modes, &[letter('u')]), [Does::Undo(1)]);
         assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(1)]);
     }
 }

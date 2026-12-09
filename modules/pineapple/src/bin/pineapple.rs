@@ -431,10 +431,23 @@ fn serve(rest: &[&str]) -> Result<(), Failure> {
 }
 
 fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
-    let standing = resume::standing(&folder());
+    // One read answers both the stops standing and what went unread
+    // beside them, so no record is left out of one and read by the other.
+    let (standing, unread) = resume::read(&folder());
     let written = match context.format() {
-        Format::Text if standing.is_empty() => context.say("no stop stands\n"),
-        Format::Text => context.say(&listed(&standing)),
+        Format::Text => {
+            // A record that couldn't be read is among none of those
+            // standing, and may stand: it is said after them, laid out
+            // as the list's own words from outside are.
+            let may_stand = pause::typed::first_unread(&folder(), &unread)
+                .map(|unread| format!("{}\n", spaced(&pause::typed::unseen(&unread))));
+            let stands = match (standing.is_empty(), &may_stand) {
+                (true, None) => "no stop stands\n".to_owned(),
+                (true, Some(_)) => "no stop that could be read stands\n".to_owned(),
+                (false, _) => listed(&standing),
+            };
+            context.say(&format!("{stands}{}", may_stand.unwrap_or_default()))
+        }
         _ => context.answer(&json!({
             "schema": "pineapple.stops/1",
             "stops": standing.iter().map(|stop| &stop.record).collect::<Vec<_>>(),
@@ -487,6 +500,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
     let resume::Resumed {
         ended: resumed,
         unkept,
+        unread,
     } = resume::resume(&folder(), scope, at, "joel").map_err(|error| {
         Failure::new(Exit::Failed, "couldn't mark a stop resumed").because(error.to_string())
     })?;
@@ -506,15 +520,22 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         None => Vec::new(),
     };
     if resumed.is_empty() && undone.is_empty() {
+        let kept = unkept.unwrap_or_else(|| {
+            "the resume is still kept, so a stop of yours it names, said in Slack just \
+             before it and heard late, stays resumed"
+                .to_owned()
+        });
+        // The stop meant may be one that couldn't be read, which no
+        // scope finds: that is said first, of the read the scope was
+        // matched against, and listing the stops says it again, whole
+        // where a terminal's width shortens its path here.
+        let unread = pause::typed::first_unread(&folder(), &unread);
+        let why = pause::typed::unfound(unread.as_deref(), kept);
         return Err(Failure::new(
             Exit::NotFound,
             format!("no stop standing is named by {scope}"),
         )
-        .because(unkept.unwrap_or_else(|| {
-            "the resume is still kept, so a stop of yours it names, said in Slack just \
-             before it and heard late, stays resumed"
-                .to_owned()
-        }))
+        .because(why)
         .try_this("pineapple stops"));
     }
     let written = match context.format() {

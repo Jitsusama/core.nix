@@ -134,6 +134,46 @@ fn a_resume_only_ends_the_stops_its_caller_picks() {
 }
 
 #[test]
+fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
+    // A saying of ten seconds before the resume, which Joel pressed to
+    // a stop at `pressed`, in milliseconds since the epoch, live as his
+    // press makes it.
+    let press = |id: &str, pressed: u64| {
+        let mut one = stop(id, &["everything"]);
+        one["shadow"] = json!(false);
+        one["said_at"] = json!("1700000040.000000");
+        one["heard_at"] = json!(pressed);
+        one["stopped_by"] = json!("joel");
+        one
+    };
+    let mut unpressed = press("unpressed", 1_700_000_060_000);
+    unpressed["stopped_by"] = Value::Null;
+    let mut untimed = press("untimed", 0);
+    untimed["heard_at"] = Value::Null;
+    let records = [
+        press("after", 1_700_000_060_000),
+        press("before", 1_700_000_045_000),
+        unpressed,
+        untimed,
+    ];
+    let dir = folder("as-joel-pressed", &records);
+    let resume = 1_700_000_050_000_000;
+    let ended = as_joel(&dir, "all", 1, resume, false).expect("resumes");
+    let left: Vec<String> = standing(&dir).into_iter().map(|stop| stop.id).collect();
+    assert_eq!(
+        (ended, left),
+        (
+            vec!["before".to_owned(), "unpressed".to_owned()],
+            vec!["after".to_owned(), "untimed".to_owned()]
+        ),
+        "a stop Joel pressed after his resume was said stands, though the saying it is \
+         of came before that resume, as does one whose record doesn't say when he \
+         pressed it; one he pressed before it is ended, as is a stop nobody pressed, \
+         said before the resume and heard after"
+    );
+}
+
+#[test]
 fn joels_resume_ends_only_stops_said_before_it_and_known_to_be() {
     let said = |id: &str, at: &str| {
         let mut one = stop(id, &["everything"]);
@@ -297,6 +337,32 @@ fn a_resume_that_cant_be_kept_still_ends_what_it_names() {
         "and says it couldn't be kept: {resumed:?}"
     );
     assert!(standing(&dir).is_empty(), "nothing stands after");
+}
+
+#[test]
+fn a_resume_answers_what_went_unread_of_the_read_its_scope_was_matched_against() {
+    let dir = folder("resumed-unread", &[stop("one", &["everything"])]);
+    fs::create_dir_all(dir.join("folder.json")).expect("a folder in a record's place");
+    let resumed = resume(&dir, "all", 1, "joel").expect("resumes");
+    let unread = resumed
+        .unread
+        .first()
+        .map(|(record, why)| (record, why.to_string()));
+    assert_eq!(
+        (resumed.ended.as_slice(), unread),
+        (
+            ["one".to_owned()].as_slice(),
+            Some((Some("folder"), "Is a directory (os error 21)".to_owned()))
+        ),
+        "a resume ends what it could read and answers, of the same read, the record \
+         it couldn't, among which the stop meant may be"
+    );
+    let read = folder("resumed-read", &[stop("one", &["everything"])]);
+    let resumed = resume(&read, "all", 1, "joel").expect("resumes");
+    assert!(
+        resumed.unread.first().is_none(),
+        "and nothing where every record was read: {resumed:?}"
+    );
 }
 
 #[test]

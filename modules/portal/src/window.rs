@@ -588,7 +588,7 @@ impl<Out: Write> Window<Out> {
                         Does::Copy(count) => self.copies(count)?,
                         Does::End(count) => self.ends(count),
                         Does::Close => self.closes(),
-                        Does::Undo => self.undoes(),
+                        Does::Undo(closes) => self.undoes(closes),
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -7414,6 +7414,49 @@ mod tests {
         opened.type_in("u");
         assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
         opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+    }
+
+    #[test]
+    fn a_count_before_u_takes_back_that_many_closes_at_once_the_last_of_them_first() {
+        let (mut opened, _) = over_three_cells_in(160);
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        node_says(&mut opened, &[keys]);
+        for closed in ["MIRROR", "GATE01", "ROOMS1"] {
+            closes_with(&mut opened, "dd", works_here);
+            node_lets_go(&mut opened, closed);
+        }
+        // A fourth close, whose cell hasn't ended: a count that
+        // reaches it and the close before hands neither over.
+        closes_with(&mut opened, "dd", works_here);
+        opened.type_in("2u");
+        assert_eq!(
+            line_says(&opened),
+            "2 cells haven't all ended yet \u{b7} u brings them back once they have"
+        );
+        assert_eq!(opened.reopens(), [""; 0], "one was reopened early");
+        // Each is its own close still, the last of them the last.
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "Keys for Rooms hasn't ended yet \u{b7} u brings it back once it has"
+        );
+        node_lets_go(&mut opened, "KEYS02");
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["KEYS02 /home/joel/world/trees/keys02"]);
+        // Two closes at one count, handed over together, the later
+        // close's cell first.
+        opened.type_in("2u");
+        let both = "ROOMS1 /home/joel/world/trees/rooms1, GATE01 /home/joel/world/trees/gate01";
+        assert_eq!(opened.reopens(), [both]);
+        assert_eq!(
+            line_says(&opened),
+            "bringing 2 cells back \u{b7} their rows return once they run"
+        );
+        // A count past the closes kept takes back what there is.
+        opened.type_in("5u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        opened.type_in("2u");
         assert_eq!(line_says(&opened), "no cell closed here to bring back");
     }
 

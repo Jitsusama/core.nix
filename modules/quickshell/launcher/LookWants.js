@@ -230,8 +230,12 @@ function tried(held, id) {
 // the launcher takes no second answer to its session for `standsMs` (TalkAnswers.js's
 // SENT_STANDS_MS). A try inside that sends nothing, and counted, it spent one of the few a
 // look read away is given (#9118's round). One the node refused, or never sent, isn't held.
+// Nor is one dated after `nowMs`, as a clock set back leaves it: read as too soon, it was
+// held unsent and uncounted for as long as the clock went back (#9146's round), where a
+// try that may send nothing is bounded by the few a look is given.
 function tooSoon(answer, nowMs, standsMs) {
-    return answer?.failed === "dropped" && nowMs - answer.at < standsMs;
+    const since = nowMs - (answer?.at ?? Number.NaN);
+    return answer?.failed === "dropped" && since >= 0 && since < standsMs;
 }
 
 // Look `one` as `found` hears it now, by its id, or `one` where it's heard no longer: a row
