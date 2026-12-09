@@ -347,6 +347,34 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
     None
 }
 
+/// What a terminal waited on says of itself where it has gone.
+fn gone() -> rustix::event::PollFlags {
+    use rustix::event::PollFlags;
+    PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL
+}
+
+/// Whether a read of `terminal` that came back empty is the end of
+/// what is typed there: it answers for its modes, is read by the
+/// line, and says no hang-up asked again at once. An ask a signal
+/// cut short says nothing of a hang-up, as where a terminal is
+/// waited on.
+fn ended(terminal: &impl std::os::fd::AsFd) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::termios::{LocalModes, tcgetattr};
+    let by_line =
+        tcgetattr(terminal).is_ok_and(|modes| modes.local_modes.contains(LocalModes::ICANON));
+    let mut asked = [PollFd::new(terminal, PollFlags::IN)];
+    let at_once = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    let went = match poll(&mut asked, Some(&at_once)) {
+        Ok(_) => asked[0].revents().intersects(gone()),
+        Err(error) => error != rustix::io::Errno::INTR,
+    };
+    by_line && !went
+}
+
 /// The next key typed at this terminal that says anything, each other
 /// passed over: Return once `returns` says the person was asked,
 /// Ctrl+C handed over as a key, as one byte or spelt out
@@ -365,34 +393,15 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
 /// no least count, which [`Joining::hears`] gives it, so an empty
 /// read there is the terminal gone.
 fn typed(returns: &AtomicBool) -> Key {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::event::{PollFd, PollFlags, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
-    let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
-    // Whether an empty read is the end of what is typed: the
-    // terminal answers for its modes, is read by the line, and
-    // says no hang-up asked again at once. An ask a signal cut
-    // short says nothing of a hang-up, as where it is waited on.
-    let ended = || {
-        let by_line = rustix::termios::tcgetattr(terminal)
-            .is_ok_and(|modes| (modes.local_modes).contains(rustix::termios::LocalModes::ICANON));
-        let mut asked = [PollFd::new(&terminal, PollFlags::IN)];
-        let at_once = Timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
-        let went = match poll(&mut asked, Some(&at_once)) {
-            Ok(_) => asked[0].revents().intersects(gone),
-            Err(error) => error != Errno::INTR,
-        };
-        by_line && !went
-    };
     let mut key = [0_u8; 1];
     let mut spelling = None;
     loop {
         let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
         match poll(&mut typed, None) {
-            Ok(_) if typed[0].revents().intersects(gone) => return Key::Gone,
+            Ok(_) if typed[0].revents().intersects(gone()) => return Key::Gone,
             Ok(_) => {}
             Err(Errno::INTR) => continue,
             Err(_) => return Key::Gone,
@@ -410,7 +419,7 @@ fn typed(returns: &AtomicBool) -> Key {
             // terminal that answers at once by its flags: it is
             // waited on again.
             Err(Errno::INTR | Errno::AGAIN) => {}
-            Ok(_) if ended() => return Key::Ended,
+            Ok(_) if ended(&terminal) => return Key::Ended,
             Ok(_) | Err(_) => return Key::Gone,
         }
     }
