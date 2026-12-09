@@ -32,7 +32,10 @@ helpers:
 - `told_why.rs`: what that telling left its reader to guess: a
   presence that reads as no session's answers no lead, a notice
   names a lead passed over for the book and says a lead told alone
-  is alone, and the log says a short reading told both.
+  is alone, the log says a short reading told both, a lead is told
+  beside the book's starter and owner and once where it is that
+  starter, a notice says on whose word a seat answered to a cell
+  it is told, and a finding held back says so too.
 - `refused.rs`: what the store refused of that telling: a finding
   it refuses for a cell is told that cell once more as its hold's
   pace ends, whichever other cell it took it for.
@@ -76,8 +79,9 @@ helpers:
   here again is forgotten; and the first look of all seats none kept
   as having left.
 - `unsaid.rs`: a seat whose program hung up and that nothing in
-  its hold said again, told once a close to whoever leads it: at
-  five minutes in a hold that lives, and at once where another
+  its hold said again, told once a close to its hold's starter and
+  owner and the orchestrator it named: at five minutes in a hold
+  that lives, and at once where another
   session presents there or the hold parks with no word of a park.
 - `stopped.rs`: what that node keeps across a stop longer than the
   hour a floor is held back by, how the floor of its first minutes

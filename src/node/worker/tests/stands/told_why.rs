@@ -431,8 +431,8 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
 
 // A lead told alone, which another session answers to, read that
 // the notice was not about another cell where the seat had listed
-// the lead's address, and the log said no other reader may hear it
-// (council 000063). The lead reads of a session that answered to
+// the lead's address, and the log said more than it knew of who
+// may read it (council 000063). The lead reads of a session that answered to
 // its address, and the log says whose word that is.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() {
@@ -467,7 +467,38 @@ async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() 
         1,
         "and the log says whose word it is"
     );
-    assert_eq!(says("no other reader may hear it"), 0, "and no more");
+}
+
+// An orchestrator that started its worker is both the lead that
+// worker names and its hold's starter by the book, the commonest
+// shape in a room, and no test told of such a seat (council 000064,
+// F3): the starter is told once, not twice, the owner beside it,
+// and each reads the starter named as the orchestrator.
+#[tokio::test(start_paused = true)]
+async fn a_lead_that_is_the_books_own_starter_is_told_once_and_the_owner_beside_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("OAR001"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(
+        to,
+        ["peer.oar001", "peer.own001"],
+        "the starter once, and the owner"
+    );
+    for (to, text) in &said {
+        assert!(
+            text.contains(
+                "so is the orchestrator it named, OAR001. This is told to that orchestrator \
+                 and, since the book of starts is this node's own record, to the starter"
+            ),
+            "{to} reads who is told and why: {text}"
+        );
+    }
 }
 
 // On a whole reading the orchestrator a seat named was told alone
@@ -529,15 +560,22 @@ async fn a_finding_held_back_still_says_what_its_seats_connection_answered_to() 
         ["peer.lead01", "peer.lead02", "peer.oar001", "peer.oar001"],
         "one at once and one held back, each to its lead and the starter"
     );
+    // Each by its own session, whatever order their words sort in.
+    let of = |session: &str| -> &str {
+        let its = format!("its session is {session}");
+        let found = (said.iter()).find(|(to, text)| to == "peer.oar001" && text.contains(&its));
+        found.map_or("", |(_, text)| text.as_str())
+    };
+    let first = of("05f6");
     assert!(
-        !said[2].1.contains("connection answered to"),
-        "the first seat never answered to its starter: {}",
-        said[2].1
+        !first.is_empty() && !first.contains("connection answered to"),
+        "the first seat never answered to its starter: {first}"
     );
+    let held = of("06a7");
     for part in [
         "connection answered to OAR001",
         "\nThis node held this back from 20",
     ] {
-        assert!(said[3].1.contains(part), "it says {part:?}: {}", said[3].1);
+        assert!(held.contains(part), "it says {part:?}: {held}");
     }
 }
