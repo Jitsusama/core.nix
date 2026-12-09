@@ -1392,6 +1392,18 @@ QtObject {
             JSON.stringify([["desktop", 0], ["firefox", 2], ["mpv", 4], ["kitty", 5]]));
         check(failures, "only so many are kept ahead, the first given going first",
             Wanted.oversWarmed(ahead, 2).map(one => one.under).join(" "), "mpv kitty");
+        // Of the windows open as the shell warms: the front's last, the bare
+        // desktop's before it, so the cap leaves out another's first.
+        const open = ["kitty", "firefox", "kitty", "mpv", "chrome"].map(app => ({ app: app }));
+        const follows = window => window === null ? "desktop" : window.app;
+        const aheadOf = (front, most) => Wanted.oversAhead(open, front, follows, most)
+            .map(one => `${one.under}${one.window === null ? "" : `:${open.indexOf(one.window)}`}`)
+            .join(" ");
+        check(failures, "of the windows open, the front's kind is kept last and the bare"
+            + " desktop's before it, the cap leaving out another's",
+            [aheadOf(open[0], 4), aheadOf(null, 2), aheadOf(open[1], 9)].join(" | "),
+            "mpv:3 chrome:4 desktop kitty:0 | chrome:4 desktop"
+                + " | kitty:2 mpv:3 chrome:4 desktop firefox:1");
         const chord = { listed: false, asNow: false, named: false, led: false };
         const under = shared => Object.assign({}, chord, { shared: shared });
         check(failures, "Super+V with nothing sharing draws the copies kept",

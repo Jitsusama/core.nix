@@ -136,9 +136,13 @@
         "opens": "opens it",
         "back": "back to the lines",
         "starts": "starts a cell of your own in the cloud",
+        "startsIn": "starts a cell of your own in the cloud, in {place}",
+        "startsNowhere": "starts nothing: say it over a session's window to name a repository",
+        "startsUnlisted": "starts nothing: the repositories to start in aren't listed",
         "starting": "starting a cell of your own",
         "startBusy": "one start at a time: the last is still starting",
         "startUnplaced": "say which repository: over a session's window, or after a start from Start New Work",
+        "startUnlisted": "the repositories to start in weren't listed: {why}",
         "startUnnamed": "it started on {machine}, but with nothing to find its session by"
       },
       "states": {

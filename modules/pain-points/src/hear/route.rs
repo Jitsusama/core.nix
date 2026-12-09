@@ -68,7 +68,9 @@ pub fn spare(cells: &mut BTreeMap<String, Cell>, here: &str) {
 }
 
 /// The hubs as the node names them, each without the holders that are
-/// the person's own windows, which are sent no pain. A hub is asked
+/// the person's own windows, live now, which are sent no pain: an ended
+/// session he once opened at an address spares no live one there, as
+/// several sessions share an address (#9267's round, F12). A hub is asked
 /// nothing itself, so one that is his own window still takes its
 /// subject for the holders left: an orchestrator he starts by hand is
 /// such a hub, and passing it over sent its subjects' pains to the
@@ -80,7 +82,7 @@ pub fn sparing(
 ) -> Vec<subject_hubs::Hub> {
     let spared: BTreeSet<&str> = cells
         .values()
-        .filter(|cell| cell.his_own)
+        .filter(|cell| cell.live && cell.his_own)
         .map(|cell| cell.address.as_str())
         .collect();
     hubs.iter()
@@ -100,7 +102,8 @@ pub fn sparing(
 /// that nothing but a person at that machine started: in no pi host, led
 /// by no orchestrator, sprouted by no cell and started by no other. One
 /// naming itself as what started it is one he began, as the node wrote a
-/// session's own address there on 9 December.
+/// session's own address there on 9 December: by the address it has now
+/// or one it went by before. One naming nothing there names no starter.
 fn opened_on(one: &serde_json::Value) -> Option<String> {
     let named = |at: &str| one.pointer(at).is_some_and(|said| !said.is_null());
     let started = [
@@ -114,10 +117,13 @@ fn opened_on(one: &serde_json::Value) -> Option<String> {
         return None;
     }
     let own = text(one, "address").unwrap_or_default();
+    let itself = |by: &str| {
+        by.eq_ignore_ascii_case(&own) || went_by(one).any(|was| by.eq_ignore_ascii_case(was))
+    };
     let by_another = ["/started_by", "/presence/lineage/started_by"]
         .iter()
         .filter_map(|at| one.pointer(at).and_then(serde_json::Value::as_str))
-        .any(|by| !by.eq_ignore_ascii_case(&own));
+        .any(|by| !by.trim().is_empty() && !itself(by));
     if by_another {
         return None;
     }

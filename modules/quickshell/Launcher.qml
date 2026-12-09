@@ -13536,12 +13536,19 @@ Scope {
         }
         const over = led - ledPlaces.length;
         if (over < warmedOvers.length) {
-            warmOver(warmedOvers[over]);
+            const one = warmedOvers[over];
+            if (warmOver(one))
+                warmedOversKept.push(`${one.name} over ${JSON.stringify(one.under)}`);
             warmedTook += KeyTimes.now() - began;
-            warmedTurnEnds(`${warmedOvers[over].name} kept over ${warmedOvers[over].under}`);
+            warmedTurnEnds(`${one.name} kept over ${one.under}`);
             warmingOn.start();
             return;
         }
+        // What was kept over, said once: by the count of places alone, a
+        // pass that kept none over any window read as one that kept all.
+        if (warmedOversKept.length > 0)
+            console.info("launcher: kept ahead as the shell started: "
+                + warmedOversKept.join(", "));
         warmingOn.stop();
         // Home is found with no place held, as the last place kept left
         // its step held.
@@ -13788,19 +13795,22 @@ Scope {
     // Shortcuts opened whole, as did the first over each kind of window
     // after it: 60 ms to its frame on Joel's machine against 12 as kept,
     // and his shell started seven times that day, once a switch
-    // (2026-12-09).
+    // (2026-12-09). The bare desktop's and the front window's are kept
+    // whatever else is open (Wanted.oversAhead).
     property var warmedOvers: null
+    // Those kept, as the pass's last turn says them.
+    readonly property var warmedOversKept: []
     function oversToWarm() {
         const front = cameFrom();
-        const windows = [null].concat(Object.values(Niri.windows), front === null ? [] : [front]);
+        const windows = Object.values(Niri.windows);
         // Joined by concat: Qt's engine has no flatMap, and with it the
         // whole warm pass threw at this turn and home was never kept.
         return [...new Set(Shortcuts.actions.map(action => action.opens))].reduce((all, name) => {
             const source = collections.find(one => one.settings.name === name);
-            if (typeof source?.keptOver !== "function" || typeof source.openedOver !== "function")
+            if (typeof source?.keptOver !== "function" || typeof source.whileOver !== "function")
                 return all;
-            return all.concat(Wanted.oversWarmed(windows.map(window =>
-                ({ name: name, window: window, under: source.keptOver(window) })), keptOverMost));
+            return all.concat(Wanted.oversAhead(windows, front, window => source.keptOver(window),
+                keptOverMost).map(one => ({ name: name, window: one.window, under: one.under })));
         }, []);
     }
 
@@ -13808,30 +13818,36 @@ Scope {
     // its source told the window, its rows listed whole, and the part it
     // leads into held as a step with its rows listed, as intoWhole's step
     // in leaves them, but stepping into none, since a step in is timed,
-    // counted as a look and may teach what was typed (enter).
+    // counted as a look and may teach what was typed (enter). Its source
+    // is over the window only while it's kept (KeyMap.qml's whileOver).
+    // Says whether the place is held over that now, which keepPlace alone
+    // decides: it keeps none whose steps can't be kept, and a throw keeps
+    // none.
     function warmOver(one) {
         const source = collections.find(each => each.settings.name === one.name);
         unhold(`warming was keeping ${one.name}`);
         keeping = true;
         try {
-            source.openedOver(one.window);
-            held = [placeStep(source)];
-            restart("");
-            const lead = source.leading ? source.leading() : null;
-            if (lead) {
-                const into = inside(lead, asThing(lead, collecting), {});
-                held = held.concat([Object.assign(here(),
-                    { key: steadyId(lead), row: lead, rows: into ?? [] })]);
-                restart(lead.words?.() ?? "");
-            }
-            homeDepth = held.length;
-            keepPlace(one.name, one.under);
+            source.whileOver(one.window, () => {
+                held = [placeStep(source)];
+                restart("");
+                const lead = source.leading ? source.leading() : null;
+                if (lead) {
+                    const into = inside(lead, asThing(lead, collecting), {});
+                    held = held.concat([Object.assign(here(),
+                        { key: steadyId(lead), row: lead, rows: into ?? [] })]);
+                    restart(lead.words?.() ?? "");
+                }
+                homeDepth = held.length;
+                keepPlace(one.name, one.under);
+            });
         } catch (thrown) {
             console.warn(`launcher: ${one.name} wasn't kept over ${one.under} as the shell`
                 + ` started: ${thrown}`);
         } finally {
             keeping = false;
         }
+        return Object.keys(placesKeptOver[one.name] ?? {}).includes(one.under);
     }
 
     // Whether the opening began from what was kept, and what filled it in:
