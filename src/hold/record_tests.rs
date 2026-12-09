@@ -4,7 +4,7 @@
 
 use super::{Held, held, socket};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Keeps in `dir` a hold `id` of this process's: its socket, and its
@@ -131,4 +131,221 @@ fn a_record_is_read_through_no_link_and_only_so_long() {
         "the plain records of no more than the bound: not the one a byte past it, nor \
          one behind a link"
     );
+}
+
+/// The mark a join of the hold `id` keeps in `dir` while it lives, as
+/// PROTOCOL.md says one is made: under a dotted name, locked whole,
+/// then named `ID.NONCE.join`, so it never shows unlocked. The lock
+/// goes as what this answers is dropped, as the kernel lets a dead
+/// join's go.
+fn joins(dir: &Path, id: &str, nonce: &str) -> (fs::File, PathBuf) {
+    let making = dir.join(format!(".{id}.{nonce}.join"));
+    let mark = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&making)
+        .expect("a mark is made");
+    rustix::fs::flock(&mark, rustix::fs::FlockOperation::LockExclusive).expect("it is locked");
+    let path = dir.join(format!("{id}.{nonce}.join"));
+    fs::rename(&making, &path).expect("it is named");
+    (mark, path)
+}
+
+/// How many terminals `held` says are joined to the hold `id` in
+/// `dir`, and since when none is.
+fn counts(dir: &Path, id: &str) -> (Option<u32>, Option<String>) {
+    let one = held(dir).into_iter().find(|one| one.id == id);
+    let one = one.expect("it is held");
+    (one.joined, one.unjoined_since)
+}
+
+/// What [`counts`] says of `id` in `dir` once `wanted` holds of it,
+/// failing past ten seconds with what it said last.
+fn counts_once(
+    dir: &Path,
+    id: &str,
+    wanted: impl Fn(&(Option<u32>, Option<String>)) -> bool,
+) -> (Option<u32>, Option<String>) {
+    let asked = Instant::now();
+    loop {
+        let said = counts(dir, id);
+        if wanted(&said) {
+            return said;
+        }
+        assert!(
+            asked.elapsed() < Duration::from_secs(10),
+            "{id} never counted what was waited for; it counted {said:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+// Joel, 9 December 2026: two of his sessions on other machines lost
+// their windows and nothing said which. A holder counts the terminals
+// joined to it only from the build that brought the count, and runs
+// as the program it was started as for as long as its session lives:
+// every session he had was on a holder from before, so each read as
+// not known. A join is a new process of the build on the path each
+// time, so it keeps the count where its holder can't: a mark beside
+// the record, locked while the join lives.
+#[test]
+fn a_hold_whose_holder_counts_nothing_is_counted_by_the_marks_its_joins_keep() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    holds(dir, "cd34", 0);
+    assert_eq!(counts(dir, "ab12"), (None, None), "no join marked it");
+
+    let (first, first_at) = joins(dir, "ab12", "n1");
+    assert_eq!(counts(dir, "ab12"), (Some(1), None), "one join lives");
+    let (second, second_at) = joins(dir, "ab12", "n2");
+    assert_eq!(counts(dir, "ab12"), (Some(2), None), "two joins count two");
+    assert_eq!(counts(dir, "cd34"), (None, None), "another hold's marks");
+
+    // A lock is its open file's, and a child this process starts
+    // holds a copy of every open file for the instant before it runs
+    // its own program; the tests beside this one start many.
+    drop(first);
+    counts_once(dir, "ab12", |said| said.0 != Some(2));
+    assert_eq!(counts(dir, "ab12"), (Some(1), None), "one let go");
+    drop(second);
+    counts_once(dir, "ab12", |said| said.0 != Some(1));
+    assert_eq!(
+        counts(dir, "ab12"),
+        (None, None),
+        "none lives and none says when it left: not known, never nobody"
+    );
+    fs::write(&first_at, "2026-12-09T01:24:00Z").expect("stamped");
+    assert_eq!(counts(dir, "ab12"), (None, None), "one says nothing yet");
+    fs::write(&second_at, "a while ago").expect("stamped with no time");
+    assert_eq!(
+        counts(dir, "ab12"),
+        (None, None),
+        "and what it says is no time"
+    );
+    fs::write(&second_at, "2026-12-09T01:25:00Z").expect("stamped");
+    assert_eq!(
+        counts(dir, "ab12"),
+        (Some(0), Some("2026-12-09T01:25:00Z".to_owned())),
+        "nobody since the last left"
+    );
+    let (_third, _) = joins(dir, "ab12", "n3");
+    assert_eq!(counts(dir, "ab12"), (Some(1), None), "and one joins again");
+
+    // A holder that counts is the one word: its joins' marks, were
+    // there any, are not read.
+    let mut counting: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("cd34.json")).expect("its record"))
+            .expect("a record");
+    counting["joined"] = 0.into();
+    counting["unjoined_since"] = "2026-12-08T20:16:00Z".into();
+    fs::write(dir.join("cd34.json"), counting.to_string()).expect("it counts");
+    let (_marked, _) = joins(dir, "cd34", "n4");
+    assert_eq!(
+        counts(dir, "cd34"),
+        (Some(0), Some("2026-12-08T20:16:00Z".to_owned())),
+        "its holder's own count"
+    );
+}
+
+// The same: a join that dies writes nothing as it goes, however it
+// died, so the watch of what is held waits on its lock and says when
+// the kernel let it go: the moment a window is lost. One found let
+// go as the watch begins is stamped then, later than it left and
+// still after any start, so it reads lost and never as never joined.
+#[tokio::test]
+async fn a_join_that_dies_has_its_mark_stamped_the_moment_the_kernel_lets_it_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let (before, before_at) = joins(dir, "ab12", "n0");
+    drop(before);
+    let (gone, gone_at) = joins(dir, "zz99", "n9");
+    drop(gone);
+    let began = jiff::Timestamp::now();
+
+    let (_watcher, mut told) = super::watch(dir).expect("it is watched");
+    let time = |said: &Option<String>| said.as_deref()?.parse::<jiff::Timestamp>().ok();
+    let (_, first) = counts_once(dir, "ab12", |said| said.0 == Some(0));
+    assert!(
+        time(&first) >= Some(began),
+        "one let go before the watch is stamped as it begins: {first:?}"
+    );
+    assert!(!gone_at.exists(), "a mark of no hold that lies there goes");
+
+    let (live, live_at) = joins(dir, "ab12", "n1");
+    counts_once(dir, "ab12", |said| *said == (Some(1), None));
+    // Whatever the watch told of the mark's arrival is heard first.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    while told.try_recv().is_ok() {}
+    let left = jiff::Timestamp::now();
+    drop(live);
+    let heard = tokio::time::timeout(Duration::from_secs(10), told.recv()).await;
+    assert_eq!(heard, Ok(Some(())), "the watch tells of a join's end");
+    let (_, last) = counts_once(dir, "ab12", |said| said.0 == Some(0));
+    assert!(
+        time(&last) >= Some(left) && time(&last) > time(&first),
+        "stamped as it was let go: {last:?} after {first:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&live_at).ok().as_deref().map(str::trim),
+        last.as_deref(),
+        "the time is kept in its mark"
+    );
+    counts_once(dir, "ab12", |_| !before_at.exists());
+}
+
+// KP0L6A 83e9ff42: the lock is the join's alone. What a join starts,
+// or what started beside it, keeps no hold on its mark, so a child
+// that outlives a killed join leaves the session reading lost and
+// never still joined.
+#[tokio::test]
+async fn a_join_marks_a_hold_that_counts_nothing_and_no_child_of_its_process_keeps_the_mark() {
+    use tokio::sync::mpsc;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    holds(dir.path(), "ab12", 0);
+    let at = socket(dir.path(), "ab12");
+    fs::remove_file(&at).expect("its stand-in goes");
+    let listener = tokio::net::UnixListener::bind(&at).expect("a holder listens");
+    let holding = tokio::spawn(async move {
+        let joined = listener.accept().await.expect("a join arrives");
+        std::future::pending::<()>().await;
+        drop(joined);
+    });
+    let (_sizes, sized) = mpsc::unbounded_channel();
+    let joining = tokio::spawn(async move {
+        super::attach::join(
+            &at,
+            super::attach::SIZE_UNSAID,
+            None,
+            tokio::io::empty(),
+            tokio::io::sink(),
+            sized,
+        )
+        .await
+    });
+    let folder = dir.path().to_owned();
+    let marked = tokio::task::spawn_blocking(move || {
+        counts_once(&folder, "ab12", |said| *said == (Some(1), None))
+    });
+    marked.await.expect("the join marked its hold");
+
+    let mut child = std::process::Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .expect("a child of the join's process");
+    joining.abort();
+    let _ = joining.await;
+    let folder = dir.path().to_owned();
+    let let_go =
+        tokio::task::spawn_blocking(move || counts_once(&folder, "ab12", |said| said.0 != Some(1)));
+    assert_eq!(
+        let_go.await.expect("it is read"),
+        (None, None),
+        "the join gone, its mark is let go though its child lives"
+    );
+    let _ = child.kill();
+    let _ = child.wait();
+    holding.abort();
 }

@@ -52,6 +52,7 @@ pub mod end;
 pub mod environment;
 pub mod fence;
 pub mod holder;
+pub mod joins;
 pub mod journal;
 pub mod kept_path;
 pub mod modes;
@@ -97,8 +98,8 @@ pub struct Held {
     pub since: String,
     /// How many terminals are joined to it now, whether each said which
     /// window it is or not, as one joined from another machine doesn't.
-    /// A holder from before the count says none, which is not known and
-    /// never read as nobody there.
+    /// A holder from before the count says none: [`held`] then counts
+    /// its joins' marks ([`joins`]), and none is not known, never nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joined: Option<u32>,
     /// Since when no terminal is joined to it, as an RFC 3339 time: its
@@ -508,6 +509,7 @@ pub fn held(dir: &Path) -> Vec<Held> {
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
         .filter_map(|entry| recorded(&entry.path()))
         .filter(|one| socket(dir, &one.id).exists() && runs(one.holder))
+        .map(joins::counting(dir))
         .collect();
     all.sort_by(|a, b| a.since.cmp(&b.since));
     all
@@ -553,11 +555,10 @@ pub fn watch(dir: &Path) -> io::Result<(notify::RecommendedWatcher, mpsc::Unboun
         .recursive(true)
         .mode(0o700)
         .create(dir)?;
-    let (tell, told) = mpsc::unbounded_channel();
+    let (tell, told) = joins::telling(dir);
     let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
         if changes_a_record(&event) {
-            // The node has stopped hearing once nothing receives this.
-            let _ = tell.send(());
+            tell.heard();
         }
     })
     .map_err(io::Error::other)?;
@@ -567,9 +568,9 @@ pub fn watch(dir: &Path) -> io::Result<(notify::RecommendedWatcher, mpsc::Unboun
     Ok((watcher, told))
 }
 
-/// Whether `event` may change what is held: a record written, renamed or
-/// removed, or events missed. Opening or reading one changes nothing, and
-/// answering one would have the node read the records again without end:
+/// Whether `event` may change what is held: a record or a join's mark
+/// written, renamed or removed, or events missed. Opening or reading one
+/// changes nothing, and answering one would have the node read again without end:
 /// the watch asks for none (`watching`), and this keeps out any a backend
 /// says anyway.
 fn changes_a_record(event: &notify::Result<notify::Event>) -> bool {
@@ -586,7 +587,8 @@ fn changes_a_record(event: &notify::Result<notify::Event>) -> bool {
     );
     !only_looked
         && event.paths.iter().any(|path| {
-            path.extension().is_some_and(|ext| ext == "json")
+            path.extension()
+                .is_some_and(|ext| ext == "json" || ext == joins::MARK)
                 && !path
                     .file_name()
                     .and_then(|name| name.to_str())
