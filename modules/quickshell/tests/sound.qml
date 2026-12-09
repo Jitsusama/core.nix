@@ -228,6 +228,10 @@ ShellRoot {
             && trying !== undefined && plate.eyebrow.endsWith(trying)
             && !labels.includes(Words.name("on:waiting:takes")),
             JSON.stringify([offer.forYou, plate.eyebrow, labels]));
+        // The drawer goes by kind, so the offer says it's a thing or the
+        // drawer it holds is never shown (a council on #9232, 9 Dec).
+        expect("the offer says it's a thing, so the drawer it holds is shown",
+            offer.thing === true, JSON.stringify(offer.thing));
         // What Sound gives For You for an offer is a thing to try since the
         // offer was made, so it waits a day from then and is done as not
         // tried after, where a to-do, or a thing with no time, would wait
@@ -300,6 +304,8 @@ ShellRoot {
         expect("the daemon down, its row's drawer says so and what it serves",
             drawer?.title === Words.name("sound:down") && facts.join("; ") === wanted.join("; "),
             `${drawer?.title}: ${facts.join("; ")}`);
+        expect("the daemon down, its row says it's a thing, so that drawer is shown",
+            sound.downRow().thing === true, JSON.stringify(sound.downRow().thing));
         // And its Return starts the daemon again, through the machine
         // daemon, as Spend's down row starts its watch: every row does
         // something on Return (Joel, 2026-10-26).
