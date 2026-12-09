@@ -8596,16 +8596,23 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
 /// either no time, as only a holder told so says, having last run
 /// this very session; or the very time the hold began, so none
 /// joined that hold either, where the session's id says it began in
-/// that hold's life ([`ended::seats::begun`]), so it had no hold
-/// before it, and the hold last ran it or a command naming none, as
-/// one that begins a session does. A terminal that left, even before
-/// pi made its id, says a later time than the hold's start; an id
-/// that tells no time proves nothing beside a time; and one that
-/// says it began after the hold was over is no id of a session that
-/// ran there. It rests on the presence's word of its hold, the id's
-/// of its time and the hold's command as last started: a hold told
-/// so and later named an older session, with nobody joined since,
-/// still says none for it, which is the holder's to mend.
+/// that hold's life ([`ended::seats::begun`]) and the hold last ran
+/// it, or a command that begins a session: one that names none and
+/// takes none up either, as `pi --continue` does whichever was
+/// latest there ([`hold::named::continues`]). A terminal that left,
+/// even before pi made its id, says a later time than the hold's
+/// start; an id that tells no time proves nothing beside a time; and
+/// one that says it began after the hold was over is no id of a
+/// session that ran there. An id says when its session began and
+/// never where, so this rests on the presence's word of its hold,
+/// the id's of its time and the hold's command as last started: a
+/// session begun elsewhere in that hold's life, which a program of
+/// the hold took up under a command that names none, still reads as
+/// begun there. A holder whose command comes to name another session
+/// than the one it ran says none joined only since then, so a hold
+/// told so and later named an older session says a time for it;
+/// a holder started by a build from before that goes on saying none
+/// for it while it lives, and nothing kept says which build held.
 fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
     let Some(counted) = (ended.counted.as_ref()).filter(|counted| counted.joined == 0) else {
         return false;
@@ -8618,8 +8625,9 @@ fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
     let born_in_it = (time(&ended.since).zip(ended::seats::begun(session)))
         .zip(time(&ended.at))
         .is_some_and(|((began, born), over)| began <= born && born <= over);
-    let names_none = hold::turn::resumed(&ended.command).is_none();
-    *since == ended.since && born_in_it && (its_own || names_none)
+    let begins_one =
+        hold::turn::resumed(&ended.command).is_none() && !hold::named::continues(&ended.command);
+    *since == ended.since && born_in_it && (its_own || begins_one)
 }
 
 /// Whether `arguments`, opening with `--fork`, fork a session as the
@@ -25064,7 +25072,19 @@ impl<S: Store> Shared<S> {
     /// count, an outcome a week or a reboot gone or unread, a session
     /// whose id begins another's, one that ended elsewhere, one
     /// started by other words than its id alone, and a carry's
-    /// arrival, whose count is the machine's it left.
+    /// arrival, whose count is the machine's it left. Nor is one
+    /// told whose presence says a host runs it, since the hold that
+    /// presence names is its host's and counts none of the terminals
+    /// that join it; nor one that another hold kept as ended names
+    /// by its command and that ended no earlier, since a presence
+    /// names a hold only once its pi has spoken there, and a hold
+    /// started for the session that a terminal joined and that ended
+    /// before then is the later word (council 000096). Such a hold
+    /// that says none ever joined it either changes nothing, or one
+    /// start that failed would list a session no terminal ever had
+    /// (council 000099); one whose command names it only within a
+    /// script or by its log is read as naming it, and as saying
+    /// nothing of it.
     async fn never_joined(&self, command: &[String]) -> bool {
         let forks = (command.iter().position(|word| word == "--fork"))
             .filter(|at| (at.checked_sub(1)).is_some_and(|pi| starts::persons_pi(&command[pi])))
@@ -25081,6 +25101,7 @@ impl<S: Store> Shared<S> {
         let Some(one) = starts::brings_back(command, &sessions)
             .filter(|one| one.machine == self.machine)
             .filter(|one| !starts::begins_another(one, &sessions))
+            .filter(|one| !(one.presence.get("hosted")).is_some_and(serde_json::Value::is_object))
             .filter(|one| self.launches_as.is_none() || self.sits(one))
         else {
             return false;
@@ -25088,12 +25109,28 @@ impl<S: Store> Shared<S> {
         let Some(hold) = Self::seat_of(one).map(str::to_owned) else {
             return false;
         };
-        let (folder, named) = (self.held.clone(), hold.clone());
-        let kept = tokio::task::spawn_blocking(move || hold::outcome::read(&folder, &named)).await;
-        let Ok(Ok(Some(ended))) = kept else {
-            return false;
-        };
-        ended.id == hold && says_none_joined(&ended, &one.id)
+        let (folder, named, session) = (self.held.clone(), hold.clone(), one.id.clone());
+        let kept = tokio::task::spawn_blocking(move || {
+            let ended = hold::outcome::read(&folder, &named).ok()??;
+            // Only one that says none joined is worth the look.
+            if ended.id != named || !says_none_joined(&ended, &session) {
+                return None;
+            }
+            let time = |said: &str| said.parse::<jiff::Timestamp>().ok();
+            let over = time(&ended.at);
+            // Any other hold of it that didn't end before this one
+            // and doesn't say none ever joined it either.
+            let later = hold::outcome::kept(&folder).iter().any(|other| {
+                other.id != ended.id
+                    && (ended::seats::names(&other.command, &session)
+                        || hold::turn::resumes(&other.command, &session))
+                    && !says_none_joined(other, &session)
+                    && (time(&other.at).zip(over)).is_none_or(|(other, this)| other >= this)
+            });
+            (!later).then_some(())
+        })
+        .await;
+        matches!(kept, Ok(Some(())))
     }
 
     /// Has `starter` hold `command` within `within`, begun in `begins`,
@@ -67429,6 +67466,82 @@ exec sleep 30 >/dev/null 2>&1
         ]
     }
 
+    /// More sessions a node is asked to bring back, as [`last_holds`]
+    /// tells of them, each with a hold that is not its own word of it
+    /// (council 000096): one that took up the latest session there,
+    /// its host's, and one another hold of it followed (`then`).
+    fn holds_of_others() -> Vec<(&'static str, Option<Value>, bool, &'static str)> {
+        let made = "0193a1b2-c3d4-7e5f-8a6b-0123456789";
+        let none_since = |command: Value| json!({"counted": {"joined": 0, "unjoined_since": FIRST_HELD}, "command": command});
+        let told_so = |word: &str, value: Value| {
+            let mut said = json!({"counted": {"joined": 0}});
+            said[word] = value;
+            said
+        };
+        // A hold of it its presence never came to name, begun and
+        // ended after the one it names, with a terminal that left.
+        let since = json!({"since": "2026-12-09T08:30:00Z", "at": "2026-12-09T09:00:00Z",
+                           "counted": {"joined": 0, "unjoined_since": "2026-12-09T08:45:00Z"}});
+        let before = json!({"since": "2024-12-01T00:00:00Z", "at": "2024-12-02T00:00:00Z",
+                            "counted": {"joined": 1}});
+        // One started for it that ended before its pi spoke there.
+        let none_either = json!({"since": "2026-12-09T08:30:00Z", "at": "2026-12-09T09:00:00Z",
+                                 "counted": {"joined": 0}});
+        let by_its_log = json!({"since": "2026-12-09T08:30:00Z", "at": "2026-12-09T09:00:00Z",
+                                "counted": {"joined": 0}, "by_log": true});
+        let host = json!({"host": "harbour-background", "conversation": "c7"});
+        vec![
+            (
+                made,
+                Some(none_since(json!(["pi", "-c"]))),
+                false,
+                "its first hold took up the latest session there, whichever",
+            ),
+            (
+                made,
+                Some(none_since(json!(["sh", "-lc", "exec pi --continue"]))),
+                false,
+                "its first hold's script took up the latest session there",
+            ),
+            (
+                made,
+                Some(none_since(json!(["sh", "-c", "exec pi first"]))),
+                true,
+                "its first hold's script began one",
+            ),
+            (
+                made,
+                Some(told_so("then", since)),
+                false,
+                "a later hold of it, which its presence never named, says otherwise",
+            ),
+            (
+                made,
+                Some(told_so("then", before)),
+                true,
+                "an earlier hold of it says nothing of its last",
+            ),
+            (
+                made,
+                Some(told_so("then", none_either)),
+                true,
+                "a later hold of it says none ever joined it either",
+            ),
+            (
+                made,
+                Some(told_so("then", by_its_log)),
+                false,
+                "a later hold of it, named by its log in a script, says nothing it can read",
+            ),
+            (
+                made,
+                Some(told_so("hosted", host)),
+                false,
+                "its host's hold counts none of the terminals that join it",
+            ),
+        ]
+    }
+
     // Joel, 9 December 2026: two of his sessions closed their windows
     // and nothing said which. The map lists a session whose record says
     // none joined since a time later than it began, and every session a
@@ -67445,9 +67558,30 @@ exec sleep 30 >/dev/null 2>&1
         fs::create_dir_all(&held).expect("its folder of holds");
         let (since, at) = (FIRST_HELD, "2026-12-09T08:00:01Z");
         let mut let_go = LetGo::default();
-        for (case, (id, said, told, why)) in last_holds().into_iter().enumerate() {
+        let holds = last_holds().into_iter().chain(holds_of_others());
+        for (case, (id, said, told, why)) in holds.enumerate() {
             let (session, last) = (format!("{id}{case:02}"), format!("e0d{case:02}"));
-            if let Some(Value::Object(said)) = said {
+            let mut hosted = None;
+            if let Some(Value::Object(mut said)) = said {
+                hosted = said.remove("hosted");
+                // Another hold of the session, kept as ended too.
+                if let Some(Value::Object(then)) = said.remove("then") {
+                    let other = format!("f0d{case:02}");
+                    let mut ended = json!({"id": other, "command": ["pi", "--session", session],
+                                           "code": 0});
+                    for (word, value) in then {
+                        ended[word] = value;
+                    }
+                    // Named by its log, within a script, where it says so.
+                    let by_log = ended.as_object_mut().and_then(|said| said.remove("by_log"));
+                    if by_log.is_some() {
+                        let log = format!("/logs/2026-12-09T08-30-00Z_{session}.jsonl");
+                        ended["command"] =
+                            json!(["sh", "-c", "exec pi \"$@\"", "sh", "--session", log]);
+                    }
+                    fs::write(hold::outcome::path(&held, &other), ended.to_string())
+                        .expect("how another hold of it ended");
+                }
                 let mut ended = json!({"id": last, "command": ["pi", "--session", session],
                                        "since": since, "at": at, "code": 0});
                 for (word, value) in said {
@@ -67456,10 +67590,13 @@ exec sleep 30 >/dev/null 2>&1
                 fs::write(hold::outcome::path(&held, &last), ended.to_string())
                     .expect("how its last hold ended");
             }
-            let presence = json!({"session": session, "addresses": [format!("GONE{case}")],
-                                  "groups": [], "busy": false, "state": "listening",
-                                  "at": jiff::Timestamp::now().to_string(),
-                                  "cwd": dir.path(), "wake": hold::wake(&held, &last)});
+            let mut presence = json!({"session": session, "addresses": [format!("GONE{case}")],
+                                      "groups": [], "busy": false, "state": "listening",
+                                      "at": jiff::Timestamp::now().to_string(),
+                                      "cwd": dir.path(), "wake": hold::wake(&held, &last)});
+            if let Some(hosted) = hosted {
+                presence["hosted"] = hosted;
+            }
             skiff.store.start_here(&session, presence, false);
             skiff.read_sessions();
             let asked = Start {

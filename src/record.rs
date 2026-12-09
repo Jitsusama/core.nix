@@ -162,7 +162,7 @@ pub struct Session {
     pub joined: Option<u32>,
     /// Since when no terminal is joined to its holder, as an RFC 3339
     /// time, there only while `joined` is 0, and not then where its
-    /// holder was told none ever was.
+    /// holder was told none ever was, until one has joined and left.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unjoined_since: Option<String>,
     /// The cell its machine's node booked as starting it, if that node

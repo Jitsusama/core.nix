@@ -8,7 +8,31 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::turn::{is_script, script_words};
 use super::{Held, held, wake};
+
+/// The words by which pi takes up the latest session where it runs.
+const CONTINUING: [&str; 2] = ["-c", "--continue"];
+
+/// Whether `command` takes up whichever session was latest where it
+/// runs, naming none: `-c` or `--continue` among its words, whole or
+/// within the script a shell runs, but for the `-c` a shell takes
+/// that script by. It errs toward saying so, as of a prompt that is
+/// `-c` alone, since it only keeps a hold's count from being read of
+/// a session the hold may not have begun.
+#[must_use]
+pub fn continues(command: &[String]) -> bool {
+    let continuing = |word: &str| CONTINUING.contains(&word);
+    command.iter().enumerate().any(|(at, word)| {
+        if is_script(command, at) {
+            script_words(word, &command[at + 1..])
+                .iter()
+                .any(|word| continuing(word))
+        } else {
+            continuing(word) && !is_script(command, at + 1)
+        }
+    })
+}
 
 /// The file a program held as `id` in `dir` may write, as it parks, with
 /// the command that takes it up again where it left off.

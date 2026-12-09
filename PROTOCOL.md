@@ -9989,13 +9989,19 @@ alone (`pi --session ID`), where how the hold it ended in ended
 time, in a hold whose command last named that session; or none
 joined since the very time that hold began, where the session's id
 says it began within that hold's life and the hold's command named
-it or no session. The hold is the one its presence names, its seat
-where sessions have seats, and the time is its id's: the node's own
-reading, resting on those words. A hold that ended with a terminal
-joined or after one left, one that kept no count or whose outcome is
-gone, as after a week or a reboot, an id that tells no time beside a
-count that has one, a session started by other words, one that ended
-on another machine and a carry's arrival are started as before, so
+it, or named no session and took none up, as `--continue` does
+whichever was latest there. The hold is the one its presence names,
+its seat where sessions have seats, and the time is its id's, which
+says when a session began and never where: the node's own reading,
+resting on those words. A hold that ended with a terminal joined or
+after one left, one that kept no count or whose outcome is gone, as
+after a week or a reboot, an id that tells no time beside a count
+that has one, a session started by other words, one whose id begins
+another's, one that ended on another machine, one whose presence
+says a host runs it, one that another hold kept as ended names by
+its command and that ended no earlier, unless that hold says none
+ever joined it either, and a carry's arrival are started as before,
+so
 such a session reads as having lost a window rather than as never
 having had one: where the node
 can't tell, it is listed. Its own machine's node reads both
@@ -22529,7 +22535,10 @@ reachable only by its account, beside
 `joined`, how many terminals are joined to it now, `unjoined_since`
 while that is 0, the time its holder started or the last of them
 left, or none where its holder was started with `--never-joined` and
-none has joined since, and
+none has joined since; a holder whose command comes to name another
+session than the one it ran, with none joined, says the time of that
+start from then, told so or not, since what it counted it counted of
+the session before; and
 the `windows` joined to it that said which they are, the latest last. A
 terminal is counted once it says its size, the first thing each one
 joining says, so what only asks whether the holder answers is never

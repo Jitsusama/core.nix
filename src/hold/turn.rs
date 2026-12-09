@@ -183,7 +183,7 @@ const BETWEEN_WORDS: &str = ";&|()<>";
 /// after its `-c`, alone or among other flags as `-lc` and `-lic` are,
 /// where the program those flags follow is a shell. Another program's
 /// `-c`, as pi's own, takes no script, so its next word stays whole.
-fn is_script(command: &[String], at: usize) -> bool {
+pub(super) fn is_script(command: &[String], at: usize) -> bool {
     let Some(before) = at.checked_sub(1) else {
         return false;
     };
@@ -207,7 +207,7 @@ fn is_script(command: &[String], at: usize) -> bool {
 /// backslash, stays within its word. A positional parameter, `$3` or
 /// `${3}`, is what `given` holds there, `$0` first, as a script handed
 /// its arguments reads them; nothing else is expanded.
-fn script_words(script: &str, given: &[String]) -> Vec<String> {
+pub(super) fn script_words(script: &str, given: &[String]) -> Vec<String> {
     let mut words = Vec::new();
     let mut word: Option<String> = None;
     // The quote open: ', ", or $ for bash's $'...', whose backslash

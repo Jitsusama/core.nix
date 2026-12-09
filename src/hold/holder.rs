@@ -316,7 +316,7 @@ pub struct Holding<'a> {
     /// terminal joined since it began, as whoever starts the holder
     /// read of the session's last hold ([`Counted`]): its record then
     /// says no time a last terminal left until one has joined and
-    /// left.
+    /// left, or its command comes to name another session.
     pub never_joined: bool,
 }
 
@@ -917,10 +917,16 @@ pub async fn hold(
                 // gave as it parked, as a carry's join is.
                 let its_own = named(&files.naming);
                 let resumes = named(&files.resuming);
-                command = named(&files.chosen)
-                    .or(its_own)
-                    .or(resumes)
-                    .unwrap_or(command);
+                let ran = turn::resumed(&command);
+                let chosen = named(&files.chosen);
+                // One named for it is anybody's word of any session.
+                let anybodys = chosen.is_some();
+                command = chosen.or(its_own).or(resumes).unwrap_or(command);
+                // What it counted, it counted of the session it ran.
+                let runs = turn::resumed(&command);
+                if runs.is_some() && runs != ran && (ran.is_some() || anybodys) {
+                    record.names_another();
+                }
                 // A word that woke it waits its turn, as a first start does,
                 // so a word to every session starts a few at a time.
                 if woke == Some(Woke::Word)
@@ -2466,6 +2472,22 @@ impl Record {
         let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
         kept.held.joined = Some(left);
         if left == 0 {
+            kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
+        }
+        // As in `joined`, the next change writes it whole again.
+        let _ = self.save(&kept);
+    }
+
+    /// Says none is joined since now, where none is: its command
+    /// comes to name another session than the one it ran, so what it
+    /// said of none joined, ever or since it began, it said of that
+    /// one, and the session it runs next may have had a terminal
+    /// where it ran before. The time is later than the hold's own
+    /// start, so it reads as a terminal lost rather than as none
+    /// ever joined: listed, never hidden.
+    fn names_another(&self) {
+        let mut kept = self.kept();
+        if kept.held.joined == Some(0) {
             kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
         }
         // As in `joined`, the next change writes it whole again.
@@ -6337,6 +6359,89 @@ mod tests {
             Some((0, Some(kept.since.as_str()))),
             "and what its record counted, none joined since it began: {kept:?}"
         );
+    }
+
+    // Council 000096 and VTE40Q on the node's half of the count: a
+    // hold counts for whichever session its command names, so one
+    // told none ever joined, or never joined since it began, that
+    // then starts a command naming another session said the same of
+    // that one, which may have had a window where it ran before: a
+    // lost window hidden. From such a start none is joined since
+    // then, a time later than the hold's own, which reads as lost;
+    // one that names the same session again says what it said.
+    #[tokio::test]
+    async fn a_hold_that_comes_to_name_another_session_says_none_joined_only_since_then() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        // What it ran, whether it was told none ever joined, the
+        // session it comes to name, whether another names that for
+        // it rather than its own program, and whether its time moves.
+        let cases = [
+            ("other1", Some("s-first"), true, "s-other", false, true),
+            ("other2", Some("s-first"), false, "s-other", false, true),
+            ("same01", Some("s-first"), true, "s-first", false, false),
+            ("same02", Some("s-first"), false, "s-first", false, false),
+            // One that began its session, as a sprout's does, and
+            // names it as it parks, runs the one it began.
+            ("began1", None, false, "s-begun", false, false),
+            // Anybody's word may name it any session.
+            ("began2", None, false, "s-other", true, true),
+        ];
+        for (id, ran, never_joined, next, anybodys, moves) in cases {
+            // It names its next command, or has it named, and starts
+            // again at once, nobody joined: the words past the script
+            // name sessions and are run as nothing.
+            let named = if anybodys {
+                crate::hold::next(&dir, id).display().to_string()
+            } else {
+                "$MYCELIUM_AGAIN".to_owned()
+            };
+            let script = format!(
+                r#"printf '%s' '["sh","-c","exit 3","sh","--session","{next}"]' \
+                   > "{named}"; printf '{{}}' > "$MYCELIUM_WAKE"; exit 75"#
+            );
+            let mut command = vec!["sh".to_owned(), "-c".to_owned(), script, "sh".to_owned()];
+            if let Some(ran) = ran {
+                command.extend(["--session", ran].map(str::to_owned));
+            }
+            let holding = Holding {
+                dir: &dir,
+                realm: "harbour",
+                id,
+                command: &command,
+                through: &[],
+                folder: root.path(),
+                environment: &Given(Vec::new()),
+                journal: &SystemJournal::at(&root.path().join("no-journal")),
+                ending: Ending::Unsignalled,
+                node: None,
+                never_joined,
+                timed: None,
+            };
+            let ended = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+                .await
+                .expect("the hold ends");
+            assert_eq!(ended.expect("it held"), Some(3), "the named command ran");
+            let kept = outcome::read(&dir, id)
+                .expect("it reads")
+                .expect("how it ended is kept");
+            assert_eq!(kept.command.last().map(String::as_str), Some(next));
+            let counted = kept.counted.as_ref().expect("it counted");
+            let time = |said: &str| said.parse::<jiff::Timestamp>().ok();
+            let since = counted.unjoined_since.as_deref();
+            let said_before = (!never_joined).then_some(kept.since.as_str());
+            assert_eq!(counted.joined, 0, "nobody joined {id}");
+            assert_eq!(
+                since.and_then(time) > time(&kept.since),
+                moves,
+                "{id}: none joined since {since:?}, held since {}",
+                kept.since
+            );
+            assert!(
+                moves || since == said_before,
+                "{id} says as before: {since:?}"
+            );
+        }
     }
 
     // Round council-20261202T074457221-000004: what came after a key was
