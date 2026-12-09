@@ -18493,6 +18493,9 @@ impl<S: Store> Shared<S> {
         if let Some(kept) = kept.as_object_mut() {
             kept.extend(extra.as_object().cloned().unwrap_or_default());
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
+            // Who started it is this node's own reading or nothing:
+            // no word its caller hands the line stands for it.
+            kept.remove("starter");
             kept.extend(self.starter_left(&told));
         }
         Ok((steer, told, kept))
@@ -20068,9 +20071,11 @@ impl<S: Store> Shared<S> {
     /// by the time its arrival is asked, and whose hold may stand no
     /// more. A carry moves a session and starts none, so the line
     /// kept of that start names this cell
-    /// ([`starts::Kept::left_started_by`]) and it ends the session
-    /// where it went as it could have here. None for the quest's own
-    /// trees, which no session is.
+    /// ([`starts::Kept::left_started_by`]), the machine it goes to
+    /// may name it the hold's starter there in its own book
+    /// ([`Self::starter_relayed`]), and this node sends that cell's
+    /// end of the start on as its starter's ([`Self::end_on`]). None
+    /// for the quest's own trees, which no session is.
     fn started_what_it_carries(&self, by: By, asked: &Start) -> Option<String> {
         let arrives = crate::carry::arrives(&asked.command)?;
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {

@@ -546,6 +546,69 @@ async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_re
     );
 }
 
+// What already held, which our round on the change that proved a seat by
+// its hold (000102) found untested: a seat is carried in the fence its
+// hold was started in, never looser than it says or was seen in.
+#[tokio::test]
+async fn a_seats_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() {
+    use crate::declared::Kind;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    let skiff = (&room, &store);
+    let seat = ("01b2", "7WRKR1");
+    let rows = [
+        // One that says no fence is carried as its hold started.
+        (None, Kind::Fence),
+        // So is one that says a fence of null, which claims none.
+        (Some(json!(null)), Kind::Fence),
+        // A looser one it says loosens nothing.
+        (Some(json!("none")), Kind::Fence),
+        // A stricter one it says is kept.
+        (Some(json!("strict")), Kind::Strict),
+    ];
+    for (says, carried) in rows {
+        let shown = format!("a seat saying {says:?}");
+        let in_fence = seats_fence(skiff, seat, says).await;
+        assert_eq!(in_fence, Some(carried), "{shown}");
+    }
+    let seen = BTreeMap::from([("02c3".to_owned(), Kind::Strict)]);
+    assert!(room.fences.raise(&seen), "another is seen strictly fenced");
+    assert_eq!(
+        seats_fence(skiff, ("02c3", "8WRKR2"), Some(json!("none"))).await,
+        Some(Kind::Strict),
+        "and so is one it was seen in"
+    );
+}
+
+// The security register's row on a starter read off a carry's line:
+// the line took a `starter` its caller handed in with its other words
+// and kept it where the node's own book named none. None hands one yet.
+#[tokio::test]
+async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    store.start_here("01b2", presence("01b2", "7WRKR1"), true);
+    room.read_sessions();
+    let target = listed(&room, "01b2");
+    let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+    let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
+    let extra = json!({"starter": "KESTRL", "itself": true});
+    let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+    let (_, _, kept) = judged.await.expect("the carry is judged");
+    assert_eq!(
+        kept["itself"],
+        json!(true),
+        "its caller's other words are kept"
+    );
+    assert_eq!(
+        kept.get("starter"),
+        None,
+        "but no starter its book doesn't name"
+    );
+}
+
 // A seat's start on the room beside is let by that room's own end, on
 // the word of the machine that made it. A carry that room would
 // refuse is refused here, before the seat is told and ends: it would
