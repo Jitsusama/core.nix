@@ -89,6 +89,7 @@ pub(super) async fn lend<S: Store>(
         command,
         may_cost: false,
         carries: false,
+        none_joined: false.into(),
         once: None,
         title: None,
         owner: None,

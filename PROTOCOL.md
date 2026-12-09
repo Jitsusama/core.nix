@@ -10066,8 +10066,10 @@ from another machine doesn't. While that is 0 it says
 the last terminal left; a holder started as one whose session never
 had a terminal joined (`holder --never-joined`) says none until one
 has joined and left, as its own start, later than the session's,
-would read as when a last one left. A node starts a holder so in two
-cases alone: its own fork, a session made as it starts; and a
+would read as when a last one left. A node starts a holder so in
+three cases alone: its own fork, a session made as it starts; a
+carry's arrival that the node relaying it says none ever joined,
+kept as a start's `none_joined` below says; and a
 session that ended on its machine and is brought back by its id
 alone (`pi --session ID`), where how the hold it ended in ended
 (`counted`) says none was ever joined. That is none joined and no
@@ -10085,7 +10087,8 @@ that has one, a session started by other words, one whose id begins
 another's, one that ended on another machine, one whose presence
 says a host runs it, one that another hold kept as ended names by
 its command and that ended no earlier, unless that hold says none
-ever joined it either, and a carry's arrival are started as before,
+ever joined it either, and a carry's arrival that says nothing of
+its joins, or whose word isn't kept, are started as before,
 so
 such a session reads as having lost a window rather than as never
 having had one: where the node
@@ -13045,6 +13048,46 @@ cell that could be an address is read as none,
 as a `made_by` is, costing the start this word alone, and one left
 out says nothing: a node older than `starter` relays an arrival
 without it and passes over it on one relayed to it.
+
+A start a node relays for a carry's arrival may say `"none_joined":
+true`: no terminal ever joined the session it brings. It is never
+an asker's word: the node that counts a start drops whatever
+`none_joined` a client or a worker's session handed it and says its
+own, and says it only where the start is, word for word, the
+arrival of a session a carry takes from its own machine, it sends
+the start on to another, and the hold that session is seen in on its
+own machine says none ever joined it. That hold is read as it stands
+when the arrival is asked: its record, where it still lives, as it
+does while the session's own program closes or its holder runs what
+the session named to follow it, and how it ended (`counted`) where
+it is over; and either is read as the hold a session brought back
+by its id alone ended in is read (`unjoined_since`, above), a live
+one as of a hold over now. Of a session whose presence says a host
+runs it, one seen out of its seat where sessions have seats, one
+whose hold says no such count, or one a hold it kept as ended names
+without saying the same, it says nothing. The node a start is
+relayed to keeps the word by the proof it keeps a `starter` by: the
+start is, word for word, the arrival of a session a carry brings
+from the machine that relayed it, a link's key proved that machine,
+and the asker that relayed it is the end holding this node's claim
+on that machine, where its sessions run as an account of their own;
+and it keeps it only where no hold it kept as ended itself names
+that session without saying none ever joined it, so a session a
+hold it keeps says lost a terminal on this machine is listed
+whatever is said of it; a kept hold that won't read, or one past
+the most a node reads of them, is not seen. So kept, it starts the
+arrival's holder as one whose session never had a terminal joined
+(`holder --never-joined`), and
+the session's record says no `unjoined_since` until a terminal has
+joined and left, a terminal being whatever joins its holder: the
+window that follows a carried session from the machine it left
+joins it so, and is counted and read as one. Of every other relay
+it drops the word, so a
+machine whose sessions run as its node's account keeps none. One
+left out says nothing: a node older than `none_joined` relays an
+arrival without it and passes over it on one relayed to it, and the
+session it brings says `unjoined_since` from its arrival on, as
+every carried session did before the word: listed, never hidden.
 
 A session's record says `asked_by`, who the node that counted its
 start found asking it, in the shape a `made_by` is said: `"person"` or

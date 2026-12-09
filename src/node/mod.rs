@@ -18254,10 +18254,7 @@ impl<S: Store> Shared<S> {
     ) {
         let here_again = match ended {
             Ok(_) => FailedHere::default(),
-            Err(failed) => {
-                self.carry_failed(sessions, (quest, to), began, failed)
-                    .await
-            }
+            Err(failed) => Box::pin(self.carry_failed(sessions, (quest, to), began, failed)).await,
         };
         let names = sessions
             .iter()
@@ -19442,6 +19439,7 @@ impl<S: Store> Shared<S> {
             command: vec![agent, "--session".to_owned(), id.to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -20552,6 +20550,7 @@ impl<S: Store> Shared<S> {
             command,
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -21027,6 +21026,8 @@ impl<S: Store> Shared<S> {
         // name, which keeps no line of its own, reads no carry to
         // name a starter and says nothing of one it missed.
         let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
+        // Apart from this future, which every start's holds.
+        asked.none_joined = Box::pin(self.none_joined_carried(&asked, relayed)).await;
         let dropped = self.drops_fence(by, reopening.as_ref(), within.as_ref(), whither);
         let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
@@ -21532,6 +21533,101 @@ impl<S: Store> Shared<S> {
             arrives.session
         );
         Admits::Asker(address)
+    }
+
+    /// Whether `asked` says from here on that no terminal ever
+    /// joined the session it brings in ([`Start::none_joined`]),
+    /// whatever the ask said of it. Of a start asked at this node's
+    /// own socket it is this node's own reading: `asked` is, word for
+    /// word, the arrival of a session a carry takes from this
+    /// machine, and the hold that session is seen in here says none
+    /// ever joined it: its record while it lives
+    /// ([`Self::lives_none_joined`]), as it does while a carry asks
+    /// the arrival, the session's own program still closing or its
+    /// holder running what the session named to follow it; or how it
+    /// ended, as a start that takes the session up again here is
+    /// read ([`Self::never_joined`]); and no hold kept here as ended
+    /// names it without saying the same
+    /// ([`Self::kept_says_one_joined`]). A session hosted in another's
+    /// hold, or seen out of its seat where sessions run apart, is
+    /// read as nothing. Of one `relayed` here it is what the relaying
+    /// node said, kept as [`Self::none_joined_kept`] keeps it. What
+    /// can't be read or proved says nothing, so the session is listed
+    /// from its arrival on, as before the word.
+    async fn none_joined_carried(
+        &self,
+        asked: &Start,
+        relayed: Option<(&str, bool)>,
+    ) -> crate::wire::NoneJoined {
+        if let Some(relay) = relayed {
+            return self.none_joined_kept(relay, asked).await.into();
+        }
+        let Some(session) = Self::carried_back(&self.machine, asked)
+            .filter(|_| crate::carry::arrives(&asked.command).is_some())
+        else {
+            return false.into();
+        };
+        let sessions = self.lock().state.sessions();
+        let Some(one) = (sessions.iter())
+            .find(|one| one.id == session && one.machine == self.machine)
+            .filter(|one| !(one.presence.get("hosted")).is_some_and(serde_json::Value::is_object))
+            .filter(|one| self.launches_as.is_none() || self.sits(one))
+        else {
+            return false.into();
+        };
+        let Some(hold) = Self::seat_of(one) else {
+            return false.into();
+        };
+        if self.kept_says_one_joined(&one.id).await {
+            return false.into();
+        }
+        let lives = self.lives_none_joined(hold, &one.id).await;
+        (lives || self.ended_none_joined(hold, &one.id).await).into()
+    }
+
+    /// Whether `asked`, relayed from `from`, keeps the word it says
+    /// that none ever joined its session: where it says so, is word
+    /// for word the arrival of a session a carry brings from `from`,
+    /// and `ends` says a link's key proved that machine and the
+    /// asker is the end holding this node's claim on it, as a starter
+    /// said is kept ([`Self::starter_relayed`]); and no hold kept
+    /// here as ended names that session without saying the same
+    /// ([`Self::kept_says_one_joined`]), so a session a hold kept
+    /// here says lost a terminal is listed whatever is said of it.
+    async fn none_joined_kept(&self, (from, ends): (&str, bool), asked: &Start) -> bool {
+        if !(asked.none_joined.said() && ends) {
+            return false;
+        }
+        let Some(session) = Self::carried_back(from, asked)
+            .filter(|_| crate::carry::arrives(&asked.command).is_some())
+        else {
+            return false;
+        };
+        !self.kept_says_one_joined(&session).await
+    }
+
+    /// Whether `asked`, relayed from `from` and taken as the
+    /// person's, keeps the word it says that none ever joined its
+    /// session ([`Self::none_joined_kept`]): of a relay a link's
+    /// key `proven` proved, asked by the end holding this node's
+    /// claim on `from`, as a starter said is held to
+    /// ([`Self::persons_relay_left_with`]). The claim is read only
+    /// where the start says so.
+    async fn persons_relay_none_joined(
+        &self,
+        (from, proven): (&str, bool),
+        claims: &[String],
+        asked: &Start,
+    ) -> bool {
+        if !(asked.none_joined.said() && proven) {
+            return false;
+        }
+        let (client, began) = (self.client, self.client_started);
+        let speaks =
+            link_end::no_links_end_because(client, began, claims, &self.processes).is_none();
+        speaks
+            && self.relays_as_end_of(from, claims).await
+            && self.none_joined_kept((from, true), asked).await
     }
 
     /// The starter the line kept of `asked` names its session as
@@ -23061,6 +23157,8 @@ impl<S: Store> Shared<S> {
         let left_started_by = self
             .persons_relay_left_with(relay, &claims, &mut asked)
             .await;
+        let none_joined = self.persons_relay_none_joined(relay, &claims, &asked);
+        asked.none_joined = Box::pin(none_joined).await.into();
         // Booked as relayed from `from` only over a link its key proved,
         // so that machine alone may end it for the cell its own book
         // names as an agent starting it ([`Self::end_start`]): where a
@@ -25071,6 +25169,9 @@ impl<S: Store> Shared<S> {
             asked.work.fence = declaring_at_least(asked.work.fence, fence);
             return self.asked_there(&machine, asked, false, within).await;
         }
+        // The word that none ever joined is for the machine a carry
+        // takes its session to, so one that lands here says none.
+        asked.none_joined = false.into();
         // Held only while it starts here, never as it waited for room or
         // a machine, so a start relayed here meanwhile starts no second
         // pi on it (followup 423). Let go once its start answers, as
@@ -25267,8 +25368,9 @@ impl<S: Store> Shared<S> {
         // Kept as it started, for what a Mac tells of its session's
         // fence: never looser than the start named for itself.
         let kept_in = kept_fence(fence, asked.work.fence, &asked.command);
+        let how = (exactly, asked.none_joined.said());
         let told = (within, asked.command);
-        let (held, holder) = self.holds(starter, folder.clone(), told, exactly).await?;
+        let (held, holder) = self.holds(starter, folder.clone(), told, how).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
@@ -25398,10 +25500,71 @@ impl<S: Store> Shared<S> {
         else {
             return false;
         };
-        let Some(hold) = Self::seat_of(one).map(str::to_owned) else {
+        let Some(hold) = Self::seat_of(one) else {
             return false;
         };
-        let (folder, named, session) = (self.held.clone(), hold.clone(), one.id.clone());
+        self.ended_none_joined(hold, &one.id).await
+    }
+
+    /// Whether the hold `hold`, which `session` is seen in here,
+    /// still lives and its record says none ever joined that session,
+    /// read as how a hold ended is ([`says_none_joined`]) of a hold
+    /// over now: none joined and no time, in a hold whose command
+    /// names the session, or none since the hold began, where the
+    /// session began in it.
+    async fn lives_none_joined(&self, hold: &str, session: &str) -> bool {
+        let (folder, named, session) = (self.held.clone(), hold.to_owned(), session.to_owned());
+        let lives = tokio::task::spawn_blocking(move || {
+            let live = (hold::held(&folder).into_iter()).find(|one| one.id == named)?;
+            let counted = hold::outcome::Counted {
+                joined: live.joined?,
+                unjoined_since: live.unjoined_since,
+            };
+            let as_ended = hold::outcome::Outcome {
+                id: live.id,
+                command: live.command,
+                since: live.since,
+                at: jiff::Timestamp::now().to_string(),
+                code: None,
+                signal: None,
+                tail: Vec::new(),
+                asked: false,
+                typed: false,
+                pid: None,
+                counted: Some(counted),
+            };
+            says_none_joined(&as_ended, &session).then_some(())
+        })
+        .await;
+        matches!(lives, Ok(Some(())))
+    }
+
+    /// Whether a hold kept here as ended names `session`
+    /// ([`ended::seats::names`], [`hold::turn::resumes`]) and doesn't
+    /// say none ever joined it ([`says_none_joined`]), among those
+    /// [`hold::outcome::kept`] reads: a kept hold that won't read, or
+    /// one past the most it reads, is not seen and says nothing.
+    /// Where the reading itself is cut short this answers that one
+    /// did, so the session is listed.
+    async fn kept_says_one_joined(&self, session: &str) -> bool {
+        let (folder, session) = (self.held.clone(), session.to_owned());
+        let joined = tokio::task::spawn_blocking(move || {
+            hold::outcome::kept(&folder).iter().any(|other| {
+                (ended::seats::names(&other.command, &session)
+                    || hold::turn::resumes(&other.command, &session))
+                    && !says_none_joined(other, &session)
+            })
+        })
+        .await;
+        joined.unwrap_or(true)
+    }
+
+    /// Whether the hold `hold`, which `session` was last seen in
+    /// here, is over, kept, and says none ever joined that session
+    /// ([`says_none_joined`]), with no other kept hold of it, ended
+    /// no earlier, that doesn't say the same.
+    async fn ended_none_joined(&self, hold: &str, session: &str) -> bool {
+        let (folder, named, session) = (self.held.clone(), hold.to_owned(), session.to_owned());
         let kept = tokio::task::spawn_blocking(move || {
             let ended = hold::outcome::read(&folder, &named).ok()??;
             // Only one that says none joined is worth the look.
@@ -25427,7 +25590,9 @@ impl<S: Store> Shared<S> {
 
     /// Has `starter` hold `command` within `within`, begun in `begins`,
     /// entered `exactly` as it was judged where that is so, told where
-    /// its session never had a terminal ([`Self::never_joined`]), and answers
+    /// its session never had a terminal ([`Self::never_joined`]) or a
+    /// carry brings it in saying so (`none_joined`,
+    /// [`Self::none_joined_carried`]), and answers
     /// the hold's id and, where the holder is this node's own child, its
     /// process and when that started, where this machine's tools list
     /// it ([`asker::started_as`]), read before anything waits for the
@@ -25441,13 +25606,13 @@ impl<S: Store> Shared<S> {
         starter: Arc<Starter>,
         begins: PathBuf,
         (within, command): (Vec<String>, Vec<String>),
-        exactly: bool,
+        (exactly, none_joined): (bool, bool),
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
         let resumes = hold::turn::resumed(&command).is_some();
         let how = start::How {
             exactly,
-            never_joined: self.never_joined(&command).await,
+            never_joined: none_joined || self.never_joined(&command).await,
         };
         let processes = self.processes.clone();
         // Through the login shell, each start of it: the holder has only
@@ -26732,9 +26897,10 @@ impl<S: Store> Shared<S> {
         bare.once.clone_from(&asked.once);
         // What the ask says of who asked it is never read, so it
         // moves nothing here either, nor does what it says of its
-        // session's starter.
+        // session's starter or of the terminals that joined it.
         bare.asked.clone_from(&asked.asked);
         bare.starter.clone_from(&asked.starter);
+        bare.none_joined.clone_from(&asked.none_joined);
         if bare != *asked || self.is_home(to) != Some(true) {
             return false;
         }
@@ -28611,6 +28777,8 @@ mod tests {
     mod who_asked;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
+    // And that none ever joined a carried session, said and kept.
+    mod none_joined;
     // And a line that reached nobody.
     mod nowhere;
     // And who says how lines fare where a listing tells processes.
@@ -29641,6 +29809,7 @@ mod tests {
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -32392,6 +32561,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -34456,6 +34626,7 @@ esac
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 strict: false,
                 once: None,
                 zone: None,
@@ -34531,6 +34702,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             strict: false,
             once: None,
             zone: None,
@@ -41775,6 +41947,7 @@ esac
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 strict: false,
                 zone: None,
@@ -47377,6 +47550,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["true".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             title: Some("two\nlines".to_owned()),
             owner: None,
@@ -47454,6 +47628,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["true".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             title: Some(title.to_owned()),
             owner: Some(owner.to_owned()),
@@ -47834,6 +48009,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -48229,6 +48405,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -48334,6 +48511,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -48780,6 +48958,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -51071,6 +51250,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -52754,6 +52934,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             strict: false,
             zone: None,
@@ -52866,19 +53047,8 @@ exec sleep 30 >/dev/null 2>&1
             "an agent's run still goes there, through the Mac's launcher"
         );
         let held = Start {
-            title: None,
-            owner: None,
             work: on_osprey,
-            folder: None,
-            command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            once: None,
-            strict: false,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..start_of_skiff()
         };
         assert_eq!(
             ask(socket.clone(), Request::Start(held.clone())).await,
@@ -52949,6 +53119,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             strict: false,
             zone: None,
@@ -53022,6 +53193,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -53372,6 +53544,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -53426,6 +53599,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: command.iter().map(|&word| word.to_owned()).collect(),
                 may_cost: true,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -53531,6 +53705,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
                 may_cost: true,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -53602,6 +53777,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi", "--session", "s-near"].map(str::to_owned).to_vec(),
             may_cost: true,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -53648,6 +53824,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 strict: false,
                 zone: None,
@@ -53765,6 +53942,7 @@ exec sleep 30 >/dev/null 2>&1
                     command: vec!["pi".to_owned()],
                     may_cost: false,
                     carries: false,
+                    none_joined: false.into(),
                     once: None,
                     strict: false,
                     zone: None,
@@ -53840,6 +54018,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: true,
             carries: false,
+            none_joined: false.into(),
             once: None,
             strict: false,
             zone: None,
@@ -53882,19 +54061,9 @@ esac
             .expect("what it said is kept");
         let start_in = |needs: Vec<Need>| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(needs),
-                folder: None,
-                strict: false,
                 command: vec!["pi".to_owned(), "--said-once".to_owned()],
-                may_cost: false,
-                carries: false,
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..start_of_skiff()
             })
         };
         let start = || start_in(Vec::new());
@@ -54060,6 +54229,7 @@ esac
                 command: command.iter().map(|&word| word.to_owned()).collect(),
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -54159,6 +54329,7 @@ esac
             command: ["pi", "--session", "s-other"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             strict: false,
             zone: None,
@@ -54366,6 +54537,7 @@ esac
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 strict: false,
                 zone: None,
@@ -54456,6 +54628,7 @@ esac
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 strict: false,
                 zone: None,
@@ -54776,6 +54949,7 @@ esac
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -54824,6 +54998,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -54973,6 +55148,7 @@ esac
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -55083,6 +55259,7 @@ esac
                 command: command.iter().map(|word| (*word).to_owned()).collect(),
                 may_cost: false,
                 carries,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -56145,6 +56322,7 @@ esac
                 command: ["pi", "--session", "s-closed"].map(str::to_owned).to_vec(),
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 strict: false,
                 zone: None,
@@ -58537,6 +58715,7 @@ esac
             command: vec!["true".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             title: None,
             owner: None,
@@ -58683,6 +58862,7 @@ esac
                     command,
                     may_cost: false,
                     carries: false,
+                    none_joined: false.into(),
                     once: None,
                     zone: None,
                     made_by: None,
@@ -58808,6 +58988,7 @@ esac
                     command: vec!["pi".to_owned()],
                     may_cost: false,
                     carries: false,
+                    none_joined: false.into(),
                     once: None,
                     zone: None,
                     made_by: None,
@@ -58935,6 +59116,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             strict: false,
             once: once.map(str::to_owned),
             zone: None,
@@ -59162,6 +59344,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 strict: false,
                 once: Some(once.to_owned()),
                 zone: None,
@@ -63017,6 +63200,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 strict: false,
                 zone: None,
@@ -63076,6 +63260,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -63173,6 +63358,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -63237,6 +63423,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -63296,6 +63483,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -63409,6 +63597,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -63763,6 +63952,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: Some(PathBuf::from("areas/rows")),
             made_by: None,
@@ -64575,6 +64765,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -65947,6 +66138,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec![PERSONS_PI.to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             title: None,
             owner: None,
@@ -66007,6 +66199,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -66073,6 +66266,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["pi".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 strict: false,
                 once: None,
                 zone: None,
@@ -66187,6 +66381,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -66720,6 +66915,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -66782,6 +66978,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -66853,6 +67050,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             strict: false,
             zone: None,
@@ -66905,6 +67103,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-back".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             strict: false,
             once: Some("01J-reopened".to_owned()),
             zone: None,
@@ -66952,6 +67151,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             strict: false,
             once: Some("01J-retry".to_owned()),
             zone: None,
@@ -67003,6 +67203,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -67067,6 +67268,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -67119,6 +67321,7 @@ exec sleep 30 >/dev/null 2>&1
             command: command.to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -67196,6 +67399,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -67237,6 +67441,7 @@ exec sleep 30 >/dev/null 2>&1
             command: ["pi", "--session", "s-x"].map(str::to_owned).to_vec(),
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -67292,6 +67497,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -67334,6 +67540,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -67389,6 +67596,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -67454,6 +67662,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: command.iter().map(|&word| word.to_owned()).collect(),
                 may_cost: false,
                 carries: false,
+                none_joined: false.into(),
                 once: Some("01J-reopen".to_owned()),
                 zone: None,
                 made_by: None,
@@ -68636,6 +68845,7 @@ esac
                 command: vec!["pi".to_owned()],
                 may_cost,
                 carries: false,
+                none_joined: false.into(),
                 once: None,
                 zone: None,
                 made_by: None,
@@ -70630,6 +70840,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: zone.map(PathBuf::from),
             made_by: None,
@@ -70678,6 +70889,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: true,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -71407,6 +71619,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,
@@ -71534,6 +71747,7 @@ esac
             command: vec!["pi".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,

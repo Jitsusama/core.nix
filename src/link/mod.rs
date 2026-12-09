@@ -28018,6 +28018,7 @@ mod tests {
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-gone".to_owned()],
             may_cost: false,
             carries: false,
+            none_joined: false.into(),
             once: None,
             zone: None,
             made_by: None,

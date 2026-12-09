@@ -700,6 +700,55 @@ pub enum Request {
     },
 }
 
+/// What a [`Start`] says of the terminals that ever joined the
+/// session it brings in (`none_joined`): on the wire `true` where it
+/// says none did, and left out where it says nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(into = "bool")]
+pub enum NoneJoined {
+    /// Nothing is said of them, so the session is read as one a
+    /// terminal may have joined.
+    #[default]
+    Unsaid,
+    /// None ever joined it.
+    Said,
+}
+
+impl NoneJoined {
+    /// Whether it says none ever joined.
+    #[must_use]
+    pub fn said(&self) -> bool {
+        matches!(self, Self::Said)
+    }
+
+    /// Whether it says nothing, so is left off the wire.
+    fn unsaid(&self) -> bool {
+        !self.said()
+    }
+}
+
+impl From<bool> for NoneJoined {
+    fn from(said: bool) -> Self {
+        if said { Self::Said } else { Self::Unsaid }
+    }
+}
+
+impl<'de> Deserialize<'de> for NoneJoined {
+    /// Reads `true` as said and anything else as unsaid, so a word
+    /// of a shape this build doesn't know costs the start that word
+    /// alone, as what it says of who asked it does.
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(matches!(said, serde_json::Value::Bool(true)).into())
+    }
+}
+
+impl From<NoneJoined> for bool {
+    fn from(word: NoneJoined) -> Self {
+        word.said()
+    }
+}
+
 /// A program to start held, and where.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Start {
@@ -729,6 +778,22 @@ pub struct Start {
     /// says of it is never taken, so no agent's start is taken for a carry.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub carries: bool,
+    /// Whether no terminal ever joined the session it brings in, where
+    /// it is a carry's arrival: set by the node first asked, of a
+    /// session that leaves its own machine for another, where the
+    /// hold that session is seen in there says none ever joined it,
+    /// and passed on as it relays it. What an asker says of it is
+    /// never taken, and the node it is relayed to keeps it only of a
+    /// carry's arrival from the machine that relayed it, asked by the
+    /// end of a link whose key proved that machine, where no hold it
+    /// kept of that session says otherwise; so kept, the arrival's
+    /// holder is told none ever joined, and the session isn't listed
+    /// as having lost a terminal it never had. Left out when not, so an older
+    /// node still reads the start; one that drops the word starts the
+    /// arrival as it did before it, its session listed from its
+    /// arrival on, never hidden.
+    #[serde(default, skip_serializing_if = "NoneJoined::unsaid")]
+    pub none_joined: NoneJoined,
     /// The asker's own name for this one start, which it asks again
     /// under when no answer came: an ask under a name the same asker
     /// already asked joins that start, landing or landed, rather than

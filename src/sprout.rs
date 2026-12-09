@@ -1432,6 +1432,7 @@ pub fn start(
         command: command(&first_words(seed, from), data.as_deref()),
         may_cost: false,
         carries: false,
+        none_joined: false.into(),
         once: None,
         zone: None,
         made_by: None,
