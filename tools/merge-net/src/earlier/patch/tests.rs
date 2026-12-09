@@ -14,6 +14,80 @@ fn read(patch: &[&str]) -> Result<Vec<(String, String)>, String> {
     pins_in(&[&header[..], patch].concat().join("\n"))
 }
 
+// 9 December: a stand-in's JSON answer inside a Rust test read as a
+// pin, and its head waited for a round with no outside code to read.
+#[test]
+fn a_line_of_source_sets_a_pin_only_where_it_names_a_fetcher() {
+    let stand_in = r##"        r#"{"ok": true, "url": "https://x.example/"}"#"##;
+    // A file's part of a patch: its name as git gives it, and two
+    // lines added.
+    let part = |named: &str, lines: [&str; 2]| {
+        [
+            "diff --git a/f b/f".to_owned(),
+            "--- /dev/null".to_owned(),
+            format!("+++ {named}"),
+            "@@ -0,0 +1,2 @@".to_owned(),
+            format!("+{}", lines[0]),
+            format!("+{}", lines[1]),
+        ]
+        .join("\n")
+    };
+    let pins_at = |named: &str| pins_in(&part(named, [stand_in, PIN])).map(|pins| pins.len());
+    let source = [
+        "b/modules/x/tests/stand_in/kept.rs",
+        "b/modules/x/Row.qml",
+        "b/modules/x/rows.js",
+        "b/modules/x/rows.mjs",
+        "b/modules/x/rows.test.ts",
+        "b/tests/x/test.py",
+        // As git ends a name that holds a space.
+        "b/modules/a folder/kept.rs\t",
+    ];
+    for named in source {
+        assert_eq!(pins_at(named), Ok(0), "a line of {named} was read as a pin");
+    }
+    // A Nix expression a program hands to nix, and an object's field.
+    let fetcher = r#"    "builtins.fetchTarball { url = \"https://x\"; sha256 = \"\"; }""#;
+    let handed = part(
+        "b/tools/x/src/main.rs",
+        [fetcher, "        self.url = url;"],
+    );
+    assert_eq!(
+        pins_in(&handed),
+        Ok(vec![(
+            "tools/x/src/main.rs".to_owned(),
+            fetcher.trim().to_owned()
+        )]),
+        "a fetcher written in source wasn't read as a pin, or a field's line was"
+    );
+    // The skip is of the source file's lines alone, not of what follows,
+    // and a fetcher named on a line that sets no key pins nothing.
+    let after = [
+        part("b/a/kept.rs", ["let fetched = fetch(base);", PIN]),
+        part("b/a/x.nix", [PIN, "fetchurl {"]),
+    ]
+    .join("\n");
+    assert_eq!(
+        pins_in(&after),
+        Ok(vec![("a/x.nix".to_owned(), PIN.to_owned())]),
+        "a pin in a file after a source file's wasn't read, or the source's was"
+    );
+    let rest = [
+        "b/modules/x/package.nix",
+        "b/modules/x/sources.json",
+        "b/modules/x/kept.RS",
+        "b/modules/x/kept.rs.lock",
+        "b/modules/x/rs",
+        "b/modules/x/fetch.sh",
+        "b/docs/x.md",
+        // As git names a file whose name it quotes.
+        "\"b/modules/x/a\\tb.rs\"",
+    ];
+    for named in rest {
+        assert_eq!(pins_at(named), Ok(2), "a pin in {named} wasn't read");
+    }
+}
+
 #[test]
 fn a_hunk_holds_the_lines_its_header_counts() {
     for (counts, lines) in [

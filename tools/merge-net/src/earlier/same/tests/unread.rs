@@ -75,7 +75,7 @@ fn an_unread_head_moving_pins_not_ours_waits() {
 // A flake.nix can move an input's url with its lock left stale, a nested
 // flake or a crate has a lock of its own, and any .nix file can fetch by a
 // hash: each line pins code from elsewhere, so each head waits for a round,
-// whatever file it's in.
+// whatever file it's in but source that names no fetcher.
 #[test]
 fn an_unread_head_adding_any_pin_waits() {
     for (file, line) in [
@@ -265,11 +265,11 @@ fn a_pin_is_a_key_given_a_value() {
 #[test]
 fn an_unread_head_of_ours_merges_on_its_gate() {
     let repo = pinned_then_put_back("taken-ours");
-    fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
+    fs::write(repo.join("words.txt"), "let url = base.join(\"x\");\n").unwrap();
     let head = committed(&repo, "ours");
     let told = taken(
         &repo,
-        (&head, "main", &["module.nix", "src.rs"]),
+        (&head, "main", &["module.nix", "words.txt"]),
         &unmerged(),
     );
     let Ok(Some(said)) = &told else {
@@ -282,6 +282,37 @@ fn an_unread_head_of_ours_merges_on_its_gate() {
         "an unread head of ours was told to wait: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
+}
+
+// 9 December: a test's stand-in answer, JSON in a Rust string with a
+// `url` in it, held its head for a round. Source sets no pin.
+#[test]
+fn an_unread_head_adding_a_pins_look_to_source_merges_on_its_gate() {
+    let repo = pinned_then_put_back("taken-source");
+    let stand_in = "    r#\"{\"ok\": true, \"url\": \"https://x.example/\"}\"#\n";
+    fs::create_dir_all(repo.join("tests")).unwrap();
+    fs::write(repo.join("tests/stand_in.rs"), stand_in).unwrap();
+    let head = committed(&repo, "a stand-in");
+    let files = ["module.nix", "tests/stand_in.rs"];
+    let told = taken(&repo, (&head, "main", &files), &unmerged());
+    // The same line in a file a fetcher may read still waits.
+    fs::write(repo.join("tests/stand_in.json"), stand_in).unwrap();
+    let data = committed(&repo, "data");
+    let files = ["module.nix", "tests/stand_in.rs", "tests/stand_in.json"];
+    let waits = taken(&repo, (&data, "main", &files), &unmerged());
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        told.as_ref().is_ok_and(|said| said
+            .as_ref()
+            .is_some_and(|said| said.contains("merges on its green gate"))),
+        "a head adding a stand-in's answer to Rust source was told to wait: {told:?}"
+    );
+    assert!(
+        waits
+            .as_ref()
+            .is_err_and(|why| why.contains("(tests/stand_in.json: ")),
+        "the same line in a JSON file went on: {waits:?}"
+    );
 }
 
 /// How ready takes `head` in `repo`, which moves the lock and
@@ -340,7 +371,9 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
     let (repo, read) = pins::tests::pinned_to_b("taken-under", Some("module.nix"));
     fs::write(repo.join("notes.nix"), "# the url = below is main's\n").unwrap();
     committed(&repo, "a comment");
-    fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
+    fs::write(repo.join("words.txt"), "let url = base.join(\"x\");\n").unwrap();
+    // A pin's look in source, which names no fetcher and so pins nothing.
+    fs::write(repo.join("kept.rs"), "url = \"https://x.example/\";\n").unwrap();
     let head = committed(&repo, "ours");
     let main = git_in(&repo, &["rev-parse", "main"]);
     let here = taken_past(&repo, &head, &[round(&read, None)], &[], false);

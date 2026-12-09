@@ -9,14 +9,15 @@
 
 use std::path::Path;
 
-use super::same::sets_a_pin;
+use super::same::pins_in_file;
 use crate::git_at;
 
 /// Each line `commit` adds from `base`, in the repo at `repo`, that sets
 /// a pin, with its file as git's patch names it. Renames are read as a
 /// removal and an addition, so a pin moved with its file is still one
-/// added. Every file is read as text, so neither a binary one nor one
-/// the head's own `.gitattributes` marks `-diff` hides its lines; a
+/// added. Every file is asked of git as text, so neither a binary one
+/// nor one the head's own `.gitattributes` marks `-diff` hides its
+/// lines, and of source only a line naming a fetcher is taken; a
 /// file git still says only differs is taken as one that couldn't be
 /// read. The patch is asked for with no line of context, between
 /// hunks as within them, whatever the asker's config gives a diff.
@@ -48,7 +49,8 @@ pub(super) fn added_pins(
 }
 
 /// Each added line of `diff`, a patch with no line of context, that
-/// sets a pin, with its file. A line that is neither a hunk's own, by
+/// sets a pin, with its file; of source, only one that names a
+/// fetcher (`same::pins_in_file`). A line that is neither a hunk's own, by
 /// its header's count, nor one git puts between hunks is where the
 /// patch can't be followed: a line of context, which an asker's
 /// config once put in, ran a count long and let the pin after it
@@ -83,7 +85,7 @@ fn pins_in(diff: &str) -> Result<Vec<(String, String)>, String> {
         };
         *side = side.checked_sub(1).ok_or_else(|| lost(line))?;
         if let Some(added) = line.strip_prefix('+')
-            && sets_a_pin(added)
+            && pins_in_file(file, added)
         {
             pins.push((file.to_owned(), added.trim().to_owned()));
         }
