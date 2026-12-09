@@ -297,9 +297,21 @@ let
       inherit self pkgs;
       area = "locks-and-asks";
     };
+    # The pace area runs as two tests, each on a machine of its own: its five
+    # cases took 22 minutes in one (1315 to 1333 s in three runs, 9 December),
+    # the step into each program's place 663 s of them, and every change to
+    # the shell waits for them before it merges. Neither case leans on
+    # another: each loads and fills its own machine.
     vm-desktop-keeps-pace = import ./tests/desktop/desktop.nix {
       inherit self pkgs;
       area = "keeps-pace";
+      only = "not each_programs_place";
+    };
+    vm-desktop-keeps-pace-in-places = import ./tests/desktop/desktop.nix {
+      inherit self pkgs;
+      area = "keeps-pace";
+      part = "in-places";
+      only = "each_programs_place";
     };
     # How the launcher keeps up with a held arrow while sessions and
     # people change, at Joel's scales, on a screen as large as the
