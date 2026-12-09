@@ -216,6 +216,7 @@ fn stood() -> Stood {
         own: None,
         counted: false,
         harness: harness::Places {
+            profile: &harness::HARNESS,
             asks: at("asks"),
             profiles: at("profiles"),
             // Made by a test whose unit says how an ask ended.

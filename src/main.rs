@@ -717,7 +717,7 @@ enum Action {
     },
     /// Asks a machine to take a signed build.
     ///
-    /// The build is mycelium itself or the harness, named by its store
+    /// The build is mycelium itself, the harness or pi, named by its store
     /// path, on this machine or one this machine's node dialled. The
     /// machine fetches it from its own cache, and takes it only where a
     /// key its nix trusts signed it and all it needs, and a build of
@@ -729,7 +729,8 @@ enum Action {
     Take {
         /// The machine, such as `tern`.
         machine: String,
-        /// Which build it is: `mycelium` or `harness`.
+        /// Which build it is: `mycelium`, `harness` or `pi`. A machine
+        /// whose mycelium knows no `pi` is asked none, and says so.
         kind: mycelium::take::Kind,
         /// The build's store path.
         path: PathBuf,

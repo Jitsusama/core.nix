@@ -1,5 +1,7 @@
 //! Asking the harness's own unit to move the harness's profile to a
-//! build.
+//! build, or pi's: the unit moves each of its profiles alike, each named
+//! as its own ([`Profiled`]), so what follows says the harness's and
+//! holds for pi's under `node-pi`.
 //!
 //! The profile is root's, so the node moves nothing itself. It writes
 //! the build's store path, a space and the hash nix's record of the
@@ -40,6 +42,34 @@ use tokio::sync::mpsc;
 /// the name of what the unit said among what it says.
 pub const NAME: &str = "node-harness";
 
+/// A profile the harness's unit moves: its name, which names its ask
+/// and the unit's word of it too, and what a sentence calls what it
+/// names.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Profiled {
+    /// Its name among the profiles, the asks and what the unit says.
+    pub name: &'static str,
+    /// What a sentence calls the build it names, as its subject.
+    pub noun: &'static str,
+    /// What a sentence calls it where there is none, after `no`.
+    pub thing: &'static str,
+}
+
+/// The harness's profile.
+pub static HARNESS: Profiled = Profiled {
+    name: NAME,
+    noun: "the harness",
+    thing: "harness",
+};
+
+/// Pi's profile: the pi a session on the machine starts, over the one
+/// its image holds.
+pub static PI: Profiled = Profiled {
+    name: "node-pi",
+    noun: "pi",
+    thing: "pi",
+};
+
 /// How long the unit has to read an ask before it is taken as not
 /// there.
 pub const READ_WITHIN: Duration = Duration::from_secs(60);
@@ -49,9 +79,12 @@ pub const READ_WITHIN: Duration = Duration::from_secs(60);
 pub const SAID_WITHIN: Duration = Duration::from_secs(15 * 60);
 
 /// Where the harness's unit is asked, the profiles it moves, and where
-/// it says how an ask ended.
+/// it says how an ask ended, for the one profile asked of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Places {
+    /// The profile asked, the harness's unless [`Places::of`] says
+    /// another.
+    pub profile: &'static Profiled,
     /// The folder of asks, the node's account's alone.
     pub asks: PathBuf,
     /// The folder of profiles, where `node-harness` names the harness.
@@ -66,9 +99,19 @@ impl Places {
     #[must_use]
     pub fn here() -> Self {
         Self {
+            profile: &HARNESS,
             asks: "/var/lib/node-harness/ask".into(),
             profiles: "/nix/var/nix/profiles".into(),
             said: "/var/lib/node-harness/said".into(),
+        }
+    }
+
+    /// The same places, asked for `profile`.
+    #[must_use]
+    pub fn of(&self, profile: &'static Profiled) -> Self {
+        Self {
+            profile,
+            ..self.clone()
         }
     }
 }
@@ -81,7 +124,7 @@ pub type Written = (u64, i64, i64);
 /// the next, or none where it has said nothing.
 #[must_use]
 pub fn said_before(places: &Places) -> Option<Written> {
-    let said = std::fs::metadata(places.said.join(NAME)).ok()?;
+    let said = std::fs::metadata(places.said.join(places.profile.name)).ok()?;
     Some((said.ino(), said.mtime(), said.mtime_nsec()))
 }
 
@@ -177,8 +220,8 @@ pub fn hash_said(path: &Path, described: &[u8]) -> Result<String, String> {
 /// When it can't be written there.
 pub fn write(places: &Places, path: &Path, hash: &str) -> Result<(), String> {
     let (beside, ask) = (
-        places.asks.join(format!(".{NAME}.new")),
-        places.asks.join(NAME),
+        places.asks.join(format!(".{}.new", places.profile.name)),
+        places.asks.join(places.profile.name),
     );
     std::fs::write(&beside, format!("{} {hash}\n", path.display()))
         .and_then(|()| std::fs::rename(&beside, &ask))
@@ -219,11 +262,11 @@ fn found(places: &Places, path: &Path, last: &mut Option<Written>) -> Found {
     let now = said_before(places);
     let word = now
         .filter(|_| now != *last)
-        .and_then(|_| std::fs::read_to_string(places.said.join(NAME)).ok());
+        .and_then(|_| std::fs::read_to_string(places.said.join(places.profile.name)).ok());
     *last = now;
     match word.as_deref().map(|word| said_of(word, path)) {
         Some(Some(found)) => found,
-        _ if places.asks.join(NAME).exists() => Found::Nothing,
+        _ if places.asks.join(places.profile.name).exists() => Found::Nothing,
         _ => Found::Read,
     }
 }
@@ -269,9 +312,10 @@ pub async fn taken(
         }
         found => found,
     };
-    let ask = places.asks.join(NAME);
-    let names = named(&places.profiles.join(NAME)).map_or_else(
-        || "no harness".to_owned(),
+    let ask = places.asks.join(places.profile.name);
+    let noun = places.profile.noun;
+    let names = named(&places.profiles.join(places.profile.name)).map_or_else(
+        || format!("no {}", places.profile.thing),
         |target| target.display().to_string(),
     );
     match found {
@@ -285,21 +329,21 @@ pub async fn taken(
             // Taken away, so a unit that wakes later moves nothing unasked.
             let _ = std::fs::remove_file(&ask);
             Err(format!(
-                "nothing read the ask at {} within {unread:?}, so the harness still names \
+                "nothing read the ask at {} within {unread:?}, so {noun} still names \
                  {names} and the ask is taken away: is the unit that takes asks, \
                  node-harness-take, there?",
                 ask.display()
             ))
         }
         Found::Nothing => Err(format!(
-            "the harness's unit read the ask and the harness still names {names} after \
+            "the harness's unit read the ask and {noun} still names {names} after \
              {unread:?}, so it refused {} or is still checking it: its journal says which, as \
              `node-harness-take`",
             path.display()
         )),
         Found::Read => Err(format!(
             "the harness's unit read the ask and has said nothing of {} after {unsaid:?}, and \
-             the harness names {names}: its journal says more, as `node-harness-take`",
+             {noun} names {names}: its journal says more, as `node-harness-take`",
             path.display()
         )),
     }
@@ -356,7 +400,7 @@ fn named(profile: &Path) -> Option<PathBuf> {
 /// Whether the profile names `path`, itself or through the links
 /// between.
 fn resolves(places: &Places, path: &Path) -> bool {
-    let profile = places.profiles.join(NAME);
+    let profile = places.profiles.join(places.profile.name);
     std::fs::read_link(&profile).is_ok_and(|target| target == path)
         || std::fs::canonicalize(&profile)
             .is_ok_and(|target| std::fs::canonicalize(path).is_ok_and(|path| path == target))

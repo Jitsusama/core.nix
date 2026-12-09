@@ -11,7 +11,9 @@
 //! Each kind says its revision in a file of its own, and is held
 //! against what the machine holds of that kind: a build of mycelium
 //! against the build the node runs, a harness against the harness its
-//! profile names. A build of mycelium that says no revision is never
+//! profile names, and pi against the pi its own profile names. Pi is
+//! held as a harness is, saying none taken after none: the pi a room
+//! takes says no revision yet. A build of mycelium that says no revision is never
 //! taken. A harness that says none is refused only where the one the
 //! profile names says one, since machines ran harnesses that said none
 //! when theirs began to: such a machine takes another that says none,
@@ -58,16 +60,35 @@ pub const HARNESS: Floor = Floor {
     unsaid_after_unsaid: true,
 };
 
+/// Pi's, which a pi built to be taken writes its revision into, held
+/// against the pi its profile names.
+pub const PI: Floor = Floor {
+    file: "share/pi/revision",
+    holds: "pi's profile names",
+    unsaid_after_unsaid: true,
+};
+
+/// The floor a build of `kind` is held to.
+#[must_use]
+pub fn of(kind: super::Kind) -> &'static Floor {
+    match kind {
+        super::Kind::Mycelium => &MYCELIUM,
+        super::Kind::Harness => &HARNESS,
+        super::Kind::Pi => &PI,
+    }
+}
+
 /// The harness `profile` names, through its links, which a take of
 /// the harness at `path` is held against: none where there is no
 /// profile, as on a machine that never took a harness, which has none
-/// to go back from.
+/// to go back from. Pi's profile is read alike, `thing` saying which a
+/// refusal names.
 ///
 /// # Errors
 ///
 /// When there is a profile and what it names can't be found, so nothing
 /// says what the take would go back from.
-pub fn named_by(profile: &Path, path: &Path) -> Result<Option<PathBuf>, String> {
+pub fn named_by(profile: &Path, path: &Path, thing: &str) -> Result<Option<PathBuf>, String> {
     let absent = |error: &std::io::Error| error.kind() == ErrorKind::NotFound;
     match std::fs::canonicalize(profile) {
         Ok(named) => Ok(Some(named)),
@@ -79,7 +100,7 @@ pub fn named_by(profile: &Path, path: &Path) -> Result<Option<PathBuf>, String> 
             Ok(None)
         }
         Err(error) => Err(format!(
-            "{} names a harness that can't be found ({error}), so {} can't be held against \
+            "{} names a {thing} that can't be found ({error}), so {} can't be held against \
              it and isn't taken",
             profile.display(),
             path.display()

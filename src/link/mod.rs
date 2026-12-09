@@ -4379,8 +4379,10 @@ impl CarryingBack {
 }
 
 /// What an end that said `said` in its hello is too old to do of what is
-/// `asked`, if it is: it carries only what it said it carries, a
-/// reopening only where its node judges one too, and a run saying who
+/// `asked`, if it is: it carries only what it said it carries, a take
+/// of pi only where it says it takes one, since an older end would end
+/// its link at one, a reopening only where its node judges one too, and
+/// a run saying who
 /// asked it (`asked_by`) only where its node runs that through a shell
 /// reading no profile, since an older one drops who asked and runs it as
 /// any agent's, through the login shell.
@@ -4392,6 +4394,9 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
         Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
+        Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
+            (said.takes && said.takes_pi, "be asked to take pi")
+        }
         Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
@@ -28804,6 +28809,7 @@ mod tests {
             hands: true,
             patches: false,
             takes: true,
+            takes_pi: true,
             stood: true,
             stays: true,
             hyphae: true,

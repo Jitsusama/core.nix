@@ -143,6 +143,11 @@ pub struct Hello {
     /// a link that asked.
     #[serde(default)]
     pub takes: bool,
+    /// Whether it carries asks to take pi as it carries other takes; an
+    /// end older than this reads one as a take it can't read, which
+    /// ends its link, so none is asked of it.
+    #[serde(default)]
+    pub takes_pi: bool,
     /// Whether it asks its node how the take of the build its
     /// machine runs went ([`Frame::Stood`](super::Frame::Stood)), or
     /// refuses it saying why; an end older than this skips the
@@ -503,6 +508,7 @@ impl Membership for Realm {
             hands: true,
             patches: true,
             takes: true,
+            takes_pi: true,
             stood: true,
             stays: true,
             hyphae: true,

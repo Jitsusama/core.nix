@@ -1138,7 +1138,9 @@ The lines are:
    of it (`Patch`, below); an end older than it would skip one and keep
    the presence it had, so it is sent each whole. `takes` says it is
    asked to take a signed build (`Take`, below); an end older than it
-   is asked none. `stood` says it answers how its machine's take went
+   is asked none. `takes_pi` says it is asked to take pi too; an end
+   older than it reads a take of pi as a `Take` it can't read, which
+   ends its link, so it is asked none. `stood` says it answers how its machine's take went
    (`Stood`, below); an end older than it would skip the frame unread,
    so it is asked none. `stays` says it hands its node an ask to lay
    or lift the mark that keeps its machine on the build it runs
@@ -2748,7 +2750,7 @@ The lines are:
 21. `{"Take": {"ask", "from", "kind", "path", "passed"?, "to"?,
     "onward"?, "to_all"?}}`: take the
     signed build at the store path `path` on the other end's machine, `kind`
-    `mycelium` or `harness`, as a `"Take"` request says it, answered by
+    `mycelium`, `harness` or `pi`, as a `"Take"` request says it, answered by
     `Started`, its reply `{"Taken": taken}`. `from` is the machine whose
     node was asked it by its own client, or which passes on a build it
     proved, which the asking end says as its own. `to`, a list of
@@ -13205,8 +13207,8 @@ mark stands, and otherwise prints nothing, says why on its standard
 error and fails.
 
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
-is `mycelium`, the node itself, or `harness`, what its sessions start
-with, and `path` is the build's store path. Beside those it names only
+is `mycelium`, the node itself, `harness`, what its sessions start
+with, or `pi`, the pi they start, and `path` is the build's store path. Beside those it names only
 whether the build goes onward and to which rooms, as `to`, or `onward`
 with `to_all` (below): no key, no cache and no command. This machine
 takes it itself,
@@ -13336,6 +13338,21 @@ refuses after the minute otherwise, saying whether the ask was read.
 A session started after takes the new harness, and those running
 keep theirs.
 
+A `pi`, the pi a session on the machine starts over the one its image
+holds, is taken as a harness is, by the same unit, each of its files
+named `node-pi` where a harness's is named `node-harness`: the ask in
+`/var/lib/node-harness/ask`, the unit's word in
+`/var/lib/node-harness/said`, and the profile
+`/nix/var/nix/profiles/node-pi`, checked as a harness is and waited
+on alike. A session started after takes the new pi, those running keep
+theirs, and the node doesn't restart. Like a harness, a pi goes onward
+to no machine. A take of `pi` crosses a link only to an end whose hello
+says `takes_pi`: an end from before it can't read the take, which ends
+its link, so the asking end refuses it there, as `NAME's mycelium is
+too old to be asked to take pi`, sends nothing, and the machine takes
+nothing. A node from before the kind, asked one at its socket, refuses
+it as no request, its words naming the `unknown variant`.
+
 `mycelium` is taken by the node's own link, `links/mycelium` in its
 state folder, which its unit resolves as it starts the node. The
 build runs as the node, so every key nix trusts is too many for it: a
@@ -13423,7 +13440,11 @@ refusal comes after that and before the unit is asked. The node's
 takes of a harness come one at a time, each waiting on its unit, so
 none moves the profile under another's floor. The unit itself holds
 no floor: it starts whatever the profile names, and a hand that moves
-the profile on the machine, as root may, is held to none.
+the profile on the machine, as root may, is held to none. A `pi` is
+held to the floor as a harness is, by the file `share/pi/revision`
+against the pi the profile `/nix/var/nix/profiles/node-pi` names, one
+that says none taken where that one says none too, as every pi has so
+far.
 
 A harness that passed the floor and is wrong all the same has no way
 back by a take, as the floor refuses the harness before it. The way
@@ -13762,7 +13783,8 @@ room`; or `, to go onward, naming no rooms`. A `harness` asked to go
 onward is refused by the node first asked, before anything crosses a
 link: `a harness goes onward to no machine: a room passes on only a
 build of mycelium, which its own health proves, so ask each machine to
-take this one`.
+take this one`. A `pi` is refused alike, the sentence opening `pi goes
+onward to no machine`.
 
 That hold is the taken build's own. A node that restarts on a build from
 before it still passes that build on, and a room still takes what such a
