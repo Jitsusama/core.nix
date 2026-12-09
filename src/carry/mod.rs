@@ -7476,8 +7476,12 @@ mod tests {
         );
         assert!(realm.started.is_empty(), "nothing is started");
         let said = last_said(&lines);
+        // The node holds a done file as it brings its session back,
+        // for a minute and more, and the words named a carry alone
+        // (a reader's row of 9 December 2026).
         let words = "BUSY01's done file is held by another carry, which starts it where it \
-                     goes or fails saying so, so this carry goes no further";
+                     goes or fails saying so, or by this machine's node as it brings that \
+                     session back here, so this carry goes no further";
         assert!(said.contains(words), "{words}: {said}");
     }
 
