@@ -119,3 +119,74 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
          to stand beside and its seat a fence to come back in: {line}"
     );
 }
+
+// What the node carries on is held to a room beside this one by its
+// maker's word, and to a seat that is its quest's only session here:
+// a carry home is told and carried as it was, by the machine the
+// person sits at; one bound for a machine the maker never named is
+// no room beside; and of several sessions of a quest only the carry
+// that tells them knows which it told.
+#[tokio::test]
+async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as_it_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    for (to, why) in [
+        ("kestrel", "the machine that made this room"),
+        ("wren", "a machine its maker never named"),
+    ] {
+        let told = tells_its_seat(&asked, to).await;
+        assert!(
+            told_carrying(&told, false),
+            "a carry to {to}, {why}, is told and not carried on here: {told:?}"
+        );
+    }
+    let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
+                       "busy": false, "state": "listening", "quest": QUEST,
+                       "at": jiff::Timestamp::now().to_string()});
+    store.start_here("01b3", other, true);
+    room.read_sessions();
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&told, false),
+        "with another session of its quest standing here, its steps run where the \
+         carry was asked: {told:?}"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()).len(),
+        3,
+        "each was told all the same"
+    );
+    assert!(
+        !dir.path().join("carries.jsonl").exists(),
+        "and none kept a line, as none does on a room that serves no quests' record"
+    );
+}
+
+// A room started as one no person works on tells every asker an
+// agent's, its own end of a link too, and takes that end's word for
+// the person only of a carry bound for the machine that made it. So
+// there the person's carry to a room beside is refused before its
+// seat is told, as it was: nothing is carried on, and nothing ends.
+#[tokio::test]
+async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let mut asked = as_its_links_end(dir.path(), &room);
+    asked.processes = Arc::new((*asked.processes).clone().unattended());
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Err(why) if why.contains("an agent can't speak as the person")),
+        "refused as an agent's: {told:?}"
+    );
+    assert!(
+        told_its_seat(dir.path()).is_empty() && !dir.path().join("carries.jsonl").exists(),
+        "so its seat is told nothing and no carry is kept"
+    );
+}
