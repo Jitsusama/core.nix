@@ -9906,8 +9906,9 @@ ServerAliveCountMax=3` after `ssh`, served so and added to words that
 name neither, so a way that dies saying nothing, as a dock's address
 does when it is undocked, ends within 15 seconds rather than never.
 Each time it puts back the terminal modes the program there left set
-(the kitty keyboard flags, the alternate screen, a hidden cursor,
-mouse and focus reports and bracketed paste) when its standard error
+(the kitty keyboard flags, the alternate screen, a hidden cursor, a
+wrap at the last column turned off, mouse and focus reports and
+bracketed paste) when its standard error
 is a terminal, saying `Reconnecting to MACHINE.` and waiting 1
 second, then twice as long each time up to 30, back to 1 after a join
 that held 10 seconds. Before each try it asks this node's `Sessions`, and once they
@@ -9919,9 +9920,16 @@ and the code is neither 0 nor 130, it first asks this node's
 `Sessions` five times over 2 seconds, and where each time they list
 the session, and not as `ended` and not parked, it stays: it puts
 the terminal modes back, says `"TITLE" is still listed on MACHINE,
-and its join ended with CODE. Return joins it again, Ctrl+C closes
-this window.`, each quote and backslash of the title behind a
-backslash, runs `WORDS` again at Return, exits 130 at Ctrl+C, whether
+and its join ended with CODE.`, each quote and backslash of the
+title behind a backslash, then `Return joins it again.` and `Ctrl+C
+closes this window.`, a line each and neither wider than 40 columns,
+so what the keys do reads whole in a window however narrow and
+however long the names before them (on 9 December 2026 a window 76
+columns wide, its wrap left off by a join that was killed, showed a
+session's name and neither act, all being one line then). Each line
+it says at a terminal starts with a carriage return, since a join
+that was killed leaves the terminal going down at a new line and not
+back. It runs `WORDS` again at Return, exits 130 at Ctrl+C, whether
 the terminal hands it over as a signal or as a key and whatever the
 join ended with, since closing the window is the person's own
 choice and no failure of the join, and exits with the code the join
@@ -9940,9 +9948,9 @@ program ends, stays nowhere. `Sessions` that no longer list it, or a
 node that doesn't answer, close no window that stays, since a node
 started again lists no session of another machine until its link
 carries it; but the window then says, once, `This machine's node no
-longer says whether "TITLE" runs on MACHINE; it may have ended.
-Return joins it again, Ctrl+C closes this window.`, and says the
-first line again once `Sessions` list it again: a node lists another
+longer says whether "TITLE" runs on MACHINE; it may have ended.` and
+the two lines of what the keys do after it, and says the first line
+and those two again once `Sessions` list it again: a node lists another
 machine's session until it carries out its end and then no more,
 never as `ended`, so that is how an end there reads here. Two
 windows on sessions in

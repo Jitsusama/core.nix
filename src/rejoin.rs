@@ -42,10 +42,14 @@ pub const INTERRUPTED: u8 = 130;
 /// What puts a terminal back from the modes a program there set, which
 /// SSH leaves set when its way drops, though it puts back the terminal's
 /// own settings: the kitty keyboard flags popped first, so Ctrl+C is ^C
-/// again, then the alternate screen left, the cursor shown, and mouse
-/// and focus reports and bracketed paste turned off.
-pub const RESET: &str =
-    "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l";
+/// again, then the alternate screen left, the cursor shown, the wrap at
+/// the last column turned on, and mouse and focus reports and bracketed
+/// paste turned off. With wrap left off, as a program that draws the
+/// whole screen leaves it, each character of a line past the last
+/// column is written over that column, so a line wider than the window
+/// loses its end unseen.
+pub const RESET: &str = "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?7h\
+                         \x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l";
 
 /// How long this machine's node has to say whether a session still runs.
 const ASKED_WITHIN: Duration = Duration::from_secs(5);
@@ -314,15 +318,28 @@ fn quoted(title: &str) -> String {
 }
 
 /// What a window says as it stays on the session `title` on `on`
-/// whose join ended with `code`. It says listed and not running: a
-/// session whose machine is out of reach, or parked for its holder to
-/// start again, is listed too.
+/// whose join ended with `code`, before it says what the person may
+/// do ([`ACTS`]). It says listed and not running: a session whose
+/// machine is out of reach, or parked for its holder to start again,
+/// is listed too.
 fn staying(title: &str, on: &str, code: i32) -> String {
     format!(
-        "{} is still listed on {on}, and its join ended with {code}. Return joins it again, \
-         Ctrl+C closes this window.",
+        "{} is still listed on {on}, and its join ended with {code}.",
         quoted(title)
     )
+}
+
+/// What a person may do at a window that stays, said a line each
+/// after the line that names its session and none wider than 40
+/// columns: a title and a machine's name run as long as they like,
+/// and what the keys do must read whole in a window however narrow.
+const ACTS: [&str; 2] = ["Return joins it again.", "Ctrl+C closes this window."];
+
+/// Says to the person at `joining` what they may do there.
+fn acts(joining: &mut impl Joining) {
+    for act in ACTS {
+        joining.say(act);
+    }
 }
 
 /// A join run from this terminal by `words`, asking the node at `node`
@@ -381,6 +398,10 @@ impl Joining for Over {
     }
 
     fn say(&mut self, line: &str) {
+        // A join that was killed leaves the terminal as it set it, where
+        // a new line goes down and not back: each line starts at the
+        // left edge all the same.
+        crate::lines::to_terminal("\r");
         // A terminal or pipe nobody reads any more has nothing to tell, and
         // the join still ends with its own code rather than a panic.
         said!("{line}");
@@ -435,7 +456,8 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// [stays](Joining::stays); and otherwise if the node says the session
 /// ended, or doesn't say, within `waits.settles`. A session still
 /// listed running then keeps the window, which puts the terminal back,
-/// says so and the code, and joins again at Return. Ctrl+C there ends
+/// says so and the code, then what Return and Ctrl+C do there, a line
+/// each ([`ACTS`]), and joins again at Return. Ctrl+C there ends
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
@@ -473,6 +495,7 @@ async fn ends_with(
     };
     joining.reset();
     let mut pressed = joining.asks(&staying(&name, on, code));
+    acts(&mut *joining);
     // Whether the last line said is that the node lists it.
     let mut listed = true;
     loop {
@@ -495,14 +518,16 @@ async fn ends_with(
                 listed = false;
                 joining.say(&format!(
                     "This machine's node no longer says whether {} runs on {on}; it may have \
-                     ended. Return joins it again, Ctrl+C closes this window.",
+                     ended.",
                     quoted(&name)
                 ));
+                acts(&mut *joining);
             }
             Still::Runs(runs) if !listed => {
                 listed = true;
                 name = runs;
                 joining.say(&staying(&name, on, code));
+                acts(&mut *joining);
             }
             Still::Unknown | Still::Runs(_) => {}
         }
