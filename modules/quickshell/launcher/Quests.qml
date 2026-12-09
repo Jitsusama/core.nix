@@ -564,7 +564,7 @@ Provider {
         if (asked === "" || ready.searchless || !ready.link)
             return false;
         searchedLast = asked;
-        return ready.search(asked) === null && ready.asking === asked;
+        return ready.search(asked) === null && ready.answerComing(asked);
     }
 
     // The open quests matched here, the best grade first, for a daemon that

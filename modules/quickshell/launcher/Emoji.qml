@@ -160,7 +160,7 @@ Provider {
     function awaits(letters) {
         if (letters.trim() === "" || ready.searchless || !ready.link)
             return false;
-        return ready.search(letters) === null && ready.asking === letters;
+        return ready.search(letters) === null && ready.answerComing(letters);
     }
 
     // Its groups, as the history serves them.

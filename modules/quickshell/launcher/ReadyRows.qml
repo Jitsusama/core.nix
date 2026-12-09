@@ -663,6 +663,22 @@ Scope {
             return "out";
         return mark.again && age < searchlessFor ? "left" : "again";
     }
+    // Whether an answer to `words` is on its way: they're the words asked, and their ask
+    // stands inside its bound. What a place holds a key for and tells a terminal's find
+    // is coming. Read from `asking` alone, an ask made again and left, unanswered past its
+    // bound too, held every key typed back to its words for an answer that wasn't coming,
+    // and had a find wait on it, where the notices and words typed inside a row hold none
+    // for one left (a council, 2026-12-09).
+    function answerComing(words) {
+        if (asking !== words)
+            return false;
+        const given = onTheirWay.get(words);
+        return given !== undefined && askStands(given) === "out";
+    }
+    // Whether an answer to the words asked, whichever they are, is on its way.
+    function searchComing() {
+        return asking !== "" && answerComing(asking);
+    }
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0

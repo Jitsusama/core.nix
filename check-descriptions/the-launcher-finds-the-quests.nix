@@ -27,5 +27,6 @@
   answer said as dropped, while a listing that asks has its own said as found, each with
   nothing weighed before it; and a daemon held as one that can't search leaves the open
   quests matched here, unasked inside its minute and asked by the listing past it, its
-  answer ending the refusing
+  answer ending the refusing; and a key is held for words asked, and asked again past
+  their bound, and for none once that ask is left, which a find is told isn't coming
 ''
