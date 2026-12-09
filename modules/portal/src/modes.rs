@@ -108,12 +108,22 @@ pub enum Move {
     },
     Top,
     Bottom,
+    /// To the line a count names, the oldest the screen keeps its
+    /// first, as `G` and `g g` go to one after a count.
+    Line(u32),
     /// Not the cursor at all: the line it's on, put at a row of the
     /// view.
     Put(Put),
     /// The cursor alone, to a row of the view, which stays: so many
     /// rows from its first or from its last, or its middle one.
     Onto(Put, u32),
+}
+
+impl Move {
+    /// Where `g g` goes: to the line its count names, or to the top.
+    fn first(count: Option<u32>) -> Self {
+        count.map_or(Self::Top, Self::Line)
+    }
 }
 
 /// The row of the view a line is put on, each by Vim's own key for it.
@@ -953,11 +963,13 @@ impl Modes {
 
     /// Takes a pair's first key, which waits for its second. A count
     /// goes with it but after a bracket, whose pair with itself goes
-    /// that many parts on. The key waiting is said where a count is,
-    /// after the count it keeps, as his editor's `showcmd` says them.
+    /// that many parts on, and after `g`, whose pair with itself goes
+    /// to the line of that number. The key waiting is said where a
+    /// count is, after the count it keeps, as his editor's `showcmd`
+    /// says them.
     fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
         self.pair = Some((pair, now));
-        self.count = count.filter(|_| "][".contains(pair));
+        self.count = count.filter(|_| "][g".contains(pair));
         let kept = self.count.map(|count| count.to_string());
         self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }
@@ -1120,7 +1132,7 @@ impl Modes {
                 self.lists = listed;
                 vec![]
             }
-            (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
+            (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::first(count))],
             (_, KeyCode::Char(pair @ ('g' | 'Z' | 'z' | ']' | '['))) if plain => {
                 self.waits_on(pair, count, now);
                 vec![]
@@ -1455,12 +1467,13 @@ fn word_back(typed: &mut String) {
 
 /// Where a key that moves normal's view moves it, as Vim's own do,
 /// or takes the cursor to in the view as it stands: to a row a count
-/// names from its first or its last.
+/// names from its first or its last. A count before `G` names a line
+/// of the screen's, as one before `g g` does.
 fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
     let control = key.modifiers == KeyModifiers::CONTROL;
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     match key.code {
-        KeyCode::Char('G') if plain => Some(Move::Bottom),
+        KeyCode::Char('G') if plain => Some(count.map_or(Move::Bottom, Move::Line)),
         KeyCode::Char('e') if control => Some(Move::Lines(-1)),
         KeyCode::Char('y') if control => Some(Move::Lines(1)),
         KeyCode::Char('d') if control => Some(Move::Half { back: false }),
@@ -3262,10 +3275,37 @@ mod tests {
     }
 
     #[test]
-    fn a_count_before_g_or_either_z_goes_with_it() {
-        // No pair those three begin takes a count here, and the key
+    fn a_count_before_g_waits_with_it_and_one_before_either_z_goes_with_it() {
+        // One before g waits with it, said before it as his editor's
+        // `showcmd` says the two, and names a line to its pair with
+        // itself, as one before G does.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter('4'), letter('g')]), []);
+        assert_eq!(noted(&modes), ["4g"]);
+        let line = |line: u32| [Does::Scroll(Move::Line(line))];
+        assert_eq!(pressed(&mut modes, &[letter('g')]), line(4));
+        let counted = [letter('1'), letter('2'), letter('G')];
+        assert_eq!(pressed(&mut modes, &counted), line(12));
+        // With none the two go to an end, and Escape ends a count
+        // with the wait.
+        let top = [Does::Scroll(Move::Top)];
+        assert_eq!(pressed(&mut modes, &[letter('g'), letter('g')]), top);
+        assert_eq!(
+            pressed(&mut modes, &[letter('G')]),
+            [Does::Scroll(Move::Bottom)]
+        );
+        pressed(
+            &mut modes,
+            &[letter('4'), letter('g'), key(KeyCode::Esc, NONE)],
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('g'), letter('g')]),
+            top,
+            "a count outlived Escape"
+        );
+        // No pair those two begin takes a count here, and the key
         // waiting is said alone.
-        for first in ['g', 'Z', 'z'] {
+        for first in ['Z', 'z'] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter('4'), letter(first)]), []);
             assert_eq!(noted(&modes), [first.to_string()], "4 {first} waiting");

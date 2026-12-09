@@ -7617,6 +7617,41 @@ mod tests {
     }
 
     #[test]
+    fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive\\nsix seven'; sleep 30");
+        opened.until("seven");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        // Normal first stands a square past the cell's last letter.
+        assert_eq!(stands(&opened), (9, 3));
+        // The count waits with the g, said before it as his editor
+        // says the two, and the pair goes to the line of that number
+        // in the cursor's column.
+        opened.type_in("2g");
+        assert_eq!(at_right(&opened.rows()[7]), "2g");
+        opened.type_in("g");
+        assert_eq!(stands(&opened), (9, 1), "2 g g");
+        // On a shorter line it's on the last letter, and a longer one
+        // after gives the column back.
+        opened.type_in("3G");
+        assert_eq!(stands(&opened), (3, 2), "3 G");
+        opened.type_in("4G");
+        assert_eq!(stands(&opened), (8, 3), "4 G");
+        // Past the last line it's the last the screen has, as G alone.
+        opened.type_in("99G");
+        assert_eq!(stands(&opened), (0, 6), "99 G");
+        opened.type_in("1G");
+        assert_eq!(stands(&opened), (6, 0), "1 G");
+        opened.type_in("G");
+        assert_eq!(stands(&opened), (0, 6), "G");
+        opened.type_in("gg");
+        assert_eq!(stands(&opened), (6, 0), "g g");
+    }
+
+    #[test]
     fn star_and_hash_seek_the_word_under_the_cursor_and_say_where_none_is() {
         let mut opened = opened("printf 'one two\\ntones one\\n\\none end'; sleep 30");
         opened.until("end");
@@ -7789,7 +7824,7 @@ mod tests {
         opened.window.hear(Told::Woke(until)).expect("it hears");
         assert_eq!(lit(&opened), vec![], "it's lit past its moment");
         // By lines each goes with its end, and Ctrl+C copies too.
-        opened.type_in("gg2j");
+        opened.type_in("gg02j");
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
         opened.type_in("2k");
         let before = opened.window.aside.len();

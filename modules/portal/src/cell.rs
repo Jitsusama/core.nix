@@ -885,23 +885,24 @@ impl Joined {
     /// from; by lines the view alone moves, until the cursor is
     /// within the margin of an edge. Through all of those it keeps
     /// its column, and so it does to a row of the view, which H, M
-    /// and L take it to with the view left alone (`view::onto`). To
-    /// an end it goes to that end's line: to the last, a window that
-    /// shows it already stays where it is, as his editor's does,
-    /// with whatever rows of nothing a key left under it.
+    /// and L take it to with the view left alone (`view::onto`), and
+    /// to an end or a line a count names, as his editor's does with
+    /// `startofline` off. To an end it goes to that end's line: to
+    /// the last, a window that shows it already stays where it is,
+    /// as his editor's does, with whatever rows of nothing a key
+    /// left under it.
     pub fn scroll(&self, by: Move) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         let was = screen.vi_mode_cursor.point.line;
-        // But to an end, the cursor comes to the column a run of j
-        // and k wants, or the one it's in, wherever a shorter line
-        // leaves it: his editor keeps both through these keys.
-        let wanted = match (by, self.wanted.load(Ordering::Relaxed)) {
-            (Move::Top | Move::Bottom, _) => NOWHERE,
-            (_, NOWHERE) => screen.vi_mode_cursor.point.column.0,
-            (_, wanted) => wanted,
+        // The cursor comes to the column a run of j and k wants, or
+        // the one it's in, wherever a shorter line leaves it: his
+        // editor keeps both through these keys.
+        let wanted = match self.wanted.load(Ordering::Relaxed) {
+            NOWHERE => screen.vi_mode_cursor.point.column.0,
+            wanted => wanted,
         };
         self.wanted.store(wanted, Ordering::Relaxed);
         let hidden = self.hidden(&screen);
@@ -914,8 +915,6 @@ impl Joined {
                 bare.set(0);
                 screen.scroll_display(Scroll::Top);
                 screen.vi_mode_cursor.point.line = screen.topmost_line();
-                screen.vi_motion(ViMotion::FirstOccupied);
-                rest(&mut screen);
             }
             Move::Bottom => {
                 // Rows of nothing stay under a last line that's shown
@@ -923,18 +922,14 @@ impl Joined {
                 view::rests(&mut screen, &hidden, bare, true);
                 screen.scroll_display(Scroll::Bottom);
                 screen.vi_mode_cursor.point.line = screen.bottommost_line();
-                // Twice, so a line the screen wrapped is gone to the
-                // start of, and not the start of its last row.
-                screen.vi_motion(ViMotion::FirstOccupied);
-                screen.vi_motion(ViMotion::FirstOccupied);
-                rest(&mut screen);
             }
+            Move::Line(count) => view::to(&mut screen, &hidden, bare, count),
             Move::Put(at) => view::put(&mut screen, &hidden, bare, at),
             Move::Onto(at, count) => view::onto(&mut screen, &hidden, bare, at, count),
         }
         // On the line it was on the cursor is left where it is, even
         // past the line's last letter, where the cell's own may be.
-        if wanted != NOWHERE && screen.vi_mode_cursor.point.line != was {
+        if screen.vi_mode_cursor.point.line != was {
             settle(&mut screen, wanted);
         }
         select::follow(&mut screen);
@@ -1322,16 +1317,6 @@ fn seat(screen: &mut Term<Listener>) {
     let (top, bottom) = (screen.topmost_line(), screen.bottommost_line());
     let point = &mut screen.vi_mode_cursor.point;
     point.line = point.line.clamp(top, bottom);
-}
-
-/// Brings the window's own cursor to its row's first square where the
-/// row holds nothing: the screen's own key to a row's first letter
-/// goes to the last square of one with none, and Vim's to the first.
-fn rest(screen: &mut Term<Listener>) {
-    let point = screen.vi_mode_cursor.point;
-    if screen.grid()[point.line][point.column].c == ' ' {
-        screen.vi_mode_cursor.point.column = Column(0);
-    }
 }
 
 /// Moves the window's own cursor once, as Vim's key for the motion
@@ -2119,6 +2104,54 @@ mod tests {
     }
 
     #[test]
+    fn g_and_g_g_go_to_an_end_or_the_line_a_count_names_in_the_cursor_s_column() {
+        // Sixty-one rows on a screen of twelve, shown from line 26.
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 30);
+        let after = |what: &str, at: (u16, u16), line: &str, back: usize| {
+            let ((stands, says), shows) = (stood(&joined), joined.back());
+            assert_eq!(
+                (stands, says.as_str(), shows),
+                (at, line, back),
+                "after {what}"
+            );
+        };
+        after("thirty k", (3, 5), "line 31", 24);
+        // A count names a line from the oldest the screen keeps. The
+        // cursor keeps its column, as his editor's does with
+        // `startofline` off, and the view goes after it as after any
+        // jump: a line far off is put in its middle.
+        joined.scroll(Move::Line(9));
+        after("9G", (3, 5), "line 9", 46);
+        // One shown with his margin moves no view.
+        joined.scroll(Move::Line(10));
+        after("10G", (3, 6), "line 10", 46);
+        // A line shorter than the column has the cursor on its last
+        // letter, and a longer one after gives the column back.
+        joined.go(Motion::LineEnd, 1);
+        joined.scroll(Move::Line(5));
+        after("5G", (5, 4), "line 5", 49);
+        joined.scroll(Move::Line(12));
+        after("12G", (6, 7), "line 12", 45);
+        // Past the last line it's the last, as G alone, and the ends
+        // keep the column as a counted line does.
+        joined.scroll(Move::Line(99));
+        after("99G", (2, 11), "end", 0);
+        joined.scroll(Move::Top);
+        after("g g", (5, 0), "line 1", 49);
+        joined.scroll(Move::Bottom);
+        after("G", (2, 11), "end", 0);
+        // A selection's end goes with the cursor.
+        joined.select(Span::Lines);
+        joined.scroll(Move::Line(59));
+        after("59G selecting", (6, 9), "line 59", 0);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)), "V then 59G");
+    }
+
+    #[test]
     fn o_goes_to_the_selection_s_other_end_the_view_after_it_and_the_keys_move_that_end() {
         let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
                       printf end; sleep 30";
@@ -2260,14 +2293,16 @@ mod tests {
         // nothing under it, and the cursor to the last line.
         joined.scroll(Move::Screen { back: false });
         after("a screen on to the end", ((2, 2), "end", 0));
+        // To an end the cursor keeps its column too, or the line's
+        // last letter where it's shorter.
         joined.scroll(Move::Top);
-        after("the top", ((0, 0), "line 1", 19));
+        after("the top", ((5, 0), "line 1", 19));
         // Down from the oldest line to the newest brings the view home.
         joined.go(Motion::Down, 99);
-        after("every j", ((0, 11), "end", 0));
+        after("every j", ((2, 11), "end", 0));
         joined.scroll(Move::Top);
         joined.scroll(Move::Bottom);
-        after("the bottom", ((0, 11), "end", 0));
+        after("the bottom", ((2, 11), "end", 0));
     }
 
     /// A cell that draws thirty lines and, told to, clears its screen
@@ -2542,12 +2577,12 @@ mod tests {
         joined.scroll(Move::Bottom);
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((0, 5), "most".into()), 0)
+            (((3, 5), "most".into()), 0)
         );
         told_until(&joined, "last");
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((0, 5), "last".into()), 0)
+            (((3, 5), "last".into()), 0)
         );
     }
 
@@ -2667,7 +2702,7 @@ mod tests {
         let past = twelve(25..=30, &["end"]);
         assert_eq!(
             (every_row(&joined), stood(&joined)),
-            (past, ((0, 6), "end".into())),
+            (past, ((2, 6), "end".into())),
             "after G"
         );
         joined.scroll(Move::Top);
@@ -2786,7 +2821,7 @@ mod tests {
         // last line is shown: G goes to it and the window stays.
         joined.scroll(Move::Bottom);
         let shown = |joined: &Joined| (every_row(joined), stood(joined), joined.back());
-        let on = |word: &str| ((0, 11), word.to_owned());
+        let on = |word: &str| ((3, 11), word.to_owned());
         let words = ["end", "line 31", "line 32", "line 33", "line 34", "more"];
         let filled = (twelve(25..=30, &words), on("more"), 0);
         assert_eq!(shown(&joined), filled, "after G");
@@ -2929,13 +2964,15 @@ mod tests {
 
     #[test]
     fn a_last_line_the_screen_wrapped_is_followed_from_any_of_its_rows() {
-        // G goes to the start of the cell's last line, which is a row
-        // above the screen's last where the line is wider than it.
+        // The cell's last line begins a row above the screen's last
+        // where the line is wider than it: k goes to that row, and
+        // the cell is followed from there still.
         let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
                       printf '%050d' 7; read -r go; printf '\\nlater\\n%050d' 8; sleep 30";
         let (joined, _, _) = shown(script, "0007");
         joined.stand(true);
-        joined.scroll(Move::Bottom);
+        joined.go(Motion::Up, 1);
+        joined.go(Motion::LineStart, 1);
         assert_eq!(
             (stood(&joined), joined.back()),
             (((0, 4), "0".repeat(40)), 0)
@@ -3164,7 +3201,7 @@ mod tests {
         told_until(&joined, "last");
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((0, 5), "last".into()), 0)
+            (((3, 5), "last".into()), 0)
         );
     }
 
@@ -4052,6 +4089,7 @@ mod tests {
         let (joined, _, _) = shown(&format!("printf '{BOXED}'; sleep 30"), "$ last");
         joined.stand(true);
         joined.scroll(Move::Top);
+        joined.go(Motion::LineStart, 1);
         joined.go(Motion::Down, 1);
         joined
     }
