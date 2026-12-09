@@ -851,4 +851,40 @@ mod tests {
             "the torn line is left as it was, and the carry is whole after it"
         );
     }
+
+    // A lead's order of 9 December 2026: the record took whatever
+    // mode its maker's mask left it, so who else could read it, or
+    // write it, hung on how the node was started.
+    #[test]
+    fn a_record_of_carries_is_made_for_its_own_account_alone() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("state").join("carries.jsonl");
+        let line = json!({"by": "WCJQSG", "address": "HARBOR", "why": "its camera"});
+        keep(&file, &line).expect("kept");
+        let mode = std::fs::metadata(&file).expect("it stands").permissions();
+        assert_eq!(
+            mode.mode() & 0o777,
+            0o600,
+            "its own account's to read and write, and no other's"
+        );
+    }
+
+    // And one made before then, which others may read, is shut to
+    // them as it is written again.
+    #[test]
+    fn a_record_of_carries_others_may_read_is_shut_to_them_as_it_is_written_again() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("carries.jsonl");
+        let first = json!({"by": "WCJQSG", "address": "HARBOR", "why": "its camera"});
+        std::fs::write(&file, format!("{first}\n")).expect("a line kept before");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("its mode");
+        let second = json!({"by": "WM4KSZ", "address": "THREAD", "why": "the Mac"});
+        keep(&file, &second).expect("kept");
+        let mode = std::fs::metadata(&file).expect("it stands").permissions();
+        assert_eq!(mode.mode() & 0o777, 0o600, "it is shut to others");
+        let lines = std::fs::read_to_string(&file).expect("read");
+        assert_eq!(lines, format!("{first}\n{second}\n"), "and keeps each line");
+    }
 }
