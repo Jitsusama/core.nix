@@ -1880,6 +1880,42 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn words_holding_one_link_into_a_places_checkout_begin_where_it_points() {
+        let disk =
+            places::tests::home().fetching(BASIN, "https://mirror.example.org/owner/basin.git");
+        let begun =
+            |said: &str| folder(asked(None, Path::new("/home/kestrel")), &words(said), &disk);
+        assert_eq!(
+            begun(
+                "startup a cell to holistically review https://mirror.example.org/owner/basin/pull/7"
+            ),
+            Ok(PathBuf::from(BASIN))
+        );
+        assert_eq!(
+            begun("look at https://mirror.example.org/owner/basin/tree/main/system/reef/src first"),
+            Ok(PathBuf::from(BASIN).join("system/reef")),
+            "words around it change nothing of where the link points"
+        );
+    }
+
+    #[test]
+    fn words_holding_one_link_begin_in_its_owners_repository_checked_out_here() {
+        let disk = Held::of(&["/home/kestrel/src/example.org/owner/skiff"], &[]);
+        let begun = |said: &str| folder(asked(None, Path::new("/tmp")), &words(said), &disk);
+        for said in [
+            "startup a cell to holistically review https://example.org/owner/skiff/pull/7",
+            "review https://example.org/owner/skiff/pull/7 for me",
+            "review <https://example.org/owner/skiff/pull/7>.",
+        ] {
+            assert_eq!(
+                begun(said),
+                Ok(PathBuf::from("/home/kestrel/src/example.org/owner/skiff")),
+                "{said}"
+            );
+        }
+    }
+
+    #[test]
     fn words_holding_two_links_or_a_folder_named_begin_as_words_alone_do() {
         let disk = Held::of(
             &[
