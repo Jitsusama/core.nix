@@ -1911,6 +1911,84 @@ mod tests {
         );
     }
 
+    // Our council on the pins before these (000089, F9 and F15): a
+    // number is read whole wherever it stands, and each pin of that
+    // varied the key's code. These are 27 and the code of Ctrl+C in
+    // their last eight bits or their last thirty-two, and no more.
+    #[test]
+    fn a_number_that_only_ends_as_one_read_does_spells_no_close() {
+        for spelling in [
+            &b"283;5;99~"[..],
+            b"4294967323;5;99~",
+            b"27;5;4294967395~",
+            b"4294967395;5u",
+            b"99;4294967301u",
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+    }
+
+    // The same council (F1, F7 and F16): what a spelling holds
+    // after the fields read is passed over, and a number led by
+    // noughts is read as that number. Each was held only by a test
+    // of how long a spelling is kept, which rested on one and then
+    // the other without naming either.
+    #[test]
+    fn fields_after_those_read_are_passed_over_and_noughts_lead_a_number_unread() {
+        for (spelling, key) in [
+            (&b"99;5;0u"[..], Key::CtrlC),
+            (b"100;5;1;2u", Key::Ended),
+            (b"99:67:99;5:1:9u", Key::CtrlC),
+            (b"27;5;99;0~", Key::CtrlC),
+            (b"27;5;100;;~", Key::Ended),
+            (b"099;5u", Key::CtrlC),
+            (b"0100;05u", Key::Ended),
+            (b"027;005;099~", Key::CtrlC),
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), Some(key), "{said} is spelt");
+        }
+    }
+
+    // The same council (F18): a joined program can have the
+    // terminal answer into the window's input, and what such a
+    // reply opens with after its escape is not the bracket. The pin
+    // below tries a letter; these are the bytes replies use, each
+    // followed by what would spell Ctrl+C after a bracket.
+    #[test]
+    fn what_a_terminals_reply_opens_with_after_an_escape_opens_no_spelling() {
+        for opens in *b"]P_^OX" {
+            let mut reply = vec![ESCAPE, opens];
+            reply.extend_from_slice(b"[99;5u");
+            assert!(
+                heard_of(&reply).iter().all(Option::is_none),
+                "an escape and {:?} open none",
+                char::from(opens)
+            );
+        }
+    }
+
+    // The same council (F2): the test of how long a spelling is
+    // kept sizes what it types from the bound itself, so it holds
+    // at whatever the bound is. These are written out: 24 bytes
+    // after the escape are kept, and 25 are not.
+    #[test]
+    fn a_spelling_of_24_bytes_is_kept_and_one_of_25_is_not() {
+        let kept = b"\x1b[00000000000000000099;5u";
+        let long = b"\x1b[000000000000000000099;5u";
+        assert_eq!((kept.len(), long.len()), (25, 26), "each with its escape");
+        assert_eq!(
+            heard_of(kept).last(),
+            Some(&Some(Key::CtrlC)),
+            "24 bytes are kept"
+        );
+        assert!(
+            heard_of(long).iter().all(Option::is_none),
+            "25 spell no key this window knows"
+        );
+    }
+
     #[test]
     fn a_key_spelt_out_is_heard_at_the_byte_that_ends_it() {
         let said = heard_of(b"\x1b[99;5u");
@@ -1951,9 +2029,11 @@ mod tests {
     // or not the letter opened a spelling. What follows it here
     // would spell Ctrl+C had it opened one. Our council on these
     // pins (000087, F12) found that held and not that the letter
-    // ends the escape before it: a bracket after the letter opens
-    // no spelling either, and a close as a byte after it is read
-    // for itself.
+    // ends the escape before it, which the bracket after the letter
+    // holds alone: it opens no spelling. A close as a byte after
+    // the letter is read for itself, as a control byte is wherever
+    // it comes, and holds nothing of the escape (000089, F3, F8,
+    // F14 and F21).
     #[test]
     fn a_spelling_cut_short_is_dropped_and_what_cut_it_read_for_itself() {
         assert_eq!(

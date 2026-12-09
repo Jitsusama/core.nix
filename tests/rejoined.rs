@@ -1072,11 +1072,7 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let go = dir.path().join("go");
     // The join waits to be told to end, so the key is typed at it.
-    let join = format!(
-        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}' && printf 'told to %s' \"$end\"\nexit 7",
-        go = go.display()
-    );
-    stand_ins_ending(dir.path(), 1, &join);
+    stand_ins_ending(dir.path(), 1, &join_told_to_end(&go));
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1086,14 +1082,13 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     window.press("\u{3}");
     let _open = told_to_end(&go);
 
+    // Read from what the window said before it stays, so a join
+    // that went before it was told fails here at once and not after
+    // the wait for words that never come (000089, F20).
+    let before = window.said_before("Ctrl+C closes this window.");
     assert!(
-        window.says("told to end"),
-        "the join ran until it was told, past the key: {:?}",
-        window.said
-    );
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
+        (before.as_deref()).is_some_and(|before| before.contains(TOLD_TO_END)),
+        "the join ran until it was told, past the key, and the window stays: {before:?}, {:?}",
         window.said
     );
     window.press("\u{3}");
@@ -1310,6 +1305,22 @@ fn ctrl_d_spelt_out_by_either_keyboard_protocol_closes_a_window_that_stays() {
     }
 }
 
+/// What a join that waits to be told to end says once it is told
+/// ([`join_told_to_end`]), in the word [`told_to_end`] writes it.
+const TOLD_TO_END: &str = "told to end";
+
+/// The script of a join that leaves the terminal handing keys on as
+/// bytes, says `typing` and then waits on the fifo `go` it makes,
+/// says what it was told there and ends with 7. It is written here
+/// alone, beside what tells it and what its tests read of it (our
+/// council on these pins, 000089, F6).
+fn join_told_to_end(go: &Path) -> String {
+    format!(
+        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}' && printf 'told to %s' \"$end\"\nexit 7",
+        go = go.display()
+    )
+}
+
 /// Tells the join that waits on the fifo `go` to end. The fifo is
 /// opened to read as well, so the open waits on no join: one that is
 /// gone leaves the test to fail at what the window says, not to hang
@@ -1371,11 +1382,7 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let go = dir.path().join("go");
     // The join waits to be told to end, so the key is typed at it.
-    let join = format!(
-        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}' && printf 'told to %s' \"$end\"\nexit 7",
-        go = go.display()
-    );
-    stand_ins_ending(dir.path(), 1, &join);
+    stand_ins_ending(dir.path(), 1, &join_told_to_end(&go));
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1385,14 +1392,13 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     window.press("\u{4}");
     let _open = told_to_end(&go);
 
+    // Read from what the window said before it stays, so a join
+    // that went before it was told fails here at once and not after
+    // the wait for words that never come (000089, F20).
+    let before = window.said_before("Ctrl+C closes this window.");
     assert!(
-        window.says("told to end"),
-        "the join ran until it was told, past the key: {:?}",
-        window.said
-    );
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
+        (before.as_deref()).is_some_and(|before| before.contains(TOLD_TO_END)),
+        "the join ran until it was told, past the key, and the window stays: {before:?}, {:?}",
         window.said
     );
     window.press("\u{4}");
