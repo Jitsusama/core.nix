@@ -286,8 +286,9 @@ enum Action {
     /// beside it are not weighed. Read it once the node has been up
     /// some minutes: a link says its machine before its sessions.
     /// Nothing is ended or dialled by asking. A node started before
-    /// it took this word refuses it, and one that weighs more than
-    /// this build reads is not printed short: both fail, saying why.
+    /// it took this word refuses it, an answer that names nothing it
+    /// weighed is not printed, and one that weighs more than this
+    /// build reads is not printed short: each fails, saying why.
     #[command(after_help = "Example:\n  mycelium business")]
     Business(Lines),
     /// Prints the questions and holds the mesh waits on.
@@ -7012,8 +7013,8 @@ fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
 fn print_business(socket: &Path) -> io::Result<()> {
     use mycelium::wire::Linked;
     let unread = |said: &mycelium::wire::Business| -> Vec<String> {
-        let read = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
-        said.weighs.iter().filter(read).cloned().collect()
+        let unknown = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
+        said.weighs.iter().filter(unknown).cloned().collect()
     };
     match Client::connect(socket)?.ask(&Request::Business)? {
         Ok(Response::Business(said)) if said.weighs.is_empty() => Err(io::Error::other(
