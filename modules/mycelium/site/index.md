@@ -14,7 +14,12 @@ Nothing on it acts on the network.
   doesn't stand by it; else by
   the cell that made it, where the node says which did; else by the cell it talks
   with most, where that one carries more talk than it does, and
-  otherwise by none. A cell others stand by has a thin ring round it, with them seeded round it
+  otherwise by none. Who a cell's node found asking for it, read off
+  its own book, places nothing: the cell's drawer says it, and a thin
+  line in short dashes joins the two where both are drawn and the cell
+  doesn't already hang from that one on a made line, faint until one
+  of the two is chosen.
+  A cell others stand by has a thin ring round it, with them seeded round it
   like the seeds of a sunflower inside the ground they share; one of
   them that others stand by in turn has a ring and a ground of its own,
   further out. A cell half the others talk with stands at the middle of
