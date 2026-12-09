@@ -76,11 +76,24 @@ Programs run beside the repository rather than built into the command:
   main's: a tree is the head's to mend only where git wrote main's
   beside it. An empty copy still ends well, so the yes is the line
   the gate says of the commit, and `merge-train.sh land` moves main
-  only on that line.
+  only on that line. `merge-gate.sh --owes SHA` asks of a tip nothing
+  is built at yet only whether a head it lays owes the tests a change
+  under `src/share` waits for: it ends 1 where one does, naming the
+  head and the command that builds them there, and 0 where none
+  does. It reads no count and no check, so that 0 is no yes, and it
+  reads the tip against the main it was made on where main has moved
+  since.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
-  gate lets it. Where main moved under the tip first, `land` lays its
+  gate lets it. Before it pushes, `make` asks main's gate whether a
+  head owes the tests a change under `src/share` waits for, as
+  `--owes` says, and makes no train where one does, saying the
+  command that builds them at the head: until 9 December 2026 they
+  were first said as the tip landed, once its checks had been built,
+  and no build at a tip answers them. Where the gate can't be read,
+  or ends without saying, no train is made either. Where main moved
+  under the tip first, `land` lays its
   heads again onto main as it is and asks the gate whether the pass
   kept at the tip carries, as `--remade` says: it lands with no second
   run of the checks, or says which tip to build them at where a head

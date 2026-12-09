@@ -39,6 +39,11 @@
 # and takes no other, since anyone who can push a branch could push a
 # train dated as no landing allows, or under another's name. The tip is pushed as train/<its
 # first twelve>, so a builder can fetch it, and said on the last line.
+# Before it pushes, make asks main's gate whether a head owes the
+# tests a change under src/share waits for (merge-gate.sh --owes), and
+# where one does it makes no train, saying the command that builds
+# them at the head: no build at a tip answers them, so none is begun
+# at one that would wait on them.
 # Build every check the gate asks of a merge there, as the gate names
 # them:
 #
@@ -272,6 +277,40 @@ make_train() {
   if ((${#riding[@]} == 0)); then
     echo "merge-train: nothing rides, so there's no train to make." >&2
     exit 1
+  fi
+  # Main's gate is asked of the tip laid here, before anything is
+  # pushed, whether a head owes the tests a change under src/share
+  # waits for: they are built at a head, about 16 minutes, and no
+  # build at a tip answers them, so a train made before they passed
+  # had its checks built and was refused as it landed. Until 9
+  # December 2026 that refusal was the first said of them, and that
+  # day one head's checks were built at a tip six times running. The
+  # gate names each head and the one command; nothing is pushed, so
+  # no check is built at a tip that would wait. Not asked where a
+  # landing lays a passed tip again, which the gate judges whole. The
+  # copy is read whole before it runs, off no pipe: the gate ends
+  # well partway down it, and git would be stopped still writing.
+  if [[ -z ${laying_again} ]]; then
+    local gate owed=0
+    if ! gate=$(git show "${main_ref}:scripts/merge-gate.sh"); then
+      echo "merge-train: main's copy of scripts/merge-gate.sh couldn't be" \
+        "read, as git says above, so nothing says whether a head owes" \
+        "tests and no train is pushed: make it again." >&2
+      exit 1
+    fi
+    bash -s -- --owes "${tip}" <<< "${gate}" > /dev/null || owed=$?
+    if ((owed == 1)); then
+      echo "merge-train: so no train is made of ${riding[*]}: ${tip:0:12} is" \
+        "the tip laid here, pushed nowhere, and nothing is to be built at" \
+        "it." >&2
+      exit 1
+    fi
+    if ((owed != 0)); then
+      echo "merge-train: the gate ended ${owed} without saying whether" \
+        "${tip:0:12} owes tests, so no train is pushed. What stopped it is" \
+        "said above: make the train again." >&2
+      exit 1
+    fi
   fi
   sweep "${main}"
   local made_before

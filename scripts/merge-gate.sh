@@ -32,6 +32,7 @@ trap '
 #   merge-gate.sh --asks
 #   merge-gate.sh --asks --after
 #   merge-gate.sh --remade PASSED SHA
+#   merge-gate.sh --owes SHA
 #
 # A merge waits for the checks that prove the join, and no longer for the
 # release builds and their tests: on 5 December 2026 those took 29 of a
@@ -127,6 +128,22 @@ trap '
 # every such writer was sent to build. Any other end is no answer of
 # the gate's, as said where it is made, below.
 #
+# --owes asks of SHA, a train's tip nothing is built at yet, only
+# whether it owes the tests a change under a folder named below waits
+# for, at a head where they aren't kept. `merge-train.sh make` asks it
+# of the tip it has laid, before it pushes it: until 9 December 2026
+# the tests were first said as a tip landed, once the checks a merge
+# waits for had been built there, and that day a program landing one
+# head under src/share for its writer built those checks at a tip six
+# times running, each refused for tests no build at a tip answers.
+# Asked so, the gate ends 1 where they are owed, naming each head and
+# the command that builds them there, and 0 where none is, saying so.
+# It reads no count and no check kept at the tip, so its 0 is no yes
+# to a merge: the tip is asked of whole as it lands. Main may have
+# moved since the tip was made, so where the tip no longer holds main
+# it is read against the main it was made on, the first of its own
+# first parents that main's line holds.
+#
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
 # by, and read whole before any of it runs, so a copy git can't show
@@ -202,7 +219,8 @@ holds() {
 usage="Name the commit by its whole sha: merge-gate.sh SHA, or merge-gate.sh --after SHA"
 usage+="; or ask for the checks by name, and no commit: merge-gate.sh --asks, or"
 usage+=" merge-gate.sh --asks --after; or name a passed tip made again on a main that"
-usage+=" moved, both whole: merge-gate.sh --remade PASSED SHA"
+usage+=" moved, both whole: merge-gate.sh --remade PASSED SHA; or ask only whether a"
+usage+=" tip owes tests, before anything is built at it: merge-gate.sh --owes SHA"
 asks=0
 if [[ ${1:-} == --asks ]]; then
   asks=1
@@ -223,6 +241,14 @@ if ((!asks && !after_landing)) && [[ ${1:-} == --remade ]]; then
   fi
   passed_at=$2
   shift 2
+fi
+# Whether only the tests a tip owes are asked of it, before anything
+# is built there; asked of a tip alone, never of a landing or of a
+# tip made again, whose pass is read with them.
+owes=0
+if ((!asks && !after_landing)) && [[ -z ${passed_at} && ${1:-} == --owes ]]; then
+  owes=1
+  shift
 fi
 if ((asks)); then
   if (($# != 0)); then
@@ -393,6 +419,24 @@ if ((after_landing)); then
   end_as 0
 fi
 holds "${main}" "${sha}"
+# Asked only what tests a tip owes, a main that moved since the tip
+# was made refuses nothing: what the tip changes is read against the
+# main it was made on, as the landing reads a tip made again, and
+# whether it holds main is asked as it lands.
+if ((owes && !held)); then
+  line=$(git rev-list --first-parent "${main}")
+  its_line=$(git rev-list --first-parent "${sha}")
+  was=$(awk 'FNR == NR { on[$0] = 1; next } $0 in on { print; exit }' \
+    <(printf '%s\n' "${line}") <(printf '%s\n' "${its_line}"))
+  if [[ -z ${was} ]]; then
+    echo "merge-gate: ${sha:0:12} is made on no main of main's own line, so" \
+      "nothing says what it changes against main: make the train on main," \
+      "naming each head." >&2
+    end_as 1
+  fi
+  main=${was}
+  held=1
+fi
 if ((!held)); then
   echo "merge-gate: ${sha:0:12} doesn't hold main as it is now, ${main:0:12}," \
     "so what it merges into was never built. A train's tip whose checks" \
@@ -442,96 +486,101 @@ write_out() {
       git -c core.symlinks=false checkout-index -a --prefix="${under}" || unwritten=$?
   fi
 }
-# A tree git can't write out is the head's to mend, and no asking
-# again would change it, only where git writes main's own out beside
-# it: a disk that is full or a scratch folder gone fails for both and
-# says nothing of the head, nor does a git a signal stopped. Until
-# the change after 7 December 2026 the gate ended there as git did,
-# and until the one after that it refused the head whatever had
-# failed.
-write_out "${sha}" index tree
-if ((unwritten > 128)); then
-  echo "merge-gate: git was stopped writing ${sha:0:12}'s tree out, ending" \
-    "${unwritten}, so the gate judged nothing. Ask once more." >&2
-  exit 4
-fi
-if ((unwritten)); then
-  write_out "${main}" main-index main-tree
-  if ((unwritten)); then
-    echo "merge-gate: git can't write ${sha:0:12}'s tree out, nor main's own," \
-      "${main:0:12}, beside it, as it says above: that is this machine's to" \
-      "mend, the folder its scratch is made in first, and says nothing of" \
-      "the head, so the gate judged nothing." >&2
+# Asked only what tests a tip owes, none of the counts is read: they
+# are read of the tip as it lands, as they are of any head.
+rises=""
+if ((!owes)); then
+  # A tree git can't write out is the head's to mend, and no asking
+  # again would change it, only where git writes main's own out beside
+  # it: a disk that is full or a scratch folder gone fails for both and
+  # says nothing of the head, nor does a git a signal stopped. Until
+  # the change after 7 December 2026 the gate ended there as git did,
+  # and until the one after that it refused the head whatever had
+  # failed.
+  write_out "${sha}" index tree
+  if ((unwritten > 128)); then
+    echo "merge-gate: git was stopped writing ${sha:0:12}'s tree out, ending" \
+      "${unwritten}, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
-  echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above," \
-    "where it wrote main's own, so main's rule can't read its counts and it" \
-    "doesn't merge: mend the path git names." >&2
-  end_as 1
-fi
-rule=nix/counts.sh
-# Each commit's entry for the rule, read outside any condition so a commit
-# git can't read stops the gate with git's own words. Only a file's mode
-# holds it as a file, rather than as a link or not at all.
-main_rule=$(git ls-tree "${main}" -- "${rule}")
-head_rule=$(git ls-tree "${sha}" -- "${rule}")
-as_file='^100(644|755) blob '
-if [[ ! ${main_rule} =~ ${as_file} ]]; then
-  echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
-    "${sha:0:12}'s counts: put the rule back on main first." >&2
-  end_as 1
-fi
-if [[ ! ${head_rule} =~ ${as_file} ]]; then
-  echo "merge-gate: ${sha:0:12} doesn't keep ${rule} as a file, so main would" \
-    "have nothing to judge the next head by: keep the rule." >&2
-  end_as 1
-fi
-git show "${main}:${rule}" > "${scratch}/counts.sh"
-raised=""
-for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
-  # Main's entry read outside any condition, as the rule's is; one that
-  # isn't a file is no list, the strictest reading.
-  main_entry=$(git ls-tree "${main}" -- "${list}")
-  main_list=""
-  if [[ ${main_entry} =~ ${as_file} ]]; then
-    main_list=$(git show "${main}:${list}")
+  if ((unwritten)); then
+    write_out "${main}" main-index main-tree
+    if ((unwritten)); then
+      echo "merge-gate: git can't write ${sha:0:12}'s tree out, nor main's own," \
+        "${main:0:12}, beside it, as it says above: that is this machine's to" \
+        "mend, the folder its scratch is made in first, and says nothing of" \
+        "the head, so the gate judged nothing." >&2
+      exit 4
+    fi
+    echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above," \
+      "where it wrote main's own, so main's rule can't read its counts and it" \
+      "doesn't merge: mend the path git names." >&2
+    end_as 1
   fi
-  head_list=""
-  if [[ -f "${scratch}/tree/${list}" ]]; then
-    head_list=$(< "${scratch}/tree/${list}")
+  rule=nix/counts.sh
+  # Each commit's entry for the rule, read outside any condition so a commit
+  # git can't read stops the gate with git's own words. Only a file's mode
+  # holds it as a file, rather than as a link or not at all.
+  main_rule=$(git ls-tree "${main}" -- "${rule}")
+  head_rule=$(git ls-tree "${sha}" -- "${rule}")
+  as_file='^100(644|755) blob '
+  if [[ ! ${main_rule} =~ ${as_file} ]]; then
+    echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
+      "${sha:0:12}'s counts: put the rule back on main first." >&2
+    end_as 1
   fi
-  # Each line against main's, read as counts.sh reads it: the long list's
-  # whole, as one path, and the suppressions' as "path count". One main
-  # lacks, or a count above main's, raises the list, and a suppression line
-  # that isn't a path and a count above 0 is refused as it stands, as is a
-  # line with a space at either end, which counts.sh would read as another
-  # path than the one it's keyed by here.
-  whole=0
-  if [[ ${list} == nix/long-files-waiting.txt ]]; then whole=1; fi
-  # Under LC_ALL=C, as counts.sh reads the lists, so a space outside ASCII
-  # is no space to either.
-  raised+=$(LC_ALL=C awk -v list="${list}" -v whole="${whole}" '
-    { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
-    /^#/ || $0 == "" { next }
-    whole { key = $0; n = 1 }
-    !whole { key = $1; n = NF > 1 ? $2 : 1 }
-    FNR == NR { main[key] = n; next }
-    $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
-    !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
-      print list ": \"" $0 "\" is not a path and a count above 0"
-      next
-    }
-    n + 0 > main[key] + 0 && whole { print list ": " key " " n ", main has " main[key] + 0 }
-    n + 0 > main[key] + 0 && !whole { print "rise " key " " main[key] + 0 " " n }
-  ' <(printf '%s\n' "${main_list}") <(printf '%s\n' "${head_list}"))$'\n'
-done
-rises=$(sed -n 's/^rise //p' <<< "${raised}")
-raised=$(sed '/^$/d; /^rise /d' <<< "${raised}")
-if [[ -n ${raised} ]]; then
-  echo "${raised}" >&2
-  echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
-    "fix the code the line names rather than listing it." >&2
-  end_as 1
+  if [[ ! ${head_rule} =~ ${as_file} ]]; then
+    echo "merge-gate: ${sha:0:12} doesn't keep ${rule} as a file, so main would" \
+      "have nothing to judge the next head by: keep the rule." >&2
+    end_as 1
+  fi
+  git show "${main}:${rule}" > "${scratch}/counts.sh"
+  raised=""
+  for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
+    # Main's entry read outside any condition, as the rule's is; one that
+    # isn't a file is no list, the strictest reading.
+    main_entry=$(git ls-tree "${main}" -- "${list}")
+    main_list=""
+    if [[ ${main_entry} =~ ${as_file} ]]; then
+      main_list=$(git show "${main}:${list}")
+    fi
+    head_list=""
+    if [[ -f "${scratch}/tree/${list}" ]]; then
+      head_list=$(< "${scratch}/tree/${list}")
+    fi
+    # Each line against main's, read as counts.sh reads it: the long list's
+    # whole, as one path, and the suppressions' as "path count". One main
+    # lacks, or a count above main's, raises the list, and a suppression line
+    # that isn't a path and a count above 0 is refused as it stands, as is a
+    # line with a space at either end, which counts.sh would read as another
+    # path than the one it's keyed by here.
+    whole=0
+    if [[ ${list} == nix/long-files-waiting.txt ]]; then whole=1; fi
+    # Under LC_ALL=C, as counts.sh reads the lists, so a space outside ASCII
+    # is no space to either.
+    raised+=$(LC_ALL=C awk -v list="${list}" -v whole="${whole}" '
+      { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+      /^#/ || $0 == "" { next }
+      whole { key = $0; n = 1 }
+      !whole { key = $1; n = NF > 1 ? $2 : 1 }
+      FNR == NR { main[key] = n; next }
+      $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
+      !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
+        print list ": \"" $0 "\" is not a path and a count above 0"
+        next
+      }
+      n + 0 > main[key] + 0 && whole { print list ": " key " " n ", main has " main[key] + 0 }
+      n + 0 > main[key] + 0 && !whole { print "rise " key " " main[key] + 0 " " n }
+    ' <(printf '%s\n' "${main_list}") <(printf '%s\n' "${head_list}"))$'\n'
+  done
+  rises=$(sed -n 's/^rise //p' <<< "${raised}")
+  raised=$(sed '/^$/d; /^rise /d' <<< "${raised}")
+  if [[ -n ${raised} ]]; then
+    echo "${raised}" >&2
+    echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
+      "fix the code the line names rather than listing it." >&2
+    end_as 1
+  fi
 fi
 # The one list a count in may rise, as said below.
 suppression_list=nix/suppressions-waiting.txt
@@ -1435,6 +1484,14 @@ say_untested() {
   if [[ -n ${passed_at} && -n ${no_line} ]]; then
     return 0
   fi
+  # Asked before anything is built at the tip, nothing is there to
+  # land again: the train is made once the tests have passed.
+  if ((owes)); then
+    echo "merge-gate: asked before anything is built at ${sha:0:12}, so no check" \
+      "a merge waits for is owed there yet: once the tests pass, make the" \
+      "train again and build the checks at its tip." >&2
+    return 0
+  fi
   if [[ -n ${passed_at} ]]; then
     echo "merge-gate: once they pass there, land ${passed_at} again: it lands where" \
       "it was made, and its pass of the checks last written, no more than" \
@@ -1464,6 +1521,18 @@ owes_tests
 if ((${#untested[@]} > 0)); then
   say_untested
   [[ -z ${passed_at} ]] || end_as 1
+  ((!owes)) || end_as 1
+fi
+# Asked only that, the gate ends here, and says what its end is not:
+# the words `holds main`, which open every yes to a merge, are never
+# said of a tip asked of so.
+if ((owes)); then
+  echo "merge-gate: ${sha:0:12} owes no tests the keeper lacks, read against" \
+    "main at ${main:0:12}: it changes nothing under ${suites_for[*]} there, or" \
+    "the tests are kept as passed wherever it does. That is no yes to a" \
+    "merge: no count and no check was read, and it is asked of whole as" \
+    "it lands."
+  end_as 0
 fi
 if [[ -n ${passed_at} ]]; then
   # Each refusal here ends 3: the pass doesn't carry, and checks built

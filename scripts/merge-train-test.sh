@@ -662,9 +662,43 @@ echo "a ledger" > src/share/ledger.rs
 git add src
 git commit -q -m sharer
 sharer=$(git rev-parse HEAD)
-rode goes "riding ${sharer:0:12}" "a train whose head changes src/share" make "${sharer}"
+# Making the train says so first, before anything is pushed or built:
+# until 9 December 2026 the train was made, its checks built at the
+# tip, and the tests first said as it landed, which no build at a
+# tip answers.
+trains_before=$(git ls-remote origin 'refs/heads/train/*')
+rode refuses "so no train is made of ${sharer:0:12}" \
+  "a train whose head changes src/share and lacks the tests isn't made" make "${sharer}"
+builds="nix-offload there github:Jitsusama/mycelium/${sharer}"
+builds+=" checks.x86_64-linux.mycelium-tests-pass-in-dev"
+if [[ ${said} != *"${builds}"* ]]; then
+  echo "FAIL and the gate's own words name the one command that builds the" \
+    "tests at the head: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} == *"land "*" again"* || ${said} == *"build the checks there"* ]]; then
+  echo "FAIL and nothing sends it to land or to build at a tip that was" \
+    "pushed nowhere: ${said}" >&2
+  failed=1
+fi
+trains_after=$(git ls-remote origin 'refs/heads/train/*')
+if [[ ${trains_after} != "${trains_before}" ]]; then
+  echo "FAIL and no train is pushed for a builder to fetch" >&2
+  failed=1
+fi
+# Asked again as it is, it says the same, having built nothing between.
+rode refuses "so no train is made of ${sharer:0:12}" \
+  "and asked again, the tests still unkept, it isn't made" make "${sharer}"
+# Once they are kept as passed at the head the train is made. The
+# landing's own refusal stands for a tip whose head's tests the
+# keeper here no longer holds, as where its record was lost since.
+printf '{"check":"checks.x86_64-linux.mycelium-tests-pass-in-dev","dir":null}\n' \
+  > "${MERGE_GATE_PASSED}/${sharer}"
+rode goes "riding ${sharer:0:12}" \
+  "a train whose head changes src/share is made once its tests are kept" make "${sharer}"
 shared=$(made)
 pass "${shared}"
+rm "${MERGE_GATE_PASSED}/${sharer}"
 west=$(moves "${west}")
 rode refuses "and no build of its checks would change that" \
   "a tip made again whose head owes the tests is refused outright" land "${shared}"
@@ -806,10 +840,15 @@ west=${landed}
 # only by fetching: moved from that checkout, its own push would tell
 # it, and a train that never fetched again would pass. Where GATE_ENDS
 # is set it judges nothing and ends so, as a gate git failed under does.
+# Asked only what tests a tip owes, as making a train asks it, it is
+# the gate itself and moves nothing: main moves under a landing here.
 git checkout -q -b moving "${west}"
 cat > scripts/merge-gate.sh << 'GATE'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ ${1:-} == --owes ]]; then
+  exec bash "${RACE_GATE}" "$@"
+fi
 move() {
   local at on
   git -C "${MOVES_FROM}" fetch -q origin refs/heads/main
@@ -1230,6 +1269,38 @@ PATH="${work}/unshown:${PATH}" rode refuses \
   "a tip main's copy of the gate couldn't be shown for is said as not judged" \
   land "${unshown}"
 points refs/heads/main "${west}" "and nothing lands, no gate having run"
+# Nor is a train made where nothing says whether a head owes tests:
+# making it asks main's copy of the gate first, and a copy git can't
+# show, or a gate git failed under, has said neither, so nothing is
+# pushed for a builder to begin on.
+unasked=$(adds "${west}" unasked)
+trains_before=$(git ls-remote origin 'refs/heads/train/*')
+PATH="${work}/unshown:${PATH}" rode refuses \
+  "main's copy of scripts/merge-gate.sh couldn't be read" \
+  "a train main's copy of the gate can't be shown for isn't made" make "${unasked}"
+mkdir "${work}/undiffed"
+printf '#!%s\n' "${BASH}" > "${work}/undiffed/git"
+cat >> "${work}/undiffed/git" << UNDIFFED
+if [[ " \$* " == *" diff-tree "* ]]; then
+  echo "fatal: the trees can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+UNDIFFED
+chmod +x "${work}/undiffed/git"
+PATH="${work}/undiffed:${PATH}" rode refuses \
+  "the gate ended 4 without saying whether" \
+  "a train git failed under the gate for, asked what its tip owes, isn't made" \
+  make "${unasked}"
+if [[ ${said} != *"fatal: the trees can't be read"* ]]; then
+  echo "FAIL and what git said as it failed stands above the train's words: ${said}" >&2
+  failed=1
+fi
+trains_after=$(git ls-remote origin 'refs/heads/train/*')
+if [[ ${trains_after} != "${trains_before}" ]]; then
+  echo "FAIL and neither pushes a train" >&2
+  failed=1
+fi
 # A git that ends 1 under the gate ends as the gate's refusal does,
 # and is none: the gate says it judged nothing and ends 4, so the train
 # says the tip wasn't judged. Until the change after 7 December 2026
@@ -1271,6 +1342,9 @@ git checkout -q -b racing "${west}"
 cat > scripts/merge-gate.sh << 'GATE'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ ${1:-} == --owes ]]; then
+  exec bash "${RACE_GATE}" "$@"
+fi
 bash "${RACE_GATE}" "$@"
 git -C "${MOVES_FROM}" fetch -q origin "${RACE_FIRST}"
 git -C "${MOVES_FROM}" push -q origin "${RACE_FIRST}:refs/heads/main"

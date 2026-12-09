@@ -554,4 +554,96 @@ fi
 cd "${work}/tree"
 git push -q -f origin "${main}:main"
 
+# Asked only what tests a tip owes, before anything is built at it,
+# as making a train asks: until 9 December 2026 the tests were first
+# said as a tip landed, once its checks had been built, and no build
+# at a tip answers them. What the gate said is left in `said`.
+owed() {
+  local meant=$1 sha=$2 words=$3 why=$4 code=0
+  said=$(bash "${gate}" --owes "${sha}" 2>&1) || code=$?
+  local did="owes none"
+  ((code == 0)) || did="ends ${code}"
+  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
+    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+none="owes no tests the keeper lacks"
+# A tip that changes nothing under src/share owes none, with no check
+# kept at it, and that is no yes: asked whether it merges, the same
+# tip is refused for the checks it lacks.
+unkept "${other_tip}" "${other}"
+owed "owes none" "${other_tip}" "${none}" \
+  "a tip that changes nothing under src/share owes no tests, nothing built at it"
+if [[ ${said} == *"holds main"* || ${said} != *"That is no yes to a merge"* ]]; then
+  echo "FAIL and its end says it is no yes, in none of a yes's words: ${said}" >&2
+  failed=1
+fi
+expect refuses "${other_tip}" "nothing kept in" \
+  "and the same tip, asked whether it merges, is refused for its checks"
+# One whose head changes src/share is told the head and the one
+# command, and to make the train again, never to land a tip or to
+# build at one.
+unkept "${share_tip}" "${share}"
+owed "ends 1" "${share_tip}" \
+  "nix-offload there github:Jitsusama/mycelium/${share} checks.x86_64-linux.${suite}" \
+  "a tip whose head changes src/share is told the command that builds the tests at the head"
+if [[ ${said} != *"once the tests pass, make the train again"* ||
+  ${said} == *"land ${share_tip} again"* ]]; then
+  echo "FAIL and it is told to make the train again, not to land a tip" \
+    "nothing was built at: ${said}" >&2
+  failed=1
+fi
+# Kept at the head, it owes none, though no check is kept at the tip.
+tested "${share}"
+owed "owes none" "${share_tip}" "${none}" \
+  "a tip whose head's tests are kept owes none, nothing built at the tip"
+# The counts aren't read: a tip that raises a list is refused as it
+# lands, as any head is, and owes no tests.
+lister=$(head_that lister writes nix/long-files-waiting.txt src/long.rs)
+lister_tip=$(laid "${main}" "${lister}")
+pass "${lister_tip}"
+expect refuses "${lister_tip}" "raises a list that only shrinks" \
+  "a tip that raises a list doesn't merge"
+owed "owes none" "${lister_tip}" "no count and no check was read" \
+  "and asked only what tests it owes, it owes none, its counts unread"
+# A main that moved since the tip was made refuses nothing here: the
+# tip is read against the main it was made on, and whether it holds
+# main is asked as it lands.
+git push -q origin "${onward}:main"
+unkept "${share}"
+owed "ends 1" "${share_tip}" \
+  "nix-offload there github:Jitsusama/mycelium/${share} checks.x86_64-linux.${suite}" \
+  "a tip main moved under since it was made is still told the tests its head owes"
+if [[ ${said} == *"doesn't hold main"* ]]; then
+  echo "FAIL and isn't refused for the main that moved: ${said}" >&2
+  failed=1
+fi
+tested "${share}"
+owed "owes none" "${share_tip}" "read against main at ${main:0:12}" \
+  "and owes none once they are kept, read against the main it was made on"
+# A commit on no main of main's own line has no main to be read
+# against, and is refused.
+tree=$(git rev-parse "${share}^{tree}")
+lone=$(git commit-tree "${tree}" -m "a commit on no main")
+owed "ends 1" "${lone}" "is made on no main of main's own line" \
+  "a commit on no main of main's line is refused, asked what tests it owes"
+git push -q -f origin "${main}:main"
+# Asked one way only: beside another question, or of a commit not
+# named whole, it asks nothing.
+asks_nothing() {
+  local code=0
+  said=$(bash "${gate}" "$@" 2>&1) || code=$?
+  if ((code != 1)) || [[ ${said} != *"merge-gate.sh --owes SHA"* ]]; then
+    echo "FAIL the gate asked $* asks nothing and says how to ask: it ends" \
+      "${code}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+asks_nothing --owes --after "${share_tip}"
+asks_nothing --after --owes "${share_tip}"
+asks_nothing --owes "${share_tip:0:12}"
+asks_nothing --owes
+asks_nothing --remade "${share_tip}" --owes "${share_tip}"
+
 finish
