@@ -438,15 +438,15 @@ mod tests {
     // command says them off a room too, where the account that
     // asks is its node's own and the folder it lists holds the
     // reader's own hold, so a record printed under them may be
-    // the reader's own, and the notice said each is another's.
+    // the reader's own, and the notice said each is another's. Our
+    // council on this test (000090, F3, F7 and F13): the notice
+    // says nowhere that a record may be the reader's own, as this
+    // was named; it no longer says each is another's, and the words
+    // it says now are held by the test above.
     #[test]
-    fn a_record_printed_where_the_hold_was_not_read_may_be_the_readers_own() {
+    fn a_notice_says_of_no_record_printed_there_that_it_is_another_holds() {
         let said = of_itself("5e551011");
 
-        assert!(
-            said.contains("any record it prints may be another hold's, and that reader"),
-            "it says what may be, not what is: {said}"
-        );
         assert!(
             !said.contains("is another hold's"),
             "and of no record that it is another's: {said}"
