@@ -319,7 +319,9 @@ impl Joining for Over {
 
     fn stays(&self, code: i32) -> bool {
         use std::io::IsTerminal as _;
-        !self.closes.contains(&code) && io::stdin().is_terminal() && io::stderr().is_terminal()
+        !self.closes.contains(&code)
+            && io::stdin().is_terminal()
+            && crate::lines::read_at_a_terminal()
     }
 
     fn asks(&mut self, line: &str) -> oneshot::Receiver<bool> {

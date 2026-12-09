@@ -57,6 +57,13 @@ pub fn to_terminal(controls: &str) {
     }
 }
 
+/// Whether what is said here is read at a terminal, where someone may
+/// answer it: asked here, so no other module names stderr to learn it.
+pub fn read_at_a_terminal() -> bool {
+    use std::io::IsTerminal as _;
+    std::io::stderr().is_terminal()
+}
+
 /// A log for code that writes to an [`std::io::Write`]: each whole line
 /// written to it is said as [`say`] says one, escaped and in one write,
 /// and a part line waits for the rest of it.
