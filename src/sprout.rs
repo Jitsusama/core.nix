@@ -50,22 +50,21 @@ impl Seed {
         }
     }
 
-    /// The link it leads to: a link alone, or the one link words hold,
-    /// so a line such as `review <link>` begins where the link does.
-    /// Words holding two links or none lead to none.
-    fn link(&self) -> Option<&str> {
-        match self {
-            Self::Link(link) => Some(link),
-            Self::Words(words) => {
-                let mut links = words
-                    .split_whitespace()
-                    .map(unwrapped)
-                    .filter(|word| is_link(word));
-                match (links.next(), links.next()) {
-                    (Some(one), None) => Some(one),
-                    _ => None,
-                }
-            }
+    /// The one link its words hold, so a line such as `review <link>`
+    /// asked from no repository begins where the link does. A link alone
+    /// is judged as a link, so it holds none here, and nor do words
+    /// holding two links or none.
+    fn link_in_words(&self) -> Option<&str> {
+        let Self::Words(words) = self else {
+            return None;
+        };
+        let mut links = words
+            .split_whitespace()
+            .map(unwrapped)
+            .filter(|word| is_link(word));
+        match (links.next(), links.next()) {
+            (Some(one), None) => Some(one),
+            _ => None,
         }
     }
 
@@ -78,11 +77,12 @@ impl Seed {
     }
 }
 
-/// `word` with what a sentence wraps a link in left off: `<` or `(`
-/// before it, and `>`, `)` or a mark ending a clause after it.
+/// `word` with what a sentence wraps a link in left off: a quote, a
+/// backtick, `<` or `(` before it, and those, `>`, `)` or a mark ending
+/// a clause after it.
 fn unwrapped(word: &str) -> &str {
-    word.trim_start_matches(['<', '('])
-        .trim_end_matches(['>', ')', '.', ',', ';', ':', '!', '?'])
+    word.trim_start_matches(['<', '(', '`', '"', '\''])
+        .trim_end_matches(['>', ')', '`', '"', '\'', '.', ',', ';', ':', '!', '?'])
 }
 
 fn is_link(word: &str) -> bool {
@@ -288,7 +288,7 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         }
         return Ok(Begins::at(named));
     }
-    if let Some(link) = seed.link()
+    if let Seed::Link(link) = seed
         && let Some(begins) = linked(link, asked.home, disk)
     {
         return Ok(begins);
@@ -300,6 +300,11 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         .any(|above| disk.is_checkout(above));
     if cwd != home && in_repository {
         return Ok(Begins::at(asked.cwd.to_owned()));
+    }
+    if let Some(link) = seed.link_in_words()
+        && let Some(begins) = linked(link, asked.home, disk)
+    {
+        return Ok(begins);
     }
     Err(Refusal::new(
         Code::NeedsFolder,

@@ -13636,11 +13636,13 @@ the zone, since checking it out there changes the tree for everyone in
 it. With no folder named, a link to a repository no checkout under
 `~/src` holds begins in a place's checkout that fetches from it, and a
 link's `tree/<ref>/<path>` or `blob/<ref>/<path>` begins in the deepest
-zone checked out there that the path lies in. Words holding exactly one
-link, a word opening `https://` or `http://` with any `<`, `(` before it
-and `>`, `)`, `.`, `,`, `;`, `:`, `!` or `?` after it left off, begin
+zone checked out there that the path lies in. Words asked from no
+repository that hold exactly one link, a word opening `https://` or
+`http://` with any quote, backtick, `<` or `(` before it and any of
+those, `>`, `)`, `.`, `,`, `;`, `:`, `!` or `?` after it left off, begin
 where that link alone would, the seed still the words whole; words
-holding two links or none begin as words do.
+asked from a repository begin there, and words holding two links or
+none begin as words do.
 
 What the judging refuses is answered `{"Refused": {"code", "why"}}`,
 as a crossing's refusal is, `why` saying it in words and `code` one of
