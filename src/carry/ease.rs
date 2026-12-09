@@ -553,8 +553,8 @@ impl History {
     fn none_to_choose(&self, here: &str) -> String {
         match self.passed_over + self.chosen.len() {
             0 => format!("no session runs on {here}"),
-            chosen => format!(
-                "no session on {here} is one a look may choose, each of the {chosen} it chose \
+            count => format!(
+                "no session on {here} is one a look may choose, each of the {count} it chose \
                  within the day being passed over"
             ),
         }
