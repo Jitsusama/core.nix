@@ -19,12 +19,13 @@ pub(super) const TITLE_MOST: usize = 80;
 pub(super) enum By {
     /// The orchestrator its last presence named, which another
     /// session answers to, beside those the book of starts names
-    /// for its hold, `book` where it names any.
+    /// for its hold, `book` where it names any other.
     Lead { book: bool },
     /// That orchestrator and those the book of starts names for its
-    /// hold, `book` where it names any: the reading came up short,
-    /// so who answers to the first is not known, which the notice
-    /// says whether or not the book names any.
+    /// hold, `book` where it names any other: the reading came up
+    /// short and no session it did read answers to the first, so
+    /// whether one does is not known, which the notice says whether
+    /// or not the book names any.
     Both { book: bool },
     /// Those the book names, or nobody where it names none;
     /// `unanswered` where its presence named an orchestrator that no
@@ -192,9 +193,14 @@ impl Seat<'_> {
     /// says so, and tells the two readers apart by what no session
     /// shapes: the hold it ran in, which a hold's program started
     /// again runs in too and the cell an address is kept for does
-    /// not. A reader that does not know its own hold reads as the
-    /// other, of a session that answered to its address. Nothing
-    /// where there is none.
+    /// not. A hold is shared by each session its program makes, so
+    /// a reader in that hold reads of a connection made from it,
+    /// its own or another's there, and the notice says where a held
+    /// program reads its hold ([`crate::hold::HELD_SAID`]). A
+    /// reader that can't tell its own hold, as none can where the
+    /// hold is no id the node repeats, reads only that a session,
+    /// which may be its own, answered to its address. Nothing where
+    /// there is none.
     pub(super) fn itself(&self, seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
         let names: BTreeSet<String> = (seat.names.iter())
             .chain(seat.first.iter())
@@ -210,14 +216,88 @@ impl Seat<'_> {
              session's word"
         );
         let machine = forage::one_line(self.machine);
-        let whose = match stood::repeated(self.held) {
-            Some(held) => format!("whose own hold is {held} on {machine}"),
-            None => format!("that runs in that hold on {machine}"),
+        let unknown = "reads only that a session, which may be its own earlier one, answered \
+                       to its address.";
+        let Some(held) = stood::repeated(self.held) else {
+            return format!(
+                " By the session's own word its connection answered to {own}. This node \
+                 repeats no id of its hold, so no reader can tell by its own hold whether \
+                 the connection was made from it: a reader at such an address {unknown}"
+            );
         };
         format!(
             " By the session's own word its connection answered to {own}. A reader at such \
-             an address {whose} reads here of its own earlier connection, not of another \
-             cell; any other reader there reads of a session that answered to its address."
+             an address whose own hold is {held} on {machine}, as `{}` says in its \
+             environment, reads here of a connection made from its own hold, its own \
+             earlier one or that of another session its hold ran, and not of another \
+             cell's; any other reader there reads of a session that answered to its \
+             address, and one that can't tell its own hold {unknown}",
+            crate::hold::HELD_SAID
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a notice of a seat held as `held` on skiff says of the
+    /// starter its connection answered to.
+    fn of_itself(held: &str) -> String {
+        let seat = Seat {
+            session: "05f6",
+            machine: "skiff",
+            held,
+            last: None,
+            by: &By::Book { unanswered: false },
+            closed: Closed::now(),
+        };
+        let answered = Holding {
+            session: "05f6".to_owned(),
+            names: vec!["05f6".to_owned(), "OAR001".to_owned()],
+            first: None,
+            quest: None,
+            groups: Vec::new(),
+        };
+        let cells = BTreeSet::from(["OAR001".to_owned()]);
+        seat.itself(&answered, &cells, "a seat was not said again")
+    }
+
+    // Council 000070 (F3, F15, F18 and F19): the notice told a
+    // reader whose own hold is the seat's that it reads of its own
+    // earlier connection. A hold is shared by each session its
+    // program makes, so it may read of another's there; nothing
+    // said how a reader learns its hold; and one that could not
+    // was left to the doc's rule, which the notice never said (F2,
+    // F14). It says each.
+    #[test]
+    fn a_reader_is_told_what_its_hold_shows_and_what_it_reads_without_one() {
+        let said = of_itself("5e551011");
+
+        for part in [
+            "whose own hold is 5e551011 on skiff, as `MYCELIUM_HELD` says in its environment,",
+            "its own earlier one or that of another session its hold ran",
+            "one that can't tell its own hold reads only that a session, which may be its own \
+             earlier one, answered to its address.",
+        ] {
+            assert!(said.contains(part), "it says {part:?}: {said}");
+        }
+    }
+
+    // Council 000070 (F1, F6, F16 and F21): of a hold that is no id
+    // the notice offered the reading by "that hold", which it never
+    // named, and no test reached those words. No reader can tell by
+    // a hold nothing names, so each reads as one that can't.
+    #[test]
+    fn a_hold_that_is_no_id_leaves_no_reader_to_tell_by_it() {
+        let said = of_itself("no id/");
+
+        assert_eq!(
+            said,
+            " By the session's own word its connection answered to OAR001. This node repeats \
+             no id of its hold, so no reader can tell by its own hold whether the connection \
+             was made from it: a reader at such an address reads only that a session, which \
+             may be its own earlier one, answered to its address."
+        );
     }
 }
