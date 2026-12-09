@@ -351,6 +351,13 @@ fn a_machine_one_record_reads_ready_of_is_not_marked() {
         UNMARKED,
         "its own record reads ready still"
     );
+    // Council 000034 (F4, F14): nothing is written here, an unready
+    // record read first, and the record is why all the same.
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|one| one.contains("2 records here")),
+        "and the record beside it is said as why: {said:?}"
+    );
 }
 
 // VTE40Q's row dcf62caf: where the claim couldn't be asked for and
@@ -464,7 +471,11 @@ async fn a_way_gone_while_its_machine_rests_has_the_other_ways_dial_said_and_awa
     let line = "wren's link, let rest, is dialled again: a way to it is kept no longer, and \
                 another brings its link";
     let said = crate::lines::said();
-    assert!(said.iter().any(|one| one == line), "said so: {said:?}");
+    assert_eq!(
+        said.iter().filter(|one| *one == line).count(),
+        1,
+        "said so, once: {said:?}"
+    );
 }
 
 // Council 000032 (F3, F9, F12, F17): the mark writes a machine's own
@@ -499,7 +510,9 @@ async fn a_lone_way_gone_leaves_neither_the_hour_nor_a_dial_awaited() {
 
     one.near.fail_claims(true);
     assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
-    one.at_rest.up("wren").await;
+    tokio::time::timeout(minute, one.at_rest.up("wren"))
+        .await
+        .expect("its rest is taken back");
     assert!(!one.at_rest.rests("wren"), "it is taken back");
     assert!(one.at_rest.awaited("wren"), "its dial awaited");
     assert!(!one.at_rest.ask("wren", WHY), "and no rest asked of it");
@@ -715,4 +728,61 @@ fn a_mark_written_again_onto_an_unready_record_names_the_record_as_why() {
         [Readiness::Ready, Readiness::Unreachable],
         "its own record written unready, the one beside it ready still"
     );
+}
+
+// Council 000034 (F2, F9, F11): two lines to a machine taken out at
+// once are no stop: each way is named no longer and leaves from
+// where it waits. The first forgets the rest and wakes the second,
+// which then hears both that it is named no longer and that its
+// machine is up. Heard in the other order it said a dial and
+// dialled nothing, by a toss, and no test played it: so two dozen
+// times here, where a lost toss shows.
+#[tokio::test(start_paused = true)]
+async fn two_ways_named_no_longer_at_once_as_their_machine_rests_say_no_dial() {
+    let minute = Duration::from_secs(60);
+    for _ in 0..24 {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut two, refusals) = Ways::over(dir.path(), &["the first", "another"]);
+        let mut namings = Vec::new();
+        let mut keeping = Vec::new();
+        for way in &two.over {
+            let (naming, named) = link::discovery::naming(1);
+            namings.push(naming);
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            keeping.push(tokio::spawn(keep_linked(
+                Arc::clone(way),
+                two.near.clone(),
+                membership,
+                (None, starting_in(dir.path()), refusals.clone()),
+                Whose::Given(named),
+                || false,
+            )));
+        }
+        two.dialled_within(minute * 10).await;
+        assert!(two.at_rest.ask("wren", WHY), "its rest is asked");
+        two.dialled_within(minute).await;
+        assert!(two.at_rest.rests("wren"), "it rests");
+
+        for naming in &namings {
+            naming.unname();
+        }
+        for kept in keeping {
+            let ended = tokio::time::timeout(minute, kept)
+                .await
+                .expect("named no more, its link ends")
+                .expect("the link's task ends well");
+            assert!(matches!(ended, Linked::Unnamed), "as one nothing names");
+        }
+        assert!(!two.at_rest.awaited("wren"), "no way is left to bring it");
+        let said = crate::lines::said();
+        assert!(
+            !said
+                .iter()
+                .any(|one| one.contains("another brings its link")),
+            "no dial is said that nothing makes: {said:?}"
+        );
+    }
 }
