@@ -66,9 +66,11 @@ in
       The node hands it the search on its input and takes the one line it
       prints; it runs as the node's account, so it reads the logs that
       account's HOME holds. The person's portal asks such a search of the
-      cells it can't read from its own machine's logs. Null, as on every
-      machine until one sets it, gives the node no reader, and it answers
-      each session it is asked of as unread. A further realm's node is
+      cells it can't read from its own machine's logs. Null, as it is
+      unless pi's module or the machine sets it, gives the node no reader,
+      and it answers each session it is asked of as unread. pi's module
+      sets the store's own reader on a Linux machine in a realm, and a
+      machine's word here wins over it. A further realm's node is
       given none either way, since the reader reads the home realm's logs.
       It needs a mycelium that knows the flag, as core's lock does: where
       the source the node is built from names no such flag the node isn't
