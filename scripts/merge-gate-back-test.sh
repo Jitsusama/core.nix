@@ -910,6 +910,47 @@ pass "${poise_tip}"
 expect merges "${poise_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a taking back of the head's own commit, short named, other code beside, is spared"
+# So is one whose name its own commit shares with another: git reads
+# such a name as none, the gate asks each commit that begins with
+# it, and neither is one main held. The slip is made over, its
+# words alone differing, until two of its makings share four
+# letters, as two of 65537 must. Letters a commit main held begins
+# with are passed over: the gate would count that commit, rightly,
+# and the case would fail by chance, five times in 65536.
+held_listed=$(git rev-list "${plinthed}")
+declare -A held_four=()
+while read -r held_one; do
+  held_four[${held_one:0:4}]=1
+done <<< "${held_listed}"
+git checkout -q -B head "${plinthed}"
+echo "a slither" >> src/share/ledger.rs
+git add src/share/ledger.rs
+slither_tree=$(git write-tree)
+declare -A slithers=()
+slither_of=""
+pace=0
+while [[ -z ${slither_of} ]]; do
+  pace=$((pace + 1))
+  slither=$(git commit-tree "${slither_tree}" -p "${plinthed}" -m "a slither, made ${pace} times")
+  [[ -z ${held_four[${slither:0:4}]:-} ]] || continue
+  slither_of=${slithers[${slither:0:4}]:-}
+  slithers[${slither:0:4}]=${slither}
+done
+git reset -q --hard "${slither}"
+git revert --no-commit "${slither}" > /dev/null
+echo "and other code, once more" >> src/other.rs
+git add src/other.rs
+git commit -q -m "Take a slither back" -m "This reverts commit ${slither:0:4}."
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+wend=$(commit "what was meant, after a slither")
+wended=$(lands "${plinthed}" "${wend}")
+settle=$(taken_back "${wended}" "${wended}")
+settle_tip=$(laid "${wended}" "${settle}")
+pass "${settle_tip}"
+expect merges "${settle_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a taking back of the head's own commit, named by letters another shares, is spared"
 # A branch or a tag named as a taking back names its commit is read
 # ahead of any sha, and spares nothing by its name: where it names
 # no commit main held, the taking back is held by what it undid,
@@ -1175,13 +1216,16 @@ expect refuses "${rehalve_tip}" \
 # Whether git still reads the short name `$1` as the commit `$2`,
 # left in `kept`. A name cut to four letters is one any commit made
 # after it can come to share, one time in 65536 for each, and git
-# then reads it as none, as the gate must. A case that names a
-# commit so goes on to make commits of its own before the gate is
-# asked, and on 9 December 2026 one of those shared the name: the
-# gate passed it over, rightly, and the case failed for a commit the
-# test had made. So the name is asked again once those are made,
-# and where git no longer keeps it the case is made once more,
-# under the longer name git cuts by then.
+# then reads it as none. A case that names a commit so goes on to
+# make commits of its own before the gate is asked, and on 9
+# December 2026 one of those shared the name: the gate passed it
+# over, as it then did any name git read as none, and the case
+# failed for a commit the test had made. The gate now asks each
+# commit that shares such a name, which the case after this one
+# holds. This one is of a name git reads as one commit, so the name
+# is asked again once those are made, and where git no longer keeps
+# it the case is made once more, under the longer name git cuts by
+# then.
 kept=0
 names_still() {
   local full=""
@@ -1213,12 +1257,91 @@ pared_short
 ((kept)) || pared_short
 if ((!kept)); then
   echo "FAIL git reads ${short} as no one commit, twice running, so the case" \
-    "below asks the gate of a name that names nothing" >&2
+    "below is no longer of a name git reads as one" >&2
   failed=1
 fi
 expect refuses "${repare_tip}" \
   "${repare:0:12} says it takes back ${pared:0:12}, ${other} ${braced:0:12}" \
   "and one whose words name the merge in under seven, the folder left to another"
+# So does a name the merge shares with another commit, which git
+# reads as none: the gate asks each commit that begins with it, and
+# the merge among them counts. The merge of the snag is made over,
+# its words alone differing, until two of its makings share four
+# letters, and main is laid again on each of the two in turn, the
+# one git lists first and the one it lists last, so that a gate
+# that asked only one of those a name names is caught either way.
+snag_tree=$(git merge-tree --write-tree --no-messages "${first}" "${snag}")
+snag_tree=${snag_tree%%$'\n'*}
+declare -A echoes=()
+echo_of=""
+lap=0
+while [[ -z ${echo_of} ]]; do
+  lap=$((lap + 1))
+  echoed=$(git commit-tree "${snag_tree}" -p "${first}" -p "${snag}" -m "merge ${snag:0:12}, made ${lap} times")
+  echo_of=${echoes[${echoed:0:4}]:-}
+  echoes[${echoed:0:4}]=${echoed}
+done
+# The case, main laid on the merge `$1`, which shares its letters
+# with the merge `$2`.
+shared_refused() {
+  local listed=first
+  [[ $1 < $2 ]] || listed=last
+  git push -q -f origin "$1:main"
+  rebrace=$(head_on "$1" src/share/exchange.rs)
+  tests_kept "${rebrace}"
+  rebraced=$(lands "$1" "${rebrace}")
+  git checkout -q -B head "${rebraced}"
+  git revert --no-commit -m 1 "$1" > /dev/null
+  git checkout -q HEAD -- src/share
+  git commit -q -m "Take one back" -m "This reverts commit ${1:0:4}."
+  git checkout -q "${unsnag}" -- src/share
+  blur=$(commit "the snag out by hand, its merge named as another is")
+  tests_kept "${blur}"
+  blurred=$(lands "${rebraced}" "${blur}")
+  reblur=$(taken_back "${blurred}" "${blurred}")
+  reblur_tip=$(laid "${blurred}" "${reblur}")
+  pass "${reblur_tip}"
+  expect refuses "${reblur_tip}" \
+    "${reblur:0:12} says it takes back ${blurred:0:12}, ${other} ${rebraced:0:12}" \
+    "and one whose words name the merge by letters two commits share, git listing it ${listed}"
+}
+shared_refused "${echo_of}" "${echoed}"
+shared_refused "${echoed}" "${echo_of}"
+# A git that fails listing what begins with those letters, or saying
+# what one of them is, leaves the gate nothing to judge by.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --disambiguate=${echoed:0:4} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${reblur_tip}" \
+  "git couldn't list what begins with ${echoed:0:4}, which" \
+  "a git that fails listing what a shared name begins is no yes and no refusal"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify ${echoed}^{} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${reblur_tip}" \
+  "git couldn't say what ${echoed:0:12} is, one that begins with ${echoed:0:4}, which" \
+  "nor one that fails saying what one of them marks"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" cat-file -t ${echo_of} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${reblur_tip}" \
+  "git couldn't say what ${echo_of:0:12} is, one that begins with ${echoed:0:4}, which" \
+  "nor one that fails saying whether one of them is a commit"
 # A tag that names a commit main held counts by its name as a sha
 # does, the folder left to another commit.
 git tag fade "${snagged}"

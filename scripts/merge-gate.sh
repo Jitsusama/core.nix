@@ -1075,9 +1075,11 @@ parent_of() {
 # took nothing of them.
 #
 # A name is read from four of a sha's letters on, as short as git
-# cuts one, and as git reads it: one this checkout holds no commit
-# for, or several, or a tree or a file, names nothing, and a branch
-# or a tag of that name is read ahead of a sha. Until the second
+# cuts one, and as git reads it but where commits share it: one
+# this checkout holds no commit for, or a tree or a file, names
+# nothing, a branch or a tag of that name is read ahead of a sha,
+# and one several commits share names each of them, as
+# `names_commits` below finds them. Until the second
 # change after 7 December 2026 that reads those words any commit
 # `$2` held counted, so a change laid after main came to the
 # folders, taken back, read as main going back from them, and so
@@ -1094,11 +1096,62 @@ parent_of() {
 # one named, made on `$1` itself, so a head that took back a slip
 # of its own counted wherever main had moved by one merge before
 # it landed, or its commits had been laid again as a rebase lays
-# them, their names in its words no longer its own.
+# them, their names in its words no longer its own. Until the
+# ninth a name several commits share named nothing, as git reads
+# one: a taking back that left the folders to another commit and
+# named a break by letters a later commit had come to share was
+# passed over.
 took=0
 took_by=""
+# The commits the name `$1` names, each on a line of `meant`, where
+# `$2` says it takes that name back and `$3` brought `$2`. A name
+# git reads as one commit names that one. A name cut short that git
+# reads as none may be one several commits share, which git won't
+# choose among: any commit made after a name was cut comes to
+# share four letters of it one time in 65536, and on 9 December
+# 2026 a commit the gate's own test made did. Such a name names
+# every commit that begins with it, a tag by the commit it marks,
+# so that the break among them is still asked what it changed. A
+# tree or a file that begins with it is passed over, asked what it
+# is before it is asked for as a commit, so that git says nothing
+# of it above a gate that goes on.
+meant=""
+names_commits() {
+  local code=0 full all each kind
+  meant=""
+  full=$(git rev-parse --verify --quiet "$1^{commit}") || code=$?
+  if ((code > 1)); then
+    echo "merge-gate: git couldn't say what commit ${1:0:12} names, which" \
+      "${2:0:12} says it takes back and ${3:0:12} brought, ending ${code} as" \
+      "it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  if ((code == 0)); then
+    meant=${full}
+    return 0
+  fi
+  ((${#1} < 40)) || return 0
+  if ! all=$(git rev-parse --disambiguate="$1"); then
+    echo "merge-gate: git couldn't list what begins with ${1:0:12}, which" \
+      "${2:0:12} says it takes back and ${3:0:12} brought, failing as it says" \
+      "above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  while read -r each; do
+    [[ -n ${each} ]] || continue
+    if ! full=$(git rev-parse --verify "${each}^{}") || ! kind=$(git cat-file -t "${full}"); then
+      echo "merge-gate: git couldn't say what ${each:0:12} is, one that" \
+        "begins with ${1:0:12}, which ${2:0:12} says it takes back and ${3:0:12}" \
+        "brought, failing as it says above, so the gate judged nothing." \
+        "Ask once more." >&2
+      exit 4
+    fi
+    [[ ${kind} == commit ]] || continue
+    meant+="${full}"$'\n'
+  done <<< "${all}"
+}
 takes_back() {
-  local revs rev said taken code undid full counts
+  local revs rev said taken undid full counts
   took=0
   took_by=""
   if ! revs=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' "$2..$3"); then
@@ -1121,21 +1174,16 @@ takes_back() {
     while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{4,40}) ]]; do
       taken=${BASH_REMATCH[1]}
       said=${said#*"This reverts commit ${taken}"}
-      code=0
-      full=$(git rev-parse --verify --quiet "${taken}^{commit}") || code=$?
-      if ((code > 1)); then
-        echo "merge-gate: git couldn't say what commit ${taken:0:12} names, which" \
-          "${rev:0:12} says it takes back and ${3:0:12} brought, ending ${code} as" \
-          "it says above, so the gate judged nothing. Ask once more." >&2
-        exit 4
-      fi
-      ((code == 0)) || continue
-      held_by "${full}" "$1" "which ${3:0:12} brought a taking back of"
-      ((holds)) || continue
-      if ((!undid)); then
-        touched "${full}" "which ${3:0:12} brought a taking back of"
-      fi
-      ((!undid && !touches)) || counts=1
+      names_commits "${taken}" "${rev}" "$3"
+      while read -r full; do
+        [[ -n ${full} ]] || continue
+        held_by "${full}" "$1" "which ${3:0:12} brought a taking back of"
+        ((holds)) || continue
+        if ((!undid)); then
+          touched "${full}" "which ${3:0:12} brought a taking back of"
+        fi
+        ((!undid && !touches)) || counts=1
+      done <<< "${meant}"
     done
     if ((undid && !counts)); then
       its_own "${rev}" "$1" "$4"
