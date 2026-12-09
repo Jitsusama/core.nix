@@ -434,9 +434,10 @@ fn what_a_failed_try_says_stands_beneath_the_line_until_the_next_try_begins() {
 }
 
 /// What gives a window its whole height back: origin mode turned off,
-/// the scroll margins put back to the first and last rows, and colour
-/// and style put back, in that order.
-const WHOLE: &str = "\u{1b}[?6l\u{1b}[r\u{1b}[m";
+/// the left and right margins turned off, the scroll margins put back
+/// to the first and last rows, and colour and style put back, in that
+/// order.
+const WHOLE: &str = "\u{1b}[?6l\u{1b}[?69l\u{1b}[r\u{1b}[m";
 
 /// What puts the cursor on a window's last row, however many it has.
 const TO_THE_LAST_ROW: &str = "\u{1b}[9999;1H";

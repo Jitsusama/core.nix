@@ -70,12 +70,15 @@ pub const INTERRUPTED: u8 = 130;
 /// SSH leaves set when its way drops, though it puts back the terminal's
 /// own settings: the kitty keyboard flags popped first, so Ctrl+C is ^C
 /// again, then the alternate screen left, the cursor shown, the wrap at
-/// the last column turned on, and mouse and focus reports and bracketed
-/// paste turned off. With wrap left off, as a program that draws the
-/// whole screen leaves it, each character of a line past the last
-/// column is written over that column, so a line wider than the window
-/// loses its end unseen.
-pub const RESET: &str = "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?7h\
+/// the last column turned on, colour and style put back and the plain
+/// character set named the first and shifted in, and mouse and focus
+/// reports and bracketed paste turned off. With wrap left off, as a
+/// program that draws the whole screen leaves it, each character of a
+/// line past the last column is written over that column, so a line
+/// wider than the window loses its end unseen; and what is said after
+/// a program that drew in colour or in the line-drawing set, cut off,
+/// is said in them. None of these moves the cursor.
+pub const RESET: &str = "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?7h\x1b[m\x1b(B\x0f\
                          \x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l";
 
 /// How long this machine's node has to say whether a session still runs.
@@ -169,13 +172,14 @@ fn over_ssh_with(mut words: Vec<String>, options: &[&str]) -> Vec<String> {
 
 /// What gives a terminal its whole height back before a line is kept
 /// at its top ([`Lost`]): origin mode turned off, so a row is counted
-/// from the terminal's first; the scroll margins put back to its first
-/// and last rows, so a new line at the last moves all it shows up; and
-/// colour and style put back, so what is cleared is cleared plain. A
-/// program that set them and whose link dropped leaves them set, and
-/// [`RESET`] puts none back: margins put back send the cursor to the
-/// first row, where a line said in place must not go.
-const WHOLE: &str = "\x1b[?6l\x1b[r\x1b[m";
+/// from the terminal's first; the left and right margins turned off
+/// and the scroll margins put back to its first and last rows, so a
+/// new line at the last moves all it shows up; and colour and style
+/// put back, so what is cleared is cleared plain. A program that set
+/// them and whose link dropped leaves them set, and [`RESET`] puts no
+/// margin back: margins put back send the cursor to the first row,
+/// where a line said in place must not go.
+const WHOLE: &str = "\x1b[?6l\x1b[?69l\x1b[r\x1b[m";
 
 /// A link to a machine lost and tried for again, as the one line a
 /// join keeps of it says, on two rows.
@@ -188,9 +192,9 @@ pub struct Lost {
     /// How many tries have followed, the one about to be made among
     /// them.
     pub tries: u32,
-    /// How many rows high the terminal was when what it showed was
-    /// last moved up, 0 before any.
-    moved: u16,
+    /// How many rows high the terminal was at the try before, 0
+    /// before any and where it said no height.
+    was: u16,
 }
 
 impl Lost {
@@ -212,12 +216,13 @@ impl Lost {
     /// What keeps the line alone at the top of a terminal `rows` high,
     /// or none where the terminal says no height. The terminal is
     /// given its whole height back first ([`WHOLE`]). Then, where it
-    /// is taller than it was when what it showed was last moved up,
-    /// as it is at the first try, that is moved up whole, by as many
-    /// new lines from its last row as it has rows, so its scrollback
-    /// keeps what an erase would lose: a terminal made taller may have
-    /// filled its new rows from its scrollback, and one that said no
-    /// height until now was never moved up. The last row is reached by
+    /// is taller than it was at the try before, as it is at the first
+    /// try, what it shows is moved up whole, by as many new lines from
+    /// its last row as it has rows, so its scrollback keeps what an
+    /// erase would lose: a terminal made taller, after it was made
+    /// shorter too, may have filled its new rows from its scrollback,
+    /// and one that said no height at the try before had its line
+    /// said beneath what it showed. The last row is reached by
     /// a row number past any terminal's, which each takes as its last,
     /// so a height read too low still starts from the bottom. Then, at
     /// every try, the terminal is cleared from its first row down and
@@ -230,11 +235,11 @@ impl Lost {
     /// connection closed is of the level that ends a link for good;
     /// and a row that scrolled is not where it was.
     fn kept(&mut self, rows: u16) -> Option<String> {
+        let was = std::mem::replace(&mut self.was, rows);
         if rows == 0 {
             return None;
         }
-        let up = if rows > self.moved {
-            self.moved = rows;
+        let up = if rows > was {
             format!("\x1b[9999;1H{}", "\n".repeat(usize::from(rows)))
         } else {
             String::new()
@@ -1913,7 +1918,7 @@ pub async fn rejoin(
             on: on.to_owned(),
             at,
             tries: 0,
-            moved: 0,
+            was: 0,
         });
         tokio::select! {
             () = tokio::time::sleep(wait) => {}

@@ -10297,8 +10297,9 @@ provider's program's among them, are given none of these: there the
 program's own SSH words say how soon a dead way ends a try.
 Each time it puts back the terminal modes the program there left set
 (the kitty keyboard flags, the alternate screen, a hidden cursor, a
-wrap at the last column turned off, mouse and focus reports and
-bracketed paste) when its standard error
+wrap at the last column turned off, colour and style, a character set
+other than the plain one, mouse and focus reports and bracketed
+paste) when its standard error
 is a terminal, and waits 1
 second, then twice as long each time up to 30, back to 1 after a join
 that held 45 seconds, which is longer than a try that died connecting
@@ -10312,15 +10313,18 @@ this machine's clock, and stays as first said; `N` counts the tries
 since, from 1; both begin anew at the drop that ends a join that held
 45 seconds, or one that ended otherwise. On a terminal that says its
 height the two rows are kept alone at the window's top. Before them
-the join turns origin mode off, puts the scroll margins back to the
-window's first and last rows and puts colour and style back
-(`CSI ? 6 l`, `CSI r`, `CSI m`), which a program whose link dropped
-may have left set. Where the window is taller than it was when last moved up,
-as it is at try 1, the join puts the cursor on the last row (row
-9999, which a terminal takes as its last) and writes as many new
-lines as the window has rows, so what the window showed moves up
-whole and none of it is erased; a window made taller, which a
-terminal may fill from its scrollback, is so moved up again. Then, at
+the join turns origin mode off, turns the left and right margins
+off, puts the scroll margins back to the window's first and last rows
+and puts colour and style back (`CSI ? 6 l`, `CSI ? 69 l`, `CSI r`,
+`CSI m`), which a program whose link dropped may have left set. Where
+the window is taller than it was at the try before, as it is at try
+1, the join puts the cursor on the last row (row 9999, which a
+terminal takes as its last) and writes as many new lines as the
+window has rows, so what the window showed moves up whole and none of
+it is erased; a window made taller, which a terminal may fill from
+its scrollback, is so moved up again, though it was as tall before it
+was made shorter, and so is one that said no height at the try
+before. Then, at
 every try, it clears the window from its first row down and says the
 two rows there, each ended. What a try says, SSH or a program that
 makes SSH's connection, why it failed among it, shows beneath them
