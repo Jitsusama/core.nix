@@ -5,7 +5,8 @@
 //! many as the count before it. A row has no letters to choose among,
 //! so `v` is `V`, and either ends what either began, as Escape does.
 //! A selection is the list's: it's gone once the keys type again, go
-//! in to a row or come up out of the list.
+//! in to a row or come up out of the list, and once the window takes
+//! the keys from the list itself.
 
 use std::time::Instant;
 
@@ -126,14 +127,19 @@ mod tests {
             assert!(!modes.selects_rows(), "{ends:?} left rows selected");
             assert_eq!(modes.mode, Mode::Listed(String::new()), "{ends:?}");
         }
-        // An Escape that cancels a count or a waiting key has done
-        // its work, and the selection stands.
+        // An Escape that lets a waiting key go has done its work, and
+        // the selection stands; one over a count ends both, as his
+        // editor's does.
         let mut modes = over_the_list();
-        pressed(&mut modes, &[letter('V'), letter('3')]);
+        pressed(&mut modes, &[letter('V'), letter('g')]);
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
-        assert!(modes.selects_rows(), "Escape over a count ended it");
-        pressed(&mut modes, &[letter('g'), key(KeyCode::Esc, NONE)]);
         assert!(modes.selects_rows(), "Escape over a waiting g ended it");
+        pressed(&mut modes, &[letter('3'), key(KeyCode::Esc, NONE)]);
+        assert!(!modes.selects_rows(), "Escape over a count kept it");
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Choose(Step::By(1))]
+        );
         // Going in to a row, coming up out of the list and every key
         // that types end it, so none stands when the list is back.
         let leaving = [key(KeyCode::Enter, NONE)]
@@ -150,6 +156,19 @@ mod tests {
         pressed(&mut modes, &[letter('V'), letter('Z'), letter('Z')]);
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
         assert!(!modes.rows, "Z Z kept rows selected");
+        // The window takes the keys from the list with no key of his
+        // where the finder no longer fits, where it joins a cell and
+        // where it hands the keys back, and none stands after those.
+        for how in ["stood on the cell", "kept", "given back"] {
+            let mut modes = over_the_list();
+            pressed(&mut modes, &[letter('V')]);
+            match how {
+                "kept" => modes.keep(),
+                "given back" => modes.give_back(None),
+                _ => modes.stand(&["no room to find"]),
+            }
+            assert!(!modes.rows, "the keys {how} kept rows selected");
+        }
         // And a list that lists something else has none selected.
         let mut modes = over_the_list();
         pressed(&mut modes, &[letter('V')]);

@@ -65,8 +65,10 @@ pub(super) struct Finding {
     /// Whether the node gave nothing for that cell, which is asked for
     /// again when Joel next moves or types, and not as the node talks.
     unanswered: bool,
-    /// The row a selection of rows began on, while one stands.
-    picked: Option<usize>,
+    /// The row a selection of rows began on, while one stands: kept
+    /// as the choice is, by its row and not by where it stood, so a
+    /// list the node lays again selects the rows he chose.
+    picked: Option<Choice>,
     /// The first and last of the rows last copied, while they're lit.
     copied: Option<(usize, usize)>,
 }

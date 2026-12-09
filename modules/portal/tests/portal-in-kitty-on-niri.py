@@ -63,7 +63,8 @@ is text and what a step waits on before the next key goes. After each step
 the screen is written to PICTURES as a PNG once it holds still, for a person
 to look at: no step is held to what a picture shows. A step that fails says what niri,
 the clipboard and kitty's screen held, since a failed build keeps no
-picture.
+picture. Long because it is one walk of one desktop from the window's
+opening to its close, each step standing on the screen the last one left.
 """
 
 import json

@@ -20,7 +20,7 @@ use crate::window::Window;
 impl<Out: Write> Window<Out> {
     /// Begins a selection of rows at the finder's choice.
     pub(in crate::window) fn picks(&mut self) {
-        self.finding.picked = Some(self.finding.choice.at());
+        self.finding.picked = Some(self.finding.choice.clone());
     }
 
     /// Copies rows of the finder's list to his clipboard: those
@@ -38,7 +38,7 @@ impl<Out: Write> Window<Out> {
         let at = self.finding.choice.at();
         let more = usize::try_from(count.saturating_sub(1)).unwrap_or(usize::MAX);
         let (first, last) = match self.finding.picked.take() {
-            Some(from) => (from.min(at), from.max(at)),
+            Some(from) => (from.at().min(at), from.at().max(at)),
             None => (at, at.saturating_add(more)),
         };
         let found = &self.finding.found;
@@ -70,9 +70,9 @@ impl<Out: Write> Window<Out> {
     /// from the row it began on to the choice, or those just copied.
     pub(in crate::window) fn rows_lit(&self) -> Option<LitRows> {
         let at = self.finding.choice.at();
-        let picked = self.finding.picked.map(|from| LitRows {
-            first: from.min(at),
-            last: from.max(at),
+        let picked = self.finding.picked.as_ref().map(|from| LitRows {
+            first: from.at().min(at),
+            last: from.at().max(at),
             copied: false,
         });
         let copied = self.finding.copied.map(|(first, last)| LitRows {
@@ -86,17 +86,22 @@ impl<Out: Write> Window<Out> {
     /// How many rows are selected, while any are: the line says it
     /// in lines, as his editor's says how much a selection holds.
     pub(in crate::window) fn rows_picked(&self) -> Option<Picked> {
-        let from = self.finding.picked.filter(|_| self.modes.selects_rows())?;
+        let picked = self.finding.picked.as_ref();
+        let from = picked.filter(|_| self.modes.selects_rows())?.at();
         Some(Picked::Lines(from.abs_diff(self.finding.choice.at()) + 1))
     }
 
     /// Keeps the rows lit the same as what the modes say stands,
     /// asked after anything the window hears: a selection the modes
-    /// ended is forgotten, and what a copy left lit is put out once
-    /// it has had its moment.
+    /// ended is forgotten, one that stands follows the row it began
+    /// on wherever the node's changes moved it, and what a copy left
+    /// lit is put out once it has had its moment.
     pub(in crate::window) fn rows_kept(&mut self) {
         if !self.modes.selects_rows() {
             self.finding.picked = None;
+        }
+        if let Some(from) = &mut self.finding.picked {
+            from.settle(&self.finding.found);
         }
         if !self.modes.flashes() {
             self.finding.copied = None;

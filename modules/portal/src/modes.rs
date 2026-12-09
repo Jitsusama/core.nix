@@ -673,6 +673,7 @@ impl Modes {
     /// it is done with.
     pub fn keep(&mut self) {
         self.mode = Mode::Normal;
+        self.rows = false;
         self.note = None;
         self.counts = false;
         self.unled();
@@ -753,6 +754,7 @@ impl Modes {
     pub fn give_back(&mut self, by: Option<KeyCode>) {
         self.mode = Mode::Cell;
         self.selects = None;
+        self.rows = false;
         self.gave = by;
         self.note = None;
         self.counts = false;
@@ -764,8 +766,10 @@ impl Modes {
     /// open does.
     pub fn stand(&mut self, note: &[&str]) {
         self.mode = Mode::Normal;
-        // A selection was of the screen he stood on until now.
+        // A selection was of the screen he stood on until now, and
+        // one of rows of a list that floats no more.
         self.selects = None;
+        self.rows = false;
         self.note = Some(parts(note));
         self.counts = false;
         // Nor is a cell that wasn't opened one he took the keys from.
@@ -1148,11 +1152,12 @@ impl Modes {
         let half = |on: i32| count.map_or(Step::Pages(on), |_| Step::By(times.saturating_mul(on)));
         let pages = |on: i32| Step::Pages(times.saturating_mul(2).saturating_mul(on));
         let step = match (first, key.code) {
-            // Escape cancels a waiting key or a count, or with
-            // neither steps back out of a selection of rows, and
-            // closes nothing, ever.
+            // Escape lets a waiting key go and no more, or else
+            // cancels a count and steps back out of a selection of
+            // rows, as his editor's does over either, and closes
+            // nothing, ever.
             (waiting, KeyCode::Esc) => {
-                if waiting.is_none() && count.is_none() {
+                if waiting.is_none() {
                     self.rows = false;
                 }
                 return vec![];
