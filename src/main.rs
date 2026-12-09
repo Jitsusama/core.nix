@@ -5997,6 +5997,16 @@ fn said_to_join(
         .iter()
         .find(|session| session.machine == machine && session.held.as_deref() == Some(id))
         .ok_or_else(|| unread_as_held(machine, id))?;
+    // A node says no words for a hold that is no id a holder gives,
+    // whatever link reaches its machine, so no link is blamed for
+    // one; and one from before 8 December 2026 says words for any
+    // hold, the hold one word of them, which aren't answered either.
+    if !hold::is_an_id(id) {
+        return Err(format!(
+            "{machine} says a session is held as {id:?}, which is no hold's id, so no words \
+             join it through this machine"
+        ));
+    }
     let words = session
         .attach
         .as_deref()
@@ -9270,6 +9280,14 @@ fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Res
 /// its node read of it, which a file laid in the mesh's folder may
 /// say: so a hold is joined only by an id shaped as a hold's, which
 /// names nothing outside the folder of this login's holds.
+///
+/// A session on another machine held as what is no id a holder gives
+/// ([`hold::is_an_id`]) is joined by nothing, whatever its node says
+/// joins it: a node says no words for one, whatever link reaches
+/// that machine, and one from before 8 December 2026 says words for
+/// any hold, the hold one word of them. So it is said as what that
+/// machine says, quoted, and no link is blamed for it, as one was
+/// until 9 December 2026.
 fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::Result<By> {
     let machine = &session.machine;
     let local = machine == here;
@@ -9285,6 +9303,9 @@ fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::
         (Some(held), _, _, _) if local => return Ok(By::Hold(held)),
         (None, Some(host), Some(conversation), _) if local => {
             return Ok(By::Host { host, conversation });
+        }
+        (Some(held), _, _, _) if !hold::is_an_id(&held) => {
+            format!("{machine} says {name} is held as {held:?}, which is no hold's id")
         }
         (None, None, _, _) => {
             format!("{name} isn't held, so only its own window on {machine} joins it")
@@ -13070,7 +13091,7 @@ mod tests {
 
         use super::super::{
             Action, Command, KeyAsked, Opened, Stands, Unopened, hold, joined_through, maker_laid,
-            opened_through, tree,
+            opened_through, said_to_join, tree,
         };
 
         /// A session `id` on `machine`, held as `held` where it is, and
@@ -13652,6 +13673,51 @@ mod tests {
                     "a hold it reads on a machine it says no words for"
                 );
             }
+        }
+
+        // A node says no words for a session held as what is no
+        // hold's id, whatever link reaches its machine, so a room
+        // asked for one blamed a link that stood. A key's ask is held
+        // to a hold's shape before this, and so is what `attach
+        // --through` asks of a room: only the plain command typed by
+        // hand, which holds its words to no shape, comes here with
+        // such a word. One built before 8 December 2026 as this
+        // room's node says its link's words for any hold, the hold
+        // one word of them, and those were answered to be run: they
+        // aren't either. A hold that is an id, eight digits of hex
+        // or not, is answered by its link's words as before.
+        #[test]
+        fn a_room_blames_no_link_for_a_hold_that_is_no_holds_id() {
+            let to_tern = Ssh {
+                destination: "worker@192.0.2.7".to_owned(),
+                options: words("HostKeyAlias=tern"),
+                command: "mycelium".to_owned(),
+                named: None,
+                held: None,
+            };
+            let stood = |held: &str, joins| Stands {
+                sessions: vec![session("s-tern", "tern", Some(held), joins)],
+                here: "skiff".to_owned(),
+            };
+            for held in ["self", "--host=x"] {
+                let older = to_tern.joins("tern", &hold::start::attach_here("work", held));
+                for joins in [None, Some(older)] {
+                    assert_eq!(
+                        said_to_join(&stood(held, joins), ("work", "tern", held)),
+                        Err(format!(
+                            "tern says a session is held as {held:?}, which is no hold's id, \
+                             so no words join it through this machine"
+                        )),
+                        "the hold is what it lacks, and no link"
+                    );
+                }
+            }
+            let joins = to_tern.joins("tern", &hold::start::attach_here("work", "trial1"));
+            let answered = said_to_join(&stood("trial1", Some(joins)), ("work", "tern", "trial1"));
+            assert!(
+                answered.is_ok_and(|words| !words.is_empty()),
+                "an id that is no eight digits of hex is answered still"
+            );
         }
 
         #[test]

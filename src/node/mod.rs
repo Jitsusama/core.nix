@@ -7055,6 +7055,9 @@ struct Judgements {
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
+    /// The lines this node said of late of sessions held as what is
+    /// no hold's id ([`Shared::say_held_as_no_id`]).
+    no_ids: Mutex<stood::NoIds>,
 }
 
 impl Judgements {
@@ -11783,10 +11786,16 @@ impl<S: Store> Shared<S> {
     /// December 2026 it was that word whatever it was, so it could
     /// read as an option of `attach`, or as `self`, the hold of
     /// whoever runs the words. A hold here is a holder's own id
-    /// ([`hold::new_id`]), so the rule costs it nothing.
+    /// ([`hold::new_id`]), so the rule costs it nothing. This node's
+    /// log says which session is held so, a run's hold aside, once in
+    /// an hour of such lines
+    /// ([`Self::say_held_as_no_id`]).
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
-            (Some(held), _, _) if !hold::is_an_id(held) => return None,
+            (Some(held), _, _) if !hold::is_an_id(held) => {
+                self.say_held_as_no_id(session, held);
+                return None;
+            }
             (Some(held), _, _) => start::attach_here(&self.realm, held),
             (None, Some(host), Some(conversation)) => {
                 let view =

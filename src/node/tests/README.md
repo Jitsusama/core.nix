@@ -75,7 +75,10 @@ areas sharing one would hide one from a reader:
   and by the hold's id, the same whatever that machine said joins it,
   and a start held as something other than an id comes back with none.
   A session a list names is joined the same way: by its hold's id,
-  and by nothing where it is held as no id, here or elsewhere.
+  and by nothing where it is held as no id, here or elsewhere, which
+  the node's log says once in an hour of such lines, a run's hold
+  aside, in few lines of one machine's sessions and no more than a
+  bound of lines, the last saying so.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock

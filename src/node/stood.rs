@@ -3,6 +3,7 @@
 //! words are said to whoever reads them here.
 
 use super::Shared;
+use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{NO_SUCH_ASK, Reply, Response};
 
@@ -65,7 +66,132 @@ fn is_a_run(held: &str) -> bool {
     })
 }
 
+/// How many lines of one machine's sessions held as what is no
+/// hold's id a node says in its log within [`NO_IDS_SAID_FOR`],
+/// before it says once that no more of that machine's are said
+/// ([`Shared::say_held_as_no_id`]). A line holds a session and the
+/// word it is held as, so one session said under another word is
+/// another line.
+const NO_IDS_OF_ONE: usize = 8;
+
+/// How many lines of holds that are no hold's id a node says within
+/// [`NO_IDS_SAID_FOR`], whatever machines they name: the lines that
+/// end a machine's share among them, and the last of them the one
+/// that says no more are said.
+const NO_IDS_MOST: usize = 64;
+
+/// How long a line of a hold that is no hold's id is not said again:
+/// until an hour from the first line said once the last hour ended,
+/// one hour for every line, as the words another machine made up to
+/// be said are paced elsewhere (`facts`'s unknown states), so they
+/// spend one hour's lines and never the run's. A session on another
+/// machine, whose words are built at each judging, is asked of at
+/// each; one on this machine only as it is made again of its
+/// presence. Each ask is held to this hour and the same bounds.
+const NO_IDS_SAID_FOR: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// The lines a node said of late of holds that are no hold's id.
+#[derive(Debug, Default)]
+pub(super) struct NoIds {
+    /// Each line said since `since`, with the machine it names.
+    said: Vec<(String, String)>,
+    /// When the first of them was said.
+    since: Option<tokio::time::Instant>,
+}
+
+impl NoIds {
+    /// What is to be said at `now` of `line`, which names `machine`:
+    /// the line, where it wasn't said within [`NO_IDS_SAID_FOR`] of
+    /// the first said and fewer than [`NO_IDS_OF_ONE`] others of that
+    /// machine were; once for that machine, that no more of its are
+    /// said; as the last of [`NO_IDS_MOST`] lines, that no more are
+    /// said at all; and nothing past either. The lines said are the
+    /// first asked in the hour, so where the sessions are judged in
+    /// one order hour after hour the same are said and the rest are
+    /// not.
+    fn says(&mut self, machine: &str, line: String, now: tokio::time::Instant) -> Option<String> {
+        let lapsed = |since| now.duration_since(since) >= NO_IDS_SAID_FOR;
+        if self.since.is_none_or(lapsed) {
+            self.said.clear();
+            self.since = Some(now);
+        }
+        let of_one = || self.said.iter().filter(|(one, _)| one == machine);
+        let spent = self.said.len() >= NO_IDS_MOST || of_one().count() > NO_IDS_OF_ONE;
+        if spent || of_one().any(|(_, said)| *said == line) {
+            return None;
+        }
+        let line = if self.said.len() + 1 == NO_IDS_MOST {
+            format!(
+                "this node says no more than {NO_IDS_MOST} lines of sessions held as what is \
+                 no hold's id in the hour from the first of them, this line the last, so \
+                 more go unsaid until that hour ends"
+            )
+        } else if of_one().count() == NO_IDS_OF_ONE {
+            format!(
+                "more lines than the {NO_IDS_OF_ONE} said of one machine in one hour of such \
+                 lines name a session on {machine} held as what is no hold's id, so no more \
+                 of its are said until that hour, begun at the first such line of any \
+                 machine, ends"
+            )
+        } else {
+            line
+        };
+        self.said.push((machine.to_owned(), line.clone()));
+        Some(line)
+    }
+}
+
 impl<S: Store> Shared<S> {
+    /// Says in this node's log that `session` is said to be held as
+    /// `held`, which is no hold's id, so that no words join it
+    /// ([`Self::attach`]): naming the session by its address and its
+    /// id, so two that say one address read apart, and with the word
+    /// said plain and cut ([`plain`]). Until 9 December 2026 nothing
+    /// said it, and whoever asked to join such a session was told
+    /// that no link reaches its machine. What it gives: whoever keeps
+    /// this node reads which machine names a hold no holder gives,
+    /// where a person only reads that one cell isn't joined.
+    ///
+    /// A line is said once within [`NO_IDS_SAID_FOR`], since the
+    /// words of a session on another machine are built again each
+    /// time the sessions are judged. Which sessions are held so, how
+    /// many, and as what, is the word of whoever says their
+    /// presences: so [`NO_IDS_OF_ONE`] lines of one machine's are
+    /// said in that hour and then, once, that no more of its are,
+    /// which leaves another machine's its lines; and [`NO_IDS_MOST`]
+    /// lines are said in all, the last of them that no more are, so
+    /// the log says where it stopped ([`NoIds::says`]). A session on
+    /// this machine has its words built only as it is made again of
+    /// its presence, so it is asked of then alone, under the same
+    /// hour and bounds: one first made while the hour's lines are
+    /// spent goes unsaid while its presence stands.
+    ///
+    /// A hold shaped as what a gate's or a lend's run is held as
+    /// ([`is_a_run`]) is no id a holder gives either, and no words
+    /// join it; but it is the shape a lane's presence names, so it
+    /// is no line of the log and spends none of the hour's, whether
+    /// or not this node asked that run.
+    pub(super) fn say_held_as_no_id(&self, session: &Session, held: &str) {
+        if is_a_run(held) {
+            return;
+        }
+        let line = format!(
+            "{} (session {}) on {} is said to be held as {:?}, which is no hold's id, so this \
+             node says no words that join it",
+            session.address,
+            session.id,
+            session.machine,
+            plain(held)
+        );
+        let said = self.judgements.no_ids.lock();
+        let mut said = said.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let says = said.says(&session.machine, line, tokio::time::Instant::now());
+        drop(said);
+        if let Some(line) = says {
+            said!("{line}");
+        }
+    }
+
     /// How the take of the build `machine` runs went: this machine's
     /// as its own record says it ([`crate::take::stood::answer`]), to
     /// whoever asks, since it names no session and changes nothing;
