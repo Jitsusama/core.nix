@@ -52,6 +52,7 @@ Provider {
         onSearched: words => provider.foundMore(
             Date.now() - Math.max(ready.askedAt, ready.typedAt) < provider.freshFor)
         onTypedDropped: came => provider.answerDropped(came)
+        onLeftUnanswered: provider.leftUnanswered()
     }
     // What the history serves, for a reader told of each change it hears.
     readonly property alias served: ready

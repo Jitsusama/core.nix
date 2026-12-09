@@ -153,20 +153,25 @@ impl Lists {
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
-            Self::Search => "what every cell says, asks and did, and what you said to it",
+            Self::Search => "what each cell says, asks, did, murmured and was told",
         }
     }
 
     /// What the float says where nothing is listed: that nothing
     /// answers what's typed, or that the list is empty with nothing
     /// typed, where an empty list says something of itself. The
-    /// search across what the cells say holds `holds` rows in all.
-    fn none(self, typed: &str, holds: usize) -> &'static str {
+    /// search across what the cells say holds `holds` rows in all,
+    /// and `unread` is whether the node has yet to list what they say.
+    fn none(self, typed: &str, holds: usize, unread: bool) -> &'static str {
         match self {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
             Self::Quests if typed.trim().is_empty() => "no cell says its quest",
             Self::Quest if typed.trim().is_empty() => "no cell works on it now",
             Self::Changed if typed.trim().is_empty() => "no cell you were in took a turn since",
+            // A word over a quest's cells is looked for in what they
+            // say too, which isn't known until the node lists it:
+            // that none answers would say it had been read.
+            Self::Quest if unread => "no cell goes by that; no lines have come",
             Self::Cells | Self::Needing | Self::Changed | Self::Quest => "no cell answers that",
             Self::Quests => "no quest answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
@@ -610,6 +615,16 @@ impl Choice {
     }
 }
 
+/// Rows of the list lit besides the chosen one, from `first` to
+/// `last`: the ones being selected, or the ones just copied, which
+/// flash a moment as his editor flashes what it yanked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LitRows {
+    pub first: usize,
+    pub last: usize,
+    pub copied: bool,
+}
+
 /// What the finder shows.
 pub struct Shows<'a> {
     /// Which list it is, by which the float is titled.
@@ -630,6 +645,11 @@ pub struct Shows<'a> {
     /// What each cell that needs him asks, by the cell's address,
     /// where the rows say it: in the list of those that do.
     pub asks: &'a [(String, String)],
+    /// Whether the node has yet to list what the cells say, which a
+    /// word typed over a quest's cells is looked for in.
+    pub unread: bool,
+    /// The rows lit besides the chosen one, where any are.
+    pub lit: Option<LitRows>,
     /// Whether the keys move the choice rather than type: the caret is
     /// then a block at the chosen row, as his editor's is on a line.
     pub moving: bool,
@@ -733,6 +753,10 @@ pub(crate) struct Inks {
     /// can't be read on the selection.
     chosen: Style,
     chosen_name: Style,
+    /// A row just copied, for the moment his editor lights what it
+    /// yanked: the chosen row's colours turned about, so the chosen
+    /// row flashes too.
+    copied: Style,
 }
 
 impl Inks {
@@ -761,6 +785,13 @@ impl Inks {
             accent: on("accent"),
             chosen,
             chosen_name,
+            // With no theme the chosen row is turned about already,
+            // and a row copied is that dimmed, which no other row is.
+            copied: if selection == Color::Reset {
+                chosen.looking(Looks::DIM)
+            } else {
+                chosen.looking(Looks::INVERSE)
+            },
         }
     }
 }
@@ -866,6 +897,36 @@ struct Row<'a> {
     asks: Option<&'a str>,
 }
 
+/// How something found stands, where it stands some way, what its row
+/// is called and what the row's end says of it.
+fn worded(found: &Found) -> (Option<Standing>, &str, String) {
+    match found {
+        // An address is a word from outside, as a name is.
+        Found::Cell(cell) => {
+            let address = one_line(&cell.address).into_owned();
+            (Some(cell.standing), &cell.name, address)
+        }
+        Found::List(lists, holds) => (None, lists.title(), counted(*holds)),
+        Found::Quest(quest) => {
+            let holds = counted(quest.cells.len());
+            (Some(quest.worst()), &quest.name, holds)
+        }
+        Found::Receptor(receptor) => {
+            let stands = receptor.state.stands();
+            (Some(stands), &receptor.name, receptor.brought())
+        }
+        // His words are the row, and at its end the cell they went to.
+        Found::Said(talk) => (Some(talk.became.stands()), &talk.words, cut(&talk.to, TO)),
+        // A part is a line of his buffer: its first line, after what
+        // Vim says of a closed fold where it's one, and no more.
+        // And a line a cell says is its words, set in under its
+        // cell's row, which says the address they would end in.
+        Found::Part(Part { says, .. }) | Found::Line(Line { says, .. }) => {
+            (None, says, String::new())
+        }
+    }
+}
+
 /// What the row of something found says.
 fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
     let said = |of: &'a [(String, String)], address: &str| {
@@ -873,57 +934,35 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
             .find(|(at, _)| at == address)
             .map(|(_, said)| said.as_str())
     };
-    match found {
-        Found::Cell(cell) => Row {
-            standing: Some(cell.standing),
-            name: &cell.name,
-            // An address is a word from outside, as a name is.
-            hint: one_line(&cell.address).into_owned(),
-            waited: said(shows.waited, &cell.address),
-            asks: said(shows.asks, &cell.address),
-        },
-        Found::List(lists, holds) => Row {
-            standing: None,
-            name: lists.title(),
-            hint: counted(*holds),
-            waited: None,
-            asks: None,
-        },
-        Found::Quest(quest) => Row {
-            standing: Some(quest.worst()),
-            name: &quest.name,
-            hint: counted(quest.cells.len()),
-            waited: None,
-            asks: None,
-        },
-        Found::Receptor(receptor) => Row {
-            standing: Some(receptor.state.stands()),
-            name: &receptor.name,
-            hint: receptor.brought(),
-            waited: None,
-            asks: None,
-        },
-        // His words are the row, and at its end how long ago he said
-        // them and the cell they went to.
-        Found::Said(talk) => Row {
-            standing: Some(talk.became.stands()),
-            name: &talk.words,
-            hint: cut(&talk.to, TO),
-            waited: Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()),
-            asks: None,
-        },
-        // A part is a line of his buffer: its first line, after what
-        // Vim says of a closed fold where it's one, and no more.
-        // And a line a cell says is its words, set in under its
-        // cell's row, which says the address they would end in.
-        Found::Part(Part { says, .. }) | Found::Line(Line { says, .. }) => Row {
-            standing: None,
-            name: says,
-            hint: String::new(),
-            waited: None,
-            asks: None,
-        },
+    let (standing, name, hint) = worded(found);
+    let (waited, asks) = match found {
+        Found::Cell(cell) => {
+            let address = &cell.address;
+            (said(shows.waited, address), said(shows.asks, address))
+        }
+        // How long ago he said them stands before the cell they
+        // went to.
+        Found::Said(talk) => (Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()), None),
+        _ => (None, None),
+    };
+    Row {
+        standing,
+        name,
+        hint,
+        waited,
+        asks,
     }
+}
+
+/// A row as it reads, for his clipboard: what it's called, set in as
+/// its row is, and after two spaces what its end says of it, a cell's
+/// address or how many a list holds. How long a cell has waited and
+/// what it asks are of the moment, and left out. It's one line,
+/// whatever its words hold.
+pub fn reads(found: &Found) -> String {
+    let (_, name, hint) = worded(found);
+    let read = format!("{}  {hint}", one_line(name));
+    read.trim_end().to_owned()
 }
 
 /// Draws the page of the list the chosen row is on: each cell's mark in
@@ -948,7 +987,7 @@ fn list(
     inks: &Inks,
 ) {
     if shows.found.is_empty() {
-        let none = shows.lists.none(shows.typed, shows.all);
+        let none = shows.lists.none(shows.typed, shows.all, shows.unread);
         frame.write(first, top, none, inks.muted, across);
         return;
     }
@@ -958,8 +997,11 @@ fn list(
     let longest = cells.map(|cell| width(&cell.name)).max();
     let brief = longest.unwrap_or(0).min(ASKING.0);
     for (row, (at, found)) in (top..top + rows).zip(shows.found.iter().enumerate().skip(from)) {
-        let chosen = at == shows.chosen;
-        let (name, hint, ground) = if chosen {
+        let lit = shows.lit.filter(|lit| (lit.first..=lit.last).contains(&at));
+        let chosen = at == shows.chosen || lit.is_some();
+        let (name, hint, ground) = if lit.is_some_and(|lit| lit.copied) {
+            (inks.copied, inks.copied, inks.copied)
+        } else if chosen {
             (inks.chosen_name, inks.chosen, inks.chosen)
         } else {
             (inks.text, inks.muted, inks.shade)
@@ -1565,6 +1607,8 @@ mod tests {
             chosen: 1,
             seen,
             waited: &[],
+            unread: false,
+            lit: None,
             moving: false,
         }
     }
@@ -1681,6 +1725,75 @@ mod tests {
             .map(|row| frame.get(12, row).style.looks.has(Looks::INVERSE))
             .collect();
         assert_eq!(turned, [false, true, false, false, false]);
+    }
+
+    #[test]
+    fn rows_selected_are_drawn_as_the_chosen_one_and_rows_copied_turned_about() {
+        let found = rows("");
+        let selection = Color::AnsiValue(8);
+        let themed = Theme::of(&[("selection", selection)], &[("waitsOnJoel", "W")]);
+        let lit = |first: usize, last: usize, copied: bool, theme: &Theme| {
+            let lit = Some(LitRows {
+                first,
+                last,
+                copied,
+            });
+            let shows = Shows {
+                lit,
+                ..resting(&found, None)
+            };
+            let mut frame = Frame::new(80, 25);
+            draw(&mut frame, 24, &shows, theme);
+            frame
+        };
+        // The list starts on row 6, at the tenth square, and the
+        // choice is on its second row.
+        let on = |frame: &Frame, has: &dyn Fn(Style) -> bool| -> Vec<bool> {
+            (6..11).map(|row| has(frame.get(12, row).style)).collect()
+        };
+        let grounded = |style: Style| style.ground == selection;
+        let turned = |style: Style| style.looks.has(Looks::INVERSE);
+        let dimmed = |style: Style| style.looks.has(Looks::DIM);
+        // Rows selected are on the chosen row's ground, each of them.
+        let frame = lit(1, 3, false, &themed);
+        assert_eq!(on(&frame, &grounded), [false, true, true, true, false]);
+        assert_eq!(on(&frame, &turned), [false; 5], "selected, they flash");
+        // Rows just copied are that turned about, the chosen one too.
+        let frame = lit(0, 1, true, &themed);
+        assert_eq!(on(&frame, &grounded), [true, true, false, false, false]);
+        assert_eq!(on(&frame, &turned), [true, true, false, false, false]);
+        // With no theme the chosen row is turned about already, so
+        // rows selected are, and rows copied are dimmed besides.
+        let frame = lit(1, 2, false, &theme());
+        assert_eq!(on(&frame, &turned), [false, true, true, false, false]);
+        assert_eq!(on(&frame, &dimmed), [false; 5], "selected, they flash");
+        let frame = lit(2, 3, true, &theme());
+        assert_eq!(on(&frame, &turned), [false, true, true, true, false]);
+        assert_eq!(on(&frame, &dimmed), [false, false, true, true, false]);
+    }
+
+    #[test]
+    fn a_row_reads_for_his_clipboard_as_what_it_s_called_and_what_its_end_says() {
+        let cells = some();
+        // A cell is its name and its address, two spaces between.
+        let gate = Found::Cell(cells[0].clone());
+        assert_eq!(reads(&gate), "Gate on a Room  GATE01");
+        // A list is its title and how many it holds, and a quest its
+        // name and how many cells work on it.
+        assert_eq!(reads(&Found::List(Lists::Cells, 1012)), "Cells  1,012");
+        let quest = Quest {
+            id: "QEST-A".to_owned(),
+            name: "Rooms for Everyone".to_owned(),
+            cells: cells.clone(),
+        };
+        assert_eq!(reads(&Found::Quest(quest)), "Rooms for Everyone  5");
+        // A line a cell says is set in as its row is, with no end to
+        // say, and nothing trails it.
+        let now = line(&cells[0], "now", "  now      Reading the room's log");
+        assert_eq!(reads(&now), "  now      Reading the room's log");
+        // A name from outside that holds a line's end is one line.
+        let broken = Found::Cell(cell("TWO001", "Two\nLines", Standing::Moving));
+        assert_eq!(reads(&broken), "Two Lines  TWO001");
     }
 
     #[test]
@@ -1906,6 +2019,8 @@ mod tests {
             chosen: 0,
             seen: Some(&seen),
             waited: &[],
+            unread: false,
+            lit: None,
             moving: false,
         };
         let (rows, caret) = drawn(140, 30, &shows);
@@ -2040,6 +2155,8 @@ mod tests {
             chosen: 0,
             seen: None,
             waited: &[],
+            unread: false,
+            lit: None,
             moving: false,
         };
         let (rows, caret) = drawn(33, 8, &shows);
@@ -2067,6 +2184,8 @@ mod tests {
             chosen: 17,
             seen: None,
             waited: &[],
+            unread: false,
+            lit: None,
             moving: false,
         };
         // Thirty-four columns by eleven rows of cell hold three of list.
@@ -2102,6 +2221,8 @@ mod tests {
             chosen: 0,
             seen: None,
             waited: &[],
+            unread: false,
+            lit: None,
             moving: false,
         };
         let (rows, caret) = drawn(34, 9, &shows);
@@ -2447,6 +2568,22 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &none);
         assert_eq!(rows[6].trim(), "no cell works on it now");
+        // A word looked for before the node lists what the cells say
+        // was looked for in what they go by alone, and is said so.
+        let unread = Shows {
+            typed: "log",
+            unread: true,
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &unread);
+        let said = "no cell goes by that; no lines have come";
+        assert_eq!(rows[6].trim(), said, "a word before the lines came");
+        let read = Shows {
+            unread: false,
+            ..unread
+        };
+        let (rows, _) = drawn(80, 24, &read);
+        assert_eq!(rows[6].trim(), "no cell answers that", "the lines read");
         let none = Shows {
             lists: Lists::Quests,
             ..none

@@ -29,8 +29,10 @@ onLinux {
   # a test call that way. The timer is held a minute accurate, which the
   # run's two minutes of leave for a late tick lean on. The run asks
   # systemd of its timer and its unit by name, so the names it asks by
-  # are the ones the account has: under another it would be answered
-  # nothing, and judge by what systemd told it, an older tick.
+  # are the ones the account has: under another name for the timer it
+  # would be shown no tick, and judge by what systemd told it, an older
+  # one; under another for the unit, no end, and take every tick as its
+  # own, so a start by hand after a late tick would be skipped.
   call-under-load-knows-its-timer-s-minute =
     let
       home = account graphical;

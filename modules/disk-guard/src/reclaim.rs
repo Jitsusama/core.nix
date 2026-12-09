@@ -20,6 +20,27 @@ pub trait Looker {
     fn moved(&mut self);
     /// Who waits on the locks the guard holds on these inodes.
     fn waiters(&mut self, inodes: &[u64]) -> io::Result<Vec<i32>>;
+    /// Hands the machine's guard, which runs as root, the trashes left in
+    /// `folder`: whether it emptied them. With none to ask, none are.
+    fn hand(&mut self, _folder: &Path) -> bool {
+        false
+    }
+}
+
+/// What emptying a trash in `folder` came to, once one holding what this
+/// account may not remove is handed to the machine's guard: root's files
+/// in a folder of root's, as a command run as root leaves in a build or a
+/// quest's scratch, are this account's to move aside but not to unlink.
+/// On 9 December two finished quests' scratch had been kept so for 304
+/// passes. Any other trouble stays as it was, and so does this one where
+/// the machine's guard can't be asked or refuses.
+pub fn handed(emptied: io::Result<()>, folder: &Path, looker: &mut impl Looker) -> io::Result<()> {
+    match emptied {
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied && looker.hand(folder) => {
+            Ok(())
+        }
+        other => other,
+    }
 }
 
 /// What survives a target's removal: benchmark baselines, which nothing
@@ -110,9 +131,20 @@ pub fn target(
     }
     drop(held);
     let trash = detached.name().to_owned();
-    match detached.empty_paced(unlinked) {
+    if let Err(error) = handed(detached.empty_paced(unlinked), &candidate.path, looker) {
+        return Outcome::Failed(format!("emptying {}: {error}", trash.to_string_lossy()));
+    }
+    // Moving aside never takes a trash an earlier pass left, one that died
+    // or was refused its emptying that once, as a hand-over asked while
+    // the machine's guard emptied another's is: it goes now, or stays for
+    // good, since nothing else looks for it.
+    let left = dir.leftovers().and_then(|left| {
+        left.into_iter()
+            .try_for_each(|trash| trash.empty_paced(unlinked))
+    });
+    match handed(left, &candidate.path, looker) {
         Ok(()) => Outcome::Reclaimed,
-        Err(error) => Outcome::Failed(format!("emptying {}: {error}", trash.to_string_lossy())),
+        Err(error) => left_unemptied(&error),
     }
 }
 
@@ -416,7 +448,7 @@ pub fn entry(
             Err(error) => Outcome::Failed(format!("{reason}, and putting it back failed: {error}")),
         };
     }
-    if let Err(error) = detached.empty_paced(unlinked) {
+    if let Err(error) = handed(detached.empty_paced(unlinked), &candidate.path, looker) {
         return failed("emptying it", error);
     }
     // Moving aside never takes a trash an earlier pass left in it, one
@@ -425,7 +457,7 @@ pub fn entry(
         left.into_iter()
             .try_for_each(|trash| trash.empty_paced(unlinked))
     });
-    if let Err(error) = left {
+    if let Err(error) = handed(left, &candidate.path, looker) {
         return left_unemptied(&error);
     }
     // What's in it now was written since it moved aside: its owner is back,

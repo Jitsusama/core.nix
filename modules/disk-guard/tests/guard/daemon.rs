@@ -220,6 +220,7 @@ fn fake_system_saying(
                             Reply::Collected((*ended.lock().unwrap()).to_owned())
                         }
                         Request::Footprint { paths } => Reply::Footprints(vec![None; paths.len()]),
+                        Request::Leftovers { .. } => Reply::Emptied,
                     };
                     let _ = telling.send(request);
                     responder.send(&reply);
@@ -511,6 +512,68 @@ fn a_call_stops_a_measure_of_what_holds_the_disks_until_it_ends() {
         walked.len(),
         1,
         "no measure came once the call ended: {walked:?}"
+    );
+}
+
+#[test]
+fn a_call_begun_under_a_measure_of_what_holds_the_disks_cuts_it_short() {
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::time::{Duration, Instant};
+    // On 8 December a measure read 20 GB in nine minutes at 70 MB a
+    // second, and a call begun under it would have had it read on.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    home.cold_scratch("build");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    // A measure reads the sizes the last kept before it sizes a place,
+    // so a pipe in their place holds its thread until something writes.
+    let kept = home.root.join("state/sized.json");
+    crate::collecting::silent_pipe(&kept);
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    calls_heard(&runtimes, "on", 0);
+    guard.step(&tick_at(5.0), &CALM).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let writing = || {
+        fs::File::options()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&kept)
+    };
+    while writing().is_err() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut at = 10.0;
+    let mut stepped_until = |says: &str, lines: usize| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while walks(&home, "holders").len() < lines && Instant::now() < deadline {
+            calls_heard(&runtimes, says, 0);
+            guard.step(&tick_at(at), &CALM).unwrap();
+            at += 5.0;
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        walks(&home, "holders")
+    };
+    let walked = stepped_until("on", 1);
+    assert_eq!(walked.len(), 1, "the measure never ended: {walked:?}");
+    assert_eq!(
+        walked[0]["cut_short"], true,
+        "a measure read on through a call begun under it: {walked:?}"
+    );
+    let memory: serde_json::Value =
+        serde_json::from_slice(&fs::read(home.root.join("state/memory.json")).unwrap()).unwrap();
+    assert_eq!(
+        memory["holders_measured"]["took"], 0.0,
+        "a guard started again wouldn't take a measure cut short for unfinished: {memory}"
+    );
+    let walked = stepped_until("off", 2);
+    assert_eq!(
+        walked.len(),
+        2,
+        "no measure came once the call ended: {walked:?}"
+    );
+    assert!(
+        walked[1]["cut_short"].is_null() && walked[1]["spared"].is_u64(),
+        "the measure begun again wasn't whole: {walked:?}"
     );
 }
 
@@ -1418,6 +1481,11 @@ fn a_measure_of_what_holds_the_disks_journals_what_it_read() {
         walked[0]["at"].as_f64(),
         walls.first().copied(),
         "the measure wasn't stamped when it began: {walked:?}"
+    );
+    assert_eq!(
+        walked[0]["spared"].as_u64(),
+        Some(0),
+        "a guard's first measure didn't say it spared no place: {walked:?}"
     );
     if cfg!(target_os = "linux") {
         assert!(

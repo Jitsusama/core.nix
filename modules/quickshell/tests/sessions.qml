@@ -1510,8 +1510,9 @@ ShellRoot {
             return;
         // "hearing a line from mycelium/work" led the longest stall of 5
         // of Joel's 7 openings on 2026-12-08, 14 to 65 ms, and named
-        // neither which of the shell's six connections to the node heard
-        // it nor any part of what it ran.
+        // neither which of the shell's connections to the node heard it
+        // nor any part of what it ran. Several lines are heard while
+        // this listens, so each name is counted once.
         const by = " a line from mycelium/harbour for sessions";
         const noted = Hearing.listen(false).map(span => span.name)
             .filter(name => name.endsWith(by)).map(name => name.slice(0, -by.length));

@@ -89,6 +89,7 @@
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/LookWants.js} LookWants.js
+      cp ${../launcher/Shows.js} Shows.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/Order.js} Order.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
@@ -143,6 +144,19 @@
     # The margin's in-tray, the shell's own, which this case alone holds
     # to what needs him now.
     before = "cp ${../pieces/ForYou.qml} pieces/ForYou.qml";
+    # The notices' stand-in refuses three searches: the journal says so once,
+    # by the daemon's code and how many letters its words held.
+    after = ''
+      wanted="launcher: the notices daemon can't search, asked again a minute on: "
+      wanted="$wanted{\"code\":\"unknown-ask\",\"message\":\"14 letters\"}"
+      said=$(grep -a -c -F -- "$wanted" said.log || true)
+      if [ "$said" != 1 ]; then
+        echo "a notices daemon that can't search is said $said times, wanted once: $wanted"
+        echo "what the launcher said:"
+        grep -a 'launcher:' said.log || true
+        exit 1
+      fi
+    '';
   };
 
   # An opening into a place that shows none of For You's rows places no

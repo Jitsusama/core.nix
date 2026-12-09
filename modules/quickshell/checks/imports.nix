@@ -103,6 +103,7 @@
     "Waiting.js"
     "WantsLeft.js"
     "launcher/Order.js"
+    "launcher/Shows.js"
   ];
   "SessionLines.js" = [ "Viewers.js" ];
   "SessionTalks.js" = [
@@ -255,6 +256,7 @@
   "launcher/LookWants.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
+    "launcher/Shows.js"
   ];
   "launcher/Looks.js" = [
     "launcher/ForYou.js"
@@ -335,6 +337,8 @@
   ];
   "launcher/PastNotices.qml" = [
     "Fuzzy.js"
+    "launcher/ActsSaid.js"
+    "launcher/Awaited.js"
     "launcher/Notice.js"
   ];
   "launcher/Power.qml" = [ "launcher/Seen.js" ];
@@ -399,6 +403,7 @@
     "launcher/KeysServed.js"
     "launcher/Order.js"
   ];
+  "launcher/SessionRow.js" = [ "launcher/Shows.js" ];
   "launcher/Showing.js" = [ "launcher/Order.js" ];
   "launcher/Sound.qml" = [
     "Fuzzy.js"

@@ -53,7 +53,7 @@ use crate::handed::Handed;
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
-use crate::modes::{Does, Mode, Modes, Step};
+use crate::modes::{Does, Mode, Modes, Span, Step};
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::seen::Seen;
@@ -61,6 +61,7 @@ use crate::theme::Theme;
 use crate::verbs;
 
 mod finding;
+mod named;
 mod seeking;
 mod selecting;
 mod waiting;
@@ -234,6 +235,9 @@ pub struct Window<Out: Write> {
     /// The address of a cell asked for, while the node is asked how
     /// it's joined.
     opening: Option<String>,
+    /// Until when the name of the cell shown stands over its screen,
+    /// while it does: a moment from when the window came to show it.
+    named: Option<Instant>,
     /// What asked for the cell last asked for.
     by: By,
     /// The cell this window showed before the one it shows now: where
@@ -359,6 +363,7 @@ impl<Out: Write> Window<Out> {
             clock: cells::now,
             finding: Finding::default(),
             opening: None,
+            named: None,
             by: By::Back,
             before: None,
             passed: Vec::new(),
@@ -419,6 +424,7 @@ impl<Out: Write> Window<Out> {
             }
             self.keeps_where_he_is();
         }
+        self.rows_kept();
         self.stand();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
@@ -513,6 +519,8 @@ impl<Out: Write> Window<Out> {
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
+                        Does::Pick => self.picks(),
+                        Does::Copy(count) => self.copies(count)?,
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -535,7 +543,10 @@ impl<Out: Write> Window<Out> {
             // A join the window left says nothing it still hears.
             Told::Cell(..) => {}
             Told::Reach(answered) => self.answered(answered)?,
-            Told::Woke(at) => self.modes.woke(at),
+            Told::Woke(at) => {
+                self.modes.woke(at);
+                self.named_until(at);
+            }
             Told::Took(wrote) => wrote?,
             Told::Node(Heard::Answer(answer)) => {
                 let counted = self.in_the_counts_place();
@@ -743,6 +754,7 @@ impl<Out: Write> Window<Out> {
         let mut frame = Frame::new(self.columns, self.rows);
         let cursor = self.joined.draw(&mut frame);
         self.joined.light(&mut frame, &self.lit());
+        self.name_over(&mut frame);
         if self.rows < 2 {
             // A window of one row is all the cell's.
             frame.caret = cursor;
@@ -753,6 +765,8 @@ impl<Out: Write> Window<Out> {
             // says where the keys go.
             Mode::Cell => line::Mode::Cell,
             Mode::Find(_) => line::Mode::Finder,
+            // Rows selected are whole lines selected, and named so.
+            Mode::Listed(_) if self.modes.selects_rows() => line::Mode::Selecting(Span::Lines),
             Mode::Listed(_) => line::Mode::List,
             Mode::Normal => self
                 .modes
@@ -780,7 +794,7 @@ impl<Out: Write> Window<Out> {
             leaves: self.leaves.as_deref(),
             back: self.joined.back(),
             found: self.joined.found(),
-            picked: self.joined.picked(),
+            picked: self.rows_picked().or_else(|| self.joined.picked()),
             wanting: self.counts(),
             place,
             unread: self.answering && self.unread_waits(),
@@ -1154,6 +1168,8 @@ impl Frames {
         told: &Receiver<Told>,
         shown: &mut String,
     ) -> io::Result<Ended> {
+        // A window just opened shows a cell he may not have named.
+        window.names_the_cell(Instant::now());
         let mut frames = Self::first(window)?;
         loop {
             if let Some(ended) = frames.turn(window, told, shown)? {
@@ -1186,7 +1202,7 @@ impl Frames {
         // and a frame waits out its pace for what follows close behind.
         // With nobody left to tell it anything the window is done, rather
         // than drawing for ever.
-        let Some(first) = heard_next(told, window.modes.wakes()) else {
+        let Some(first) = heard_next(told, window.wakes()) else {
             return Ok(Some(Ended::Left));
         };
         let mut next = Some(first);
@@ -1426,6 +1442,9 @@ mod tests {
         fn until(&mut self, wanted: &str) -> (Vec<String>, Option<Ended>) {
             let started = Timed::start();
             loop {
+                // The name over a cell just shown comes down by the
+                // clock, as the window's own loop wakes it to.
+                self.window.named_until(Instant::now());
                 let frame = self.window.frame();
                 let rows: Vec<String> = (0..frame.rows).map(|row| frame.row_text(row)).collect();
                 if rows.iter().any(|row| row.contains(wanted)) {
@@ -2297,6 +2316,128 @@ mod tests {
         opened.returns(went + Duration::from_secs(2));
         let asked = opened.asked();
         assert_eq!(asked.last().map(String::as_str), Some("join MIRROR"));
+    }
+
+    #[test]
+    fn a_word_typed_over_a_quest_s_cells_is_searched_across_what_they_say() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Each cell works on a quest of its own.
+        let alone = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": cell});
+        node_says(&mut opened, &[alone("GATE01"), alone("MIRROR")]);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        opened.type_in("gat");
+        opened.gathers();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.gathers(), 1, "going in to a quest's cells");
+        // Until the node has listed what the cells say, a word finds
+        // a cell by what it goes by alone, as before.
+        opened.type_in("gate");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "by its name: {titled}");
+        for _ in "gate".chars() {
+            opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "nothing typed: {titled}");
+        // Letters the gate says and doesn't go by keep that line
+        // under it, and the mirror, which says them too, is another
+        // quest's.
+        opened.type_in("ing");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  2 of 3"), "its cell and line: {titled}");
+        let rows = opened.rows();
+        let other = rows[..29].iter().any(|row| row.contains("Mirroring"));
+        assert!(!other, "another quest's cell is searched: {rows:#?}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Reading the room's log");
+        // Return on the line goes to the cell that says it, which is
+        // the one shown: the finder is put away over it.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(4));
+        let asked = opened.asked();
+        let last = asked.last().map(String::as_str);
+        assert_eq!(
+            last,
+            Some("look away"),
+            "Return on a line of the cell shown"
+        );
+        assert!(!opened.window.floats(), "the finder wasn't put away");
+    }
+
+    #[test]
+    fn a_cell_s_name_over_its_quest_unfolds_nothing_and_lines_not_come_are_said_so() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Both cells work on one quest, called what its worst cell is.
+        let works = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": "QEST-ROOMS"});
+        node_says(&mut opened, &[works("GATE01"), works("MIRROR")]);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        opened.gathers();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.gathers(), 1, "going in to a quest's cells");
+        let wipes = |opened: &mut Opened, typed: &str| {
+            for _ in typed.chars() {
+                opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+            }
+        };
+        // A word no cell goes by, looked for before the node lists
+        // what they say, isn't said to be said by none; nor after a
+        // gather that failed.
+        opened.type_in("log");
+        let unread = |opened: &Opened| {
+            let rows = opened.rows();
+            rows.iter().any(|row| row.contains("no lines have come"))
+        };
+        assert!(unread(&opened), "lines not come: {:#?}", opened.rows());
+        let silent = Told::Reach(Answered::Lines(None));
+        opened.window.hear(silent).expect("it hears");
+        assert!(unread(&opened), "a gather failed: {:#?}", opened.rows());
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  2 of 5"), "the gate's line: {titled}");
+        wipes(&mut opened, "log");
+        // A space is nothing typed: the cells alone are counted.
+        opened.type_in(" ");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  2 of 2"), "a space typed: {titled}");
+        wipes(&mut opened, " ");
+        // What a cell goes by finds it and unfolds nothing it says.
+        opened.type_in("gate");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  1 of 5"), "by its name: {titled}");
+        wipes(&mut opened, "gate");
+        // The quest is called what the mirror is, and its name
+        // stands for no other cell of it: the gate's line isn't
+        // found by the quest's name with a word the line holds.
+        opened.type_in("builds log");
+        let titled = opened.starting("The Mirror Builds");
+        assert!(titled.ends_with("  0 of 5"), "the quest's name: {titled}");
+        wipes(&mut opened, "builds log");
+        // A line of the cell that isn't shown: the node's cells
+        // changing under it asks again, and Return joins that cell.
+        opened.type_in("mirroring");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Mirroring the rooms");
+        opened.gathers();
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.gathers(), 1, "the node's cells changed under it");
+        opened.asked();
+        opened.returns(went + Duration::from_secs(4));
+        let asked = opened.asked();
+        let last = asked.last().map(String::as_str);
+        assert_eq!(last, Some("join MIRROR"), "Return on another cell's line");
     }
 
     #[test]
@@ -6148,6 +6289,369 @@ mod tests {
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
+    }
+
+    /// A window whose finder lists the mirror, the gate and the rooms,
+    /// the keys the list's and the choice on its first row, the
+    /// mirror's, with the row of the window that row is on.
+    fn over_three_cells() -> (Opened, u16) {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        node_says(&mut opened, &all_turned(10));
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let first = opened.rested_on();
+        assert!(
+            first.contains("The Mirror Builds"),
+            "not the mirror: {first}"
+        );
+        let top = opened.window.frame().caret.expect("a caret").row;
+        (opened, top)
+    }
+
+    /// The rows of the finder's list drawn with a look, counted down
+    /// from `top`, the row its first is on.
+    fn rows_looking(opened: &Opened, top: u16, look: Looks) -> Vec<u16> {
+        let frame = opened.window.frame();
+        let has = |row: u16| {
+            (0..frame.columns).any(|column| frame.get(column, row).style.looks.has(look))
+        };
+        (top..frame.rows - 1)
+            .filter(|row| has(*row))
+            .map(|row| row - top)
+            .collect()
+    }
+
+    /// What the window's terminal was handed since it held `before`
+    /// bytes: his clipboard is asked of it there, in OSC 52.
+    fn handed_since(opened: &Opened, before: usize) -> String {
+        String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
+    }
+
+    /// His clipboard handed the gate's row and the rooms', the last
+    /// two of three cells, as they read:
+    /// "Gate on a Room  GATE01\nRooms Link to Rooms  ROOMS1\n".
+    const LAST_TWO: &str = "\u{1b}]52;c;R2F0ZSBvbiBhIFJvb20gIEdBVEUwMQpSb29tcyBMaW5rIHRv\
+        IFJvb21zICBST09NUzEK\u{1b}\\";
+
+    #[test]
+    fn rows_selected_stay_the_rows_he_chose_as_the_node_lays_the_list_again() {
+        let (mut opened, top) = over_three_cells();
+        opened.type_in("j");
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("j");
+        assert_eq!(rows_looking(&opened, top, Looks::INVERSE), [1, 2]);
+        // A cell that comes to need him is listed above them, with no
+        // key of his, and the rows he chose are the ones still lit.
+        let keys = turned("KEYS02", "Keys for Rooms", "needs-you", 11);
+        node_says(&mut opened, &[keys]);
+        let listed = opened.rows().join("\n");
+        assert!(listed.contains("Keys for Rooms"), "no fourth: {listed}");
+        assert_eq!(rows_looking(&opened, top, Looks::INVERSE), [2, 3]);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        // And y copies those two, not the rows now where they stood.
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(LAST_TWO), "not the rows chosen: {wrote:?}");
+        assert!(opened.rested_on().contains("Gate on a Room"), "it moved");
+    }
+
+    #[test]
+    fn rows_of_the_finder_s_list_are_copied_as_they_read_and_lit_a_moment() {
+        let (mut opened, top) = over_three_cells();
+        let first = opened.rested_on();
+        let looking = |opened: &Opened, look: Looks| rows_looking(opened, top, look);
+        // y y hands his clipboard the chosen row as it reads, its
+        // name and the address it ends in, with a line's end.
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let copied = Instant::now();
+        opened.pressed_at(KeyCode::Char('y'), copied);
+        // "The Mirror Builds  MIRROR\n", as the clipboard is handed it.
+        let mirror = "\u{1b}]52;c;VGhlIE1pcnJvciBCdWlsZHMgIE1JUlJPUgo=\u{1b}\\";
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(mirror), "not the mirror's row: {wrote:?}");
+        let line = opened.rows().swap_remove(23);
+        assert_eq!(line.find("yanked"), None, "a copy of one row is said");
+        // It's lit for the language's moment, dimmed where no theme
+        // colours the chosen row, and no longer.
+        assert_eq!(looking(&opened, Looks::DIM), [0]);
+        let until = copied + language::yank_flash();
+        assert_eq!(opened.window.modes.wakes(), Some(until));
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(
+            looking(&opened, Looks::DIM),
+            [0u16; 0],
+            "lit past its moment"
+        );
+        // V selects from the chosen row, the keys that move the choice
+        // taking its end on, and the line says how much as it says of
+        // lines selected on a cell.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "1 line"));
+        opened.type_in("jj");
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "3 lines"));
+        assert_eq!(looking(&opened, Looks::INVERSE), [0, 1, 2]);
+        // y copies them, each with its end, says how many past two as
+        // his editor does, and leaves the choice on the first of them.
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let all = "\u{1b}]52;c;VGhlIE1pcnJvciBCdWlsZHMgIE1JUlJPUgpHYXRlIG9uIGEgUm9vbSAgR0FURTAx\
+            ClJvb21zIExpbmsgdG8gUm9vbXMgIFJPT01TMQo=\u{1b}\\";
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(all), "not the three rows: {wrote:?}");
+        let line = opened.rows().swap_remove(23);
+        assert_eq!(
+            (at_left(&line), at_right(&line)),
+            (" NOR", "3 lines yanked")
+        );
+        assert_eq!(opened.rested_on(), first, "the choice isn't on the first");
+        assert_eq!(looking(&opened, Looks::DIM), [0, 1, 2]);
+        // A key puts the light out, and a selection Escape ends
+        // leaves the chosen row alone lit and copies nothing.
+        opened.type_in("j");
+        assert_eq!(looking(&opened, Looks::DIM), [0u16; 0], "lit past a key");
+        // It begins where the choice is, wherever that is by then.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("j");
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert_eq!(looking(&opened, Looks::INVERSE), [1, 2]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(looking(&opened, Looks::INVERSE), [2]);
+        assert_eq!(at_left(&opened.rows()[23]), " NOR", "selecting still");
+    }
+
+    #[test]
+    fn a_count_of_rows_past_the_list_s_end_copies_those_it_has_and_no_row_copies_none() {
+        let (mut opened, top) = over_three_cells();
+        // A count past the list's end copies as many rows as it has,
+        // and two are too few to say how many, as in his editor.
+        opened.type_in("j");
+        let before = opened.window.aside.len();
+        opened.type_in("9yy");
+        let rest = LAST_TWO;
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(rest), "not the last two rows: {wrote:?}");
+        assert_eq!(rows_looking(&opened, top, Looks::DIM), [1, 2]);
+        let line = opened.rows().swap_remove(23);
+        assert_eq!(line.find("yanked"), None, "a copy of two rows is said");
+        assert!(opened.rested_on().contains("Gate on a Room"), "it moved");
+        // A selection taken upward holds the rows one taken down
+        // would, and leaves the choice on the first of them.
+        opened.type_in("j");
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("k");
+        assert_eq!(rows_looking(&opened, top, Looks::INVERSE), [1, 2]);
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = handed_since(&opened, before);
+        assert!(wrote.contains(rest), "not the same two rows: {wrote:?}");
+        assert!(
+            opened.rested_on().contains("Gate on a Room"),
+            "not on its first"
+        );
+        // A list with no row has none to copy, and says so.
+        opened.type_in("izzzz");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let before = opened.window.aside.len();
+        opened.type_in("yy");
+        let nothing = handed_since(&opened, before);
+        assert!(!nothing.contains("\u{1b}]52;"), "copied: {nothing:?}");
+        assert_eq!(at_right(&opened.rows()[23]), "no row to yank");
+    }
+
+    /// A window on the gate that has just come to show the rooms, by
+    /// `:bn`, with when it heard them joined.
+    fn come_to_the_rooms(size: (u16, u16)) -> (Opened, Instant) {
+        let mut opened = opened_in("echo ready; sleep 30", size);
+        opened.until("ready");
+        node_says(&mut opened, &all_turned(10));
+        assert_eq!(
+            opened.window.wakes(),
+            None,
+            "a name stands with no cell come to"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "bn");
+        assert_eq!(opened.asked(), ["join ROOMS1"]);
+        let heard = Instant::now();
+        opened.hears_joined("ROOMS1", "echo at ROOMS1; sleep 30");
+        (opened, heard)
+    }
+
+    /// The rows of the window drawn as the name over a cell is, where
+    /// no theme colours it: with the square's own colours swapped.
+    fn rows_named(opened: &Opened) -> Vec<u16> {
+        let frame = opened.window.frame();
+        let swapped = |row: u16| frame.get(0, row).style.looks.has(Looks::INVERSE);
+        (0..frame.rows).filter(|row| swapped(*row)).collect()
+    }
+
+    #[test]
+    fn another_cell_s_name_stands_large_over_its_screen_a_moment_whatever_is_typed() {
+        let (mut opened, heard) = come_to_the_rooms((60, 14));
+        // Thirteen rows are the cell's: a band of four in their
+        // middle, the name's letters set apart in it and centred, and
+        // the address beneath, which a name alone doesn't tell him.
+        let named = "R o o m s   L i n k   t o   R o o m s";
+        let rows = opened.rows();
+        assert_eq!(rows[5], format!("{}{named}", " ".repeat(11)));
+        assert_eq!(rows[6], format!("{}ROOMS1", " ".repeat(27)));
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        let frame = opened.window.frame();
+        let bold = |column, row| frame.get(column, row).style.looks.has(Looks::BOLD);
+        assert!(bold(11, 5), "the name isn't bold");
+        assert!(!bold(27, 6), "the address is as large as the name");
+        // It stands a moment from when the cell was shown.
+        let until = opened.window.wakes().expect("it's to be woken");
+        let moment = Duration::from_millis(1500);
+        assert!(until >= heard + moment, "it comes down too soon");
+        assert!(until <= Instant::now() + moment, "it stands too long");
+        // What else the window is to be woken for comes when it's due,
+        // whichever of the two is the sooner.
+        opened.type_in(" ");
+        let verbs = opened.window.modes.wakes().expect("the leader waits");
+        opened.window.names_the_cell(verbs);
+        assert_eq!(opened.window.wakes(), Some(verbs), "the name is waited for");
+        let before = verbs.checked_sub(moment * 2).expect("a time");
+        opened.window.names_the_cell(before);
+        let sooner = Some(before + moment);
+        assert_eq!(opened.window.wakes(), sooner, "the verbs are waited for");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.window.named = Some(until);
+        // No key puts it out, the keys he types then being the ones
+        // it's there for, nor does a time short of its own.
+        opened.type_in("j");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let short = until.checked_sub(Duration::from_millis(1)).expect("a time");
+        opened.window.hear(Told::Woke(short)).expect("it hears");
+        assert_eq!(
+            opened.rows()[5].trim(),
+            named,
+            "a key or a wake took it down"
+        );
+        // Its time takes it down, and the window asks to be woken no more.
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
+        assert_eq!(opened.window.wakes(), None);
+        // The moment is a second and a half, from when it's named.
+        let at = Instant::now();
+        opened.window.names_the_cell(at);
+        assert_eq!(opened.window.wakes(), Some(at + moment));
+        opened.until("at ROOMS1");
+    }
+
+    #[test]
+    fn a_window_told_nothing_more_takes_the_name_down_itself_once_its_moment_is_over() {
+        let (mut opened, heard) = come_to_the_rooms((60, 14));
+        let mut frames = Frames::first(&mut opened.window).expect("it draws");
+        let started = Timed::start();
+        while !rows_named(&opened).is_empty() {
+            assert!(
+                started.within(PATIENCE),
+                "the name stood until something else was heard: it {}",
+                started.said(PATIENCE)
+            );
+            assert_eq!(turns(&mut frames, &mut opened), None);
+        }
+        assert!(frames.owed, "it came down in no frame the window owes");
+        let stood = heard.elapsed();
+        assert!(stood >= Duration::from_millis(1500), "it stood {stood:?}");
+    }
+
+    #[test]
+    fn a_window_names_the_cell_it_opens_on_and_no_cell_under_its_finder() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        // Held with nobody to tell it anything, it draws and is done.
+        let (_, nobody) = mpsc::channel();
+        let ended = Frames::held(&mut opened.window, &nobody, &mut String::new());
+        assert_eq!(ended.expect("it draws"), Ended::Left);
+        let rows = opened.rows();
+        assert_eq!(rows[5].trim(), "G a t e   o n   a   R o o m");
+        assert_eq!(rows[6].trim(), "GATE01");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        // The finder's list names each cell, and the keys are its own.
+        opened.finds();
+        assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the finder");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the list");
+        opened.type_in(":");
+        let under = rows_named(&opened);
+        assert_eq!(
+            under, [0u16; 0],
+            "it shows beside a list a command line is over"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Put away within the name's moment, it leaves the name standing.
+        opened.type_in("ZZ");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        // The leader's verbs float over the same rows once they're named.
+        opened.type_in(" ");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        let verbs = opened.window.modes.wakes().expect("the leader waits");
+        opened.window.hear(Told::Woke(verbs)).expect("it hears");
+        assert!(opened.window.modes.lists(), "the verbs aren't named");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the verbs");
+    }
+
+    #[test]
+    fn a_name_too_long_to_set_apart_is_said_plain_and_a_short_window_says_what_fits() {
+        // Twenty-six squares hold the name whole, not set apart.
+        let (mut opened, _) = come_to_the_rooms((30, 14));
+        assert_eq!(
+            opened.rows()[5],
+            format!("{}Rooms Link to Rooms", " ".repeat(5))
+        );
+        let mut sized = |columns: u16, rows: u16| {
+            let resized = Told::Terminal(Event::Resize(columns, rows), Instant::now());
+            opened.window.hear(resized).expect("it hears");
+            (opened.rows(), rows_named(&opened))
+        };
+        // Set apart it is thirty-seven squares, which takes forty-one
+        // with the two left clear at each side.
+        let (rows, _) = sized(41, 14);
+        assert_eq!(rows[5], "  R o o m s   L i n k   t o   R o o m s");
+        let (rows, _) = sized(40, 14);
+        assert_eq!(rows[5].trim(), "Rooms Link to Rooms");
+        // Fewer than it takes whole hold it cut, as a name is cut anywhere.
+        let (rows, named) = sized(20, 14);
+        let cut = terminal_kit::layout::cut("Rooms Link to Rooms", 16);
+        assert_eq!(rows[5].trim(), cut, "it isn't cut to the window less four");
+        assert!(cut.ends_with('\u{2026}'), "sixteen squares held it whole");
+        assert_eq!(named, [4, 5, 6, 7]);
+        // A screen of fewer than four rows has the name on its first
+        // and the address beneath, and a screen of one row the name.
+        let (rows, named) = sized(30, 4);
+        assert_eq!(
+            rows[..2],
+            ["     Rooms Link to Rooms", "            ROOMS1"]
+        );
+        assert_eq!(named, [0, 1, 2]);
+        let (rows, named) = sized(30, 2);
+        assert_eq!(rows[0], "     Rooms Link to Rooms");
+        assert_eq!(named, [0]);
+        // A window of one row is the cell's own, with none for a name.
+        let (rows, named) = sized(30, 1);
+        assert_eq!((rows.len(), named), (1, vec![]), "a row was found for it");
+    }
+
+    #[test]
+    fn the_name_over_a_cell_is_drawn_in_the_theme_s_accent_where_it_has_one() {
+        let (mut opened, _) = come_to_the_rooms((60, 14));
+        let (accent, on_accent) = (Color::Rgb { r: 1, g: 2, b: 3 }, Color::Black);
+        opened.window.theme = Theme::of(&[("accent", accent), ("on_accent", on_accent)], &[]);
+        let frame = opened.window.frame();
+        for (column, row) in [(0, 4), (11, 5), (27, 6), (59, 7)] {
+            let style = frame.get(column, row).style;
+            assert_eq!(
+                (style.ink, style.ground),
+                (on_accent, accent),
+                "{column} {row}"
+            );
+        }
+        let beside = frame.get(0, 3).style;
+        assert_eq!(beside.ground, Color::Reset, "the band is a row too tall");
     }
 
     #[test]

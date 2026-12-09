@@ -960,7 +960,7 @@ ShellRoot {
             // notices" (2026-12-05), which four connections were, and no
             // part of what the line's reader did was named under it.
             // And "hearing a line from mycelium/work" led the longest stall
-            // of 5 of his 7 openings on 2026-12-08, which six connections
+            // of 5 of his 7 openings on 2026-12-08, which eleven connections
             // were, none watching a place.
             what: "a connection watching a place notes its lines by the place too, one that"
                 + " watches none by who reads it, and what a reader says it did with one,"

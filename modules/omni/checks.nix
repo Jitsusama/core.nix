@@ -20,23 +20,28 @@ let
       ++ lib.concatMap runsIn (builtins.attrValues (removeAttrs value [ "runs" ]))
     else
       [ ];
-  # Those of them that run mycelium, each once.
-  myceliumRuns = lib.unique (
-    lib.filter (words: lib.head words == "mycelium") (runsIn (lib.importJSON ./routes.json))
-  );
+  routes = runsIn (lib.importJSON ./routes.json);
+  # Those of them that run mycelium, each once, and those that run
+  # open-work.
+  myceliumRuns = lib.unique (lib.filter (words: lib.head words == "mycelium") routes);
+  openWorkRuns = lib.unique (lib.filter (words: lib.head words == "open-work") routes);
   # The words of a route that name its command: those before its first flag.
   commandOf =
     words:
     lib.concatStringsSep " " (
       lib.take (lib.lists.findFirstIndex (lib.hasPrefix "-") (lib.length words) words) words
     );
-  # A line for each, its fields parted by tabs: the command it means, then
-  # its words as omni hands them over.
-  asks = pkgs.writeText "omni-mycelium-routes" (
-    lib.concatMapStrings (
-      words: lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
-    ) myceliumRuns
-  );
+  # A line for each of `runs`, its fields parted by tabs: the command it
+  # means, then its words after the program's name, as omni hands them
+  # over.
+  asksOf =
+    runs:
+    pkgs.writeText "omni-routes-asked" (
+      lib.concatMapStrings (
+        words: lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
+      ) runs
+    );
+  asks = asksOf myceliumRuns;
   locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
@@ -79,6 +84,8 @@ in
   # by mycelium's hyphae and started by its sprout, watching the flumen runs
   # mycelium's watch, holding a machine's link off runs mycelium's
   # hold-off, going to a session runs the portal with no word added,
+  # open work is shown and listed by open-work's own two words, a
+  # program the path lacks is said not to be on this machine,
   # help after an action alone is omni's, a flag before
   # the action that would seem to hold is refused, each action answers
   # help under its part saying what it runs, the root, each part and each
@@ -90,6 +97,25 @@ in
 # The portal's tests run on a pseudo-terminal, which the checks'
 # builders, all Linux, have, so it builds for a check only there.
 // onLinux {
+  # open-work is built from this tree, for Linux alone, and nothing
+  # joined the table's words to its own: commands-agree runs its commands
+  # by a list of its own, which a rename inside open-work would move and
+  # the table's not. So the open-work built here is asked for the help
+  # of each command the table runs. It refuses a word it doesn't hold,
+  # and its usage line names the command it read, so a route fails here
+  # until it moves with the command, each said with whose it is and
+  # where to change it; a table that runs none of open-work's fails too,
+  # as this check would then hold nothing. A flag in a route is not
+  # held: the kit answers help before it refuses one it lacks.
+  omni-runs-only-what-open-work-takes =
+    pkgs.runCommandLocal "omni-runs-only-what-open-work-takes" { }
+      ''
+        bash ${./runs-what-open-work-takes.sh} ${
+          pkgs.callPackage ../open-quests/open-work/package.nix { }
+        }/bin/open-work ${asksOf openWorkRuns}
+        touch $out
+      '';
+
   # omni's tests hold what it becomes on Tab past a route to a command
   # that completes, and no test of its own runs that command. Here the
   # omni and the portal built from this tree are joined: asked as the

@@ -89,12 +89,9 @@ function awaitedOf(steps, sources, text) {
 // seconds since (a council, 2026-12-08). So what's said is the first
 // answer that source gave since the key, which inside a row is the next
 // key's where the late one's was typed over by words asked in their turn.
-// An answer the source drops, its words typed over or typed back from,
-// is said too and ends the mark the same way (Launcher.qml's
-// answerDropped), read with no key held, since a key held waits on its
-// own answer, not on that one. `waiting` is the
-// sources the held key still waits on, or null where none is held or it
-// doesn't wait on this one.
+// An answer the source doesn't take ends the mark the same way
+// (droppedTakes). `waiting` is the sources the held key still waits on,
+// or null where none is held or it doesn't wait on this one.
 function answerTakes(held, late, source) {
     const came = late?.sources.includes(source) === true;
     const still = came ? late.sources.filter(one => one !== source) : [];
@@ -105,6 +102,52 @@ function answerTakes(held, late, source) {
         waiting: held?.sources.includes(source) === true
             ? held.sources.filter(one => one !== source) : null,
     };
+}
+
+// What an answer the source doesn't take does about the same two keys, as
+// { late, left, lateLeft, waiting }: one it dropped as it came (`came`),
+// its words typed over or typed back from, or one that never came, its
+// daemon gone or refusing. Either ends the mark of a key listed without
+// that source. One that came is `late` to that key, as one taken is, and
+// leaves a key held be, which waits on its own answer, not on that one.
+// One that never came is late for nothing: the marked key is given as
+// `left`, to be said as an ask left unanswered, and a key held for that
+// source waits on it no longer (`waiting`), no answer of its being on its
+// way. Chosen here, where a case reaches it: in the launcher's handler no
+// case held a daemon's going from being journalled as an answer come late
+// (a council, 2026-12-08).
+function droppedTakes(held, late, source, came) {
+    const took = answerTakes(came ? null : held, late, source);
+    return {
+        late: came ? took.late : null,
+        left: came ? null : took.late,
+        lateLeft: took.lateLeft,
+        waiting: took.waiting,
+    };
+}
+
+// What the end of one of a source's asks says to whoever waits on that
+// source, where several may be out at once and only the words searched
+// last are wanted (PastNotices.qml's searchAnswered), as { says, told }:
+// "found" for an answer to the wanted words, "dropped" for one to other
+// words, "left" for one that never came, its daemon gone or refusing, or
+// null. The ask is { wanted, asked, out, told }: the words wanted, those
+// this ask was for, how many asks are still out, and the wanted words an
+// ending has spoken for since an ask was last made, given back as `told`
+// now stands. The wanted words' own ending always speaks. Another's speaks
+// only as the last out, and only where the wanted words' own hasn't:
+// typed on from and back to with both asks out, each ending spoke, and one
+// wait was ended twice (a council, 2026-12-08).
+function endSays(ask, came) {
+    const own = ask.wanted === ask.asked;
+    if (!own && (ask.out > 0 || ask.told === ask.wanted)) {
+        return { says: null, told: ask.told };
+    }
+    const told = own ? ask.wanted : ask.told;
+    if (!came) {
+        return { says: "left", told };
+    }
+    return { says: own ? "found" : "dropped", told };
 }
 
 // What a held key whose bound ran out leaves late, so each source still to

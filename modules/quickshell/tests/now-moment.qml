@@ -793,6 +793,78 @@ ShellRoot {
         if (tried(() => {
             expect("asks typed back from say they were dropped once, by the last answer",
                 JSON.stringify(dropped) === "[true]", JSON.stringify(dropped));
+            // Two asks the daemon won't answer, the first typed over: the one
+            // for what was searched last is said as left unanswered, so a key
+            // held for the notices or listed without them waits no longer,
+            // and the one typed over says nothing.
+            noticesDaemon.refused = ["parch", "parcht"];
+            leftSaid = 0;
+            expect("words the daemon will refuse wait on it as any do",
+                pastNotices.awaits("parch") === true && pastNotices.awaits("parcht") === true,
+                JSON.stringify(pastNotices.answers.asking));
+        }))
+            waiting = "asks refused";
+    }
+    // How many asks the notices said their daemon left unanswered.
+    property int leftSaid: 0
+    function heardLeft() {
+        leftSaid += 1;
+        // Read once both have come, so one said by the first is counted.
+        if (Object.keys(pastNotices.answers.asking).length > 0)
+            return;
+        const stage = waiting;
+        if (stage !== "asks refused" && stage !== "an ask refused, typed back from")
+            return;
+        waiting = "";
+        if (stage === "asks refused" && tried(() => {
+            expect("asks the daemon refused are said as left once, by the one searched last",
+                leftSaid === 1 && JSON.stringify(dropped) === "[true]",
+                JSON.stringify([leftSaid, dropped]));
+            // A daemon that said it can't search isn't asked again for a minute, so
+            // a key waits on it no more than on one that's gone, and its refusal
+            // is said in the journal once (the check reads the line, home.nix).
+            expect("a daemon that can't search isn't asked again inside a minute",
+                pastNotices.searchless && pastNotices.awaits("parchx") === false
+                    && Object.keys(pastNotices.answers.asking).length === 0,
+                JSON.stringify([pastNotices.searchless, pastNotices.answers.asking]));
+            pastNotices.searchlessAt -= pastNotices.searchlessFor + 1;
+            // One refused once typed back from, nothing asked since, is the
+            // last a key listed without the notices could wait on, so it's
+            // said as left too: it says nothing as dropped, never having come.
+            noticesDaemon.refused = ["parchm"];
+            expect("refused words typed back from wait on nothing once typed back",
+                pastNotices.awaits("parchm") === true && pastNotices.awaits("parcel") === false,
+                JSON.stringify(pastNotices.answers.asking));
+        }))
+            waiting = "an ask refused, typed back from";
+        else if (stage === "an ask refused, typed back from" && tried(() => {
+            expect("an ask refused once typed back from is said as left, none said dropped",
+                leftSaid === 2 && JSON.stringify(dropped) === "[true]",
+                JSON.stringify([leftSaid, dropped]));
+            noticesDaemon.refused = [];
+            // The wanted words' ask ending first, as it does typed on from and back
+            // to with both asks out, the one typed over ends last and says nothing
+            // more: one wait is ended once. Ended here by hand, in that order, since
+            // an ending that says nothing gives no stage a turn to read it in
+            // (Awaited.js's endSays holds every order; this holds that it's asked).
+            Object.assign(pastNotices.answers.asking, { parq: 0, parqu: 0 });
+            pastNotices.answers.wanted = "parq";
+            pastNotices.answers.told = null;
+            pastNotices.searchAnswered("parq", null);
+            pastNotices.searchAnswered("parqu", null);
+            expect("two asks left, the wanted one ending first, are said as left once",
+                leftSaid === 3 && Object.keys(pastNotices.answers.asking).length === 0,
+                JSON.stringify([leftSaid, pastNotices.answers.asking]));
+            // An answer come says the daemon can search again. One to words typed
+            // over, an ask still out, so it says nothing a stage would read.
+            const refusedStill = pastNotices.searchless;
+            Object.assign(pastNotices.answers.asking, { parqy: 0, parqz: 0 });
+            pastNotices.answers.wanted = "parqy";
+            pastNotices.searchAnswered("parqz", { keys: [] });
+            delete pastNotices.answers.asking.parqy;
+            expect("a daemon that refused is held as searchless till an answer comes",
+                refusedStill && !pastNotices.searchless,
+                JSON.stringify([refusedStill, pastNotices.searchless]));
         }))
             historyPastPage();
     }
@@ -1476,6 +1548,10 @@ ShellRoot {
 
         function onAnswerDropped(came) {
             root.heardDropped(came);
+        }
+
+        function onLeftUnanswered() {
+            root.heardLeft();
         }
     }
     Timer {
@@ -2820,6 +2896,22 @@ ShellRoot {
             openedSeen === true
                 && JSON.stringify(seenAnswers) === JSON.stringify([["ROOMB1", "seen"]]),
             JSON.stringify([seenLook?.id ?? null, openedSeen, seenAnswers]));
+        // Its side never says it asks: one that only shows him something says why it's there
+        // alone, and one that also takes his words waits, and says it asks (Shows.js).
+        const posted = more => [{ address: "ROOMC1", title: "Room C", presence: { wants: {
+            kind: "approval", since: "2026-11-08T15:00:00.000Z", said: "Look: Read R4",
+            asked: "A room posted its review.\nOpen: https://example.com/r4",
+            ask: Object.assign({ choices: [{ value: "seen", label: "Just See" }] }, more) } } }];
+        const sideOf = one => one === null ? null
+            : now.lookSide(one, Date.now(), now.forYouSaid(Date.now()));
+        Sessions.wanting = posted({});
+        const readSide = sideOf(now.looks.reading.find(one => one.want !== undefined) ?? null);
+        Sessions.wanting = posted({ allowOther: true });
+        const wordedSide = sideOf(now.looks.waiting.find(one => one.want !== undefined) ?? null);
+        expect("a room's look to read never says it asks; one taking his words waits and does",
+            readSide !== null && !readSide.startsWith("asks you")
+                && String(wordedSide).startsWith("asks you"),
+            JSON.stringify([readSide, wordedSide]));
         Sessions.wanting = [];
         now.lookAnswers = {};
         // The cases after count the answers from their own, so these go.
@@ -3196,6 +3288,17 @@ ShellRoot {
         const talksAll = () => [talksOf("on:waiting:item:Sign The Form"), talksOf("on:look:e"),
             talksOf("on:waiting:want:ACTED")];
         const talksAsking = talksAll();
+        // One whose yes only shows him a look to read holds no ask open, so
+        // his words reach it as a talk: its rows offer Talk (Shows.js).
+        const showing = Object.assign({}, acted, { presence: Object.assign({},
+            acted.presence, { wants: { kind: "approval", said: "Look: A review",
+                ask: { choices: [{ value: "seen", label: "Just See" }] } } }) });
+        Sessions.running = [showing];
+        Sessions.wanting = [showing];
+        WaitingOnYou.sessionOf = { "Sign The Form": showing };
+        const talksShown = [talksOf("on:waiting:item:Sign The Form"), talksOf("on:look:e")];
+        expect("a session whose yes only shows a look to read is offered Talk on its rows",
+            JSON.stringify(talksShown) === "[1,1]", JSON.stringify(talksShown));
         const approved = Object.assign({}, acted, { presence: Object.assign({},
             acted.presence, { wants: { kind: "approval", said: "May I?" } }) });
         Sessions.running = [approved];

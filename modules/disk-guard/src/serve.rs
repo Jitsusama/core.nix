@@ -2,10 +2,12 @@
 //! the system daemon answering over its socket for the processes a user
 //! daemon can't read, and hearing user daemons that drive its passes.
 
+#[cfg(target_os = "linux")]
+use crate::anchor::Dir;
 use crate::daemon::{Guard, Hearing, Senses};
 use crate::moments::Power;
 use crate::notices::Change;
-use crate::socket::{self, Reply, Request, Server};
+use crate::socket::{self, Reply, Request, Responder, Server};
 use crate::vouch;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
@@ -97,32 +99,23 @@ pub fn answering(
                             Reply::Collects(held)
                         }
                         Request::Footprint { paths } => {
-                            // A walk can take seconds, so it doesn't hold up
-                            // what others ask meanwhile, and one walks at a
-                            // time, so asking often can't pile them up.
-                            if WALKING.swap(true, Ordering::AcqRel) {
-                                Reply::Error(socket::WALKING.to_owned())
-                            } else {
-                                let walking = std::thread::Builder::new()
-                                    .name("footprint".to_owned())
-                                    .spawn(move || {
-                                        // At idle priority, as the account's
-                                        // sizing is, so a walk never slows
-                                        // what the person or a build does. A
-                                        // Mac's only way lowers the whole
-                                        // daemon, so there it runs as it is.
-                                        #[cfg(target_os = "linux")]
-                                        crate::commands::idle();
-                                        let found = footprints(&paths, uid);
-                                        WALKING.store(false, Ordering::Release);
-                                        responder.send(&Reply::Footprints(found));
-                                    });
-                                if let Err(error) = walking {
-                                    WALKING.store(false, Ordering::Release);
-                                    say!("disk-guard: footprint: {error}");
-                                }
-                                return;
+                            let walk = move || Reply::Footprints(footprints(&paths, uid));
+                            return apart(&WALKING, socket::WALKING, "footprint", responder, walk);
+                        }
+                        Request::Leftovers { path } => {
+                            let asker = responder.asker();
+                            if asker.is_some_and(|pid| in_the_guards_unit(&proc, pid, uid)) {
+                                let empty = move || handed_over(&path, uid);
+                                return apart(
+                                    &EMPTYING,
+                                    socket::EMPTYING,
+                                    "leftovers",
+                                    responder,
+                                    empty,
+                                );
                             }
+                            say!("{}", refusal(uid, &path, asker));
+                            Reply::Error(socket::NOT_THE_GUARD.to_owned())
                         }
                         Request::Collect { path, band } => {
                             if store.is_none() || device(&path) != store {
@@ -156,6 +149,149 @@ pub fn answering(
 
 /// Whether a footprint is being walked.
 static WALKING: AtomicBool = AtomicBool::new(false);
+
+/// Whether an account's leftovers are being emptied.
+static EMPTYING: AtomicBool = AtomicBool::new(false);
+
+/// Answers an ask from a thread of its own, since a walk can take seconds
+/// and mustn't hold up what others ask meanwhile, and one of its kind at a
+/// time, so asking often can't pile them up: one asked while `busy` hears
+/// `refusal`. It works at idle priority, as the account's sizing does, so
+/// it never slows what the person or a build does. A Mac's only way lowers
+/// the whole daemon, so there it runs as it is.
+fn apart(
+    busy: &'static AtomicBool,
+    refusal: &str,
+    name: &str,
+    responder: Responder,
+    work: impl FnOnce() -> Reply + Send + 'static,
+) {
+    if busy.swap(true, Ordering::AcqRel) {
+        return responder.send(&Reply::Error(refusal.to_owned()));
+    }
+    let working = std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(move || {
+            #[cfg(target_os = "linux")]
+            crate::commands::idle();
+            let reply = work();
+            busy.store(false, Ordering::Release);
+            responder.send(&reply);
+        });
+    if let Err(error) = working {
+        busy.store(false, Ordering::Release);
+        say!("disk-guard: {name}: {error}");
+    }
+}
+
+/// The unit an account's guard runs as under its own manager, as home.nix
+/// names it.
+const GUARD_UNIT: &str = "disk-guard.service";
+
+/// Whether a process whose control groups read `cgroup`, as /proc says
+/// them, runs in the guard's own unit under the manager of the account
+/// `uid`. Only that guard moved a trash aside, so only it is heard
+/// handing one over: the socket is open to every process of the account,
+/// one run fenced among them, which root's reach would let past its
+/// fence. An account's own unfenced process can still put itself in such
+/// a group, and gains by it nothing it couldn't do by renaming.
+pub fn guards(cgroup: &str, uid: u32) -> bool {
+    let manager = format!("user@{uid}.service");
+    cgroup
+        .lines()
+        .filter_map(|line| line.strip_prefix("0::"))
+        .any(|path| {
+            let mut parts = path.split('/');
+            parts.next_back() == Some(GUARD_UNIT) && parts.any(|part| part == manager)
+        })
+}
+
+/// Whether the process `pid`, read from `proc`, is the guard of the
+/// account `uid`.
+fn in_the_guards_unit(proc: &Path, pid: u32, uid: u32) -> bool {
+    // One gone since it asked, or whose groups can't be read, is taken
+    // for no guard, and its hand-over refused.
+    std::fs::read_to_string(proc.join(pid.to_string()).join("cgroup"))
+        .is_ok_and(|cgroup| guards(&cgroup, uid))
+}
+
+/// What's said of a hand-over refused to the process `asker` of the
+/// account `uid`. The folder is named as its asker wrote it, any process
+/// of the account, so it's said quoted, a line break in it escaped: one
+/// said bare would write a line of its own, reading as the guard's.
+pub fn refusal(uid: u32, folder: &Path, asker: Option<u32>) -> String {
+    let asker = asker.map_or_else(
+        || "a process the kernel didn't name".to_owned(),
+        |pid| format!("process {pid}"),
+    );
+    let folder = crate::quoted(folder);
+    format!("disk-guard: account {uid}'s hand-over of {folder} is refused: {asker} isn't its guard")
+}
+
+/// Empties what the guard of the account `uid` handed over in `folder`,
+/// and says in the journal what came of it: root removed files on an
+/// account's word, and nothing else would tell who asked or for what.
+/// The folder is said quoted, as a refusal says it.
+fn handed_over(folder: &Path, uid: u32) -> Reply {
+    let began = std::time::Instant::now();
+    let emptied = leftovers(folder, uid);
+    let folder = crate::quoted(folder);
+    match emptied {
+        Ok(trashes) => {
+            say!(
+                "disk-guard: emptied {trashes} of the trashes account {uid}'s guard handed \
+                 over in {folder}, in {:.1} s",
+                began.elapsed().as_secs_f64()
+            );
+            Reply::Emptied
+        }
+        Err(error) => {
+            say!(
+                "disk-guard: emptying what account {uid}'s guard handed over in {folder}: {error}"
+            );
+            Reply::Error(error.to_string())
+        }
+    }
+}
+
+/// Empties, as root, every trash a pass of the account `uid` left in
+/// `folder` for what it holds that only root may remove, and says how
+/// many it emptied. The folder has
+/// to be the account's own, by a path with no link on it: what lies in a
+/// folder is its owner's to move or rename already, so root removes
+/// nothing its asker couldn't have put out of reach. Emptying follows no
+/// link and goes through no mount; a subvolume lying in a trash goes with
+/// it unless it's a read-only snapshot, where the emptying ends. Each
+/// trash is tried, so one root can't empty keeps none of the others, and
+/// the first failure is what's said.
+#[cfg(target_os = "linux")]
+pub fn leftovers(folder: &Path, uid: u32) -> io::Result<usize> {
+    let dir = Dir::open_unlinked(folder)?;
+    if dir.owner()? != uid {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "not the asker's own folder",
+        ));
+    }
+    let mut emptied = 0;
+    let mut failed = None;
+    for trash in dir.leftovers()? {
+        match trash.empty() {
+            Ok(()) => emptied += 1,
+            Err(error) => {
+                failed.get_or_insert(error);
+            }
+        }
+    }
+    failed.map_or(Ok(emptied), Err)
+}
+
+/// A Mac's open can't refuse a link on the way to a folder, so there
+/// nothing is emptied on an account's word.
+#[cfg(not(target_os = "linux"))]
+pub fn leftovers(_folder: &Path, _uid: u32) -> io::Result<usize> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
 
 /// What the files under each of `paths` take on the disk, for the account
 /// `uid`: each path is resolved first, so a link the account made can't

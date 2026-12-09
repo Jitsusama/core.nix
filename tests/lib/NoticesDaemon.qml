@@ -49,6 +49,9 @@ Scope {
     property var searches: []
     // The notices a search finds that no place serves.
     property var unserved: []
+    // The words a search of is refused, as a daemon that can't search answers, which a test
+    // of an ask left unanswered sets.
+    property var refused: []
     // How many `rows` asks were answered.
     property int rowsAsked: 0
     // The programs whose notices History leaves out, since For You lists
@@ -227,6 +230,9 @@ Scope {
                             served.said[one.key] = JSON.stringify(one);
                         answer = { id: ask.id, records: rows };
                         served.told += 1;
+                    } else if (ask.ask === "search" && served.refused.includes(ask.words)) {
+                        answer = { id: ask.id, error: { code: "unknown-ask",
+                            message: "no search here" } };
                     } else if (ask.ask === "search") {
                         const keys = served.found(ask.words ?? "");
                         answer = { id: ask.id, keys: keys, rows: served.unservedOf(keys),

@@ -37,6 +37,17 @@ fn say_unread(line: &mut Value, unread: &[PathBuf]) {
     }
 }
 
+/// Says in a walk's `line` how many places it `spared`, where it tells,
+/// and that a hold cut it short, where one did.
+fn say_spared(line: &mut Value, spared: Option<usize>, cut_short: bool) {
+    if let Some(spared) = spared {
+        line["spared"] = json!(spared);
+    }
+    if cut_short {
+        line["cut_short"] = json!(true);
+    }
+}
+
 /// One thing the guard cleared: when, what kind of thing, where, and how
 /// big it was.
 #[derive(Clone, Debug, PartialEq)]
@@ -116,9 +127,14 @@ pub enum Line {
         seconds: f64,
         read: Option<u64>,
         /// The folders straight under a root it went no further into,
-        /// unchanged since a walk kept what they held; none where the
-        /// step spares nothing.
+        /// unchanged since a walk kept what they held, or for `holders`
+        /// the places sized from what the last measure kept, their
+        /// subvolumes unchanged; none where the step spares nothing, or
+        /// where it was cut short.
         spared: Option<usize>,
+        /// Whether a writers' hold beginning cut it short, as it does a
+        /// measure of the holders, which begins again as the hold ends.
+        cut_short: bool,
     },
     /// What a survey that walked a root, or read anything it can tell of,
     /// did: how many roots it walked for targets and installs, how many
@@ -208,13 +224,12 @@ impl Line {
                 seconds,
                 read,
                 spared,
+                cut_short,
             } => {
                 let mut line = json!({
                     "event": "walk", "at": at, "step": step, "seconds": seconds, "read": read,
                 });
-                if let Some(spared) = spared {
-                    line["spared"] = json!(spared);
-                }
+                say_spared(&mut line, *spared, *cut_short);
                 line
             }
             Line::Survey {

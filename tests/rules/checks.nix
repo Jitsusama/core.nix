@@ -548,6 +548,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
         open-now = recentFiles;
         open-with = pkgs.callPackage ../../modules/open-with/package.nix { };
+        open-work = pkgs.callPackage ../../modules/open-quests/open-work/package.nix { };
         pain-points = pkgs.callPackage ../../modules/pain-points/package.nix { };
         passwords = pkgs.callPackage ../../modules/passwords/package.nix { };
         passwords-1password = pkgs.callPackage ../../modules/onepassword/manager/package.nix { };
@@ -918,6 +919,19 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             exits = 1;
           }
         ];
+        # A record of open work just come, wrapped at a hundred columns,
+        # as its count and where the work sits, and whole.
+        open-work =
+          let
+            view = args: {
+              inherit args;
+              state = ../../modules/open-quests/open-work/tests/a-kept-record;
+            };
+          in
+          map view [
+            [ "show" ]
+            [ "list" ]
+          ];
         # One package swapped in and one not yet, under a hold whose reason
         # wraps, put in place first as a person would.
         pi-packages = [

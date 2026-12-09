@@ -11,5 +11,7 @@
   the one whose drawer is out or whose step he stands in, and what a Reopen Them
   All walk found gone is said as one folder gone or many, then how many reopened;
   and a session working past a long run of slashes in its path is found at once;
-  and each word a carry says by, back or home, is in the launcher's words
+  and each word a carry says by, back or home, is in the launcher's words;
+  and a want that only shows him a look to read holds no ask open, so his words reach its
+  session as a talk, by the one table of cases the agents daemon's reading is held to too
 ''

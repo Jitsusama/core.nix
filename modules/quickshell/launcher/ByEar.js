@@ -305,7 +305,7 @@ function taking() {
     return { ask: "act", act: "offered" };
 }
 
-// Why the offer's there, from `tells`, its to-do's words: the microphone
+// Why the offer's there, from `tells`, its row's words: the microphone
 // is new, or only the spot is, or the last call's room was far noisier or
 // quieter than the one its pick was made in, by `by` dB, louder above nought.
 function offerWhy(tells, offered) {

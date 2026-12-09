@@ -30,6 +30,7 @@
   "Waiting.js"
   "WantsLeft.js"
   "launcher/SessionRow.js"
+  "launcher/Shows.js"
   "launcher/Landed.js"
   "launcher/ReopenTally.js"
   "launcher/SessionDrawer.js"

@@ -42,6 +42,11 @@ PLACES = 200
 # The places before a secret that each hold a secret's name and a value under eight: few
 # enough that the line stays short of where one is cut.
 VALUED_PLACES = 30
+# The lines of the costly case that hold little but flags under a secret's name, each with a
+# value under eight, and the plans of them, each under what a document may be: the line's
+# spaces counted afresh at each flag took thirty times as long.
+FLAG_LINES = 2000
+FLAG_PLANS = 2
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
 # Each word a token is told by, where it opens one.
@@ -119,6 +124,15 @@ def readme(name: str, title: str, *body: str, **fields: str) -> str:
 def plan(stage: str, *body: str) -> str:
     """Write a plan at a stage."""
     return "\n".join(["---", "kind: plan", f"stage: {stage}", "---", "# A Plan", "", *body, ""])
+
+
+def briefly(lines: list[str]) -> list[str]:
+    """Give lines for a failure to name, each word cut to its first six characters.
+
+    A line here holds the shape of a token, joined as the source never holds it, and a
+    failure's words go into a build's log: a word cut short still tells which line it was.
+    """
+    return [" ".join(word[:6] for word in line.split()) for line in lines]
 
 
 def an_open_quests_unticked_lines_are_listed(kept: Kept) -> None:
@@ -335,6 +349,52 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "login -password " + "hunter7f" * 2,
         "gh secret set DB_PASSWORD --body " + "hunter7g" * 2,
         "deploy --pass\\_word " + "hunter7" + "*",
+        # The second flag of a line, and a value two spaces off.
+        "deploy --region us-east-1 --token " + "hunter7h" * 2,
+        "deploy --token  " + "hunter7i",
+        # The word before a flag is read as before a sign: in quotes, past the escape a
+        # line was carried over at, and where it is the flag before.
+        'gh secret set "DB_PASSWORD" --body ' + "hunter7j" * 2,
+        "gh secret set DB_PASSWORD \\ --body " + "hunter7k" * 2,
+        "run --token --value " + "hunter7l" * 2,
+        # A value past a mark that a space sets off, as a line carried over after its flag.
+        "run deploy --token \\ " + "hunter7m" * 2,
+        # Past two such runs; a run of eight marks, which is a value itself; and a value of
+        # eight with the quotes about it, which no space sets off and so are part of it.
+        'run deploy --token \\ " ' + "hunter7n" * 2,
+        "deploy --token " + "*!*!*!*!" + " now",
+        'login --token "' + "hunt7o" + '"',
+        # A dash someone escaped is no flag's: what follows a flag only the page shows is
+        # measured as written, whether its name holds the escape or bold marks stand about it.
+        "deploy --pass\\_word \\-" + "hunter7p" * 2,
+        "**--password** \\-" + "hunter7q" * 2,
+        # A dash in marks after a flag found as written, which reads no mark as nothing, is
+        # no flag's either.
+        "deploy --token *-" + "hunter7r" + "*",
+        # Past a run of marks that opens with a dash and that a space sets off, which is no
+        # flag, and past a run of seven marks, the longest stepped over: one that opens with
+        # a dash, which is stepped as far as any other, and one that does not.
+        "deploy --token -- " + "hunter7s" * 2,
+        "login --password - " + "hunter7t" * 2,
+        "deploy --token -> " + "hunter7v" * 2,
+        "deploy --token -*-*-*- " + "hunter5a" * 2,
+        "deploy --token *!*!*!* " + "hunter7u" * 2,
+        # The same past a lone dash under a flag only the page shows, where the line as
+        # written says the dash before the value is escaped and so no flag's.
+        "**--password** - \\-" + "hunter7w" * 2,
+        # And under a flag found as written, where the dash past the lone one is in marks.
+        "deploy --token - *-" + "hunter7x" + "*",
+        # Both again past an arrow, which each of the two patterns has to step over.
+        "**--password** -> \\-" + "hunter7y" * 2,
+        "deploy --token -> *-" + "hunter7z" + "*",
+        # Meant, as a cost: a next flag in bold after a flag found as written, and prose
+        # about a flag past a dash a space sets off.
+        "deploy --password **--dry-run-everywhere**",
+        "deploy --token - something-long",
+        # Meant, as the cost of asking for no sign: a flag spoken of with a long word after
+        # it, and one that names a kind of token and no token.
+        "make --token mandatory",
+        "cryptsetup open --token-type systemd-tpm2",
         # A sentence under a name that gives a value at an equals no further on than a type.
         "the password: set mode=" + "hunter8w" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
@@ -477,6 +537,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     plain += ["deploy --password --verbose-logging", "deploy --password opensez"]
     plain += ["rotate the token --force", "reset password " + "opensez" * 2]
     plain += ["set the password for --user " + "opensez" * 2]
+    # The next flag in code marks, which a page shows opening with its dash, and one past a
+    # dash alone; and a dash inside a word, after a letter or a digit, which opens no flag.
+    plain += ["deploy `--password` `--verbose-logging`", "deploy --token - --verbose-logging"]
+    plain += ["a single-token deployment finishes", "oauth2-pass rendering everywhere"]
+    # The next flag in bold, in underscores, and on the line a command was carried over to.
+    plain += ["**--password** _--verbose-logging_"]
+    plain += ["**--password** **--verbose-logging**", "deploy --password \\ --verbose-logging"]
     # A name in one run with sixty-four characters after it, which is no word of its own
     # before a colon or an equals.
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
@@ -520,13 +587,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     items = said["items"]
     withheld = [sorted(item) for item in items[: len(secrets)]]
     kept_back = [secret for secret, item in zip(secrets, withheld, strict=True) if "text" in item]
-    assert kept_back == []
+    assert kept_back == [], briefly(kept_back)
     assert [item["text"] for item in items[len(secrets) :]] == plain
     assert kept.index()["withheld"] == len(secrets) + 1 + 2
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert named.encode() not in written
     leaked = [secret for secret in secrets if max(secret.split(), key=len).encode() in written]
-    assert leaked == []
+    assert leaked == [], briefly(leaked)
     assert b"hunter" not in written
     assert b"ghp_" not in written
 
@@ -576,6 +643,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Lines of little but places a value may be given, each of which a name is sought before.
     worst = "- [ ] " + ("a" * 64 + "=" * 32) * 17
     given = [worst] * GIVEN_LINES
+    flags = ["- [ ] deploy" + " -pass a" * 200] * FLAG_LINES
     stray = ["~~~x"] * 50_000
     # Each fence shorter than the last, over a long tail: a search to the end for each, so a
     # document of more of them than a person writes is turned away.
@@ -593,6 +661,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
         plans__PLAN_6=plan("build", "~~~", *long_fence, "- [ ] in it", "~~~", "- [ ] 1. After it"),
         **{f"plans__PLAN_7{more}": plan("build", *given) for more in range(GIVEN_PLANS)},
+        **{f"plans__PLAN_8{more}": plan("build", *flags) for more in range(FLAG_PLANS)},
     )
     ran = kept.run()
     assert ran.returncode == 0
@@ -604,7 +673,8 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # secret: the index counts each line withheld, listed or not.
     listed = sum(len(document["items"]) for document in dense)
     assert listed > 0, "no dense line is listed"
-    assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
+    lines = len(given) * GIVEN_PLANS + len(flags) * FLAG_PLANS
+    assert listed + quest["unlisted"] == lines
     assert kept.index()["withheld"] == 0
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]

@@ -564,6 +564,78 @@ QtObject {
                 tail: "; its thread ran 12 ms of the stall" }),
             "opening usable 120 ms from the chord, its longest stall 64 ms, 56 ms in: "
                 + "filling 9, 7 unnamed; its thread ran 12 ms of the stall");
+        // The stall an opening was usable only after is its last late
+        // tick, which the head names only where it's the longest of the
+        // whole watch: his chord openings of 8 Dec 2026 were usable 77 to
+        // 144 ms in, each line naming a drawer's stall 327 to 679 ms in.
+        check(failures, "the stall it was usable only after is said once where the head names it",
+            [JSON.stringify(usable.held), said(usable, { ranInto: "filling 9",
+                heldBy: "filling 9" })].join(" "),
+            `${JSON.stringify({ stall: 64, stallAt: 116 })} opening usable 120 ms from the ask,`
+                + " its longest stall 64 ms, 56 ms in: filling 9");
+        const calmAll = tick(Felt.begun(100), [116, 132, 148, 164, 180, 196, 212]);
+        check(failures, "one no tick of which came late was usable after no stall",
+            [JSON.stringify(calmAll.held), said(calmAll, { heldBy: "filling 9" })].join(" "),
+            "null opening usable 40 ms from the ask, its longest stall 16 ms, 40 ms in: ");
+        check(failures, "a tick on time holds nothing, and one a millisecond later does",
+            [33, 34].map(gap => JSON.stringify(tick(Felt.begun(100), [116, 116 + gap]).held))
+                .join(" "), `null ${JSON.stringify({ stall: 34, stallAt: 116 })}`);
+        // A fill holds the thread from 116 to 216, then a source's waking
+        // from 232 to 272: the longest is the fill, the last the waking.
+        const heldLast = tick(Felt.begun(100),
+            [116, 216, 232, 272, 288, 304, 320, 336, 352, 368, 384]);
+        check(failures, "of two stalls before it's usable, the last is the one it waited out",
+            said(heldLast, { ranInto: "filling 90", heldBy: "on waking 20, 12 unnamed",
+                tail: "; its thread ran 80 ms of the stall" }),
+            "opening usable 212 ms from the ask, its longest stall 100 ms, 56 ms in: "
+                + "filling 90; its thread ran 80 ms of the stall; usable only after a stall"
+                + " of 40 ms begun 172 ms in: on waking 20, 12 unnamed");
+        // Usable at 180, then a drawer holds the thread from 324 to 500:
+        // the head names the drawer's, and the line's end what held it.
+        const stalledLater = tick(usable, [308, 324, 500, 516]);
+        check(failures, "a longer stall once it's usable leaves the one it waited out said",
+            [said(stalledLater, { ranInto: "the drawer 160", heldBy: "filling 9, 7 unnamed" }),
+                said(stalledLater, { ranInto: "the drawer 160" })].join(" | "),
+            "opening usable 120 ms from the ask, its longest stall 176 ms, 264 ms in: "
+                + "the drawer 160; usable only after a stall of 64 ms begun 56 ms in: "
+                + "filling 9, 7 unnamed | opening usable 120 ms from the ask, its longest"
+                + " stall 176 ms, 264 ms in: the drawer 160; usable only after a stall of 64"
+                + " ms begun 56 ms in");
+        // What ran in that stall is worked out only where the line says it
+        // apart, and from what the launcher noted in it, the daemon lines
+        // it heard among them: the fill isn't in the waking's stall.
+        const apart = felt => JSON.stringify(Felt.heldApart(felt, 60));
+        check(failures, "the stall to say apart is none where the head names it, none where"
+            + " no tick came late and none for an opening not told usable",
+            [usable, calmAll, tick(Felt.begun(100), [116, 216, 232, 272]), heldLast,
+                stalledLater].map(apart).join(" "),
+            `null null null ${JSON.stringify({ stall: 40, stallAt: 232 })} `
+                + JSON.stringify({ stall: 64, stallAt: 116 }));
+        const waited = Felt.heldApart(heldLast, 60);
+        check(failures, "what ran in it is read from that stall alone, a node's line too",
+            Pacing.stallSpent([{ name: "filling", from: 116, to: 206 },
+                { name: "hearing a line from mycelium/work for sessions", from: 236, to: 262 }],
+            waited.stallAt, waited.stallAt + waited.stall),
+            "hearing a line from mycelium/work for sessions 26, 14 unnamed");
+        // A fill holds the thread from 116 to 316; his key is heard at
+        // 335 and its search holds it from the tick at 332 to 400, then
+        // it's calm. The stall it waited out is his key's from 335 on,
+        // which the line says; a key heard once that stall has ended
+        // leaves it the opening's own.
+        const filled = tick(Felt.begun(100), [116, 316, 332]);
+        const calmed = [416, 432, 448, 464, 480, 496, 512];
+        const typedInto = calmed.reduce((felt, at) => his(felt, at), his(filled, 400, 335));
+        const typedAfter = calmed.slice(1).reduce((felt, at) => his(felt, at),
+            his(tick(filled, [400]), 416, 405));
+        check(failures, "a stall it waited out that his key came before the end of says when"
+            + " he acted, and one already over doesn't",
+            [said(typedInto, { ranInto: "filling 190", heldBy: "searching 60" }),
+                said(typedAfter, { ranInto: "filling 190", heldBy: "on waking 20" })].join(" | "),
+            "opening usable 340 ms from the ask, its longest stall 200 ms, 56 ms in: "
+                + "filling 190; usable only after a stall of 68 ms begun 272 ms in, he having"
+                + " acted 275 ms in: searching 60 | opening usable 340 ms from the ask, its"
+                + " longest stall 200 ms, 56 ms in: filling 190; usable only after a stall of"
+                + " 68 ms begun 272 ms in: on waking 20");
         check(failures, "one shut first says what was its own and when he picked",
             said(his(picked, 300), { now: 300, up: false, ranInto: "the drawer 160",
                 tail: "; its thread ran 150 ms of the stall" }),
@@ -706,9 +778,12 @@ QtObject {
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
                 + " feltWatch = Felt.begun(KeyTimes.now(),",
             "function feltSaid(again, now) { feltTicking.stop();",
+            "const spans = feltSpans.concat(Hearing.listen(false));",
+            "const held = Felt.heldApart(feltWatch, feltFrom); const heldBy = held === null ? \"\""
+                + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
-                + " again: again === true, ranInto, tail })); }"];
+                + " again: again === true, ranInto, heldBy, tail })); }"];
         check(failures, "the launcher's source hands the watch his pick, the closing and"
             + " each input as it's heard, says an opening asked again, and writes the line"
             + " as these read", wired.filter(line => !view.includes(line)).join(" | "), "");
@@ -2105,6 +2180,12 @@ QtObject {
         check(failures, "and its words quoted while they're on",
             Presented.answeredLateSaid("wifi", 'door "x', { late: 23, waited: 8, whole: true }),
             'wifi answered "door \\"x" 23 ms after its key, past the 8 ms its list waited');
+        check(failures, "a place whose ask was left says the key's letters with reports off",
+            Presented.leftUnansweredSaid("wifi", 'door "x', { after: 23, whole: false }),
+            "wifi left 7 letters unanswered, 23 ms after its key");
+        check(failures, "and its words quoted while they're on",
+            Presented.leftUnansweredSaid("wifi", 'door "x', { after: 23, whole: true }),
+            'wifi left "door \\"x" unanswered, 23 ms after its key');
         // An act's key is said bare while reports are on, as the desktop's
         // tests read it, but a calendar's words in it still can't end the line,
         // nor can a key the launcher says whole with them off.

@@ -60,11 +60,17 @@ ShellRoot {
         target: theEmoji
         function onFoundMore(itsOwn) {
             root.fresh = root.fresh.concat([itsOwn]);
+            root.ended = root.ended.concat(["found"]);
         }
         function onAnswerDropped(came) {
             root.dropped = root.dropped.concat([came]);
         }
+        function onLeftUnanswered() {
+            root.ended = root.ended.concat(["left"]);
+        }
     }
+    // How each ask Emoji told the launcher of ended, in order: found more, or left unanswered.
+    property var ended: []
     // Each answer Emoji told the launcher it dropped, by whether the history gave one.
     property var dropped: []
 
@@ -107,13 +113,23 @@ ShellRoot {
 
             theLauncher.open = true;
             Expect.expect("open, its rows are drawn", served.drawn === true, root.said());
+            root.ended = [];
             theEmoji.search("tur");
             Expect.expect("open, a search gone unanswered is kept to ask once the history's back",
                 served.lost?.words === "tur", root.said());
+            // The history down, the link refuses the ask at once: it was never out, so no
+            // key waits on it and nothing is said left, or it was said from inside the
+            // launcher's weighing of every key typed while the history was down.
+            Expect.expect("and refused at once, is said as left unanswered by nothing",
+                root.ended.length === 0, JSON.stringify(root.ended));
+            root.ended = [];
             theEmoji.typedInGroup(root.group, "smi");
             Expect.expect("and so is one typed inside a group",
                 served.typedLost?.within === root.group && served.typedLost?.words === "smi",
                 root.said());
+            // Inside a group the rows are said changed, the letters listed as refused.
+            Expect.expect("whose rows are said changed, and nothing left",
+                JSON.stringify(root.ended) === '["found"]', JSON.stringify(root.ended));
 
             theLauncher.open = false;
             Expect.expect("the launcher shut, its rows aren't drawn, and both are let go",
@@ -266,11 +282,38 @@ ShellRoot {
                 root.dropped.length === 1 && root.dropped[0] === true && root.fresh.length === 0
                     && served.typing.words === "gr",
                 JSON.stringify([root.dropped, root.fresh, served.typing.words]));
-            Expect.expect("and says none where none is owed",
-                row.awaits("gr") === false && root.dropped.length === 1, root.dropped);
+            // One let go that the history went from, never answering, is said as not come,
+            // which the launcher takes as an ask left unanswered (Awaited.js's droppedTakes).
+            // Said as come, the history's going was journalled as an answer come late.
+            root.dropped = [];
+            root.ended = [];
+            row.awaits("grb");
+            row.awaits("gr");
+            const wentFrom = `find-${asked + 3}`;
+            const unanswered = link.awaited[wentFrom];
+            delete link.awaited[wentFrom];
+            unanswered(null);
+            Expect.expect("an ask let go that the history went from is said dropped, as not come",
+                JSON.stringify(root.dropped) === "[false]" && root.ended.length === 0
+                    && link.asked === asked + 3,
+                JSON.stringify([root.dropped, root.ended, link.asked - asked]));
+            // The history going from asks that are out is passed on as left unanswered,
+            // nothing else telling the launcher those asks ended: a key held for one ran
+            // out its bound, and the mark that left stood till the history next answered.
+            // Inside a group it's said before the rows are said changed, which lists the
+            // letters as refused: said after, the launcher took that as an answer come
+            // and journalled the history's going as one come late.
+            root.ended = [];
+            const leftIn = row.awaits("grab");
+            theEmoji.search("grabs");
+            link.gone();
+            Expect.expect("the history going from asks out is passed on as left, a group's rows after",
+                leftIn === true && link.asked === asked + 5
+                    && JSON.stringify(root.ended) === '["left","found","left"]',
+                JSON.stringify([leftIn, link.asked - asked, root.ended]));
             link.wire = null;
             Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
-                row.awaits("gri") === false && link.asked === asked + 2, root.said());
+                row.awaits("gri") === false && link.asked === asked + 5, root.said());
         });
     }
 }

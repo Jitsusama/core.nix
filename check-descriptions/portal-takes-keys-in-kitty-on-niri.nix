@@ -3,15 +3,18 @@
   against a node and a cell standing in, titles its window by the cell that needs Joel, goes
   to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
   clipboard after a search, V and y, follows in its finder's preview what the chosen cell does
-  now as the node says it changed with no key pressed, goes out at - to what the finder lists
+  now as the node says it changed with no key pressed, selects three rows of the finder's
+  list at V, j and j and puts them on the clipboard at y as they read, each cell's name and
+  its address, goes out at - to what the finder lists
   and in at Return to the cell that needs him with what it asks, and out and in again to the
   two cells he was in that took a turn since, where Return on the one that ended says it has
   nothing to join and takes it off that list, to the
-  quests its cells work on and to the cells of the first, and to the receptors, where Return
+  quests its cells work on and to the cells of the first, where a word typed finds what one
+  of them was told under it and no other quest's cell, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
-  the list, and to what every cell says of itself, did lately and was last told by him under
-  each cell, where a word typed keeps
-  the two cells that say it or were told it with the rows of each that hold it, and a row
+  the list, and to what every cell says of itself, did lately, was last told by him and
+  last murmured under each cell, where a word typed keeps the two cells that say it, were
+  told it or murmured it with the rows of each that hold it, and a row
   cut at the list's width is said whole beside it once it is chosen, lists at g and O the parts of
   the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that
@@ -30,7 +33,8 @@
   opens the run and the box a word searched for is in and leaves the box beside it closed,
   closes that box alone at z and a and the run it's in at z and c,
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
-  gives a cell chosen the keys, and
+  gives a cell chosen the keys, its name said over its screen for a moment waited out and
+  pictured where a look at the screen comes within it, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows
