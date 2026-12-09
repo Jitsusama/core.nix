@@ -145,10 +145,10 @@ impl Lists {
     fn holds(self) -> &'static str {
         match self {
             Self::All => "what the finder lists",
-            Self::Cells => "every cell, by how it stands",
+            Self::Cells => "every cell, what needs you first, then the newest turn",
             Self::Needing => "the cells that wait on you, and what each asks",
             Self::Changed => "the cells you were in that took a turn since",
-            Self::Quests => "each quest with a cell, by its worst cell",
+            Self::Quests => "each quest with a cell, marked as its worst stands",
             Self::Quest => "the cells of one quest",
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
@@ -280,24 +280,11 @@ pub fn lists(typed: &str, holds: impl Fn(Lists) -> usize) -> Vec<Found> {
         .collect()
 }
 
-/// How soon a standing is listed: what needs Joel first, then what's
-/// stuck, so the cells he would go to are the ones under his hand.
-fn rank(standing: Standing) -> u8 {
-    match standing {
-        Standing::NeedsYou => 0,
-        Standing::Stuck => 1,
-        Standing::Moving => 2,
-        Standing::Quiet => 3,
-        Standing::Unsaid => 4,
-        Standing::Dormant => 5,
-    }
-}
-
 /// The cells that answer what's typed: each whose name or address holds
-/// every word of it, whatever the case, in the order the list shows:
-/// by how each stands, and among those that stand alike by `place`,
-/// with `order` saying when each last took a turn and since when each
-/// that needs Joel has.
+/// every word of it, whatever the case, in the order the list shows
+/// (`place`): those that need Joel, then every other by the turn it
+/// took last, with `order` saying when each last took a turn and
+/// since when each that needs him has.
 pub fn matching(all: &[Cell], typed: &str, order: &Order) -> Vec<Cell> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     let mut found: Vec<Cell> = all
@@ -308,11 +295,7 @@ pub fn matching(all: &[Cell], typed: &str, order: &Order) -> Vec<Cell> {
         })
         .cloned()
         .collect();
-    found.sort_by(|one, other| {
-        rank(one.standing)
-            .cmp(&rank(other.standing))
-            .then_with(|| place(one, order).cmp(&place(other, order)))
-    });
+    found.sort_by(|one, other| place(one, order).cmp(&place(other, order)));
     found
 }
 
@@ -327,32 +310,46 @@ pub fn offered(all: &[Cell], order: &Order) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Where a cell is placed among those that stand as it does: whether
-/// it has no wait, since when it has waited, when it last took a
-/// turn, newest first, and its name.
-pub type Place<'a> = (bool, &'a str, Reverse<&'a str>, (String, &'a str));
+/// Where a cell is placed in the list: whether it doesn't need Joel,
+/// whether it's dormant, whether it has no wait, since when it has
+/// waited, when it last took a turn, newest first, and its name.
+pub type Place<'a> = (
+    bool,
+    bool,
+    bool,
+    &'a str,
+    Reverse<&'a str>,
+    (String, &'a str),
+);
 
-/// A cell's place among those that stand as it does. Of the cells
-/// that need Joel the one that has waited on him longest is first,
-/// and two that began to wait together are placed by name, so the
-/// list's first row, Tab's first offer, the cell a bare portal opens
-/// and the cell next goes to are one cell, and no turn taken moves it
-/// (the design's word and Joel's steward's, 2026-12-08: "one order").
-/// One whose session says no time comes after all that do. Those,
-/// and every cell that stands otherwise, go by the turn each took
-/// last, the newest first, since the work Joel was at last is the
-/// work he most often comes back for (Joel's steward, 2026-12-07:
-/// "newest turn first"), and one that has said no turn comes after
-/// all that have. Two that say the same are placed by name.
+/// A cell's place in the list. The cells that need Joel are first:
+/// the one that has waited on him longest before the rest, and two
+/// that began to wait together placed by name, so the list's first
+/// row, Tab's first offer, the cell a bare portal opens and the cell
+/// next goes to are one cell, and no turn taken moves it (the
+/// design's word and Joel's steward's, 2026-12-08: "one order"). One
+/// whose session says no time comes after all that do. Those, and
+/// every cell that doesn't need him, go by the turn each took last,
+/// the newest first, since the work Joel was at last is the work he
+/// most often comes back for (Joel's steward, 2026-12-07: "newest
+/// turn first"), and one that has said no turn comes after all that
+/// have. How a cell stands places it no further, but that a dormant
+/// one is after every one that isn't, being a cell put down: a stuck
+/// cell he hadn't touched in hours was above one he was just in, and
+/// the order read as none (Joel, 2026-12-09: "the ordering of things
+/// doesn't make a lot of sense"). Only two that say the same
+/// instant, or none, are placed by name, there being nothing else a
+/// cell's record says to tell them by.
 pub fn place<'a>(cell: &'a Cell, order: &'a Order) -> Place<'a> {
-    let since = Some(cell)
-        .filter(|cell| cell.standing == Standing::NeedsYou)
-        .and_then(|cell| order.waits.get(&cell.address));
+    let needs = cell.standing == Standing::NeedsYou;
+    let since = order.waits.get(&cell.address).filter(|_| needs);
     let turned = match since {
         Some(_) => "",
         None => order.turns.get(&cell.address).map_or("", String::as_str),
     };
     (
+        !needs,
+        cell.standing == Standing::Dormant,
         since.is_none(),
         since.map_or("", String::as_str),
         Reverse(turned),

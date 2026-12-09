@@ -13,25 +13,44 @@ pub struct Quest {
     /// Its id, as its cells' sessions say it.
     pub id: String,
     /// What it's called: the name most of its cells go by, and of
-    /// names as many go by, the one its worst cell does.
+    /// names as many go by, the one its first cell does.
     pub name: String,
-    /// Its cells, in the order the finder lists cells in, so the first
-    /// is the one that stands worst.
+    /// Its cells, in the order the finder lists cells in: one that
+    /// needs Joel first where any does, and else the one that took a
+    /// turn last.
     pub cells: Vec<Cell>,
 }
 
+/// How bad a standing is for a quest to stand as: what needs Joel
+/// worst, then what's stuck, and a dormant cell least.
+fn rank(standing: Standing) -> u8 {
+    match standing {
+        Standing::NeedsYou => 0,
+        Standing::Stuck => 1,
+        Standing::Moving => 2,
+        Standing::Quiet => 3,
+        Standing::Unsaid => 4,
+        Standing::Dormant => 5,
+    }
+}
+
 impl Quest {
-    /// How it stands: as the worst of its cells does.
+    /// How it stands: as the worst of its cells does, wherever the
+    /// list has that one, so a cell that moves and took the last turn
+    /// hides none of its quest's that is stuck.
     pub fn worst(&self) -> Standing {
-        let first = self.cells.first();
-        first.map_or(Standing::Unsaid, |cell| cell.standing)
+        let stand = self.cells.iter().map(|cell| cell.standing);
+        stand
+            .min_by_key(|standing| rank(*standing))
+            .unwrap_or(Standing::Unsaid)
     }
 }
 
 /// The name most of `cells` go by, and of names as many go by, the
-/// one the first of them does. The cells come worst first, so a quest
-/// whose cells each have a name of their own is called what the cell
-/// its mark stands for is, and typing what that row says finds it.
+/// one the first of them does. The cells come as the finder lists
+/// them, so a quest whose cells each have a name of their own is
+/// called what its cell that needs Joel is, or else the one that took
+/// a turn last, and typing what that row says finds it.
 fn called(cells: &[Cell]) -> String {
     let mut times: HashMap<&str, usize> = HashMap::new();
     for cell in cells {
@@ -45,8 +64,8 @@ fn called(cells: &[Cell]) -> String {
 
 /// The quests `cells` work on. The cells come in the order the finder
 /// lists them, and each quest stands where the first of its cells
-/// does, so the quests are in the order of their worst cells. A cell
-/// that says no quest is in none.
+/// does, so the quests that need Joel are first and then the one
+/// worked on last. A cell that says no quest is in none.
 pub fn among(cells: &[Cell]) -> Vec<Quest> {
     let mut quests: Vec<Quest> = Vec::new();
     for cell in cells.iter().filter(|cell| !cell.quest.is_empty()) {
