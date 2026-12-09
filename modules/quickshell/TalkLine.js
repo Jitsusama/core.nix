@@ -223,8 +223,8 @@ function same(here, served) {
     return here.sent === served.sent && after > -SAID_BEFORE_MS && after < KEPT_AFTER_MS;
 }
 
-// What only this shell knows of a line: that it's being taken back, or was.
-const TAKING = ["taking", "taken", "told"];
+// What only this shell knows of a line: taken back or being, or started (TalkStarts.js).
+const TAKING = ["taking", "taken", "told", "starting"];
 
 // The events that carry an answer's words: answered, landed once it's done, and taken where
 // whoever took it up said something (QCXZEB [203d9e2c]); one with no words is dropped.
@@ -239,7 +239,7 @@ const HOLDING = Held.HOLDING.concat(["spawned"]);
 // (Joel, 2026-11-13 23:39: "tons of things still waiting even though they were done hours ago").
 function open(talk, events, seen) {
     if (TAKING.includes(talk.said)) {
-        return talk.said === "taking";
+        return ["taking", "starting"].includes(talk.said);
     }
     const key = keyOf(talk);
     const heard = past(events, key);

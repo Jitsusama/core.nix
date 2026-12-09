@@ -4996,6 +4996,68 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
+# What the line's foot says over a line that begins a start, and why one said over no pi
+# session, with no start made from Start New Work before it, starts nothing.
+STARTS_SAID = "starts a cell of your own in the cloud"
+UNPLACED = "say which repository: over a pi session's window, or after a start from Start New Work"
+
+
+def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(
+    shell: Shell, said_over: str
+) -> None:
+    """A line that begins a start is the launcher's to start at Return, and the void is told.
+
+    Joel, 2026-12-09: "I should not have to type post it when I explicitly asked it to
+    review for me". A cell the void's model begins is the model's, so a line that begins by
+    starting a cell is asked by the launcher itself at his own Return, the foot saying so
+    before he presses, and any other line goes to the void as it always did. The void is
+    then told how it went in the form it keeps for one (8GYNJ6 [984a4e65]): a first line of
+    its own, then his words whole with what went with them. Here it's said over a window
+    that's no pi session, with no place chosen before, so it names no repository and the
+    void hears that it failed and why, the words never sent as a line of their own.
+    """
+    line = shell.ipc("line")
+    shell.as_account(line)
+    shell.launcher_until(
+        lambda shown: (
+            shown["line"]["keys"]
+            and [row["text"] for row in shown["line"]["attached"]] == [said_over]
+        )
+    )
+    # A line that only speaks of a start is the void's, and the foot says so.
+    other = "is the start of this cell late"
+    shell.send_chars(other)
+    shell.launcher_until(lambda shown: shown["line"]["typed"] == other)
+    assert shell.showing()["line"]["about"] == "to the void", shell.showing()["line"]
+    shell.send_key("ctrl-u")
+    shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
+    words = "startup a cell to holistically review the cut title"
+    shell.send_chars(words)
+    shell.launcher_until(
+        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_SAID
+    )
+    shell.send_key("ret")
+    told = f"start failed: {UNPLACED}\n{words}\n\nAttached:\n- window: "
+    sent = reached(STEER / "VOID", "start failed: ")
+    assert [one.startswith(told) and one.endswith(said_over) for one in sent] == [True], sent
+    # His words left the line for the list, under the void's own first line, and wait on it.
+    shell.launcher_until(
+        lambda shown: (
+            shown["line"]["typed"] == ""
+            and [one["line"] for one in shown["line"]["talks"]][:1]
+            == [told.split("\n\n", maxsplit=1)[0]]
+            and shown["line"]["standing"] == "waiting on the void"
+        )
+    )
+    # They went once, in that form, never beside it as a line for the void to route.
+    inbox = (STEER / "VOID").glob("*.json")
+    said = [str(json.loads(one.read_text()).get("text", "")) for one in inbox]
+    assert not [one for one in said if one.startswith(words)], said
+    assert shell.showing()["line"]["about"] == "to the void", shell.showing()["line"]
+    shell.as_account(line)
+    shell.launcher_until(lambda shown: not shown["line"]["up"])
+
+
 # The carries the node ordered, as it keeps them (mycelium's carry::ordered), in its state.
 CARRIES = STATE / "mycelium/carries.jsonl"
 

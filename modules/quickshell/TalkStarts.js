@@ -1,0 +1,135 @@
+// A line typed on Super+S's talk line that begins a start, as "start a cell to
+// review this", which the line starts itself at his Return as a cell of his own
+// rather than saying it to the void (Joel, 2026-12-09: "I should not have to type
+// post it when I explicitly asked it to review for me"). The void could only pass
+// such a line on, and a cell begun from a model's turn is that model's, not his.
+// So his Return on the line asks what Start New Work in the cloud asks
+// (launcher/Agents.qml's sprout), his words whole as its seed, and the void is
+// then told how it went, in the form the void keeps for it (8GYNJ6 [984a4e65]):
+// a first line saying it started and the cell's address, or that it failed and
+// why, then his words as he typed them and what went with them. Any other line
+// goes to the void as it always did. No model reads the line: only how it begins
+// decides, and the foot says which before he presses (KP0L6A [e180cbb8]).
+// tests/talk-starts.qml holds it to its cases in Qt's own engine.
+.pragma library
+
+// The act a start typed on the line is asked as, among Start New Work's, so how it
+// stands is said under a key no row of the launcher's has.
+const KEY = "agents:line:start";
+
+// How a line being started is said in the list until the void is told of it.
+const STARTING = "starting";
+
+// A word that may lead a start without being part of it.
+const POLITE = ["please"];
+
+// The words that begin a start, each as the words it takes, lower-cased.
+const VERBS = [["start", "up"], ["spin", "up"], ["start"], ["startup"], ["start-up"],
+    ["sprout"], ["spawn"]];
+
+// What a start must name, soon after: a cell or a session, one or several.
+const THINGS = ["cell", "cells", "session", "sessions"];
+
+// How many of a line's first words may come before the thing it starts, that
+// one counted, so "please spin up a cloud cell" is one and a line that only
+// mentions a cell further on isn't.
+const WITHIN = 6;
+
+// What rounds a word that isn't part of it, as a comma or a colon after "cell":
+// the words that matter are plain letters, read lower-cased.
+const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
+
+// What parts one word from the next.
+const BETWEEN = /\s+/u;
+
+// Whether `text` begins a start: its first word, or its second after a polite
+// one, is a verb that starts, and a cell or a session is named among its first
+// WITHIN words. Only how it begins is read, never what it goes on to say.
+function begins(text) {
+    const words = String(text ?? "").trim().toLowerCase().split(BETWEEN).slice(0, WITHIN)
+        .map(word => word.replace(ROUND, ""));
+    const from = POLITE.includes(words[0]) ? 1 : 0;
+    const verb = VERBS.find(one => one.every((word, at) => words[from + at] === word));
+    if (verb === undefined) {
+        return false;
+    }
+    return words.slice(from + verb.length).some(word => THINGS.includes(word));
+}
+
+// Whether `folder` is `under` or inside it.
+function inside(folder, under) {
+    return folder === under || folder.startsWith(`${under}/`);
+}
+
+// The folder a Start New Work act's key names, "" where it's no act at a folder.
+const AT_FOLDER = /^verb:agents:start-new-work:(?:in|cloud):(\/.*)$/u;
+
+// The place a start typed on the line begins at, by the name another machine
+// finds it by, each his own choice and none a guess (KP0L6A [67191f00]): where
+// the pi session he said it over works, `session` its record's `{ cwd, repo }`
+// or null, the deepest of `wheres` (Cloud.js's wheres, each `{ folder, start }`)
+// holding its folder, else the one its repository names; else the place he last
+// started work in from Start New Work, the newest of `made` (StartSaid.js's
+// made) whose act was at a folder still listed; else "", which starts nothing.
+function placeOf(session, made, wheres) {
+    const rows = Array.isArray(wheres) ? wheres : [];
+    const cwd = String(session?.cwd ?? "");
+    const holding = rows.filter(row => cwd !== "" && inside(cwd, String(row.folder)))
+        .sort((one, other) => String(other.folder).length - String(one.folder).length)[0];
+    const repo = String(session?.repo ?? "");
+    const named = holding ?? rows.find(row => repo !== "" && row.start === repo);
+    if (named !== undefined) {
+        return String(named.start);
+    }
+    const folders = (Array.isArray(made) ? made : [])
+        .map(one => String(one?.key ?? "").match(AT_FOLDER)).filter(found => found !== null)
+        .map(found => found[1]).reverse();
+    for (const folder of folders) {
+        const row = rows.find(one => one.folder === folder);
+        if (row !== undefined) {
+            return String(row.start);
+        }
+    }
+    return "";
+}
+
+// How the start stands once Agents says `how` of it (its sproutStood), in
+// `words` (the line's own): null while its session is still coming up, since
+// the node's answer names a machine and a hold but no address; `{ started:
+// true, address }` once it's up, by the address it goes by then; else
+// `{ started: false, why }`, the why it was refused or lost by, or that it
+// started with nothing to find its session by.
+function stood(how, words) {
+    if (how?.started !== true) {
+        return { started: false, why: String(how?.why ?? "") };
+    }
+    const address = String(how.address ?? "");
+    if (how.up === true && address !== "") {
+        return { started: true, address };
+    }
+    if (how.up !== true && String(how.held ?? "") !== "") {
+        return null;
+    }
+    return { started: false, why: String(words?.startUnnamed ?? "")
+        .replace("{machine}", () => String(how.machine ?? "")) };
+}
+
+// The most of a why the void is told, in characters: a few words, never a page.
+const LONGEST_WHY = 200;
+
+// A why on one line, as the first line of what the void is told must be.
+function oneLine(why) {
+    const said = String(why ?? "").replace(/\s+/gu, " ").trim();
+    return said.length <= LONGEST_WHY ? said : `${said.slice(0, LONGEST_WHY - 1).trim()}\u2026`;
+}
+
+// What the void is told of a line the launcher started or couldn't, `stands`
+// as stood gives it and `sent` his words with what went with them
+// (TalkLine.js's said), never changed: the first line is the void's to read,
+// `started` and the cell's address or `start failed:` and why, and the rest
+// is his, byte for byte.
+function told(stands, sent) {
+    const first = stands.started ? `started ${stands.address}`
+        : `start failed: ${oneLine(stands.why)}`;
+    return `${first}\n${sent}`;
+}

@@ -583,8 +583,9 @@
   # it, and its talk sent, answered and taken back inside the line, as
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
-  # SessionTalks.js says, and a line opened as its thread, which TalkThread.js
-  # makes and tests/talk-thread.qml holds it to.
+  # SessionTalks.js says, a line opened as its thread, which TalkThread.js
+  # makes and tests/talk-thread.qml holds it to, and a line that begins a
+  # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -592,9 +593,11 @@
     pkgs.runCommandLocal "the-talk-line-says-what-became-of-its-words" { } ''
       cp ${../tests/talk-line.qml} talk-line.qml
       cp ${../tests/talk-thread.qml} talk-thread.qml
+      cp ${../tests/talk-starts.qml} talk-starts.qml
       ${copied [
         "SessionTalks.js"
         "TalkLine.js"
+        "TalkStarts.js"
         "TalkThread.js"
       ]}
       cp ${../../../tests/lib/Expect.js} Expect.js
@@ -603,6 +606,7 @@
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-line.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-thread.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-starts.qml
       touch $out
     '';
 

@@ -2560,6 +2560,13 @@ Provider {
     property var sproutMarked: ({})
     property string sprouting: ""
     property int sprouts: 0
+    // How the start asked as the act `key` stands, said as it ends (Sprouting.ended's
+    // `how`), then, for one that started held, once more: `{ started: true, up: true,
+    // address, machine }` as its session comes up, the address it goes by then, which
+    // the node's answer never names, or `{ started: false, why }` where it wasn't up in
+    // time. For a start asked from outside Start New Work's rows, which no row's state
+    // says: the void's line tells the void by it (TalkLine.qml's startStood).
+    signal sproutStood(string key, var how)
     // When each act was last pressed, by its key, so a start still coming
     // up never says over what a later Return on its act says (said, below).
     property var sproutPressed: ({})
@@ -2928,6 +2935,7 @@ Provider {
             : `couldn't sprout new work: ${how.why}`);
         sproutsMade = StartSaid.made(sproutsMade,
             { key: key, words: sproutGiven.words, on: sproutGiven.on }, how, Date.now());
+        sproutStood(key, how);
         if (how.started && how.held !== "") {
             openings = openings.concat([Openings.opening(how, key, sproutGiven, Date.now())]);
             openSprouted();
@@ -3174,6 +3182,8 @@ Provider {
             sproutsMade = StartSaid.forgot(sproutsMade, one);
         });
         const told = late.concat(stood.gone.map(one => ({ one, text: said(one, "lost") })));
+        told.slice(late.length).forEach(lost => sproutStood(lost.one.key,
+            { started: false, why: lost.text }));
         stood.up.forEach(one => {
             const text = openOne(one);
             if (text !== "")
@@ -3214,6 +3224,8 @@ Provider {
         takeBack(one);
         // Its session's address only with reports on, as main said it.
         Report.say(`new work held ${one.held} is session ${one.session.address}`);
+        sproutStood(one.key, { started: true, up: true, address: one.session.address,
+            machine: one.machine });
         const waits = Sprouting.waitsOn(launcher, one.key, one.keys, one.letters);
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);

@@ -8,5 +8,8 @@
   it go since, until someone is named after it, and says the cell ended once it's gone,
   the list and the thread reading who has it by one rule; a line picked or open stays in
   the list and on its line as the list moves; a follow refused is said on
-  the thread's foot by its why alone; the foot's hints give way whole
+  the thread's foot by its why alone; the foot's hints give way whole; a line that begins
+  by starting a cell or a session is his own start, begun where the session it's said over
+  works or where he last started work, the void told that it started and the cell's
+  address, or that it failed and why, then his words whole, and any other line is the void's
 ''
