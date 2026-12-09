@@ -1411,8 +1411,9 @@ struct Node {
     /// read each time this node weighs the other machines, so new work
     /// goes to MACHINE only where no other machine takes it, unless the
     /// work `--tolerate`s `cordoned`. It never refuses work a start
-    /// places, though `--eases` carries no session to MACHINE, never has
-    /// a machine made and never cordons this node's own machine. An
+    /// places, never has a machine made and never cordons this node's
+    /// own machine; a node easing its own machine (`--eases`) carries
+    /// no session to MACHINE. An
     /// empty list lifts it. The journal says once why a file cordons
     /// none, and where the machine it names isn't cordoned; PROTOCOL.md
     /// lists each bound. It is no `--vias-taints` file, which it never

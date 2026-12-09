@@ -1042,6 +1042,7 @@ impl Easing {
         // was kept is let back as the node says so (`after_act`).
         self.gone
             .retain(|_, chosen| now.duration_since(*chosen) < ease::PIN);
+        let handed = cells.len();
         let cells: Vec<Cell> = cells
             .into_iter()
             .filter(|cell| !self.gone.contains_key(&cell.session.id))
@@ -1050,6 +1051,9 @@ impl Easing {
                 cell
             })
             .collect();
+        // Told so a look with none left to choose never says that none
+        // runs here.
+        self.history.passed_over(handed - cells.len());
         let choice = ease::choose(here, &cells, &reading, &self.history, now);
         let mut line = json!({"at": now.to_string(), "would": true});
         match &choice {
@@ -3242,6 +3246,34 @@ mod tests {
                 "chosen {minutes} minutes since: {chose:?}"
             );
         }
+    }
+
+    // Our council on the look saying why machines were left out (9
+    // December 2026): a look passes over each session it chose within
+    // the day, whether or not anything carried it, and with none else
+    // to choose it said «no session runs on skiff» while they ran
+    // there, which is the usual case on a node that only looks.
+    #[test]
+    fn a_look_passing_over_each_session_it_chose_says_so_and_not_that_none_runs() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            "no session on skiff is one a look may choose, each of the 1 it chose within \
+             the day being passed over"
+        );
+        let mut easing = Easing::default();
+        let lines = looks(&mut easing, &[]);
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            "no session runs on skiff",
+            "said where none was passed over"
+        );
     }
 
     #[test]
