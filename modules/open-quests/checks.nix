@@ -46,8 +46,10 @@ onLinux {
   # a quest that keeps its documents home, by any word or by front matter
   # that can't be read, only how much it leaves open; withholds a title,
   # heading or line shaped like a secret, and a title or line of more of
-  # a terminal's control codes than are weighed, saying which and counting
-  # each, a heading of as many left blank; takes a box inside a fence as no
+  # a terminal's control codes than are weighed or showing as nothing
+  # for longer than is gone through, saying which and counting each, a
+  # heading of as many codes left blank and one whose line ends in a
+  # carriage's return read as any; takes a box inside a fence as no
   # open line; lists what fits of a quest larger than a part and counts
   # the rest; lists the sessions its record calls active, a room's laid
   # over the README's; lays parts no larger than a part may be, named by
@@ -75,9 +77,11 @@ onLinux {
   # own, its words cut where they run long, and counts under why, with
   # nothing of it written, one said to no quest, to one kept home or to
   # one ended or not listed; withholds words shaped like a secret, one
-  # that straddles the cut, hides behind what shows as nothing, stands
-  # against a terminal's order or is one in any reading of its orders
-  # among them, and words of more orders than a word in a colour takes;
+  # that straddles the cut, hides behind what shows as nothing, is
+  # joined to a word by it, stands against one of a terminal's control
+  # codes or is one in any reading of its codes among them, and words
+  # of more such codes than a word in a colour takes or showing as
+  # nothing for longer than is gone through, each saying which;
   # counts what is no record of the harness's, by any field's shape, and
   # sends nothing of it; sends half a pair of marks as what can't be
   # read and a byte that is no text as that; sends a

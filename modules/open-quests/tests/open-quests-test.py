@@ -648,17 +648,28 @@ def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
     # A heading of a word in a colour goes over its lines, and one of more is left blank.
     lines += ["## \x1b[1mBold\x1b[0m", "- [ ] 7. Under it"]
     lines += ["## \x1b[1mOne\x1b[0m and \x1b[4mtwo", "- [ ] 8. Under none"]
+    # A heading whose line ends as some machines end one is a word in a colour all the same.
+    lines += ["## \x1b[1mTurned\x1b[0m\r", "- [ ] 9. Under a line that ends twice\r"]
+    # A carriage's return inside a line parts words on a page and is nothing elsewhere.
+    lines += [f"- [ ] 10. run it\r{token[:9]}\u200b{token[9:]}"]
+    # And a line that shows as nothing for longer than is gone through is withheld as that.
+    lines += [f"- [ ] 11. {'\u200b' * 70_000}after"]
     kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
     kept.quest(HOME, readme(HOME, "\x1b[1mA\x1b[0m \x1b[4mtitle", "- [ ] 1. Open"))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
     assert quest["title"] == "Title"
     first, second, third, fourth, fifth, sixth, *under = quest["documents"][0]["items"]
-    assert [item["heading"] for item in under] == ["Bold", ""]
+    ninth, tenth, eleventh = under[2:]
+    assert [item["heading"] for item in under] == ["Bold", "", "Turned", "Turned", "Turned"]
+    assert ninth["text"] == "9. Under a line that ends twice"
     # Each line and title withheld is counted, whatever it was withheld for.
-    assert kept.index()["withheld"] == len(("behind", "coloured", "eaten", "sixth", "a title"))
+    held = ("behind", "coloured", "eaten", "sixth", "tenth", "eleventh", "a title")
+    assert kept.index()["withheld"] == len(held)
     assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
-    for withheld in (second, third, fifth):
+    too_far = "it shows as nothing for longer than a line is gone through"
+    assert (eleventh.get("text"), eleventh["withheld"]) == (None, too_far)
+    for withheld in (second, third, fifth, tenth):
         assert "text" not in withheld, "a line holding a token went out"
         assert withheld["withheld"] == "it holds something shaped like a secret"
     ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"

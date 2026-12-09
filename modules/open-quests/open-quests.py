@@ -61,8 +61,9 @@ each for what it keeps:
   One holding more of a terminal's control codes than a word in a colour takes, or showing
   as nothing for longer than a line is gone through, is withheld and counted as one shaped
   like a secret is, and says which of the three it was: what reads as such a code may be
-  words, or a space, to what shows it, and a line is weighed in each such reading. A
-  heading of as many codes is left blank and says nothing, as one shaped like a secret does.
+  words, or a space, to what shows it, and a line is weighed in each such reading, and once
+  more with a space where what shows as nothing stood. A heading of as many codes is left
+  blank and says nothing, as one shaped like a secret does.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
 The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
@@ -254,10 +255,14 @@ MOST_NAMES = 20_000
 # as the choice of a set of characters that a reset opens with.
 ORDER = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[0-~])")
 MOST_OF_AN_ORDER = 256
-# What sets words apart where one thing shows it and is nothing where another does: a line's
-# turn, a form's feed, the marks that part a file's records. A tab is a space to both.
-PARTING = "\n\x0b\x0c\r\x1c\x1d\x1e\x1f\x85"
+# What sets words apart where one thing shows it and is nothing where another does: a form's
+# feed, a carriage's return, the marks that part a file's records. A tab is a space to both,
+# and a line's turn ends a line of a document and is a space in what was said.
+PARTING = "\x0b\x0c\r\x1c\x1d\x1e\x1f\x85"
 PARTING_MARK = re.compile(f"[{PARTING}]")
+# Where a mark that shows as nothing stood in what is weighed, and a run of them.
+GAP = "\x00"
+GAPS = re.compile(f"{GAP}+")
 # The codes a line may hold and be weighed, an order one and such a mark one, in an order or
 # out of it: a word in a colour is two, and each more doubles the readings a line is weighed in.
 MOST_ORDERS = 2
@@ -518,7 +523,8 @@ def in_parts(words: str, most: int) -> tuple[list[tuple[str, ...]], str]:
 
     Words that show as nothing for longer than a pass goes through are withheld, since what
     follows is unweighed, and an order is taken whole only inside that. So are words that
-    hold more codes than a line is weighed with.
+    hold more codes than a line is weighed with. Where a mark that shows as nothing stood,
+    and is no code, a part holds a gap.
     """
     parts: list[tuple[str, ...]] = []
     run: list[str] = []
@@ -534,9 +540,10 @@ def in_parts(words: str, most: int) -> tuple[list[tuple[str, ...]], str]:
                 return [], ORDERED
             parts += [("".join(run),), readings(code)]
             run = []
-        elif mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}:
-            run.append(" " if mark == "\t" else mark)
-            plain += 1
+        else:
+            seen = mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
+            run.append(GAP if not seen else " " if mark == "\t" else mark)
+            plain += seen
         at += len(code) or 1
     return [*parts, ("".join(run),)], ""
 
@@ -573,15 +580,20 @@ def weighed(words: str, most: int) -> tuple[str, str]:
     marks as words, and a mark that is nothing to one is a space to another, so words are
     weighed in every reading, each code gone or kept, and withheld if any holds a secret:
     one order may take a secret's first letter with it where another hides the rest, and a
-    form's feed may join a secret to the word before it. Each reading is weighed by shape,
-    as any words are, so a token that an order's own last mark stands against is none in it.
+    form's feed may join a secret to the word before it. So may any mark that shows as
+    nothing, so what goes out is weighed once more with a space where each run of them
+    stood. Each reading is weighed by shape, as any words are, so a token that an order's
+    own last mark stands against is none in it.
     """
     parts, why = in_parts(words, most)
     if why:
         return "", why
     each = map("".join, itertools.product(*parts))
-    plain = next(each)
-    if secret(plain) or any(map(secret, each)):
+    first = next(each)
+    plain = first.replace(GAP, "")
+    rest = (reading.replace(GAP, "") for reading in each)
+    parted = first != plain and secret(GAPS.sub(" ", first))
+    if secret(plain) or parted or any(map(secret, rest)):
         return "", WITHHELD
     return plain, ""
 
@@ -682,7 +694,8 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
         if inside[at]:
             continue
         if line.startswith("## "):
-            heading, _ = shown(line[3:], MOST)
+            # A line that ends as some machines end one holds no code for it.
+            heading, _ = shown(line[3:].removesuffix("\r"), MOST)
             heading = re.sub(r"[^\w &]", "", heading).strip()[:MOST_OF_A_TITLE]
         box = BOX.match(line)
         if not box:

@@ -308,6 +308,43 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
     assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
 
 
+def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -> None:
+    # Joined here, so the source never holds the shape of a token.
+    token = "gh" + "p" + "_" + "A1b2C3d4" * 3
+    # Each mark that parts words where one thing shows it and is nothing where another does.
+    parting = "\x0b\x0c\x1c\x1d\x1e\x1f\x85"
+    said.quest(WORKED)
+    said.day(
+        DAY,
+        # A mark that shows as nothing joins a token to the word before it, which is no
+        # token by its shape: a line is weighed with a space where such a mark stood too.
+        line(f"run it\u200b{token}"),
+        line(f"run it\x07\u00ad{token} now"),
+        # Each parting mark is read both ways by itself: here a space, where another mark
+        # that shows as nothing splits the token and must be read as gone.
+        *(line(f"run it{mark}{token[:9]}\u200b{token[9:]}") for mark in parting),
+        # And one a space where another is nothing.
+        line(f"run it\x0c{token[:9]}\x1c{token[9:]}"),
+        # An order of more such marks than a line is weighed with is turned away before any
+        # reading of it is made: each more would double them.
+        line("\x1b]" + "\x0c" * 250 + "\x07"),
+        # What shows as nothing between two words goes out as nothing, as it shows.
+        line("two\u200bwords"),
+    )
+    assert said.run().returncode == 0
+    *secrets, fed_often, joined = said.lines()
+    assert len(secrets) == len(parting) + len(("joined", "joined by two", "one of each"))
+    for one in secrets:
+        assert (one.get("withheld"), one.get("text")) == (
+            "it holds something shaped like a secret",
+            None,
+        ), one
+    ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
+    assert (fed_often.get("withheld"), fed_often.get("text")) == (ordered, None)
+    assert joined["text"] == "twowords"
+    assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
+
+
 def the_last_days_by_the_clock_go_out(said: Said) -> None:
     said.quest(WORKED)
     for back in range(-3, 7):
@@ -574,6 +611,7 @@ def main() -> None:
         a_line_nobody_typed_is_counted_and_left_out,
         only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out,
         a_secret_said_is_withheld_and_a_long_line_is_cut,
+        a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld,
         the_last_days_by_the_clock_go_out,
         what_is_no_line_of_the_record_is_counted_and_goes_nowhere,
         half_a_pair_of_marks_costs_a_pass_nothing,
