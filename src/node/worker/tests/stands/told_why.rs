@@ -265,3 +265,30 @@ async fn a_lead_told_alone_where_the_book_names_the_seat_itself_reads_so_in_its_
         said[0].1
     );
 }
+
+// A notice says of its reader's address that the seat's own
+// connection answered to it only where it did: one told to cells
+// the seat never answered to says nothing of it, nor does the log.
+#[tokio::test(start_paused = true)]
+async fn a_notice_to_cells_the_seat_never_answered_to_says_nothing_of_its_connection() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    lists(&shared, &holdings, &[], None);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
+    for (to, text) in &said {
+        assert!(
+            !text.contains("own connection answered to"),
+            "{to} reads nothing of the seat's connection: {text}"
+        );
+    }
+    assert_eq!(
+        says("its own connection answered to"),
+        0,
+        "and the log says nothing of it"
+    );
+}
