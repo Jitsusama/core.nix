@@ -110,7 +110,7 @@ pub trait Dial: Send + Sync + 'static {
 
     /// The words that join, from a terminal here, a session on `machine`,
     /// given `joins`, the words that join it there: [`Dial::there`]'s, for
-    /// a way that never says it dropped, as a provider's program doesn't.
+    /// a way that never says it dropped.
     fn joins(&self, machine: &str, joins: &[String]) -> Vec<String> {
         let _ = machine;
         self.there(joins)
@@ -288,9 +288,11 @@ pub(crate) fn quoted(word: &str) -> String {
 /// terminal, it runs `WORDS` there in that terminal; run as `PROGRAM
 /// release PLACE`, it lets that machine go. What it says on its error
 /// output is passed on, and a line saying the other end "turned this
-/// machine away" is a refusal, waited out as SSH's are. It names no code
-/// for a way that dropped, as SSH's 255 is, so a window joined through it
-/// isn't joined again when its way drops.
+/// machine away" is a refusal, waited out as SSH's are. Its `run` that
+/// ends with SSH's code for a way that dropped ([`rejoin::DROPPED`]) is
+/// read as having dropped, since a program reaches its machine over
+/// SSH in the end and hands on how that ended; so a window joined
+/// through it is joined again when its way drops, as one over SSH is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
     /// The program, by its path or as found on `PATH`.
@@ -402,6 +404,16 @@ impl Dial for Program {
             .into_iter()
             .chain(words.iter().cloned())
             .collect()
+    }
+
+    /// A `mycelium attach --on` here, as [`Ssh::joins`] is, carrying
+    /// the program's own words: joined again each time they end with
+    /// [`rejoin::DROPPED`], and kept, where its person is at it, while
+    /// they end otherwise on a session still running. Served bare
+    /// until 9 December 2026, they ran once, and a window on a room's
+    /// session closed with the first of them to end.
+    fn joins(&self, machine: &str, joins: &[String]) -> Vec<String> {
+        rejoin::served(machine, joins, self.there(joins))
     }
 
     fn machine(&self) -> Option<String> {
@@ -1592,6 +1604,38 @@ mod tests {
         assert_eq!(
             again.booked, None,
             "the name its first hello said is held to the way since, and is no make's"
+        );
+    }
+
+    // Joel (2026-12-09): two windows on sessions in rooms closed
+    // themselves, the sessions still running. A room is reached by a
+    // provider's program, whose join was served bare and so run once.
+    #[test]
+    fn a_program_s_join_is_served_as_one_here_that_joins_again() {
+        let program = Program {
+            program: "skiff-link".to_owned(),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            booked: None,
+            worker: true,
+        };
+        let joins: Vec<String> = "mycelium --realm work attach 5e55"
+            .split(' ')
+            .map(str::to_owned)
+            .collect();
+
+        let served = program.joins("tern", &joins);
+
+        assert_eq!(
+            served.join(" "),
+            "mycelium --realm work attach --on tern 5e55 -- skiff-link run sandbox-1 -- mycelium \
+             --realm work attach 5e55",
+            "a join here that carries the program's words whole, to run them again"
+        );
+        assert_eq!(
+            Way::Program(program).joins("tern", &joins),
+            served,
+            "however the way is held"
         );
     }
 

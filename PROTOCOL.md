@@ -9610,8 +9610,30 @@ that held 10 seconds. Before each try it asks this node's `Sessions`, and once t
 list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is
 tried again. It exits with any other code the join ends with, and 130
-on Ctrl+C. A provider's program says no code for a dropped way, so its
-words are served as they are and run once. A session
+on Ctrl+C; but where its input and its standard error are a terminal
+and the code is neither 0 nor 130, it first asks this node's
+`Sessions` five times over 2 seconds, and where each time they list
+the session, and not as `ended` and not parked, it stays: it puts
+the terminal modes back, says `"TITLE" is still listed running on
+MACHINE, and its join ended with CODE. Return joins it again, Ctrl+C
+closes this window.`, runs `WORDS` again at Return, and exits with
+that code once its terminal has gone. While it stays it asks
+`Sessions` again every 2 seconds, and once they list the session
+`ended` and not parked it says `TITLE has ended.` and exits with
+that code: a home node holds a room's word that a session ended for
+20 seconds before carrying it out ([A Link](#a-link)), so a session
+that truly ended is still listed as its window comes to stay. For
+that a join that ends with 0, as one does when its session's
+program ends, stays nowhere. `Sessions` that no longer list it, or a
+node that doesn't answer, close no window that stays, since a node
+started again lists no session of another machine until its link
+carries it. Two windows on sessions in
+rooms closed themselves on 9 December 2026, the sessions still
+running, and nothing was left to say which they had been. A
+provider's program's words are served the same since then, `WORDS`
+being `PROGRAM run PLACE --` and the join there, so a `run` that ends
+255 is read as SSH's is, a way that dropped; served bare until then,
+they ran once. A session
 that runs among others in one pi host, whose presence says `hosted`
 (`host`, the host's own key, and `conversation`, the id that outlives
 the host's restarts), says its `host` and `conversation` too, and is
@@ -21153,7 +21175,10 @@ link of its own reaches ROOM or nothing is held there, it is
 refused as no way to ROOM, saying whether it reads any session on
 ROOM at all. It is joined again each time the way to ROOM drops, as
 `attach --on` is, while this node reads the session as standing;
-anything ROOM refuses ends it. ROOM's own way to MACHINE ends, when
+anything ROOM refuses ends it, or, where its person is at it and
+this node still lists the session running, keeps its window to be
+joined again at Return, as `attach --on` keeps one. ROOM's own way
+to MACHINE ends, when
 it drops, as a dropped way does, so that is joined again too, but
 only while ROOM's node still says words for the hold: once ROOM's
 link to MACHINE is down its node says none, ROOM says so, and the
@@ -21167,11 +21192,13 @@ A provider's program names no code for a way that dropped, as SSH's
 255 is ([A Link](#a-link)), so through a ROOM one reaches the join
 is tried again only where the program itself ends 255: its own
 code for it, or ROOM's, handed on, as ROOM's way to MACHINE drops.
-Any other code ends the join, and where it is not 0 the terminal
-is put back as after a drop, since a way that was cut off leaves
-the session's modes set. A ROOM of a build from before
-`--through-here` ends 64 with its own usage error, and this end
-says after it that ROOM's build may be from before the word.
+Any other code ends the join or keeps its window so, and where it
+is not 0 the terminal is put back as after a drop, since a way
+that was cut off leaves the session's modes set. A ROOM of a build
+from before `--through-here` ends 64 with its own usage error,
+which keeps no window since asked again it would end the same, and
+this end says after it that ROOM's build may be from before the
+word.
 
 ROOM serves that ask where it comes in under a pinned link key ([A
 Link](#a-link)), by becoming the words its own node says join that
