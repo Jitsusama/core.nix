@@ -26,7 +26,8 @@ helpers:
   where a seat this node can not read is told to nobody, and a seat
   that names its own session as its orchestrator, is unread and
   named by the book as the starter of its own hold, is named by
-  the book alone, or names an address past those kept of it.
+  the book alone, names an address past those kept of it, or
+  lists as its own a name another session answers to.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a
