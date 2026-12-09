@@ -313,11 +313,16 @@ fn a_folder_that_cant_be_held_is_said_by_each_thread_that_asks_in_its_own_minute
     })
     .join()
     .expect("another thread asks and ends");
+    // Read before the first asks again, so what is held of the
+    // minute is the other thread's doing alone.
+    let left = hold::tests::said_none();
+    // The first asks again, the other having said it since.
+    let (_, later, _) = placing(None, || alone(&folder));
     assert!(
-        said.len() == 1 && other == (false, said.clone()) && hold::tests::said_none() == at,
+        said.len() == 1 && other == (false, said.clone()) && later.is_empty() && left == at,
         "what goes quiet is the thread that said it: another that asks within that \
-         minute says it too, and leaves the first's minute as it was: {said:?} \
-         {other:?}"
+         minute says it too, and leaves the first's minute as it was, in which it \
+         says no more: {said:?} {other:?} {later:?}"
     );
     let _ = fs::remove_dir_all(&made);
 }

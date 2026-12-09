@@ -632,9 +632,10 @@ Scope {
     // ended, four asks for two keys, each stamped as a key's (a council, 2026-12-08), and
     // Backspace to words still asked did the same. Kept in place, as `typedAsks` is, and
     // in a Map, each with when it was asked and whether it was an ask made again
-    // (`{ at, again }`, `askStands`): what's typed can name a member every object
-    // has ("constructor"), which a plain object read as on its way before it was asked,
-    // so such words never were (a council, 2026-12-09).
+    // (`{ at, again }`, `askStands`), and once left, that it was said (`leftSaid`):
+    // what's typed can name a member every object has ("constructor"), which a plain
+    // object read as on its way before it was asked, so such words never were (a council,
+    // 2026-12-09).
     readonly property var onTheirWay: new Map()
     // How long an ask is taken as on its way. Past it the words are asked again: an ask
     // a live daemon never answers had no other end, the search's closing apart, and its
@@ -811,6 +812,15 @@ Scope {
         const given = onTheirWay.get(words);
         const stands = given === undefined ? "" : askStands(given);
         const still = asking === words;
+        // An ask left is said once, as each one made again is: a place whose words stayed
+        // unlisted for most of a minute had nothing in the journal to say why, the line
+        // before it saying they were asked again (a council, 2026-12-09).
+        if (stands === "left" && !given.leftSaid) {
+            given.leftSaid = true;
+            console.warn(`launcher: ${place}'s search went unanswered a second time, asked `
+                + `${Math.round(KeyTimes.now() - given.at)} ms ago, and is left a minute `
+                + "from then");
+        }
         if ((!still || stands === "again") && lostTwice !== words && asks && link) {
             asking = words;
             if (stands === "out" || stands === "left")
@@ -992,6 +1002,14 @@ Scope {
             return;
         }
         searchesAgain();
+        // A mark still standing is the ask's made in this one's place, this one given up on
+        // and answering late. Its answer says the daemon answers these words, so that ask
+        // is no longer one a live daemon sat on twice: past its bound it's asked again,
+        // where, left a minute, words let go by a row moving stayed unlisted for it though
+        // the daemon had just answered them (a council, 2026-12-09).
+        const inItsPlace = onTheirWay.get(words);
+        if (inItsPlace !== undefined)
+            inItsPlace.again = false;
         const one = Found.foundOf(words, answer);
         if (!wanted) {
             // The answer to an ask made again, come once the first ask's was taken, is

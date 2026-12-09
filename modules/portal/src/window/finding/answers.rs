@@ -5,7 +5,9 @@
 //! finder comes to list it and again as the node's cells change under
 //! that list. What it last said of those lines is held while that
 //! finder floats, until it says again, so they are as the node listed
-//! them then.
+//! them then. What the cells wrote is no answer of the node's: it is
+//! read from this machine's own logs as often, and taken here as the
+//! node's answers are.
 
 use std::io::{self, Write};
 use std::time::Instant;
@@ -15,8 +17,10 @@ use terminal_kit::layout::{cut, width};
 
 use super::super::Window;
 use super::{NAMED, SHORT};
+use crate::cells;
 use crate::finder::Lists;
 use crate::reach::{Answered, Asked};
+use crate::wrote::{self, Written};
 
 impl<Out: Write> Window<Out> {
     /// Takes the node's answer about one cell. How a cell is joined is
@@ -37,6 +41,7 @@ impl<Out: Write> Window<Out> {
             }
             Answered::Waited(wants, since) => self.waited(wants, since),
             Answered::Lines(sessions) => self.gathered(sessions),
+            Answered::Wrote(written) => self.recalled(written),
             Answered::Closed { asked, unasked } => self.closed(asked, unasked.len()),
             Answered::Reopened(shut, opened) => self.reopened(shut, &opened),
             Answered::Words(cell, words) => {
@@ -90,6 +95,10 @@ impl<Out: Write> Window<Out> {
         ) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);
+            // What the cells wrote is searched beside what they say,
+            // and read as often: each log from where it was left.
+            let sessions = wrote::sessions(&cells::sessions(&self.held));
+            let _ = self.recalls.send(sessions);
         }
     }
 
@@ -104,5 +113,14 @@ impl<Out: Write> Window<Out> {
             self.finding.lines = Some(sessions);
             self.found_again();
         }
+    }
+
+    /// Takes what the sessions wrote, as their logs hold it now,
+    /// which a word typed is looked for in again at once, the choice
+    /// staying on its row. It is kept whether or not a finder floats:
+    /// the logs are read on from where they were left.
+    fn recalled(&mut self, written: Written) {
+        self.wrote = written;
+        self.found_again();
     }
 }
