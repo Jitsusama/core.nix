@@ -358,14 +358,47 @@ fn what_a_try_says_beneath_the_line_of_a_lost_link_is_gone_at_the_next_count() {
     assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
+// A machine's name is the node's word of another machine, and a line
+// kept in place is written to the terminal as it is, past what
+// escapes each line said otherwise. Our council (000099): the line
+// said with its name's controls as they came passed every test.
+#[test]
+fn a_control_in_a_machines_name_is_escaped_in_the_line_kept_of_its_lost_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty rows 24 cols 80\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "ski\u{7}ff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the second try joins");
+    let kept = said.split(CLEARED).nth(1).unwrap_or_default();
+    assert!(
+        kept.starts_with("Lost the link to ski\\u{7}ff at "),
+        "the line names the machine with its control spelt out: {kept:?}"
+    );
+    assert!(
+        !kept.contains('\u{7}'),
+        "and no control of the name reaches the terminal: {kept:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
 // A terminal that says no height can't be told how far to move up
 // what it shows, and clearing it would erase that. There the line is
 // said as it is where no terminal reads it: a line of its own each
-// try, on a row cleared from its left edge, and ended.
+// try, on a row cleared from its left edge, and ended. The terminal
+// is told to say none, so the case is its own whatever height a new
+// one says.
 #[test]
 fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 2, "exit 255");
+    let says = "[ \"$tries\" = 1 ] && stty rows 0 cols 0\nexit 255";
+    stand_ins_ending(dir.path(), 2, says);
     program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
 
     let mut window = Window::on(attaching(
