@@ -1890,3 +1890,38 @@ async fn a_look_tells_nobody_of_a_failed_carry_told_of_or_kept_before_why_or_sti
         "its orchestrator is told once, by the carry's own end"
     );
 }
+
+// Where whoever ordered such a carry orchestrates its quest too, it
+// hears once, as who ordered it. And a line of a carry another
+// machine's node carried on, should this record keep one, is that
+// node's to tell of: skiff says nothing of it.
+#[tokio::test]
+async fn who_ordered_and_orchestrates_a_carry_left_untold_hears_once_and_of_none_from_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "WCJQSG");
+    orchestrated(&mut skiff, dir.path());
+    failed_and_stopped(&skiff, began, Some("it failed"));
+    let far = jiff::Timestamp::now();
+    let carry = json!({"at": far.to_string(), "by": "OSPREY", "session": "s-reef",
+                       "address": "REEF01", "quest": QUEST, "from": "heron",
+                       "to": "tern", "why": "heron is short of memory",
+                       "fence": "none"});
+    ordered::keep(&skiff.carries, &carry).expect("heron's carry is kept");
+    let failure = json!({"failed": format!("s-reef:{far}"), "step": "push",
+                         "said": far.to_string(), "why": "it failed"});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    skiff.settle_carries();
+    let told = said_to(&skiff, "WCJQSG");
+    let [told] = told.as_slice() else {
+        panic!("who ordered and orchestrates it is told once, of skiff's alone: {told:?}");
+    };
+    let words = format!(
+        "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
+         this machine's node carries it no further: it failed"
+    );
+    assert!(told.text.ends_with(&words), "{words}: {}", told.text);
+    assert!(
+        said_to(&skiff, "OSPREY").is_empty(),
+        "who ordered heron's carry hears nothing of it from skiff"
+    );
+}
