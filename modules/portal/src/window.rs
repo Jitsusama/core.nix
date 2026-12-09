@@ -228,7 +228,7 @@ pub struct Window<Out: Write> {
     /// its prompt, on a third thread, so neither of the others' asks
     /// gives way to it nor it to them.
     gathers: Sender<Asked>,
-    /// What places the cells that stand alike, as the node last said:
+    /// What places the cells in the finder's list, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
     waiting: Waiting,
