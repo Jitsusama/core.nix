@@ -37458,9 +37458,11 @@ esac
         }
     }
 
-    /// tern, ready with room for more, as it said `at`.
+    /// tern, ready with room for more, as it said `at`: cloud ground,
+    /// as a machine of the person's own that says it is paid for is,
+    /// since easing carries to no other of the person's own.
     fn tern_with_room(at: jiff::Timestamp) -> facts::Machine {
-        let mut tern = fenced("tern", &["remote"]);
+        let mut tern = paid_room("tern", &["remote"]);
         tern.state = Readiness::Ready;
         tern.cpu.cores = Some(16);
         tern.memory = Some(64 << 30);
@@ -39175,6 +39177,36 @@ esac
         );
     }
 
+    // The node owner ruled on 9 December 2026: a look never chooses
+    // one of the person's own machines outside the cloud, however much
+    // room it has. Through a node's own look, which reads the machines
+    // a carry reads: tern saying nothing of being paid for is one of
+    // theirs, left out in the look's words, and chosen once it says it
+    // is paid for, as their ground in the cloud is.
+    #[tokio::test]
+    async fn a_nodes_look_carries_nothing_to_one_of_the_persons_own_outside_the_cloud() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _) = easing_skiff_over(&socket).await;
+        let unpaid = |tern: &mut facts::Machine| {
+            tern.declared.as_mut().expect("declared").costs_money = false;
+        };
+        let none = last_look_beside(&shared, &[], unpaid).await;
+        let why = "tern is one of the person's own machines outside the cloud, which easing \
+                   keeps light, so no session is carried there";
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"].as_str().is_some_and(|said| said.contains(why)),
+            "{none}"
+        );
+        let chose = last_look_beside(&shared, &[], |_| ()).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "paid for, it is cloud ground and chosen: {chose}"
+        );
+    }
+
     // Our council on the lift (9 December 2026), the row the node
     // owner weighs hardest: nothing between the look and the start
     // asked whether a room holds as many sessions as it may, which
@@ -39484,6 +39516,11 @@ esac
                 .put_machine(&wren)
                 .expect("what it said is kept");
             if case == "doubted" {
+                // tern, paid for as well, is a make of this run's, ending
+                // a year on, so the doubt is over wren alone.
+                let year = jiff::SignedDuration::from_hours(24 * 365);
+                let ends = jiff::Timestamp::now() + year;
+                shared.lock().ends.insert("tern".to_owned(), ends);
                 // A make cut short by a crash, which may have been wren's.
                 fs::OpenOptions::new()
                     .append(true)

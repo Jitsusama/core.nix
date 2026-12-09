@@ -9072,35 +9072,24 @@ putting the carry off, and once the five minutes are past they sleep
 only where nothing is carried; while it is short of memory, one that
 has never slept is never carried. It carries the smallest log first,
 placed as any work is and onto ground as firm, ground that isn't left
-out before placing: on the person's own machines first, and only
-where none of them takes it, on the best of the workers, each named
-so placement lets it take the work. Rooms and workers alike are ranked
-as placement ranks machines: by how each stands, and of those heard, one
-kept lively after one that isn't; then one not `cordoned`, which is
-being emptied, then the most headroom, then by name. That order is among
-the machines one step weighs, and the steps keep theirs: the best of
-the person's ground in the cloud, a room or a machine of theirs there,
-takes a session before any of their other machines while it is heard,
-not saturated and within its limits, kept lively or not. Where it is
-unheard, saturated or over, the one of their other machines placement
-chooses goes before it only where that one stands better, heard and
-within its limits before over, over before saturated and saturated
-before unheard, whatever else either says, and the reason says how
-the cloud ground stands. A cordon alone reaches across the steps
-besides, and only so far: where that best cloud ground is heard, not
-saturated,
-within its limits and `cordoned`, those of the person's other
-machines that carry no taint they would rather not take work for,
-`cordoned` among them, are placed for the session first, and the one
-placement chooses of them goes before the cloud ground where it is
-heard, not saturated, within its limits and not kept lively, and
-the reason says the cloud ground was passed over as it is cordoned,
-so being emptied. Where none stands so, the cordoned ground still
-takes the session: a cordon sends none to a machine kept lively, on
-its battery or standing worse. Only the best
-cloud ground is asked of, so one kept lively that a cordoned one
-ranks before isn't weighed against theirs. Any machine
-that takes a session while `cordoned`, one of the person's own too, is
+out before placing: on the person's ground in the cloud first, a room
+or a machine of theirs there, and only where none of it takes the
+session, on the best of the workers, each named so placement lets it
+take the work. It carries to none of the person's other machines, a
+laptop or a Mac, however much room one has and however the cloud
+stands, easing being there to keep those light: where no cloud
+ground and no worker takes a session it carries nothing, and the
+look says once, after the sessions' own reasons, `NAME is one of the
+person's own machines outside the cloud, which easing keeps light,
+so no session is carried there` of each it left out so. Rooms and
+workers alike are ranked as placement ranks machines: by how each
+stands, and of those heard, one kept lively after one that isn't;
+then one not `cordoned`, which is being emptied, then the most
+headroom, then by name. That order is among the machines one step
+weighs, and the steps keep theirs: the best of the person's ground
+in the cloud takes a session before any worker, however it stands,
+and where it is unheard, saturated or over the reason says how it
+stands. Any machine that takes a session while `cordoned` is
 said to take it though it is being emptied, unless it is unheard,
 saturated or over, which is said in its place. A worker takes no strict
 session, its strict fence being its own word, and one that leaves
@@ -12455,17 +12444,13 @@ own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
 carry easing sessions off a machine ranks where they go as placement
 does, one `cordoned` after each standing as well that isn't, and
-passes cordoned cloud ground over for one of the person's other
-machines, as easing's own words have it. A
+passes no cloud ground over for one of the person's other machines,
+cordoned or not, as easing's own words have it. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
 write the file as the node's user may turn new work from any one
 machine while others fit, as a machine saying `cordoned` of itself
-turns it from itself. Where the machine so cordoned is the best of
-the person's ground in the cloud, either also turns a session eased
-off a hot machine onto one of the person's other machines, one heard,
-not saturated, within its limits, not kept lively and carrying no
-taint it would rather not take work for. A node older than the flag
+turns it from itself. A node older than the flag
 refuses to start
 with it.
 

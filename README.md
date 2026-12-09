@@ -350,10 +350,10 @@ The harness mesh's messages and presence, carried between machines:
   all it does is cordon: it keeps new work off the one machine the
   watch holds `one_fewer` of, so that one empties as its sessions end.
   It moves no session and stops no machine. A node reading the file
-  that eases a hot machine meanwhile passes the cordoned one over,
-  where it is the best of the person's ground in the cloud, for one
-  of their other machines that stands clear, isn't kept lively and
-  would rather not for nothing (PROTOCOL.md, on easing). Each pass it
+  that eases a hot machine meanwhile ranks the cordoned one after
+  each standing as well that isn't, and still carries to it before
+  any of the person's machines outside the cloud, which easing
+  never loads (PROTOCOL.md, on easing). Each pass it
   reads the
   latest reading `balance --follow` kept on this machine and, where
   that names a machine, asks the node of its machines and reads the
@@ -419,8 +419,9 @@ The harness mesh's messages and presence, carried between machines:
   whoever keeps the rooms before any room switches it on.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
-  while short of memory, and while another has room, carry one to a
-  peer or a worker that takes carries and that `--eases-onto` names,
+  while short of memory, and while another has room, carry one to the
+  person's ground in the cloud or a worker that takes carries and
+  that `--eases-onto` names, never to one of their other machines,
   each choice a line in the state folder's `eases`, one file a day. It
   does none of it yet; PROTOCOL.md says how it chooses.
 - `mycelium timings` says how long the carries, resumes and forks this

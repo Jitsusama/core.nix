@@ -118,8 +118,8 @@ pub(crate) const STAYS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_ho
 /// own at `now`, as the realm last knew it: a room its node names for
 /// agents ([`a_room`]), or a machine a provider's link didn't lend that
 /// says it is paid for or leaves, and is one of the person's own in the
-/// cloud ([`in_the_cloud`]). Easing tries these before the person's other
-/// machines, since it is there to keep those light.
+/// cloud ([`in_the_cloud`]). Easing carries to these and to none of the
+/// person's other machines, since it is there to keep those light.
 pub(crate) fn in_cloud(machine: &Machine, now: jiff::Timestamp) -> bool {
     machine.declared.as_ref().is_some_and(|said| {
         a_room(machine, said) || (said.is_worker() && in_the_cloud(machine, said, now))
