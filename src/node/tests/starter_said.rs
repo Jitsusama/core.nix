@@ -618,3 +618,65 @@ async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
         "and a word of its caller's own is kept"
     );
 }
+
+// The owner seat's rank (9 Dec 2026) on the crossing cell's word: a
+// carry moves a hold and starts none, so it makes nobody a starter
+// who was not one. The arrival of an ordered carry whose line kept no
+// starter, as of a session the person started, counts toward the
+// cell that asked it, and the book named that cell the starter of
+// the hold it landed in: it could end there, through this node, a
+// session no cell could end before it was carried.
+#[tokio::test]
+async fn an_ordered_carrys_arrival_names_no_starter_where_its_line_kept_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let _relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    // One carry this node kept to tern, by WCJQSG's order, of a
+    // session its book named no starter of; none kept of s-heron.
+    let now = jiff::SignedDuration::ZERO;
+    let gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), now);
+    fs::write(&skiff.carries, format!("{gulls}\n")).expect("its carry is kept");
+    let mut booked = Vec::new();
+    for session in ["s-heron", "s-gull"] {
+        let by = By::Agent(crate::declared::Kind::None);
+        let by = (by, Some("s-asker".to_owned()));
+        let start = ordered_start(QUEST, session, ("skiff", "tern"), WHY);
+        let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers {session} as started: {asked:?}");
+        };
+        let starters = skiff.starts.starters();
+        let starter = starters.of("tern", &began.held).map(str::to_owned);
+        booked.push((booked_last(dir.path()), starter, began.held.clone()));
+    }
+    let (line, starter, _) = &booked[0];
+    assert!(
+        line["left_with_no_starter"].is_null() && starter.as_deref() == Some("KESTRL1"),
+        "a start of no carry this node kept is its asker's: {line} {starter:?}"
+    );
+    let (line, starter, held) = &booked[1];
+    assert_eq!(
+        (&line["started_by"], &line["left_with_no_starter"]),
+        (&json!("KESTRL1"), &json!("s-gull")),
+        "the arrival counts toward the cell that asked it, and says it left with none: {line}"
+    );
+    assert_eq!(
+        starter, &None,
+        "so the book names no starter of the hold it lands in"
+    );
+    // The cell that asked ends it no more through this node, which
+    // sends an end on only for the starter its book names.
+    let sessions = skiff.lock().state.sessions();
+    let asker = hold::end::Asker::Session("KESTRL1".to_owned());
+    let ending = skiff.end_away(held, asker, (None, None), &sessions);
+    let ended = tokio::time::timeout(PATIENCE, ending).await;
+    let refused = ended
+        .expect("its end is answered")
+        .expect_err("nothing ends");
+    assert!(
+        refused.contains("didn't start it through this node"),
+        "its end is refused here and sent nowhere: {refused}"
+    );
+}
