@@ -235,13 +235,30 @@ pub fn when_same<T>(
 /// the other side moved that names it left a pass standing.
 pub fn gone_in(repo: &Path, base: &str, head: &str) -> Result<Vec<String>, String> {
     let asked = ["diff", "--name-status", "-z", "-M", "--diff-filter=DR"];
-    let said = crate::said_at(repo, &[&asked[..], &[base, head]].concat())?;
-    // Each is how it went, its old name and, where renamed, its new.
+    taken_away(&crate::said_at(
+        repo,
+        &[&asked[..], &[base, head]].concat(),
+    )?)
+}
+
+/// The old name of each path in what git `said` went away, each word
+/// ended by a NUL: how it went, its old name and, where renamed, its
+/// new. Anything else is no list of paths, and is why not rather than
+/// a shorter list, which would read as fewer paths taken away.
+fn taken_away(said: &str) -> Result<Vec<String>, String> {
     let (mut parts, mut gone) = (said.split('\0'), Vec::new());
     while let Some(how) = parts.next().filter(|how| !how.is_empty()) {
-        gone.extend(parts.next().map(str::to_owned));
-        if how.starts_with('R') {
-            parts.next();
+        let renamed = how.starts_with('R');
+        let mut named = || parts.next().filter(|name| !name.is_empty());
+        let old = named().filter(|_| renamed || how == "D");
+        match old {
+            Some(old) if !renamed || named().is_some() => gone.push(old.to_owned()),
+            _ => {
+                return Err(format!(
+                    "git said a path went {how:?}, which is no path deleted, or renamed, \
+                     with each of its names"
+                ));
+            }
         }
     }
     Ok(gone)
@@ -253,6 +270,17 @@ pub fn gone_in(repo: &Path, base: &str, head: &str) -> Result<Vec<String>, Strin
 /// file whose object a clone lacked named no path the other side took
 /// away, and a pass that move had left stale stood.
 pub fn text_at(repo: &Path, rev: &str, file: &str) -> Result<String, String> {
+    // A name git gave in bytes that are no text is read with this
+    // mark where each was, and so names no one file: a file truly
+    // named with the mark may stand beside it, and would be read in
+    // its place. Either is told as one git couldn't show, which
+    // costs a build.
+    if file.contains(char::REPLACEMENT_CHARACTER) {
+        return Err(format!(
+            "{file} is named in bytes that are no text, or with the mark such bytes \
+             are read as, so git can't be asked what {rev} holds there"
+        ));
+    }
     let named = format!("{rev}:{file}");
     let shown = crate::git_at(repo, &["show", &named]);
     if shown.is_ok() {
@@ -272,17 +300,6 @@ pub fn text_at(repo: &Path, rev: &str, file: &str) -> Result<String, String> {
         .output()
         .map_err(|error| format!("running git: {error}"))?;
     if listed.status.success() && listed.stdout.is_empty() {
-        // A name git gave in bytes that are no text is read with this
-        // mark where each was, and so is asked for by a name no commit
-        // has: that is no file the commit lacks. A path truly named
-        // with the mark, which the commit lacks, is told the same,
-        // which costs a build.
-        if file.contains(char::REPLACEMENT_CHARACTER) {
-            return Err(format!(
-                "{file} is named in bytes that are no text, or with the mark such bytes \
-                 are read as, so git can't be asked what {rev} holds there"
-            ));
-        }
         return Ok(String::new());
     }
     shown
@@ -338,10 +355,33 @@ fn names_gone(branch: &Side, main: &Side) -> Vec<String> {
 /// repository's root, or from the file's own folder, as a Nix path does.
 fn names(text: &str, file: &str, path: &str) -> bool {
     let folder = file.rfind('/').map_or("", |at| &file[..=at]);
-    text.contains(path)
+    holds(text, path)
         || path
             .strip_prefix(folder)
-            .is_some_and(|near| !folder.is_empty() && text.contains(&format!("./{near}")))
+            .is_some_and(|near| !folder.is_empty() && holds(text, &format!("./{near}")))
+}
+
+/// Whether `text` holds `path`, as the tree has it or as a string of
+/// code spells it.
+fn holds(text: &str, path: &str) -> bool {
+    text.contains(path) || as_code_spells(path).is_some_and(|spelling| text.contains(&spelling))
+}
+
+/// `path` as a string of JSON, Nix or Rust spells it, where that is
+/// not as the tree has it: a quote, a backslash, a tab or a line's end
+/// each written after a backslash. Until 9 December a path taken away
+/// was read in git's quoting, which spells them so, and a file naming
+/// it in a string was found; read as the tree has it alone, it wasn't.
+fn as_code_spells(path: &str) -> Option<String> {
+    let letters = path.chars().map(|letter| match letter {
+        '"' => "\\\"".to_owned(),
+        '\\' => "\\\\".to_owned(),
+        '\t' => "\\t".to_owned(),
+        '\n' => "\\n".to_owned(),
+        plain => plain.to_string(),
+    });
+    let spelling: String = letters.collect();
+    (spelling != path).then_some(spelling)
 }
 
 /// Whether `file`, which the branch shares with main, is a JSON file, a
@@ -390,7 +430,7 @@ pub fn stands_apart(
         .gone
         .iter()
         .chain(main.gone)
-        .any(|path| head.contains(path.as_str()));
+        .any(|path| holds(&head, path));
     !names_gone && read(&base(file), &checked(file), &(main.text)(file), &head)
 }
 

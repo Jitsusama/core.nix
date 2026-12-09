@@ -462,7 +462,9 @@ a file, or sits on main with a run of its own, is not asked that.
 
 A file either side moved that names a path the
 other renamed or deleted counts as one of them, since a list naming a
-script the branch renamed breaks main as surely as a shared edit.
+script the branch renamed breaks main as surely as a shared edit. The
+path is looked for as the tree had it and as a string of code spells
+it, with a quote, a backslash or a tab written after a backslash.
 
 A JSON file both changed at different keys counts as two files, as though split
 by key: an array of objects each with its own `id`, or else its own
