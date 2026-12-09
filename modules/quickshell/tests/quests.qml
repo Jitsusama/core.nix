@@ -262,6 +262,8 @@ ShellRoot {
 
     // The case waiting on an answer said as dropped, and what it does then.
     property var whenDropped: null
+    // Each answer Quests said was dropped, as it said it came, in order.
+    property var dropped: []
     // How many asks Quests said its daemon left unanswered.
     property int leftSaid: 0
     Connections {
@@ -272,8 +274,11 @@ ShellRoot {
         }
 
         function onAnswerDropped(came) {
+            root.dropped = root.dropped.concat([came]);
             const then = root.whenDropped;
-            if (then === null)
+            // Read once nothing is asked still, so one said by an answer to words typed
+            // over, the ask after it yet to be answered, is counted too.
+            if (then === null || theQuests.served.asking !== "")
                 return;
             root.whenDropped = null;
             try {
@@ -529,13 +534,22 @@ ShellRoot {
                     // letter taken off is let go: its answer is searched
                     // again for by nothing, so Quests says it was dropped,
                     // or a key listed without it waited on it for good.
+                    // Two letters are taken off, each asked in its turn, so the
+                    // first's answer is to words typed over: it says nothing, the
+                    // answer to what was asked after still to come, or it ended a
+                    // later key's mark with that key's own answer yet to come.
                     expect("words not answered wait on the daemon",
                         theQuests.awaits("2026100"), "they don't");
+                    expect("and so do words typed over them, asked in their turn",
+                        theQuests.awaits("202610") && theQuests.served.asking === "202610",
+                        theQuests.served.asking);
                     expect("typed back to the words answered, nothing waits",
                         !theQuests.awaits("20261003"), "it waits");
+                    root.dropped = [];
                     root.whenDropped = came => {
-                        expect("an answer typed back from is said as dropped", came === true,
-                            came);
+                        expect("of two answers typed back from, only the last says it was dropped",
+                            JSON.stringify(root.dropped) === "[true]",
+                            JSON.stringify(root.dropped));
                         // An ask the daemon went from, which the rows say (documents.qml
                         // holds when), is passed on, so a key held for Quests or listed
                         // without it waits on it no longer. The daemon here is the real

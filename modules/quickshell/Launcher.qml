@@ -7341,12 +7341,31 @@ Scope {
     // left one in a group of Emoji, in Quests and in the notices, and the
     // next letter's answer, come on time, was journalled as late by however
     // long Joel had paused (councils, 2026-12-08). A key held is left be,
-    // its own answer still to come, and a daemon gone says no answer late.
+    // its own answer still to come. One that never came, its daemon gone
+    // (`came` false), is an ask left unanswered, as below. Which of the two
+    // does what is Awaited.droppedTakes', where cases hold it.
     function answerDropped(source, came) {
-        const took = Awaited.answerTakes(null, answersLate, source);
-        if (came)
-            lateTold(took.late, source);
+        const took = Awaited.droppedTakes(answersAwaited, answersLate, source, came);
+        lateTold(took.late, source);
+        leftTold(took.left, source);
         answersLate = took.lateLeft;
+        if (answersAwaited === null || took.waiting === null)
+            return;
+        answersAwaited.sources = took.waiting;
+        if (took.waiting.length === 0)
+            searchAwaited();
+    }
+
+    // An ask left unanswered after its key was listed without its answer
+    // (droppedTakes' `left`, or null), said in the journal and counted in
+    // the reports, as how long after the key it ended.
+    function leftTold(left, source) {
+        if (left === null)
+            return;
+        const place = source.settings?.name ?? "";
+        console.info(`launcher: ${Presented.leftUnansweredSaid(place, left.text, {
+            after: Date.now() - left.began, whole: Options.reports })}`);
+        Report.say(`left unanswered ${place}`);
     }
 
     // A source's daemon went, or wouldn't answer, with the ask for what's
@@ -7360,19 +7379,7 @@ Scope {
     // and inside a row the daemon's going was itself journalled as an
     // answer come late (councils, 2026-12-08).
     function leftUnanswered(source) {
-        const took = Awaited.answerTakes(answersAwaited, answersLate, source);
-        if (took.late !== null) {
-            const place = source.settings?.name ?? "";
-            console.info(`launcher: ${Presented.leftUnansweredSaid(place, took.late.text, {
-                after: Date.now() - took.late.began, whole: Options.reports })}`);
-            Report.say(`left unanswered ${place}`);
-        }
-        answersLate = took.lateLeft;
-        if (answersAwaited === null || took.waiting === null)
-            return;
-        answersAwaited.sources = took.waiting;
-        if (took.waiting.length === 0)
-            searchAwaited();
+        answerDropped(source, false);
     }
 
     // What sources found after a key's search is taken in once, all
