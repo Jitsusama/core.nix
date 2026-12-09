@@ -38,7 +38,7 @@ use serde::Serialize;
 use super::ground;
 use super::refusal::one_line;
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
-use crate::declared::{Declared, Effect, Kind};
+use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
 use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
@@ -997,8 +997,10 @@ fn carried(
     // none in another, so the machines no session at all could go to
     // are left out first, and the rest screened again for each cell.
     let (peers, mut left_out) = bringing_any_back(here.declared, peers);
-    // A room a run holds whole takes none of them either.
+    // A room a run holds whole takes none of them either, nor does a
+    // machine of the person's own outside the cloud.
     let peers = lent_to_no_run(peers, &mut left_out, now);
+    let peers = off_the_persons_own(peers, &mut left_out, now);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() && aside.is_none() {
@@ -1097,109 +1099,37 @@ fn carried(
     nothing(why_not.join("; "))
 }
 
-/// Where `work` goes of `peers`, or why none takes it, tried in three
+/// Where `work` goes of `peers`, or why none takes it, tried in two
 /// steps: the cloud ground a carry takes as the person's own
 /// ([`ground::in_cloud`]), rooms its node names for agents and the
-/// person's own machines in the cloud; then the person's other machines,
-/// such as a Mac; then the workers. Easing is there to move load into the
-/// cloud and keep the person's own machines light, so a room that takes
-/// the session goes before their Mac with more room. Only where the best
-/// cloud ground is unheard, saturated or over ([`clear`]), or is
-/// cordoned, does one of their others that takes it go first: where
-/// the cloud ground stands clear but cordoned, the one that spares it
-/// ([`spares`]), and otherwise only the one placement chooses of them
-/// all, where it ranks that one in a better [`tier`]. In both
-/// only the best cloud ground is asked of, so cloud ground a cordoned
-/// one ranks before, as one kept lively, isn't weighed against theirs.
-/// Where theirs doesn't go first, that cloud ground still goes before
-/// any worker.
+/// person's own machines in the cloud; then the workers. Easing is
+/// there to move load into the cloud and keep the person's other
+/// machines light, so none of those is among `peers`
+/// ([`off_the_persons_own`]): where no cloud ground and no worker
+/// takes the session, nothing is carried, however much room one of
+/// theirs has. Cloud ground that takes it goes before any worker,
+/// however it stands, and is said to take it as it stands
+/// ([`stands`]).
 /// Placement keeps work that names
 /// no worker off every machine it counts a worker, the person's cloud
-/// machines among them, so the first and last steps place each machine by
-/// name, alone ([`best_alone`]), while the person's other machines are
-/// placed together, as any work is. Why each machine tried refused goes
+/// machines among them, so each machine is placed by
+/// name, alone ([`best_alone`]). Why each machine tried refused goes
 /// with the one that takes it, as it goes with the refusal where none
 /// does, so a carry past a room says why the room didn't take it.
 fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<Taker, String> {
-    let weights = &placement::Weights::STARTING;
-    let (cloud, rest): (Vec<Machine>, Vec<Machine>) = peers
+    let (cloud, workers): (Vec<Machine>, Vec<Machine>) = peers
         .iter()
         .cloned()
         .partition(|machine| ground::in_cloud(machine, now));
-    let (own, workers): (Vec<Machine>, Vec<Machine>) = rest
-        .into_iter()
-        .partition(|machine| ground::Lent::at(machine, now) == ground::Lent::Not);
     // Cloud ground is the person's own, so it stays past the bar a carry
     // holds it to and is placed for a session that long rather than
-    // refused for leaving at all, as the Mac would never be.
+    // refused for leaving at all.
     let staying = Work {
         lasts: Some(ground::STAYS_FOR),
         ..work.clone()
     };
     let mut refused = Vec::new();
-    let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
-    if let Some(best) = in_cloud
-        .as_ref()
-        .filter(|best| clear(best) && !best.cordoned)
-    {
-        return Ok(Taker::judged(best, refused));
-    }
-    if let Some(room) = in_cloud
-        .as_ref()
-        .filter(|room| clear(room) && room.cordoned)
-        && let Some(machine) = spares(work, &own, loads, now)
-    {
-        return Ok(Taker {
-            machine,
-            passed_over: Some(passed_over(room)),
-            standing: None,
-            refused,
-        });
-    }
-    if !own.is_empty() {
-        let decision = placement::decide_as(work, &own, loads, &[], now, weights);
-        match decision.placement {
-            Placement::Placed { machine, .. } => {
-                let judged = decision.judged.iter().find(|one| one.machine == machine);
-                let standing = judged.and_then(stands);
-                let ranks = judged.map(tier);
-                match &in_cloud {
-                    // One of theirs no better than the cloud ground
-                    // leaves it to the cloud, which easing is for.
-                    Some(room) if ranks.is_none_or(|own| own >= tier(room)) => {}
-                    Some(room) => {
-                        return Ok(Taker {
-                            machine,
-                            passed_over: Some(passed_over(room)),
-                            standing,
-                            refused,
-                        });
-                    }
-                    None => {
-                        return Ok(Taker {
-                            machine,
-                            passed_over: None,
-                            standing,
-                            refused,
-                        });
-                    }
-                }
-            }
-            // Each machine's own refusal, as each placed alone says its
-            // own, so one's words never cut another's.
-            Placement::Pending { misses } | Placement::Refused { misses } => {
-                if misses.is_empty() {
-                    refused.push(placement::said(&misses));
-                }
-                refused.extend(
-                    misses
-                        .iter()
-                        .map(|miss| placement::said(std::slice::from_ref(miss))),
-                );
-            }
-        }
-    }
-    if let Some(best) = in_cloud {
+    if let Some(best) = best_alone(&staying, &cloud, loads, now, &mut refused) {
         return Ok(Taker::judged(&best, refused));
     }
     match best_alone(work, &workers, loads, now, &mut refused) {
@@ -1208,12 +1138,10 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     }
 }
 
-/// The machine a carried session is placed on, why the cloud ground that
-/// would have taken it was passed over, if it was, and why each machine
+/// The machine a carried session is placed on and why each machine
 /// tried before it refused the session.
 struct Taker {
     machine: String,
-    passed_over: Option<String>,
     /// How it stands, where it isn't simply one with room
     /// ([`stands`]): one placement judged clear is said so too where
     /// it is cordoned, so this alone never says a machine isn't clear.
@@ -1222,33 +1150,23 @@ struct Taker {
 }
 
 impl Taker {
-    /// `machine`, said simply to have room, taking a session no cloud
-    /// ground was passed over for.
+    /// `machine`, said simply to have room, taking a session.
     const fn refused_by(machine: String, refused: Vec<String>) -> Self {
         Self {
             machine,
-            passed_over: None,
             standing: None,
             refused,
         }
     }
 
-    /// `best`, as placement judged it, taking a session no cloud ground
-    /// was passed over for, said to stand as [`stands`] has it.
+    /// `best`, as placement judged it, taking a session, said to stand
+    /// as [`stands`] has it.
     fn judged(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
             standing: stands(best),
             ..Self::refused_by(best.machine.clone(), refused)
         }
     }
-}
-
-/// Whether placement judged `one` heard lately, its processors not
-/// saturated and within its limits: the tier placement ranks first, and
-/// the one cloud ground that isn't cordoned needs to go before the
-/// person's other machines.
-fn clear(one: &placement::Judgement) -> bool {
-    !(one.unheard || one.saturated || one.over)
 }
 
 /// Where placement ranks `one`, best first, as placement's own tiers
@@ -1268,10 +1186,9 @@ const fn tier(one: &placement::Judgement) -> u8 {
 /// but the unheard, one kept lively after one that isn't, so a machine
 /// kept lively for the person takes a session only after each standing
 /// as well that isn't, among those weighed together: the order of
-/// easing's steps stands over it, so cloud ground kept lively and
-/// clear, the best of its step, still goes before the person's other
-/// machines. A cordon alone reaches across the steps
-/// ([`spares`]). One kept lively past its ceiling, which
+/// easing's steps stands over it, so cloud ground kept lively, the
+/// best of its step, still goes before any worker. One kept lively
+/// past its ceiling, which
 /// placement ranks after all but the unheard, has no room by the
 /// reading, so it is no peer and easing never weighs it.
 const fn rank(one: &placement::Judgement) -> u8 {
@@ -1289,63 +1206,14 @@ const EMPTYING: &str = "is cordoned, so being emptied";
 
 /// How `one`, taking a session, is said to stand where it isn't simply
 /// one with room: as [`unclear`] has it, which the reader needs first,
-/// and one [`clear`] but cordoned as being emptied, whichever step of
-/// easing places it.
+/// and one placement judged clear but cordoned as being emptied,
+/// whichever step of easing places it.
 fn stands(one: &placement::Judgement) -> Option<&'static str> {
     unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
 }
 
-/// Whether `machine` would rather not take work now, by any taint of
-/// that effect it carries ([`placement::taints`]), declared or set by
-/// its conditions: a cordon of its own, running on its battery, a
-/// disk filling, a word of its own. Some of those placement ranks
-/// by, as a pressure past a limit, and a cordon it orders by; the
-/// rest it only weighs against headroom, so how a machine ranks
-/// doesn't tell whether it minds.
-fn would_rather_not(machine: &Machine) -> bool {
-    let taints = placement::taints(machine);
-    taints.iter().any(|taint| taint.effect == Effect::PreferNot)
-}
-
-/// The one of `own`, the person's other machines, that takes a
-/// session before cloud ground standing [`clear`] but cordoned: the
-/// one placement chooses of those that don't mind
-/// ([`would_rather_not`]), where it stands clear and isn't kept
-/// lively. Those that mind are left out before placing, so one of
-/// them placement would choose for its room hides none that minds
-/// nothing. A room being emptied is passed over for such a one, as a
-/// session carried onto it is one more to move before it goes. It
-/// yields to nothing else, as a cordon makes no work worse off: where
-/// each of theirs is unheard, saturated, over, kept lively for the
-/// person or would rather not, cordoned too or on its battery, none
-/// spares the room.
-fn spares(work: &Work, own: &[Machine], loads: &Loads, now: Timestamp) -> Option<String> {
-    let willing: Vec<Machine> = own
-        .iter()
-        .filter(|one| !would_rather_not(one))
-        .cloned()
-        .collect();
-    if willing.is_empty() {
-        return None;
-    }
-    let weights = &placement::Weights::STARTING;
-    let decision = placement::decide_as(work, &willing, loads, &[], now, weights);
-    let Placement::Placed { machine, .. } = decision.placement else {
-        return None;
-    };
-    let judged = decision.judged.iter().find(|one| one.machine == machine)?;
-    (rank(judged) == 0).then_some(machine)
-}
-
-/// Why `room`, cloud ground that would have taken a session, was passed
-/// over for one of the person's own machines: how it stands
-/// ([`stands`]), one clear but cordoned said as being emptied.
-fn passed_over(room: &placement::Judgement) -> String {
-    let why = stands(room).unwrap_or("ranks after it");
-    format!("{} passed over, as it {why}", room.machine)
-}
-
-/// How `one` stands where placement didn't judge it [`clear`]: over by a
+/// How `one` stands where placement didn't judge it heard lately, its
+/// processors not saturated and within its limits: over by a
 /// limit its queue says or a taint it declares alike, as placement
 /// counts both.
 const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
@@ -1515,6 +1383,36 @@ fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestam
         .collect()
 }
 
+/// Those of `peers` that aren't the person's own machines outside the
+/// cloud, with why each other is left out added to `left_out`. Easing
+/// is there to move load into the cloud and keep the person's own
+/// machines light, so none of them takes a session a look chose,
+/// however much room it has and however the cloud stands: where no
+/// room and no worker takes one, nothing is carried. The cloud ground
+/// a carry takes as the person's own ([`ground::in_cloud`]) and the
+/// machines lent to the realm stay.
+fn off_the_persons_own(
+    peers: Vec<Machine>,
+    left_out: &mut Vec<String>,
+    now: Timestamp,
+) -> Vec<Machine> {
+    peers
+        .into_iter()
+        .filter(|machine| {
+            let theirs = !ground::in_cloud(machine, now)
+                && ground::Lent::at(machine, now) == ground::Lent::Not;
+            if theirs {
+                left_out.push(format!(
+                    "{} is one of the person's own machines outside the cloud, which easing \
+                     keeps light, so no session is carried there",
+                    machine.name
+                ));
+            }
+            !theirs
+        })
+        .collect()
+}
+
 /// Those of `peers` a session in the fence `kind` may be carried to by
 /// [`ground::alike`], within `here`'s own system where it runs strict, and
 /// why each other is left out, each reason once, so a machine that can't
@@ -1558,18 +1456,10 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let since = history
         .hot_since
         .map_or_else(String::new, |since| format!(" since {since}"));
-    // Why the room was passed over is said first, apart from the most
-    // refusals a reason names, so no number of them cuts it.
-    let said: Vec<String> = to
-        .passed_over
-        .iter()
-        .map(|passed| one_line(passed))
-        .chain((!to.refused.is_empty()).then(|| told(&to.refused)))
-        .collect();
-    let refused = if said.is_empty() {
+    let refused = if to.refused.is_empty() {
         String::new()
     } else {
-        format!("; {}", said.join("; "))
+        format!("; {}", told(&to.refused))
     };
     let stands = to.standing.map_or_else(
         || "has room".to_owned(),
