@@ -475,8 +475,8 @@ impl History {
     /// Notes where this machine's node carries which session no more to
     /// ease itself, for what the look can't read in the realm: a quest
     /// a person took back from a machine or stopped sharing here, and
-    /// a room made for one asker that agent-rooms doesn't name, the
-    /// session's own make's among them. The carry itself refuses each
+    /// a room made for another asker that agent-rooms doesn't name.
+    /// The carry itself refuses each
     /// before it is kept, so the
     /// look leaves that machine out for that session and tries the
     /// next, rather than choose a carry refused each time it is asked.

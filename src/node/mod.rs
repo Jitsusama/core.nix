@@ -7680,19 +7680,6 @@ fn made_for_another(to: &str, address: &str) -> String {
     )
 }
 
-/// What a carry `by` made of `address`, to ease its machine, is
-/// refused with where `to` was made for `address` itself and
-/// agent-rooms doesn't name it ([`Shared::carry_floor`]): by the
-/// carry as it is judged, and to its look, which then leaves `to`
-/// out for that session.
-fn made_for_its_own(to: &str, address: &str, by: &str) -> String {
-    format!(
-        "{to} was made for {address} and isn't named in {}, and the start that carries it \
-         there is {by}'s own, which that make wasn't for, so {address} isn't carried there",
-        made::AGENT_ROOMS
-    )
-}
-
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -16452,8 +16439,8 @@ impl<S: Store> Shared<S> {
     /// more among its machines, each with why, for what its look can't
     /// read in the realm: a quest a person took back from the machine
     /// ([`Self::taken_back_from`]), which is a file read, and a room
-    /// made for one asker, the session's own make among them, that
-    /// agent-rooms doesn't name ([`Self::carry_floor`]). The carry
+    /// made for another asker that agent-rooms doesn't name
+    /// ([`Self::carry_floor`]). The carry
     /// refuses each before it is kept, in these words, so the look is
     /// told and tries the next machine.
     fn eased_to_no_more(&self, (here, machines): &Bound) -> ease::KeptFrom {
@@ -16463,7 +16450,7 @@ impl<S: Store> Shared<S> {
                 let taken = quest
                     .as_deref()
                     .and_then(|quest| self.taken_back_from(quest, to));
-                let why = taken.or_else(|| self.carry_floor(to, address, true).err());
+                let why = taken.or_else(|| self.carry_floor(to, address).err());
                 if let Some(why) = why {
                     kept.entry(id.clone()).or_default().insert(to.clone(), why);
                 }
@@ -18721,7 +18708,7 @@ impl<S: Store> Shared<S> {
         if to == self.machine {
             return Err(format!("{address} already runs on {to}"));
         }
-        let floor = self.carry_floor(to, &address, matches!(for_whom, ForWhom::Itself))?;
+        let floor = self.carry_floor(to, &address)?;
         let ran = self.fence_carried_in(target, for_whom, &address).await?;
         let kind = ran.map(|kind| kind.max(floor));
         let there = self
@@ -25120,29 +25107,14 @@ impl<S: Store> Shared<S> {
     }
 
     /// [`Self::carry_fenced_at_least`], or why `to` takes no carry of
-    /// `address`: one asked, or one this node makes to ease `itself`.
-    /// Its own carry is refused, before it is kept, to a room the
-    /// session's own make booked, which an asked carry takes it to
-    /// as it runs, and its look is told the same. It was refused so
-    /// that its start, which the node asks itself as nobody a make
-    /// knows ([`Self::asker_of_a_make`]), wasn't refused there once
-    /// the session had ended here. That start is placed as its
-    /// session now ([`Self::admits_arriving`]), and the refusal
-    /// stands until the node's own carry is shown end to end.
-    fn carry_floor(
-        &self,
-        to: &str,
-        address: &str,
-        itself: bool,
-    ) -> Result<crate::declared::Kind, String> {
-        let floor = self
-            .carry_fenced_at_least(to, address)
-            .ok_or_else(|| made_for_another(to, address))?;
-        let booked = self.lock().booked.contains_key(to);
-        if itself && booked && !self.book.agent_rooms().contains(to) {
-            return Err(made_for_its_own(to, address, &ease::by(&self.machine)));
-        }
-        Ok(floor)
+    /// `address`, one asked or one this node makes to ease itself.
+    /// A room the session's own make booked takes either as it
+    /// runs: the start that arrives there, which a node carrying on
+    /// asks with no client, is placed as that session
+    /// ([`Self::admits_arriving`]).
+    fn carry_floor(&self, to: &str, address: &str) -> Result<crate::declared::Kind, String> {
+        self.carry_fenced_at_least(to, address)
+            .ok_or_else(|| made_for_another(to, address))
     }
 
     /// The fence a session carried to `to` by `address` runs in there at
