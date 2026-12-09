@@ -322,7 +322,7 @@ fn keep_now(
     } else {
         format!("{name}'s certificate couldn't be kept, so the next press trusts it afresh")
     };
-    let _ = context.tell("!", "warning", &format!("{key}{lost}: {error}"));
+    let _ = context.tell("caution", "warning", &format!("{key}{lost}: {error}"));
     Err(error.to_string())
 }
 
