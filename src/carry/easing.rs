@@ -3305,6 +3305,41 @@ mod tests {
         );
     }
 
+    // Found on the person's laptop on 9 December 2026: its node only
+    // looks, and each of the sixteen sessions its looks would have
+    // carried that day was handed to no later look, so none could be
+    // put to sleep though it never left. Where the node makes no
+    // carry, one chosen is still put to sleep as any waiting session,
+    // and is chosen to carry by none.
+    #[test]
+    fn a_session_a_look_only_would_carry_is_still_put_to_sleep() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        let slept: Vec<&Value> = lines
+            .iter()
+            .filter(|line| line["choice"] == "sleep")
+            .collect();
+        let [slept] = slept.as_slice() else {
+            panic!("one sleep: {lines:?}");
+        };
+        assert_eq!(slept["sessions"], json!(["s1"]));
+        assert!(
+            lines.iter().all(|line| line["choice"] != "carry"),
+            "and no look chooses it to carry again: {lines:?}"
+        );
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            "no session on skiff is one a look may choose, each of the 1 it chose within \
+             the day being passed over",
+            "counted as passed over, as it was"
+        );
+    }
+
     #[test]
     fn a_carry_refused_as_it_was_told_holds_back_no_other() {
         let going = |at: Timestamp| Moved {
