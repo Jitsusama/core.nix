@@ -39,9 +39,17 @@ fn none_read(state: &Path) {
     fs::remove_file(state.join("pineapple/stops/slack-C1-1.0.json")).expect("the stop taken away");
 }
 
-/// What `pineapple stops` says of `state` on its output.
+/// What `pineapple stops` says of `state` on its output, where it
+/// ends well and says nothing on its error output, as it does of a
+/// record that couldn't be read as of none.
 fn listing(state: &Path) -> String {
-    String::from_utf8_lossy(&pineapple(state, &["stops"], false).stdout).into_owned()
+    let said = pineapple(state, &["stops"], false);
+    assert!(
+        said.status.code() == Some(0) && said.stderr.is_empty(),
+        "listing the stops ends well and says nothing beside its list, whatever went \
+         unread: {said:?}"
+    );
+    String::from_utf8_lossy(&said.stdout).into_owned()
 }
 
 #[test]
@@ -60,6 +68,27 @@ fn a_stop_that_couldnt_be_read_is_said_after_the_stops_listed() {
         "a record that couldn't be read is said once, by its path and why, straight \
          after the stops that were, and where none was read no stop is said to \
          stand of those read only"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_listing_names_what_went_unread_first_whatever_holds_an_undo_back() {
+    let state = scratch("unseen-first");
+    none_read(&state);
+    let may = may_stand(&unread(&state));
+    let held = state.join("pineapple/stops/stop-all-1.json");
+    fs::create_dir_all(&held).expect("a folder in the place of a paused stop's record");
+    let paused = state.join("pineapple/paused");
+    fs::create_dir_all(&paused).expect("the pauses' folder");
+    let pause = json!({"id": "stop-all-1", "undone": null});
+    fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
+    assert_eq!(
+        listing(&state),
+        format!("no stop that could be read stands\n{may}\n"),
+        "the list reads no pause, so of two records unread it names the first as \
+         they sort, where a typed resume's line would name the one that holds its \
+         pause's undo back"
     );
     let _ = fs::remove_dir_all(&state);
 }

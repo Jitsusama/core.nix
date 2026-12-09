@@ -24,6 +24,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::pause::typed::{first_unread, unseen};
 use crate::placed::{self, Unsynced};
 use crate::record;
 use crate::resume;
@@ -92,7 +93,8 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
     let done = match verb {
         "resume" => {
             let stop = row["stop"].as_str().unwrap_or_default();
-            json!({"resumed": ended(resume::resume(&stops, stop, now, BY).map_err(failed)?)})
+            let resumed = resume::resume(&stops, stop, now, BY).map_err(failed)?;
+            json!({"resumed": ended(&stops, resumed, &mut false)})
         }
         "widen" => {
             let stop = row["stop"].as_str().unwrap_or_default();
@@ -236,24 +238,43 @@ fn was(there: &Value) -> Value {
 }
 
 /// Resumes what a resume asked for reaches: each reach its row names, and
-/// every stop where that's everything.
+/// every stop where that's everything. Each reach reads the stops anew,
+/// and what those reads left unread is said once for them all, of the
+/// first that left something ([`ended`]).
 fn approve(stops: &Path, row: &Value, now: u64) -> io::Result<Vec<String>> {
     let mut resumed = Vec::new();
+    let mut told = false;
     for reach in row["reaches"].as_array().into_iter().flatten() {
         let scope = match reach.as_str().unwrap_or_default() {
             "everything" => "all",
             reach => reach,
         };
-        resumed.extend(ended(resume::resume(stops, scope, now, BY)?));
+        resumed.extend(ended(
+            stops,
+            resume::resume(stops, scope, now, BY)?,
+            &mut told,
+        ));
     }
     Ok(resumed)
 }
 
 /// The stops a press resumed, its journal saying when the resume couldn't
-/// be kept for a stop heard late.
-fn ended(resumed: resume::Resumed) -> Vec<String> {
+/// be kept for a stop heard late, and what of `stops` its read left
+/// unread first, by its path with why: a stop there that couldn't be
+/// read is resumed by no press, and may stand whatever the press
+/// answers. That is said where `told` isn't yet so, which it then is,
+/// so a press that reads the stops for each of its reaches says it
+/// once.
+fn ended(stops: &Path, resumed: resume::Resumed, told: &mut bool) -> Vec<String> {
     if let Some(why) = &resumed.unkept {
-        eprintln!("<3>{why}");
+        journalled(&format!("<3>{why}"));
+    }
+    if let Some(what) = first_unread(stops, &resumed.unread).filter(|_| !*told) {
+        journalled(&format!(
+            "<4>{}; a press resumes none it can't read",
+            unseen(&what)
+        ));
+        *told = true;
     }
     resumed.ended
 }
@@ -294,6 +315,7 @@ mod tests {
     use std::path::PathBuf;
 
     mod holding;
+    mod unread;
     mod weighed;
 
     thread_local! {
