@@ -1015,7 +1015,8 @@ enum Action {
     /// after `--`, or SSH to it by its name, run again each time SSH ends
     /// 255 as a dropped link does, after waiting a second, then twice as
     /// long each time up to 30, and saying as each try begins when the
-    /// link was lost and which try it is. It ends
+    /// link was lost and which try it is, each such try by the words
+    /// this machine's node says join it now, where it says any. It ends
     /// as the join there does, with its code; with 0 once this machine's
     /// node says the session has ended; and with 130 on Ctrl+C. A join
     /// that fails on a session the node still lists running keeps its
@@ -9411,6 +9412,9 @@ fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Re
         target: held,
         words: opened.words,
         closes,
+        // The way through the room may stand where no link of the
+        // node's own reaches the machine, so it is never swapped.
+        keeps: true,
     };
     let ended = joined_on(realm, socket, joined, waits)?;
     if plainly {
@@ -9748,6 +9752,7 @@ fn attach_on(
         target,
         words,
         closes: Vec::new(),
+        keeps: false,
     };
     joined_on(realm, socket, joined, waits).map(ExitCode::from)
 }
@@ -9763,6 +9768,9 @@ struct Far<'a> {
     /// The codes a try ends with that close the window though its
     /// session still runs ([`rejoin::Over::closes`]).
     closes: Vec<i32>,
+    /// Whether every try runs those words, whatever the node comes to
+    /// say joins it ([`rejoin::Over::keeps`]).
+    keeps: bool,
 }
 
 /// What [`attach_on`] does, answering the code its last try ended
@@ -9773,7 +9781,15 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         target,
         words,
         closes,
+        keeps,
     } = joined;
+    // What answers at the socket says the words a later try runs, so
+    // they are taken only where its folder is this account's alone,
+    // as a node's is made ([`its_accounts_alone`]): a login that
+    // names no runtime folder looks in the temporary one, where any
+    // account could stand a socket and name a program run as this
+    // one. Whether the session still runs is read there as ever.
+    let keeps = keeps || its_accounts_alone(socket, "").is_err();
     let words = if words.is_empty() {
         let joins = match &target {
             rejoin::Target::Held(id) => hold::start::attach_here(realm, id),
@@ -9811,6 +9827,8 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         } else {
             waits.first * 30
         },
+        reached: None,
+        keeps,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {

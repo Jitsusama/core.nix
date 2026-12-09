@@ -63,6 +63,9 @@ The harness mesh's messages and presence, carried between machines:
   ends, with its
   code; with 0 once the node says the session has ended; and with 130
   on Ctrl+C, so a window outlives a dropped link rather than closing.
+  Each try after a drop runs the words the node says join the session
+  now, where it says any, so a window that stands through its node's
+  restart dials by the provider that node has now.
   A machine reached through a provider's program is joined the same,
   the program's own words run again each time they end as SSH does
   when its link drops, though how soon a dead way ends a try there is

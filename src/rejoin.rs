@@ -24,15 +24,18 @@
 //!
 //! While a link is down the join keeps one line of it ([`Lost`]), on
 //! two short rows so neither wraps: when the link was lost, and the
-//! tries since, which count. Where a
-//! terminal shows it, what the window showed is moved up whole and
-//! the line is kept alone at the window's top, all beneath it cleared
-//! as each try begins, so what a try says, SSH or a program that makes
-//! its connection, shows through the wait after it and is gone at the
-//! next. With the
-//! network down some three minutes, each try of each window had added
-//! a line of SSH's and a line of the join's beneath the last, none
-//! saying when the link went (Joel's home, 9 December 2026).
+//! tries since, which count. Where a terminal shows it, what the window
+//! showed is moved up whole and the line is kept alone at the window's
+//! top, all beneath it cleared as each try begins, so what a try says,
+//! SSH or a program that makes its connection, shows through the wait
+//! after it and is gone at the next. With the network down some three
+//! minutes, each try of each window had added a line of SSH's and a
+//! line of the join's beneath the last, none saying when the link went
+//! (Joel's home, 9 December 2026).
+//!
+//! Each try after a drop runs the words the node says join the session
+//! now ([`reached_now`]): a window served its words once dialled by a
+//! provider its node had left for as long as it stood (the same day).
 //!
 //! Long because its tests, over half of it, each walk a window through
 //! its tries, what the node said of its session and the keys pressed.
@@ -1253,15 +1256,51 @@ impl Seat {
 /// The program the words name first is not taken: a hold that
 /// follows goes on running its own ([`Over::follows`]).
 fn joins_on(words: &[String], on: &str, held: &str) -> bool {
-    let joins = words.iter().position(|word| word == "attach");
-    let after = joins.and_then(|at| words.get(at + 1..)).unwrap_or_default();
+    reaching(words, on, held).is_some()
+}
+
+/// The words after the `--` of `words`, which a join runs here to
+/// reach the machine `on`, where `words` are a join of the session
+/// held as `held` there ([`joins_on`]); none where they are not.
+fn reaching<'words>(words: &'words [String], on: &str, held: &str) -> Option<&'words [String]> {
+    let joins = words.iter().position(|word| word == "attach")?;
+    let after = words.get(joins + 1..)?;
     let named = matches!(
         after,
         [flag, machine, its, ..] if flag == "--on" && machine == on && its == held
     );
-    let ends = after.iter().position(|word| word == "--");
-    named && ends.is_some_and(|ends| ends + 1 < after.len())
+    let ends = after.iter().position(|word| word == "--")?;
+    let reaching = after.get(ends + 1..)?;
+    (named && !reaching.is_empty()).then_some(reaching)
 }
+
+/// The words `sessions`, the node's, say reach the session `target`
+/// names on `on` from a terminal here now, kept alive and bound in
+/// connecting as a join's own are ([`kept_alive`]): what follows the
+/// `--` of the join the node serves for it. They are the node's own
+/// answer at its own socket, built by the way it reaches that
+/// machine as it answers, so a node started again with another
+/// provider says that one's. None where the node lists no such
+/// session; where it says no words for it, as while no link of its
+/// own reaches the machine; where the words are no join of that
+/// hold on that machine ([`reaching`]), which leaves out all a
+/// session could spell itself; and for a session joined by its host
+/// and conversation, which keeps the words it was given, as a join
+/// through a room does ([`Over::keeps`]).
+fn reached_now(sessions: &[Session], on: &str, target: &Target) -> Option<Vec<String>> {
+    let Target::Held(held) = target else {
+        return None;
+    };
+    let session = sessions
+        .iter()
+        .find(|session| session.machine == on && target.is(session))?;
+    let reaching = reaching(session.attach.as_deref()?, on, held)?;
+    Some(kept_alive(reaching.to_vec()))
+}
+
+/// What a join says as a try begins that runs other words than the
+/// last did, this machine's node having said them since.
+const BY_THE_NODES_WORDS: &str = "Joining by the node's words of now.";
 
 /// What this machine's node says of a carry of one session from one
 /// machine.
@@ -1381,6 +1420,18 @@ pub struct Over {
     /// again before a join that waits for a window takes it to have
     /// left.
     pub returns_within: Duration,
+    /// The words this machine's node last said reach the session
+    /// from here ([`reached_now`]), heard as the join asked whether
+    /// it still runs and taken by the try that follows; none until
+    /// it says some, and none once they are taken.
+    pub reached: Option<Vec<String>>,
+    /// Whether it runs the words it was given at every try, whatever
+    /// its node comes to say reach the session, as a join through a
+    /// room does: the way to the room may stand where no link of the
+    /// node's own reaches the session's machine, and the node says
+    /// no words once that link goes, so a way swapped for them would
+    /// leave the window on words that reach nothing.
+    pub keeps: bool,
 }
 
 impl Over {
@@ -1534,6 +1585,17 @@ impl Over {
 
 impl Joining for Over {
     async fn join(&mut self) -> io::Result<i32> {
+        // A window served its words once ran those at every drop, and
+        // so dialled by a provider its node had long left (Joel's
+        // home, 9 December 2026). The node's words of now are run
+        // where it said any since the last try, and said once as
+        // they change; the words it has stand where it said none.
+        if let Some(reached) = self.reached.take()
+            && reached != self.words
+        {
+            self.words = reached;
+            self.say(BY_THE_NODES_WORDS);
+        }
         let Some((program, arguments)) = self.words.split_first() else {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -1591,7 +1653,14 @@ impl Joining for Over {
             let _ = answer.send(asked);
         });
         match answered.await {
-            Ok(Ok(Ok(Response::Sessions(sessions)))) => still(&sessions, &self.on, &self.target),
+            Ok(Ok(Ok(Response::Sessions(sessions)))) => {
+                if !self.keeps
+                    && let Some(reached) = reached_now(&sessions, &self.on, &self.target)
+                {
+                    self.reached = Some(reached);
+                }
+                still(&sessions, &self.on, &self.target)
+            }
             _ => Still::Unknown,
         }
     }
@@ -2991,6 +3060,8 @@ mod tests {
             windows: None,
             watches_again: Waits::default().most,
             returns_within: Waits::default().most,
+            reached: None,
+            keeps: false,
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

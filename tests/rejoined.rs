@@ -571,6 +571,302 @@ fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try(
     assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
+/// Answers the asks at `socket` in turn, as a node that lists each of
+/// `listed` does, and every ask past them as the last of them. Its
+/// folder is made its account's alone, as a node makes its own: a
+/// join takes words said at no other socket.
+fn node_listing_in_turn(socket: &Path, listed: &[serde_json::Value]) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let folder = socket.parent().expect("the socket is in a folder");
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))
+        .expect("the folder is made this account's alone");
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let mut replies: Vec<String> = listed.iter().rev().map(listing).collect();
+    std::thread::spawn(move || {
+        for client in listener.incoming() {
+            let Ok(client) = client else { return };
+            let mut asked = String::new();
+            let _ = BufReader::new(&client).read_line(&mut asked);
+            let reply = match replies.len() {
+                0 | 1 => replies.last().cloned(),
+                _ => replies.pop(),
+            };
+            let _ = writeln!(&client, "{}", reply.unwrap_or_default());
+        }
+    });
+}
+
+/// The session Harbour work, held as 5e55 on skiff and running, as
+/// a node lists it that says `attach` are the words that join it from
+/// a terminal here, or says none.
+fn harbour_work_joined_by(attach: Option<&[&str]>) -> serde_json::Value {
+    serde_json::json!([{
+        "id": "0e50",
+        "address": "HARBOR",
+        "machine": "skiff",
+        "title": "Harbour work",
+        "groups": [],
+        "state": "idle",
+        "held": "5e55",
+        "at": "2026-11-16T10:00:00Z",
+        "attach": attach,
+    }])
+}
+
+/// The words a node serves that join the hold `held` on `on` from a
+/// terminal here by SSH to the port `port` of skiff.
+fn served_by_port<'a>(on: &'a str, held: &'a str, port: &'a str) -> Vec<&'a str> {
+    let mut words = vec!["mycelium", "--realm", "work", "attach", "--on", on, held];
+    words.extend(["--", "ssh", "-p", port, "-t", "--", "skiff", "mycelium"]);
+    words.extend(["--realm", "work", "attach", "5e55"]);
+    words
+}
+
+/// What SSH is given a try by a join of the hold 5e55 on skiff that
+/// was given no words: SSH to the machine by its name.
+const BY_NAME: &str = "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+                       -- skiff mycelium --realm work attach 5e55\n";
+
+/// What a join says as it first dials by words its node says now.
+const BY_THE_NODES_WORDS: &str = "Joining by the node's words of now.";
+
+// A join runs words on this machine, so it takes none but a node's
+// own that join the very hold it joins on the very machine: words
+// that name another hold, or another machine, or run nothing, are
+// another session's or no join, and it goes on by the words it has.
+#[test]
+fn words_a_node_says_that_join_another_hold_or_machine_or_run_nothing_are_never_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 4);
+    let node = dir.path().join("work.sock");
+    let mut nothing = served_by_port("skiff", "5e55", "2222");
+    nothing.truncate(8);
+    node_listing_in_turn(
+        &node,
+        &[
+            harbour_work_joined_by(Some(&served_by_port("skiff", "9999", "2222"))),
+            harbour_work_joined_by(Some(&served_by_port("tern", "5e55", "2222"))),
+            harbour_work_joined_by(Some(&nothing)),
+            harbour_work_joined_by(Some(&["ssh", "-p", "2222", "skiff"])),
+        ],
+    );
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(joined.status.code(), Some(3), "the fifth try joins");
+    assert_eq!(
+        asked(dir.path()),
+        BY_NAME.repeat(5),
+        "every try runs the words the join had"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "and it says nothing of the node's words: {said}"
+    );
+}
+
+// A window's join was served its words once, by the provider its
+// node ran then, and ran those same words again at every drop: a
+// window that stood through its node's restart dialled by the old
+// provider's words until its person made a new one (Joel's home, 9
+// December 2026, where a cure to the provider's words reached only
+// the windows made after it). The node says the words that join
+// each session in the listing a join already asks for at every drop,
+// so the try after a drop runs the words it says now, said once as
+// they change.
+#[test]
+fn a_join_dials_by_the_words_its_node_says_now_from_the_try_after_a_drop() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 3);
+    let node = dir.path().join("work.sock");
+    let first = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2222")));
+    let later = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    node_listing_in_turn(&node, &[first.clone(), first, later]);
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    let by_port = |port: &str| {
+        format!(
+            "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -p {port} \
+             -t -- skiff mycelium --realm work attach 5e55\n"
+        )
+    };
+    assert_eq!(
+        asked(dir.path()),
+        [
+            BY_NAME,
+            &by_port("2222"),
+            &by_port("2222"),
+            &by_port("2200")
+        ]
+        .concat(),
+        "the first try runs the words it was given, and each try after a drop the words the \
+         node said at that drop, kept alive and bound in connecting as its own are"
+    );
+    let closed = "Connection to skiff closed.\n";
+    assert_eq!(
+        clockless(&String::from_utf8_lossy(&joined.stderr)),
+        format!(
+            "{closed}{}\n{BY_THE_NODES_WORDS}\n{closed}{}\n{closed}{}\n{BY_THE_NODES_WORDS}\n",
+            lost(1),
+            lost(2),
+            lost(3)
+        ),
+        "it says so beneath the line of the lost link as the try that first runs them \
+         begins, and never where they are the words it ran last"
+    );
+    assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
+}
+
+// A node says no words that join a session while no link of its own
+// reaches the session's machine, which is often what a drop is; and
+// one that is down says nothing. The words last taken of it stand.
+#[test]
+fn words_taken_of_a_node_stand_while_it_says_none_or_lists_the_session_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 3);
+    let node = dir.path().join("work.sock");
+    node_listing_in_turn(
+        &node,
+        &[
+            harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2222"))),
+            harbour_work_joined_by(None),
+            serde_json::json!([]),
+        ],
+    );
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    let taken = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -p 2222 \
+                 -t -- skiff mycelium --realm work attach 5e55\n";
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, taken, taken, taken].concat(),
+        "each try after the first drop runs the words the node said then"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert_eq!(
+        said.matches(BY_THE_NODES_WORDS).count(),
+        1,
+        "said once, as they were taken: {said}"
+    );
+    assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
+}
+
+// A session joined by its host and its conversation is joined so on
+// the other machine too. The words a node says join it by its hold
+// would join another thing than the window was made for, so that
+// join keeps the words it was given, whatever its node lists.
+#[test]
+fn a_join_by_host_and_conversation_keeps_its_words_whatever_its_node_lists() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 2);
+    let node = dir.path().join("work.sock");
+    let mut listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2222")));
+    listed[0]["host"] = "work-attended".into();
+    listed[0]["conversation"] = "0e50".into();
+    node_listing_in_turn(&node, &[listed]);
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &[
+            "--on",
+            "skiff",
+            "--first-wait",
+            "10",
+            "--host",
+            "work-attended",
+            "--session",
+            "0e50",
+        ],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(joined.status.code(), Some(3), "the third try joins");
+    let asked = asked(dir.path());
+    let tries: Vec<&str> = asked.lines().collect();
+    assert_eq!(tries.len(), 3, "three tries: {asked}");
+    assert!(
+        tries[0].ends_with("--host work-attended --session 0e50"),
+        "it joins by its host and conversation: {asked}"
+    );
+    assert!(
+        tries.iter().all(|words| *words == tries[0]),
+        "and every try runs the words the first did: {asked}"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "saying nothing of the node's words: {said}"
+    );
+}
+// Round council-20261209T215828091-000101 (F15, F20): what answers at
+// a node's socket says the words a join runs from its next drop, and
+// a login that names no runtime folder looks for that socket in the
+// temporary one, where any account could stand a socket of its own
+// and so name a program this account runs. A join takes its node's
+// words only where the socket's folder is this account's alone, as a
+// node's is made; where it is another's, or open to others, it reads
+// whether its session still runs, as ever, and keeps its words.
+#[test]
+fn a_join_keeps_its_words_where_another_account_could_stand_its_nodes_socket() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 2);
+    let node = dir.path().join("work.sock");
+    let listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    node_listing_in_turn(&node, &[listed]);
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))
+        .expect("the folder is opened to others");
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(
+        joined.status.code(),
+        Some(3),
+        "its session is still read as running there, and the third try joins"
+    );
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_NAME, BY_NAME].concat(),
+        "every try runs the words the first did, and none the words said at that socket"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "saying nothing of the node's words: {said}"
+    );
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.

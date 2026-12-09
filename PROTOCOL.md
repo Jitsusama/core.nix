@@ -10334,7 +10334,31 @@ same hold has as many of its rows erased as it is taller by.
 Before each try it asks this node's `Sessions`, and once they
 list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is
-tried again. It exits with any other code the join ends with, and 130
+tried again. The same answer says the words that join each session
+from here (`attach`), which the node builds as it answers, by the way
+it reaches the session's machine then. Where those of a session
+joined by its hold are `attach --on MACHINE ID -- WORDS` for that
+machine and that hold, with words after the `--`, the try that
+follows runs those `WORDS`, kept alive and bound in connecting as
+above, and so does each try after it; where they are other than the
+words it ran last it says `Joining by the node's words of now.` as
+that try begins, beneath the two rows. So a window that stands
+through its node's restart dials, from its next drop, by the provider
+that node has now, where it ran the words it was first given for as
+long as it stood. The words it has stand where the node doesn't
+answer, lists no such session, says no words for it, as while no link
+of its own reaches the machine, or says words that are no such join;
+and a session joined by `--host` and `--session` keeps the words it
+was given. So does one opened through a room (`attach --through`),
+whose way to that room may stand where no link of this node's own
+reaches the session's machine: the node says no words once such a
+link goes, and a way swapped for them would be left reaching nothing.
+And a join takes no words said at a socket whose folder is not this
+account's alone, as a node's is made: where others may write there,
+another account could stand a socket of its own and name a program
+run as this one, so the join reads whether its session still runs
+and keeps its words.
+It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
 `Sessions` five times over 2 seconds, and where each time they list
@@ -10352,6 +10376,8 @@ it says at a terminal starts with a carriage return, since a join
 that was killed leaves the terminal going down at a new line and not
 back, and with an erase to the end of the row, so nothing a join
 left there reads as the window's. It runs `WORDS` again at Return,
+or the words one of those answers said where it said some that a
+try takes, as above, and says the same line; it
 exits 130 at Ctrl+C, whether
 the terminal hands it over as a signal or as a key and whatever the
 join ended with, since closing the window is the person's own
