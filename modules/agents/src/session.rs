@@ -114,6 +114,13 @@ impl<'a> Session<'a> {
             .unwrap_or("")
     }
 
+    /// Its quest's whole title as its presence says it, or none.
+    pub fn quest_title(self) -> &'a str {
+        self.presence()
+            .and_then(|presence| presence.pointer("/questInfo/title")?.as_str())
+            .unwrap_or("")
+    }
+
     /// Its quest's whole title, or the name it stands at the top by, and
     /// its folder's name (Sessions.named):
     /// from its record's quest and folder, or, for a record from before

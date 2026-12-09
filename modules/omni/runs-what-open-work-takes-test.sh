@@ -147,5 +147,8 @@ said=$(PATH=${work}/nothing "${BASH}" "${script}" "${work}/open-work" "${work}/t
 
 : > "${work}/empty"
 refused empty "runs no open-work command, so nothing was asked"
+# And one of blank lines alone, which name no command either.
+printf '\n\n' > "${work}/blank"
+refused blank "runs no open-work command, so nothing was asked"
 
 echo "runs-what-open-work-takes says each command open-work refuses or misreads"

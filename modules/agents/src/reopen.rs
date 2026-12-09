@@ -273,7 +273,11 @@ pub struct Wording<'a> {
 /// by the shell on every opening; one held elsewhere says its machine;
 /// its note says the way it came. One pi's host gave back names that
 /// host apart, since the host's name is no place Joel chose (VKCF3Z,
-/// [92a1d30c]).
+/// [92a1d30c]). One whose window shut says besides when it was lost
+/// (`lost`, which the shell words against its own clock) and its quest's
+/// title where that isn't its name already (`quest`): its name and its
+/// machine alone didn't tell him which it was (Joel, 2026-12-09: "i
+/// don't remember what they were").
 pub fn worded(offered: &mut [Value], wording: &Wording) -> Option<Value> {
     if offered.is_empty() {
         return None;
@@ -388,6 +392,7 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
         None => homely,
     };
     let from = record["from"].as_str().unwrap_or("");
+    let mut lost = ("", "");
     let (note, host) = match record["way"].as_str() {
         Some("carried") => {
             ways.carried += 1;
@@ -402,6 +407,12 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
         }
         Some(SHUT) => {
             ways.shut += 1;
+            lost = (
+                session[SHUT]["at"].as_str().unwrap_or(""),
+                Some(text("questTitle"))
+                    .filter(|quest| *quest != name)
+                    .unwrap_or(""),
+            );
             (words.to_reopen.word("windowClosed").to_owned(), "")
         }
         _ => {
@@ -409,7 +420,13 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
             (words.to_reopen.word("lastBoot").to_owned(), "")
         }
     };
-    json!({"name": name, "side": side, "note": note, "gone": gone, "host": host})
+    let mut row = json!({"name": name, "side": side, "note": note, "gone": gone, "host": host});
+    for (field, said) in [("lost", lost.0), ("quest", lost.1)] {
+        if !said.is_empty() {
+            row[field] = json!(said);
+        }
+    }
+    row
 }
 
 /// A folder said from `home`, as `~` and what's under it.
@@ -695,6 +712,7 @@ mod tests {
     fn shut(id: &str, address: &str, at: &str) -> Value {
         json!({"id": id, "address": address, "machine": "harbour",
             "title": format!("On {address}"), "quest": "QEST-REEF", "cwd": "",
+            "questTitle": "Reef Survey",
             "attach": ["mycelium", "attach", id],
             "shut": {"from": "harbour", "at": at}})
     }
@@ -719,9 +737,34 @@ mod tests {
             (rows(&all)[0].clone(), &place["toReopen"]["note"]),
             (
                 json!({"name": "On DORY02", "side": "on harbour", "note": "its window closed",
-                    "gone": false, "host": ""}),
+                    "gone": false, "host": "", "lost": "2026-12-09T01:24:09.000Z",
+                    "quest": "Reef Survey"}),
                 &json!("2 whose window closed")
-            )
+            ),
+            "one whose window shut says when it was lost and its quest's title"
+        );
+        // Its quest's title is said once: not beside a name that is it, and
+        // one kept before titles were says none.
+        let mut named = kept.shut[0].clone();
+        named["title"] = json!("Reef Survey");
+        let mut untitled = kept.shut[1].clone();
+        untitled
+            .as_object_mut()
+            .expect("an entry")
+            .remove("questTitle");
+        let again = Kept {
+            shut: vec![named, untitled],
+            ..Kept::default()
+        };
+        let mut plain = offered(None, "this-one", &again, &[]);
+        worded_now(&mut plain, &|_| true).expect("two are offered");
+        assert_eq!(
+            rows(&plain)
+                .iter()
+                .map(|row| (row["name"].clone(), row.get("quest").cloned()))
+                .collect::<Vec<_>>(),
+            [(json!("On DORY02"), None), (json!("Reef Survey"), None)],
+            "a title that names the row, or none kept, is not said again"
         );
         // One the file offers too is offered once, as the file names it.
         let listed = json!({"boot": "the-last", "sessions": [

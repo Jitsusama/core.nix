@@ -9,11 +9,14 @@
 // the VM tests' error nets look for, a thrown value that isn't an Error, or
 // one named otherwise, said as "Error"; and a first line not shaped wholly
 // as a frame, as another engine's "Error: message" is, is left out, so no
-// message can come in through it. A throw that can't be said even so, as
-// an Error whose name is a Symbol can't, is said as a bare "Error: thrown",
-// so saying a throw never throws in its turn.
+// message can come in through it. Only the frame's name is held clear of
+// an `@`: Quickshell's own addresses hold one (`qs:@/qs/Launcher.qml`), so
+// a frame refused for a second had every throw of the live shell said
+// with no place (a council, 2026-12-09). A throw that can't be said even
+// so, as an Error whose name is a Symbol can't, is said as a bare
+// "Error: thrown", so saying a throw never throws in its turn.
 const errorKind = /^[A-Za-z]*Error$/;
-const frameLine = /^[^\s@]*@[^\s@]+:\d+(:\d+)?$/;
+const frameLine = /^[^\s@]*@\S+:\d+(:\d+)?$/;
 function shown(error) {
     try {
         const real = error instanceof Error;
@@ -42,16 +45,57 @@ function tried(ask, said) {
     }
 }
 
+// How many words a source's throws are remembered over. A refresh asks one source several
+// words, what's typed, the question it starts and each part a place holds of it, so with
+// the last words alone remembered two that threw said each other new at every refresh (a
+// council, 2026-12-09). Bounded, since the words are what was typed.
+const thrownKept = 32;
+
 // Whether a throw by `name` over `words` is new, noting it in `told`: the same words are
 // asked of a source again at every refresh while they stand, and said each time, one
-// throw buried the journal. `told` is a table with no prototype, since it is read by a
-// name from outside.
+// throw buried the journal. The oldest words go once `thrownKept` are held. `told` is a
+// table with no prototype, since it is read by a name from outside.
 function newlyThrown(told, name, words) {
-    if (told[name] === words) {
+    const over = told[name] ?? [];
+    if (over.includes(words)) {
         return false;
     }
-    told[name] = words;
+    told[name] = over;
+    over.push(words);
+    if (over.length > thrownKept) {
+        over.shift();
+    }
     return true;
+}
+
+// A source answered `words` without a throw, so one over them later is new: left noted,
+// a source that broke again over the same words was silent the second time, for the
+// shell's life (a council, 2026-12-09).
+function answeredSince(told, name, words) {
+    const over = told[name];
+    const at = over === undefined ? -1 : over.indexOf(words);
+    if (at !== -1) {
+        over.splice(at, 1);
+    }
+}
+
+// What `source` answers to `words`, or null where its answer throws, the throw told to
+// `said` once for those words as a line naming the source, its kind and its place, never
+// the words, which are what was typed. Here rather than in the launcher, so a case asks
+// sources through the very lines the launcher does.
+function answeredBy(source, words, told, said) {
+    const { name } = source.settings;
+    let threw = false;
+    const answer = tried(() => source.answer(words), thrown => {
+        threw = true;
+        if (newlyThrown(told, name, words)) {
+            said(`${name}'s answer threw: ${thrown}`);
+        }
+    });
+    if (!threw) {
+        answeredSince(told, name, words);
+    }
+    return answer;
 }
 
 // What waited on a frame, each run in turn, one that throws said in a line and the rest run

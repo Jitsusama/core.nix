@@ -1,7 +1,8 @@
 """Run open-work-page over a record as another machine sends it, for checks.nix.
 
-Each case lays a record in a folder, runs the program as its timer does, and reads the page
-and the record the program keeps for a pass that is sent none.
+Each case lays a record in a folder, runs the program as its timer does, and reads the page,
+the record the program keeps for a pass that is sent none, and the count it writes for the
+launcher's row.
 
 usage: open-work-page-test.py OPEN-WORK-PAGE
 """
@@ -9,6 +10,7 @@ usage: open-work-page-test.py OPEN-WORK-PAGE
 from __future__ import annotations
 
 import html
+import json
 import os
 import socket
 import subprocess
@@ -80,6 +82,18 @@ class Sent:
         """Give the file a pass keeps the last whole record in."""
         return self.root / "kept" / "open-work.txt"
 
+    @property
+    def count(self) -> Path:
+        """Give the file a pass writes the record's count in."""
+        return self.root / "count.json"
+
+    def counted(self) -> tuple[int | None, bool]:
+        """Give the count a pass wrote and whether it said the record stopped, dated by now."""
+        told = json.loads(self.count.read_text())
+        assert sorted(told) == ["heartbeat", "items", "stopped"]
+        assert 0 <= time.time() - told["heartbeat"] < LONGEST, "the count isn't dated at its pass"
+        return told["items"], told["stopped"]
+
     def came(self, words: str | bytes, at: int = CAME) -> None:
         """Lay a record as it comes, at the time the cases know unless another is given."""
         holds = words.encode() if isinstance(words, str) else words
@@ -92,7 +106,7 @@ class Sent:
         """Run a pass, as the timer does, in a place whose clock is the cases' own."""
         folders = ["--from", str(self.record), "--into", str(self.page.parent)]
         return subprocess.run(
-            [self.program, "lay", *folders, "--kept", str(self.kept)],
+            [self.program, "lay", *folders, "--kept", str(self.kept), "--count", str(self.count)],
             capture_output=True,
             text=True,
             check=False,
@@ -351,6 +365,105 @@ def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
     assert f"came to this one {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
 
 
+def a_record_the_page_shows_with_no_word_against_it_is_counted(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    assert sent.counted() == (49, False)
+    # Each pass dates it, where the page stands too, so what reads it knows passes still run.
+    sent.count.write_text(json.dumps({"heartbeat": 1, "items": 49, "stopped": False}))
+    assert sent.run().stdout == STANDS
+    assert sent.counted() == (49, False)
+    # None and one are counts as any other is.
+    for line, items in (("0 items in 0 quests", 0), ("1 item in 1 quest", 1)):
+        sent.came(f"OPEN WORK WITH NO LIVE OWNER: {line}\n{ENDS}")
+        assert sent.run().returncode == 0
+        assert sent.counted() == (items, False)
+    # One that is gone is shown as it came, with no word against it, so that pass counts the
+    # one kept, whatever the file said before it.
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    sent.record.unlink()
+    sent.count.write_text(json.dumps({"heartbeat": 1, "items": 7, "stopped": True}))
+    assert sent.run().returncode == 0
+    assert sent.counted() == (49, False)
+
+
+def a_record_that_stopped_or_was_turned_away_is_not_counted(sent: Sent) -> None:
+    # None came, so there is nothing to count and nothing that stopped.
+    sent.page.parent.mkdir()
+    sent.kept.parent.mkdir()
+    assert sent.run().returncode == 0
+    assert sent.counted() == (None, False)
+    # One a minute past two hours old is said to have stopped, and its figure is not.
+    sent.came(RECORD, at=int(time.time()) - STOPPED - 60)
+    assert sent.run().returncode == 0
+    assert sent.counted() == (None, True)
+    # A kept one shown beside a fault of the one sent since is not counted either.
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    assert sent.counted() == (49, False)
+    sent.came(RECORD.removesuffix("\n"))
+    assert sent.run().returncode == 1
+    assert sent.counted() == (None, False)
+
+
+def a_first_line_that_is_no_count_of_open_work_gives_none(sent: Sent) -> None:
+    lines = (
+        "OPEN WORK: 49 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: 49 items",
+        "OPEN WORK WITH NO LIVE OWNER: 4 9 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: -49 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: 49.5 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: \u0664\u0669 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: 1234567890 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests, about",
+        " OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests",
+        "",
+    )
+    for line in lines:
+        sent.came(f"{line}\nOPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests\n{ENDS}")
+        assert sent.run().returncode == 0
+        assert sent.counted() == (None, False), f"{line!r} was counted"
+
+
+def a_count_that_cant_be_written_fails_the_pass(sent: Sent) -> None:
+    sent.came(RECORD)
+    sent.count.mkdir()
+    ran = sent.run()
+    told = f"open-work-page: the count can't be written at {sent.count}: "
+    assert (ran.returncode, ran.stdout, ran.stderr[: len(told)]) == (1, LAID, told)
+    assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
+    assert sorted(path.name for path in sent.root.iterdir()) == [
+        "count.json",
+        "kept",
+        "open-work.txt",
+        "site",
+    ]
+    # The record is kept all the same.
+    assert sent.kept.read_text() == RECORD
+    # One turned away since is said beside the count's fault, and one gone is still no fault.
+    sent.came(RECORD[:60])
+    ran = sent.run()
+    first, second = ran.stderr.splitlines()
+    unread = f"open-work-page: {sent.record} can't be read: {NOT_WHOLE}"
+    assert (ran.returncode, first[: len(told)], second) == (1, told, unread)
+    sent.record.unlink()
+    ran = sent.run()
+    (only,) = ran.stderr.splitlines()
+    assert (ran.returncode, only[: len(told)]) == (1, told)
+    assert ran.stdout.splitlines()[-1] == f"no record is at {sent.record}"
+
+
+def a_record_turned_away_with_none_kept_is_said_beside_a_count_unwritten(sent: Sent) -> None:
+    sent.came(RECORD[:60])
+    sent.count.mkdir()
+    ran = sent.run()
+    told = f"open-work-page: the count can't be written at {sent.count}: "
+    first, second = ran.stderr.splitlines()
+    unread = f"open-work-page: {sent.record} can't be read: {NOT_WHOLE}"
+    assert (ran.returncode, first[: len(told)], second) == (1, told, unread)
+
+
 def a_record_that_cant_be_kept_is_laid_and_fails_the_pass(sent: Sent) -> None:
     sent.came(RECORD)
     sent.kept.mkdir()
@@ -359,6 +472,21 @@ def a_record_that_cant_be_kept_is_laid_and_fails_the_pass(sent: Sent) -> None:
     assert (ran.returncode, ran.stdout, ran.stderr[: len(told)]) == (1, LAID, told)
     assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
     assert sorted(path.name for path in sent.kept.parent.iterdir()) == ["open-work.txt"]
+    # The page shows it with no word against it, so it is counted all the same.
+    assert sent.counted() == (49, False)
+
+
+def a_record_unkept_and_a_count_unwritten_are_both_said(sent: Sent) -> None:
+    sent.came(RECORD)
+    sent.kept.mkdir()
+    sent.count.mkdir()
+    ran = sent.run()
+    unkept = f"open-work-page: the record can't be kept at {sent.kept}: "
+    untold = f"open-work-page: the count can't be written at {sent.count}: "
+    first, second = ran.stderr.splitlines()
+    assert (ran.returncode, ran.stdout) == (1, LAID)
+    assert (first[: len(unkept)], second[: len(untold)]) == (unkept, untold)
+    assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
 
 
 def a_record_that_is_a_link_is_not_followed(sent: Sent) -> None:
@@ -474,7 +602,13 @@ def main() -> None:
         a_kept_record_that_cant_be_read_is_said_beside_the_records_own_fault,
         what_ends_a_kept_records_fault_is_said_by_what_is_kept,
         a_record_that_is_gone_has_stopped_coming,
+        a_record_the_page_shows_with_no_word_against_it_is_counted,
+        a_record_that_stopped_or_was_turned_away_is_not_counted,
+        a_first_line_that_is_no_count_of_open_work_gives_none,
+        a_count_that_cant_be_written_fails_the_pass,
         a_record_that_cant_be_kept_is_laid_and_fails_the_pass,
+        a_record_unkept_and_a_count_unwritten_are_both_said,
+        a_record_turned_away_with_none_kept_is_said_beside_a_count_unwritten,
         a_record_that_is_a_link_is_not_followed,
         a_record_that_is_no_plain_file_is_not_waited_on,
         a_record_too_large_is_turned_away,

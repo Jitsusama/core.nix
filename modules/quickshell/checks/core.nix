@@ -411,11 +411,16 @@ in
 
   # A source whose answer to what's typed throws costs only its own answer,
   # said once in the journal, as modules/quickshell/tests/thrown.qml holds
-  # launcher/Thrown.js and the launcher's own source to it in Qt's own engine.
+  # launcher/Thrown.js and the launcher's own source to it in Qt's own engine;
+  # and a real throw is said by its place at Quickshell's own addresses, as
+  # modules/quickshell/tests/thrown-in-the-shell.qml holds it under Quickshell
+  # itself, in a folder of its own since Quickshell reads a whole folder.
   the-launcher-outlives-a-sources-throw =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what each runner runs them with.
     pkgs.runCommandLocal "the-launcher-outlives-a-sources-throw" { } ''
       cp ${../tests/thrown.qml} thrown.qml
       cp ${../../../tests/lib/Beside.js} Beside.js
@@ -425,6 +430,12 @@ in
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml thrown.qml
+      mkdir shell
+      cp ${../tests/thrown-in-the-shell.qml} shell/shell.qml
+      cp ${../launcher/Thrown.js} shell/Thrown.js
+      export XDG_RUNTIME_DIR=$TMPDIR/runtime
+      mkdir -m 700 $XDG_RUNTIME_DIR
+      (cd shell && timeout 60 ${qs} -p shell.qml)
       touch $out
     '';
 
