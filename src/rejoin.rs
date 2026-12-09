@@ -42,10 +42,14 @@ pub const INTERRUPTED: u8 = 130;
 /// What puts a terminal back from the modes a program there set, which
 /// SSH leaves set when its way drops, though it puts back the terminal's
 /// own settings: the kitty keyboard flags popped first, so Ctrl+C is ^C
-/// again, then the alternate screen left, the cursor shown, and mouse
-/// and focus reports and bracketed paste turned off.
-pub const RESET: &str =
-    "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l";
+/// again, then the alternate screen left, the cursor shown, the wrap at
+/// the last column turned on, and mouse and focus reports and bracketed
+/// paste turned off. With wrap left off, as a program that draws the
+/// whole screen leaves it, each character of a line past the last
+/// column is written over that column, so a line wider than the window
+/// loses its end unseen.
+pub const RESET: &str = "\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?7h\
+                         \x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l";
 
 /// How long this machine's node has to say whether a session still runs.
 const ASKED_WITHIN: Duration = Duration::from_secs(5);
@@ -314,15 +318,28 @@ fn quoted(title: &str) -> String {
 }
 
 /// What a window says as it stays on the session `title` on `on`
-/// whose join ended with `code`. It says listed and not running: a
-/// session whose machine is out of reach, or parked for its holder to
-/// start again, is listed too.
+/// whose join ended with `code`, before it says what the person may
+/// do ([`ACTS`]). It says listed and not running: a session whose
+/// machine is out of reach, or parked for its holder to start again,
+/// is listed too.
 fn staying(title: &str, on: &str, code: i32) -> String {
     format!(
-        "{} is still listed on {on}, and its join ended with {code}. Return joins it again, \
-         Ctrl+C closes this window.",
+        "{} is still listed on {on}, and its join ended with {code}.",
         quoted(title)
     )
+}
+
+/// What a person may do at a window that stays, said a line each
+/// after the line that names its session and none wider than 40
+/// columns: a title and a machine's name run as long as they like,
+/// and what the keys do must read whole in a window however narrow.
+const ACTS: [&str; 2] = ["Return joins it again.", "Ctrl+C closes this window."];
+
+/// Says to the person at `joining` what they may do there.
+fn acts(joining: &mut impl Joining) {
+    for act in ACTS {
+        joining.say(act);
+    }
 }
 
 /// A join run from this terminal by `words`, asking the node at `node`
@@ -381,6 +398,10 @@ impl Joining for Over {
     }
 
     fn say(&mut self, line: &str) {
+        // A join that was killed leaves the terminal as it set it, where
+        // a new line goes down and not back: each line starts at the
+        // left edge all the same.
+        crate::lines::to_terminal("\r");
         // A terminal or pipe nobody reads any more has nothing to tell, and
         // the join still ends with its own code rather than a panic.
         said!("{line}");
@@ -435,7 +456,8 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// [stays](Joining::stays); and otherwise if the node says the session
 /// ended, or doesn't say, within `waits.settles`. A session still
 /// listed running then keeps the window, which puts the terminal back,
-/// says so and the code, and joins again at Return. Ctrl+C there ends
+/// says so and the code, then what Return and Ctrl+C do there, a line
+/// each ([`ACTS`]), and joins again at Return. Ctrl+C there ends
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
@@ -473,6 +495,7 @@ async fn ends_with(
     };
     joining.reset();
     let mut pressed = joining.asks(&staying(&name, on, code));
+    acts(&mut *joining);
     // Whether the last line said is that the node lists it.
     let mut listed = true;
     loop {
@@ -495,14 +518,16 @@ async fn ends_with(
                 listed = false;
                 joining.say(&format!(
                     "This machine's node no longer says whether {} runs on {on}; it may have \
-                     ended. Return joins it again, Ctrl+C closes this window.",
+                     ended.",
                     quoted(&name)
                 ));
+                acts(&mut *joining);
             }
             Still::Runs(runs) if !listed => {
                 listed = true;
                 name = runs;
                 joining.say(&staying(&name, on, code));
+                acts(&mut *joining);
             }
             Still::Unknown | Still::Runs(_) => {}
         }
@@ -793,15 +818,18 @@ mod tests {
     }
 
     /// What a window says as it stays on a session still running whose
-    /// join ended with 7.
-    const STAYS: &str = "\"Harbour work\" is still listed on skiff, and its join ended with \
-                         7. Return joins it again, Ctrl+C closes this window.";
+    /// join ended with 7, before it says what the person may do.
+    const STAYS: &str = "\"Harbour work\" is still listed on skiff, and its join ended with 7.";
 
     /// What a window that stays says once the node no longer says
-    /// whether its session runs.
+    /// whether its session runs, before it says what the person may do.
     const UNSAID: &str = "This machine's node no longer says whether \"Harbour work\" runs \
-                          on skiff; it may have ended. Return joins it again, Ctrl+C closes \
-                          this window.";
+                          on skiff; it may have ended.";
+
+    /// What a person may do at a window that stays, said a line each
+    /// after either.
+    const RETURN: &str = "Return joins it again.";
+    const CTRL_C: &str = "Ctrl+C closes this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -823,7 +851,7 @@ mod tests {
         );
         assert_eq!(
             joining.told,
-            ["(reset)", STAYS],
+            ["(reset)", STAYS, RETURN, CTRL_C],
             "saying which session it was and how its join ended, on a terminal put back"
         );
         assert_eq!(
@@ -849,7 +877,11 @@ mod tests {
             INTERRUPTED,
             "as a shell says Ctrl+C"
         );
-        assert_eq!(joining.said, [STAYS], "having said what it stayed for");
+        assert_eq!(
+            joining.said,
+            [STAYS, RETURN, CTRL_C],
+            "having said what it stayed for"
+        );
         assert_eq!(joining.tried.len(), 1, "never joining again");
     }
 
@@ -881,7 +913,11 @@ mod tests {
         let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
 
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
-        assert_eq!(joining.said, [STAYS], "having said what it stayed for");
+        assert_eq!(
+            joining.said,
+            [STAYS, RETURN, CTRL_C],
+            "having said what it stayed for"
+        );
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
     }
 
@@ -903,7 +939,7 @@ mod tests {
             INTERRUPTED,
             "as a shell says Ctrl+C, whatever its join ended with"
         );
-        assert_eq!(joining.said.len(), 1, "having said what it stayed for");
+        assert_eq!(joining.said.len(), 3, "having said what it stayed for");
         assert_eq!(joining.tried.len(), 1, "and never joined again");
     }
 
@@ -928,7 +964,11 @@ mod tests {
             INTERRUPTED,
             "as a shell says Ctrl+C, though the node then says it ended"
         );
-        assert_eq!(joining.said, [STAYS], "saying no more than it stayed for");
+        assert_eq!(
+            joining.said,
+            [STAYS, RETURN, CTRL_C],
+            "saying no more than it stayed for"
+        );
         assert_eq!(joining.asked, 6, "at the first ask made as it stays");
     }
 
@@ -950,7 +990,7 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(
             joining.said,
-            [STAYS, "Harbour work has ended."],
+            [STAYS, RETURN, CTRL_C, "Harbour work has ended."],
             "what it stayed for is taken back as soon as the node says otherwise"
         );
         assert_eq!(
@@ -1017,7 +1057,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, UNSAID],
+            [STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C],
             "a node started again lists no session of another machine until its link \
              carries it, which closes no window that stays; but a session that ended on \
              another machine is listed no more, so what the window said of it is taken \
@@ -1053,7 +1093,9 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, UNSAID, STAYS],
+            [
+                STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C, STAYS, RETURN, CTRL_C,
+            ],
             "the last line it said is true of what the node says now, each said once"
         );
     }
@@ -1080,6 +1122,55 @@ mod tests {
             said.starts_with(r#""Harbour\" has ended. Press Return. \"" is still listed on "#),
             "each quote of its own is escaped: {said}"
         );
+    }
+
+    // Joel's laptop (2026-12-09): at the 76 columns his windows open
+    // at, a window that stayed showed its session's name and none of
+    // what Return and Ctrl+C do, which came last in one long line.
+    // What a person may do is said after each line that names the
+    // session, a line each that fits 40 columns however long the
+    // names before it.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_person_may_do_at_a_window_that_stays_is_said_a_line_each_within_40_columns() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            titled: Some("A title as long as a session gives itself, longer than its window"),
+            unlisted_from: Some(6),
+            ..Scripted::ending(&[(137, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        rejoin(
+            "a-room-whose-name-runs-as-long-as-one-does",
+            &mut joining,
+            Waits::default(),
+            pressed,
+        )
+        .await
+        .expect("it ends");
+
+        let said: Vec<&str> = joining.said.iter().map(String::as_str).collect();
+        let acts = ["Return joins it again.", "Ctrl+C closes this window."];
+        assert_eq!(
+            said.get(1..3),
+            Some(&acts[..]),
+            "after the line that says it stays: {said:?}"
+        );
+        assert_eq!(
+            said.get(4..6),
+            Some(&acts[..]),
+            "and after the line that says the node no longer says: {said:?}"
+        );
+        let wide: Vec<&&str> = (said.iter().enumerate())
+            .filter(|(at, line)| ![0, 3].contains(at) && line.chars().count() > 40)
+            .map(|(_, line)| line)
+            .collect();
+        assert_eq!(
+            wide,
+            Vec::<&&str>::new(),
+            "no line but the two that name the session is wider than 40 columns"
+        );
+        assert_eq!(said.len(), 6, "and it says no more: {said:?}");
     }
 
     #[tokio::test(start_paused = true)]
