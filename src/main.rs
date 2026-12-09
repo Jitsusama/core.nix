@@ -1873,18 +1873,26 @@ impl Node {
     ///
     /// # Errors
     ///
-    /// When it names none of the `--ssh` destinations, which is the
-    /// start line asked wrongly, or a file that isn't taken or that
-    /// holds no line that could name a key.
+    /// When it names none of the `--ssh` destinations or a machine
+    /// by a name no record is kept under, which is the start line
+    /// asked wrongly, or a file that isn't taken or that holds no
+    /// line that could name a key.
     fn keeper_held(&self) -> io::Result<()> {
         let Some(Keeper {
+            name,
             destination: keeper,
             known,
-            ..
         }) = &self.keeps_copies
         else {
             return Ok(());
         };
+        if let Err(error) = mycelium::store::folders::copies_name(name) {
+            return Err(asked_wrongly_by(format!(
+                "--ssh-keeps-copies names {name:?} as the machine that keeps copies, which \
+                 is no name a machine's record is kept under ({error}), so a link by another \
+                 way that says it couldn't be told from that machine's own"
+            )));
+        }
         if !self.destinations.contains(keeper) {
             let dialled = if self.destinations.is_empty() {
                 "it has none".to_owned()
@@ -4942,6 +4950,54 @@ fn ways_given(
     })
 }
 
+/// Keeps in `store`, as a node starts, the name it is told the
+/// machine that keeps copies says (`told`), where each link that
+/// comes in reads it, and holds it for the node's own links
+/// ([`link::copies::node_started`]): a far end of any way but that
+/// machine's own dial that says the name is refused. A node started
+/// without the word takes the name away, and says so where one was
+/// kept, since what was refused by it is let in from then on.
+fn copies_name_kept(store: &Folders, told: Option<&Keeper>) -> io::Result<()> {
+    let told = told.map(|keeper| keeper.name.as_str());
+    // Read ahead of its going, and said once it is gone.
+    let was = match store.copies_named() {
+        _ if told.is_some() => None,
+        Ok(was) => was,
+        Err(error) => Some(format!("a name that can't be read ({error})")),
+    };
+    store.keep_copies_named(told).map_err(|error| {
+        let kept = told.map_or_else(|| "taken away".to_owned(), |name| format!("kept as {name}"));
+        let why = format!(
+            "the name of the machine that keeps copies of the quests this machine shares \
+             can't be {kept} where each link of this machine reads it: {error}"
+        );
+        io::Error::new(error.kind(), why)
+    })?;
+    if let Some(was) = was {
+        tell!(
+            "{was} is kept no longer as the name of the machine that keeps copies of \
+             the quests this machine shares: this node is started without \
+             --ssh-keeps-copies, so a link by any way that says that name is let in \
+             as any machine's is"
+        );
+    }
+    link::copies::node_started(told);
+    Ok(())
+}
+
+/// Opens the store of a node that is starting ([`open_node`]), and
+/// keeps in it the name the node is told the machine that keeps
+/// copies says ([`copies_name_kept`]), ahead of any link.
+fn node_opened(
+    here: Here,
+    realm: String,
+    told: Option<&Keeper>,
+) -> io::Result<(Folders, Realm, Places)> {
+    let opened = open_node(here, realm)?;
+    copies_name_kept(&opened.0, told)?;
+    Ok(opened)
+}
+
 /// Starts what a node keeps for as long as it runs: its probing of
 /// what the configuration at `declared` names, and the ways it holds
 /// where it is given any in `ways`.
@@ -4989,7 +5045,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // store settles the realm again, as every command's does, and finds
     // it settled.
     place::settle_named(&state, &realm, &machine)?;
-    let (store, membership, shares) = open_node(here, realm)?;
+    let (store, membership, shares) = node_opened(here, realm, node.keeps_copies.as_ref())?;
     builds.linked = linked_by(&store, &membership.machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.

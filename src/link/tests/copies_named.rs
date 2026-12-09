@@ -15,24 +15,20 @@ use super::*;
 /// Keeps in `store` that this node is told `name` is the machine
 /// that keeps copies, as a node does as it starts.
 fn told(store: &Memory, name: &str) {
-    // The verb comes with the change these tests were written ahead
-    // of; until it does, no name is kept.
-    let _ = (store, name);
+    store
+        .keep_copies_named(Some(name))
+        .expect("the name is kept");
 }
 
 /// Has `store` fail each read of the name it was told.
 fn unread(store: &Memory) {
-    // The fake's switch comes with the verb.
-    let _ = store;
+    store.fail_copies_named(true);
 }
 
 /// The name a link goes by where the node's own process holds
 /// `here` from its start word, or holds none and reads `store`.
 fn told_to(here: Option<&Option<String>>, store: &Memory) -> io::Result<Option<String>> {
-    // The rule comes with the change these tests were written ahead
-    // of; until it does, no link goes by a name.
-    let _ = (here, store);
-    Ok(None)
+    copies::told_to(here, store)
 }
 
 /// `made`, as a way that pins the first name said over it makes a
