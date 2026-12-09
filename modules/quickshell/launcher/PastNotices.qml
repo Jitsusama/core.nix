@@ -605,12 +605,12 @@ Provider {
     // search left no line at all, its refusal ending a key's wait inside
     // the hold with nothing called late, and it was asked again at every
     // listing (a council, 2026-12-08). The minute, and what a stamp ahead
-    // of the clock means, are ReadyRows' (`refusedLately`). `searchlessFrom`
+    // of the clock means, are ReadyRows' (`refusedLately`, read through
+    // `mixed`, which holds the minute's length too). `searchlessFrom`
     // is when the refusing began, a later refusal going on from it.
     property bool searchless: false
     property double searchlessAt: 0
     property double searchlessFrom: 0
-    readonly property int searchlessFor: mixed.searchlessFor
 
     // The daemon is taken as one that can search, since it answered a search
     // or a daemon said hello: one put in a refusing daemon's place by a
