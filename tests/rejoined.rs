@@ -975,6 +975,11 @@ fn ctrl_c_handed_on_as_a_key_before_a_window_says_it_stays_closes_it() {
         "as a shell says Ctrl+C, not staying: {:?}",
         window.said
     );
+    assert!(
+        !window.said.contains("Ctrl+C closes this window."),
+        "closed while it found out, it never said it stays: {:?}",
+        window.said
+    );
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
 
