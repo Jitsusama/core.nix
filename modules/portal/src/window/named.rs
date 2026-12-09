@@ -1,0 +1,99 @@
+//! The cell's name said large across its screen for a moment, as the
+//! window opens on a cell and each time it comes to show another. The
+//! window's title and
+//! the line's "opening" both name the cell he is put into, and he
+//! typed into the wrong one all the same: neither is where his eyes
+//! are as he begins to type. So the name is drawn over the middle of
+//! the cell's screen in the accent, its letters set apart where the
+//! window has the room, with the cell's address small beneath it, and
+//! is gone by itself. No key puts it out sooner, since the keys he
+//! types then are the ones it is there for. Under a float it isn't
+//! drawn, which would leave its ends showing at either side: the keys
+//! are the finder's there, whose list names each cell, or the leader's.
+
+use std::io::Write;
+use std::time::{Duration, Instant};
+
+use terminal_kit::layout::{cut, one_line, width};
+
+use super::Window;
+use crate::frame::{Frame, Looks};
+
+/// How long the name stands over a cell the window has just come to
+/// show: long enough to be read by an eye that wasn't looking for it,
+/// and gone before he has read what the cell last said.
+const NAMED_FOR: Duration = Duration::from_millis(1500);
+
+/// A name with its letters set apart, its words further apart still,
+/// which is as large as a terminal's one size of letter reads.
+fn apart(name: &str) -> String {
+    let letters = |word: &str| {
+        let letters: Vec<String> = word.chars().map(String::from).collect();
+        letters.join(" ")
+    };
+    let words: Vec<String> = name.split_whitespace().map(letters).collect();
+    words.join("   ")
+}
+
+impl<Out: Write> Window<Out> {
+    /// Has the name of the cell shown stand over it from `now`.
+    pub(super) fn names_the_cell(&mut self, now: Instant) {
+        self.named = Some(now + NAMED_FOR);
+    }
+
+    /// When the window is to be woken with nothing else heard: when
+    /// its modes ask, or once the cell's name has stood its moment.
+    pub fn wakes(&self) -> Option<Instant> {
+        self.modes.wakes().into_iter().chain(self.named).min()
+    }
+
+    /// Takes the cell's name down once its moment has passed by `now`.
+    pub(super) fn named_until(&mut self, now: Instant) {
+        if self.named.is_some_and(|until| now >= until) {
+            self.named = None;
+        }
+    }
+
+    /// Draws the cell's name over the middle of its screen while it
+    /// stands: a band the window's width in the accent, the name in
+    /// it and the address beneath, with a row of the band above and
+    /// below where the screen has four rows for it. Nothing is drawn
+    /// while the finder floats over the cell, a command line over its
+    /// list or not, or while the leader's verbs are named.
+    pub(super) fn name_over(&self, frame: &mut Frame) {
+        let floats = self.sought().is_some() || self.modes.lists();
+        if self.named.is_none() || floats {
+            return;
+        }
+        // The window's last row is the line's, never the cell's.
+        let screen = self.rows.saturating_sub(1);
+        let band = screen.min(4);
+        let top = (screen - band) / 2;
+        let style = self.over("on_accent", "accent");
+        for row in top..top + band {
+            frame.fill(0, row, self.columns, style);
+        }
+        let name = if band == 4 { top + 1 } else { top };
+        let room = usize::from(self.columns.saturating_sub(4));
+        let whole = one_line(&self.cell.name);
+        let large = apart(&whole);
+        let said = if width(&large) <= room {
+            large
+        } else {
+            cut(&whole, room)
+        };
+        let middle = |words: &str| {
+            let across = u16::try_from(width(words)).unwrap_or(self.columns);
+            self.columns.saturating_sub(across) / 2
+        };
+        let bold = style.looking(Looks::BOLD);
+        if band > 0 {
+            frame.write(middle(&said), name, &said, bold, self.columns);
+        }
+        if band > 1 {
+            let address = one_line(&self.cell.address);
+            let at = middle(&address);
+            frame.write(at, name + 1, &address, style, self.columns);
+        }
+    }
+}

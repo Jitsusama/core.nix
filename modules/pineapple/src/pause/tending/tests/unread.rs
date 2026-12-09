@@ -1,0 +1,107 @@
+//! What the journal is told of a stop whose own record a look couldn't
+//! read, beyond what it leaves unsaid of everything else: its end,
+//! its stop's resume, and its name.
+
+use super::held::{failing, fails, told_of};
+use super::*;
+
+#[test]
+fn a_record_told_unread_has_no_end_said_at_a_look_that_only_didnt_come_to_it() {
+    let mut tending = Tending::default();
+    tending.lines(&failing(&["stop's record"]), 0);
+    // As where the stop's pause went unread in its turn, or was taken
+    // away: the look comes to no stop whose record it couldn't read,
+    // and its read of the stops left one unread all the same.
+    let passed_by = Tended {
+        left_unread: true,
+        ..Tended::default()
+    };
+    assert_eq!(
+        tending.lines(&passed_by, MINUTE),
+        Vec::<String>::new(),
+        "a look that held nothing back for an unread record, and read no more of the \
+         stops than the one before, doesn't say the record reads"
+    );
+    assert_eq!(
+        tending.lines(&Tended::default(), 2 * MINUTE),
+        vec!["no stop's own record is left unread".to_owned()],
+        "the look whose read of the stops leaves none unread does"
+    );
+}
+
+#[test]
+fn a_look_that_left_a_record_unread_still_says_what_else_is_held_again() {
+    let mut tending = Tending::default();
+    tending.lines(&failing(&["timers", "stop's record"]), 0);
+    // The stop it holds for reads; another's record, or the folder's
+    // listing, was left unread, and nothing of this look rests on it.
+    let held = Tended {
+        left_unread: true,
+        ..failing(&[])
+    };
+    assert_eq!(
+        tending.lines(&held, MINUTE),
+        vec!["none of agents' timers is left running".to_owned()],
+        "a look that left a record unread and held what it came to says that \
+         much is held again, and keeps only the unread record's own end back"
+    );
+    assert_eq!(
+        tending.lines(&failing(&[]), 2 * MINUTE),
+        vec!["no stop's own record is left unread".to_owned()],
+        "which the look that leaves none unread says"
+    );
+}
+
+#[test]
+fn a_stop_whose_record_went_unread_isnt_taken_for_standing_in_what_is_told_of_its_resume() {
+    let mut tending = Tending::default();
+    assert_eq!(
+        tending.lines(&stuck("nowhere"), 0).len(),
+        1,
+        "a resume that couldn't finish is told"
+    );
+    let unread = Tended {
+        unread: vec!["stop-all-1".to_owned()],
+        left_unread: true,
+        unheld: vec![fails("stop's record")],
+        ..Tended::default()
+    };
+    assert_eq!(
+        tending.lines(&unread, MINUTE),
+        vec![told_of("stop's record", 1)],
+        "its stop's record unread at the next look is told"
+    );
+    assert_eq!(
+        tending.lines(&stuck("nowhere"), 2 * MINUTE),
+        vec!["no stop's own record is left unread".to_owned()],
+        "and the look that reads it, the resume failing as before, says only that: \
+         a stop found standing has its resume told again, and one unread wasn't found \
+         standing, so the same failure isn't told at every other look"
+    );
+}
+
+#[test]
+fn a_stops_record_unread_is_told_on_one_line_whatever_its_stop_is_called() {
+    let why = std::io::Error::other("no");
+    let unread = crate::pause::standing::unread(
+        "stop-all-1\n<0>agents may start",
+        crate::resume::Missed::Record(&why),
+    );
+    assert!(
+        unread.why.starts_with(
+            "couldn't read the record of the stop stop-all-1 <0>agents may start, \
+             stops/stop-all-1--0-agents-may-start.json in pineapple's state folder: no;"
+        ) && !unread.why.contains('\n'),
+        "a stop's name, as its record here gives it, writes no journal line of its \
+         own in what is told of it: {unread:?}"
+    );
+    let long = crate::pause::standing::unread(
+        &"stop-all-1".repeat(500),
+        crate::resume::Missed::Record(&why),
+    );
+    assert!(
+        long.why.chars().count() < 2_000,
+        "and a name however long is cut where it is named and where its file is: {}",
+        long.why.chars().count()
+    );
+}

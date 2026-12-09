@@ -2983,7 +2983,26 @@ ShellRoot {
             readSide !== null && !readSide.startsWith("asks you")
                 && String(wordedSide).startsWith("asks you"),
             JSON.stringify([readSide, wordedSide]));
+        // A machine out of reach takes no look to read from his list: its session is left off
+        // those wanting him, and its look is listed still, said out of reach; opened, nothing
+        // is answered, the answer having nowhere to go, so it stays to read.
         Sessions.wanting = [];
+        Sessions.shownBeyondReach = posted({})
+            .map(one => Object.assign({ reachable: false }, one));
+        const awayLook = now.looks.reading.find(one => one.want !== undefined) ?? null;
+        const awaySide = sideOf(awayLook);
+        const answeredAway = agents.answered.length;
+        const openedAway = awayLook !== null && now.openLook(awayLook);
+        const awayStill = now.looks.reading.filter(one => one.want !== undefined).length;
+        expect("a look to read whose machine is out of reach stays, says so, and is answered"
+            + " nothing as it's opened",
+            String(awaySide).startsWith("out of reach \u00b7 ") && openedAway === true
+                && agents.answered.length === answeredAway && awayStill === 1
+                && now.looks.waiting.every(one => one.want === undefined)
+                && !(awayLook.id in now.lookAnswers),
+            JSON.stringify([awaySide, openedAway, agents.answered.slice(answeredAway),
+                awayStill, now.lookAnswers]));
+        Sessions.shownBeyondReach = [];
         now.lookAnswers = {};
         // The cases after count the answers from their own, so these go.
         agents.answered = agents.answered.slice(0, answeredFrom);

@@ -12,9 +12,11 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 mod lists;
+mod unread;
 
 pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
 use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
+pub(super) use unread::unread;
 
 use super::system::unanswered;
 use super::{
@@ -545,6 +547,23 @@ fn note(
     Ok(())
 }
 
+/// What a stop is told as being of where the machine couldn't read its
+/// own record at a look, which then took it neither for standing nor
+/// for resumed. Each such stop tells its own under this.
+const UNREAD: &str = "stop's record";
+
+/// Whether what was told of `what` is kept once none of the last
+/// look's stops stands, where the rest is told afresh: so of a stop's
+/// own record unread alone. The look that reads it may find its stop
+/// resumed, and so none standing, and the end is still to be said
+/// there; and a record that reads by turns, of a stop resumed whose
+/// undo isn't done, has no stop standing at each look that reads it,
+/// so its lines of the last hour must still count, or it would be
+/// told at every other look.
+pub(super) fn outlasts_its_stop(what: &str) -> bool {
+    what == UNREAD
+}
+
 /// What agents' work and timers started since the stop are told as being
 /// of where they couldn't be written down.
 pub(super) const WORK: &str = "work";
@@ -579,6 +598,7 @@ pub(super) fn each_look(what: &str) -> bool {
         TIMERS_LISTED,
         TIMERS,
         FROZEN,
+        UNREAD,
     ]
     .contains(&what)
 }
@@ -599,17 +619,32 @@ pub(super) fn each_look(what: &str) -> bool {
 /// shows a part says the list's failing ended, in words of
 /// [`held_again`] that say a part still goes unshown, so that the
 /// list failing after is told again and the last word isn't of a
-/// part held.
-pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
+/// part held. A stop's own record unread rests on nothing; what
+/// rests on it is every other thing, which [`unlooked`] says once.
+fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
         WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
         TIMERS => &[TIMERS_LISTED, WORK],
         FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK],
         WORK_SHOWN => &[WORK_LISTED],
         WORK_PARTED => &[WORK_LISTED, WORK_SHOWN],
-        RECORD | WORK_LISTED | TIMERS_LISTED => &[],
+        RECORD | WORK_LISTED | TIMERS_LISTED | UNREAD => &[],
         _ => &[RECORD],
     }
+}
+
+/// Whether a look looked at none of `what` that couldn't be held,
+/// `fails` saying of each thing whether that look couldn't hold it:
+/// so where something `what` [`rests_on`] fails, and where a stop's
+/// own record went unread. A look that couldn't read one held nothing
+/// for that stop, so it says nothing of what any stop couldn't hold,
+/// one that stands beside it and was held among them, whose ends wait
+/// until each record reads. That is said here once, for whatever
+/// `what` is, so a thing told of later rests on the record too with
+/// nothing added for it; of the record itself it says only that a
+/// look where it went unread says no end of it.
+pub(super) fn unlooked(what: &str, fails: impl Fn(&str) -> bool) -> bool {
+    fails(UNREAD) || rests_on(what).iter().any(|on| fails(on))
 }
 
 /// What is said once a look that looked at `what` that couldn't be
@@ -640,6 +675,7 @@ pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<Str
         FROZEN => "none of agents' work systemd lists as running is left unfrozen",
         RECORD => "what a stop notes of agents' starts can be written again",
         SYNC => "the folder a stop's record is kept in is synced again",
+        UNREAD => "no stop's own record is left unread",
         starts if starts == "starts" || starts.starts_with("starts in ") => {
             return Some(format!("agents' {starts} stand refused"));
         }

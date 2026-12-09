@@ -10,6 +10,8 @@
   "Sessions.qml"
   # Run by Sessions.qml to open a session's window in the sessions kitty.
   "opens-in-sessions.sh"
+  # Run in a join's window by Sessions.qml, to say how its words ended.
+  "join-ends.sh"
   "SessionLines.js"
   "SessionTalks.js"
   "SessionStarts.js"

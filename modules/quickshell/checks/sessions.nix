@@ -81,7 +81,10 @@ in
   # socket, and the first count was six, so five went on under the node's
   # bare name with no check to say so (#8948's round). A Daemon is read from
   # its opening line to the first line that only closes a brace, so its
-  # reader is said before any handler of its own.
+  # reader is said before any handler of its own. No two say one reader,
+  # and a node's socket is named in none but a connection, so none goes
+  # uncounted under another name; planted shells see the reading refuse
+  # each (#8991's round).
   every-connection-to-a-node-says-who-reads-it =
     let
       qml = lib.fileset.fileFilter (file: file.hasExt "qml") ../.;
@@ -92,6 +95,7 @@ in
     in
     pkgs.runCommandLocal "every-connection-to-a-node-says-who-reads-it" { } ''
       ${lib.getExe pkgs.bash} ${../tests/node-readers.sh} ${shell}
+      ${lib.getExe pkgs.bash} ${../tests/node-readers-planted.sh} ${../tests/node-readers.sh}
       touch $out
     '';
 
@@ -182,6 +186,26 @@ in
         ${../tests/opens-in-sessions-doors.sh} ${pkgs.bash}/bin/sh ${linked} \
         ${lib.getExe pkgs.python3} ${../Sessions.qml} \
         ${lib.getExe' pkgs.kitty "kitten"}
+      touch $out
+    '';
+
+  # The words that join a session another machine holds run under the
+  # script the shell links, which tells the shell how they ended only
+  # where they ended badly by themselves, as ssh's do when its connection
+  # drops, never where they ended well or the window was hung up under
+  # them, as Joel closing it does, through each of those
+  # (modules/quickshell/tests/join-ends-doors.sh), in the words the
+  # shell's handler takes. The whole is cut at a minute, so a join that
+  # never hangs up fails by name.
+  a-join-cut-tells-the-shell =
+    let
+      linked = (account graphical).xdg.configFile."quickshell/join-ends.sh".source;
+    in
+    pkgs.runCommandLocal "a-join-cut-tells-the-shell" { } ''
+      ${lib.getExe' pkgs.coreutils "timeout"} 60 ${lib.getExe pkgs.bash} \
+        ${../tests/join-ends-doors.sh} ${pkgs.bash}/bin/sh ${linked} \
+        ${../tests/stand-ins/shell-hears.sh} ${../tests/stand-ins/join-words.sh} \
+        ${../Sessions.qml}
       touch $out
     '';
 

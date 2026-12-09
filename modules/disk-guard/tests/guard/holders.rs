@@ -376,7 +376,8 @@ fn each_holder_says_whose_it_is_and_why_the_guard_may_clear_none_of_it() {
         [
             "The worktree fix-1 holds 40.0 GiB; a build is using it (process 4242).",
             "QEST-20261026-ABCDEF's workspace holds 30.0 GiB; its quest is still open, or \
-             only just finished.",
+             only just finished. That's past the 5.0 GiB a quest's scratch is meant to \
+             stay under.",
             "The worktree fix-2 holds 20.0 GiB, of which 12.0 GiB can be cleared now.",
             "~/src/app holds 1.0 GiB; nothing in it is a build or cache the guard clears.",
         ],

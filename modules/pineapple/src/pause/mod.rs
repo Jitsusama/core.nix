@@ -62,11 +62,16 @@ const RETRY_MS: u64 = 60_000;
 
 /// What the daemon minds from one look to the next of stops whose
 /// records can't be written: when each standing stop's starts were
-/// last asked, and what each resumed stop's undo left.
+/// last asked, and what each resumed stop's undo left; and each stop
+/// whose own record a look told as unread and none since has read, by
+/// its id. One whose pause is then taken away, its record never
+/// reading, stays minded, so no end is said until the daemon starts
+/// again: the record is unread still, and an end would say it reads.
 #[derive(Default)]
 struct Minding {
     starts: standing::Minded,
     undone: undoing::Unmarked,
+    unread: Vec<String>,
 }
 
 /// What a machine pauses for a stop on everything, as its config names it.
@@ -173,8 +178,19 @@ pub struct Tended {
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
     /// Each stop standing, by its id, so what was told is told afresh
-    /// once none of the last look's stands.
+    /// once none of the last look's stands or may.
     pub stood: Vec<String>,
+    /// Each stop not yet undone whose own record the look couldn't
+    /// read, by its id: it may stand, so it counts among the last
+    /// look's stops, and is taken for standing in nothing else.
+    pub unread: Vec<String>,
+    /// Whether the look's read of the stops left unread the record
+    /// of a stop in `unread`, or of one a look before had there where
+    /// whoever tends minds that from look to look, its listing not
+    /// reaching it among them: no end of a record told unread is said
+    /// at such a look. Another record unread there, as an undone
+    /// stop's, of which nothing is told, holds no end back.
+    pub left_unread: bool,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
 }
@@ -209,7 +225,17 @@ pub fn id(at: u64) -> String {
 /// them too, or where its record can't be written those it names
 /// already; once its record is resumed, however that was, undoes what
 /// it paused, as [`settle`] does, but never while a newer stop-all
-/// stands, whose hold that undo would let go. It holds this machine
+/// stands, whose hold that undo would let go. A stop whose own record
+/// the machine couldn't read at this look is taken for neither: what
+/// it paused is left as it is, nothing started since is held, no
+/// other stop's pause is undone while it may stand, and that is told
+/// as what the look couldn't hold; only a resume Joel types here,
+/// whatever stop it names, undoes it unread ([`settle`]), and ends
+/// nothing by that: its pause is never marked undone while its
+/// record can't be read, so once that reads as standing it holds
+/// again. A record that is gone, torn or no text was read: it stands
+/// for no stop, and is undone on this machine, each machine it
+/// reached asked nothing. A look holds this machine
 /// alone: one the stop reached keeps nothing a look there reads, so
 /// its starts are asked refused at the stop and by nothing after. A
 /// record that can't be written is told as what the look couldn't hold
@@ -247,11 +273,32 @@ fn tend_minding(
             ..Tended::default()
         });
     };
-    let standing = standing_ids(state);
-    let held = stands(state).is_some();
+    let (stops, unread) = resume::read(&state.join("stops"));
+    let standing: Vec<String> = stops.into_iter().map(|stop| stop.id).collect();
     let mut tended = Tended::default();
     let mut starts = standing::Gathered::default();
     let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
+    // What the look couldn't read of a record's stop. One that was
+    // read is held or undone as it reads, whatever of its folder went
+    // unread.
+    let unread_of = |paused: &Value| {
+        let id = paused["id"].as_str().unwrap_or_default();
+        unread.of(&file_of(id))
+    };
+    // Whether a stop holds every other stop's undo back: one not yet
+    // undone that stands, or that the look couldn't read and so may
+    // stand. Undone is as the record here says: a pause a look undid
+    // whole and couldn't mark so may stand all the same, as one whose
+    // stop was torn at that look and reads whole after. This is from
+    // the look's one read of the stops, whose failures it knows: a
+    // second read could fail where the first didn't, and take a stop
+    // that stands for none.
+    let held = records.iter().any(|one| {
+        let stands = one["id"]
+            .as_str()
+            .is_some_and(|id| standing.iter().any(|one| one == id));
+        one["undone"].is_null() && (stands || unread_of(one).is_some())
+    });
     for index in 0..records.len() {
         // Read at each record, so what a look just noted of another
         // stop's is weighed with it. What a later record's look notes
@@ -299,6 +346,9 @@ fn tend_minding(
             // Held again here, it is owed its undo whole once resumed.
             minded.undone.forget(&id);
             tended.stood.push(id);
+        } else if let Some(missed) = unread_of(paused) {
+            tended.unheld.push(standing::unread(&id, missed));
+            tended.unread.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
             // A record its undo couldn't write fails that undo's last
             // step and no more of the look: the stops after are undone too.
@@ -309,6 +359,13 @@ fn tend_minding(
     }
     let Tended { froze, missed, .. } = &mut tended;
     missed.retain(|unit| !froze.contains(unit));
+    for id in &tended.unread {
+        if !minded.unread.contains(id) {
+            minded.unread.push(id.clone());
+        }
+    }
+    minded.unread.retain(|id| unread.of(&file_of(id)).is_some());
+    tended.left_unread = !minded.unread.is_empty();
     Ok(tended)
 }
 
@@ -395,7 +452,11 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 
 /// The one line Joel is told of a stop or its resume, `act` as
 /// "stopping" or "resuming": how many sessions, on which machines, and
-/// each step a machine couldn't take, with why.
+/// each step a machine couldn't take, with why. The machines nothing
+/// here is a record to ask with ([`undoing::NO_RECORD`]) are said last
+/// and together, so its words are said once however many they are,
+/// and without the minute's try: the stop's record is read for again
+/// each minute, and those words say themselves what ends the wait.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     let reached = recorded(took);
@@ -414,7 +475,17 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     } else {
         ""
     };
+    let mut unasked: Vec<String> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
+        let machine = one_line(&one.machine, " ");
+        let at = one.realm.as_ref().map_or_else(
+            || machine.clone(),
+            |realm| format!("{machine} in {}", one_line(realm, " ")),
+        );
+        if one.failed == [undoing::NO_RECORD] {
+            unasked.push(at);
+            continue;
+        }
         let so = if one.recorded || act == "resuming" {
             after
         } else if !one.reached {
@@ -422,12 +493,11 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         } else {
             ", so its agents may run on"
         };
-        let machine = one_line(&one.machine, " ");
-        let at = one.realm.as_ref().map_or_else(
-            || machine.clone(),
-            |realm| format!("{machine} in {}", one_line(realm, " ")),
-        );
         line = format!("{line}; {at} {}{so}", one.failed.join(", "));
+    }
+    if !unasked.is_empty() {
+        let unasked: Vec<&str> = unasked.iter().map(String::as_str).collect();
+        line = format!("{line}; {} {}", and(&unasked), undoing::NO_RECORD);
     }
     cut(line, LINE_MOST)
 }

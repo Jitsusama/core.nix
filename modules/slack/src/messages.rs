@@ -308,6 +308,13 @@ impl Messages {
         }
     }
 
+    /// Holds each of `done`, the messages an earlier run kept as done
+    /// with (done.rs), beside what's held.
+    pub fn take(&mut self, done: Vec<Raised>) {
+        self.held
+            .extend(done.into_iter().map(|one| (one.key.clone(), one)));
+    }
+
     /// What a round of asking Slack found, taken at `now`: the unread of
     /// each conversation wanting Joel whose unreads changed, read from its
     /// history, and each held one his read mark, `read`, has reached, said

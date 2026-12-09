@@ -398,31 +398,47 @@ fn restoring_never_overwrites_a_file_that_took_the_name() {
     );
 }
 
+/// A subvolume in what's emptied goes with it, as a folder does: a work
+/// snapshot moved into scratch was put in a trash and left there by every
+/// pass after. A read-only snapshot can't be emptied, so it stays whole.
 #[test]
-fn emptying_never_enters_a_subvolume_or_mount_and_leaves_it_whole() {
+fn emptying_goes_on_into_a_writable_subvolume_and_leaves_a_read_only_one_whole() {
     let root = sandbox();
     let target = target(root.path());
     if !crate::pool::on_btrfs(&target) {
         eprintln!("skipped: {} isn't on Btrfs", target.display());
         return;
     }
+    crate::pool::subvolume(&target.join("debug"), "moved");
+    fs::create_dir_all(target.join("debug/moved/deep")).unwrap();
+    fs::write(target.join("debug/moved/deep/left"), "scratch").unwrap();
+    let dir = Dir::open(&target).unwrap();
+    let detached = dir.detach(&["criterion"]).unwrap();
+    let trash = target.join(detached.name());
+    let emptied = detached.empty();
+    assert!(emptied.is_ok(), "a writable subvolume: {emptied:?}");
+    assert!(!trash.exists(), "the trash goes, the subvolume in it too");
+
+    fs::create_dir_all(target.join("debug")).unwrap();
     crate::pool::subvolume(&target.join("debug"), "held");
     fs::write(target.join("debug/held/precious"), "keep").unwrap();
-    let dir = Dir::open(&target).unwrap();
+    fs::write(target.join("CACHEDIR.TAG"), "").unwrap();
+    crate::pool::read_only(&target.join("debug/held"), true);
     let detached = dir.detach(&["criterion"]).unwrap();
     let trash = target.join(detached.name());
     let emptied = detached.empty();
     assert!(
         emptied
             .as_ref()
-            .is_err_and(|error| error.to_string().contains("another filesystem")),
-        "{emptied:?}"
+            .is_err_and(|error| error.to_string().contains("a read-only snapshot")),
+        "a read-only snapshot: {emptied:?}"
     );
     assert_eq!(
         fs::read_to_string(trash.join("debug/held/precious")).unwrap(),
         "keep"
     );
     assert!(!trash.join("CACHEDIR.TAG").exists(), "the rest goes");
+    crate::pool::read_only(&trash.join("debug/held"), false);
     fs::remove_dir_all(&trash).unwrap();
 }
 
