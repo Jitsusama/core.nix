@@ -439,14 +439,20 @@ impl Arrivals {
     /// sessions the node keeps from [`Self::alias`]. A cell that
     /// stands is so no name of a session that lists it, a holder's
     /// elsewhere at its session's address too, whose machine's word
-    /// would else take the address and the cell's name both.
+    /// would else take the address and the cell's name both. A session
+    /// whose address is none is passed over, as [`Self::alias`] passes
+    /// over it.
     pub(super) fn pin<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
         aliases: &mut HashMap<String, String>,
     ) {
         let cells = self.stood();
-        for cell in sessions.into_iter().filter_map(|session| cells.of(session)) {
+        let pinned = sessions
+            .into_iter()
+            .filter(|session| forage::is_address(&session.address))
+            .filter_map(|session| cells.of(session));
+        for cell in pinned {
             aliases.insert(cell.clone(), cell.clone());
         }
     }
@@ -1310,6 +1316,28 @@ mod tests {
             aliases,
             kelp(),
             "a receptor's name is told as no cell a session brought"
+        );
+    }
+
+    // A session the node keeps from its cell had the cell's name pinned
+    // whatever it went by, where one that stands and goes by no
+    // address names no cell (our round 000067, the keepers' rider).
+    #[test]
+    fn a_session_kept_from_its_cell_whose_address_is_none_pins_no_cell() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        sessions[0].address = "slack@skiff".to_owned();
+
+        let mut aliases = HashMap::new();
+        arrivals.pin(&sessions, &mut aliases);
+        assert_eq!(
+            aliases,
+            HashMap::new(),
+            "a receptor's name pins no cell a session brought"
         );
     }
 
