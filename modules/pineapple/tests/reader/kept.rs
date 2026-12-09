@@ -2,7 +2,8 @@
 //! be trusted: a mark it can't read, one a clock set back has left later
 //! than now, and one whose judged keys are spoiled. Each is said once,
 //! and a stop said now is still heard. And a round weighed again, its
-//! mark never kept, writes each stop down as heard when its record says.
+//! mark never kept, writes each stop down as heard when its record says,
+//! and a stop whose record can't be read is followed as one standing.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -111,6 +112,40 @@ fn a_stop_weighed_again_is_written_down_as_heard_when_its_record_in_place_says()
          written down as heard when that record says, not when it was weighed again: \
          the stops heard since one in its thread are counted from those times, and a \
          stop said before it isn't one: {stops:?} {said:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn a_stop_whose_record_cant_be_read_is_followed_as_one_standing_and_said_so() {
+    let (origin, _) = stand_in();
+    let home = home();
+    // A file where the stops' folder goes: no record is kept in it, and
+    // none is read out of it.
+    std::fs::write(home.join("state/pineapple/stops"), "").expect("a file in the folder's place");
+    let mut reader = reader(&home, &origin);
+    until_decided(&home, 4);
+    reader.kill().expect("the reader stops");
+    reader.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let journal = journal(&home);
+    let stops: Vec<_> = said
+        .iter()
+        .filter(|line| line["verdict"] == "stop")
+        .collect();
+    let unread = journal.matches("couldn't read a stop's record").count();
+    assert!(
+        stops.len() == 3
+            && unread == 3
+            && stops.iter().all(|line| {
+                line["heard_at"].as_u64().is_some_and(|at| at > 0)
+                    && line["gate"] != "held:resumed-since"
+            }),
+        "each stop whose record the reader can't read is written down as a stop \
+         heard as it was weighed, its reply never held as one resumed, and the \
+         journal says once for each that its record couldn't be read: {unread} \
+         {said:?} {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

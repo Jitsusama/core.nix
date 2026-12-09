@@ -392,10 +392,20 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
     // weighing kept it, or as an earlier one did where the round is
     // weighed again, a reader having stopped before it was kept as
     // judged.
+    // One that can't be read is followed as one standing, heard now,
+    // as a stop is taken to stand until it is known resumed.
     let stood = decision
         .stops()
         .then(|| record::in_place(&state.join("stops"), &weighed.key))
-        .flatten();
+        .and_then(|read| {
+            read.unwrap_or_else(|error| {
+                eprintln!(
+                    "<3>couldn't read a stop's record, so what follows it takes it to \
+                     stand, heard now: {error}"
+                );
+                None
+            })
+        });
     // A stop's line says it was heard when its record in place does,
     // which the daemon counts the stops heard since it against. Any
     // other is heard as its line is written: the daemon takes a line

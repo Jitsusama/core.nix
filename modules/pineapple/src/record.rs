@@ -344,10 +344,17 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
 
 /// The record kept under `name` as it stands in place; none where
 /// there is none, or what is there doesn't read as one.
-#[must_use]
-pub fn in_place(folder: &Path, name: &str) -> Option<Value> {
-    let text = fs::read_to_string(folder.join(format!("{}.json", file_name(name)))).ok()?;
-    serde_json::from_str(&text).ok()
+///
+/// # Errors
+///
+/// Why what is there couldn't be read, where that isn't that nothing
+/// is there.
+pub fn in_place(folder: &Path, name: &str) -> std::io::Result<Option<Value>> {
+    match fs::read_to_string(folder.join(format!("{}.json", file_name(name)))) {
+        Ok(text) => Ok(serde_json::from_str(&text).ok()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// Takes away the record kept under `name`, if there is one.
@@ -379,6 +386,29 @@ fn file_name(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_record_in_place_is_read_as_it_stands_and_one_that_cant_be_read_says_why() {
+        let folder =
+            std::env::temp_dir().join(format!("pineapple-in-place-{}", std::process::id()));
+        fs::create_dir_all(folder.join("barred.json")).expect("a folder in a record's place");
+        fs::write(folder.join("whole.json"), r#"{"id": "whole"}"#).expect("one whole");
+        fs::write(folder.join("torn.json"), r#"{"id": "to"#).expect("one torn");
+        let read = |name: &str| in_place(&folder, name);
+        assert!(
+            matches!(read("whole"), Ok(Some(record)) if record["id"] == "whole")
+                && matches!(read("torn"), Ok(None))
+                && matches!(read("absent"), Ok(None))
+                && read("barred").is_err(),
+            "a record reads as it stands, a torn one and none at all read as none, and \
+             one the machine can't read says why, not that none is there: {:?} {:?} {:?} {:?}",
+            read("whole"),
+            read("torn"),
+            read("absent"),
+            read("barred")
+        );
+        fs::remove_dir_all(&folder).expect("the case's folder goes");
+    }
 
     #[test]
     fn a_key_stays_inside_its_folder() {
