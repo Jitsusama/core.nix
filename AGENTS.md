@@ -153,7 +153,8 @@ change too, where that is only files both moved that no build compiles
 `needs` named VM tests, and that nothing cheaper refuses, it evaluates those
 tests too, at the head and at the merge, to say whether each is the same build
 there (`tools/merge-net/src/ready/carried.rs`). Where such a head is behind main and
-isn't weighed at the merge, `ready` commits in the asking tree: at the head asked of,
+isn't weighed at the merge, `ready` commits in the asking tree only where its asker set
+`MERGE_NET_TAKES_MAIN_IN=1`, and otherwise says how to ask: at the head asked of,
 on a branch other than main, asked from its top, with nothing uncommitted and no run
 going, where the merge clashes nowhere and writes over no file that isn't committed,
 it merges origin's main in, starts the run at the head that makes and pushes

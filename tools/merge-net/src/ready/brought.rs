@@ -4,8 +4,8 @@
 //! its run. The taking in is a merge anyone makes the same way, so
 //! `ready` makes it itself where the tree is its to move, and starts
 //! the run at the head that makes in the same ask, for an asker that
-//! asks it to (`unasked.rs`): any other is told how to, and its tree
-//! left.
+//! asks it to: any other is told how to, once nothing else would have
+//! left its tree as it is (`unasked.rs`).
 //!
 //! The tree is its to move where it is the writer's own at the head
 //! asked of: at that commit, on a branch of its own, asked from its
@@ -212,13 +212,15 @@ pub fn held<'a>(tree: &Tree<'a>) -> Result<&'a str, Option<String>> {
 /// What bringing a head up is asked: the change at `commit`, behind
 /// origin's main at `main`, in the tree at `folder`, where a full run
 /// speaks for the head (`going`) or not, by an asker that `leaves` its
-/// tree or not.
+/// tree or not, and that asked for main to be taken in (`takes`) or
+/// only whether the head merges.
 pub struct Asked<'a> {
     pub folder: &'a Path,
     pub commit: &'a str,
     pub main: &'a str,
     pub going: bool,
     pub leaves: bool,
+    pub takes: bool,
 }
 
 /// Take main in at the head `asked` names, in its tree, where that tree
@@ -281,6 +283,10 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
             "merge-net takes origin's main in itself only where git merges it with no \
              clash, and merging it here clashes{clash}"
         )));
+    }
+    // Last, so only an asker whose tree would have been moved is told.
+    if !asked.takes {
+        return Brought::Left(Some(unasked::unasked(branch)));
     }
     let merges = || merged(asked, branch, &merge.tree, &crate::gits::git);
     moved(&git, asked, branch, &merges, run)
@@ -765,11 +771,8 @@ pub fn here(commit: &str, main: &str) -> Brought {
         main,
         going: crate::rerun::speaks(commit) || within(&gates, &folder, &crate::going::alive),
         leaves: std::env::var_os(super::draft::LEAVES).is_some(),
+        takes: unasked::takes(std::env::var_os(unasked::TAKES).as_ref()),
     };
-    // A program's own clone is told nothing, asked or not.
-    if !asked.leaves && std::env::var_os(unasked::TAKES).is_none() {
-        return unasked::unasked(&asked);
-    }
     bring(&asked, &|head| {
         let offered = crate::rerun::offer(&folder, head, &gates);
         (offered.sent, offered.said)
