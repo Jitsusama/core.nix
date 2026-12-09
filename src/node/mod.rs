@@ -5618,11 +5618,11 @@ impl CarryStarts {
         came.placing_nowhere = false;
     }
 
-    /// Whether a start of the carry left this machine or may have: one
-    /// started, or one went to a link, answered or not.
-    fn left(&self) -> bool {
-        let came = self.came();
-        came.started || came.sent
+    /// Whether a start of the carry began. One that went to a link
+    /// and was refused there, or answered nothing, says nothing here:
+    /// the machine may have turned it away.
+    fn began(&self) -> bool {
+        self.came().started
     }
 
     /// Whether the carry asked a start and no start of it left this
@@ -21730,18 +21730,21 @@ impl<S: Store> Shared<S> {
     /// asks (`persons`), as [`Self::admits_arriving`] holds a line
     /// to its arrival. Trees no carry kept here brings count as any
     /// start does. So do the trees of a carry this node carries on
-    /// until a start of that carrying started or went to a link
-    /// ([`CarryStarts::left`]): a carry asks its sessions' starts
-    /// first, and one whose every start this node's placement
-    /// answered nowhere has its session brought back here
-    /// ([`Self::carry_failed`]), where trees sent on alone would
-    /// leave it closed here and started nowhere.
+    /// until a start of that carrying began
+    /// ([`CarryStarts::began`]): a carry asks the starts of the
+    /// sessions it told first, and one whose every start this
+    /// node's placement answered nowhere has its session brought
+    /// back here ([`Self::carry_failed`]), where trees sent on
+    /// alone would leave it closed here and started nowhere. Until
+    /// our council read it the trees went on as soon as a start
+    /// went to a link, so into the room that had just refused
+    /// their session.
     fn counts_arriving(&self, persons: bool, asked: &Start) -> Counts {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return Counts::Always;
         };
-        let none_left = |starts: &Arc<CarryStarts>| !starts.left();
-        if self.carry_starts.as_ref().is_some_and(none_left) {
+        let none_began = |starts: &Arc<CarryStarts>| !starts.began();
+        if self.carry_starts.as_ref().is_some_and(none_began) {
             return Counts::Always;
         }
         // Read off its words first, which costs no file: most starts

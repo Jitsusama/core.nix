@@ -12509,14 +12509,22 @@ most and counts no start placed there for it; and the machine it is
 relayed to starts it holding all it may, counting none, where the
 machine its words say the trees left relayed it over a link a key
 proved, asked, where that relay is an agent's, by the end holding
-that node's claim on the machine. So the second start of a whole
-carry isn't refused the place its first took, where both nodes
-weigh it so. Trees neither node can hold to a carry so are weighed
-as any start is; and so, at the node that carries a carry on, are
-that carry's trees until a start of it began or went to a link: a
-carry asks its sessions' starts first, and one of which nothing
-left still ends `start-unsent`. While the trees' start runs, its
-machine's node counts it among the sessions it holds. The room a
+that node's claim on the machine. Only a machine whose sessions run
+as an account apart from its node's has such an end, so one that
+runs them as its node's weighs an agent's relay of trees as any
+start. So the second start of a whole carry isn't refused the place
+its first took, where both nodes weigh it so. The machine holds
+such trees to the machine that relayed them and to no carry; the
+node they leave holds them to a line of its record of carries,
+which fences habit as is said of that record below. Trees neither
+node can hold so are weighed as any start is; and so, at the node
+that carries a carry on, are that carry's trees until a start of it
+began there: a carry asks the starts of the sessions it told first,
+then its trees', then those of sessions it didn't tell, and one of
+which nothing left still ends `start-unsent`. While the trees'
+start runs, its machine's node counts it among the sessions it
+holds, so a start asked there meanwhile may be refused as full. The
+room a
 session's own make booked so takes the start of that session
 carried there, and of its quest's trees, and no start besides; a
 room for agents that another's make booked is opened by no such

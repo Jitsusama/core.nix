@@ -438,7 +438,8 @@ areas sharing one would hide one from a reader:
   where the end holding its claim on the machine those words name
   relayed it over a link a key proved. A session's arrival, and trees
   either node can't hold to a carry so, are refused as full; so are
-  the trees of a carry of which nothing has left the node carrying it.
+  the trees of a carry no start of which began yet, by the node
+  carrying it on.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept
