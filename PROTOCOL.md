@@ -10364,14 +10364,46 @@ written, the join stays. While it waits it keeps one `Watch` of this
 node open, which is sent each change of every session the node lists.
 Once that says the session `ended` and not parked it says `TITLE has
 ended.` and exits 0. Once it lists the session no more, having listed
-it, and has not listed it again for 30 seconds, it says `TITLE is
-listed on MACHINE no more, so it is taken to have ended.` and exits
-0: a node also lists no more a session that runs on while its
-machine's node is replaced, until the session says its presence
-again, which it tries every 30 seconds at the least. A session that
-ended while no watch stood is never said to have left, and its join
-waits until a window opens. A watch that ends is asked again after 30 seconds, and
-a node that answers the ask otherwise is asked no more. The holder
+it, and has not listed it again for ten minutes, it asks the node's
+daemon interface for its `carry` records, given 5 seconds. Where the
+newest of that session from `MACHINE` stands `ordered`, `carrying` or
+`arrived`, or the node says no records in that time, as one that
+refuses the ask does, it waits ten minutes more and asks again;
+otherwise it says `TITLE is listed on MACHINE no more, so it is
+taken to have ended.` and exits 0. A node
+also lists no more a session that runs on while its machine's node
+is replaced, until the session says its presence again, and one a
+carry takes to another machine, until its trees have arrived and it
+is taken up there, minutes on: ten minutes idle after a true end
+cost nothing, and a hold ended under a session that runs is the one
+way left to it gone. Once the node lists the id of the
+session it last listed in the hold on another machine, not as
+`ended` unless parked, and has listed none in the hold for 2 seconds
+after it first did, the session has moved: a node keeps one record
+of an id. Where it is listed as `held` there, and what follows the
+first `attach` of the words the node says of it is `--on`, that
+machine, that hold and words after a `--`, the join says `TITLE
+moved to THERE.`, names those words its hold's next program
+(`MYCELIUM_AGAIN`), their first replaced by the program it runs as
+itself, writes its wake and exits 75. Its holder then runs them in
+its place and the hold's record says them as its `command` from then
+on, so a window opened after is joined there and the machine the
+session left can be turned down (9 December 2026). A node builds the
+words it says of every session it lists in a hold. Only of one it
+lists in none, a session in a pi host on its own machine, does it
+say the session's own text, so none of those words are taken. The
+hold's program stays the one it ran, and the words after the `--`,
+which it runs to reach the machine, are the node's.
+Where the node says no such words the join says once `TITLE moved to
+THERE, and this machine's node says no words that join it there from
+here.` and watches on; where the hold can't be named them it says
+`This hold couldn't be pointed at THERE, so it still joins MACHINE:
+WHY.` and watches no more. The id is kept in memory alone: a join
+started after its session left the hold follows nothing. A session
+that ended while no watch stood is never said to have left, and its
+join waits until a window opens. A watch that ends is asked again
+after 30 seconds, and a node that answers the ask otherwise is asked
+no more. The holder
 there counts each join as a terminal: on 9 December 2026 a session
 no terminal ever joined read as joined once it was carried, and as a
 window lost once its hold here ended. A record that says no `joined`

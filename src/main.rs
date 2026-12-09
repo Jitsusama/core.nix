@@ -9715,9 +9715,13 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         closes,
         windows: rejoin::Windows::of_own_hold(),
         watches_again: waits.most,
-        // Thirty first waits: the 30 seconds within which a session
-        // says its presence again to a node replaced under it.
-        returns_within: waits.first * 30,
+        // Ten minutes; a first wait given, as only a test gives one,
+        // shortens it to thirty of them.
+        returns_within: if waits.first == rejoin::Waits::default().first {
+            rejoin::LEFT_AFTER
+        } else {
+            waits.first * 30
+        },
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {
