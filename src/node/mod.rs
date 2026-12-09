@@ -39969,6 +39969,57 @@ esac
         );
     }
 
+    // The same council: only a carry the node makes to ease itself is
+    // refused a room holding all the sessions it may. One asked, by
+    // an agent's command or by a room's seat, is judged as it was, its
+    // command having asked the room whether it takes the session, and
+    // no test held that: with the node's own carry refused tern as
+    // full, the same carry asked is judged and not refused.
+    #[tokio::test]
+    async fn an_asked_carry_to_a_room_holding_all_it_may_is_judged_as_it_was() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        over_its_processor(&socket);
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("HARBOR".to_owned());
+        made.sessions_at_most = Some(1);
+        shared.book_for(&made);
+        let full = |tern: &mut facts::Machine| {
+            let said = tern.declared.as_mut().expect("declared");
+            said.costs_money = true;
+            said.takes_carries = true;
+            said.starts_carried = crate::declared::StartsCarried::Yes;
+            tern.holds = Some(1);
+        };
+        last_look_beside(&shared, &[], full).await;
+        let why = "tern holds the 1 sessions it holds at most, so HARBOR isn't carried there";
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(acted["refused"], json!(why), "its own is refused: {acted}");
+        let target = {
+            let mut sessions = shared.lock().state.sessions().into_iter();
+            sessions
+                .find(|one| one.id == "s-harbour")
+                .expect("its node lists it")
+        };
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "its orchestrator asks"});
+        for (who, for_whom) in [
+            ("QUAY", ForWhom::AnAgent(Some(Kind::Fence))),
+            ("HARBOR", ForWhom::ASeat(Some(Kind::Fence), Kind::Fence)),
+        ] {
+            let judged = shared
+                .carry_judged_from_here(&target, "HARBOR", &said, (who, for_whom), json!({}))
+                .await;
+            assert!(
+                judged.is_ok(),
+                "asked by {who}, it is judged and not refused: {:?}",
+                judged.err()
+            );
+        }
+    }
+
     // The node asks the start of a carry it made itself, and shows no
     // session unfenced, so that start is placed in the agent fence at
     // least. An unfenced session bound where that start would be
