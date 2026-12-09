@@ -19,7 +19,9 @@
 // to words typed over is held, and one asked before the search ended is
 // let go, what's typed after asked anew. Words whose answer is on its
 // way are asked once, whatever they name, and again only past their
-// bound or once refused. An answer that gives way to another, or comes
+// bound, still the words asked or come back to, or once refused; an ask
+// given up on, answering late, leaves the mark of the one made in its
+// place. An answer that gives way to another, or comes
 // with nothing asked, is kept by its words and found again unasked, the
 // last few of them, till rows move under them or the search ends. It
 // exits 0 once every case holds, and otherwise 1, saying which didn't. Long because every case
@@ -435,7 +437,7 @@ ShellRoot {
             const slowFrom = link.asked;
             const slowAnswer = asked("slow");
             const slowerAnswer = asked("slower");
-            borrower.onTheirWay.set("slow", Date.now() - borrower.onTheirWayFor);
+            borrower.onTheirWay.get("slow").at = Date.now() - borrower.onTheirWayFor;
             const againAnswer = asked("slow");
             Expect.expect("words whose answer is past its bound are asked again",
                 link.asked === slowFrom + 3 && borrower.asking === "slow",
@@ -446,6 +448,57 @@ ShellRoot {
                 link.asked === slowFrom + 3, link.asked - slowFrom);
             borrower.ended();
             [slowAnswer, slowerAnswer, againAnswer].forEach(answer => answer());
+            // The bound is weighed for words still the ones asked too: weighed only for
+            // words come back to from others, the words still typed were never asked
+            // again. Asked again, they keep their key's time, being no new key.
+            const stillFrom = link.asked;
+            const givenUpOn = asked("still");
+            borrower.search("still");
+            Expect.expect("words still asked inside their bound aren't asked again",
+                link.asked === stillFrom + 1, link.asked - stillFrom);
+            borrower.askedAt = 5;
+            borrower.onTheirWay.get("still").at = Date.now() - borrower.onTheirWayFor;
+            const inItsPlace = asked("still");
+            Expect.expect("words still asked past their bound are asked again",
+                link.asked === stillFrom + 2 && borrower.asking === "still",
+                JSON.stringify([link.asked - stillFrom, borrower.asking]));
+            Expect.expect("and keep their key's time", borrower.askedAt === 5,
+                borrower.askedAt);
+            // The ask given up on, answering late, is taken, and leaves alone the mark of
+            // the ask made in its place: dropped by it, the words were asked a third time.
+            givenUpOn();
+            Expect.expect("the answer to an ask given up on is taken as it comes",
+                borrower.found.words === "still" && borrower.asking === "",
+                JSON.stringify([borrower.found.words, borrower.asking]));
+            borrower.letFoundGo();
+            borrower.search("still");
+            Expect.expect("and leaves the ask made in its place on its way",
+                link.asked === stillFrom + 2 && borrower.asking === "still",
+                JSON.stringify([link.asked - stillFrom, borrower.asking]));
+            inItsPlace();
+            Expect.expect("whose answer is taken, no mark left",
+                borrower.found.words === "still" && borrower.onTheirWay.size === 0,
+                JSON.stringify([borrower.found.words, borrower.onTheirWay.size]));
+            borrower.ended();
+            // Both answers to the same words come, the second isn't kept beside the first.
+            const twiceGivenUpOn = asked("twice");
+            borrower.onTheirWay.get("twice").at = Date.now() - borrower.onTheirWayFor;
+            const twiceInItsPlace = asked("twice");
+            [twiceGivenUpOn, twiceInItsPlace].forEach(answer => answer());
+            Expect.expect("a second answer to the words found isn't kept beside the first",
+                borrower.found.words === "twice" && borrower.foundKept.size === 0,
+                JSON.stringify([borrower.found.words, [...borrower.foundKept.keys()]]));
+            borrower.ended();
+            // An ask stamped ahead of the clock, the clock set back since, is past its
+            // bound: read as fresh, its words waited out the step back and ten seconds.
+            const aheadFrom = link.asked;
+            const aheadAnswer = asked("ahead");
+            borrower.onTheirWay.get("ahead").at = Date.now() + 3600000;
+            const aheadAgain = asked("ahead");
+            Expect.expect("an ask stamped ahead of the clock is asked again",
+                link.asked === aheadFrom + 2, link.asked - aheadFrom);
+            borrower.ended();
+            [aheadAnswer, aheadAgain].forEach(answer => answer());
             link.wire = null;
             // Ended, what was typed inside a row is asked anew too, and its
             // answer still to come let go.

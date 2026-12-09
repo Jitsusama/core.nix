@@ -5,6 +5,7 @@
   a row, lost as the daemon goes while drawn is asked again once it says hello, still timed from
   its key, lost again left for the next key, its search's state saying each of its sixteen
   parts; and words whose answer is on its way are asked once, whatever they name, and again
-  only past their bound or once refused; and the last few answers are kept by their words, so
+  only past their bound, still asked or come back to, or once refused, an ask given up on
+  leaving the mark of the one made in its place; and the last few answers are kept by their words, so
   words typed back to are found unasked till a row moves under them or the search ends
 ''
