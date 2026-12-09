@@ -83,10 +83,15 @@ pub(super) fn no_links_end_because(
         return Some(format!("the claim of session {session:?} marks it"));
     }
     let unclaimed = asker::unclaimed_because(asker, processes.kernel());
+    // Read once the judging above found no mark, so it is unread
+    // here only where the node is barred itself or it went since.
+    let barred = (unclaimed == UNMARKED).then(|| asker::barred(procs, &pid.to_string()));
     let cause = if unclaimed != UNMARKED {
         unclaimed
-    } else if asker::barred(procs, &pid.to_string()) {
+    } else if barred == Some(Some(true)) {
         "it is barred from gaining privileges, as this node is too"
+    } else if barred == Some(None) {
+        asker::BAR_UNREAD
     } else if let Some(shed) = shed_by_its_manager(procs, pid) {
         shed
     } else if asker::started(procs, pid) != Some(ticks) {

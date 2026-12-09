@@ -451,8 +451,7 @@ impl Processes {
         };
         Ok(match self.kernel() {
             Self::Folder(procs) => walk(&|process| {
-                let status =
-                    fs::read_to_string(procs.join(process.to_string()).join("status")).ok()?;
+                let status = status_of(&procs.join(process.to_string())).ok()?;
                 named(&status).map(|(_, parent)| parent)
             }),
             Self::Listed(root) => {
@@ -561,7 +560,7 @@ impl Processes {
             // The host asks for itself.
             return Some(false);
         };
-        let status = fs::read_to_string(procs.join(child.to_string()).join("status")).ok()?;
+        let status = status_of(&procs.join(child.to_string())).ok()?;
         named(&status).map(|(name, _)| name == SPAWNER)
     }
 
@@ -591,8 +590,7 @@ impl Processes {
                     return Told::Agent(unit);
                 }
                 forebears(pid, |process| {
-                    let status =
-                        fs::read_to_string(procs.join(process.to_string()).join("status")).ok()?;
+                    let status = status_of(&procs.join(process.to_string())).ok()?;
                     named(&status).map(|(name, parent)| (name.to_owned(), parent))
                 })
             }
@@ -1519,8 +1517,7 @@ fn line_above(procs: &Path, pid: i32) -> Result<Vec<(i32, String)>, Lost> {
     let mut forebears = Vec::new();
     let mut at = pid;
     for _ in 0..=FOREBEARS {
-        let status = fs::read_to_string(procs.join(at.to_string()).join("status"))
-            .map_err(|_| Lost::Unread)?;
+        let status = status_of(&procs.join(at.to_string())).map_err(|_| Lost::Unread)?;
         let (name, parent) = named(&status).ok_or(Lost::Unread)?;
         if at != pid {
             forebears.push((at, name.to_owned()));
@@ -1540,8 +1537,8 @@ fn line_above(procs: &Path, pid: i32) -> Result<Vec<(i32, String)>, Lost> {
 /// reads such an asker as fenced for the one ask, but what a look
 /// tells is kept for good, so there it is left untold.
 fn marked(procs: &Path, pid: i32) -> Option<bool> {
-    let status = fs::read_to_string(procs.join(pid.to_string()).join("status")).ok()?;
-    if bars(&status) && !barred(procs, "self") {
+    let status = status_of(&procs.join(pid.to_string())).ok()?;
+    if bars(&status) && barred(procs, "self") != Some(true) {
         return Some(true);
     }
     let mounts = |process: &str| fs::read_link(procs.join(process).join("ns").join("mnt")).ok();
@@ -2183,7 +2180,7 @@ impl Tree {
                 .take(LOOKED_THROUGH)
                 .filter_map(|entry| {
                     let child: i32 = entry.file_name().to_str()?.parse().ok()?;
-                    let status = fs::read_to_string(entry.path().join("status")).ok()?;
+                    let status = status_of(&entry.path()).ok()?;
                     let (named, parent) = named(&status)?;
                     Some((child, named.to_owned(), parent))
                 })
@@ -2423,6 +2420,18 @@ fn listings_agreed<T: Ord + Clone>(mut list: impl FnMut() -> Option<Vec<T>>) -> 
 fn gone(error: &std::io::Error) -> bool {
     error.kind() == std::io::ErrorKind::NotFound
         || error.raw_os_error() == Some(rustix::io::Errno::SRCH.raw_os_error())
+}
+
+/// What the process whose folder is `process` tells in its `status`,
+/// read as bytes. A process names itself, and the kernel writes that
+/// name there whatever of it is no text, so what is no text is read
+/// as the mark of none where it stands and fails no read: each reader
+/// of a status reads it so, or one read of a process tells what the
+/// next can't.
+fn status_of(process: &Path) -> std::io::Result<String> {
+    let told = fs::read(process.join("status"))?;
+    Ok(String::from_utf8(told)
+        .unwrap_or_else(|no_text| String::from_utf8_lossy(no_text.as_bytes()).into_owned()))
 }
 
 /// A process's name and its parent's id, as [`named`] reads them, from
@@ -3109,12 +3118,11 @@ impl Spawners {
         if let Some(why) = inspector_open(procs, pid) {
             return Err(format!("{why}, so its word can't be told from a command's"));
         }
-        let status = fs::read_to_string(procs.join(spawner.0.to_string()).join("status")).map_err(
-            |error| match error.kind() {
+        let status =
+            status_of(&procs.join(spawner.0.to_string())).map_err(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => format!("process {} has gone", spawner.0),
                 kind => format!("process {} can't be read: {kind}", spawner.0),
-            },
-        )?;
+            })?;
         let child = named(&status).is_some_and(|(name, parent)| name == SPAWNER && parent == pid);
         if !child {
             return Err(format!(
@@ -3172,7 +3180,7 @@ impl Spawners {
 /// Whether process `pid` in `procs` is pi's own, by the name the kernel
 /// gives it.
 fn named_pi(procs: &Path, pid: i32) -> bool {
-    fs::read_to_string(procs.join(pid.to_string()).join("status"))
+    status_of(&procs.join(pid.to_string()))
         .is_ok_and(|status| named(&status).is_some_and(|(name, _)| name == PI))
 }
 
@@ -3948,8 +3956,8 @@ pub fn unclaimed_because(asker: Option<i32>, processes: &Processes) -> &'static 
         Told::Person => {}
     }
     if let Processes::Folder(procs) = processes.kernel() {
-        if gains_less(procs, pid) {
-            return "it is barred from gaining privileges, as a fence bars it";
+        if let Some(why) = gains_less_because(procs, pid) {
+            return why;
         }
         if mounts_otherwise(procs, pid) {
             return "it sees mounts of its own, as a fence's process does";
@@ -3958,16 +3966,42 @@ pub fn unclaimed_because(asker: Option<i32>, processes: &Processes) -> &'static 
     "nothing marks it an agent's"
 }
 
+/// Why [`gains_less_because`] takes a process to gain less than the
+/// node where its status can't be read.
+pub const BAR_UNREAD: &str =
+    "whether it may gain privileges can't be read, so it is taken as one a fence bars";
+
 /// Whether process `pid` may gain no privileges, as a fence sets, while
-/// the node itself may.
+/// the node itself may ([`gains_less_because`]).
 fn gains_less(procs: &Path, pid: i32) -> bool {
-    barred(procs, &pid.to_string()) && !barred(procs, "self")
+    gains_less_because(procs, pid).is_some()
+}
+
+/// Why process `pid` is taken to gain less than the node, in words a
+/// refusal can say, or nothing where it isn't: it may gain no
+/// privileges, as a fence sets, or whether it may can't be read
+/// ([`BAR_UNREAD`]), while the node itself isn't read to be barred. A
+/// status that can't be read is so taken since what tells whose a
+/// process is read that same status a moment before, and a process
+/// can change what its own tells between the two; the doubt only
+/// ever fences more.
+fn gains_less_because(procs: &Path, pid: i32) -> Option<&'static str> {
+    let why = match barred(procs, &pid.to_string()) {
+        Some(false) => return None,
+        Some(true) => "it is barred from gaining privileges, as a fence bars it",
+        None => BAR_UNREAD,
+    };
+    (barred(procs, "self") != Some(true)).then_some(why)
 }
 
 /// Whether `process` in `procs`, by its id or as `self`, may gain no
-/// privileges, as a fence sets and never sheds.
-pub(super) fn barred(procs: &Path, process: &str) -> bool {
-    fs::read_to_string(procs.join(process).join("status")).is_ok_and(|status| bars(&status))
+/// privileges, as a fence sets and never sheds, or nothing where its
+/// status can't be read, which each asker of it takes as the stricter
+/// word for what it weighs.
+pub(super) fn barred(procs: &Path, process: &str) -> Option<bool> {
+    status_of(&procs.join(process))
+        .ok()
+        .map(|status| bars(&status))
 }
 
 /// Whether a process's `status` tells that it may gain no privileges.
@@ -9676,6 +9710,119 @@ mod tests {
             relayed_to_a_room(By::Person, declared(FenceKind::Strict), true),
             By::Person,
             "and the person's starts are judged as they were"
+        );
+    }
+
+    /// Has process `pid` in `procs`, a child of `parent`, name itself
+    /// in bytes that are no text, as the kernel writes into its status
+    /// whatever a process names itself, with `rest` after it.
+    fn names_no_text(procs: &Path, pid: i32, parent: i32, rest: &str) {
+        let mut status = b"Name:\t\xff\xfex\n".to_vec();
+        status.extend_from_slice(
+            format!("Umask:\t0022\nState:\tS (sleeping)\nPPid:\t{parent}\n{rest}").as_bytes(),
+        );
+        fs::write(procs.join(pid.to_string()).join("status"), status)
+            .expect("its status is written");
+    }
+
+    // A process names itself, and its status holds that name whatever
+    // of it is no text. Read as text, such a status failed the read:
+    // the forebears above it went unread, and it and all below it were
+    // told as nothing could be read of them.
+    #[test]
+    fn a_process_named_in_no_text_is_read_as_any_other_is() {
+        let unit = "session.slice/quickshell.service";
+        let procs = procs(&[
+            (40, "pi", 1, unit),
+            (41, "sh", 40, unit),
+            (42, "sh", 41, unit),
+            (50, "sh", 1, unit),
+            (51, "sh", 50, unit),
+        ]);
+        names_no_text(procs.path(), 41, 40, "");
+        names_no_text(procs.path(), 50, 1, "");
+        let processes = folder(procs.path());
+        assert_eq!(
+            processes.lineage(42),
+            vec![42, 41, 40],
+            "its forebears are read past it"
+        );
+        assert_eq!(
+            processes.tell(42),
+            Told::Agent("pi's process 40".to_owned()),
+            "so one below it is told by the pi above it"
+        );
+        assert_eq!(
+            processes.tell(51),
+            Told::Person,
+            "and one below it and no pi is the person's"
+        );
+        assert_eq!(
+            judge(Some(50), &processes, &[]),
+            By::Person,
+            "as it is itself, as one named in text there would be"
+        );
+        let Ok(above) = line_above(procs.path(), 42) else {
+            panic!("the line above one below it is read");
+        };
+        assert_eq!(
+            above.iter().map(|(pid, _)| *pid).collect::<Vec<_>>(),
+            vec![41, 40],
+            "each forebear, it among them"
+        );
+        assert_eq!(
+            marked(procs.path(), 50),
+            Some(false),
+            "and it shows no fence by itself, rather than nothing told"
+        );
+        let Tree::Listed(listed) = Tree::of(procs.path()) else {
+            panic!("no kernel's word on children stands here");
+        };
+        assert!(
+            listed
+                .iter()
+                .any(|(pid, _, parent)| (*pid, *parent) == (41, 40)),
+            "a look through every process lists it under its parent: {listed:?}"
+        );
+    }
+
+    // The asker's status is read twice as it is judged: for whose it
+    // is, then for whether a fence bars it. Read as text, a name that
+    // is no text failed the second read, which then told it unbarred.
+    #[test]
+    fn a_process_named_in_no_text_that_gains_less_is_told_one_a_fence_bars() {
+        let procs = procs(&[(60, "sh", 1, "session.slice/quickshell.service")]);
+        names_no_text(procs.path(), 60, 1, "NoNewPrivs:\t1\n");
+        let processes = folder(procs.path());
+        assert!(
+            gains_less(procs.path(), 60),
+            "it gains less, whatever it is named"
+        );
+        assert_eq!(
+            unclaimed_because(Some(60), &processes),
+            "it is barred from gaining privileges, as a fence bars it"
+        );
+        assert_eq!(judge(Some(60), &processes, &[]), By::Agent(Kind::Strict));
+    }
+
+    // What tells whose a process is reads its status a moment before
+    // the bar is read from it, and a process can change what its own
+    // status holds between the two, so a status the second read can't
+    // read is no word that nothing bars it.
+    #[test]
+    fn a_status_that_cant_be_read_is_taken_as_one_a_fence_bars() {
+        let procs = procs(&[(70, "sh", 1, "session.slice/quickshell.service")]);
+        let status = procs.path().join("70").join("status");
+        fs::remove_file(&status).expect("its status goes");
+        fs::create_dir(&status).expect("a folder stands where it was, which no read reads");
+        assert!(
+            gains_less(procs.path(), 70),
+            "a doubt only ever fences more"
+        );
+        is_barred(procs.path(), "self");
+        assert!(
+            !gains_less(procs.path(), 70),
+            "but where the node is barred itself, none gains less than it"
         );
     }
 }
