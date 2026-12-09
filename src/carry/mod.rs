@@ -982,7 +982,8 @@ fn rest<F: FnMut(&Value)>(
 /// # Errors
 ///
 /// Where another holds the done file of a session this carry told,
-/// which ended here for it, or `quest`'s own where the carry is
+/// which ended here for it, a carry or this machine's node as it
+/// brings that session back, or `quest`'s own where the carry is
 /// `whole`, which names the trees no session held, so the carry
 /// can't go on without it; where the handover can't be read again or
 /// that look left out one this carry counts on; and where nothing is
@@ -1001,7 +1002,8 @@ fn held_alone(
     if let Some(session) = told {
         return Err(format!(
             "{}'s done file is held by another carry, which starts it where it goes or \
-             fails saying so, so this carry goes no further",
+             fails saying so, or by this machine's node as it brings that session back \
+             here, so this carry goes no further",
             session.address
         ));
     }
