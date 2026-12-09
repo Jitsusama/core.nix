@@ -21,6 +21,7 @@
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "../Fuzzy.js" as Fuzzy
 import "ActsSaid.js" as ActsSaid
 import "Awaited.js" as Awaited
@@ -592,9 +593,11 @@ Provider {
     // (`wanted`; a listing from a kept answer leaves them be, `search`).
     // The last few, so typing back over what was typed finds it at once.
     // `told` is the wanted words an ending has spoken for since a wait last
-    // began (Awaited.js's endSays), or null.
+    // began (Awaited.js's endSays), or null. `marks` holds each ask's own
+    // mark by its words, `{ at, again, placed }`: when it was asked, whether
+    // it was an ask made again, and the placings it was asked at.
     readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "",
-        told: null })
+        told: null, marks: Object.create(null) })
     readonly property int answersKept: 8
 
     // Whether the daemon said it can't search, said once in the journal with
@@ -637,25 +640,41 @@ Provider {
     // Asks the daemon what `asked` finds, unless it's being asked already,
     // and says whether an answer is coming: none is from a daemon that
     // can't search, till it's asked again. Named apart from Provider's
-    // `ask` and `answered`, which are a URL's.
+    // `ask` and `answered`, which are a URL's. An ask out is weighed as the
+    // rows' are (ReadyRows' `askStands`): past its bound it's asked again
+    // and said in the journal, and an ask made again that goes unanswered
+    // too is left a minute from its making, no answer coming meanwhile.
+    // Unweighed, words a live daemon never answered were never asked
+    // again while the shell ran, nothing letting these asks go at a
+    // closing, and each key typed back to them was held for an answer
+    // that wasn't coming (a council, 2026-12-09).
     function searchAsked(asked) {
+        const given = answers.marks[asked];
+        const stands = !(asked in answers.asking) ? ""
+            : given === undefined ? "out" : mixed.askStands(given);
         // A wait on an ask already out is one no ending has spoken for yet.
         // Left as `told` stood, what the wanted words' earlier ending said
         // silenced this ask's own, come once typed back from it, and a key
         // listed without the notices kept its mark till the daemon next
         // answered anything, which was called late (a council, 2026-12-09).
-        if (asked in answers.asking) {
+        if (stands === "out")
             answers.told = null;
-            return true;
-        }
+        if (stands === "out" || stands === "left")
+            return stands === "out";
         const link = mixed.link;
         if (!link || link.wire === null)
             return false;
         if (searchless && mixed.refusedLately(searchlessAt))
             return false;
-        answers.asking[asked] = mixed.placings;
+        if (stands === "again")
+            console.warn("launcher: the notices' search went unanswered, asked "
+                + `${Math.round(KeyTimes.now() - given.at)} ms ago, and is asked again`);
+        const mark = { at: KeyTimes.now(), again: stands === "again", placed: mixed.placings };
+        answers.asking[asked] = mark.placed;
+        answers.marks[asked] = mark;
         answers.told = null;
-        link.find({ ask: "search", words: asked }, answer => provider.searchAnswered(asked, answer));
+        link.find({ ask: "search", words: asked },
+            answer => provider.searchAnswered(asked, answer, mark));
         return true;
     }
 
@@ -674,11 +693,20 @@ Provider {
     // endSays, where cases hold it. One the daemon refused, an answer that
     // came without what it found, is said in the journal the first time
     // (`searchless`); one that never came, the daemon gone, is the link's
-    // to say.
-    function searchAnswered(asked, answer) {
-        const at = answers.asking[asked];
-        delete answers.asking[asked];
+    // to say. `mark` is the ask's own. Words asked again have two asks
+    // out, the link holding each till it's answered: the answer to the
+    // one before ends the wait where it came and was asked as the notices
+    // are now, and is let go otherwise, unsaid, the newer ask's own still
+    // to come; with the words answered already it's let go too, so one
+    // wait is never ended twice.
+    function searchAnswered(asked, answer, mark) {
         const came = Array.isArray(answer?.keys);
+        if (mark !== undefined && answers.marks[asked] !== mark
+            && !(asked in answers.asking && came && mark.placed === mixed.placings))
+            return;
+        const at = mark?.placed ?? answers.asking[asked];
+        delete answers.asking[asked];
+        delete answers.marks[asked];
         if (came) {
             searchesAgain("answered a search");
             answers.kept = answers.kept.filter(one => one.words !== asked)
