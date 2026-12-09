@@ -251,7 +251,8 @@ async fn a_holder_elsewhere_one_here_lists_is_ordered_by_its_own_talk() {
 }
 
 // A session that arrived and holds a subject is the cell it brought
-// whoever else goes by its address (our round 000066 F4, F8): nothing
+// though a holder elsewhere goes by its address (our round 000066
+// F4, F8; no holder here does, which keeps it from its cell): nothing
 // failed where the node kept every session at a holder's address
 // elsewhere from its cell. KELP01's session arrives as DRIFT1 holding
 // a subject, and kestrel's holder goes by KELP01.
