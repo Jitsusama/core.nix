@@ -256,6 +256,19 @@ function oversWarmed(each, most) {
     return each.filter((one, at) => last.get(one.under) === at).slice(-most);
 }
 
+// What a place is kept ahead over, of the `windows` open as the shell
+// warms, the bare desktop (null) and the window in `front`, each said by
+// what the place's rows follow of it (`under`, of a window). The front's
+// is given last, so it's the newest kept, the bare desktop's before it
+// and every other before those, so the two surest to be pressed over are
+// kept whatever else is open: given first, the bare desktop was the
+// first the cap left out.
+function oversAhead(windows, front, under, most) {
+    const each = windows.concat([null], front === null ? [] : [front])
+        .map(window => ({ window, under: under(window) }));
+    return oversWarmed(each, most);
+}
+
 // How a chord into a kept place lists it as it's drawn (Launcher.qml's
 // intoKept), or "" to open it whole: "source" by its source as it stands,
 // for one whose source lists it so (`listed`, Windows'); "asItStands" for
