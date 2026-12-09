@@ -15694,15 +15694,22 @@ presence the store reads of it lists, where no other session
 answers to that name. Another session answers to its id and each
 address its presence lists, by a presence the store reads, on any
 machine and living or not, and to what its connection to this node
-answers to. A presence is its writer's word, so one that lists its
-lead, or its hold's starter or owner, does not make that cell the
-seat's own, and the cell is told; and one that names an
-orchestrator no other session answers to is told by the book, the
-log saying so where the book names nobody. A reading of the
+answers to. An orchestrator it names is answered by a connection to
+this node or by a presence that reads as a session's alone: one
+that reads as none keeps its names from being the seat's own and
+answers nothing. A presence is its writer's word, so one that lists
+its lead, or its hold's starter or owner, does not make that cell
+the seat's own, and the cell is told; and one that names an
+orchestrator no other session this node reads of answers to is
+told by the book, the finding naming that orchestrator and saying
+so, and the log where the book names nobody. A reading of the
 presences that came up short says nothing of who answers to a
 name: no name past the session's id and first address is then its
 own, and the orchestrator it named and the book's cells are both
-told, the finding saying so. Where the book names none but the seat
+told, the finding naming the orchestrator and saying so, or that
+the orchestrator alone is told where the book names nobody else,
+and the log saying at each such telling that the reading was
+short. Where the book names none but the seat
 itself the log says that, and how many of them it names by a name
 that is the seat's on its presence's word alone. The finding names
 the session's address, no more than 80 characters of its title,

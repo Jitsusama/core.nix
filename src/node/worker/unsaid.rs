@@ -40,8 +40,8 @@
 //! answers to; else to the cells the book of starts names as its
 //! hold's starter and owner; else to nobody, and the log says so.
 //! Where the reading came up short of some presence, who answers to
-//! a name is not known, and both are told. The notice is a finding, never an order, and
-//! grants nothing: the orchestrator is the session's own word, as its
+//! a name is not known, and both are told, which the log says. The
+//! notice is a finding, never an order, and grants nothing: the orchestrator is the session's own word, as its
 //! title is, and the notice says so, with no more than
 //! [`TITLE_MOST`] characters of the title, in quotes. The node wakes
 //! no program, starts none and ends none by it, and no timer of its
@@ -309,12 +309,12 @@ enum By {
     /// session answers to.
     Lead,
     /// That orchestrator and those the book of starts names for its
-    /// hold: the reading came up short, so who answers to the first
-    /// is not known.
-    Both,
+    /// hold, `book` where it names any but the seat: the reading
+    /// came up short, so who answers to the first is not known.
+    Both { book: bool },
     /// Those the book names, or nobody where it names none;
     /// `unanswered` where its presence named an orchestrator that no
-    /// other session answers to.
+    /// other session this node reads of answers to.
     Book { unanswered: bool },
     /// Nobody: the book names none but the seat itself, `alone` of
     /// them by a name that is the seat's on its presence's word
@@ -344,8 +344,8 @@ impl By {
                 "its last presence names an orchestrator that reads as no address and the book"
             }
             Some(_) if unanswered => {
-                "its last presence names an orchestrator no other session answers to and the \
-                 book"
+                "its last presence names an orchestrator no other session this node reads of \
+                 answers to and the book"
             }
             Some(_) => "its last presence names no orchestrator but itself and the book",
             None => "this node can't read its last presence and the book names",
@@ -358,7 +358,7 @@ impl By {
             Self::Itself { .. } => {
                 format!("{known} none but the seat itself as starter or owner of its hold")
             }
-            Self::Lead | Self::Both | Self::Book { .. } => {
+            Self::Lead | Self::Both { .. } | Self::Book { .. } => {
                 format!("{known} no starter or owner of its hold")
             }
         }
@@ -419,27 +419,44 @@ impl Seat<'_> {
             ".\nThis node woke no program, started none and ended none by it, and says this \
              once.",
         );
-        text.push_str(match (self.last.is_some(), self.by) {
-            (true, By::Lead) => {
+        let lead = (self.last)
+            .and_then(|last| last.orchestrated_by.as_deref())
+            .and_then(self::address)
+            .unwrap_or_default();
+        let book = "the starter and owner the book of starts names for its hold";
+        // Writing to a string can't fail.
+        let _ = match (self.last.is_some(), self.by) {
+            (true, By::Lead) => write!(
+                text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, whom this is told."
-            }
-            (true, By::Both) => {
+            ),
+            (true, By::Both { book: true }) => write!(
+                text,
                 " The address and title are the session's own words, and so is the \
-                 orchestrator it named. This node could not read every presence, so this is \
-                 told to that orchestrator and to the starter and owner the book of starts \
-                 names for its hold."
-            }
-            (true, _) => {
-                " The address and title are the session's own words; this is told to the \
-                 starter and owner the book of starts names for its hold."
-            }
-            (false, _) => {
-                " This is told to the starter and owner the book of starts names for its hold."
-            }
-        });
+                 orchestrator it named, {lead}. This node could not read every presence, so \
+                 this is told to that orchestrator and to {book}."
+            ),
+            (true, By::Both { book: false }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, {lead}. This node could not read every presence, so \
+                 it does not know that a session answers to that orchestrator, whom alone \
+                 this is told: the book of starts names nobody else for its hold."
+            ),
+            (true, By::Book { unanswered: true }) => write!(
+                text,
+                " The address and title are the session's own words. It named an \
+                 orchestrator, {lead}, that no other session this node reads of answers \
+                 to, so this is told to {book}."
+            ),
+            (true, _) => write!(
+                text,
+                " The address and title are the session's own words; this is told to {book}."
+            ),
+            (false, _) => write!(text, " This is told to {book}."),
+        };
         if let Some(held) = held {
-            // Writing to a string can't fail.
             let _ = write!(
                 text,
                 " `mycelium attach {held}` on {machine} shows what its hold holds."
@@ -556,6 +573,12 @@ impl<S: Store> Present<'_, S> {
             closed,
         };
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
+        if matches!(by, By::Both { .. }) {
+            said!(
+                "this node could not read every presence, so the orchestrator named and the \
+                 book's cells are both told that {of}"
+            );
+        }
         let spent = if cells.is_empty() {
             said!("nobody is told that {of}: {}", by.nobody(last.as_ref()));
             true
@@ -590,7 +613,8 @@ impl<S: Store> Present<'_, S> {
     /// The cells told of a seat whose presence last said `last`, held
     /// here as `held`, and who they are ([`By`]): the orchestrator it
     /// named, where that reads as an address another session answers
-    /// to ([`Self::others`]) that is none of the seat's own, else its
+    /// to ([`Self::others`]) by a connection or by a presence that
+    /// reads as a session's, and is none of the seat's own, else its
     /// hold's starter and owner by the book of starts, and never the
     /// seat itself. Its own are its session's id and the first
     /// address its connection `seat` took, which stand where the
@@ -616,7 +640,7 @@ impl<S: Store> Present<'_, S> {
         let answers: BTreeSet<String> = (seat.names.iter())
             .filter_map(|name| address(name))
             .collect();
-        let others = self.others(reading, &seat.session);
+        let (others, sessions) = self.others(reading, &seat.session);
         let whole = read_all(reading);
         // Each name it answers to or lists, not its first address
         // alone: a finding to `peer.<name>` reaches it by any. What
@@ -633,7 +657,7 @@ impl<S: Store> Present<'_, S> {
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address);
         let lead = (said.as_ref())
-            .filter(|lead| !own.contains(*lead) && (!whole || others.contains(*lead)));
+            .filter(|lead| !own.contains(*lead) && (!whole || sessions.contains(*lead)));
         if let Some(lead) = lead.filter(|_| whole) {
             return (BTreeSet::from([lead.clone()]), By::Lead);
         }
@@ -648,8 +672,9 @@ impl<S: Store> Present<'_, S> {
             .collect();
         let mut cells: BTreeSet<String> = booked.difference(&own).cloned().collect();
         let by = if let Some(lead) = lead {
+            let book = !cells.is_empty();
             cells.insert(lead.clone());
-            By::Both
+            By::Both { book }
         } else if cells.is_empty() && !booked.is_empty() {
             let alone = booked.intersection(&worded).count();
             By::Itself { unanswered, alone }
@@ -662,19 +687,27 @@ impl<S: Store> Present<'_, S> {
     /// The names a session other than `session` answers to here: the
     /// id of each other the store read a presence of and each address
     /// that presence lists, on any machine and living or not, and
-    /// what each other connection to this node answers to.
-    fn others(&self, reading: &Reading, session: &str) -> BTreeSet<String> {
+    /// what each other connection to this node answers to: none of
+    /// them is the seat's own. Beside them, those a session answers
+    /// to, by a connection or by a presence that reads as a
+    /// session's: these alone answer an orchestrator a seat names.
+    fn others(&self, reading: &Reading, session: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         let held = self.holdings.lock();
-        let connected = (held.connections.values())
+        let mut sessions: BTreeSet<String> = (held.connections.values())
             .filter_map(|connection| connection.holding.as_ref())
             .filter(|other| other.session != session)
             .flat_map(|other| other.names.iter())
-            .filter_map(|name| address(name));
-        (reading.presences.iter())
-            .filter(|other| other.session != session)
-            .flat_map(|other| listed(other).chain(address(&other.session)))
-            .chain(connected)
-            .collect()
+            .filter_map(|name| address(name))
+            .collect();
+        let mut any = sessions.clone();
+        for other in (reading.presences.iter()).filter(|other| other.session != session) {
+            let names = || listed(other).chain(address(&other.session));
+            if crate::mesh::session(other, &self.shared.machine).is_some() {
+                sessions.extend(names());
+            }
+            any.extend(names());
+        }
+        (any, sessions)
     }
 }
 
