@@ -379,7 +379,7 @@ impl Guard {
             scan.unheard().map(str::to_owned),
         );
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
-        let (uses, short) = (self.uses_now(), self.short_of_room());
+        let (uses, (short, calm)) = (self.uses_now(), self.short_and_calm(part.is_none()));
         let (predicates, answers) = (&self.predicates, &mut self.answers);
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
@@ -450,6 +450,7 @@ impl Guard {
             // one walked within `only`, which keeps none.
             marks: &mut self.marks,
             pressed: &short,
+            calm: &calm,
             unread: Vec::new(),
             stop: &*self.stop,
         };
@@ -479,8 +480,7 @@ impl Guard {
         if part.is_some() {
             return Ok((scan, offers));
         }
-        self.kept = kept;
-        self.survey_said = Some(said);
+        (self.kept, self.survey_said) = (kept, Some(said));
         self.ledgers_noted = ledger_notes;
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
