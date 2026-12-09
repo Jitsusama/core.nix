@@ -361,7 +361,7 @@ fn young(entry: &scratch::Entry, unwritten: f64, world: &World) -> bool {
     young
 }
 
-/// How long from the write a survey found an entry of a quest's `tmp/`
+/// How long from the write a survey found an entry of a quest's scratch
 /// with, on `device` and of `class`, it's dated again: `shortest`, the
 /// plan's shortest window for one, where a pass may reach past filling,
 /// and on a calm disk as long as such a disk waits for its kind. On 9
@@ -530,6 +530,11 @@ pub(super) fn offer_workspaces(
 /// Offers what a quest at work, but not by a live session, left beside
 /// its `workspace`'s `tmp/` and no longer writes, but for what a process
 /// is `worked_in` or the quest shares, by its ledger in any of `ledgers`.
+/// On a calm disk what a survey offered is offered as found until a week
+/// from its write, as an entry of `tmp/` is ([`dated_after`]): on 9
+/// December 4,723 such folders of quests no session worked on were dated
+/// four levels down at every survey, most of the 2.3 GB one read of
+/// quests' scratch when little of it was cached.
 fn offer_beside_tmp(
     workspace: &Path,
     ledgers: &[PathBuf],
@@ -544,11 +549,17 @@ fn offer_beside_tmp(
     let in_ledger = |name: &OsStr| ledger.get_or_init(read).holds(name);
     for path in scratch::listed_beside_tmp(workspace) {
         let unwritten = scratch::QUEST_SCRATCH_UNWRITTEN;
-        let Some((entry, _)) = old_enough(path, (unwritten, unwritten), world) else {
+        let window = dated_after(unwritten, Class::QuestScratch, device, world);
+        let Some((entry, kept)) = old_enough(path, (unwritten, window), world) else {
             continue;
         };
         let shared = || entry.path.file_name().is_none_or(in_ledger);
         if shared() || worked_in(&entry.path) {
+            continue;
+        }
+        // Kept by its write while within the window of it, so the next
+        // survey offers it as this one found it.
+        if !kept && too_young(&entry, unwritten, window, world) {
             continue;
         }
         let size = || sized(&entry.path, entry.written, world);
@@ -560,6 +571,7 @@ fn offer_beside_tmp(
                 action: Action::Scratch {
                     root: resolved(workspace),
                     ledgers: quest_ledgers.clone(),
+                    written: kept.then_some(entry.written),
                 },
                 device,
             });

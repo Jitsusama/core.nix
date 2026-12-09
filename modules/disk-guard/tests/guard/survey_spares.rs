@@ -127,7 +127,7 @@ pub(crate) fn offers_sparing(
 /// What a survey at `at` offers after earlier ones kept what `sizes`
 /// holds, with the disks of the devices `calm` reached for by no pass
 /// past filling, and what it leaves kept for the next.
-fn offers_calm(
+pub(crate) fn offers_calm(
     config: &Config,
     at: f64,
     sizes: Sizes,
@@ -734,8 +734,8 @@ pub(crate) fn quest_at_work(home: &Path) -> (PathBuf, Config, impl Fn(PathBuf, f
 // filling disk takes none under a week. On a disk no pass reaches past
 // filling for, what a survey offered is offered as found until a week
 // from its write: here its times are set back by hand, which only a
-// reading shows. What it never offered is dated, as is what lies beside
-// tmp/, and a link by itself, so a build's root still goes at a day.
+// reading shows. So is what lies beside tmp/. What it never offered is
+// dated, and a link by itself, so a build's root still goes at a day.
 #[test]
 fn scratch_no_pass_reaching_its_disk_takes_is_offered_as_found_and_not_dated() {
     const HOUR: f64 = 3_600.0;
@@ -772,9 +772,9 @@ fn scratch_no_pass_reaching_its_disk_takes_is_offered_as_found_and_not_dated() {
     let (found, _) = offers_calm(&config, began + 4.0 * HOUR, kept, &calm);
     assert_eq!(
         [&lab, &fresh, &clone, &root].map(|path| offered(&found, path)),
-        [(false, true), (true, false), (true, false), (false, false)],
+        [(false, true), (true, false), (false, true), (false, false)],
         "four hours on, a calm disk's survey offered other than what it offered before as \
-         found, and dated what it hadn't, what lies beside tmp/ and a link"
+         found, beside tmp/ too, and dated what it hadn't and a link"
     );
     let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
     aged(lab.clone(), 8.0 * DAY);

@@ -158,7 +158,11 @@ or launchd, and [`home.nix`][2] the account's.
   still count it. On 9 December, its disk filling, a laptop's guard
   read 1.7 to 3.6 GB a survey dating 60,496 entries between six hours
   and a week unwritten, none of which its pass could take. One so
-  offered is read whole again before it goes, as a live quest's is. A
+  offered is read whole again before it goes, as a live quest's is.
+  What a quest no live session works on left beside its `tmp/` is
+  offered the same way: that day a survey dated 4,723 such folders
+  four levels down, most of the 2.3 GB it read of quests' scratch, and
+  such a disk takes none under a week. A
   link is dated by itself, so a build's root still goes at a day. A
   worse band, a forecast of one, or a clear asked for dates all again
   at once (`src/daemon/short.rs`, `sources::dated_after`).
