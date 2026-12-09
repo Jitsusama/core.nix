@@ -100,6 +100,7 @@ mod survey_spares;
 mod survey_trees;
 #[cfg(target_os = "linux")]
 mod surveying;
+mod swap;
 mod telling;
 mod temp;
 mod trash;

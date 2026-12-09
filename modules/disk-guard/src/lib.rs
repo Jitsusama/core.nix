@@ -120,6 +120,7 @@ pub mod socket;
 pub mod state;
 pub mod survey;
 pub mod surveyed;
+pub mod swap;
 pub mod temp;
 pub mod trash;
 pub mod trees;
