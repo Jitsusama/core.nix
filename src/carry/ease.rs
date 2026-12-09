@@ -309,6 +309,9 @@ pub struct History {
     /// Why its node carries no session at all to ease it, where it
     /// last said so.
     carries_none: Option<String>,
+    /// How many of the machine's sessions the latest look was handed
+    /// none of, each chosen within [`PIN`].
+    passed_over: usize,
 }
 
 impl Default for History {
@@ -327,6 +330,7 @@ impl Default for History {
             on_way: Vec::new(),
             kept_from: KeptFrom::new(),
             carries_none: None,
+            passed_over: 0,
             kept_eases: Err(
                 "the carries kept here haven't been read, so how many this machine \
                              carried within the day can't be told"
@@ -512,6 +516,25 @@ impl History {
             })
             .collect();
         (taking, left_out)
+    }
+
+    /// Notes how many sessions of this machine the look about to be
+    /// made passes over, each chosen within [`PIN`], so a look with
+    /// none to choose never says that none runs here while those do.
+    pub fn passed_over(&mut self, count: usize) {
+        self.passed_over = count;
+    }
+
+    /// Why a look handed no session of `here` has none to choose: none
+    /// runs there, or each that does was chosen within [`PIN`].
+    fn none_to_choose(&self, here: &str) -> String {
+        match self.passed_over {
+            0 => format!("no session runs on {here}"),
+            chosen => format!(
+                "no session on {here} is one a look may choose, each of the {chosen} it chose \
+                 within the day being passed over"
+            ),
+        }
     }
 
     /// Notes how many carries the record of carries says this machine's
@@ -1092,11 +1115,10 @@ fn carried(
             reading: reading.clone(),
         };
     }
-    // Said of the sessions the look was handed, which leave out one it
-    // chose within the day, so why each machine was left out is still
-    // said after it: that is what whoever reads the line waits on.
+    // Why each machine was left out is still said after it: that is
+    // what whoever reads the line waits on.
     if cells.is_empty() {
-        why_not.push(format!("no session runs on {}", here.name));
+        why_not.push(history.none_to_choose(here.name));
     }
     if !left_out.is_empty() {
         why_not.push(told(&left_out));
@@ -1406,8 +1428,8 @@ fn off_the_persons_own(
 
 /// Those of `peers` that said their room lately, as placement hears a
 /// room ([`placement::heard`]), and aren't cordoned
-/// ([`placement::CORDONED`], as `prefer_not`), with why each other is
-/// left out added to
+/// ([`placement::CORDONED`], as `prefer_not`, on a machine that
+/// refuses by nothing), with why each other is left out added to
 /// `left_out`. A machine that hasn't said its room lately can't show a
 /// start would land there, and one cordoned is being emptied, so a
 /// session carried onto it moves twice: neither takes a session a look
@@ -1419,14 +1441,18 @@ fn heard_and_staying(
     left_out: &mut Vec<String>,
     now: Timestamp,
 ) -> Vec<Machine> {
-    // As placement reads the key: one that would rather not is being
-    // emptied, and one that refuses by it is refused as any taint
-    // refuses, in the machine's own words.
+    // As placement reads the key, and as the balance row says such a
+    // machine: one that would rather not is being emptied, and one
+    // that refuses, by the key or by any other, is refused as any
+    // taint refuses, in the machine's own words, whatever it would
+    // rather not.
     let cordoned = |machine: &Machine| {
-        use crate::declared::Effect::PreferNot;
-        placement::taints(machine)
+        use crate::declared::Effect::{Never, PreferNot};
+        let taints = placement::taints(machine);
+        taints
             .iter()
             .any(|taint| taint.key == placement::CORDONED && taint.effect == PreferNot)
+            && !taints.iter().any(|taint| taint.effect == Never)
     };
     peers
         .into_iter()

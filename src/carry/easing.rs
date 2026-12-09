@@ -1042,6 +1042,7 @@ impl Easing {
         // was kept is let back as the node says so (`after_act`).
         self.gone
             .retain(|_, chosen| now.duration_since(*chosen) < ease::PIN);
+        let handed = cells.len();
         let cells: Vec<Cell> = cells
             .into_iter()
             .filter(|cell| !self.gone.contains_key(&cell.session.id))
@@ -1050,6 +1051,9 @@ impl Easing {
                 cell
             })
             .collect();
+        // Told so a look with none left to choose never says that none
+        // runs here.
+        self.history.passed_over(handed - cells.len());
         let choice = ease::choose(here, &cells, &reading, &self.history, now);
         let mut line = json!({"at": now.to_string(), "would": true});
         match &choice {
