@@ -9115,6 +9115,31 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
         .filter_map(|session| Some((session.machine.as_str(), session.held.as_deref()?)))
 }
 
+/// How many sessions the log names of those that claim one hold.
+const CLAIMANTS_NAMED: usize = 4;
+
+/// Who of `sessions` claims `held` on `machine` ([`claims`]), for the
+/// log: how many, and the first [`CLAIMANTS_NAMED`] of them by id in
+/// order, each as debug shows it, since an id is its presence's own
+/// word. The person, who alone ends such a hold, tells by them a
+/// presence only still kept from a second program that runs there.
+fn claimants(sessions: &[Session], machine: &str, held: &str) -> String {
+    let mut ids: Vec<&str> = (sessions.iter())
+        .filter(|one| one.machine == machine && one.held.as_deref() == Some(held))
+        .map(|one| one.id.as_str())
+        .collect();
+    ids.sort_unstable();
+    let named: Vec<String> = (ids.iter().take(CLAIMANTS_NAMED))
+        .map(|id| format!("{id:?}"))
+        .collect();
+    let more = match ids.len() - named.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    let (count, named) = (ids.len(), named.join(", "));
+    format!("{count} sessions there claim it ({named}{more})")
+}
+
 /// `session`, which names a hold, named as `line`, what this node's
 /// book of starts gives that hold on its machine: the cell that started
 /// it, the title its start gave it, the owner its asker named, the quest
@@ -15889,44 +15914,53 @@ impl<S: Store> Shared<S> {
                 // left with, of their carry's arrival or of a session this
                 // node brings back as theirs, so no cell ends any other of
                 // theirs. Nor does it name one of a hold more than one
-                // living session there claims, by what this node last
-                // heard of that machine's sessions, as of one held here
+                // session there claims, by what this node last heard of
+                // that machine's sessions, as of one held here
                 // ([`Self::started_here`]): until 9 December 2026 that
                 // was read here without it, and the hold was sent to end
-                // for the cell the book names (G2E0EI, 30cc017b).
-                hold::end::Asker::Session(address)
-                    if (self.starts.starters().but_shared(claims(sessions))).of(machine, held)
-                        == Some(address.as_str()) =>
-                {
-                    said!("asking {machine} to end {held}, for {address}, whose start it is");
-                    let as_starter = hold::end::Asker::Starter(address);
-                    let ended = self.ask_end(machine, held, as_starter).await;
-                    ended.map_err(|why| why.to_a_session(machine, held))
-                }
+                // for the cell the book names (G2E0EI, 30cc017b). The
+                // book is read once for both, so what it names this
+                // cell and what it names alone are of one reading.
                 hold::end::Asker::Session(address) => {
-                    let where_held = if by_book {
-                        "was started, by this node's book, on"
-                    } else {
-                        "is held on"
-                    };
-                    // The book names this cell, so the hold is one that
-                    // more than one session claims: said to the cell
-                    // whose start it is, and to no other.
-                    let booked = self.starts.starters().of(machine, held) == Some(&*address);
-                    let refused = if booked {
-                        format!(
-                            "{held} {where_held} {machine}, and more than one session there \
+                    let booked = self.starts.starters();
+                    let its = booked.of(machine, held) == Some(address.as_str());
+                    let alone = booked.but_shared(claims(sessions));
+                    if its && alone.of(machine, held).is_some() {
+                        said!("asking {machine} to end {held}, for {address}, whose start it is");
+                        let as_starter = hold::end::Asker::Starter(address);
+                        let ended = self.ask_end(machine, held, as_starter).await;
+                        return ended.map_err(|why| why.to_a_session(machine, held));
+                    }
+                    // The book names this cell and not alone, so the
+                    // hold is one more than one session claims: said
+                    // to the cell whose start it is, and to no other.
+                    // A session there claims it, so it isn't by the
+                    // book alone that it is held there. Only the
+                    // person ends it then, whom the cell's refusal
+                    // doesn't reach, so the log says who asked and
+                    // which sessions claim it (KP0L6A, f67a8843).
+                    if its {
+                        said!(
+                            "{address} asked to end {held} on {machine}, refused: {}, so \
+                             only the person ends it",
+                            claimants(sessions, machine, held)
+                        );
+                        return Err(format!(
+                            "{held} is held on {machine}, and more than one session there \
                              claims it, so this node's book can't say which of them {address} \
                              started: only the person ends it from here"
-                        )
-                    } else {
-                        format!(
-                            "{held} {where_held} {machine}, and {address} didn't start it \
-                             through this node, whose book names who did, nor is its end \
-                             proved where both run: only the person or its starter ends it \
-                             from here"
-                        )
-                    };
+                        ));
+                    }
+                    let refused = format!(
+                        "{held} {} {machine}, and {address} didn't start it through this \
+                         node, whose book names who did, nor is its end proved where both \
+                         run: only the person or its starter ends it from here",
+                        if by_book {
+                            "was started, by this node's book, on"
+                        } else {
+                            "is held on"
+                        }
+                    );
                     let Some(asking) = asking else {
                         return Err(refused);
                     };

@@ -576,8 +576,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// that cell its starter and that hold the one it was sprouted from,
 /// as it does a sprout beside ([`super::sprout`]), so a session ends
 /// no hold here, none the person started and none another cell did,
-/// whatever it names, and no lane that more than one living session
-/// on its room claims, which is refused in words that say so. A
+/// whatever it names, and no lane that more than one session on its
+/// room claims, which is refused in words that say so and name the
+/// person, who alone ends it then, and said in the log with the
+/// sessions that claim it. A
 /// cell's address is what the one session in a
 /// hold says of itself, and the hold is the kernel's word, so the
 /// address alone, said from another hold once its cell ended, ends
@@ -607,9 +609,11 @@ async fn end_started<S: Store>(
 ) -> Result<Ended, String> {
     let below = own::asker_hold(&shared.held, client, &shared.processes)?;
     let address = super::asking_in(shared, &below)?.address;
+    // Read once: what it names this cell and what it names alone,
+    // below, are of one reading of the book.
+    let booked = shared.starts.starters();
     let its = |room: &String| {
-        let starters = shared.starts.starters();
-        let starter = starters.of(room, held);
+        let starter = booked.of(room, held);
         *room != shared.machine
             && starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
             && shared.starts.sprouted(room).get(held) == Some(&below)
@@ -629,19 +633,27 @@ async fn end_started<S: Store>(
         ));
     };
     // The book can't say which of two sessions in a hold its starter
-    // started, so a lane more than one living session there claims,
-    // by what this node last heard of that room's sessions, is ended
-    // for no starter, as a hold held here is
+    // started, so a lane more than one session there claims, by what
+    // this node last heard of that room's sessions, is ended for no
+    // starter, as a hold held here is
     // ([`crate::node::Shared::end`]): until 9 December 2026 the book
     // was read here without that (G2E0EI, 30cc017b). Said to the
-    // cell whose lane it is, and to no other.
+    // cell whose lane it is, and to no other. Only the person ends
+    // it then, whom a room's cell doesn't reach, so the refusal
+    // names the person and the log says who asked and which sessions
+    // claim it (KP0L6A, f67a8843).
     let sessions = shared.lock().state.sessions();
-    let alone = (shared.starts.starters()).but_shared(crate::node::claims(&sessions));
+    let alone = booked.but_shared(crate::node::claims(&sessions));
     if alone.of(&room, held).is_none() {
-        said!("{address} in {below} asked to end {held} on {room}, refused: two claim it");
+        said!(
+            "{address} in {below} asked to end {held} on {room}, refused: {}, so only the \
+             person ends it",
+            crate::node::claimants(&sessions, &room, held)
+        );
         return Err(format!(
             "{held} is held on {room}, and more than one session there claims it, so this \
-             node's book can't say which of them {address} started, and nothing is ended"
+             node's book can't say which of them {address} started, and nothing is ended: \
+             only the person ends it, from a machine they work on"
         ));
     }
     said!("{address} in {below} asks {room} to end {held}, whose start it is");
