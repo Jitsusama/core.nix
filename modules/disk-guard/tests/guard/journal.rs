@@ -68,6 +68,7 @@ fn each_line_is_one_json_record() {
             surveyed: Some(7.25),
             read: Some(1 << 20),
             survey_read: Some(1 << 30),
+            whole_read: Some(3 << 30),
         })
         .unwrap();
     journal
@@ -111,6 +112,11 @@ fn each_line_is_one_json_record() {
             &serde_json::json!(1u64 << 30)
         ),
         "a pass's line didn't say what it and its survey read"
+    );
+    assert_eq!(
+        read[2]["whole_read"],
+        3u64 << 30,
+        "a pass's line didn't say what the whole guard read while it ran"
     );
     assert_eq!(read[3]["event"], "walk");
     assert_eq!(read[3]["step"], "holders");
