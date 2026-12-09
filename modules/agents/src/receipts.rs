@@ -162,11 +162,14 @@ mod tests {
             "at": "2026-12-09T15:00:00.000Z"}]);
         let taken = json!([{"stage": "delivered", "session": "s-1", "text": ""},
             {"stage": "replied", "text": "Taken: this session has the answer."}]);
+        // A talk said both ways took nothing: a refusal is never read as taken.
+        let both = json!([{"stage": "delivered", "session": "s-1", "text": ""},
+            {"stage": "failed", "why": "nothing here waits for it"}]);
         let records = [
             record("skiff", "answer-5-1", &failed),
             record("SKIFF", "answer-7-2", &taken),
             record("SKIFF", "answer-7-10", &taken),
-            record("SKIFF", "answer-6-1", &failed),
+            record("SKIFF", "answer-6-1", &both),
             record("SKIFF", "answer-9-1", &json!([])),
             record("SKIFF", "talk-8-1", &failed),
             record("REEF", "answer-1-1", &json!([{"stage": "reading"}])),
