@@ -680,3 +680,39 @@ fn one_record_or_none_ready_names_no_record_as_why() {
         "no record is named as why: {said:?}"
     );
 }
+
+// Council 000034 (F1, F8, F17, F21) and VTE40Q's row 1a3e0364: that
+// a write failed was read from the records standing as they did,
+// which they also do where the mark is written again onto a record
+// unready already. That is what the first refused mark leaves, and
+// a link made again leaves it so where the far node says nothing of
+// its machine: each hour after the first cut the link with no line
+// of why.
+#[test]
+fn a_mark_written_again_onto_an_unready_record_names_the_record_as_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    store.put_machine(&wren_ready()).expect("its word is kept");
+    fs::copy(claims.join("wren.machine"), claims.join("a.machine")).expect("a second record");
+    let line = "wren is said by 2 records here, and one reads ready still: its rest can't be \
+                marked while a record under its name stands beside its own";
+    for tried in 1..=3 {
+        assert_eq!(rest_marked(&store, "wren", 7000), UNMARKED);
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|one| *one == line).count(),
+            tried,
+            "said at each try: {said:?}"
+        );
+    }
+    let read: Vec<Readiness> = (store.machines().iter())
+        .filter(|one| one.name == "wren")
+        .map(|one| one.state)
+        .collect();
+    assert_eq!(
+        read,
+        [Readiness::Ready, Readiness::Unreachable],
+        "its own record written unready, the one beside it ready still"
+    );
+}
