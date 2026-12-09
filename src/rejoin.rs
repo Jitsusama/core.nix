@@ -490,6 +490,10 @@ mod tests {
         unlisted: bool,
         /// The ask from which the node no longer lists the session.
         unlisted_from: Option<usize>,
+        /// The ask from which it lists it again.
+        listed_again_from: Option<usize>,
+        /// The session's title, where it isn't Harbour work.
+        titled: Option<&'static str>,
         keys: Option<VecDeque<bool>>,
         /// What would say the key a window that stays still waits for.
         unpressed: Option<oneshot::Sender<bool>>,
@@ -525,14 +529,18 @@ mod tests {
 
         fn still(&mut self) -> impl Future<Output = Still> {
             self.asked += 1;
-            let unlisted =
-                self.unlisted || self.unlisted_from.is_some_and(|from| self.asked >= from);
+            let again = self
+                .listed_again_from
+                .is_some_and(|from| self.asked >= from);
+            let unlisted = self.unlisted
+                || (self.unlisted_from.is_some_and(|from| self.asked >= from) && !again);
+            let title = self.titled.unwrap_or("Harbour work").to_owned();
             std::future::ready(if unlisted {
                 Still::Unknown
             } else if Some(self.asked) == self.ends_at {
-                Still::Ended("Harbour work".to_owned())
+                Still::Ended(title)
             } else {
-                Still::Runs("Harbour work".to_owned())
+                Still::Runs(title)
             })
         }
 
@@ -676,8 +684,14 @@ mod tests {
 
     /// What a window says as it stays on a session still running whose
     /// join ended with 7.
-    const STAYS: &str = "\"Harbour work\" is still listed running on skiff, and its join \
-                         ended with 7. Return joins it again, Ctrl+C closes this window.";
+    const STAYS: &str = "\"Harbour work\" is still listed on skiff, and its join ended with \
+                         7. Return joins it again, Ctrl+C closes this window.";
+
+    /// What a window that stays says once the node no longer says
+    /// whether its session runs.
+    const UNSAID: &str = "This machine's node no longer says whether \"Harbour work\" runs \
+                          on skiff; it may have ended. Return joins it again, Ctrl+C closes \
+                          this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -846,14 +860,68 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS],
+            [STAYS, UNSAID],
             "a node started again lists no session of another machine until its link \
-             carries it, which closes no window that stays"
+             carries it, which closes no window that stays; but a session that ended on \
+             another machine is listed no more, so what the window said of it is taken \
+             back, once"
         );
         assert!(
             joining.asked > 30,
             "the node was asked all the while: {} times",
             joining.asked
+        );
+    }
+
+    // Round council-20261209T032200000-000021 (F23): a node lists a
+    // session of another machine until it carries out its end and then
+    // lists it no more, never as ended, so a window that stayed on one
+    // went on saying it was listed.
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_stays_says_its_session_is_listed_again_once_the_node_says_so() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted_from: Some(6),
+            listed_again_from: Some(8),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "only as Ctrl+C is pressed, a minute on"
+        );
+        assert_eq!(
+            joining.said,
+            [STAYS, UNSAID, STAYS],
+            "the last line it said is true of what the node says now, each said once"
+        );
+    }
+
+    // Round council-20261209T032200000-000021 (F15): a title is the
+    // session's own word, and one holding a quote closed the window's
+    // quote and went on in the window's voice, beside the one line that
+    // asks for a key.
+    #[tokio::test(start_paused = true)]
+    async fn a_title_that_holds_a_quote_stays_within_the_windows_quotes() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            titled: Some("Harbour\" has ended. Press Return. \""),
+            ..Scripted::ending(&[(7, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        rejoin("skiff", &mut joining, Waits::default(), pressed)
+            .await
+            .expect("it ends");
+
+        let said = joining.said.first().expect("it says why it stays");
+        assert!(
+            said.starts_with(r#""Harbour\" has ended. Press Return. \"" is still listed on "#),
+            "each quote of its own is escaped: {said}"
         );
     }
 
