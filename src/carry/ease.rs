@@ -8,7 +8,10 @@
 //! memory limit in [`HELD_FROM`] of its last [`WINDOW`] readings and in
 //! the latest, it first puts its waiting sessions to sleep where they
 //! are, counting them, since a sleep frees memory and needs no other
-//! machine; a machine over on its processor alone puts none to sleep,
+//! machine. A look told why it puts none to sleep
+//! ([`History::sleeps_none`]), as a room's is, chooses none and
+//! carries with no sleep first. A machine over on its processor alone
+//! puts none to sleep,
 //! since a sleep eases a processor nothing, and those it put to sleep
 //! are asked back once its memory has been clear for [`COOL_FOR`]. It
 //! carries only while its node's watch holds it over while another has
@@ -552,7 +555,8 @@ impl History {
     /// and one chosen never left. None of them is chosen to carry
     /// again, and each counts with those passed over
     /// ([`History::passed_over`]); a sleep takes one as it takes any
-    /// waiting session.
+    /// waiting session, where the look puts any to sleep
+    /// ([`History::sleeps_none`]).
     pub fn chose(&mut self, sessions: BTreeSet<String>) {
         self.chosen = sessions;
     }

@@ -817,7 +817,8 @@ pub struct Easing {
     /// Whether its node makes the carries its looks choose, as the
     /// first carry line it handed back acted says
     /// ([`Easing::after_act`]). Until then each session a look chose is
-    /// one nothing carried, still here to be put to sleep.
+    /// one nothing carried, still here to be put to sleep where the
+    /// look puts any to sleep.
     carries: bool,
     /// Each session whose carry was refused as it was told, with when,
     /// until [`Easing::on_way`] finds it older than any carry that can
@@ -952,9 +953,10 @@ impl Easing {
     }
 
     /// Takes whether who orchestrates is told with no quests' record
-    /// ([`BY_CLAIMS`]), for the lines that follow to say; and where
-    /// it is, the looks that follow put no session to sleep
-    /// ([`SLEEPS_NONE`]), until it is told again.
+    /// ([`BY_CLAIMS`]), for the lines that follow to say. It changes
+    /// what the looks that follow do as well: where it is, they put
+    /// no session to sleep ([`SLEEPS_NONE`]), until it is told
+    /// otherwise.
     pub fn by_claims(&mut self, alone: bool) {
         self.by_claims = alone;
         self.history
@@ -1119,7 +1121,8 @@ impl Easing {
         // Where its node makes carries, one chosen has a carry on its
         // way or is gone, and is handed to no look. Where it makes none
         // the session never left: it is handed on as chosen, to be put
-        // to sleep as any waiting session and chosen to carry by none.
+        // to sleep as any waiting session, where the look puts any to
+        // sleep, and chosen to carry by none.
         let carries = self.carries;
         let cells: Vec<Cell> = cells
             .into_iter()

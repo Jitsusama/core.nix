@@ -9729,8 +9729,9 @@ each session there was chosen within the day, which a look passes
 over whether or not anything carried it, it says instead `no
 session on NAME is one a look may choose, each of the N it chose
 within the day being passed over`. Where the node makes no carry,
-one it chose never left, so a look still puts it to sleep as any
-waiting session, and chooses it to carry no more within the day; a
+one it chose never left, so a look chooses it to carry no more
+within the day and still puts it to sleep as any waiting session,
+though a room's look puts none to sleep; a
 node that makes its carries hands a look none it chose since it
 started, but one whose carry it refused before keeping it, which is
 asked again as below. A node remembers what its looks chose only
@@ -9784,7 +9785,8 @@ carried nowhere by a look, which says its words and counts no carry
 for it; said in any other shape but `null`, it can't be read, which
 keeps it too: an empty or blank line, and `false`, are such shapes,
 so a session that would refuse none removes the key or says `null`.
-It is still put to sleep as any is.
+It is still put to sleep as any is, so on a room, whose look puts
+none to sleep, a look eases its machine by it in no way.
 A session waiting on a secret's release
 or a password prompt waits inside its turn, so it stays as one in a
 turn. What a session is part
@@ -10120,13 +10122,18 @@ another account tells who orchestrates by its own record of
 orchestrations and its lanes' words alone, and each of its lines
 says so as `orchestrators_by`. What that costs: a seat that only the
 quests' record at home names as another quest's orchestrator is
-chosen on a room as any seat is, to be carried. No seat is put to
-sleep there: a look that tells who orchestrates so chooses no
-session for a sleep, since that seat would sleep as any seat and a
-room's node wakes a parked seat for fewer lines than a person's
-machine wakes one. Where memory held short leaves such a look doing
-nothing, its line says that it puts no session to sleep and why,
-and a carry is judged as it would be, of sessions that never
+chosen on a room as any seat is, to be carried. Its look asks no
+seat to sleep there: a look that tells who orchestrates so chooses
+no session for a sleep, since that seat would sleep as any seat and
+a room's node wakes a parked seat for fewer lines than a person's
+machine wakes one. The harness still parks an idle seat by its own
+rule, and a seat an earlier node asked to park stays parked until
+something wakes it, since taking an ask back wakes nobody. Where
+memory held short leaves such a look doing nothing, its line says
+that it puts no session to sleep and why, whether or not a session
+waits that a sleep would have taken, after why no carry went where
+one was weighed, and a carry is judged as it would be, of sessions
+that never
 slept. Where its record of its maker can't be read, or names its
 maker and the node doesn't read its maker by it (the mark, or what
 its machine declares not read as a worker's), or its sessions run as
