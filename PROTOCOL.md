@@ -12257,8 +12257,13 @@ reads it as it begins to wait, so a session a carry took while a window was on t
 hold is followed once that window has closed (9 December 2026): the
 session the join knew as that window opened, or the one its watch
 said last while `WORDS` ran: that one is followed while they run,
-and is kept only by a try that begins after it is seen, after the
-wait below.
+and is kept as that watch says it, where it is another than the one
+the join went by (10 December 2026: a node answers a watch and then
+lists its sessions, so a window can open between the two on a join
+that knows none, and the older session kept there was the one a join
+started in its place followed for as long as that window stayed).
+One that can't be written then is kept by a try that begins after it
+is seen, after the wait below.
 A join keeps it as a wait ends in a window opening, where the session
 it saw is not the one kept already. A join that starts with a window
 on its hold, as one a carry leaves in a hold the person's window is
@@ -12293,7 +12298,9 @@ waits by sees the same, and that watch reads what the node has
 already said before the join looks whether a window opened: a
 window that opens once the node's listing has come finds the session
 seen, and one that opens before it finds a join that knows none,
-which then watches as above. What is kept is read from a plain file
+which then watches as above or, where a session is kept already,
+goes by that one until the watch its try makes says another, kept as
+it is said. What is kept is read from a plain file
 alone, its first 256 bytes, and only where it names the machine and
 the hold the join joins now, so one kept before the hold was pointed
 elsewhere is not read; words longer than that are not written. A
