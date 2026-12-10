@@ -240,6 +240,12 @@ areas sharing one would hide one from a reader:
   unit and never the person's mark; only between rooms made for
   agents; a reason that holds; one seat at a time for a pair of rooms,
   a refusal letting the turn go.
+- `room_eases.rs`: a room's node easing its machine. Serving no
+  quests' record and keeping the machine that made it, its look tells
+  who orchestrates by its own claims and its lanes' words alone and
+  says so, judges each seat in the fence its node started its hold in,
+  and its carry takes the seat by the quest the seat says it runs; a
+  node no machine made eases nobody, as before.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of

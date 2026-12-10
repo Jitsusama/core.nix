@@ -30328,6 +30328,8 @@ mod tests {
     mod carried_beside;
     // And one a program on the room's maker asks of that seat.
     mod asked_carry;
+    // And one the room's own node makes of it, to ease its machine.
+    mod room_eases;
     // A program here asks a room it made to carry its seat beside.
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.
