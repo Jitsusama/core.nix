@@ -11,10 +11,14 @@
 //! of their own: on any other machine it wakes nothing, and the
 //! sender and the link wake as before.
 //!
-//! A turn is judged as a worker's link judges one
-//! ([`crate::wake::worker_gives_turn`]): a question or hold to the
-//! seat's own address, an answer to a question it asked, or a question
-//! answering a line it sent. The hold woken
+//! A turn is judged as the seat's sender would judge one at home
+//! ([`crate::wake::gives_turn`]): a pivot that reaches the seat, a
+//! question or hold to its own address, a question to a named group
+//! it is in, an answer to a question it asked, or a question
+//! answering a line it sent. What a worker's link holds against a
+//! sender, that one wake no group's every parked session
+//! ([`crate::wake::worker_gives_turn`]), the count below holds
+//! here. The hold woken
 //! is the one the node's own mark names for that session
 //! ([`stands::kept_for`]), its wake file the one the node makes for
 //! that hold, so nothing a line or a presence says chooses the file
@@ -174,6 +178,9 @@ pub(in crate::node) struct Landed {
     reached: i64,
     /// The addresses it went to, lower case.
     to: Vec<String>,
+    /// Whether it may reach a seat it names by no address: a pivot
+    /// or a question put to a group.
+    wide: bool,
     re: Option<String>,
     /// Who sent it, where it is news or a finding put to an
     /// address: such a line gives a turn only to a seat its sender
@@ -476,18 +483,22 @@ impl<S: Store> Shared<S> {
     /// What `line`, landing here at `now`, is kept as until it is
     /// judged against this machine's sessions: none where this
     /// node's sessions run as its own account, since it wakes none
-    /// then, or the line could give no session a turn as a worker's
-    /// link judges one, being no question, hold or answer, nor news
-    /// or a finding put to an address, which a seat its sender says
-    /// leads it is woken for.
+    /// then, or the line could give no session a turn as its sender
+    /// would judge at home, being no pivot, question, hold or answer,
+    /// nor news or a finding put to an address, which a seat its
+    /// sender says leads it is woken for.
     pub(in crate::node) fn landed(&self, line: &Message, now: Instant) -> Option<Landed> {
         let to: Vec<String> = (line.groups.iter())
             .filter_map(|group| group.as_str().strip_prefix("peer."))
             .map(str::to_owned)
             .collect();
         let word = matches!(line.intent, Some(Intent::Fyi | Intent::Finding)) && !to.is_empty();
-        let shaped = matches!(line.intent, Some(Intent::Question | Intent::Hold))
-            || line.re.is_some()
+        let wide = matches!(line.intent, Some(Intent::Pivot | Intent::Question))
+            && (line.groups.iter()).any(|group| !group.as_str().starts_with("peer."));
+        let shaped = matches!(
+            line.intent,
+            Some(Intent::Question | Intent::Hold | Intent::Pivot)
+        ) || line.re.is_some()
             || word;
         let reached = now_ms();
         (self.starts_apart && shaped).then(|| Landed {
@@ -496,6 +507,7 @@ impl<S: Store> Shared<S> {
             sent: sent_at(&line.id).unwrap_or(reached),
             reached,
             to,
+            wide,
             re: line.re.clone(),
             word_of: word.then(|| line.from.clone()),
             judged: Vec::new(),
@@ -728,7 +740,7 @@ impl<S: Store> Shared<S> {
                     Some(seat.goes_by(answered.get("from")?.as_str()?))
                 };
                 let named = line.to.iter().any(|to| seat.goes_by(to));
-                if !named && answers() != Some(true) {
+                if !named && !line.wide && answers() != Some(true) {
                     continue;
                 }
                 let leader = (line.word_of.as_deref())
@@ -748,7 +760,7 @@ impl<S: Store> Shared<S> {
                     wake: std::path::PathBuf::new(),
                 };
                 let leader = leader.map(String::as_str);
-                let gives = crate::wake::worker_gives_turn(body, &as_parked, &seat.groups, earlier)
+                let gives = crate::wake::gives_turn(body, &as_parked, &seat.groups, earlier)
                     || crate::wake::led_gives_turn(body, &as_parked, leader, now);
                 if gives && !kept.record(&self.held).knows(&seat.session, &line.id) {
                     let at = early.unwrap_or(line.at);

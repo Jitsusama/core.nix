@@ -63,11 +63,16 @@ helpers:
   is taken to have spoken no later than its hold ended, and a
   claimed seat is read one way in one look.
 - `rouse.rs`: a room's parked seat woken by its node for a line
-  that lands. Only a line that gives it a turn as a worker's link
-  judges, only through the wake of the hold the node's own mark
+  that lands. Only a line that gives it a turn as its sender would
+  judge at home, only through the wake of the hold the node's own mark
   names, six a minute with the rest owed, the one owed longest
   first, and a line that landed before it parked as one after,
   unless it ran on long enough since to have taken it.
+- `rouse_home.rs`: that seat woken for what one at home is. A
+  pivot that reaches it and a question to a named group it is in
+  wake it; what gives no turn at home wakes none, nor a line to a
+  group it is not in, nor one it sent; and a pivot to every
+  session wakes six seats a minute and owes the rest.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is

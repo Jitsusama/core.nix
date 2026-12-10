@@ -1,5 +1,5 @@
 //! A room's parked seat woken by its node for a line that lands: only
-//! one that gives it a turn as a worker's link judges, only through
+//! one that gives it a turn as its sender would judge at home, through
 //! the wake of the hold the node's own mark names for it, six a
 //! minute with the rest owed, and a line that landed before it parked
 //! as one that lands after, unless the seat ran on long enough since
@@ -172,9 +172,9 @@ pub(super) fn more_parked(shared: &Shared<Memory>, count: usize) -> Vec<PathBuf>
 // sender nor a link could wake it, and a line a seat sends on its own
 // room passes no link (packing a room, 6 December 2026). The room's
 // node reads every line that lands, so it wakes the seat, and only
-// for what a worker's link would: a question or hold to the seat's
+// for what gives it a turn: here a question or hold to the seat's
 // own address, or an answer to a line it sent. News, a finding, a
-// pivot, a question to a group or to another seat, an answer to
+// question to a group it is not in or to another seat, an answer to
 // another's line and a line it sent itself wake nothing.
 #[tokio::test]
 async fn a_line_that_lands_wakes_the_parked_seat_it_gives_a_turn_and_no_other() {
@@ -193,8 +193,6 @@ async fn a_line_that_lands_wakes_the_parked_seat_it_gives_a_turn_and_no_other() 
     let quiet = [
         line(4, "@3WRKR5", "fyi"),
         line(5, "@3WRKR5", "finding"),
-        line(6, "@3WRKR5", "pivot"),
-        line(7, "#all", "pivot"),
         line(8, "#quest/kp0l6a", "question"),
         line(9, "@OTHER1", "hold"),
         answers_another,

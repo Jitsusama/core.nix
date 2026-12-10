@@ -736,10 +736,17 @@ node's alone, and a line a seat sends on its own room passes no link,
 so neither a sender nor a link can wake it. Where a node's sessions
 run as an account of their own, and nowhere else, it judges each line
 that lands in its store, by a link or by its own worker socket,
-against the sessions of its machine as a worker's link judges one: a
-question or hold to a session's own address, such an answer to a
-line it sent, or such word from a session it leads, on this room or
-another. A seat is woken where the node keeps its presence for a
+against the sessions of its machine as a session's sender judges one
+at home: a pivot reaching it, a question or hold to its own address,
+a question to a named group it is in, such an answer to a line it
+sent, or such word from a session it leads, on this room or another.
+Until 10 December 2026 it judged as a worker's link does, and a seat
+parked on a room slept on its leader's pivot and on a question to
+its group. What that link holds against a sender is held here by the
+count below, and by the link still where a worker's line is carried
+to a machine that is no room: a room seat's pivot to a group wakes a
+parked seat on another room, and not one at home. A seat is woken
+where the node keeps its presence for a
 parked hold: the node writes `{"session", "messageId", "at"}` whole
 as that hold's wake file, the one its own mark beside the hold names
 for the session, in its own folder of holds. Nothing a line or a
