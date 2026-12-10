@@ -319,7 +319,8 @@ fn waited(ms: u64) -> String {
 mod tests {
     use std::io;
 
-    use super::super::{AGAIN_MS, unnoted};
+    use super::super::AGAIN_MS;
+    use super::super::note::unnoted;
     use super::*;
     use crate::pause::SAID_MOST;
 

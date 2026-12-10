@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -123,6 +123,10 @@ pub struct Joined {
     /// short to hold it, as Vim's cursor does: `NOWHERE` once any
     /// other key has moved the cursor.
     wanted: AtomicUsize,
+    /// The lines half a screen is, once a count before Ctrl+D or
+    /// Ctrl+U has said, as Vim's `scroll` keeps one: none until then,
+    /// and none again once the cell has other rows.
+    half: AtomicI32,
     /// The search of this screen: its pattern, and what's lit of it.
     seeking: Mutex<Seeking>,
     /// Where the window's own cursor and what's shown were last seen
@@ -133,6 +137,21 @@ pub struct Joined {
     /// The rows of nothing a key of his left under the screen's last
     /// line.
     bare: Bare,
+    /// What `g v` goes by.
+    selected: Mutex<Selected>,
+}
+
+/// What `g v` goes by, as his editor's does by its last Visual area.
+#[derive(Debug, Default)]
+struct Selected {
+    /// Whether the selection the screen holds is one he's making:
+    /// what a copy leaves lit a moment is held there too, and is
+    /// none to make again.
+    live: bool,
+    /// The last he made, as it ended, with the column a run of j and
+    /// k kept then (`wanted`), which his editor keeps with its area
+    /// and gives back with it.
+    past: Option<(select::Past, usize)>,
 }
 
 /// Where the window's own cursor and what's shown stand among the
@@ -311,10 +330,12 @@ impl Joined {
             size,
             moved: AtomicBool::new(false),
             wanted: AtomicUsize::new(NOWHERE),
+            half: AtomicI32::new(0),
             seeking: Mutex::new(Seeking::default()),
             stood: Mutex::new(None),
             folds: Mutex::new(Folds::default()),
             bare: Bare::default(),
+            selected: Mutex::new(Selected::default()),
         })
     }
 
@@ -331,8 +352,13 @@ impl Joined {
         if size == self.size {
             return;
         }
+        if size.rows != self.size.rows {
+            self.half.store(0, Ordering::Relaxed);
+        }
         self.size = size;
         self.screen.lock().resize(size);
+        // And no row reads as it did, so none is found again by it.
+        self.selected().past = None;
         // Lines wrap anew at another width, and the screen itself
         // keeps the view by them: where he stood is read afresh, on
         // a window that's filled.
@@ -370,6 +396,7 @@ impl Joined {
             // A selection is made with this cursor and goes with it,
             // and so do the rows of nothing it left under the screen's
             // last line: the cell's keys are typed at its newest.
+            self.keeps(&screen);
             screen.selection = None;
             self.bare.set(0);
         }
@@ -390,32 +417,57 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
+        // A count before a line's end is of lines, the end gone to
+        // being that of the last of them (`by_lines`): where none is
+        // under the cursor to go to it stays where it is, and j and
+        // k go to each line's end after it all the same, as Vim's.
+        // Its `+`, `-` and `_` go by lines the same way, to the
+        // first letter of the one they end on, `_` one fewer than
+        // it's asked; where none is that way they do nothing.
+        let by = match motion {
+            Motion::LineEnd | Motion::FirstHere => Some((false, times.saturating_sub(1))),
+            Motion::FirstBelow => Some((false, times)),
+            Motion::FirstAbove => Some((true, times)),
+            _ => None,
+        };
+        let lines = by.is_some() && motion != Motion::LineEnd;
+        let firsts = lines || motion == Motion::Column;
+        if by.is_some_and(|(back, lines)| !self.by_lines(&mut screen, back, lines)) {
+            if !firsts {
+                self.wanted.store(LINE_END, Ordering::Relaxed);
+            }
+            return self.left(&mut screen, owed);
+        }
         // A line has one start and one end, however many are asked,
         // and a count before a letter of it says which, gone to at once.
         let (times, which) = match motion {
-            Motion::LineStart | Motion::LineEnd => (1, 1),
-            Motion::Letter(_) => (1, times),
+            _ if by.is_some() || motion == Motion::LineStart => (1, 1),
+            Motion::Letter(_) | Motion::Column => (1, times),
             _ => (times, 1),
         };
         // Up or down a line the cursor goes back to the column a run
-        // of the two began in, wherever a shorter line left it.
+        // of the two began in, wherever a shorter line left it, and
+        // to each line's end once a key has taken it to one.
         let upright = matches!(motion, Motion::Up | Motion::Down);
         let wanted = match self.wanted.load(Ordering::Relaxed) {
+            _ if motion == Motion::LineEnd => LINE_END,
             _ if !upright => NOWHERE,
             NOWHERE => screen.vi_mode_cursor.point.column.0,
             wanted => wanted,
         };
-        self.wanted.store(wanted, Ordering::Relaxed);
         let back = screen.grid().display_offset();
         // Along its line the cursor goes into a closed fold, which
         // opens it, as Vim's does; a paragraph on or back goes over
-        // the one it's on, and opens the one it ends in.
+        // the one it's on, and opens the one it ends in. To a line's
+        // first letter from another line it opens none, as up or down,
+        // and none to a column of its line by `|`, as Vim's opens none.
         let blocks = matches!(motion, Motion::ParagraphOn | Motion::ParagraphBack);
-        if !upright && !blocks {
+        if !upright && !blocks && !firsts {
             self.opens_over(&screen);
         }
         // The screen's parts are read once for however many lines are
         // asked, since reading them is reading every line it keeps.
+        let breaks = self.breaks(&screen);
         let folded = (upright || blocks) && self.folds().any();
         let parts = folded.then(|| outline::spans(&screen));
         let began = screen.vi_mode_cursor.point;
@@ -429,7 +481,7 @@ impl Joined {
                 screen.vi_mode_cursor.point.line = if up { first } else { last };
             }
             if !blocks {
-                step(&mut screen, motion, which);
+                step(&mut screen, motion, which, breaks);
             } else if !paragraph(&mut screen, motion, nth + 1 == times) {
                 screen.vi_mode_cursor.point = began;
                 break;
@@ -447,9 +499,25 @@ impl Joined {
         if let Some((first, _)) = closed.and_then(|parts| self.closed_over(&screen, parts)) {
             screen.vi_mode_cursor.point.line = first;
         }
+        // An h or l that went nowhere leaves the column wanted as it
+        // was, as Vim's does.
+        let aside = matches!(motion, Motion::Left | Motion::Right);
+        if !aside || screen.vi_mode_cursor.point != began {
+            self.wanted.store(wanted, Ordering::Relaxed);
+        }
+        // After `|` they keep to the column it was asked for, however
+        // short its own line was, as Vim's do.
+        if motion == Motion::Column {
+            let kept = kept_after_column(&screen, which);
+            self.wanted.store(kept, Ordering::Relaxed);
+        }
         if upright {
-            settle(&mut screen, wanted);
-        } else {
+            // One that went nowhere stays as it was, where a count
+            // before `$` left it short of the end it wants.
+            if wanted != LINE_END || screen.vi_mode_cursor.point != began {
+                settle(&mut screen, wanted, breaks);
+            }
+        } else if !firsts {
             // A word's start or end may be in the next fold down.
             self.opens_over(&screen);
         }
@@ -482,10 +550,46 @@ impl Joined {
         self.wanted.store(NOWHERE, Ordering::Relaxed);
         let back = screen.grid().display_offset();
         screen.vi_mode_cursor.point.line = Line(line);
-        settle(&mut screen, column);
+        settle(&mut screen, column, false);
         let hidden = self.hidden(&screen);
         view::bring_from(&mut screen, &hidden, &self.bare, back);
         self.left(&mut screen, owed);
+    }
+
+    /// Takes the window's own cursor `lines` lines down, or up when
+    /// `back`, as a count before Vim's `$` does on its way to the
+    /// last one's end, and as its `+` and `-` do: by whole lines,
+    /// however many rows the screen wrapped one over, a closed fold
+    /// being one line, and to the screen's last line that way where
+    /// fewer are. False, the cursor where it was, where one is
+    /// asked and none is that way.
+    fn by_lines(&self, screen: &mut Term<Listener>, back: bool, lines: u32) -> bool {
+        let parts = (lines > 0 && self.folds().any()).then(|| outline::spans(screen));
+        let closed = parts.as_deref();
+        let mut went = lines == 0;
+        for _ in 0..lines {
+            let over = closed.and_then(|parts| self.closed_over(screen, parts));
+            let line = screen.vi_mode_cursor.point.line;
+            let (first, last) = over.unwrap_or((line, line));
+            let (first, last) = (words::rows(screen, first).0, words::rows(screen, last).1);
+            let (edge, next) = if back {
+                (first <= screen.topmost_line(), first - 1)
+            } else {
+                (last >= screen.bottommost_line(), last + 1)
+            };
+            if edge {
+                break;
+            }
+            screen.vi_mode_cursor.point.line = next;
+            went = true;
+        }
+        // Up onto a closed fold the cursor is on its first line, as
+        // down onto one.
+        let onto = closed.filter(|_| went && back);
+        if let Some((first, _)) = onto.and_then(|parts| self.closed_over(screen, parts)) {
+            screen.vi_mode_cursor.point.line = first;
+        }
+        went
     }
 
     /// The folds he has closed, whatever became of the last to hold
@@ -594,6 +698,35 @@ impl Joined {
     /// Where he was last seen to stand.
     fn stood(&self) -> MutexGuard<'_, Option<Stood>> {
         self.stood.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What `g v` goes by.
+    fn selected(&self) -> MutexGuard<'_, Selected> {
+        self.selected.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps the selection he was making for `g v` to make again, as
+    /// it ends: asked before anything ends one or lights another.
+    /// One the screen holds no more leaves the last kept as it was.
+    /// The column a run of j and k kept ends with it, as Vim's does
+    /// at Escape. Whether he was making one.
+    fn keeps(&self, screen: &Term<Listener>) -> bool {
+        let mut selected = self.selected();
+        let live = std::mem::take(&mut selected.live);
+        if live {
+            let wanted = self.wanted.swap(NOWHERE, Ordering::Relaxed);
+            let ended = select::past(screen).map(|past| (past, wanted));
+            selected.past = ended.or(selected.past.take());
+        }
+        live
+    }
+
+    /// Whether he's making a selection, so that the window's own
+    /// cursor may stand on a line's break, the square past its last
+    /// letter, as Vim's Visual cursor may and its Normal one never
+    /// does.
+    fn breaks(&self, screen: &Term<Listener>) -> bool {
+        self.selected().live && screen.selection.is_some()
     }
 
     /// Keeps what's shown and the window's own cursor on the lines a
@@ -789,7 +922,36 @@ impl Joined {
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         select::begin(&mut screen, span);
+        self.selected().live = true;
         self.left(&mut screen, owed);
+    }
+
+    /// Selects again what he last selected here, as `g v` does in his
+    /// editor: the kind it was, from where it began to where the
+    /// cursor stood as it ended, which the cursor goes back to, the
+    /// view after it. Over a selection he's making the two change
+    /// places, as they do there. It's found by what its rows read,
+    /// wherever the cell's talk has since taken them (`select::Past`);
+    /// the kind it is, or why nothing is selected again.
+    pub fn again(&self) -> Result<Span, &'static str> {
+        let mut made = Err("nothing selected here yet");
+        let kept = self.wanted.load(Ordering::Relaxed);
+        self.reselects(|screen| {
+            let mut selected = self.selected();
+            let Some((past, wanted)) = selected.past.clone() else {
+                return;
+            };
+            let making = selected.live.then(|| select::past(screen)).flatten();
+            let Some(span) = select::again(screen, &past) else {
+                made = Err("what was selected is no longer on the screen");
+                return;
+            };
+            selected.live = true;
+            selected.past = making.map(|now| (now, kept)).or(Some((past, wanted)));
+            self.wanted.store(wanted, Ordering::Relaxed);
+            made = Ok(span);
+        });
+        made
     }
 
     /// Takes the window's own cursor to the selection's other end, as
@@ -832,6 +994,12 @@ impl Joined {
     /// Puts out the selection, where the screen holds one.
     pub fn unselect(&self) {
         let mut screen = self.screen.lock();
+        if self.keeps(&screen) {
+            // Normal's cursor stands on no line's break: it comes
+            // back to the line's last letter, as Vim's does.
+            let column = screen.vi_mode_cursor.point.column.0;
+            settle(&mut screen, column, false);
+        }
         screen.selection = None;
         // From the last line the cell is followed again.
         self.lets_go(&screen);
@@ -890,8 +1058,9 @@ impl Joined {
     pub fn yanked(&self) -> Option<(String, Picked)> {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
+        self.keeps(&screen);
         let (picked, text, start) = self.taking(&mut screen, |screen| {
-            let text = screen.selection_to_string();
+            let text = select::copied(screen);
             (select::picked(screen), text, select::start(screen))
         });
         let (picked, text, start) = (picked?, text?, start?);
@@ -904,7 +1073,7 @@ impl Joined {
     /// run of j and k kept is let go, as Vim's is.
     fn rests_once_copied(&self, screen: &mut Term<Listener>, goes: Point, owed: bool) {
         screen.vi_mode_cursor.point.line = goes.line;
-        settle(screen, goes.column.0);
+        settle(screen, goes.column.0, false);
         let hidden = self.hidden(screen);
         view::bring(screen, &hidden, &self.bare);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
@@ -923,6 +1092,7 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
+        self.keeps(&screen);
         let took = select::operated(&mut screen, taken, times);
         let (picked, text) = self.taking(&mut screen, |screen| {
             (select::picked(screen), screen.selection_to_string())
@@ -962,8 +1132,20 @@ impl Joined {
         let bare = &self.bare;
         match by {
             Move::Lines(lines) => view::lines(&mut screen, &hidden, bare, lines),
-            Move::Half { back } => view::half(&mut screen, &hidden, bare, back),
-            Move::Screen { back } => view::page(&mut screen, &hidden, bare, back),
+            Move::Half { back } => match self.half.load(Ordering::Relaxed) {
+                0 => view::half(&mut screen, &hidden, bare, back),
+                lines => view::along(
+                    &mut screen,
+                    &hidden,
+                    bare,
+                    if back { lines } else { -lines },
+                ),
+            },
+            Move::Along(lines) => {
+                self.half.store(lines.saturating_abs(), Ordering::Relaxed);
+                view::along(&mut screen, &hidden, bare, lines);
+            }
+            Move::Screens(back) => view::pages(&mut screen, &hidden, bare, back),
             Move::Top => {
                 bare.set(0);
                 screen.scroll_display(Scroll::Top);
@@ -984,7 +1166,8 @@ impl Joined {
         // On the line it was on the cursor is left where it is, even
         // past the line's last letter, where the cell's own may be.
         if screen.vi_mode_cursor.point.line != was {
-            settle(&mut screen, wanted);
+            let breaks = self.breaks(&screen);
+            settle(&mut screen, wanted, breaks);
         }
         select::follow(&mut screen);
         self.left(&mut screen, owed);
@@ -1078,6 +1261,7 @@ impl Joined {
             Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
             Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
             Seek::Word { back, times } => Some(seeking.word(&mut screen, *back, *times)),
+            Seek::Part { back, times } => Some(seeking.part(&mut screen, *back, *times)),
             Seek::Picked { back, times } => {
                 // A closed fold an end of it is in is held whole, as
                 // what's copied holds it.
@@ -1359,13 +1543,26 @@ impl Joined {
 /// What the wanted column is while no run of j and k has one.
 const NOWHERE: usize = usize::MAX;
 
+/// The column wanted once a key has gone to a line's end: past any
+/// line's last, so that j and k keep to each line's end, as Vim's
+/// do after `$`.
+const LINE_END: usize = usize::MAX - 1;
+
 /// Brings the window's own cursor, gone to another line, to the column
 /// wanted for it, or to the line's last letter where the line is
 /// shorter, as Vim's j and k do: the screen's own keys keep the column
 /// over squares that hold nothing, where no cursor of his ever stands.
-fn settle(screen: &mut Term<Listener>, wanted: usize) {
+/// Where it `breaks`, since he's selecting, it may stand a square past
+/// that letter, on the line's break, as Vim's Visual cursor may: on a
+/// row whose letters reach the window's edge there's no such square.
+fn settle(screen: &mut Term<Listener>, wanted: usize, breaks: bool) {
     let line = screen.vi_mode_cursor.point.line;
-    let last = screen.grid()[line].line_length().0.saturating_sub(1);
+    let length = screen.grid()[line].line_length().0;
+    let last = if breaks {
+        length.min(screen.last_column().0)
+    } else {
+        length.saturating_sub(1)
+    };
     let mut point = Point::new(line, Column(wanted.min(last)));
     if point.column.0 > 0 && words::spilt(screen, point) {
         point.column -= 1;
@@ -1388,7 +1585,7 @@ fn seat(screen: &mut Term<Listener>) {
 /// word and a line's ends are found here, since the screen's own keys
 /// for them stop where Vim's don't, as is a letter of the line, the
 /// one of them that `which` counts to.
-fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
+fn step(screen: &mut Term<Listener>, motion: Motion, which: u32, breaks: bool) {
     let stands = screen.vi_mode_cursor.point;
     let moved = match motion {
         Motion::Left => return screen.vi_motion(ViMotion::Left),
@@ -1396,20 +1593,23 @@ fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
         Motion::Up => return screen.vi_motion(ViMotion::Up),
         Motion::Right => {
             screen.vi_motion(ViMotion::Right);
-            // Vim's l stops on a line's last letter, where the
-            // screen's own key goes on over squares that hold nothing.
+            // Vim's l stops on a line's last letter, or a square on
+            // while he selects, where the screen's own key goes on
+            // over squares that hold nothing.
             let now = screen.vi_mode_cursor.point;
-            if now.line == stands.line && now.column >= screen.grid()[now.line].line_length() {
+            let ends = screen.grid()[now.line].line_length().0 + usize::from(breaks);
+            if now.line == stands.line && now.column.0 >= ends {
                 screen.vi_mode_cursor.point = stands;
             }
             return;
         }
-        Motion::WordOn => words::on(screen, stands, Word::Small),
+        Motion::WordOn | Motion::BigWordOn | Motion::WordEnd | Motion::BigWordEnd => {
+            onward(screen, motion, breaks)
+        }
         Motion::WordBack => words::back(screen, stands, Word::Small),
-        Motion::WordEnd => words::end(screen, stands, Word::Small),
-        Motion::BigWordOn => words::on(screen, stands, Word::Big),
         Motion::BigWordBack => words::back(screen, stands, Word::Big),
-        Motion::BigWordEnd => words::end(screen, stands, Word::Big),
+        Motion::WordEndBack => words::end_back(screen, stands, Word::Small),
+        Motion::BigWordEndBack => words::end_back(screen, stands, Word::Big),
         Motion::LineStart => {
             // The screen's own key to a line's start stops first at
             // the start of a row the line wrapped onto: twice is the
@@ -1417,10 +1617,14 @@ fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
             screen.vi_motion(ViMotion::First);
             return screen.vi_motion(ViMotion::First);
         }
+        Motion::LineFirst | Motion::FirstBelow | Motion::FirstAbove | Motion::FirstHere => {
+            words::first_letter(screen, stands)
+        }
         // The screen's own key to a line's end goes on to its last
         // square once there, which Vim's never does.
-        Motion::LineEnd => line_end(screen),
+        Motion::LineEnd => on_break(screen, line_end(screen), breaks),
         Motion::Letter(to) => letters::to(screen, stands, to, which),
+        Motion::Column => column(screen, which, breaks),
         Motion::Match => brackets::to(screen, stands),
         // Gone by `paragraph`, which is told whether an end will do.
         Motion::ParagraphOn | Motion::ParagraphBack => return,
@@ -1477,6 +1681,74 @@ fn line_end(screen: &Term<Listener>) -> Point {
             None if line == first => return Point::new(first, Column(0)),
             None => line -= 1,
         }
+    }
+}
+
+/// Where Vim's `w`, `e`, `W` and `E` take the window's own cursor:
+/// to the next word's start or end, and with no word left on the
+/// screen to the last letter of the one it's on, or while he selects
+/// to the break past it, as Vim's Visual cursor goes to the end of
+/// a buffer's last line.
+fn onward(screen: &Term<Listener>, motion: Motion, breaks: bool) -> Point {
+    let stands = screen.vi_mode_cursor.point;
+    let big = matches!(motion, Motion::BigWordOn | Motion::BigWordEnd);
+    let word = if big { Word::Big } else { Word::Small };
+    let found = if matches!(motion, Motion::WordOn | Motion::BigWordOn) {
+        words::next(screen, stands, word)
+    } else {
+        words::ends(screen, stands, word).ok_or(stands)
+    };
+    found.unwrap_or_else(|left| on_break(screen, left, breaks))
+}
+
+/// The square of a line's break, one past its `last` letter, where
+/// Vim's Visual cursor stands after `$`: the letter itself where it
+/// doesn't break, since he isn't selecting, or where its row has no
+/// square past it. A line that holds nothing breaks on its first.
+fn on_break(screen: &Term<Listener>, last: Point, breaks: bool) -> Point {
+    let holds = screen.grid()[last.line][last.column].c != ' ';
+    if breaks && holds && last.column < screen.last_column() {
+        Point::new(last.line, last.column + 1)
+    } else {
+        last
+    }
+}
+
+/// How far along its line Vim's `|` is asked to go after a count: the
+/// count's own square, the first being none along.
+fn along(nth: u32) -> usize {
+    usize::try_from(nth.saturating_sub(1)).unwrap_or(usize::MAX)
+}
+
+/// The square Vim's `|` is asked for: the `nth` of the line the
+/// cursor's on, counted over every row the screen wrapped that line
+/// across, whether or not the line holds as many.
+fn asked(screen: &Term<Listener>, nth: u32) -> Point {
+    let first = words::rows(screen, screen.vi_mode_cursor.point.line).0;
+    let across = screen.columns();
+    let down = (along(nth) / across).min(screen.total_lines());
+    let row = first + i32::try_from(down).unwrap_or(i32::MAX);
+    Point::new(row, Column(along(nth) % across))
+}
+
+/// Where Vim's `|` takes the window's own cursor: the square asked
+/// for, or the line's last letter where it holds fewer, or its break
+/// where he's selecting.
+fn column(screen: &Term<Listener>, nth: u32, breaks: bool) -> Point {
+    asked(screen, nth).min(on_break(screen, line_end(screen), breaks))
+}
+
+/// The column j and k keep to after `|` was asked for the `nth`
+/// square: that square's, on whichever row of a wrapped line the
+/// cursor came to it, and where the line was too short to hold it
+/// the count's own, as Vim's keep it, which on a screen narrower
+/// than the count is each row's end.
+fn kept_after_column(screen: &Term<Listener>, nth: u32) -> usize {
+    let stands = screen.vi_mode_cursor.point;
+    if stands == asked(screen, nth) {
+        stands.column.0
+    } else {
+        along(nth)
     }
 }
 
@@ -1838,6 +2110,13 @@ mod tests {
             (Motion::LineEnd, 1, (0, 2)),
             (Motion::Left, 99, (0, 2)),
             (Motion::Right, 3, (0, 2)),
+            // After a line's end, and an h and an l that went
+            // nowhere, j goes to the next line's end, as Vim's does.
+            (Motion::Down, 1, (4, 3)),
+            // A line's first letter is its first square where no
+            // indent stands before it, however many are asked.
+            (Motion::LineEnd, 1, (4, 3)),
+            (Motion::LineFirst, 3, (0, 3)),
             // However many are asked, it stops at an end.
             (Motion::Down, 99, (0, 5)),
             (Motion::Up, 99, (0, 0)),
@@ -1857,6 +2136,496 @@ mod tests {
         joined.stand(false);
         let mut frame = Frame::new(SIZE.columns, SIZE.rows);
         assert_eq!(joined.draw(&mut frame), rests);
+    }
+
+    /// Three screens of six lines, which fill the six rows and wrap
+    /// none, as a shell's printf is told them.
+    const ENDS: [&str; 3] = [
+        "one two three\\nfour five\\n\\nseven\\n  indented words here\\nx",
+        "ab\\n\\n   long one here\\nx\\n\\ny",
+        "a\\nbb\\nccc\\ndddd\\neeeee\\nffffff",
+    ];
+
+    /// Where Neovim 0.12.6's cursor went on them from every square,
+    /// an empty line between two screens' asks, each said as its
+    /// line and column, the keys typed and the line and column gone
+    /// to, lines from one and columns from none: `$` alone and with
+    /// a count, counts past what the screen holds, and `j`, `k`,
+    /// `h` and `l` after them.
+    const LINE_ENDS: &str = include_str!("cell.neovim.txt");
+
+    /// Where its cursor went on them from every square by `+`, `-`
+    /// and `_`, said the same way: each alone and after a count of
+    /// 2, 3 and 9, with `j` or `k` after some and `$` before some.
+    const FIRSTS: &str = include_str!("cell.firsts.neovim.txt");
+
+    /// Where its cursor went on them from every square by `|`, said
+    /// the same way: alone and after counts from 1 to 99, with `j`,
+    /// `k`, `h`, `l` and `$` about some.
+    const COLUMNS: &str = include_str!("cell.columns.neovim.txt");
+
+    /// What it had selected on them after `gv`, typed from every
+    /// square after a selection made there by `v` or `V` had ended by
+    /// Escape or by `y`, and over one being made, with `j` or `k`
+    /// after some for the column it keeps: an ask's `x` is
+    /// Escape and its `g` is `gv`, and its answer the mode Neovim
+    /// was then in, where the area began and where the cursor was,
+    /// either of them on a line's break where Neovim's stood there.
+    const AGAINS: &str = include_str!("cell.reselects.neovim.txt");
+
+    /// Where its Visual cursor stood on them, a line's break
+    /// included, and what `y` then took, from every square: after
+    /// `v` or `V` and `$`, `l`, `h`, `j`, `k`, `|`, `+`, `-`, `_`,
+    /// `G`, `o`, words, paragraphs, Escape and `gv`. An answer is
+    /// the mode, where the area began, where the cursor was, what
+    /// `y` took (a blank as `_`, a line's end as `$`) and where the
+    /// cursor was after it.
+    const BREAKS: &str = include_str!("cell.breaks.neovim.txt");
+
+    /// Goes as the keys of an ask go, a count before a key being
+    /// how many times over.
+    fn typed(joined: &Joined, keys: &str) {
+        let mut times = 0;
+        for key in keys.chars() {
+            if let Some(digit) = key.to_digit(10) {
+                times = times * 10 + digit;
+                continue;
+            }
+            let motion = match key {
+                '$' => Motion::LineEnd,
+                '+' => Motion::FirstBelow,
+                '-' => Motion::FirstAbove,
+                '_' => Motion::FirstHere,
+                '|' => Motion::Column,
+                'j' => Motion::Down,
+                'k' => Motion::Up,
+                'h' => Motion::Left,
+                'l' => Motion::Right,
+                'w' => Motion::WordOn,
+                'b' => Motion::WordBack,
+                'e' => Motion::WordEnd,
+                '^' => Motion::LineFirst,
+                '}' => Motion::ParagraphOn,
+                '{' => Motion::ParagraphBack,
+                'G' => {
+                    joined.scroll(Move::Bottom);
+                    continue;
+                }
+                'v' | 'V' | 'o' | 'x' | 'y' | 'g' => {
+                    selecting(joined, key);
+                    continue;
+                }
+                other => panic!("an ask types {other}"),
+            };
+            joined.go(motion, times.max(1));
+            times = 0;
+        }
+    }
+
+    /// Does what the window does at a key of an ask that selects:
+    /// `x` is Escape and `g` is `g v`. What `y` leaves lit is put
+    /// out, as it is once its moment has passed.
+    fn selecting(joined: &Joined, key: char) {
+        match key {
+            'v' => joined.select(Span::Letters),
+            'V' => joined.select(Span::Lines),
+            'o' => joined.other_end(),
+            'x' => joined.unselect(),
+            'y' => {
+                joined.yanked().expect("a selection to yank");
+                joined.unselect();
+            }
+            _ => drop(joined.again()),
+        }
+    }
+
+    /// Where the window's own cursor stands, as an answer says it.
+    fn went(joined: &Joined) -> String {
+        let went = joined.screen.lock().vi_mode_cursor.point;
+        format!("{},{}", went.line.0 + 1, went.column.0)
+    }
+
+    /// What's selected, as an answer says it: Vim's letter for the
+    /// mode, `n` with nothing selected, then where it began and where
+    /// the cursor stands.
+    fn area(joined: &Joined) -> String {
+        let kind = joined.screen.lock().selection.as_ref().map(|held| held.ty);
+        let mode = match kind {
+            None => 'n',
+            Some(alacritty_terminal::selection::SelectionType::Lines) => 'V',
+            Some(_) => 'v',
+        };
+        let stands = went(joined);
+        joined.other_end();
+        let began = went(joined);
+        joined.other_end();
+        format!("{mode};{began};{stands}")
+    }
+
+    /// What's selected, said so and ended, for the next ask to begin.
+    fn reselected(joined: &Joined) -> String {
+        let area = area(joined);
+        joined.unselect();
+        area
+    }
+
+    /// How many asks each of those screens answered, the cursor
+    /// having gone on every one where Neovim's went.
+    fn gone_as_neovim_s(answers: &str) -> Vec<usize> {
+        answered_as_neovim_s(answers, went)
+    }
+
+    /// How many asks each of those screens answered, what `says`
+    /// says of the screen after each being what Neovim answered.
+    fn answered_as_neovim_s(answers: &str, says: fn(&Joined) -> String) -> Vec<usize> {
+        let mut read = Vec::new();
+        for (lines, asks) in ENDS.iter().zip(answers.split("\n\n")) {
+            let last = lines.rsplit("\\n").next().unwrap_or_default();
+            let (joined, _, _) = shown(&format!("printf '{lines}'; sleep 30"), last);
+            awaits(&joined, "its last line isn't drawn", |joined| {
+                row(joined, 5) == last
+            });
+            joined.stand(true);
+            let asks: Vec<&str> = asks.split_whitespace().collect();
+            let mut differ = Vec::new();
+            for ask in &asks {
+                let (from, keys) = ask.split_once(';').expect("where it is asked from");
+                let (keys, to) = keys.split_once('=').expect("where Neovim's went");
+                let (line, column) = from.split_once(',').expect("a line and a column");
+                let line: u16 = line.parse().expect("a line");
+                joined.point(column.parse().expect("a column"), line - 1);
+                typed(&joined, keys);
+                let went = says(&joined);
+                if went != to {
+                    differ.push(format!("{ask} went to {went}"));
+                }
+            }
+            assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
+            read.push(asks.len());
+        }
+        read
+    }
+
+    #[test]
+    fn a_count_before_a_line_s_end_and_j_and_k_after_it_go_where_neovim_s_go() {
+        assert_eq!(gone_as_neovim_s(LINE_ENDS), [900, 396, 378]);
+    }
+
+    #[test]
+    fn plus_minus_and_underscore_go_to_the_first_letter_neovim_s_go_to() {
+        assert_eq!(gone_as_neovim_s(FIRSTS), [1000, 440, 420]);
+    }
+
+    #[test]
+    fn a_bar_goes_to_the_column_neovim_s_goes_to_and_j_and_k_keep_it_after() {
+        assert_eq!(gone_as_neovim_s(COLUMNS), [900, 396, 378]);
+    }
+
+    /// What's selected and what `y` then takes of it, as an answer
+    /// says them: what's selected as `area` says it, then what's
+    /// copied, a blank as `_` and a line's end as `$`, and where the
+    /// cursor is left. Nothing is copied with nothing selected.
+    fn broke(joined: &Joined) -> String {
+        let area = area(joined);
+        let took = joined.yanked().map_or(String::new(), |(text, _)| text);
+        let took = took.replace(' ', "_").replace('\n', "$");
+        joined.unselect();
+        format!("{area};{took};{}", went(joined))
+    }
+
+    #[test]
+    fn the_cursor_stands_on_a_line_s_break_while_selecting_where_neovim_s_does() {
+        assert_eq!(answered_as_neovim_s(BREAKS, broke), [5500, 2420, 2310]);
+    }
+
+    #[test]
+    fn a_row_whose_letters_reach_the_window_s_edge_has_no_square_for_a_break() {
+        let full = "0123456789".repeat(4);
+        let short = &full[..39];
+        let (joined, _, _) = shown(&format!("printf '{full}\\n{short}\\nend'; sleep 30"), "end");
+        joined.stand(true);
+        let took = |joined: &Joined| {
+            let took = joined.yanked().map(|(text, _)| text);
+            joined.unselect();
+            took
+        };
+        // No square is past the fortieth letter: `$` and `l` stay on
+        // it, and with no break to stand on the line's end isn't taken.
+        joined.point(0, 0);
+        typed(&joined, "v$l");
+        assert_eq!(went(&joined), "1,39");
+        assert_eq!(took(&joined), Some(full.clone()));
+        // One letter short, the break is the row's last square, and
+        // the line's end is taken once.
+        joined.point(0, 1);
+        typed(&joined, "v$l");
+        assert_eq!(went(&joined), "2,39");
+        assert_eq!(took(&joined), Some(format!("{short}\n")));
+        // k keeps to the end over both, and Escape leaves the cursor
+        // where it is, on a letter already.
+        joined.point(0, 2);
+        typed(&joined, "v$k");
+        assert_eq!(went(&joined), "2,39");
+        typed(&joined, "k");
+        assert_eq!(went(&joined), "1,39");
+        joined.unselect();
+        assert_eq!(went(&joined), "1,39", "Normal's cursor on its last letter");
+    }
+
+    #[test]
+    fn a_selection_the_cell_drew_over_leaves_the_cursor_no_break_to_stand_on() {
+        let (joined, _, _) = shown("printf 'one two\\nend'; sleep 30", "end");
+        joined.stand(true);
+        joined.point(0, 0);
+        joined.select(Span::Letters);
+        // The screen holds it no more, and the window hasn't heard
+        // so yet: the cursor is Normal's already.
+        joined.screen.lock().selection = None;
+        joined.go(Motion::LineEnd, 1);
+        assert_eq!(went(&joined), "1,6", "on the line's last letter");
+    }
+
+    #[test]
+    fn g_v_selects_again_what_neovim_s_selects_again_from_every_square() {
+        assert_eq!(answered_as_neovim_s(AGAINS, reselected), [1500, 660, 630]);
+    }
+
+    /// A cell that says sixty lines and `end`, and told to go on
+    /// says twenty more and `more`.
+    const GOES_ON: &str = "stty -echo; lines() { i=$1; while [ $i -le $2 ]; do echo line $i; \
+                           i=$((i+1)); done; }; lines 1 60; printf end; read -r go; \
+                           lines 61 80; printf more; sleep 30";
+
+    #[test]
+    fn g_v_finds_what_was_selected_on_the_lines_a_cell_that_went_on_took_up_the_screen() {
+        let (joined, _, _) = shown_in(GOES_ON, "end", TALL);
+        joined.stand(true);
+        assert_eq!(joined.again(), Err("nothing selected here yet"));
+        joined.go(Motion::Up, 4);
+        joined.select(Span::Lines);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined).1, "line 55");
+        // The keys go to the cell, the selection ending with them,
+        // and come back once the cell has gone on.
+        joined.stand(false);
+        told_until(&joined, "more");
+        joined.stand(true);
+        assert_eq!(stood(&joined).1, "more");
+        let held = |joined: &Joined| (stood(joined).1, joined.picked());
+        let three = ("line 55".to_owned(), Some(Picked::Lines(3)));
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), three, "from the cell's newest");
+        // Over one he's making, that one and the last change places.
+        joined.go(Motion::Down, 1);
+        let two = ("line 56".to_owned(), Some(Picked::Lines(2)));
+        assert_eq!(held(&joined), two, "after j");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), three, "over the one being made");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), two, "and over that one");
+        let (text, _) = joined.yanked().expect("a selection to yank");
+        assert_eq!(text, "line 56\nline 57\n");
+        // What a copy leaves lit is none to select again, and neither
+        // is what `y` takes with nothing selected, lit still or not.
+        joined.unselect();
+        joined.go(Motion::Down, 9);
+        joined.operated(Taken::Lines, 1).expect("a line to yank");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), two, "after y y");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), two, "over the one it made again");
+    }
+
+    #[test]
+    fn g_v_says_why_where_what_was_selected_isn_t_there_to_select_again() {
+        let script = "stty -echo; printf 'one\\ntwo\\nend'; read -r go; \
+                      printf '\\033[1;1Hnew\\033[3;1Hdone'; sleep 30";
+        let (mut joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        joined.select(Span::Letters);
+        joined.go(Motion::Down, 1);
+        joined.unselect();
+        // The cell draws over a row of it.
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell never drew again", |joined| {
+            row(joined, 2) == "done"
+        });
+        let gone = Err("what was selected is no longer on the screen");
+        assert_eq!(joined.again(), gone);
+        assert!(!joined.selects(), "it selected something all the same");
+        // One he's making stays as it is.
+        joined.select(Span::Lines);
+        assert_eq!(joined.again(), gone);
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)));
+        // One the screen itself took away is none to keep in place
+        // of the last, whatever is lit after it.
+        joined.screen.lock().selection = None;
+        joined.operated(Taken::Lines, 1).expect("a line to yank");
+        joined.unselect();
+        assert_eq!(joined.again(), gone, "the yank's lines were kept");
+        // And a window of another size wraps its lines anew: no row
+        // reads as it did, and nothing is kept to look for.
+        joined.select(Span::Lines);
+        joined.unselect();
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        joined.unselect();
+        joined.resize(Size {
+            columns: 30,
+            ..SIZE
+        });
+        assert_eq!(joined.again(), Err("nothing selected here yet"));
+    }
+
+    // A column is counted along the whole line, over the rows the
+    // screen wrapped it across, and past its last letter is that
+    // letter; j and k then keep the square of the row it came to,
+    // or each line's end where it stopped short of a column the
+    // screen is too narrow to have.
+    #[test]
+    fn a_bar_counts_its_column_over_the_rows_a_line_wraps_across() {
+        let long = "a".repeat(usize::from(SIZE.columns) + 4);
+        let lines =
+            format!("abcdefghijklmnopqrs\\nthe second is longer\\n{long} end\\nlast one here");
+        let script = format!("printf '{lines}'; sleep 30");
+        let (joined, _, _) = shown(&script, "last one here");
+        joined.stand(true);
+        joined.point(3, 2);
+        joined.go(Motion::Column, 43);
+        assert_eq!(stood(&joined).0, (2, 3), "onto its second row");
+        joined.go(Motion::Down, 1);
+        assert_eq!(stood(&joined).0, (2, 4), "j keeps that row's square");
+        joined.point(1, 3);
+        joined.go(Motion::Column, 2);
+        assert_eq!(stood(&joined).0, (1, 2), "from the second row to the first");
+        joined.go(Motion::Column, 99);
+        assert_eq!(stood(&joined).0, (7, 3), "past its end, its last letter");
+        joined.go(Motion::Down, 1);
+        assert_eq!(stood(&joined).0, (12, 4), "j to the end of the next");
+        joined.go(Motion::Up, 4);
+        assert_eq!(stood(&joined).0, (18, 0), "and k to each row's end");
+        // The first line's last letter is on the column the count
+        // leaves over the screen's width, and isn't the square asked.
+        joined.go(Motion::Column, 99);
+        joined.go(Motion::Down, 1);
+        assert_eq!(
+            stood(&joined).0,
+            (19, 1),
+            "j kept a column it never reached"
+        );
+    }
+
+    // Neovim counts a line once however its window wraps it, and so
+    // do `+`, `-` and `_` here, which go to its first letter on
+    // whichever of its rows that is.
+    #[test]
+    fn plus_minus_and_underscore_count_a_line_the_screen_wrapped_once() {
+        let long = "a".repeat(usize::from(SIZE.columns) + 4);
+        let script = format!("printf 'a\\nb\\ntop\\n  {long}\\nlast'; sleep 30");
+        let (joined, _, _) = shown(&script, "last");
+        joined.stand(true);
+        joined.point(0, 2);
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined).0, (2, 3), "onto the wrapped line");
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined).0, (0, 5), "over both its rows");
+        joined.go(Motion::FirstAbove, 1);
+        assert_eq!(stood(&joined).0, (2, 3), "back up onto it");
+        joined.point(3, 4);
+        joined.go(Motion::FirstHere, 1);
+        assert_eq!(stood(&joined).0, (2, 3), "from its second row");
+        joined.point(3, 4);
+        joined.go(Motion::FirstAbove, 1);
+        assert_eq!(stood(&joined).0, (0, 2), "up from its second row");
+        joined.go(Motion::FirstHere, 3);
+        assert_eq!(stood(&joined).0, (0, 5), "two lines under the first");
+        // With none under it the cursor stays, and k after it keeps
+        // the column as after any key that went nowhere.
+        joined.go(Motion::Right, 2);
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined).0, (2, 5), "with no line under it");
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).0, (2, 4), "k after it");
+    }
+
+    // A closed fold is one line to them, and none of them opens
+    // it, as going up or down a line opens none in Vim.
+    #[test]
+    fn plus_and_minus_go_over_a_closed_fold_as_one_line_and_open_none() {
+        let joined = on_the_first_run_closed();
+        joined.go(Motion::FirstHere, 1);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "_ on its row");
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined), ((0, 2), "two".into()), "from its row");
+        joined.go(Motion::FirstAbove, 2);
+        assert_eq!(stood(&joined), ((0, 0), "one".into()), "up over it");
+        joined.go(Motion::FirstBelow, 2);
+        assert_eq!(stood(&joined), ((0, 2), "two".into()), "down over it");
+        joined.go(Motion::FirstAbove, 1);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "up onto it");
+        // Onto it from under, the cursor is on its first line: the
+        // box that line is in is where the run opens to.
+        assert!(joined.fold(Fold::Open), "a closed run was no fold to open");
+        assert_eq!(stood(&joined), ((0, 1), FIRST.into()), "on its first box");
+    }
+
+    // `|` goes along the line a closed fold begins with and leaves
+    // it closed, as Vim's does, where `l` and `$` open it.
+    #[test]
+    fn a_bar_on_a_closed_fold_goes_along_its_first_line_and_leaves_it_closed() {
+        let joined = on_the_first_run_closed();
+        joined.go(Motion::Column, 3);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "| opened it");
+        let along = joined.screen.lock().vi_mode_cursor.point.column.0;
+        assert_eq!(along, 2, "| on a closed fold went nowhere along its line");
+        joined.go(Motion::Right, 1);
+        assert_ne!(stood(&joined).1, CLOSED, "l left it closed");
+    }
+
+    // Neovim counts a line once however its window wraps it, and so
+    // does a count before `$` here, where j and k go by the rows.
+    #[test]
+    fn a_count_before_a_line_s_end_counts_a_line_the_screen_wrapped_once() {
+        let long = "a".repeat(usize::from(SIZE.columns) + 4);
+        let script = format!("printf 'top\\n{long} end\\nlast'; sleep 30");
+        let (joined, _, _) = shown(&script, "last");
+        joined.stand(true);
+        joined.point(0, 0);
+        joined.go(Motion::LineEnd, 2);
+        assert_eq!(stood(&joined).0, (7, 2), "the wrapped line's own end");
+        joined.point(0, 0);
+        joined.go(Motion::LineEnd, 3);
+        assert_eq!(stood(&joined).0, (3, 3), "the line under the wrapped one");
+        joined.point(5, 1);
+        joined.go(Motion::LineEnd, 2);
+        assert_eq!(
+            stood(&joined).0,
+            (3, 3),
+            "from the wrapped line's first row"
+        );
+        // And k after it keeps to the end of each row it goes by.
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).0, (7, 2), "up a row");
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).0, (39, 1), "up another");
+    }
+
+    // A closed fold is one line to Vim's count before `$`, and one
+    // the cursor ends in is opened, as by any key along a line.
+    #[test]
+    fn a_count_before_a_line_s_end_goes_over_a_closed_fold_as_one_line() {
+        let joined = on_the_first_run_closed();
+        joined.go(Motion::LineEnd, 2);
+        assert_eq!(stood(&joined), ((2, 2), "two".into()), "from its row");
+        assert_eq!(read(&joined)[1], CLOSED, "the fold it left was opened");
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((2, 0), "one".into()), "k to each end");
+        joined.go(Motion::LineEnd, 3);
+        assert_eq!(stood(&joined), ((2, 2), "two".into()), "from over it");
+        assert_eq!(read(&joined)[1], CLOSED, "the fold gone over was opened");
+        joined.go(Motion::Up, 2);
+        joined.go(Motion::LineEnd, 2);
+        assert_eq!(stood(&joined), ((9, 1), "$ ran this".into()), "into it");
     }
 
     #[test]
@@ -1948,6 +2717,13 @@ mod tests {
             (Motion::BigWordEnd, 1, 10),
             (Motion::WordBack, 1, 8),
             (Motion::WordEnd, 2, 10),
+            // Back to the end of the word before, as Vim's `ge`
+            // goes, a run of marks being a word, and `gE` to the end
+            // before a blank.
+            (Motion::WordEndBack, 1, 9),
+            (Motion::WordEndBack, 2, 6),
+            (Motion::BigWordEndBack, 1, 3),
+            (Motion::BigWordEndBack, 3, 0),
         ];
         for (nth, (motion, times, column)) in goes.into_iter().enumerate() {
             joined.go(motion, times);
@@ -2211,10 +2987,11 @@ mod tests {
         after("g g", (5, 0), "line 1", 49);
         joined.scroll(Move::Bottom);
         after("G", (2, 11), "end", 0);
-        // A selection's end goes with the cursor.
+        // A selection's end goes with the cursor, which after `$`
+        // stands on the line's break while he selects.
         joined.select(Span::Lines);
         joined.scroll(Move::Line(59));
-        after("59G selecting", (6, 9), "line 59", 0);
+        after("59G selecting", (7, 9), "line 59", 0);
         assert_eq!(joined.picked(), Some(Picked::Lines(3)), "V then 59G");
     }
 
@@ -2506,19 +3283,19 @@ mod tests {
         // A screen back is two rows short of one, the cursor left the
         // margin over its last row: on a line too short for its
         // column, which the next line down gives it back.
-        joined.scroll(Move::Screen { back: true });
+        joined.scroll(Move::Screens(1));
         after("a screen back", ((5, 7), "line 8", 19));
         joined.go(Motion::Down, 2);
         after("two j", ((6, 7), "line 10", 17));
         // And a screen on leaves it the margin under the first row.
-        joined.scroll(Move::Screen { back: false });
+        joined.scroll(Move::Screens(-1));
         after("a screen on", ((6, 4), "line 17", 7));
         joined.scroll(Move::Half { back: false });
         after("half on", ((6, 4), "line 23", 1));
         // Past the newest screenful the view goes on as his editor's
         // does, two of its lines left over the last and rows of
         // nothing under it, and the cursor to the last line.
-        joined.scroll(Move::Screen { back: false });
+        joined.scroll(Move::Screens(-1));
         after("a screen on to the end", ((2, 2), "end", 0));
         // To an end the cursor keeps its column too, or the line's
         // last letter where it's shorter.
@@ -2530,6 +3307,38 @@ mod tests {
         joined.scroll(Move::Top);
         joined.scroll(Move::Bottom);
         after("the bottom", ((2, 11), "end", 0));
+    }
+
+    #[test]
+    fn a_count_before_half_a_screen_is_what_half_is_until_the_cell_has_other_rows() {
+        let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (mut joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // How far back each move in turn leaves the view.
+        let backs = |joined: &Joined, moves: &[Move]| -> Vec<usize> {
+            let after = |by: &Move| {
+                joined.scroll(*by);
+                joined.back()
+            };
+            moves.iter().map(after).collect()
+        };
+        let (on, back) = (Move::Half { back: false }, Move::Half { back: true });
+        // Half of twelve rows is six, until a count says two, and
+        // then three: whichever way the count went, both go by it.
+        let moves = [back, Move::Along(2), back, on, Move::Along(-3), back, on];
+        assert_eq!(backs(&joined, &moves), [6, 8, 10, 8, 5, 8, 5]);
+        // At another width half a screen is still what he said, and
+        // with other rows it's half of them again.
+        joined.resize(Size {
+            columns: TALL.columns + 2,
+            ..TALL
+        });
+        let from = joined.back();
+        assert_eq!(backs(&joined, &[back]), [from + 3], "at another width");
+        joined.resize(Size { rows: 10, ..TALL });
+        let from = joined.back();
+        assert_eq!(backs(&joined, &[back]), [from + 5], "with other rows");
     }
 
     /// A cell that draws thirty lines and, told to, clears its screen
@@ -3144,7 +3953,7 @@ mod tests {
                       printf '\\033[?1049l'; sleep 30";
         let (joined, _, _) = shown_in(script, "end", TALL);
         joined.stand(true);
-        joined.scroll(Move::Screen { back: false });
+        joined.scroll(Move::Screens(-1));
         // His margin is kept from the window's first row, on the
         // screen's own rows under the cell's last line.
         let under = ((0, 4), String::new());
@@ -3395,9 +4204,11 @@ mod tests {
         joined.select(Span::Lines);
         joined.unselect();
         told_until(&joined, "more");
+        // Normal's cursor is back on the last letter of the line he
+        // selected, from the square past it the cell's own stood on.
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((3, 5), "more".into()), 0)
+            (((2, 5), "more".into()), 0)
         );
     }
 
@@ -3655,7 +4466,7 @@ mod tests {
             |joined| drop(joined.operated(Taken::Lines, 1)),
             |joined| joined.point(0, 0),
             |joined| joined.scroll(Move::Half { back: true }),
-            |joined| joined.scroll(Move::Screen { back: true }),
+            |joined| joined.scroll(Move::Screens(1)),
             |joined| joined.scroll(Move::Put(Put::Top)),
             |joined| drop(row(joined, 0)),
         ];
@@ -3868,6 +4679,34 @@ mod tests {
         // `#` seeks it back, and `n` after it goes back again.
         assert_eq!(joined.seek(&word(true, 1)), Some(Found::At(None)));
         assert_eq!(stood(&joined).0, (6, 1));
+        let again = Seek::Again {
+            turned: false,
+            times: 1,
+        };
+        assert_eq!(joined.seek(&again), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (0, 0));
+    }
+
+    #[test]
+    fn g_star_seeks_the_word_under_the_cursor_inside_longer_ones_and_g_hash_back() {
+        let script = "printf 'one two\\ntones one\\n\\none end'; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        let part = |back: bool, times: u32| Seek::Part { back, times };
+        // The cell's own cursor is past the last word of its line.
+        assert_eq!(joined.seek(&part(false, 1)), Some(Found::Wordless));
+        // From the word's start, and the one in `tones` is a match.
+        joined.go(Motion::WordBack, 2);
+        let round = Some(Found::At(Some(End::Bottom)));
+        assert_eq!(joined.seek(&part(false, 1)), round);
+        assert_eq!(stood(&joined).0, (0, 0));
+        assert_eq!(joined.found(), Some(Place { nth: 1, of: 4 }));
+        // A count goes that many on, past the one in `tones`.
+        assert_eq!(joined.seek(&part(false, 2)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (6, 1));
+        // `g#` seeks it back, and `n` after it goes back again.
+        assert_eq!(joined.seek(&part(true, 1)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (1, 1));
         let again = Seek::Again {
             turned: false,
             times: 1,
@@ -4384,17 +5223,17 @@ mod tests {
             joined.go(Motion::Up, 1);
             assert_eq!(stood(&joined).0, wanted, "k went elsewhere");
         }
-        // l stops on a line's last letter, and from there j keeps to
-        // each line's last where the line is shorter.
+        // l stops on a line's last letter, and from a line's end j
+        // and k keep to each line's end, as Vim's do after `$`.
         joined.go(Motion::LineEnd, 1);
         joined.go(Motion::Right, 3);
         assert_eq!(stood(&joined).0, (6, 0), "l went past the line's end");
         joined.go(Motion::Down, 3);
         assert_eq!(stood(&joined).0, (3, 3), "j kept a column the line hasn't");
-        // A line put elsewhere in the view leaves that column wanted.
+        // A line put elsewhere in the view leaves that end wanted.
         joined.scroll(Move::Put(Put::Middle));
         joined.go(Motion::Up, 1);
-        assert_eq!(stood(&joined).0, (6, 2), "z z forgot the column k wants");
+        assert_eq!(stood(&joined).0, (9, 2), "z z forgot the end k wants");
         joined.go(Motion::Down, 1);
         // A copy by lines leaves it on the first of them.
         joined.select(Span::Lines);
@@ -4695,14 +5534,15 @@ mod tests {
         let lit = selected(&joined);
         assert_eq!(on(&lit, 1), across, "a fold between a selection's ends");
         // By letters from the line over it, it ends at the end of
-        // the fold's last line.
+        // the fold's last line, past its last letter, and so takes
+        // that line's end too, as Vim's does.
         joined.unselect();
         joined.select(Span::Letters);
         joined.go(Motion::Down, 1);
         assert_eq!(joined.picked(), Some(Picked::Lines(4)), "v onto the fold");
         assert_eq!(on(&selected(&joined), 1), across, "the fold's row under v");
         let (text, _) = joined.yanked().expect("a selection to yank");
-        assert_eq!(text, "one\n$ ran this\n\nand this", "what v copied");
+        assert_eq!(text, "one\n$ ran this\n\nand this\n", "what v copied");
         // Open, a selection holds the lines it's on and no more.
         joined.unselect();
         assert!(joined.fold(Fold::OpenAll), "the folds weren't opened");

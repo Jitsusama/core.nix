@@ -603,8 +603,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
-                        Does::OtherEnd => self.joined.other_end(),
-                        Does::Object(object, times) => self.takes(object, times),
+                        Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
@@ -7899,6 +7898,37 @@ mod tests {
     }
 
     #[test]
+    fn g_v_selects_again_what_was_last_selected_on_the_cell_or_the_line_says_why_not() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gv");
+        let none = (" NOR", "nothing selected here yet");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        assert_eq!(lit(&opened), vec![], "it lit something all the same");
+        // One by letters that Escape ended, from wherever he's gone.
+        opened.type_in("2k0vej");
+        let was = lit(&opened);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("jgv");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"));
+        assert_eq!(lit(&opened), was);
+        // The keys move the end the cursor was at.
+        opened.type_in("k");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        // One by lines that y ended is by lines again, over what the
+        // copy left lit.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("jygv");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(lit(&opened).len(), 8 + 11);
+        // And Escape ends it as it ends any.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(at_left(&opened.rows()[7]), " NOR");
+        assert_eq!(lit(&opened), vec![], "ended, it's lit still");
+    }
+
+    #[test]
     fn v_and_capital_v_select_on_the_cell_as_vim_s_visual_mode_and_the_line_says_how_much() {
         let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
         opened.until("five");
@@ -8072,18 +8102,15 @@ mod tests {
             (caret.column, caret.row)
         };
         // Where Normal first stands is a square past the cell's last
-        // letter: selected, it holds nothing, and his clipboard is
-        // left as it was.
+        // letter, the line's break: selected, it holds no letter, and
+        // `y` takes the line's end alone, as his editor's does.
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
         let before = opened.window.aside.len();
         opened.type_in("y");
         let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
-        assert!(
-            !wrote.contains("\u{1b}]52;"),
-            "nothing was copied: {wrote:?}"
-        );
-        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
+        // A line's end alone, as the clipboard is handed it.
+        assert!(wrote.contains("\u{1b}]52;c;Cg==\u{1b}\\"), "{wrote:?}");
         opened.type_in("k0lve");
         assert_eq!(stands(&opened), (4, 1));
         let before = opened.window.aside.len();
@@ -8127,6 +8154,26 @@ mod tests {
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
+    }
+
+    #[test]
+    fn y_on_the_break_of_the_screen_s_last_line_copies_nothing_and_says_so() {
+        let mut opened = opened("printf '1\\n2\\n3\\n4\\n5\\n6\\nlast'; sleep 30");
+        opened.until("last");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // The square past the letters of the screen's last line has
+        // no line's end after it to take, as the last line of a
+        // buffer of his editor's has none: his clipboard is left be.
+        opened.type_in("v");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        assert!(
+            !wrote.contains("\u{1b}]52;"),
+            "nothing was copied: {wrote:?}"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
     }
 
     #[test]

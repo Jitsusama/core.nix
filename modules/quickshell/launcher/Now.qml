@@ -160,6 +160,14 @@ Provider {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
     }
 
+    // The reader's program, as the reader's own provider is given it and falls back
+    // (ReaderProgram.qml), "" on a machine that has no reader: what reads the markdown
+    // copy of a room's file (openLook).
+    readonly property string readerProgram: {
+        const reads = source("reader");
+        return reads === null ? "" : String(reads.settings.reader ?? "reader");
+    }
+
     // The weather here, as its answer says it, kept from one asking to the
     // next: read when the launcher opens, so it's there before Joel steps
     // into Now, and again whenever the weather hears from Open-Meteo. Its
@@ -1352,6 +1360,23 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
+        } else if (LookWants.opensCopy(one)) {
+            // A room's file, its words carried by its want (LookWants.js's carried): the
+            // room's path names nothing here, so they're written to a file of this
+            // machine's own and that is opened, once it's whole (lookCopied). One that
+            // couldn't be written opened nothing, so it's answered nothing and stays his
+            // to open: answered as seen, its session was told he read words that never
+            // reached his screen, and the look left his list (#9420's round). He's told
+            // so at once, or the walk that asked is (copyUnwritten).
+            // Written, it's opened by what LookWants.js's copied names for it: the reader
+            // by its own program for markdown, never what the desktop takes the file for.
+            const copy = LookWants.copied(one, readerProgram);
+            const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
+            if (!lookCopied(one, at)) {
+                copyUnwritten(one);
+                return false;
+            }
+            Niri.spawn(copy.by.concat([at]));
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
@@ -1368,6 +1393,66 @@ Provider {
         if (one.state === "waiting" || one.state === "quiet")
             settleLook(one, "opened", waitingSaid("openedHow", {}));
         return true;
+    }
+
+    // Says that look `one`'s copy couldn't be written, so nothing opened, where he
+    // reads it at once. Left for his next opening, a press that showed nothing said
+    // nothing either, and the word lapsed unread a quarter hour on (ToldShut.js's
+    // LAPSES_MS; #9430's round). Return on its row or its Open runs this with the
+    // launcher still up, which then stays, its foot saying so (the launcher's
+    // stayUp). An Open that waits for the launcher to be gone, as a look done with
+    // is opened from History (openServed), runs this with it shut, so it's opened
+    // to say so, his first keys held back, as a session that can't be gone to is
+    // said (goToCell's toldHere), which opens nothing over a launcher that stayed.
+    // Asked from outside (the launcher's walking) nothing stays or opens, as no
+    // press of his asked it, and the walk is told why, so it answers refused: told
+    // nothing, it answered done for a look that opened nothing.
+    function copyUnwritten(one) {
+        const why = waitingSaid("copyUnwritten", {});
+        const launcher = provider.launcher ?? null;
+        launcher?.tellOnOpen([[why, ""]], true, one.id);
+        if (launcher?.walking === true) {
+            launcher.walkRefused(why);
+            return;
+        }
+        launcher?.stayUp?.();
+        launcher?.toldHere();
+    }
+
+    // Writes the copy of a room's file that carried look `one` opens to `at`, in the
+    // shell's runtime folder, which is his alone. Whether it was written: whole before
+    // it's opened, the shell waiting on it, so what opens it never reads half. Each
+    // copy is written by a FileView of its own. One kept for them all wrote nothing,
+    // and said nothing, where the words were those it last wrote, whatever its path:
+    // a second Open of one look opened nothing, nor did a look carrying the same words
+    // as the last, whose file was never made; and both its words, written or not, come
+    // before setText returns (Quickshell 0.3.2, tried 2026-12-10). One that couldn't
+    // be written is said in the journal with the look it was of and where.
+    function lookCopied(one, at) {
+        const copy = lookCopying.createObject(provider, { path: at });
+        let failed = null;
+        let wrote = false;
+        copy.saved.connect(() => {
+            wrote = true;
+        });
+        copy.saveFailed.connect(error => {
+            failed = FileViewError.toString(error);
+        });
+        copy.setText(one.text);
+        copy.destroy();
+        if (!wrote)
+            console.warn(`Now: the copy of look ${Presented.quoted(one.id)}'s file wasn't `
+                + `written to ${Presented.quoted(at)} (${failed ?? "no word of the write"}),`
+                + " so nothing opened and the look stays unanswered");
+        return wrote;
+    }
+    Component {
+        id: lookCopying
+        FileView {
+            preload: false
+            blockWrites: true
+            printErrors: false
+        }
     }
 
     // Which live session each cell is now, as the agents daemon serves it
@@ -1402,38 +1487,84 @@ Provider {
     // runs once the launcher has shut: that its session has ended, has
     // moved on to another quest where it's still held (Looks.js's movedOn),
     // or isn't heard yet while no session here was (the launcher's goneSaid).
-    // Over a launcher or a talk line Joel has up by then it says nothing
-    // on screen, as toldGone never opens over what he's typing, and only
-    // the journal says so. The journal names what the look led by, so a
-    // report reads why. One held that can't be gone to, as one on another
-    // machine no holder keeps, opens the launcher to say why the same way
-    // (toldHere). Whether it went: a parked one whose wake is refused later
-    // says why on the foot, and still counts, since the wake was asked; one
-    // refused at once, by a node out of reach, didn't go (Sessions.wakeToGo).
+    // Over a talk line Joel has up by then it says nothing on screen, as
+    // toldGone never opens over what he's typing, and only the journal
+    // says so; over the launcher itself its foot says it, and a walk is
+    // told why whatever is up (goneOver). The journal names what the look
+    // led by and which of these was done, so a report reads why. One held
+    // that can't be gone to, as one on another machine no holder keeps,
+    // opens the launcher to say why the same way (toldHere), or keeps one
+    // still up for what its foot says (keptFor). Whether it went: a parked
+    // one whose wake is refused later says why on the foot, and still
+    // counts, since the wake was asked; one refused at once, by a node out
+    // of reach, didn't go (Sessions.wakeToGo).
     function goToCell(one) {
         const cell = lookCell(one);
         if (cell === null) {
             const moved = Looks.movedOn(one, Sessions.running, Sessions.parked);
-            const told = provider.launcher?.toldGone(moved) === true;
+            const told = provider.launcher?.toldGone(moved) === true ? "told"
+                : goneOver(moved);
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
                 + ` quest ${JSON.stringify(one.quest ?? null)},`
                 + ` session ${JSON.stringify(one.session ?? null)}, the daemon says`
                 + ` ${JSON.stringify(Looks.cellGoes(one, cellsDaemon.held))},`
-                + ` ${moved ? "moved on" : "gone"}, ${told ? "told" : "not told, in use"}`);
+                + ` ${moved ? "moved on" : "gone"}, ${told}`);
             return false;
         }
         if (!Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)) {
             // Agents' refusedGoing has opened the launcher to say why already; this
-            // opens it for a refusal said no other way.
-            const told = provider.launcher?.toldHere() === true;
+            // opens it for a refusal said no other way. Never for an act asked from
+            // outside (the launcher's walking), which is no press of his: opened,
+            // it would take the keys from whatever he types in.
+            const walked = provider.launcher?.walking === true;
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
                 + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to,`
-                + ` ${told ? "told here" : "told already, or the launcher in use"}`);
+                + ` ${walked ? "asked from outside, so the launcher stays shut" : keptFor()}`);
             return false;
         }
         return true;
+    }
+    // Says a look's session is gone where toldGone says nothing, as it
+    // does over a launcher in use: up, still opening, or a talk line. A
+    // look raised as a want runs its Open, and its row's Return, at once
+    // (lookRow's `now`), so the launcher is up as it runs; shut a frame on
+    // by that Return, the press showed nothing and said nothing (Y2YBTS's
+    // finding from #9446's round). A walk is told why first, whatever is
+    // up, and nothing is said on his foot or asked to stay: told only
+    // where the launcher was open, a walk over his talk line was answered
+    // done for a look that opened nothing. Else, over the launcher itself,
+    // the foot says it and the launcher is asked to stay, as for a copy
+    // that couldn't be written (copyUnwritten). What it did, for the
+    // journal.
+    function goneOver(moved) {
+        const launcher = provider.launcher ?? null;
+        if (launcher?.walking === true) {
+            launcher.walkRefused(launcher.goneSaid(moved).why);
+            return "its walk told why";
+        }
+        if (launcher?.open !== true)
+            return "not told, in use";
+        const gone = launcher.goneSaid(moved);
+        launcher.toldThat(gone.gone, gone.why);
+        launcher.stayUp?.();
+        return "said on the foot of a launcher kept up";
+    }
+    // What a press whose session couldn't be gone to did for its why, for
+    // the journal: opened the launcher to say it (toldHere), or kept one
+    // still up for what its foot says (Agents' refusedGoing), which the
+    // Return that ran the act would else shut a frame on. An act run late
+    // over a launcher opened since asks it to stay with no Return reading
+    // that, which harms nothing: a Return forgets it before it runs its act.
+    function keptFor() {
+        const launcher = provider.launcher ?? null;
+        if (launcher?.toldHere() === true)
+            return "the launcher opened to say why";
+        if (launcher?.open !== true)
+            return "told already, or in use";
+        launcher.stayUp?.();
+        return "a launcher still up kept for what its foot says";
     }
 
     // What a look's row does with the cell behind it (Joel, 2026-11-16:
@@ -1959,8 +2090,12 @@ Provider {
             fact("since", one.since === null ? "" : say.clock(one.since)),
             fact("resolved", waits ? "" : ForYou.historySide(one, say)),
             // What it points at, short; its whole address with its id in
-            // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12).
-            fact("target", ForYou.pointsAt(one.kind, target, say))
+            // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12). A
+            // room's file carried by its want points at nothing here, so
+            // it says what its Open opens: a copy, or only its start.
+            fact("target", LookWants.opensSaid(one) === ""
+                ? ForYou.pointsAt(one.kind, target, say)
+                : waitingSaid(LookWants.opensSaid(one), {}))
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
             title: one.title,

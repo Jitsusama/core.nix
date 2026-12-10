@@ -103,14 +103,17 @@ pub enum Step {
 pub enum Move {
     /// By lines, back where it's more than none.
     Lines(i32),
-    /// By half a screen, back or on.
+    /// By half a screen, back or on, or by what a count last made
+    /// of it.
     Half {
         back: bool,
     },
-    /// By a screen, back or on.
-    Screen {
-        back: bool,
-    },
+    /// By lines as half a screen goes, the cursor with the view, back
+    /// where it's more than none: half a screen is as many from then
+    /// on, as Vim's `scroll` is after a count.
+    Along(i32),
+    /// By screens, back where it's more than none.
+    Screens(i32),
     Top,
     Bottom,
     /// To the line a count names, the oldest the screen keeps its
@@ -191,9 +194,12 @@ impl Fold {
 }
 
 /// How Normal's cursor moves, each as Vim's key of the same work
-/// moves one: by a square or a line, to a word's start or end, by
-/// Vim's small word or its big one, to an end of its line, by
-/// paragraphs, to the next line that holds nothing or the one before,
+/// moves one: by a square or a line, to a word's start or end or back
+/// to the end of the one before, by Vim's small word or its big one,
+/// to an end of its line or its
+/// first letter, to the first letter of a line below or above as
+/// Vim's `+`, `-` and `_` go, to the square of its line a count
+/// names as Vim's `|` goes, by paragraphs, to the next line that holds nothing or the one before,
 /// to a letter of its line, or to the other end of a bracket on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -207,8 +213,15 @@ pub enum Motion {
     BigWordOn,
     BigWordBack,
     BigWordEnd,
+    WordEndBack,
+    BigWordEndBack,
     LineStart,
+    LineFirst,
     LineEnd,
+    FirstBelow,
+    FirstAbove,
+    FirstHere,
+    Column,
     ParagraphOn,
     ParagraphBack,
     Letter(Letter),
@@ -243,9 +256,14 @@ impl Motion {
             'B' => Self::BigWordBack,
             'E' => Self::BigWordEnd,
             '0' => Self::LineStart,
+            '^' => Self::LineFirst,
             '}' => Self::ParagraphOn,
             '{' => Self::ParagraphBack,
             '%' => Self::Match,
+            '+' => Self::FirstBelow,
+            '-' => Self::FirstAbove,
+            '_' => Self::FirstHere,
+            '|' => Self::Column,
             _ => Self::LineEnd,
         }
     }
@@ -271,13 +289,16 @@ pub enum Seek {
     /// many matches as the count before the key said, and kept as
     /// the pattern.
     Word { back: bool, times: u32 },
+    /// The same word is sought wherever it is, inside a longer word
+    /// too, as Vim's `g*` and `g#` seek it.
+    Part { back: bool, times: u32 },
     /// What's selected is sought as the word is, wherever it is, and
     /// kept as the pattern.
     Picked { back: bool, times: u32 },
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
-const MOVES: &str = "hjklwbeWBE0$}{%";
+const MOVES: &str = "hjklwbeWBE0^$}{%+-_|";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -316,6 +337,9 @@ pub enum Does {
     /// The selection takes an object in, that many of it: the word
     /// under Normal's cursor, as his editor's `iw` and `aw` take it.
     Object(Object, u32),
+    /// What was last selected on the cell's screen is selected again,
+    /// as his editor's `gv` selects its last area again.
+    Reselect,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1005,14 +1029,15 @@ impl Modes {
     /// Takes a pair's first key, which waits for its second. A count
     /// goes with it but after a bracket, whose pair with itself goes
     /// that many parts on, after `g`, whose pair with itself goes to
-    /// the line of that number, after a key to a letter of the line,
+    /// the line of that number, after `z`, whose keys that put a line
+    /// at a row put that one, after a key to a letter of the line,
     /// which goes to that many on, and after the key an object begins
     /// with, which takes that many. The key waiting is said where a
     /// count is, after the count it keeps, as his editor's `showcmd`
     /// says them.
     fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
         self.pair = Some((pair, now));
-        self.count = count.filter(|_| "][gfFtTia".contains(pair));
+        self.count = count.filter(|_| "][gzfFtTia".contains(pair));
         let kept = self.count.map(|count| count.to_string());
         self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }
@@ -1140,6 +1165,11 @@ impl Modes {
             _ if between.is_some() => between.unwrap_or_default(),
             // Vim's own key for a page's outline.
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
+            // And its four for the cursor's word and the word before.
+            (Some('g'), KeyCode::Char(to @ ('*' | '#' | 'e' | 'E'))) if plain => after_g(to, count),
+            // And its pair for the last selection again, which takes
+            // no count there either: one typed is spent.
+            (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -1147,12 +1177,10 @@ impl Modes {
                 vec![Does::Part { back, times }]
             }
             // Vim's own keys for where in the view the cursor's line
-            // is, the cursor left on it.
-            (Some('z'), KeyCode::Char(row)) if plain && Put::by(row).is_some() => Put::by(row)
-                .map(Move::Put)
-                .map(Does::Scroll)
-                .into_iter()
-                .collect(),
+            // is, the cursor left on it, or a count's line.
+            (Some('z'), KeyCode::Char(row)) if plain && Put::by(row).is_some() => {
+                placed(Put::by(row), count)
+            }
             // Vim's own keys for the folds of a page, which here are
             // the boxes of the cell's screen.
             (Some('z'), KeyCode::Char(fold)) if plain && Fold::by(fold).is_some() => {
@@ -1323,10 +1351,11 @@ impl Modes {
     /// where one is typed, and the keys that begin typing there go
     /// back to the prompt. Every row answers what was typed, so `n`
     /// and `N` go to the next and the one before, round the ends.
-    /// `dd`, and `d` over rows selected, have the window ask whether
-    /// to close the cells among them. Escape closes nothing here
-    /// either: `:q` and `Z Z` close the finder, as they close a
-    /// window of his editor's.
+    /// `yy` and `Y` copy the chosen row, or a count of them, and
+    /// `y` or `Y` the rows selected. `dd`, and `d` over them, have
+    /// the window ask whether to close the cells among them. Escape
+    /// closes nothing here either: `:q` and `Z Z` close the finder,
+    /// as they close a window of his editor's.
     fn listed(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         let count = self.count.take();
@@ -1382,9 +1411,12 @@ impl Modes {
                 return vec![];
             }
             // Over rows selected `y` copies them at once, as it
-            // copies a selection of his editor's, and Ctrl+C does as
-            // it does over a selection anywhere.
-            (_, KeyCode::Char('y')) if plain && self.rows => return self.copies(now, None),
+            // copies a selection of his editor's, `Y` the same, a
+            // row being whole already, and Ctrl+C does as it does
+            // over a selection anywhere. With none selected `Y` is
+            // `y y`: a row has no letters for it to stop short of.
+            (_, KeyCode::Char('y' | 'Y')) if plain && self.rows => return self.copies(now, None),
+            (_, KeyCode::Char('Y')) if plain => return self.copies(now, count),
             (_, KeyCode::Char('c')) if control && self.rows => return self.copies(now, None),
             (_, KeyCode::Char('d')) if plain && self.rows => return self.ends(None),
             // As many changes taken back as were counted, one where
@@ -1519,27 +1551,61 @@ fn moves(letter: char, count: Option<u32>) -> Does {
     }
 }
 
+/// What one of four keys does after `g`: at `*` or `#` the word
+/// under the cursor is sought wherever it is, on or back, and at `e`
+/// or `E` the cursor goes back to the end of the word before, by
+/// Vim's small word or its big one; each as many times as counted.
+fn after_g(key: char, count: Option<u32>) -> Vec<Does> {
+    let times = count.unwrap_or(1);
+    vec![match key {
+        'e' => Does::Go(Motion::WordEndBack, times),
+        'E' => Does::Go(Motion::BigWordEndBack, times),
+        way => Does::Seek(Seek::Part {
+            back: way == '#',
+            times,
+        }),
+    }]
+}
+
+/// What a key that puts a line at a row of the view does: the line
+/// the cursor is on, or after a count the line of that number, which
+/// the cursor goes to first, as Vim's does, past the last the last.
+fn placed(at: Option<Put>, count: Option<u32>) -> Vec<Does> {
+    let line = count.map(Move::Line);
+    (line.into_iter().chain(at.map(Move::Put)))
+        .map(Does::Scroll)
+        .collect()
+}
+
 /// Where a key that moves normal's view moves it, as Vim's own do,
 /// or takes the cursor to in the view as it stands: to a row a count
 /// names from its first or its last. A count before `G` names a line
-/// of the screen's, as one before `g g` does.
+/// of the screen's, as one before `g g` does, and one before Ctrl+E
+/// or Ctrl+Y is that many lines. One before Ctrl+F or Ctrl+B is
+/// that many screens, and one before Ctrl+D or Ctrl+U the lines half
+/// a screen is, then and after.
 fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
+    let lines = i32::try_from(count.unwrap_or(1)).unwrap_or(i32::MAX);
     let control = key.modifiers == KeyModifiers::CONTROL;
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     match key.code {
         KeyCode::Char('G') if plain => Some(count.map_or(Move::Bottom, Move::Line)),
-        KeyCode::Char('e') if control => Some(Move::Lines(-1)),
-        KeyCode::Char('y') if control => Some(Move::Lines(1)),
-        KeyCode::Char('d') if control => Some(Move::Half { back: false }),
-        KeyCode::Char('u') if control => Some(Move::Half { back: true }),
-        KeyCode::Char('f') if control => Some(Move::Screen { back: false }),
-        KeyCode::Char('b') if control => Some(Move::Screen { back: true }),
-        KeyCode::PageDown => Some(Move::Screen { back: false }),
-        KeyCode::PageUp => Some(Move::Screen { back: true }),
+        KeyCode::Char('e') if control => Some(Move::Lines(-lines)),
+        KeyCode::Char('y') if control => Some(Move::Lines(lines)),
+        KeyCode::Char('d') if control => Some(count.map_or(HALF_ON, |_| Move::Along(-lines))),
+        KeyCode::Char('u') if control => Some(count.map_or(HALF_BACK, |_| Move::Along(lines))),
+        KeyCode::Char('f') if control => Some(Move::Screens(-lines)),
+        KeyCode::Char('b') if control => Some(Move::Screens(lines)),
+        KeyCode::PageDown => Some(Move::Screens(-lines)),
+        KeyCode::PageUp => Some(Move::Screens(lines)),
         KeyCode::Char(row) if plain => Put::of(row).map(|row| Move::Onto(row, count.unwrap_or(1))),
         _ => None,
     }
 }
+
+/// Half a screen on, and back, where no count says how many lines.
+const HALF_ON: Move = Move::Half { back: false };
+const HALF_BACK: Move = Move::Half { back: true };
 
 /// A key by the name a note says it in.
 fn named(code: KeyCode, control: bool, plain: bool) -> String {
@@ -2258,7 +2324,7 @@ mod tests {
             assert!(!modes.still_held(&back, at), "Ctrl+B was taken for b held");
             assert_eq!(
                 modes.take(&back, pi(), at),
-                [Does::Scroll(Move::Screen { back: true })]
+                [Does::Scroll(Move::Screens(1))]
             );
         }
     }
@@ -3015,7 +3081,7 @@ mod tests {
 
     /// Each letter that moves Normal's cursor, with where Vim's own
     /// key goes.
-    pub(super) const GOES: [(char, Motion); 15] = [
+    pub(super) const GOES: [(char, Motion); 20] = [
         ('h', Motion::Left),
         ('j', Motion::Down),
         ('k', Motion::Up),
@@ -3027,10 +3093,15 @@ mod tests {
         ('B', Motion::BigWordBack),
         ('E', Motion::BigWordEnd),
         ('0', Motion::LineStart),
+        ('^', Motion::LineFirst),
         ('$', Motion::LineEnd),
         ('}', Motion::ParagraphOn),
         ('{', Motion::ParagraphBack),
         ('%', Motion::Match),
+        ('+', Motion::FirstBelow),
+        ('-', Motion::FirstAbove),
+        ('_', Motion::FirstHere),
+        ('|', Motion::Column),
     ];
 
     #[test]
@@ -3069,6 +3140,21 @@ mod tests {
             pressed(&mut modes, &[letter('3'), letter('}')]),
             [Does::Go(Motion::ParagraphOn, 3)],
             "a count before the key is so many paragraphs"
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('3'), letter('$')]),
+            [Does::Go(Motion::LineEnd, 3)],
+            "a count before a line's end is lost"
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('3'), letter('_')]),
+            [Does::Go(Motion::FirstHere, 3)],
+            "a count before _ is lost"
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('1'), letter('2'), letter('|')]),
+            [Does::Go(Motion::Column, 12)],
+            "a count before | isn't the column it names"
         );
         // One before % makes it another key: to that percent of the
         // way down, where alone it's to a bracket's other end.
@@ -3162,13 +3248,41 @@ mod tests {
                 Move::Lines(-1),
                 Move::Half { back: true },
                 Move::Half { back: false },
-                Move::Screen { back: true },
-                Move::Screen { back: false },
+                Move::Screens(1),
+                Move::Screens(-1),
                 Move::Top,
                 Move::Bottom,
             ]
             .map(Does::Scroll)
         );
+        // A count before a line on or back is that many lines, and
+        // is spent by it.
+        let held = |with: char| key(KeyCode::Char(with), CONTROL);
+        let twelve = [letter('1'), letter('2'), held('y'), held('y')];
+        let mut counted = pressed(&mut modes, &[letter('3'), held('e')]);
+        counted.extend(pressed(&mut modes, &twelve));
+        let lines = [Move::Lines(-3), Move::Lines(12), Move::Lines(1)];
+        assert_eq!(counted, lines.map(Does::Scroll));
+    }
+
+    #[test]
+    fn a_count_before_a_screen_is_that_many_and_before_half_a_screen_its_lines() {
+        let mut modes = normal();
+        let held = |with: char| key(KeyCode::Char(with), CONTROL);
+        let paged = [letter('2'), held('f'), letter('3'), held('b'), held('b')];
+        let halved = [letter('7'), held('d'), held('d'), letter('4'), held('u')];
+        let mut counted = pressed(&mut modes, &paged);
+        counted.extend(pressed(&mut modes, &halved));
+        let screens = [Move::Screens(-2), Move::Screens(3), Move::Screens(1)];
+        let along = [Move::Along(-7), HALF_ON, Move::Along(4)];
+        assert_eq!(counted[..3], screens.map(Does::Scroll));
+        assert_eq!(counted[3..], along.map(Does::Scroll));
+        // The keys a screen is named by take a count as Ctrl+F and
+        // Ctrl+B do.
+        let [down, up] = [KeyCode::PageDown, KeyCode::PageUp].map(|code| key(code, NONE));
+        let screens = [Move::Screens(-4), Move::Screens(5)];
+        let named = pressed(&mut modes, &[letter('4'), down, letter('5'), up]);
+        assert_eq!(named, screens.map(Does::Scroll));
     }
 
     #[test]
@@ -3340,7 +3454,47 @@ mod tests {
     }
 
     #[test]
-    fn a_count_before_g_waits_with_it_and_one_before_either_z_goes_with_it() {
+    fn a_count_before_z_and_a_second_key_puts_the_line_of_that_number_at_the_row() {
+        for (second, row) in [('t', Put::Top), ('z', Put::Middle), ('b', Put::Bottom)] {
+            // The count waits with z, said before it as his editor's
+            // `showcmd` says the two, and is the line the pair puts:
+            // the cursor goes to it, then the view about it.
+            let mut modes = normal();
+            let counted = [letter('1'), letter('4'), letter('z')];
+            assert_eq!(pressed(&mut modes, &counted), []);
+            assert_eq!(noted(&modes), ["14z"]);
+            let put = Does::Scroll(Move::Put(row));
+            let line = Does::Scroll(Move::Line(14));
+            assert_eq!(pressed(&mut modes, &[letter(second)]), [line, put.clone()]);
+            // The count is spent: the pair again puts the line the
+            // cursor is on, and a key after it is counted by none.
+            assert_eq!(pressed(&mut modes, &[letter('z'), letter(second)]), [put]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)]
+            );
+        }
+        // A key that's no second of z's is spent with its count, and
+        // Escape ends the count with the wait.
+        for spent in [letter('j'), key(KeyCode::Esc, NONE)] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('3'), letter('z'), spent]), []);
+            assert_eq!(
+                pressed(&mut modes, &[letter('z'), letter('t')]),
+                [Does::Scroll(Move::Put(Put::Top))],
+                "a count outlived the pair"
+            );
+        }
+        // A fold's key takes no count: it does what it does bare.
+        let mut modes = normal();
+        let closes = pressed(&mut modes, &[letter('z'), letter('c')]);
+        assert!(!closes.is_empty(), "z c did nothing");
+        let counted = [letter('2'), letter('z'), letter('c')];
+        assert_eq!(pressed(&mut modes, &counted), closes);
+    }
+
+    #[test]
+    fn a_count_before_g_waits_with_it_and_one_before_the_capital_z_goes_with_it() {
         // One before g waits with it, said before it as his editor's
         // `showcmd` says the two, and names a line to its pair with
         // itself, as one before G does.
@@ -3368,19 +3522,17 @@ mod tests {
             top,
             "a count outlived Escape"
         );
-        // No pair those two begin takes a count here, and the key
-        // waiting is said alone.
-        for first in ['Z', 'z'] {
-            let mut modes = normal();
-            assert_eq!(pressed(&mut modes, &[letter('4'), letter(first)]), []);
-            assert_eq!(noted(&modes), [first.to_string()], "4 {first} waiting");
-            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
-            assert_eq!(
-                pressed(&mut modes, &[letter('j')]),
-                [Does::Go(Motion::Down, 1)],
-                "a count ran on past {first}"
-            );
-        }
+        // No pair the capital Z begins takes a count here, and the
+        // key waiting is said alone.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter('4'), letter('Z')]), []);
+        assert_eq!(noted(&modes), ["Z"], "4 Z waiting");
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)],
+            "a count ran on past Z"
+        );
     }
 
     #[test]
@@ -3549,6 +3701,66 @@ mod tests {
         // The count was spent with its key: the next has none.
         assert_eq!(sought(&mut modes, &[letter('*')]), word(false, 1));
         assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn g_before_e_goes_back_to_the_end_of_the_word_before_as_many_as_counted() {
+        let mut modes = normal();
+        let went = |motion, times| [Does::Go(motion, times)];
+        let small = pressed(&mut modes, &[letter('g'), letter('e')]);
+        assert_eq!(small, went(Motion::WordEndBack, 1));
+        let big = pressed(&mut modes, &[letter('g'), key(KeyCode::Char('E'), SHIFT)]);
+        assert_eq!(big, went(Motion::BigWordEndBack, 1));
+        // A count before g waits with it and is that many words.
+        let counted = [letter('4'), letter('g'), letter('e')];
+        assert_eq!(pressed(&mut modes, &counted), went(Motion::WordEndBack, 4));
+        // The pair and its count are spent: the key alone is its own.
+        assert_eq!(
+            pressed(&mut modes, &[letter('e')]),
+            went(Motion::WordEnd, 1)
+        );
+        // While selecting the pair is Normal's, and the selection
+        // stays for its end to follow the cursor.
+        pressed(&mut modes, &[letter('v')]);
+        let selecting = pressed(&mut modes, &[letter('g'), letter('e')]);
+        assert_eq!(selecting, went(Motion::WordEndBack, 1));
+        assert!(modes.selects().is_some(), "g e ended the selection");
+    }
+
+    #[test]
+    fn g_before_star_or_hash_seeks_the_word_inside_longer_ones_too() {
+        let mut modes = normal();
+        let part = |back, times| [Seek::Part { back, times }];
+        assert_eq!(
+            sought(&mut modes, &[letter('g'), letter('*')]),
+            part(false, 1)
+        );
+        assert_eq!(
+            sought(&mut modes, &[letter('g'), letter('#')]),
+            part(true, 1)
+        );
+        // A count before g waits with it and is that many matches.
+        let counted = [letter('3'), letter('g'), letter('#')];
+        assert_eq!(sought(&mut modes, &counted), part(true, 3));
+        // The pair and its count are spent: the key alone is its own.
+        let word = [Seek::Word {
+            back: false,
+            times: 1,
+        }];
+        assert_eq!(sought(&mut modes, &[letter('*')]), word);
+        // Held with Control it's no second key of g's.
+        let held = key(KeyCode::Char('*'), CONTROL);
+        assert_eq!(pressed(&mut modes, &[letter('g'), held]), []);
+        assert!(noted(&modes)[0].ends_with("not here"), "{:?}", modes.note);
+        assert_eq!(modes.mode, Mode::Normal);
+        // While selecting the pair is Normal's, and the selection
+        // stays for its end to follow the match.
+        pressed(&mut modes, &[letter('v')]);
+        assert_eq!(
+            sought(&mut modes, &[letter('g'), letter('*')]),
+            part(false, 1)
+        );
+        assert!(modes.selects().is_some(), "g * ended the selection");
     }
 
     #[test]

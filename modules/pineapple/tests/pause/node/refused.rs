@@ -13,7 +13,7 @@ use super::super::{Machine, asked_with, machine, scratch};
 use super::{LATER, NAME, kept_on, look, naming};
 
 /// The record `record` as Joel resumed it.
-fn resumed(record: &Value) -> Value {
+pub(super) fn resumed(record: &Value) -> Value {
     let mut record = record.clone();
     record["resumed"] = json!({"at": 5, "by": "joel"});
     record

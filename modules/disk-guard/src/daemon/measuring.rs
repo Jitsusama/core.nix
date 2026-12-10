@@ -4,16 +4,120 @@
 use super::{Guard, held_off};
 use crate::band::Band;
 use crate::disk_reads::{Walk, Walked};
+use crate::holders::{Asking, Clears, LastWalk};
 use crate::journal::Line;
+use crate::ledger::Noted;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::thread::JoinHandle;
 
+/// What the next measure of what holds the disks goes by.
+#[derive(Default)]
+pub(super) struct Again {
+    /// Whether it is to begin on the next step, a clear asked for having
+    /// just changed the holders.
+    pub(super) asked: bool,
+    /// Each path a clear took from within the day, with when. A place
+    /// one lies in, or under, is sized whatever rest its last walk
+    /// earned where the clear is no older than the walk, so no holder
+    /// says for a day what a clear has since taken. Kept until a day
+    /// old and not until a measure, so one cut short, or whose thread
+    /// never ran, loses none; a guard started again reads them from
+    /// its journal.
+    cleared: Clears,
+}
+
+impl Again {
+    /// Notes that a clear took from `path` at `at`, in wall seconds.
+    pub(super) fn took(&mut self, path: &Path, at: f64) {
+        crate::holders::took(&mut self.cleared, path, at);
+    }
+
+    /// Begins a measure at `now`: no longer asked for, it is handed
+    /// each clear within the day, those an `earlier` run of the guard
+    /// journalled among them, which a guard's first measure takes.
+    fn begins(&mut self, now: f64, earlier: Vec<(PathBuf, f64)>) -> Clears {
+        self.asked = false;
+        for (path, at) in earlier {
+            self.took(&path, at);
+        }
+        crate::holders::forget(&mut self.cleared, now);
+        self.cleared.clone()
+    }
+}
+
+/// What a whole measure did: how many places it spared the walk, how
+/// many it rested, and the costliest of the walks it made.
+struct Ended {
+    spared: usize,
+    rested: usize,
+    costliest: Vec<(PathBuf, LastWalk)>,
+}
+
+/// What a measure's thread gives: how long it took and what it read
+/// from disk, with what it did, or none where it was cut short.
+type Gave = (Walked, Option<Ended>);
+
+/// What a measure's thread is handed: the state folder, when it began in
+/// wall seconds, each clear within the day, whether a place may rest,
+/// what tells it to stop, and where its sizes go.
+struct Handed {
+    state: PathBuf,
+    now: f64,
+    cleared: Clears,
+    rest: bool,
+    stop: Arc<AtomicBool>,
+    measured: super::Measured,
+}
+
+impl Handed {
+    /// Measures `places` on the thread it is called on, at idle priority.
+    fn measure(self, places: Vec<crate::holders::Place>) -> Gave {
+        // At idle priority, so sizing never slows what the person or a
+        // build does. A Mac's only way lowers the whole process, passes
+        // too, so there it runs as it is.
+        #[cfg(target_os = "linux")]
+        crate::commands::idle();
+        let walk = Walk::start();
+        let boot = crate::subvolume::boot();
+        let asking = Asking {
+            now: self.now,
+            stamp: &crate::holders::stamped,
+            stop: &|| self.stop.load(Ordering::Relaxed),
+            read: &crate::disk_reads::so_far,
+            cleared: &self.cleared,
+            rest: self.rest,
+        };
+        let Some(whole) = crate::holders::measure_kept(&self.state, places, boot, &asking) else {
+            return (walk.end(), None);
+        };
+        // A ledger that won't write leaves the holders unsaid only in
+        // how much they grew, and a guard started again without the
+        // day each rested size is of.
+        let grew = crate::ledger::record(&self.state, self.now, &whole.sized, &whole.rested);
+        let grew = grew.unwrap_or_else(|error| {
+            say!("disk-guard: keeping the ledger: {error}");
+            crate::ledger::Grown::new()
+        });
+        let ended = Ended {
+            spared: whole.spared,
+            rested: whole.rested.len(),
+            costliest: whole.costliest,
+        };
+        let noted = Noted {
+            grew,
+            sized_at: whole.rested,
+        };
+        let measured = &mut *self.measured.lock().unwrap_or_else(PoisonError::into_inner);
+        *measured = Some((self.now, whole.sized, noted));
+        (walk.end(), Some(ended))
+    }
+}
+
 /// A measure of what holds the disks under way on its thread.
 pub(super) struct Measuring {
-    /// Gives how long it took, what it read from disk and how many places
-    /// it spared the walk, or none where it was cut short.
-    thread: JoinHandle<(Walked, Option<usize>)>,
+    thread: JoinHandle<Gave>,
     /// Set as a writers' hold begins, for it to stop at the next folder.
     stop: Arc<AtomicBool>,
 }
@@ -39,9 +143,9 @@ impl Guard {
             return;
         }
         if let Some(measuring) = self.measuring.take()
-            && let Ok((walked, spared)) = measuring.thread.join()
+            && let Ok((walked, ended)) = measuring.thread.join()
         {
-            self.measure_ended(now, walked, spared);
+            self.measure_ended(now, walked, ended);
         }
         let budget = self.config.budget;
         let pressed = self.watched.values().any(|watched| {
@@ -71,7 +175,8 @@ impl Guard {
                 .as_ref()
                 .is_none_or(|sized| !sources.is_subset(sized))
         });
-        if !pressed || !(self.remeasure || unmeasured || crate::holders::due(last, now, &used)) {
+        let asked = self.remeasure.asked || unmeasured;
+        if !pressed || !(asked || crate::holders::due(last, now, &used)) {
             return;
         }
         // Asked for or due, it keeps for the hold's end: it sizes every
@@ -80,7 +185,9 @@ impl Guard {
         if held {
             return;
         }
-        self.remeasure = false;
+        let cleared = self.remeasure.begins(now, self.journal.took());
+        // On a disk nearly full, which place grew is worth every walk.
+        let rest = self.worst_band() < Band::NearlyFull;
         // Said, since restarts closer together than a measure lasts each
         // throw one away.
         if let Some(began) = self.unfinished.take() {
@@ -99,36 +206,18 @@ impl Guard {
         // it unfinished and says so as it measures again.
         self.saved_at = None;
         let places = crate::holders::places(&self.config);
-        let measured = Arc::clone(&self.measured);
-        let state = self.state().to_owned();
         let stop = Arc::new(AtomicBool::new(false));
-        let stopping = Arc::clone(&stop);
+        let handed = Handed {
+            state: self.state().to_owned(),
+            now,
+            cleared,
+            rest,
+            stop: Arc::clone(&stop),
+            measured: Arc::clone(&self.measured),
+        };
         let started = std::thread::Builder::new()
             .name("holders".to_owned())
-            .spawn(move || {
-                // At idle priority, so sizing never slows what the person
-                // or a build does. A Mac's only way lowers the whole
-                // process, passes too, so there it runs as it is.
-                #[cfg(target_os = "linux")]
-                crate::commands::idle();
-                let walk = Walk::start();
-                let boot = crate::subvolume::boot();
-                let stamp = &crate::holders::stamped;
-                let stop = || stopping.load(Ordering::Relaxed);
-                let whole = crate::holders::measure_kept(&state, places, boot, stamp, &stop);
-                let spared = whole.map(|(sized, spared)| {
-                    // A ledger that won't write leaves the holders unsaid
-                    // only in how much they grew.
-                    let grew = crate::ledger::record(&state, now, &sized).unwrap_or_else(|error| {
-                        say!("disk-guard: keeping the ledger: {error}");
-                        crate::ledger::Grown::new()
-                    });
-                    let measured = &mut *measured.lock().unwrap_or_else(PoisonError::into_inner);
-                    *measured = Some((now, sized, grew));
-                    spared
-                });
-                (walk.end(), spared)
-            });
+            .spawn(move || handed.measure(places));
         match started {
             Ok(thread) => self.measuring = Some(Measuring { thread, stop }),
             Err(error) => say!("disk-guard: measuring what holds the disks: {error}"),
@@ -136,13 +225,15 @@ impl Guard {
     }
 
     /// Journals a measure that ended, begun at the wall time kept or
-    /// `now`, having `spared` so many places, or cut short where none.
-    fn measure_ended(&mut self, now: f64, walked: Walked, spared: Option<usize>) {
+    /// `now`, with what it `ended` having done, or cut short where it
+    /// gives none; and after a whole one's line, one for each of the
+    /// costliest walks it made.
+    fn measure_ended(&mut self, now: f64, walked: Walked, ended: Option<Ended>) {
         let began = self.memory.holders_measured.as_mut();
         // Stamped when it began, as every other walk is, so it sorts
         // beside the pass it ran with rather than at this later step.
         let at = began.as_ref().map_or(now, |began| began.at);
-        if spared.is_some() {
+        if ended.is_some() {
             if let Some(began) = began {
                 began.took = walked.seconds;
             }
@@ -151,18 +242,67 @@ impl Guard {
         } else {
             // Cut short, it took no time yet, so a guard started again
             // finds it unfinished, as this one does once the hold ends.
-            self.remeasure = true;
+            self.remeasure.asked = true;
         }
-        let line = Line::Walk {
+        let mut lines = vec![Line::Walk {
             at,
             step: "holders",
             seconds: walked.seconds,
             read: walked.read,
-            spared,
-            cut_short: spared.is_none(),
-        };
-        if let Err(error) = self.journal.write(&line) {
-            say!("disk-guard: journalling a walk: {error}");
+            spared: ended.as_ref().map(|ended| ended.spared),
+            rested: ended.as_ref().map(|ended| ended.rested),
+            cut_short: ended.is_none(),
+        }];
+        let costliest = ended.map(|ended| ended.costliest).unwrap_or_default();
+        lines.extend(
+            costliest
+                .into_iter()
+                .map(|(path, walk)| Line::Sized { at, path, walk }),
+        );
+        for line in &lines {
+            if let Err(error) = self.journal.write(line) {
+                say!("disk-guard: journalling a walk: {error}");
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Again;
+    use crate::holders::RESTS;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_measure_is_handed_each_clear_within_the_day_however_the_one_before_ended() {
+        let mut again = Again::default();
+        again.took(Path::new("/proc/scratch/old"), 100.0);
+        again.asked = true;
+        let old = (PathBuf::from("/proc/scratch/old"), 100.0);
+        let gone = (PathBuf::from("/proc/trees/gone"), 300.0);
+        let journalled = (PathBuf::from("/proc/cache/emptied"), 50.0);
+        let handed = again.begins(200.0, vec![journalled.clone()]);
+        assert!(!again.asked, "a measure begun is still asked for");
+        let both = [journalled.clone(), old.clone()];
+        assert_eq!(
+            handed.into_iter().collect::<Vec<_>>(),
+            both,
+            "what an earlier run journalled, and this one's clear"
+        );
+        // Cut short, or its thread never run: the next is handed the
+        // same, and what clears took from since.
+        again.took(&gone.0, gone.1);
+        let next = again.begins(400.0, Vec::new());
+        assert_eq!(
+            next.into_iter().collect::<Vec<_>>(),
+            [journalled, old, gone.clone()],
+            "what clears took from before the measure and since"
+        );
+        let later = again.begins(100.0 + RESTS, Vec::new());
+        assert_eq!(
+            later.into_iter().collect::<Vec<_>>(),
+            [gone],
+            "a clear a day old ends no rest: no walk that rests is older"
+        );
     }
 }

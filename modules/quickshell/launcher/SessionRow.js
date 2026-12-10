@@ -482,7 +482,8 @@ const PRESS_TELLS_MS = 15000;
 // (#6519's F166). One refused while its press still decides
 // (`goneTo.deciding`, a node out of reach refusing inside the wake) is
 // held as well, and opened for only once that press didn't go
-// (Sessions' wakeRefusedAtOnce).
+// (Sessions' wakeRefusedAtOnce). A Go To a walk from outside asked for
+// (`walked`, its stamp) is no press of his, so it's held too.
 function refusalTold(address, going, now) {
     const said = String(address ?? "");
     if (said !== "" && going?.waking === said) {
@@ -490,7 +491,8 @@ function refusalTold(address, going, now) {
     }
     const gone = going?.goneTo;
     if (said !== "" && gone?.address === said && now - Number(gone.at) < PRESS_TELLS_MS
-        && gone.went !== true && gone.deciding !== true && going?.opened !== gone.at) {
+        && gone.went !== true && gone.deciding !== true && going?.opened !== gone.at
+        && going?.walked !== gone.at) {
         return "opens";
     }
     return "held";

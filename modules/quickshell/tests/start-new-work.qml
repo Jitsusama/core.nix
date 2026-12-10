@@ -43,9 +43,13 @@ QtObject {
     function cases() {
         // Only Joel's own Return sprouts, failing closed.
         Expect.same("his Return in the launcher sprouts",
-            Sprouting.fromJoel({ cataloguing: false }), true);
+            Sprouting.fromJoel({ cataloguing: false, walking: false }), true);
         Expect.same("a walk from outside starts nothing",
-            Sprouting.fromJoel({ cataloguing: true }), false);
+            Sprouting.fromJoel({ cataloguing: true, walking: false }), false);
+        Expect.same("nor does a walk's act run once the launcher is gone, the walk over",
+            Sprouting.fromJoel({ cataloguing: false, walking: true }), false);
+        Expect.same("nor a launcher that doesn't say whether an act asked from outside runs",
+            Sprouting.fromJoel({ cataloguing: false }), false);
         Expect.same("no launcher starts nothing", Sprouting.fromJoel(null), false);
         Expect.same("an unset launcher starts nothing", Sprouting.fromJoel(undefined), false);
         Expect.same("a launcher that doesn't say it isn't walked starts nothing",

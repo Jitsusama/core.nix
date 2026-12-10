@@ -270,6 +270,8 @@ ShellRoot {
         // Whether it's walked from outside (Launcher.qml's cataloguing),
         // and what a walk was told it couldn't do (its walkRefused).
         property bool cataloguing: false
+        // No act asked from outside runs (Launcher.qml's walking).
+        property bool walking: false
         property var walkTold: []
 
         function walkRefused(why) {
@@ -335,14 +337,36 @@ ShellRoot {
         function into(name) {
             intoAsked = name;
         }
+        // Whether a talk line is up, and so whether it's in use, as
+        // Launcher.qml's inUse says of one up, opening or under a talk line,
+        // over which toldGone and toldHere say nothing. Not in use, toldGone
+        // tells a walk why, as Launcher.qml's does.
+        property bool talkUp: false
+
+        function inUse() {
+            return open || opening || talkUp;
+        }
         function toldGone(moved) {
             goneTold += 1;
             goneMoved = goneMoved.concat([moved]);
+            if (inUse())
+                return false;
+            if (walking)
+                walkRefused(goneSaid(moved).why);
             return true;
         }
         function toldHere() {
             hereTold += 1;
-            return true;
+            return !inUse();
+        }
+        function goneSaid(moved) {
+            return { gone: `gone:${moved}`, why: `why:${moved}` };
+        }
+        // How often an act run at once asked it to stay (Launcher.qml's stayUp).
+        property int stayAsked: 0
+
+        function stayUp() {
+            stayAsked += 1;
         }
         // The looks a link waited on that Now handed back once the looks
         // were told (Launcher.qml's lookLinkHeard).
@@ -3290,7 +3314,49 @@ ShellRoot {
                 spot: "on:look:h" })
                 && linkedHistory.verbs().some(row => row.key === linkedDone.spot),
             JSON.stringify([linkedDone, linkedHistory?.verbs().map(row => row.key)]));
+        // A look's own file naming a text is no room's copy: Open opens its path,
+        // so its drawer never says a copy opens (#9430's round). Only a want gives
+        // a look its copy (LookWants.js's opensCopy), and a file is read with none.
+        now.lookTexts = Object.assign({}, linkedTexts, { "f.json": JSON.stringify({ v: 1,
+            id: "f", kind: "file", at: root.lookedAt, target: "/home/room/notes.md",
+            title: "Read F", why: "Because.", state: "waiting", asks: false, text: "x",
+            cut: true }) });
+        const filed = now.looks.reading.find(one => one.id === "f");
+        const filedSaid = (filed === undefined ? [] : now.lookDrawer(filed).facts)
+            .map(each => each.value);
+        const copies = ["opensCopy", "opensStart"].map(id => now.waitingSaid(id, {}));
+        expect("the drawer of a look's own file naming a text promises no copy",
+            filed?.text === "x" && copies.every(said => !filedSaid.includes(said)),
+            JSON.stringify([filed?.text, filedSaid, copies]));
         now.lookTexts = linkedTexts;
+        // A copy that couldn't be written is said where he reads it at once: the
+        // launcher asked to stay, for a Return that ran it open, and to open, for
+        // an Open run once it had gone. Left for his next opening alone, the press
+        // showed nothing and said nothing (#9430's round).
+        const unwritten = now.waitingSaid("copyUnwritten", {});
+        const stood = [theLauncher.toldShut, theLauncher.hereTold, theLauncher.walkTold];
+        theLauncher.toldShut = [];
+        theLauncher.hereTold = 0;
+        theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
+        now.copyUnwritten({ id: "u" });
+        const pressedSaid = JSON.stringify([theLauncher.toldShut, theLauncher.stayAsked,
+            theLauncher.hereTold, theLauncher.walkTold]);
+        expect("a copy that couldn't be written keeps the launcher, or opens it, to say so",
+            pressedSaid === JSON.stringify([[[[[unwritten, ""]], true, "u"]], 1, 1, []]),
+            pressedSaid);
+        // Asked from outside, the walk is told why and nothing stays or opens, as no
+        // press of his asked: told nothing, it answered done for a look unopened.
+        theLauncher.walking = true;
+        now.copyUnwritten({ id: "u" });
+        theLauncher.walking = false;
+        const walkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.walkTold]);
+        expect("asked by a walk, the walk is told why and no launcher stays or opens",
+            walkedSaid === JSON.stringify([1, 1, [unwritten]]), walkedSaid);
+        theLauncher.toldShut = stood[0];
+        theLauncher.hereTold = stood[1];
+        theLauncher.walkTold = stood[2];
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];
@@ -4748,7 +4814,10 @@ ShellRoot {
         Sessions.wentTo = null;
         // Go on a terminal look whose session is gone opens nothing, settles
         // nothing and says so through the launcher's own toldGone, which
-        // holds Joel's keys back, never by opening it bare.
+        // holds Joel's keys back, never by opening it bare. Run late, as a
+        // look's Open is that no want raised, the launcher has shut by then.
+        const wasUp = theLauncher.open;
+        theLauncher.open = false;
         const textsGone = now.lookTexts;
         const goneLook = { id: "g", file: "g.json", kind: "terminal", title: "Read G",
             target: "", state: "waiting", session: "s-gone", address: "GONEGG",
@@ -4792,6 +4861,85 @@ ShellRoot {
             JSON.stringify([now.lookTexts["x.json"], now.looksSettling["x.json"] ?? null]));
         expect("and opens the launcher to say why", theLauncher.hereTold === 1,
             String(theLauncher.hereTold));
+        // Asked from outside, as a program's walk runs it, it's no press of his: the
+        // launcher stays shut, never opened over what he types in.
+        theLauncher.hereTold = 0;
+        theLauncher.walking = true;
+        Sessions.goes = false;
+        const walkedFar = now.openLook(farLook);
+        Sessions.goes = true;
+        theLauncher.walking = false;
+        expect("asked by a walk from outside, it opens nothing and no launcher",
+            walkedFar === false && theLauncher.hereTold === 0,
+            JSON.stringify([walkedFar, theLauncher.hereTold]));
+        // A want look's Open runs with the launcher still up, over which toldGone and
+        // toldHere say nothing: its foot is told the session is gone and the launcher
+        // asked to stay, where the Return shut it on a press that showed nothing and
+        // said nothing (Y2YBTS's finding, #9446's round).
+        const upBefore = [theLauncher.told, theLauncher.walkTold, theLauncher.stayAsked];
+        theLauncher.open = true;
+        theLauncher.told = [];
+        theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
+        const goneUp = now.openLook(goneLook);
+        const upSaid = JSON.stringify([goneUp, theLauncher.told, theLauncher.stayAsked,
+            theLauncher.walkTold]);
+        expect("Go on a gone session over a launcher still up tells its foot and keeps it",
+            upSaid === JSON.stringify([false, [{ what: "gone:false", why: "why:false" }], 1, []]),
+            upSaid);
+        theLauncher.walking = true;
+        now.openLook(goneLook);
+        theLauncher.walking = false;
+        const upWalked = JSON.stringify([theLauncher.told.length, theLauncher.stayAsked,
+            theLauncher.walkTold]);
+        expect("asked by a walk, the walk is told why, and nothing said on his foot or kept",
+            upWalked === JSON.stringify([1, 1, ["why:false"]]), upWalked);
+        // One it can't go to says why on the foot, in the launcher itself (Agents'
+        // refusedGoing, which the Sessions here stands in for and tells nobody), so
+        // the launcher still up is kept for it; a walk's keeps nothing.
+        theLauncher.stayAsked = 0;
+        Sessions.goes = false;
+        const farUp = now.openLook(farLook);
+        const farKept = theLauncher.stayAsked;
+        theLauncher.walking = true;
+        now.openLook(farLook);
+        theLauncher.walking = false;
+        Sessions.goes = true;
+        expect("Go on a session it can't go to keeps a launcher still up, though no walk's",
+            farUp === false && farKept === 1 && theLauncher.stayAsked === 1,
+            JSON.stringify([farUp, farKept, theLauncher.stayAsked]));
+        // And over a talk line, the launcher not up, nothing is said or kept.
+        theLauncher.open = false;
+        theLauncher.talkUp = true;
+        theLauncher.told = [];
+        theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
+        now.openLook(goneLook);
+        Sessions.goes = false;
+        now.openLook(farLook);
+        Sessions.goes = true;
+        expect("over a talk line alone nothing is said on the foot and nothing kept",
+            theLauncher.told.length === 0 && theLauncher.stayAsked === 0
+                && theLauncher.walkTold.length === 0,
+            JSON.stringify([theLauncher.told, theLauncher.stayAsked, theLauncher.walkTold]));
+        // A walk there is still told why its look opened nothing, as it is over a
+        // launcher drawing its first frame: told only where the launcher was open,
+        // it was answered done.
+        theLauncher.walking = true;
+        now.openLook(goneLook);
+        theLauncher.talkUp = false;
+        theLauncher.opening = true;
+        now.openLook(goneLook);
+        theLauncher.opening = false;
+        theLauncher.walking = false;
+        const overWalked = JSON.stringify([theLauncher.walkTold, theLauncher.told,
+            theLauncher.stayAsked]);
+        expect("a walk over a talk line alone, or a launcher still opening, is told why",
+            overWalked === JSON.stringify([["why:false", "why:false"], [], 0]), overWalked);
+        theLauncher.told = upBefore[0];
+        theLauncher.walkTold = upBefore[1];
+        theLauncher.stayAsked = upBefore[2];
+        theLauncher.hereTold = 0;
         Sessions.wentTo = null;
         now.lookTexts = textsGone;
         theLauncher.goneTold = 0;
@@ -4821,6 +4969,7 @@ ShellRoot {
         theLauncher.goneTold = 0;
         theLauncher.told = [];
         theLauncher.intoAsked = "";
+        theLauncher.open = wasUp;
         Sessions.wentTo = null;
         // As the shell makes one itself, the daemon not serving it.
         const textsBefore = now.lookTexts;

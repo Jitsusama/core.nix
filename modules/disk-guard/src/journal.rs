@@ -37,14 +37,36 @@ fn say_unread(line: &mut Value, unread: &[PathBuf]) {
     }
 }
 
-/// Says in a walk's `line` how many places it `spared`, where it tells,
-/// and that a hold cut it short, where one did.
-fn say_spared(line: &mut Value, spared: Option<usize>, cut_short: bool) {
+/// Says in a walk's `line` how many places it `spared` and how many it
+/// `rested`, where it tells, and that a hold cut it short, where one did.
+fn say_spared(line: &mut Value, spared: [Option<usize>; 2], cut_short: bool) {
+    let [spared, rested] = spared;
     if let Some(spared) = spared {
         line["spared"] = json!(spared);
     }
+    if let Some(rested) = rested {
+        line["rested"] = json!(rested);
+    }
     if cut_short {
         line["cut_short"] = json!(true);
+    }
+}
+
+/// A place a measure sized, as its line says it but for its path: the
+/// measure's `at`, and what the walk gave and cost.
+fn sized(at: f64, walk: &crate::holders::LastWalk) -> Value {
+    json!({
+        "event": "sized", "at": at, "bytes": walk.bytes, "seconds": walk.seconds,
+        "read": walk.read, "unkept": walk.unkept,
+    })
+}
+
+/// What came of an action, as its line says it, and why where it says.
+fn came(outcome: &Outcome) -> (&'static str, Option<&String>) {
+    match outcome {
+        Outcome::Reclaimed => ("reclaimed", None),
+        Outcome::Kept(reason) => ("kept", Some(reason)),
+        Outcome::Failed(reason) => ("failed", Some(reason)),
     }
 }
 
@@ -136,9 +158,23 @@ pub enum Line {
         /// subvolumes unchanged; none where the step spares nothing, or
         /// where it was cut short.
         spared: Option<usize>,
+        /// For `holders`, the places it left at the size their last walk
+        /// gave, costly to walk and under a day old; none for any other
+        /// step, or where it was cut short.
+        rested: Option<usize>,
         /// Whether a writers' hold beginning cut it short, as it does a
         /// measure of the holders, which begins again as the hold ends.
         cut_short: bool,
+    },
+    /// One of the costliest walks a measure of the holders made, of the
+    /// place at `path`: the size it gave, how long it took, what it read
+    /// from disk, and why no stamp keeps its size, where none does. A
+    /// measure's walk line says 8 GB read and not of what; these name
+    /// the few places it went on, the measure's own `at` beside them.
+    Sized {
+        at: f64,
+        path: PathBuf,
+        walk: crate::holders::LastWalk,
     },
     /// What a survey that walked a root, or read anything it can tell of,
     /// did: how many roots it walked for targets and installs, how many
@@ -195,11 +231,7 @@ impl Line {
                 outcome,
                 ..
             } => {
-                let (outcome, reason) = match outcome {
-                    Outcome::Reclaimed => ("reclaimed", None),
-                    Outcome::Kept(reason) => ("kept", Some(reason)),
-                    Outcome::Failed(reason) => ("failed", Some(reason)),
-                };
+                let (outcome, reason) = came(outcome);
                 json!({
                     "event": "action", "at": at, "band": band, "kind": kind, "size": size,
                     "outcome": outcome, "reason": reason,
@@ -230,14 +262,16 @@ impl Line {
                 seconds,
                 read,
                 spared,
+                rested,
                 cut_short,
             } => {
                 let mut line = json!({
                     "event": "walk", "at": at, "step": step, "seconds": seconds, "read": read,
                 });
-                say_spared(&mut line, *spared, *cut_short);
+                say_spared(&mut line, [*spared, *rested], *cut_short);
                 line
             }
+            Line::Sized { at, walk, .. } => sized(*at, walk),
             Line::Survey {
                 at,
                 walked,
@@ -291,7 +325,10 @@ impl Line {
     /// Each path the line names, with the key it goes under.
     fn paths(&self) -> Vec<(&'static str, &Path)> {
         match self {
-            Line::Action { path, .. } | Line::Start { path, .. } | Line::Rest { path, .. } => {
+            Line::Action { path, .. }
+            | Line::Start { path, .. }
+            | Line::Rest { path, .. }
+            | Line::Sized { path, .. } => {
                 vec![("path", path.as_path())]
             }
             Line::Begin { path, root, .. } => {
@@ -378,6 +415,21 @@ fn cleared(line: &Value) -> Option<Cleared> {
     })
 }
 
+/// What a journal line says a clear may have taken from, and when: an
+/// action whose outcome `Outcome::took` says so of.
+fn took(line: &Value) -> Option<(PathBuf, f64)> {
+    if line["event"] != "action" {
+        return None;
+    }
+    let taken = match line["outcome"].as_str()? {
+        "reclaimed" | "failed" => true,
+        "kept" => line["reason"] == crate::pass::WRITTEN_AGAIN,
+        _ => false,
+    };
+    let at = line["at"].as_f64().filter(|_| taken)?;
+    Some((path_at(line, "path")?, at))
+}
+
 /// A reclaimer that journals each candidate as it's taken: a directory
 /// is begun first, durably, so a guard that dies with it moved aside
 /// knows where to look when it starts again. A file goes in one unlink
@@ -452,6 +504,9 @@ pub struct Journal {
     limit: u64,
     /// The last things cleared, newest at the back.
     cleared: VecDeque<Cleared>,
+    /// Where each clear an earlier run journalled may have taken from,
+    /// and when, until the guard starting takes them.
+    took: Vec<(PathBuf, f64)>,
 }
 
 impl Journal {
@@ -462,10 +517,12 @@ impl Journal {
             path: path.to_owned(),
             limit,
             cleared: VecDeque::with_capacity(CLEARED + 1),
+            took: Vec::new(),
         };
         for file in [journal.earlier(), journal.path.clone()] {
             // A journal that can't be read remembers nothing, and the
-            // guard goes on: it's only for the status file's list.
+            // guard goes on: it's for the status file's list, and for
+            // which places a clear took from, which then rest as walked.
             let Ok(bytes) = tail(&file, TAIL) else {
                 continue;
             };
@@ -473,16 +530,23 @@ impl Journal {
             // replacement character, a line holding a byte that isn't
             // UTF-8 told the status of a folder cleared that never was.
             for line in lines(&bytes) {
-                if let Some(cleared) = serde_json::from_str::<Value>(line)
-                    .ok()
-                    .as_ref()
-                    .and_then(cleared)
-                {
+                let Ok(line) = serde_json::from_str::<Value>(line) else {
+                    continue;
+                };
+                journal.took.extend(took(&line));
+                if let Some(cleared) = cleared(&line) {
                     journal.remember(cleared);
                 }
             }
         }
         journal
+    }
+
+    /// Where each clear an earlier run journalled may have taken from,
+    /// and when, in wall seconds, by the end of each file as `new` read
+    /// it: given once, to the guard starting.
+    pub fn took(&mut self) -> Vec<(PathBuf, f64)> {
+        std::mem::take(&mut self.took)
     }
 
     /// The last things cleared, newest first.

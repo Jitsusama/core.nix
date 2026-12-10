@@ -427,13 +427,11 @@ pub(super) fn journal(
                     format!("{} ago", span(now - began)),
                     whose.to_owned(),
                     // A walk or a survey is of no one disk, so it has no
-                    // band to say.
-                    match entry["band"].as_str() {
-                        Some(band) => band.to_owned(),
-                        None if entry["event"] == "walk" || entry["event"] == "survey" => {
-                            String::new()
-                        }
-                        None => "?".to_owned(),
+                    // band to say, nor has a place a walk sized.
+                    match (entry["band"].as_str(), entry["event"].as_str()) {
+                        (Some(band), _) => band.to_owned(),
+                        (None, Some("walk" | "survey" | "sized")) => String::new(),
+                        (None, _) => "?".to_owned(),
                     },
                 ];
                 row.extend(super::entries::said(&entry));

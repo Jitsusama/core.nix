@@ -752,7 +752,29 @@ or launchd, and [`home.nix`][2] the account's.
   built, which nothing tells from a replacement, and every crate above a
   library builds from it, where a live executable so taken costs only the
   link its next run makes. A pinned snapshot's older builds, of either
-  kind, go an hour unused. A build with a file cargo shares with its
+  kind, go an hour unused. A filesystem unmounted and mounted again loses
+  every mark under it with nothing said, and its folders keep their ids
+  and handles: on 10 December an ext4 image so mounted on Linux 6.18 kept
+  its filesystem id, its folder's handle and the mount id a kernel gives
+  again, took a new one of the ids it gives no mount twice, and a mark
+  that heard an open before heard none after. So the guard knows a mark
+  by the mount it was made through as well, by that id (Linux 6.8 on; a
+  kernel that answers without one is said once, and there a remount
+  passes as heard throughout), and the handle it holds for a folder
+  carries it, so every comparison of two covers the mount. A build in a
+  folder reached through another mount than its mark is read as unwatched
+  at once, the hour's walk not waited for; the walk marks it again, says
+  how many folders were mounted again and names the first, and they are
+  heard, and watched, only from then. A folder marked by two paths is
+  remembered by each, so a remount under either is seen. The cost is
+  taken knowingly: each real remount starts a folder's watching anew, so
+  the replaced builds in an image let go by night wait their day and an
+  hour, or three days, from the next mark, and the let-go unmounts only
+  an image worth trimming. A guard started again between a remount and
+  the next walk holds no mark to compare and keeps what was watched
+  before, so what was opened between the two, an hour at most, went
+  unheard, and a build opened only then is taken as unopened.
+  A build with a file cargo shares with its
   profile, as the binary a person runs is, never goes, since taking it
   frees nothing. Each goes
   with cargo's locks held, and only while no process works in its target
@@ -1169,15 +1191,37 @@ or launchd, and [`home.nix`][2] the account's.
   host each was fetched from and the stores beside them, pi's
   session logs whole, the package stores of go, npm and pnpm, its
   containers, the call transcriber's models, and the file behind cargo's
-  own filesystem where the machine gives it one (`nixos.nix`). The first
-  five are counted `each` only on a machine of one ordinary account, so
+  own filesystem where the machine gives it one (`nixos.nix`). What
+  programs keep beside their caches is named too, since on 10 December
+  91 GiB of one home read as the rest of it: pi's state folder by its
+  five largest keepers (tool results, hosted conversations, review
+  rounds, compiled code, mesh records) and then `each`, so what grows
+  there next, or a copy a move left beside its folder, is said by its
+  name; every other program's state and data `each`, by the folder it
+  keeps them in; and an account's toolchains whole. What an account
+  lays out for itself, as a folder of backups, is its machine's to
+  declare beside these. A class inside another's root takes its bytes
+  out of that class and out of the item it lies in. A machine that
+  keeps one of these folders behind a link is told so by each count's
+  note: it sets that class to null, or declares where the link leads.
+  A root that comes to be after a count, as a folder a program first
+  makes, has the next count read its subvolume whole, once. Every class counted
+  `each` is so only on a machine of one ordinary account, so
   the names of its checkouts, trees, quests and caches are its own to
   read; with more accounts each class is whole, over every home. The
+  account's guard empties pi's compiled code as the first of its
+  caches, once the disk is nearly full, at a slower start for each pi
+  after: whole, since a version's folder holds more files than the
+  guard reads to date one, so none can be told as past its use
+  (`home.nix`). The folder is the one pi's module has node compile
+  into, which a check holds. The
   folders are where core's modules keep them, so a machine that moves
   one, or has declared one as a class of its own, replaces core's class
-  by its name or sets it to null: of two classes on one root one counts
-  nothing, and a root that isn't there marks nothing. A machine adds its
-  own classes beside them.
+  by its name or sets it to null: of two classes on one root one would
+  count nothing, so the guard's own check of its config refuses the
+  pair as the machine is built, naming both and the mend. A root that
+  isn't there marks nothing. A machine adds its own classes beside
+  them.
   Changing any, or a root a program removes and makes again, as clearing
   a package store does, rereads every subvolume a root lies in once. Swap
   files are a class though none declares them, since the kernel lists
@@ -1204,8 +1248,11 @@ or launchd, and [`home.nix`][2] the account's.
   lies in is read again when the classes change or it comes to lie in
   another place. A subvolume deleted while a count runs is left out of
   it; the count's own files taken from under it fail it instead. A root
-  two classes declare counts as the later by name alone, which the
-  account says, and no class is named nothing or `in no class`. A root
+  two classes declare by one path is refused with the config. One they
+  reach by two paths, as through a mount of the folder elsewhere, is
+  known only once it is looked at, and counts as the later class by
+  name alone, which the account says. No class is named nothing or
+  `in no class`. A root
   is declared by its real path: one that is a link, or
   reached through one, is taken as no root and the account says so,
   since whoever owns a folder on the way could aim it anywhere. A kernel
@@ -1237,8 +1284,19 @@ or launchd, and [`home.nix`][2] the account's.
   for every machine that most never make, and a machine with no Btrfs
   disk would hear of them each night, so roots declared with none
   lost and no disk a count reads make a silent night whether or not
-  any is on a disk. A machine that declares no root says its night
-  counted nothing. A disk is of another kind by the count's own word for it,
+  any is on a disk. That silence is also what three things known and
+  left give: a link the machine itself made above a root, from a
+  disk of another kind to a Btrfs one; a Btrfs disk not mounted, its
+  roots absent above a disk of another kind; and a mount of its
+  owner's that root can read, laid over a root or a folder above
+  it, since only a link is refused and a mount is a disk like any
+  other to a look. Each is a root that names no Btrfs disk where the
+  machine declared it, and telling one from a folder never made
+  takes knowing what was meant to be there. Where no folder above a
+  root answers a look at all, the root is taken as lost, so a guard
+  that can look at nothing says its night counted nothing. A machine
+  that declares no root says its night counted nothing. A disk is
+  of another kind by the count's own word for it,
   not by the kind of error, which a call the kernel doesn't offer
   within a real count gives too, by night and by hand alike. The
   root a disk is counted through is looked for as its own count
@@ -1250,10 +1308,15 @@ or launchd, and [`home.nix`][2] the account's.
   same. A disk is done by what its count answered and not by what
   the look named: the disk a count kept is the one it says it
   counted, and a root that is none to count a disk through, as a
-  file mounted from another disk is, leaves its disk to the next
-  root on it, with a line that names no command, since the command
-  fails the same way. Any other count that failed ends the night of
-  the disk the look named. A count that failed names the command that counts now with
+  file mounted from another disk or a root removed since the look
+  is, leaves its disk to the next root on it, with a line that names
+  no command, since the command fails the same way. A root answered
+  as on a disk of another kind leaves the disk the look named to
+  its next root too, without a word: aimed elsewhere between the
+  look and its count, it would otherwise end that disk's night in
+  silence. So each root on a disk of another kind is asked through,
+  at the cost of a look at its disk's kind. Any other count that failed ends the night of the disk
+  the look named. A count that failed names the command that counts now with
   the root as a shell reads it back. A
   disk counted whose account couldn't be
   kept is none counted: it is said, journalled cut short and tried
@@ -1295,9 +1358,24 @@ or launchd, and [`home.nix`][2] the account's.
   the guard started after runs beside what is left of the old one,
   which does nothing more but hold the lock of the disk it was
   counting until that commit lands. A night's count that finds a
-  disk's lock held, by that or by a count by hand, stands down as
-  for a disk being moved and begins again five minutes on, rather
-  than failing the disk's night. Whatever a count kept is written whole or
+  disk's lock held, by that or by a count by hand, leaves that disk
+  out of the pass and counts the rest, then goes on five minutes
+  later with what is left of the night, and five minutes after each
+  pass that finds it held still, twelve times at most: the wait is
+  said once of each such disk, and nothing is journalled for a disk
+  it never read. A disk held at the thirteenth pass is left until
+  tomorrow, said with how many passes found it so and the command
+  that counts it now, and the night ends as the disks it did count
+  have it. Passes and not an hour by the clock: a night the guard
+  couldn't go on with, as under a writers' hold, has tried the disk
+  once, and says nothing of an hour. A night is kept as far as it
+  got by every pass that didn't end it, one a stop or a disk's move
+  cut short too, so the pass after reads no disk already counted
+  and the next count is due from when the night first began
+  (`src/daemon/counting/night.rs`). It isn't kept past a guard's
+  restart, past most of a day, or under a clock set back before it
+  began: the night then begins anew, says its waits again, and
+  reads only what changed. Whatever a count kept is written whole or
   is read again. A
   count by hand, at its caller's own priority, asks `syncfs` then,
   which writes files' data out too and frees the one waiting. A count
@@ -1419,37 +1497,89 @@ or launchd, and [`home.nix`][2] the account's.
   standing debt reads as a day's spike does. So each guard keeps the
   least each disk it watches had in use each day, thirty days of them
   by the day in UTC, in its state folder's `least.json`
-  (`src/least.rs`): read at each heartbeat from the status it just
-  wrote, and written at a day's first reading and then only 64 MiB
-  under its least, so a disk being cleared writes a few times. It is
-  written unflushed, as swap's most is: the heartbeat's thread never
-  waits on a disk that's filling, and a write that fails is tried
-  again at the next beat. Both guards keep it, each once it has a
-  status of its own, since the status names only the disks a guard's
-  own sources lie on and a home on a disk of its own is its
-  account's alone; the account reads both and takes the lesser of a
-  day both kept.
+  (`src/least.rs`): each place its status names is measured at each
+  heartbeat, with its disk asked before the measure and after, so
+  the bytes of one disk are never kept as a day of another where a
+  mount lands between them: no reading is kept at such a beat. It is
+  written at a day's first reading and then only 64 MiB under its
+  least, so a disk being cleared writes a few times, and unflushed,
+  as swap's most is: the heartbeat's thread never waits on a disk
+  that's filling. A read or a write that fails is said once a day
+  for as long as it fails the same way, each as its own, and tried
+  again at the next beat: one that lasts stands in each day's log.
+  Both guards keep it, each once it has a status of its own,
+  since the status names only the disks a guard's own sources lie on
+  and a home on a disk of its own is its account's alone; the account
+  reads both and takes the lesser of a day both kept. The machine's
+  is every account's to read, made so again at each start; an
+  account's guard keeps its own to its account.
   Days are kept by the place watched, with the number its disk had.
   Off Btrfs that number is a device's, which a boot may hand to
   another disk, so a place's days are a disk's only while the place
   is on the disk they were kept of: the account reads none of a
-  place that is on another disk now, and the keeper starts its days
-  again. The days kept are the thirty newest up to today, by their
-  count and not the calendar, and the account reads none after
-  today: a clock set far ahead for a beat so costs one day, not
-  thirty, and the day it leaves isn't said. A file that won't read
-  is said and set aside as `least.json.unread`, and a reader passes
-  over what it doesn't know, so a later guard may keep more there.
+  place that is on another disk now. A place read on another disk
+  has its days set by, those of the three disks it was on last, and
+  takes them up again once it is back: a beat can meet a place
+  between its disk's unmounting and the guard's next look, when the
+  folder left is on the disk beneath. Only a Btrfs disk's days are
+  set by, since its number is made from the filesystem's own id: a
+  device's, and a container's on a Mac, are let go as the place is
+  read on another, or the same number met again could have another
+  disk take them up. Sixteen places are kept. A new one takes the
+  room of one the guard no longer watches, the one whose newest day
+  up to today is oldest and of those the first by its path, and with
+  sixteen watched at once the rest have no day kept, which is said
+  once with how many, and anew once the guard has had room since. A
+  place whose disk won't say which it is for a beat is watched all
+  the same, and keeps its room; one with no day kept that goes unread
+  leaves the guard as crowded as it was only while it would have had
+  no room. The days kept are the
+  thirty newest up to today, by their count and not the calendar,
+  and the account reads none after today: a clock set far ahead for
+  a beat so costs one day, not thirty, and the day it leaves isn't
+  said until the clock reaches it, when it reads as that day's own.
+  A clock set behind leaves a day that reads as the oldest until
+  thirty newer are kept. Neither is told from a real day, which
+  would take a clock to trust above the one that was wrong. A key
+  that isn't written as a day is none. The file is read at a guard's
+  first beat with a disk. One that isn't what a guard keeps is said
+  and set aside as `least.json.unread`; one that can't be read for
+  another reason is left as it is, and nothing is kept or written
+  until a beat reads it, since a write would take its days. Whether
+  such an error passes isn't the guard's to tell, and one may at the
+  next beat, so the day it begins its line says only that it is
+  tried again; from the day after it names the way out, which costs
+  those days: moving the file aside. That reading it fails no longer
+  is said too. What a
+  later guard keeps there beside what this one knows is written back
+  as it was read, so going back a release loses none of it: beside
+  a place's days it goes with them, set by and taken up as they
+  are, and is let go where they are. Days set by in a shape this
+  guard can't read are passed over alone and written back as they
+  were read, ahead of those it sets by itself, where one such entry
+  read with the file would set every place's days aside; a value
+  there that is no list is kept beside the place until the place has
+  days to set by. The release before this one
+  knows no days set by, and drops them at its first write.
   Under the table the account says, of each of the disk's two lines
-  the use is past, the last day the disk was within it, or on how
-  many days kept it was past it and the oldest of them, and that
-  days are UTC's; the JSON's row has them as `last_within`, and as
-  `days_past` and `past_each_day_since`, null where they don't hold.
-  It doesn't say "since before": the oldest day was read from when
-  its guard started, and a day no guard ran has no reading, so the
-  count of days is what tells a standing debt from a guard new to
-  the disk. A day that dipped within a line by under 64 MiB below a
-  reading already kept may read as one that stayed past it.
+  the use is past, the last day kept that the disk was within it and
+  on how many days kept since it was past it, or, where no day kept
+  had it within, on how many it was past it and the oldest of them,
+  and that days are UTC's; the JSON's row has them as `last_within`
+  with `days_past_since`, the days kept since it, which may be none,
+  or as `days_past` with `past_each_day_since`, the two a disk within
+  its line on no day kept has had from the first, and
+  `oldest_day_kept` beside either, each null where it doesn't hold.
+  A name keeps the one meaning it was first given, as the machine
+  forms ask (`docs/commands.md`): `days_past` is every day kept, and
+  only where none had the disk within, and `past_each_day_since` is
+  the oldest of them, which claims nothing of the days before it. It
+  doesn't say "since before": the oldest day was read from when its
+  guard started, and a day no guard ran has no
+  reading, so the count of days is what tells a standing debt from a
+  guard new to the disk. A day that dipped within a line by under
+  64 MiB below a reading already kept may read as one that stayed
+  past it.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1544,25 +1674,91 @@ or launchd, and [`home.nix`][2] the account's.
   fault passing moves no stamp, while what the account may not read is
   left out of every walk until a change of mode or owner stamps it.
   The kept sizes are saved unflushed, since a measure runs on a disk
-  short of room and they need not outlast the boot. Known and left:
+  short of room: a file a hard stop left older or unreadable only has
+  more walked. Known and left:
   - A place that is a folder in a busy subvolume, as a cache under the
     home is, shares that subvolume's stamp, which moves with any write
-    there, so it is walked each time, as before.
+    there, so no stamp spares it: it rests instead where its walk is
+    costly, as the next point says.
   - A stamp under a tenth of a second old is none, since a second write
     to one file within the kernel's clock tick stamps nothing until its
     blocks are written out.
   - A machine that went down hard replays what was synced without
-    moving the stamp, so sizes kept in another boot are let go, and the
-    first measure after a boot walks everything.
-  - Off Btrfs, and on a Mac, nothing is kept and every place is walked.
-  - Nothing asks for a whole measure, and a kept size has no age: one
-    is taken again only once its stamp moves or the boot changes.
+    moving the stamp, so sizes kept by a stamp in another boot are let
+    go, and the first measure after a boot walks every place but those
+    that rest.
+  - Off Btrfs no stamp keeps a size, so every place is walked but
+    those that rest; on a Mac, which tells no reads, none rests.
+  - Nothing asks for a whole measure, and a size kept by a stamp has
+    no age: one is taken again only once its stamp moves or the boot
+    changes.
+- **A place costly to walk rests.** A stamp spares a place that is a
+  subvolume of its own and none of those in a home's one subvolume,
+  which any write in the home moves: on 10 December a measure spared
+  821 places and still read 7.8 GB walking the rest, four times a day.
+  Nothing tells a guard without root what changed inside a subvolume,
+  so a measure keeps what each place's walk cost beside the sizes, in
+  `sized.json`'s `walks`: when, the size it gave, how long it took,
+  what it read from disk and why no stamp keeps the size, where none
+  does (`unstamped`, `unsettled` for a subvolume changed within a tenth
+  of a second of the ask, `missed` for a fault that hid part of it,
+  `failed`). A place whose stamp doesn't spare it, and whose last walk
+  read 16 MiB or more from disk within the day, isn't walked: it takes
+  that walk's size. A walk reads only what the page cache doesn't
+  hold, so one that read less is cheap to make again and is made each
+  measure. What a walk cost outlives a boot, as a size kept by a stamp
+  doesn't. Three things end a rest before its day:
+  - A clear of the guard's own that may have taken from the place at
+    or after its walk: a reclaim, one that failed part way, a folder
+    kept for what was written as it was emptied, and a delete a guard
+    before left half done. Each is kept with its time for a day, by
+    where its path lies with links resolved and, for a command's
+    clear, the folder it ran in; a guard starting reads them from its
+    journal's end, so one started between a clear and the next measure
+    sizes the place all the same. Past 4,096 the root stands for them
+    all, and no place rests on a walk older than the newest.
+  - Another folder at the path: a rest is of the folder walked, by its
+    device and inode, so one removed and made again is walked.
+  - A disk nearly full or worse: no place rests at a measure begun
+    then, since which place grew is worth every walk.
+
+  The measure's `walk` line says how many places it `rested`, and
+  after it a `sized` line names each of its three costliest walks that
+  read 16 MiB or more, or took five seconds where reads aren't told:
+  the place, what the walk read, how long it took, the size and why no
+  stamp keeps it. The ledger's entry keeps when each rested size is
+  of, so a guard started again reads sizes and their days from one
+  file, and a place's growth is said over the time between the two
+  walks its sizes are of. A rested holder's `as_of` is when its size is
+  of, and it says so in words: the day and the minute, in UTC.
+  `src/holders/walks.rs` holds it. Known and left:
+  - The day bounds which measure may still rest a place, not how old
+    a size a holder says: that is older by the wait for the next
+    measure, twelve hours at most while a disk is pressed and nothing
+    holds the measure off, and stands as long as none runs.
+  - The ledger reads no growth of a place while it rests, then what
+    it grew since its last walk at once.
+  - What anything but the guard removed or wrote it never knew: such a
+    place says its older size, with its day, until its rest ends,
+    though the measure the disks' own movement set off may be the one
+    that rests it. Nothing asks for one place to be sized sooner.
+  - A guard starting reads its clears from the last mebibyte of each
+    journal file, thousands of lines: a clear written before those
+    within the day isn't read, and its place may rest.
+  - A disk that hands a freed inode's number to the next folder made,
+    as ext4 does and Btrfs seldom does, can have a folder made again
+    taken for the one walked, until its day ends.
+  - A walk whose reads can't be told never rests, as on a Mac, nor one
+    a fault cut into, nor one kept from ahead of a clock set back. A
+    clock set back by less than the walk's age lengthens its rest by
+    as much.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
   minutes are watched; and for an NVMe disk its health log, which only
   root may ask for, once an hour awake, with the share of its rated wear
-  used and what it wrote in its life. From those, once a percent is worn
+  used, what it wrote in its life and its hours powered on. From the
+  first two, once a percent is worn
   and the boot is an hour old, it says when the disk reaches its rating
   at the boot's pace, a quarter either way at 2%, since the disk says
   its wear in whole percents, and past its rating says so instead. Each
@@ -1578,6 +1774,36 @@ or launchd, and [`home.nix`][2] the account's.
   step, so they're written with the status each half minute rather than
   being news; a disk coming or going, or its health read, is.
   `src/disks.rs` holds it.
+- **Written each day.** The kernel counts a disk's writes only since
+  boot, so no day's figure outlasts one: on 10 December a laptop's disk
+  had taken 19 TB in the ten days of a boot with 11% of its rated life
+  used, and nothing kept a day to hold a change against. The machine's
+  guard's heartbeat keeps, in its state folder's `written.json`, the
+  newest thirty days it kept up to today, by the day in UTC and by
+  count rather than the calendar, so a machine off for a month keeps
+  its thirty, and a day a clock that ran ahead left pushes out none of
+  them: what each disk was written and told to
+  discard, the part of the machine's writes that was memory swapped out
+  (`pswpout` in `/proc/vmstat`), and what the disk last said in its
+  health log, its share of rated life used, what it wrote in its life
+  and its hours powered on. A day's figure is the sum of what the
+  kernel's count rose by from beat to beat, read from `/sys/block` at
+  the beat: the status's count is a step old, and a step can run an
+  hour. The count as last read is kept with the boot's id. A guard
+  restarted in that boot goes on from it; one started in another boot
+  takes that boot's count as the day's where the boot began that day,
+  and starts from the count as it is where it began before, or where no
+  guard kept a count yet. A disk that comes mid-boot brings its whole
+  count, and one a read leaves out keeps its count for the boot, so a
+  read that fails once doesn't bring the boot's whole count into the
+  day. The file is written at a day's first beat and then at most
+  every ten minutes, unflushed, so a reboot loses the day ten minutes
+  at the most; nothing is asked of the disk for it. Every account may
+  read it, and `disk-guard account` says, of each disk, the newest day
+  kept, the mean and the most of the days before it, and its wear, with
+  what of that day's writes was swapped out, saying no day after today;
+  its JSON holds every day as `written`. `src/written.rs` holds it, and
+  `src/cli/written.rs` its words.
 - **The ledger.** Each measurement of the holders goes in the state
   folder's `ledger.json`, kept two days. A holder's `grew` is how much it
   grew since the earliest measurement within the last day that's at least
@@ -1757,6 +1983,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
@@ -1765,6 +1992,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |
+| `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
@@ -1784,6 +2012,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
+| `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
@@ -1804,6 +2033,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
 | `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |
 | `src/replaced.rs`, `opens.rs`, `unwatched.rs` | older builds, and the watch that dates them, or a Mac's lack of one |
+| `src/opens/folders.rs`    | which folder a mark is on: its handle, and the mount it's reached through |
 | `src/writers.rs`, `freeze.rs`, `freezer.rs` | who writes most, and freezing them through systemd |
 | `src/desktop.rs`, `notifier.rs` | notices and power saving over D-Bus, or on a Mac |
 | `src/dial.rs`             | dialling a bus no longer than a call waits               |

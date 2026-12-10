@@ -137,3 +137,4 @@ pub mod vouch;
 pub mod words;
 pub mod workspaces;
 pub mod writers;
+pub mod written;

@@ -164,8 +164,13 @@ mod tests {
 
     /// One key of a chord as the key map spells it, as a terminal says
     /// it pressed: a capital alone is its letter with Shift, and a
-    /// letter under Ctrl is said small.
+    /// letter under Ctrl is said small. A `+` alone is the key itself,
+    /// as the launcher reads one, where any other joins a key to what
+    /// is held with it.
     fn one(spelled: &str) -> Event {
+        if spelled == "+" {
+            return key(KeyCode::Char('+'), NONE);
+        }
         let mut parts: Vec<&str> = spelled.split('+').collect();
         let named = parts.pop().expect("a chord names a key");
         let held = parts.iter().fold(NONE, |held, modifier| {
@@ -580,8 +585,8 @@ mod tests {
             "scroll-up" => scrolled(Move::Lines(1)),
             "half-down" => scrolled(Move::Half { back: false }),
             "half-up" => scrolled(Move::Half { back: true }),
-            "screen-down" => scrolled(Move::Screen { back: false }),
-            "screen-up" => scrolled(Move::Screen { back: true }),
+            "screen-down" => scrolled(Move::Screens(-1)),
+            "screen-up" => scrolled(Move::Screens(1)),
             "first" => scrolled(Move::Top),
             "last" => scrolled(Move::Bottom),
             "place-top" => scrolled(Move::Put(Put::Top)),

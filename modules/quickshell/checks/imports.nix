@@ -121,6 +121,11 @@
   "SpendWatch.qml" = [ "SpendWatch.js" ];
   "StatusLine.qml" = [ "Bands.js" ];
   "TalkAsks.js" = [ "TalkPuts.js" ];
+  "TalkColon.js" = [
+    "TalkPuts.js"
+    "TalkStarts.js"
+    "TalkWhere.js"
+  ];
   "TalkLine.js" = [
     "TalkHeld.js"
     "TalkNotes.js"
@@ -275,6 +280,7 @@
   "launcher/Looks.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
+    "launcher/MeshAddress.js"
     "launcher/Order.js"
     "launcher/Raised.js"
   ];
@@ -351,6 +357,7 @@
   ];
   "launcher/Orchestrators.qml" = [
     "launcher/AnswerIds.js"
+    "launcher/MeshAddress.js"
     "launcher/Order.js"
   ];
   "launcher/Pacing.js" = [

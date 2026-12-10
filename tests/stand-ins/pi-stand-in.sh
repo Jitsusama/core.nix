@@ -45,11 +45,29 @@ if [ -e "$XDG_RUNTIME_DIR/pi-moves-in-place" ]; then
       printf '"pi","join","--released","--session","%s"]' "$1"
     } >"$MYCELIUM_AGAIN"
   }
+  sized=
+  whole() {
+    # Pi draws itself whole each time its terminal's size changes, as a
+    # window joining its hold changes it: a start asked of the node runs
+    # pi before any window joins, and a join shows nothing drawn before
+    # it. It says it runs only once drawn at a size other than the 24 by
+    # 80 a holder opens a terminal with, so the frame the test sees first
+    # is the one the window shows, whichever of pi and its window came
+    # first.
+    size=$(stty size)
+    [ "$size" != "$sized" ] || return 0
+    sized=$size
+    printf '\033]2;pi --session %s\007\033[?1049h\033[?25l\033[2J' "$1"
+    frame "$1"
+    [ "$size" = '24 80' ] || echo "$$ ${MYCELIUM_WAKE:-}" >"$XDG_RUNTIME_DIR/moves-$1"
+  }
   keys() {
     # Each key as it comes, to the file the test reads, a byte a read, so
     # none is taken from the terminal but those written down, until
-    # ~/$2-ID says to stop.
+    # ~/$2-ID says to stop; with a third word, pi drawn whole between
+    # them as its terminal's size changes.
     while [ ! -e "$HOME/$2-$1" ]; do
+      [ -z "${3:-}" ] || whole "$1"
       if IFS= read -r -s -n 1 -t 0.2 key; then printf '%s' "$key" >>"$HOME/typed-$1"; fi
     done
   }
@@ -65,11 +83,8 @@ if [ -e "$XDG_RUNTIME_DIR/pi-moves-in-place" ]; then
     ;;
   "--session "*)
     session=$2
-    printf '\033]2;pi --session %s\007\033[?1049h\033[?25l\033[2J' "$session"
     stty raw -echo
-    frame "$session"
-    echo "$$ ${MYCELIUM_WAKE:-}" >"$XDG_RUNTIME_DIR/moves-$session"
-    keys "$session" move
+    keys "$session" move whole
     printf '["pi","join","--session","%s"]' "$session" >"$MYCELIUM_AGAIN"
     : >"$MYCELIUM_WAKE"
     exit 75

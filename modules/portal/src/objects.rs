@@ -22,7 +22,7 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
 
 use crate::modes::{Object, Of, Span};
-use crate::words::{Kind, Word, spilt, wraps};
+use crate::words::{Kind, Word, rows, spilt};
 
 mod blocks;
 mod moved;
@@ -108,13 +108,7 @@ impl<'a, T> Place<'a, T> {
     /// Reads the line a row is one of.
     fn reads(&mut self, row: Line) {
         let screen = self.screen;
-        let (mut first, mut last) = (row, row);
-        while first > screen.topmost_line() && wraps(screen, first - 1) {
-            first -= 1;
-        }
-        while last < screen.bottommost_line() && wraps(screen, last) {
-            last += 1;
-        }
+        let (first, last) = rows(screen, row);
         let columns = screen.columns();
         let squares = (first.0..=last.0)
             .flat_map(|line| (0..columns).map(move |column| Point::new(Line(line), Column(column))))
@@ -323,6 +317,26 @@ impl<'a, T> Place<'a, T> {
             }
         }
         self.steps_on();
+        true
+    }
+
+    /// Vim's `ge`: back to the end of the word before the one it's
+    /// in, a line that holds nothing being one, or to the screen's
+    /// first square where none is before. Whether the screen held
+    /// anything before it.
+    fn goes_back_to_an_end(&mut self) -> bool {
+        let of = self.kind();
+        if self.steps_back() == Went::Nowhere {
+            return false;
+        }
+        if of != Kind::Blank && self.passes(of, true) {
+            return true;
+        }
+        while self.kind() == Kind::Blank && !self.on_an_empty_line() {
+            if self.steps_back() == Went::Nowhere {
+                break;
+            }
+        }
         true
     }
 

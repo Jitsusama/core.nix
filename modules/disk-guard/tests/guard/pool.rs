@@ -315,8 +315,25 @@ fn a_root_is_placed_by_one_look_that_follows_no_link() {
 #[test]
 #[cfg(target_os = "linux")]
 fn a_root_that_isnt_there_lies_where_the_nearest_folder_above_it_does_and_no_link_leads() {
-    use disk_guard::linux::lies_on_btrfs;
+    use disk_guard::linux::{lies_on_btrfs, nearest_unlinked};
     let (_made, at) = linked();
+    // Which folder a root lies by, whatever disk the case runs on.
+    let nearest = |root: &Path| nearest_unlinked(root).map(|held| inode_of(&held));
+    let within = Some(inode_at(&at));
+    let real = Some(inode_at(&at.join("real")));
+    assert_eq!(nearest(&at.join("real/never/made")), real, "the nearest");
+    assert_eq!(nearest(&at.join("real")), real, "itself, where it is there");
+    assert_eq!(nearest(&at.join("link")), within, "not a link");
+    assert_eq!(
+        nearest(&at.join("link/below/never")),
+        within,
+        "nor a folder that is there beyond one"
+    );
+    // With no folder above it that answers, as a path from no folder
+    // has none, a root is taken as lost and not as lying elsewhere.
+    let unplaced = Path::new("never made by any case/below");
+    assert_eq!(nearest(unplaced), None, "none answers");
+    assert!(lies_on_btrfs(unplaced), "so the night isn't a silent one");
     // Whatever disk the case runs on: only a VM's is sure to be Btrfs.
     let here = on_btrfs(&at);
     let never = at.join("real/never/made");
@@ -369,7 +386,8 @@ fn a_root_that_isnt_there_is_an_error_that_says_so() {
 
 #[test]
 #[cfg(target_os = "linux")]
-fn a_disk_isnt_held_through_a_link_or_past_one() {
+fn a_disk_isnt_held_through_a_link_past_one_or_where_nothing_is_and_each_is_no_root() {
+    use disk_guard::counting::said::{Answer, answer};
     use disk_guard::linux::held_disk;
     let (_made, at) = linked();
     for through in ["link", "link/below"] {
@@ -378,7 +396,17 @@ fn a_disk_isnt_held_through_a_link_or_past_one() {
         let said = refused.to_string();
         let named = format!("{} is reached through a link", asked.display());
         assert!(said.starts_with(&named), "{through} refused: {said}");
+        // What a night goes by: the disk is left to its next root.
+        assert_eq!(answer(&refused), Some(Answer::NoRoot), "{through}");
     }
+    // A root removed between a night's look and its count: none to
+    // count through, and still not found to whoever asks by hand.
+    let absent = at.join("real/absent");
+    let refused = held_disk(&absent).map(|_| ()).unwrap_err();
+    assert_eq!(answer(&refused), Some(Answer::NoRoot), "{refused}");
+    assert_eq!(refused.kind(), std::io::ErrorKind::NotFound, "{refused}");
+    let named = format!("{} isn't there", absent.display());
+    assert!(refused.to_string().starts_with(&named), "{refused}");
 }
 
 /// The device and inode of what `held` is a handle on.

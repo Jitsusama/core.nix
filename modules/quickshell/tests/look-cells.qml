@@ -10,8 +10,11 @@
 // session goes by (cellNamed); when a Go says its session moved on
 // (movedOn); when a served look is settled once it opened; and a look a
 // session raised as its want, as a cloud room's does, read back as a look
-// (LookWants.js). How For You weighs a look is for-you.qml's.
+// (LookWants.js), with the drawer's words for a room's file held to those
+// shipped, For You's own copied beside this file as on.json and read by
+// tests/lib/Beside.js. How For You weighs a look is for-you.qml's.
 import QtQuick
+import "Beside.js" as Beside
 import "ForYou.js" as ForYou
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
@@ -69,6 +72,15 @@ QtObject {
         expect("gone, the quest's own session before another on it",
             Looks.cellOf({ session: "s-0", quest: "QEST-1-ABCDEF" }, [helper], [own]).address,
             "ABCDEF");
+        // A quest's last part is its own session's address only where it has
+        // an address's shape: a long s there isn't the session at the S.
+        const oddQuest = "QEST-1-\u017fBCDEF";
+        expect("a quest named by a long s has no own session, so the first on it",
+            Looks.cellOf({ session: "s-0", quest: oddQuest },
+                [{ address: "FFFFFF", presence: { session: "s-7", quest: oddQuest } },
+                    { address: "SBCDEF", presence: { session: "s-9", quest: oddQuest } }], [])
+                .address,
+            "FFFFFF");
         expect("nothing held, none", Looks.cellOf(lookLeft, undefined, undefined), null);
         // As the agents daemon names it (cells.rs): the cell a look names goes
         // to the live session it is now, running or parked; ended with none
@@ -616,6 +628,104 @@ QtObject {
             [null, null, null, null, null]);
         expect("a carried look saying no kind is read by its target",
             carrying({ title: "Hull", target: "https://github.com/o/r/pull/9" }).kind, "pr");
+        // A room's file whose want carries its words is a look here, which a copy of them
+        // written on this machine opens: it was a row of choices with nothing to read them
+        // against (WCJQSG, 2026-12-10).
+        const words = "# Hull\n\n\tTwo texts for your yes.\n";
+        const file = { kind: "file", title: " Hull ", target: "/home/room/hull.md", text: words };
+        const sent = more => carrying(Object.assign({}, file, more));
+        const copy = sent({});
+        expect("a room's file carrying its words is a look of a file, none of the room's to open",
+            [copy.kind, copy.title, copy.target, copy.text, copy.cut, copy.form, copy.cell],
+            ["file", "Hull", "", words, false, "md", "F8BA0979"]);
+        expect("cut where its want says so, and ending as its path does, of two this machine picks",
+            [sent({ cut: true }).cut, sent({ cut: "yes" }).cut, sent({ target: "/r/run.sh" }).form,
+                sent({ target: "/r/README.MARKDOWN" }).form, sent({ target: undefined }).form,
+                sent({ target: "/r/md" }).form],
+            [true, false, "txt", "md", "txt", "txt"]);
+        expect("never one of no words, words that are no text, more than is sent, or no title",
+            [sent({ text: "" }), sent({ text: " \n\t" }), sent({ text: 7 }),
+                sent({ text: undefined }), sent({ text: "x".repeat(32001) }),
+                sent({ title: " " })],
+            [null, null, null, null, null, null]);
+        expect("as many characters as the harness sends is one",
+            sent({ text: "x".repeat(32000) }).text.length, 32000);
+        const posting = raised("2026-11-08T13:15:00.000Z");
+        posting.presence.wants.ask = { look: file, choices: [{ value: "post", label: "Post It" },
+            { value: "hold", label: "Hold It" }] };
+        const texts = LookWants.look(posting);
+        expect("with choices it waits on him with them, and opening it answers nothing",
+            [texts.kind, texts.asks, texts.offers.map(one => one.value),
+                LookWants.openAnswers(texts), LookWants.looks([posting]).waiting.length,
+                LookWants.asking([posting]).length],
+            ["file", true, ["post", "hold"], null, 1, 0]);
+        expect("its file here is named by its id alone, all but plain characters as dashes",
+            [LookWants.copied(copy, "/bin/reader").name,
+                LookWants.copied({ id: "want:../../etc/x y:approval@$(id)", form: "md" },
+                    "reader").name,
+                LookWants.copied({ id: "a/b\n\u202ec", form: "sh; rm" }, "reader").name,
+                LookWants.copied({}, "reader").name, LookWants.copied(null, "reader").name,
+                LookWants.copied({ id: "x".repeat(400), form: "txt" }, "reader").name.length],
+            ["quickshell-look-want-F8BA0979-approval-2026-11-08T13-10-00.000Z.md",
+                "quickshell-look-want-..-..-etc-x-y-approval---id-.md",
+                "quickshell-look-a-b--c.txt", "quickshell-look-.txt", "quickshell-look-.txt",
+                140]);
+        // What opens the copy is said with its name, so the two can't part: markdown is the
+        // reader's, by its own program, and a file opened by its ending alone went to what
+        // the desktop took its first bytes for (#9420's round).
+        const plain = Object.assign({}, copy, { form: "txt" });
+        expect("a markdown copy is read by the reader's own program, and plain text, or"
+            + " markdown on a machine with no reader, is plain text opened as that",
+            [LookWants.copied(copy, "/bin/reader"), LookWants.copied(copy, ""),
+                LookWants.copied(copy, undefined), LookWants.copied(copy, " "),
+                LookWants.copied(plain, "/bin/reader")]
+                .map(one => [one.name.split(".").pop(), one.by]),
+            [["md", ["/bin/reader"]], ["txt", ["xdg-open"]], ["txt", ["xdg-open"]],
+                ["txt", ["xdg-open"]], ["txt", ["xdg-open"]]]);
+        // Its drawer says a copy opens, and its Open writes one, by one test: a look's file,
+        // which any session writes, naming a text had the drawer say a copy where Open
+        // opened what the file points at (#9420's round).
+        const filesOwn = { kind: "file", target: "/home/joel/hull.md", text: words, cut: true };
+        expect("a copy opens only for a file whose want carries its words, never a look's file"
+            + " naming a text, a look of another kind, or one of no words",
+            [copy, texts, filesOwn, Object.assign({}, copy, { kind: "page" }),
+                Object.assign({}, copy, { text: undefined }), seen, null]
+                .map(one => LookWants.opensCopy(one)),
+            [true, true, false, false, false, false, false]);
+        expect("and its drawer says a copy of it, or only its start where its room cut it",
+            [copy, sent({ cut: true }), texts, filesOwn, seen]
+                .map(one => LookWants.opensSaid(one)),
+            ["opensCopy", "opensStart", "opensCopy", "", ""]);
+        const shippedOn = Beside.json(Qt.resolvedUrl("on.json")).things
+            .find(one => one.id === "on:waiting").said;
+        expect("what its drawer is told to say is a word For You ships, each its own",
+            [copy, sent({ cut: true })].map(one => shippedOn[LookWants.opensSaid(one)]),
+            ["a copy of its file, written here",
+                "the start of its file, cut short where it was sent"]);
+        expect("and one that couldn't be written is said as that, in words For You ships",
+            [shippedOn.copyUnwritten],
+            ["its file's copy couldn't be written here, so nothing opened"]);
+        // A carried look points at nothing, so its words tell it from another raised under
+        // its id: a choice on a row held still went for words he never opened.
+        const revised = raised("2026-11-08T13:15:00.000Z");
+        revised.presence.wants.ask = { look: Object.assign({}, file,
+            { text: words.replace("Two", "Six") }), choices: posting.presence.wants.ask.choices };
+        const keptTexts = { [texts.id]: { sent: 1, taken: true, says: LookWants.saysOf(texts) } };
+        expect("a file's words tell it from another under its id, as long or with two letters"
+            + " changed about, traded one up and thirty-one down or in the other case, and no"
+            + " other look says more than it did",
+            [LookWants.look(revised).id === texts.id,
+                LookWants.saysOf(LookWants.look(revised)) === LookWants.saysOf(texts),
+                sent({ text: "ab" }).reads === sent({ text: "ba" }).reads,
+                sent({ text: "Aa" }).reads === sent({ text: "BB" }).reads,
+                sent({ text: "ab" }).reads === sent({ text: "AB" }).reads,
+                sent({ text: "ab" }).reads, JSON.parse(LookWants.saysOf(texts)).length,
+                JSON.parse(LookWants.saysOf(seen)).length],
+            [true, false, false, false, false, "2:187ef4436122d1cc2f40dc2b92f0eba0", 7, 6]);
+        expect("so an answer kept for the one is let go once the other is heard, and stands"
+            + " while the same words are",
+            [otherNow([revised], keptTexts, {}), otherNow([posting], keptTexts, {})],
+            [[texts.id], []]);
         // One that asks nothing back is a thing to read wherever it points: what nothing here
         // opens leads to its session, where it can be read, and opening it answers it as seen.
         const showing = (look, ask) => {
@@ -633,6 +743,10 @@ QtObject {
             [there.title, there.kind, there.target, there.cell, there.asks,
                 LookWants.openAnswers(there)],
             ["Hull", "terminal", "F8BA0979", "F8BA0979", false, "seen"]);
+        expect("where its want carries its words it is a look of a file, seen as its copy opens",
+            [shown(file).kind, shown(file).asks, LookWants.openAnswers(shown(file)),
+                LookWants.looks([showing(file)]).reading.map(one => one.kind)],
+            ["file", false, "seen", ["file"]]);
         expect("as is a page off the web, and one of no look, titled by its words",
             [shown({ kind: "page", title: "Hull", target: "http://e.com" }).kind,
                 LookWants.look(worded).title, LookWants.look(worded).kind],

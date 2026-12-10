@@ -25,9 +25,6 @@ const PUTS_LATER = ["in", "inside"];
 const LEADS = ["the", "my", "our", "this", "that", "a", "zone", "repo", "repository",
     "folder", "directory", "checkout", "place"];
 
-// The slashes a //path may end by as he types it.
-const ENDING_SLASHES = /\/+$/u;
-
 // A //path of plain characters alone, none parting words or unseen: what
 // the zone offered as near his must be (nearOf), since the foot and the
 // void are told it. A zone the node lists is his to name whatever its
@@ -41,19 +38,48 @@ const PLAIN_PATH = /^\/\/[\x21-\x7e]+$/u;
 const UNPLAIN = /[^\x21-\x7e]/gu;
 const MOST_SAID = 60;
 
-// A colon he typed after a word, whatever stands after it that's no plain
-// letter or figure: it sets what follows off as the task. Held to the
+// A colon he typed after a word, his keyboard's or the wide one a pasted
+// line may bear, whatever plain marks stand after it, a curly quote's
+// closing among them: it sets what follows off as the task. Held to the
 // marks that close round one, "cell:**" pasted from a note set nothing
-// off, and the file its task opened with was put as the place (a council,
-// 2026-12-10).
-const SETS_OFF = /:[^A-Za-z0-9]*$/u;
+// off, and the file its task opened with was put as the place; let run to
+// anything but a plain letter or figure, "re:\u00e9" and a colon before an
+// ellipsis set a task off too (councils, 2026-12-10).
+const SETS_OFF = /[:\uff1a][!-/:-@[-`{-~\u2019\u201d]*$/u;
+
+// How much of a word's end is read for what rounds it: a colon or a mark
+// further in than this, behind a run of marks, is none typed after a word.
+// Read over the whole word, a pasted run of colons a line long was read
+// again from each of them, at every letter typed (a council, 2026-12-10).
+const TAIL = 12;
+
+// A face typed against a word, "cell:)" or "cell:-(": its colon is the
+// face's eyes and sets nothing off, as a face standing alone sets none
+// (MARKS_ALONE). Read as a colon after the thing, "start a cell:) or not?"
+// started a paid cell (a council, 2026-12-10). Its eyes his colon or the
+// wide one, a nose or a tear or neither, and a mouth of a bracket or a
+// stroke: held to five mouths behind his colon, "start a cell:] or not?"
+// and "start a cell:') or not?" started one too (a council, 2026-12-10).
+// A star and a quote are no mouths, since they close what a note is
+// written in.
+const FACED = /^[:\uff1a][-'^]?[)(|\\/\][}{><]/u;
 
 // A mark standing alone that is the word before's: one that asks, with what
 // stresses it, or a colon. And a word of marks alone that's none of those:
-// a face, a dash, an arrow, whose colon sets no task off, so ":)" is no
-// colon typed after a word.
-const LONE = /^[?!:\uff1f]+$/u;
-const MARKS_ALONE = /^[!-/:-@[-`{-~]+$/u;
+// a face, a dash, an arrow, a picture, whose colon sets no task off, so
+// ":)" is no colon typed after a word. His keyboard's marks, and those a
+// pasted line may bear: Latin-1's, the dashes, the ellipsis, the arrows and
+// the drawn signs, the upright, the wide and the small forms, and the
+// pictures with what joins and varies them. Held to his keyboard's, an em
+// dash, a picture or a pasted mark that asks was a word where it stood
+// alone, and "start a cell now: gate red? \u2014" started a paid cell
+// where the same line ending in a hyphen asked (a council, 2026-12-10).
+const LONE = /^[?!:\uff1f\uff1a]+$/u;
+const PLAIN_MARKS = "!-/:-@[-`{-~";
+const PASTED_MARKS = "\u00a1-\u00bf\u00d7\u00f7\u037e\u061f\u2000-\u2bff\u2e00-\u2e7f"
+    + "\u3000-\u303f\ufe00-\ufe1f\ufe50-\ufe6f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40"
+    + "\uff5b-\uff65\u{1f000}-\u{1faff}";
+const MARKS_ALONE = new RegExp(`^[${PLAIN_MARKS}${PASTED_MARKS}]+$`, "u");
 
 // What ends a place's name where he typed it after one: a comma, a full
 // stop, a semicolon, a mark that asks or stresses, or a bracket closing,
@@ -63,9 +89,17 @@ const ENDED = /[)\].,;!?][)\]>"'`.,;:!?]*$/u;
 const ASIDE = /^[([]/u;
 
 // A word of his as a zone's //path, its ending slashes gone, "" for a word
-// that's none: one that doesn't open with //, or is nothing after it.
+// that's none: one that doesn't open with //, or is nothing after it. The
+// slashes it may end by as he types it are walked off its end: matched as a
+// pattern held to the end, a run of slashes further in was read again from
+// each of them, over every word at every key (councils, 2026-12-10).
 function zoneIn(word) {
-    const path = String(word ?? "").replace(ENDING_SLASHES, "");
+    const typed = String(word ?? "");
+    let ends = typed.length;
+    while (ends > 0 && typed[ends - 1] === "/") {
+        ends -= 1;
+    }
+    const path = typed.slice(0, ends);
     return path.startsWith("//") && path.length > 2 ? path : "";
 }
 
@@ -96,12 +130,20 @@ function lone(word) {
     return LONE.test(String(word ?? ""));
 }
 
+// Whether `word`, as typed, is marks alone and no word (MARKS_ALONE): a
+// dash, an arrow, a face, a picture, a mark that asks standing by itself.
+function wordless(word) {
+    return MARKS_ALONE.test(String(word ?? ""));
+}
+
 // Whether `word`, as typed, bears a colon that sets what follows off as the
 // task (SETS_OFF): one after a word, or standing alone as the word before's,
-// never one in a word of other marks alone (MARKS_ALONE).
+// never one in a word of other marks alone (MARKS_ALONE), nor a face's
+// (FACED).
 function setsOff(word) {
     const typed = String(word ?? "");
-    return SETS_OFF.test(typed) && (lone(typed) || !MARKS_ALONE.test(typed));
+    const off = typed.slice(-TAIL).match(SETS_OFF);
+    return off !== null && !FACED.test(off[0]) && (lone(typed) || !wordless(typed));
 }
 
 // Where the place his words put right after the thing at `thing` of `typed`
@@ -143,7 +185,8 @@ function repoIn(word, repos) {
 function ledTo(line, at, most) {
     const next = pastLeads(line.words, at + 1, most);
     const on = next < most ? String(line.words[next]) : "";
-    const parted = ENDED.test(String(line.typed[at])) || ASIDE.test(String(line.typed[next]));
+    const parted = ENDED.test(String(line.typed[at]).slice(-TAIL))
+        || ASIDE.test(String(line.typed[next]));
     return zoneIn(on) === "" || parted ? "" : on;
 }
 
