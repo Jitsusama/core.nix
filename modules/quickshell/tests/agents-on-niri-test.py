@@ -3435,6 +3435,63 @@ def answers(inbox: Path) -> list[Path]:
     ]
 
 
+def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) -> None:
+    """A room's file look whose want carries its words opens a copy of them, written here.
+
+    A cell on a room put a document on Joel's list with choices, and its row on his laptop
+    held the choices with nothing to read them against, since the room's path names nothing
+    here (WCJQSG, 2026-12-10). The want carries the file's words now, and Open writes them
+    to a file in the shell's runtime folder, named from the look's id alone, and opens
+    that; opening it answers nothing, so its choices still wait on him.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    words = "# Two Replies\n\n\tFirst: yes.\nSecond: not yet.\n"
+    path = "/home/room/replies.md"
+    look = {"kind": "file", "title": "Two Replies", "target": path, "text": words}
+    choices = [{"value": "post", "label": "Post Both"}, {"value": "hold", "label": "Hold Them"}]
+    wants = {
+        "kind": "approval",
+        "since": since,
+        "said": "Look: Two Replies",
+        "asked": f"Two replies wait on your yes.\nOpen: {path}",
+        "ask": {"look": look, "choices": choices},
+    }
+    lay("FILER", "Filing Quest", {"state": "listening", "busy": False, "wants": wants})
+    inbox = STEER / "FILER"
+    before = opened_before()
+    copies: list[Path] = []
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+        shell.down_to("To Look At")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Two Replies" in shown["rows"])
+        shell.down_to("Two Replies")
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(lambda shown: "Post Both" in shown["rows"])
+        shell.normal()
+        shell.down_to("Open")
+        shell.send_key("ret")
+        copies = [Path(one) for one in opened_since(before)]
+        runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+        assert [one.parent for one in copies] == [runtime], (
+            f"a room's file look opened other than one file of the shell's own: {copies}"
+        )
+        named = copies[0].name
+        assert re.fullmatch(r"quickshell-look-want-FILER-approval-[0-9TZ.-]+\.md", named), (
+            f"the copy of a room's file is named other than from its look's id: {named}"
+        )
+        written = copies[0].read_text()
+        assert written == words, f"the copy of a room's file reads {written!r}, not {words!r}"
+        assert not answers(inbox), f"opening a look with choices answered it: {answers(inbox)}"
+    finally:
+        (PRESENCE / "filer.json").unlink(missing_ok=True)
+        for one in copies:
+            one.unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-filer")
+
+
 def talks(inbox: Path) -> list[Path]:
     """Give the steers in an inbox that told the session what the disk guard says."""
     return [
