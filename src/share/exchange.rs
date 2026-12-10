@@ -40854,6 +40854,61 @@ mod tests {
         }
     }
 
+    // 10 December 2026: a room held 62 files of a quest at no bytes,
+    // cut to nothing there after it had said it held home's copies of
+    // them. Given the quest to write, so that what it said it changed
+    // would come home, its empties were taken over the 58 that home
+    // had not changed since, and each machine sharing the quest cut
+    // its own at home's word. A worker's deletion is never taken, and
+    // a file cut to nothing loses what a deleted one does.
+    #[test]
+    fn a_workers_copy_cut_to_nothing_is_never_taken_over_one_that_holds_something() {
+        const NOTES: &str = "attachments/notes.md";
+        for path in [NOTES, "README.md", "JOURNEY.md"] {
+            let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+            skiff.write(NOTES, "one\ntwo\n");
+            talk(&mut near, &mut far);
+            let held = skiff.read(path).expect("skiff holds it");
+            assert_eq!(
+                tern.read(path),
+                Some(held.clone()),
+                "tern holds skiff's {path}"
+            );
+
+            // The control: what tern writes on skiff's copy is taken.
+            let grown = format!("{held}and more\n");
+            tern.write(path, &grown);
+            talk(&mut near, &mut far);
+            assert_eq!(
+                skiff.read(path),
+                Some(grown.clone()),
+                "tern's {path} is taken"
+            );
+            assert!(none_beside(&skiff, path, "tern"), "with no copy beside");
+
+            // The same file, cut to nothing on tern and nothing else.
+            tern.write(path, "");
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                skiff.read(path),
+                Some(grown.clone()),
+                "skiff's {path} stands, tern's holding nothing"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside(path, "tern")).as_deref(),
+                Some(""),
+                "tern's is kept beside it, as any written apart is"
+            );
+            assert_eq!(
+                tern.read(path),
+                Some(grown),
+                "and tern takes skiff's {path} back"
+            );
+        }
+    }
+
     // F1, F11, F16, F23: where this end's copy only went on from the
     // worker's, it was kept and nothing said, so the worker, whose end
     // doesn't settle, held the shorter one for good. This end's is said
