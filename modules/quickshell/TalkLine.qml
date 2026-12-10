@@ -506,7 +506,8 @@ Scope {
     // the foot goes by is worked out for the words, the session and its place as kept,
     // so a session come under the line since, or one that moved, picks no place for
     // his Return. Begun nowhere, the foot says why: that the places weren't heard in
-    // time, or what it says of such a line before any Return (startsSaid).
+    // time, that what goes with his words changed as it waited, or what it says of
+    // such a line before any Return (startsSaid; TalkWhere.js's saidBecame).
     function takeUp(late) {
         const kept = whereKept;
         if (kept === null)
@@ -521,8 +522,9 @@ Scope {
         whereKept = null;
         wherePatience.stop();
         console.info(`talk line: a start typed here waited for the places: ${what}`);
-        if (what === Where.LATE)
-            refused = said.startWhereLate ?? "";
+        const became = Where.saidBecame(what, said, up);
+        if (became !== "")
+            refused = became;
         else if (what === Where.ASK)
             askWhere();
         else if (what === Where.START)
@@ -532,6 +534,21 @@ Scope {
     // lists and that its ask is over one after the other, and read between the two a
     // list just heard still counted as none.
     onStartAheadChanged: {
+        if (whereKept !== null)
+            Qt.callLater(root.takeUp);
+        // That the places aren't heard is no longer so once they are.
+        if (Where.heardSince(refused, said, startAhead))
+            refused = "";
+    }
+    // And as what goes with his words changes, or who'd hear them: the wait is for the
+    // line as he pressed, and left until the places came the foot went on saying it
+    // waits over a Return already lost (a council, 2026-12-10). A session come under
+    // the line changes what the foot goes by, which takes it up above.
+    onRowsChanged: {
+        if (whereKept !== null)
+            Qt.callLater(root.takeUp);
+    }
+    onHearsChanged: {
         if (whereKept !== null)
             Qt.callLater(root.takeUp);
     }
@@ -630,7 +647,7 @@ Scope {
         const seed = Said.said(text, Starts.seedRows(shownRows));
         // A Return that waited begins as it was kept (`held`, takeUp's): over the
         // session under the line as he pressed and where that worked then.
-        start = { to: hears, since, text, sent, seed, over: held?.over ?? session,
+        start = { to: hears, since, text, sent, seed, over: held ? held.over : session,
             worked: held ? held.worked : worksAt(session),
             ahead: held?.ahead ?? startAhead, asked: false, held: "", machine: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
@@ -665,7 +682,7 @@ Scope {
             return;
         const place = Where.picked(startPlaces, named);
         if (place === "") {
-            refused = Where.unpicked(named, said, startAhead?.coming === true);
+            refused = Where.unpicked(named, said, Where.unheard(startAhead, startPlaces));
             return;
         }
         startPicked = place;

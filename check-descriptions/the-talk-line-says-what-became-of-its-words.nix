@@ -78,8 +78,10 @@
   stand itself says they are, what becomes of it worked out apart from the line that
   draws it: let go where the line is put away, his : open or its words, hearer or session
   other than as he pressed, nothing begun and his words kept once its patience is out or
-  no place is to be had, and else asking him where or starting at the place found; an in
-  run while they're still coming saying they aren't heard yet; and the keys going back
+  no place is to be had, and else asking him where or starting at the place found, the
+  foot saying of one let go on a line still up that what goes with his words changed, in
+  the words shipped; an in run while they're still coming and none is held saying they
+  aren't heard yet, which the foot takes off once they are; and the keys going back
   after the ask to the mode his Return came from; and a line that names a thing to start yet
   asks is the void's, the foot saying so and, where a colon typed after one of its words
   would begin a start of it at the place it puts, after which word: the thing where it
