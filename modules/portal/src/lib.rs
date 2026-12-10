@@ -52,6 +52,7 @@ pub mod help;
 pub mod keys;
 pub mod language;
 pub mod last;
+mod letters;
 pub mod line;
 pub mod lines;
 pub mod modes;
