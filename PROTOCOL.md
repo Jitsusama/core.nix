@@ -1110,7 +1110,7 @@ The lines are:
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes", "lists", "unbegun"}}`,
+   "brakes", "homes", "lists", "unbegun", "secrets"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1211,7 +1211,10 @@ The lines are:
    whether an arrival began no session there (`Unbegun`, below), or
    refuses it saying why; an end older than it would skip the frame,
    and its asker would wait on an answer that never comes, so it is
-   asked none.
+   asked none. `secrets` says it hands its node a secret's value the
+   other end's machine sends it (`Secret`, below), or refuses it
+   saying why; an end older than it would skip the frame, so none is
+   sent to it.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3619,6 +3622,38 @@ The lines are:
     steer's is, and an ask whose link dropped before it answered is
     asked once more of a link that took over, since it changes
     nothing however often it is asked.
+28. `{"Secret": {"ask", "secret": {"session", "want", "given",
+    "argv", "minutes", "value"}}}`: hand the other end's node a
+    secret's value the person released at this end's machine, with
+    the one command he approved for it, as a `"Secret"` request
+    says it (The Socket, below), answered by `Started` with what
+    the other end's node answered. `session` and `want` name the
+    session that asked and its want; `argv` is the command and
+    `given` the variable of its environment the value goes in, as
+    the machine that showed them to the person says them, never as
+    the session does; `minutes` is the most the command may run;
+    `value` is the value in base64. No end of this build sends
+    one: the frame, and what an end and a node do with one, are
+    laid first, and nothing is turned on by them. An end that
+    hears one hands it to its own node's socket only where the
+    other end is no worker, `HERE takes a secret's value from no
+    worker, only from the machine that made it`; only where
+    something proved which machine sent it, `HERE takes a secret's
+    value only over a link something proved the other end of,
+    which this one isn't`; and only where what it names is within
+    its bounds, `HERE takes no secret's value sent so: WHY` (The
+    Socket, below, says each). Its log says `OTHER sent a secret's
+    value, refused: WHY` once a reason while the link stands, and
+    nothing of what was sent. The end hands its node the name of
+    the machine that sent it as `from`, and the node judges for
+    itself who hands it the value and whether that machine made
+    this one. A line that names a secret's value in its first 64
+    bytes and doesn't read as a frame ends the link in fixed
+    words, `a line that named a secret's value didn't read as one,
+    and is quoted nowhere`, whatever kind it would have been: what
+    a parser says of a line it can't read may quote it. A frame
+    that reads is counted by its kind and its bytes as any is, and
+    no line an end says holds anything of it.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -10039,6 +10074,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one seat of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
+| `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
@@ -14823,6 +14859,52 @@ hands on (frame 27) is refused in that end's words. The node's log
 says what it answered of an arrival once in ten minutes for each
 answer it gives, and then how many went unsaid since, the asking
 machine and the session escaped.
+
+`"Secret"` hands the node a secret's value the person released at
+the machine that made this one, with the one command he approved for
+it (frame 28). The node takes one only from the end of its link with
+the machine that sends it, by the proof an ask after an arrival is
+answered by (above), and only where its own record says that machine
+made this one: a session's process can say a link's words at the
+socket, and a room beside is no place a person releases a secret. An
+ask with no `from` is refused, `MACHINE takes a secret's value only
+from the end of its link with the machine that made it`; an asker
+not proved that end, in the same words and `, and this asker isn't
+proved that end`; and the end of a link with any other machine,
+`MACHINE takes a secret's value only from the machine that made it,
+which the machine that sends this one isn't`, as is every value on
+a machine that keeps no record of which made it. Then what it names
+must be within its bounds, or it is refused `MACHINE takes no
+secret's value sent so: WHY`: a session and a want of 1 to 128
+bytes each; a variable's name of 1 to 128 letters, digits and `_`
+that opens with no digit; a command of at least one word, the first
+not empty, of 8192 bytes at the most, a byte counted for each word;
+1 to 60 minutes; and a value of 1 byte to 64 KiB that holds no NUL.
+Nothing is cut to fit. A node of this build has no place to run such
+a command, so a value that passes each of these is refused, `MACHINE
+has no place to run a secret's command`, nothing is run, and its log
+says `FROM sent a secret's value for the session "SESSION" and its
+want "WANT", and nothing is run: this node has no place to run a
+secret's command`, each escaped. A line that names a secret's value
+in its first 64 bytes and doesn't read as a request is answered `not
+a request: a line that named a secret's value didn't read as one,
+and is quoted nowhere`, never in the parser's own words, which may
+quote it.
+
+What holds a value says nothing of it: printed, it says `hidden`,
+and no line a node or an end says holds it or its length. Each line
+a value was read from or written as is overwritten once it is used:
+the line a link's end read its frame from, the line that end wrote
+its node, the line the node read, and the text its base64 was
+written as. The value is overwritten as the last thing holding it
+lets it go. What overwriting doesn't reach, and this program doesn't
+bound: the kernel's buffers of the socket and the link, the SSH
+process's own memory, the 8 KiB a buffered reader keeps beneath each
+line it hands out, what the JSON reader copies as it reads a string,
+a page written to swap, and a core dump. Root, the node's account
+and an unfenced process of the seats' account can read a command's
+environment while it runs, which is where a value goes once a node
+runs one.
 
 `"Stays"` asks that the mark that keeps `machine` on the build it
 runs be laid, or lifted where `lift` is `true`: the file
