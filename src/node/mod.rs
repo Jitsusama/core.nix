@@ -18536,8 +18536,9 @@ impl<S: Store> Shared<S> {
     /// carried in ([`Self::seats_fences`]), in place of what a
     /// process shows. What it costs: a seat only the quests' record
     /// at home names as orchestrating is chosen on a room as any
-    /// seat is, to be put to sleep as to be carried. It reads
-    /// files, so it is asked off the node's thread.
+    /// seat is, to be carried, and so a room's look puts no seat to
+    /// sleep ([`easing::SLEEPS_NONE`]). It reads files, so it is
+    /// asked off the node's thread.
     fn looks_by(
         &self,
         seats: &[Session],

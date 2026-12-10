@@ -209,6 +209,15 @@ pub fn orchestrators(
 pub const BY_CLAIMS: &str =
     "this node's own claims and its lanes' words alone, as it serves no quests' record";
 
+/// Why a look that tells who orchestrates by [`BY_CLAIMS`] puts no
+/// session to sleep: a session only a quest's record names as
+/// leading others is told from no other there, and a room's node
+/// wakes a parked seat for fewer lines than a person's machine
+/// wakes one.
+pub const SLEEPS_NONE: &str = "as it tells who orchestrates by its node's own claims and its \
+                               lanes' words alone, and can't tell a session that only a \
+                               quest's record names as leading others";
+
 /// What a look reads of the node's own records, to tell who orchestrates
 /// and how many sessions it carried.
 #[derive(Debug)]
@@ -943,9 +952,13 @@ impl Easing {
     }
 
     /// Takes whether who orchestrates is told with no quests' record
-    /// ([`BY_CLAIMS`]), for the lines that follow to say.
+    /// ([`BY_CLAIMS`]), for the lines that follow to say; and where
+    /// it is, the looks that follow put no session to sleep
+    /// ([`SLEEPS_NONE`]), until it is told again.
     pub fn by_claims(&mut self, alone: bool) {
         self.by_claims = alone;
+        self.history
+            .sleeps_none(alone.then(|| SLEEPS_NONE.to_owned()));
     }
 
     /// Takes where its node carries which session no more to ease the
@@ -3527,6 +3540,71 @@ mod tests {
             "no session on skiff is one a look may choose, each of the 1 it chose within \
              the day being passed over",
             "counted as passed over, as it was"
+        );
+    }
+
+    // A room's node tells who orchestrates by its own claims and its
+    // lanes' words alone, and wakes a parked seat for fewer lines
+    // than a person's machine wakes one: a seat only a quest's record
+    // names as leading others would be put to sleep there as any
+    // seat, and sleep through a line that wakes it at home. So a look
+    // told who orchestrates that way chooses no session for a sleep,
+    // and says once why.
+    #[test]
+    fn a_look_told_who_orchestrates_by_claims_alone_puts_none_to_sleep() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut alone = short_realm();
+        alone.truncate(1);
+        for (by_claims, sleeps) in [(false, 1), (true, 0)] {
+            let mut easing = Easing::default();
+            easing.by_claims(by_claims);
+            let lines = looks_in(&alone, &mut easing, std::slice::from_ref(&waiting), &Ok(0));
+            let slept = lines
+                .iter()
+                .filter(|line| line["choice"] == "sleep")
+                .count();
+            assert_eq!(slept, sleeps, "by claims alone {by_claims}: {lines:?}");
+            let said = lines
+                .iter()
+                .filter(|line| {
+                    line["choice"] == "nothing"
+                        && line["why"].as_str().is_some_and(|why| {
+                            why.contains("skiff puts no session to sleep")
+                                && why.contains("its lanes' words alone")
+                        })
+                })
+                .count();
+            assert_eq!(
+                said,
+                usize::from(by_claims),
+                "said once where it is so, {by_claims}: {lines:?}"
+            );
+        }
+    }
+
+    // And a carry is judged as it was: with a machine beside that has
+    // room, a session waiting is chosen to carry, never having slept.
+    #[test]
+    fn a_look_that_puts_none_to_sleep_still_chooses_a_carry() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.by_claims(true);
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        assert!(
+            lines.iter().all(|line| line["choice"] != "sleep"),
+            "no sleep: {lines:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line["choice"] == "carry" && line["session"] == "s1"),
+            "and the session is chosen to carry to the machine with room: {lines:?}"
         );
     }
 
