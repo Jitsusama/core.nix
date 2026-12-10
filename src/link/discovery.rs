@@ -707,13 +707,16 @@ impl Followed {
     /// the node holds waits for a way kept to bear it out, as the
     /// link that opens weighs it ([`Lined::awaiting`]): nothing
     /// weighs it here, since no link is held by it until one opens.
+    /// Where that file names nothing for the line it is its line
+    /// all the same, at a place a way kept gave
+    /// ([`Lined::unnamed_of_ways`]).
     fn takes(&mut self, gone: &str, destination: String, lined: Lined) {
         let said = self.said.clone();
         let mut gives = self.gives(&destination, &said);
-        if self.from_ways.is_some()
-            && let Some(name) = gives.holds().map(str::to_owned)
-        {
-            gives = Lined::awaiting(name);
+        if self.from_ways.is_some() {
+            gives = (gives.holds()).map_or_else(Lined::unnamed_of_ways, |name| {
+                Lined::awaiting(name.to_owned())
+            });
         }
         lined.passes(&gives, self.file.display().to_string());
         self.records.insert(gone.to_owned(), (destination, lined));
@@ -782,13 +785,22 @@ impl Followed {
     /// link over the line opens: one never weighed after held the
     /// far end of a line whose way had moved, once that way lapsed
     /// (our council on the first weighing, 000053: F1, F8, F11).
+    /// A line that file names nothing for is marked its line all
+    /// the same ([`Lined::unnamed_of_ways`]): the place it dials is
+    /// one a way kept gave, whatever names it.
     /// Read on a thread of its own, as the file is.
     async fn weighed(&mut self, ssh: Ssh) -> Ssh {
+        let Some(places) = self.from_ways.clone() else {
+            return ssh;
+        };
         let name = (ssh.lined.as_ref())
             .and_then(Lined::holds)
             .map(str::to_owned);
-        let (Some(places), Some(name)) = (self.from_ways.clone(), name) else {
-            return ssh;
+        let Some(name) = name else {
+            return Ssh {
+                lined: (ssh.lined.as_ref()).map(|_| Lined::unnamed_of_ways()),
+                ..ssh
+            };
         };
         let (named, at) = (name.clone(), ssh.address().to_owned());
         let read = move || unborne(&places, &named, Some(at.as_str()), ways::now());

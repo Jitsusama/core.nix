@@ -157,11 +157,15 @@ impl Maker {
 /// ([`Passing::let_in_by_a_way`]).
 #[derive(Debug)]
 enum Pinned {
-    /// No way: a hand's key, or this machine's own dial.
+    /// No way: a hand's key, or this machine's own dial of a line
+    /// a hand wrote or of a provider's program.
     ByNone,
     /// A way passed on by a machine the line that let it in doesn't
     /// name ([`Passing::let_in_by_a_way_naming_none`]): no way kept
-    /// is known to be the key's, and none is looked for.
+    /// is known to be the key's, and none is looked for. So is the
+    /// place this machine's own dial reached by a line of the file
+    /// written from the ways it holds
+    /// ([`Passing::dialled_by_a_ways_line`]).
     ByAWay,
     /// A way this machine passed on, which is yet to be found among
     /// the ways kept.
@@ -282,6 +286,23 @@ impl Passing {
     /// such key that maker's saying of a way still bore out (our
     /// council on the cut, 000067: F56, F67, F71).
     pub fn let_in_by_a_way_naming_none(&mut self) {
+        self.pinned = Pinned::ByAWay;
+    }
+
+    /// Tells that this machine's own dial reached the other end by
+    /// a line of the file written from the ways it holds: the place
+    /// dialled is one a way kept gave, so the end is there on the
+    /// word of whichever machine said that way and on no hand's,
+    /// as one a way's key let in is. A maker kept on an end's own
+    /// first word vouches for it no more than for that one
+    /// ([`Self::vouched`]), unless something held it to its name
+    /// ahead ([`Self::named_ahead`]), which a name no such maker's
+    /// way bears out never does: held as a hand's line, the far end
+    /// of a line written from such a maker's way had its saying of
+    /// that very way borne out by the maker's word (our council on
+    /// the cut, 000067: F55, F62, F66, F72; the security desk's row
+    /// on a line passed on, 295c125e).
+    pub fn dialled_by_a_ways_line(&mut self) {
         self.pinned = Pinned::ByAWay;
     }
 

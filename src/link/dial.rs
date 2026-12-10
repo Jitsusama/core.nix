@@ -279,6 +279,13 @@ impl Given {
         match (self.stood, now) {
             (Stood::Unnamed, true) => "gives its machine no name".to_owned(),
             (Stood::Unnamed, false) => "gave it no name".to_owned(),
+            (Stood::UnnamedOfWays, true) => {
+                "gives its machine no name, as the file written from the ways this node holds"
+                    .to_owned()
+            }
+            (Stood::UnnamedOfWays, false) => {
+                "gave it no name, as the file written from the ways this node holds".to_owned()
+            }
             (_, true) => format!("names its machine {}{weighed}", self.name),
             (_, false) => format!("named it {}{weighed}", self.name),
         }
@@ -291,6 +298,10 @@ impl Given {
 enum Stood {
     /// No word: the file names nothing for the line.
     Unnamed,
+    /// No word, of the file written from the ways the node holds:
+    /// it names nothing for the line, whose place a way kept gave
+    /// all the same.
+    UnnamedOfWays,
     /// Its writer's word, which holds from the first.
     Written,
     /// The word of the ways the node holds, which a way kept bore
@@ -306,6 +317,13 @@ impl Stood {
     /// or not.
     const fn weighed(self) -> bool {
         matches!(self, Self::Borne | Self::Awaited)
+    }
+
+    /// Whether the file written from the ways the node holds gave
+    /// it, a name or none: the place its line dials is then one a
+    /// way kept gave.
+    const fn of_ways(self) -> bool {
+        matches!(self, Self::UnnamedOfWays | Self::Borne | Self::Awaited)
     }
 }
 
@@ -352,6 +370,16 @@ impl Lined {
         Self::of(String::new(), Stood::Unnamed)
     }
 
+    /// No name, where the file written from the ways the node
+    /// holds names nothing for the line, or names it in no way
+    /// that is read as one, or by a name nothing bears out as the
+    /// line passes to it: the place the line dials is one a way
+    /// kept gave all the same ([`Self::of_ways`]).
+    #[must_use]
+    pub fn unnamed_of_ways() -> Self {
+        Self::of(String::new(), Stood::UnnamedOfWays)
+    }
+
     /// What the file that has the line by now gives.
     fn last(&self) -> &Given {
         let mut given = &*self.first;
@@ -376,6 +404,24 @@ impl Lined {
     pub fn weighed(&self) -> Option<&str> {
         let given = self.last();
         given.stood.weighed().then_some(given.name.as_str())
+    }
+
+    /// Whether the file that has the line by now is the one
+    /// written from the ways the node holds, whatever it names for
+    /// the line. The place the line dials is then one a way kept
+    /// gave: the word of whichever machine said that way, and no
+    /// hand's, as a key pinned from a way passed on is. So what
+    /// vouches for the far end of a link over it holds that end as
+    /// it holds one such a key let in, and a maker kept on an end's
+    /// own first word vouches for neither: read as a hand's line,
+    /// the far end of a line written from such a maker's way, held
+    /// to no name, had its saying of that very way borne out by
+    /// the maker's word, and passed on ways under any name not
+    /// held (our council on the cut, 000067: F55, F62, F66, F72;
+    /// the security desk's row on a line passed on, 295c125e).
+    #[must_use]
+    pub fn of_ways(&self) -> bool {
+        self.last().stood.of_ways()
     }
 
     /// Has the line named from now as `taken` has it, what the
