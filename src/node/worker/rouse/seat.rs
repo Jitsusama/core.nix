@@ -2,6 +2,8 @@
 //! against it ([`super`]): what it goes by, and whether it runs or
 //! parked.
 
+use std::collections::HashMap;
+
 use serde_json::Value;
 
 use crate::record::{Session, State};
@@ -11,6 +13,8 @@ pub(super) struct Seat {
     pub(super) session: String,
     pub(super) addresses: Vec<String>,
     pub(super) groups: Vec<String>,
+    /// The address it says leads it, where it says one.
+    leader: Option<String>,
     /// Whether its process runs, in a turn or waiting for one.
     pub(super) runs: bool,
     /// Whether its last word was that it parked, not that it ended.
@@ -39,6 +43,7 @@ impl Seat {
             session: session.id.clone(),
             addresses,
             groups,
+            leader: session.orchestrated_by.clone(),
             runs: matches!(session.state, State::Busy | State::Idle),
             parked: parked && said.get("ended").is_none_or(Value::is_null),
         }
@@ -47,4 +52,23 @@ impl Seat {
     pub(super) fn goes_by(&self, address: &str) -> bool {
         (self.addresses.iter()).any(|own| own.eq_ignore_ascii_case(address))
     }
+
+    /// Whether it says the session that goes by `address` leads it:
+    /// its own word, so it opens no seat but itself.
+    pub(super) fn led_by(&self, address: &str) -> bool {
+        (self.leader.as_deref()).is_some_and(|leader| leader.eq_ignore_ascii_case(address))
+    }
+}
+
+/// Which address each of `sessions`, here or elsewhere, says leads
+/// it, by each address it goes by.
+pub(super) fn leaders<'a>(sessions: impl Iterator<Item = &'a Session>) -> HashMap<String, String> {
+    sessions
+        .filter_map(|session| Some((session, session.orchestrated_by.clone()?)))
+        .flat_map(|(session, leader)| {
+            let led = Seat::of(session).addresses;
+            led.into_iter()
+                .map(move |address| (address, leader.clone()))
+        })
+        .collect()
 }

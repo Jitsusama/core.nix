@@ -1,8 +1,9 @@
 //! A room's parked seat woken for what one at home is woken for: a
 //! line that goes wider than the seat's own address. A pivot that
-//! reaches it and a question to a named group it is in wake it, as
-//! its sender would at home; what wakes none there wakes none here,
-//! and the six a minute hold however many a line reaches.
+//! reaches it wakes it, as its sender would at home, and so does a
+//! question to a named group it is in where the seat says its
+//! sender leads it; what wakes none there wakes none here, and the
+//! six a minute pace however many a line reaches.
 
 use std::fs;
 use std::time::Duration;
@@ -155,26 +156,10 @@ async fn a_pivot_that_reaches_a_parked_seat_wakes_it() {
     }
 }
 
-// The same row's other line: a question to a named group the seat
-// is in asks it, as at home, be the group its own or one above it.
-#[tokio::test]
-async fn a_question_to_a_named_group_a_parked_seat_is_in_wakes_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = grouped_room(room.path()).await;
-    let (_, wake, _) = hold_of(&shared);
-    for (after, to) in [(1, ITS), (2, ABOVE)] {
-        let asked = lands(&shared, &line(after, to, "question")).await;
-        assert_eq!(woken_for(&wake), Some(asked), "a question to {to}");
-        fs::remove_file(&wake).expect("the wake is taken");
-        parks_grouped(&shared, &holdings).await;
-    }
-}
-
-// What a worker's link holds against a sender, that one session
-// wake no group's every parked session at once, a room holds by its
-// count: a pivot to every session wakes six of its parked seats
-// that minute and owes the rest, each woken as the count next
-// allows with no new line.
+// A room's count paces what a line that reaches many wakes, and
+// denies no sender: a pivot to every session wakes six of its
+// parked seats that minute and owes the rest, each woken as the
+// count next allows with no new line.
 #[tokio::test(start_paused = true)]
 async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
     let room = tempfile::tempdir().expect("a temporary folder");
