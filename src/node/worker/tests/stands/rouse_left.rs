@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::super::presence;
 use super::rouse::{hold_of, lands, line, woken_for};
-use super::rouse_home::{ITS, goes_by_elsewhere, grouped_room, led_room};
+use super::rouse_home::{ITS, goes_by_elsewhere, grouped_room, led_room, wakes_none};
 use super::rouse_leads::{news, out_of_reach};
 use crate::node::Shared;
 use crate::store::memory::Memory;
@@ -121,6 +121,122 @@ async fn a_name_a_session_out_of_reach_lists_is_lent_where_no_later_end_is_read_
             Some(asked),
             "a question under a name of its leader written at {far_at:?}, \
              beside one that ended at {ended_at:?}"
+        );
+    }
+}
+
+// The same council: a session out of reach may have left a name to
+// one that took it up and has since ended, and an ended session
+// goes by no name, so nothing in reach went by the name and the
+// one out of reach lent it still: a question under an address its
+// leader left woke the seat. A name it listed is left once a
+// session that ended went by it, in whatever letters, and says a
+// later time than its own, whichever the node reads first; each
+// other name it lends still.
+#[tokio::test]
+async fn a_name_a_session_out_of_reach_left_to_one_that_ended_later_is_lent_no_more() {
+    // Seven by the clock the others read by, in letters that sort
+    // after five past seven.
+    for (far_as, far_at) in [
+        ("0e99", WRITTEN),
+        ("0011", WRITTEN),
+        ("0e99", "2026-11-24T09:00:00+02:00"),
+    ] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = led_room(room.path(), Some("LEAD01")).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "LEAD01");
+        far["addresses"] = json!(["LEAD01", "OLD002", "ALT003"]);
+        written(&mut far, Some(far_at));
+        out_of_reach(&shared, far_as, far);
+        ended_here(&shared, "0a11", presence("0a11", "old002"), Some(LATER));
+        let mut under_old = line(1, ITS, "question");
+        under_old["from"] = json!("OLD002");
+        wakes_none(&shared, &[under_old]).await;
+        let mut asked = line(2, ITS, "question");
+        asked["from"] = json!("ALT003");
+        let asked = lands(&shared, &asked).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(asked),
+            "a question under a name {far_as}, written at {far_at}, lists and left to none"
+        );
+    }
+}
+
+// And where the name it left is the one a seat says leads it, it
+// holds that name for the seat no more, so it lends the seat none
+// of its others: the seat is woken by the name it says alone.
+#[tokio::test]
+async fn a_session_out_of_reach_that_left_the_name_a_seat_says_lends_the_seat_none() {
+    for far_as in ["0e99", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = led_room(room.path(), Some("LEAD01")).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "LEAD01");
+        far["addresses"] = json!(["LEAD01", "ALT003"]);
+        out_of_reach(&shared, far_as, far);
+        ended_here(&shared, "0a11", presence("0a11", "LEAD01"), Some(LATER));
+        let mut under_other = line(1, ITS, "question");
+        under_other["from"] = json!("ALT003");
+        wakes_none(&shared, &[under_other]).await;
+        let mut asked = line(2, ITS, "question");
+        asked["from"] = json!("LEAD01");
+        let asked = lands(&shared, &asked).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(asked),
+            "a question under the name the seat says, beside {far_as} that left it"
+        );
+    }
+}
+
+// Nor is its word of who leads an address it left read: the word
+// there is that of the session that took the address up and
+// ended, whichever the node reads first.
+#[tokio::test]
+async fn news_of_a_session_that_ended_later_is_its_leaders_though_one_out_of_reach_named_another() {
+    for far_as in ["0e99", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "7WRKR1");
+        far["orchestratedBy"] = json!("OTHER1");
+        out_of_reach(&shared, far_as, far);
+        let mut ended = presence("0a11", "7WRKR1");
+        ended["orchestratedBy"] = json!("3WRKR5");
+        ended_here(&shared, "0a11", ended, Some(LATER));
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news of the session that ended later, read beside {far_as} out of reach"
+        );
+    }
+}
+
+// Of two sessions that ended listing one address, each naming a
+// leader, the word read was that of the one the node read last,
+// the greater id, which says nothing of which held the address
+// last. It is that of the one whose presence says the later time,
+// where each says one that reads, whichever is read last.
+#[tokio::test]
+async fn news_of_two_ended_sessions_is_the_leaders_the_one_written_later_named() {
+    for (later_as, earlier_as) in [("0a11", "0b22"), ("0b22", "0a11")] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut earlier = presence(earlier_as, "7WRKR1");
+        earlier["orchestratedBy"] = json!("OTHER1");
+        ended_here(&shared, earlier_as, earlier, Some(WRITTEN));
+        let mut later = presence(later_as, "7WRKR1");
+        later["orchestratedBy"] = json!("3WRKR5");
+        ended_here(&shared, later_as, later, Some(LATER));
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news where {later_as}, written later, said the seat led it"
         );
     }
 }

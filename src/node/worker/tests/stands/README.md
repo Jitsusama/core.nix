@@ -98,7 +98,11 @@ helpers:
   whatever a session that ended later went by; and one out of
   reach lends a name still where the end beside it is no later
   by the time each presence says, read as a time, or where
-  either says none that reads.
+  either says none that reads. Where the end is later the name
+  is lent no more, and where it is the one a seat says the
+  session lends that seat none; its word of who leads the
+  address gives way to the ended one's, and of two that ended
+  the word is the later written one's.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is
