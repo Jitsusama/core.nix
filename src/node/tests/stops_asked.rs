@@ -11,7 +11,7 @@ use crate::declared::Kind;
 
 /// The node of the machine the person works at, its asker judged as
 /// `by`.
-fn home(dir: &Path, by: By) -> Shared<Memory> {
+pub(super) fn home(dir: &Path, by: By) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.vouched = Some(Arc::new(Vouched {
         by,

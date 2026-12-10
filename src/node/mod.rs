@@ -31150,6 +31150,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     // And a room saying how the take of the build it runs went.
+    mod starts_of;
     mod stood_asked;
     mod stops;
     mod stops_asked;
