@@ -158,7 +158,9 @@ areas sharing one would hide one from a reader:
   lane. A session it says runs, is parked or was carried on is told
   to nobody; one it says ended is told as a loss it confirms; one it
   can't say of, gives no answer of or can't be asked of is told as
-  before, saying which, and never counted or worded as a loss.
+  before, saying which, and never counted or worded as a loss. A
+  lane whose id a presence naming this machine goes by is told on
+  `ended` alone.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
