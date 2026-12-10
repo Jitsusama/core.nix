@@ -43,6 +43,8 @@ let
     sessions = "${stateHome}/pi/agentic-harness.pi/quest-workflow/sessions";
     # Each pi host's roster of the conversations it holds.
     rosters = "${stateHome}/pi/agentic-harness.pi/host-rosters";
+    # Its marker of each session it parked, ended idle to be started again.
+    parked = "${stateHome}/pi/agentic-harness.pi/park-workflow/parked";
     workspaces = "${cacheHome}/pi/agentic-harness.pi/quest-workspace";
     quests = "${dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
     # Mycelium's ledger of each quest it shares between machines, naming
@@ -202,7 +204,7 @@ in
           # A session's record names its process by its start ticks on
           # Linux and by the second it started on a Mac, so on both a
           # quest a live session works on keeps what it left.
-          inherit (harness) sessions rosters;
+          inherit (harness) sessions rosters parked;
           # What a quest shares is the share's to keep or take away, on
           # every machine holding it.
           inherit (harness) shared;

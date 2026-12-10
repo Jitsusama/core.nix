@@ -134,6 +134,26 @@ Singleton {
             answersWhole: true
         }
     }
+    // The realm's machines, for the mark this one's record bears of
+    // whether Joel is at his desktop (`here_mark`): told only as a mark
+    // moves or a machine comes or goes, never at each measure of a
+    // machine, so every other field held here is as old as that. The
+    // mark stays held while the node isn't answering, so a switch that
+    // restarts the node while he's gone reads him no nearer.
+    readonly property var markKind: markLink.item
+    LazyLoader {
+        id: markLink
+        active: root.nodePath !== ""
+
+        Daemon {
+            socket: root.nodePath
+            kind: "machine"
+            readBy: "the here mark"
+            watching: ({ when: ["here_mark"] })
+            changesDiffer: true
+            answersWhole: true
+        }
+    }
 
     // The runs its sessions started (fleets, councils, a judge's rounds)
     // and what each session answered Joel, each record as the node serves

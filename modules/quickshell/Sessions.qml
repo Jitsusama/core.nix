@@ -674,8 +674,9 @@ Singleton {
     // each hold here, and which a host here runs (SessionStarts.sits).
     function seatedHere() {
         const here = root.running.concat(root.parked);
-        return { seated: SessionStarts.seatedIn(here), hosted: SessionStarts.hostedIn(here,
-            owner => Places.hostSays(owner, root.hostList(owner))) };
+        return { seated: SessionStarts.seatedIn(here), hosts: id => SessionStarts.hostedIn(
+            here.filter(one => String(one?.presence?.session ?? "") === id),
+            owner => Places.hostSays(owner, root.hostList(owner))).length > 0 };
     }
     // One a Reopen would have told `opens.told` that is begun by nobody
     // is told nothing, since it runs already and spends nothing until
@@ -731,9 +732,7 @@ Singleton {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (!root.holdResumes(holding) && said.late === true
                 && root.lateWaits(opens, asked, listed === null)) {
-                root.relisting = root.relisting.concat([
-                    () => root.ownedUnless(one, opens, said)]);
-                relists.start();
+                root.listsAgain(one, () => root.ownedUnless(one, opens, said));
                 return;
             }
             root.lateStarts = root.lateStarts.filter(late => late !== opens);
@@ -804,9 +803,7 @@ Singleton {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (!root.holdResumes(holding) && again > 0 && opens.window) {
-                root.relisting = root.relisting.concat([
-                    () => root.listedAgain(one, opens, again - 1)]);
-                relists.start();
+                root.listsAgain(one, () => root.listedAgain(one, opens, again - 1));
                 return;
             }
             root.joinsHeld(one.id, holding, opens);
@@ -820,9 +817,25 @@ Singleton {
         onTriggered: {
             const due = root.relisting;
             root.relisting = [];
-            for (const again of due)
-                again();
+            // Each by itself: one that fails as it asks mustn't leave
+            // those due behind it unasked, their windows never coming.
+            // What became of the one that failed isn't known here: an
+            // ask of its own that stands is ended at its patience, and
+            // it goes on from there.
+            for (const each of due) {
+                try {
+                    each.again();
+                } catch (failed) {
+                    console.warn(`sessions: ${each.id}'s holds couldn't be listed again, `
+                        + `the others due still listed: ${failed}`);
+                }
+            }
         }
+    }
+    // Has `again` run at the walk's next pace, for `one`.
+    function listsAgain(one, again) {
+        root.relisting = root.relisting.concat([{ id: one.id, again }]);
+        relists.start();
     }
     // Opens the window `opens` asks for on the hold `holding`, joining it
     // as Go To does, or none: where none was asked for, where no hold of
@@ -5790,13 +5803,23 @@ Singleton {
             if (window === String(Niri.current) || (since < began))
                 continue;
             rung = known;
-            // Never while notices are held, and Arrivals holds its card.
-            if (Options.sounds.wants !== "" && !Quiet.on) {
+            // Never while notices are held, and Arrivals holds its card; nor while his
+            // desktop marks him away, when the row stands as ever and only the sound is held.
+            const bell = SessionLines.wantBell(Options.sounds.wants, Quiet.on, markedAway);
+            const kind = session.presence?.wants?.kind;
+            if (bell === "rung") {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                console.info(SessionLines.wantBellRung(session.address,
-                    session.presence?.wants?.kind, wordsShown));
+                console.info(SessionLines.wantBellRung(session.address, kind, wordsShown));
+            } else if (bell === "held") {
+                console.info(SessionLines.wantBellHeld(session.address, kind, wordsShown));
             }
         }
+    }
+    // Whether his desktop marks him away from it, as the node says of this machine's own
+    // record (PiSource's markKind): false while no node answers or it says no mark.
+    readonly property bool markedAway: {
+        void PiSource.markKind?.revision;
+        return SessionLines.markedAway(Object.values(PiSource.markKind?.held ?? {}), machine);
     }
     // Once Joel is in the window of what rang, he's been brought to it.
     Connections {

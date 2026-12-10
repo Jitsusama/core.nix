@@ -267,7 +267,8 @@ struct Record {
 /// The trees a tree broker's records in `records` name that nobody holds:
 /// every process a record names has ended, and no quest at work lists the
 /// tree as its own, and no session it was cut for is a conversation a pi
-/// host's roster in `rosters` holds. Their builds were their holders', and
+/// host's roster in `rosters` holds or one `parks` says is parked. Their
+/// builds were their holders', and
 /// go with them. A quest parked on the bench or for someday isn't at work,
 /// so keeps none: its builds are a cache nobody uses until it's picked up
 /// again. `running` says whether a pid still runs as the process that
@@ -277,10 +278,10 @@ struct Record {
 pub fn unheld_trees(
     records: &Path,
     quests: &Path,
-    rosters: Option<&Path>,
+    (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
 ) -> Vec<PathBuf> {
-    let hosted = rosters.map_or_default(hosted_sessions);
+    let hosted = resting(rosters, parks);
     let going: Vec<PathBuf> = quest_frontmatters(quests)
         .iter()
         .filter(|(_, frontmatter, over)| !over && !parked(frontmatter))
@@ -295,15 +296,16 @@ pub fn unheld_trees(
 
 /// The trees a tree broker's records in `records` name a holder of that is
 /// still `running`, as `unheld_trees` reads a pid, or a session of which a
-/// host's roster in `rosters` holds. A held tree is in use whatever its
+/// host's roster in `rosters` holds or `parks` says is parked. A held
+/// tree is in use whatever its
 /// branch says: a session goes on in the tree whose branch it has just
 /// merged, to cut its next branch there.
 pub fn held_trees(
     records: &Path,
-    rosters: Option<&Path>,
+    (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
 ) -> Vec<PathBuf> {
-    let hosted = rosters.map_or_default(hosted_sessions);
+    let hosted = resting(rosters, parks);
     read_records(records)
         .into_iter()
         .filter(|record| record.held(&running, &hosted))
@@ -407,6 +409,104 @@ fn hosted(rosters: &Path) -> HashSet<String> {
         .collect()
 }
 
+/// The sessions that run no process of their own yet go on: those a
+/// host's roster in `rosters` holds, and those `parks` says are parked.
+fn resting(rosters: Option<&Path>, parks: &Parks) -> HashSet<String> {
+    let mut resting = rosters.map_or_default(hosted_sessions);
+    resting.extend(parks.sessions.iter().cloned());
+    resting
+}
+
+/// How long a park holds what its session worked on, in wall seconds: a
+/// session parked and never woken ages out, and its quest's scratch
+/// with it.
+const PARK_HOLDS: f64 = 7.0 * 86_400.0;
+
+/// What a session leaves as it parks: the harness ends an idle session's
+/// process, to start it again when something needs it, and until then a
+/// marker names the session and the quest it had loaded.
+#[derive(Deserialize)]
+struct Marker {
+    session: Option<String>,
+    quest: Option<String>,
+}
+
+/// The sessions parked now and the quests they had loaded, as the
+/// harness's markers say.
+#[derive(Debug, Default, PartialEq)]
+pub struct Parks {
+    pub sessions: HashSet<String>,
+    pub quests: HashSet<String>,
+    /// The markers that told less than one should: those that couldn't be
+    /// read, the folder of them where that can't be, and those naming a
+    /// quest there's no README of. Each keeps no less than a guard that
+    /// read no marker kept, and a survey's line counts them.
+    pub untold: Vec<PathBuf>,
+}
+
+/// What the markers in `parked` say is parked now, each a JSON file
+/// named for its session. On 10 December a guard took 2,511 entries a
+/// quest had left beside its `tmp/` while its session was parked: a
+/// parked session runs no process, and no host's roster need hold it, so
+/// its quest read as nobody's. A marker holds from the boot it was
+/// written in, as the harness reads one, since what would wake its
+/// session goes with the machine; and for a week from its writing, so a
+/// session parked and forgotten still ages out. A Mac's boot is its
+/// clock's zero, so there the week alone ends one, as for the harness,
+/// which a Mac tells of no boot either. A link is no marker.
+/// `quests` is where each quest's README is; `booted` and `now` are wall
+/// seconds.
+pub fn parks(parked: &Path, quests: &Path, booted: f64, now: f64) -> Parks {
+    let mut found = Parks::default();
+    let entries = match fs::read_dir(parked) {
+        Ok(entries) => entries,
+        // No folder holds no marker, as on a machine whose sessions never
+        // park.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
+        Err(_) => {
+            found.untold.push(parked.to_path_buf());
+            return found;
+        }
+    };
+    for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        // One gone since it was listed is a session woken, which its
+        // record or its host's roster now says.
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        let written = metadata
+            .modified()
+            .ok()
+            .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+            .map(|since| since.as_secs_f64());
+        let holds = written.is_some_and(|written| written >= booted && now - written <= PARK_HOLDS);
+        if !metadata.is_file() || !holds {
+            continue;
+        }
+        // A marker that can't be read names nobody, so keeps what a guard
+        // that read none kept, and is counted.
+        let marker = fs::read(&path)
+            .ok()
+            .and_then(|text| serde_json::from_slice::<Marker>(&text).ok());
+        let Some(marker) = marker else {
+            found.untold.push(path);
+            continue;
+        };
+        found.sessions.extend(marker.session);
+        if let Some(quest) = marker.quest {
+            if !QUEST_ID.is_match(&quest) || !quests.join(&quest).join("README.md").is_file() {
+                found.untold.push(path);
+            }
+            found.quests.insert(quest);
+        }
+    }
+    found.untold.sort();
+    found
+}
+
 /// A session's process: its pid, the boot it ran in, and when it started,
 /// in clock ticks since boot, as `/proc/<pid>/stat` gives it. Records from
 /// before the harness kept the ticks have none.
@@ -476,7 +576,8 @@ fn lstart(token: &str) -> Option<f64> {
 }
 
 /// The quests a live session works on now, read from the harness's
-/// session records in `sessions` and the hosts' rosters in `rosters`, or
+/// session records in `sessions` and the hosts' rosters in `rosters`, with
+/// those `parks` says a parked session had loaded, or
 /// none when the records are there but can't be read, since then any quest
 /// may be. On 16 November a laptop's guard took 188 entries of a quest's
 /// tmp/ while its session worked in it, a script written that evening among
@@ -484,20 +585,20 @@ fn lstart(token: &str) -> Option<f64> {
 /// work, as the survey says.
 pub fn worked_on(
     sessions: &Path,
-    rosters: Option<&Path>,
+    (rosters, parks): (Option<&Path>, &Parks),
     processes: &[Process],
     boot: &Boot,
 ) -> Option<HashSet<String>> {
+    let mut live = rosters.map_or_default(hosted);
+    live.extend(parks.quests.iter().cloned());
     let entries = match fs::read_dir(sessions) {
         Ok(entries) => entries,
         // No folder holds no session, so none lives: a machine the harness
         // never ran on clears its scratch by age, as it did before.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Some(rosters.map_or_default(hosted));
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(live),
         Err(_) => return None,
     };
-    let mut live: HashSet<String> = entries
+    let working = entries
         .filter_map(Result::ok)
         .filter_map(|entry| serde_json::from_slice::<Session>(&fs::read(entry.path()).ok()?).ok())
         .filter(|session| {
@@ -506,9 +607,8 @@ pub fn worked_on(
                 .as_ref()
                 .is_some_and(|process| process.runs(processes, boot))
         })
-        .filter_map(|session| session.quest)
-        .collect();
-    live.extend(rosters.map_or_default(hosted));
+        .filter_map(|session| session.quest);
+    live.extend(working);
     Some(live)
 }
 
@@ -524,12 +624,13 @@ pub fn worked_on(
 /// host's roster in `rosters` holds lives too, whether its host runs or
 /// not: its record names the host's process, which a crash or a restart
 /// ends for a moment, and the host resumes everything its roster holds
-/// when it starts. With no records to read, every quest may be worked on,
+/// when it starts. So does a session `parks` says is parked, which is
+/// started again when something needs it. With no records to read, every quest may be worked on,
 /// so none is idle.
 pub fn idle_trees(
     quests: &Path,
     sessions: &Path,
-    rosters: Option<&Path>,
+    (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
     alive: impl Fn(u32, u64) -> bool,
 ) -> Vec<PathBuf> {
@@ -548,6 +649,7 @@ pub fn idle_trees(
         .filter_map(|session| session.quest)
         .collect();
     live.extend(rosters.map_or_default(hosted));
+    live.extend(parks.quests.iter().cloned());
     let going: Vec<(bool, Vec<PathBuf>)> = quest_frontmatters(quests)
         .into_iter()
         .filter(|(_, _, over)| !over)

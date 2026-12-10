@@ -3159,6 +3159,40 @@ mod tests {
     }
 
     #[test]
+    fn an_object_takes_a_line_s_end_and_goes_on_from_a_break_as_neovim_s_do() {
+        let script = "printf 'f {\\n  a\\n  b\\n}\\nab cd\\nef\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // What Neovim 0.12.6 answered to each run of keys and the
+        // object after it, as `broke` says an answer.
+        let took = |keys: &str, around, of| {
+            typed(&joined, keys);
+            let took = joined.object(Object { around, of }, 1);
+            assert!(took.is_some(), "nothing was there to take after {keys}");
+            broke(&joined)
+        };
+        let word = Of::Word(Word::Small);
+        // With only its line's indent before the bracket that closes
+        // it, a block's inside ends with the line before and takes
+        // that line's end: the cursor goes to its break.
+        let inside = took("9k_v", false, Of::Block('{', '}'));
+        assert_eq!(inside, "v;2,0;3,3;__a$__b$;2,0", "v then a curly inside");
+        // From a line's break a word is the next line's first.
+        let on = took("9k4j_wv$", false, word);
+        assert_eq!(on, "v;5,3;6,1;cd$ef;5,3", "v $ iw");
+        // A selection begun on the break keeps the line's end, and
+        // with both its ends there a word is the line's last letter.
+        let back = took("9k4j_wv$o", false, word);
+        assert_eq!(back, "v;5,5;5,2;_cd$;5,2", "v $ o iw");
+        let alone = took("9k4j_wv$o$", false, word);
+        assert_eq!(alone, "v;5,5;5,4;d$;5,4", "v $ o $ iw");
+        // And a paragraph is taken by lines from one as from a letter.
+        let lines = took("9k1j_v$", false, Of::Paragraph);
+        let all = "f_{$__a$__b$}$ab_cd$ef$end$";
+        assert_eq!(lines, format!("V;1,0;7,0;{all};1,0"), "v $ ip");
+    }
+
+    #[test]
     fn ip_and_ap_take_the_paragraph_under_the_cursor_by_lines_as_vim_s_do() {
         let script = "printf 'one\\ntwo\\n\\nthree\\n\\nend'; sleep 30";
         let (joined, _, _) = shown_in(script, "end", TALL);

@@ -37,6 +37,18 @@ fn say_unread(line: &mut Value, unread: &[PathBuf]) {
     }
 }
 
+/// Says in a survey's `line` how many quests the markers of parked
+/// sessions held and how many markers told less than one should, each
+/// where it isn't none.
+fn say_parked(line: &mut Value, [held, untold]: [usize; 2]) {
+    if held > 0 {
+        line["parked"] = json!(held);
+    }
+    if untold > 0 {
+        line["parked_untold"] = json!(untold);
+    }
+}
+
 /// Says in a walk's `line` how many places it `spared` and how many it
 /// `rested`, where it tells, and that a hold cut it short, where one did.
 fn say_spared(line: &mut Value, spared: [Option<usize>; 2], cut_short: bool) {
@@ -194,6 +206,10 @@ pub enum Line {
         /// The folders its walks couldn't list, or list all of: the
         /// line counts them and names the first few, where there are any.
         unread: Vec<PathBuf>,
+        /// How many quests a parked session's marker held as worked on,
+        /// and how many markers told less than one should: the line says
+        /// each where it isn't none.
+        parked: [usize; 2],
     },
     /// A filling disk mounted at `path` left with nothing to clear twice
     /// running, and how long it rests before it's surveyed again: until
@@ -279,12 +295,14 @@ impl Line {
                 spared,
                 reads,
                 unread,
+                parked,
             } => {
                 let mut line = json!({
                     "event": "survey", "at": at, "walked": walked, "spared": spared,
                     "walk_read": reads.walks, "reads": reads.sources,
                 });
                 say_unread(&mut line, unread);
+                say_parked(&mut line, *parked);
                 line
             }
             Line::Start {
