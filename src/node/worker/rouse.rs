@@ -13,13 +13,14 @@
 //!
 //! A turn is judged as the seat's sender would judge one at home
 //! ([`crate::wake::gives_turn`]): a pivot that reaches the seat, a
-//! question or hold to its own address, a question to a named group
-//! it is in, an answer to a question it asked, or a question
-//! answering a line it sent. What a worker's link holds against a
-//! sender, that one wake no group's every parked session
-//! ([`crate::wake::worker_gives_turn`]), the count below holds
-//! here. The hold woken
-//! is the one the node's own mark names for that session
+//! question or hold to its own address, an answer to a question it
+//! asked, or a question answering a line it sent. A question to a
+//! named group it is in asks it only from the session its own
+//! presence says leads it, where at home it asks each member: a
+//! seat here may ask a group, and the count below paces wakes and
+//! denies no sender. That difference is known, and kept until a
+//! link marks a worker's line. The hold woken is the one the
+//! node's own mark names for that session
 //! ([`stands::kept_for`]), its wake file the one the node makes for
 //! that hold, so nothing a line or a presence says chooses the file
 //! written.
@@ -181,6 +182,10 @@ pub(in crate::node) struct Landed {
     /// Whether it may reach a seat it names by no address: a pivot
     /// or a question put to a group.
     wide: bool,
+    /// Who sent it, where it is a question put to a group: it asks
+    /// a seat it names by no address only where that seat says its
+    /// sender leads it.
+    asked_by: Option<String>,
     re: Option<String>,
     /// Who sent it, where it is news or a finding put to an
     /// address: such a line gives a turn only to a seat its sender
@@ -495,6 +500,7 @@ impl<S: Store> Shared<S> {
         let word = matches!(line.intent, Some(Intent::Fyi | Intent::Finding)) && !to.is_empty();
         let wide = matches!(line.intent, Some(Intent::Pivot | Intent::Question))
             && (line.groups.iter()).any(|group| !group.as_str().starts_with("peer."));
+        let asked = wide && matches!(line.intent, Some(Intent::Question));
         let shaped = matches!(
             line.intent,
             Some(Intent::Question | Intent::Hold | Intent::Pivot)
@@ -508,6 +514,7 @@ impl<S: Store> Shared<S> {
             reached,
             to,
             wide,
+            asked_by: asked.then(|| line.from.clone()),
             re: line.re.clone(),
             word_of: word.then(|| line.from.clone()),
             judged: Vec::new(),
@@ -634,16 +641,7 @@ impl<S: Store> Shared<S> {
                 .filter(|session| session.machine == self.machine)
                 .map(Seat::of)
                 .collect();
-            // Which address each session, here or elsewhere, says
-            // leads it, by each address it goes by.
-            let leaders: HashMap<String, String> = (inner.state.each_session())
-                .filter_map(|session| Some((session, session.orchestrated_by.clone()?)))
-                .flat_map(|(session, leader)| {
-                    let led = Seat::of(session).addresses;
-                    led.into_iter()
-                        .map(move |address| (address, leader.clone()))
-                })
-                .collect();
+            let leaders = seat::leaders(inner.state.each_session());
             (judged, seats, leaders)
         };
         if let Some((began, whole)) = judged {
@@ -712,7 +710,9 @@ impl<S: Store> Shared<S> {
     /// owed it from the look, and one that took the line before may
     /// be started once for nothing. News or a finding put to a
     /// seat's address gives it a turn only where its sender says, by
-    /// `leaders`, that the seat leads it.
+    /// `leaders`, that the seat leads it. A question put to a group
+    /// asks a seat it names by no address only where the seat says
+    /// its sender leads it.
     fn owe(
         &self,
         kept: &mut Kept,
@@ -740,7 +740,9 @@ impl<S: Store> Shared<S> {
                     Some(seat.goes_by(answered.get("from")?.as_str()?))
                 };
                 let named = line.to.iter().any(|to| seat.goes_by(to));
-                if !named && !line.wide && answers() != Some(true) {
+                let asks = (line.asked_by.as_deref()).is_none_or(|from| seat.led_by(from));
+                let wide = line.wide && asks;
+                if !named && !wide && answers() != Some(true) {
                     continue;
                 }
                 let leader = (line.word_of.as_deref())

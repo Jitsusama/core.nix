@@ -1,8 +1,9 @@
 //! A room's parked seat woken for what one at home is woken for: a
 //! line that goes wider than the seat's own address. A pivot that
-//! reaches it and a question to a named group it is in wake it, as
-//! its sender would at home; what wakes none there wakes none here,
-//! and the six a minute hold however many a line reaches.
+//! reaches it wakes it, as its sender would at home, and so does a
+//! question to a named group it is in where the seat says its
+//! sender leads it; what wakes none there wakes none here, and the
+//! six a minute pace however many a line reaches.
 
 use std::fs;
 use std::time::Duration;
@@ -24,15 +25,18 @@ const ABOVE: &str = "#quest/kp0l6a";
 const BELOW: &str = "#quest/kp0l6a/3ff1ki/below";
 
 /// Has session 05f6, which goes by 3WRKR5 and says it is in
-/// [`ITS`], park in hold 5e551011 and its node keep it, the look
-/// that asks ended.
-async fn parks_grouped(shared: &Shared<Memory>, holdings: &Holdings) {
+/// [`ITS`] and, where one is given, that `leader` leads it, park in
+/// hold 5e551011 and its node keep it, the look that asks ended.
+async fn parks_led(shared: &Shared<Memory>, holdings: &Holdings, leader: Option<&str>) {
     let (hold, ..) = hold_of(shared);
     rests(&hold, false);
     let parking = connects(shared, holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["state"] = json!("parked");
     said["groups"] = json!([ITS]);
+    if let Some(leader) = leader {
+        said["orchestratedBy"] = json!(leader);
+    }
     let answer = parking.be(said);
     assert!(answer.is_ok(), "it is present, parked: {answer:?}");
     rests(&hold, true);
@@ -40,15 +44,26 @@ async fn parks_grouped(shared: &Shared<Memory>, holdings: &Holdings) {
     looked(shared).await;
 }
 
-/// Skiff as a room whose session 05f6 parked, in [`ITS`], and is
-/// kept by its node, as the node's last judgement of its sessions
-/// read.
-async fn grouped_room(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
+/// Has session 05f6 park so, saying of no session that it leads it.
+async fn parks_grouped(shared: &Shared<Memory>, holdings: &Holdings) {
+    parks_led(shared, holdings, None).await;
+}
+
+/// Skiff as a room whose session 05f6 parked, in [`ITS`] and led as
+/// [`parks_led`] has it say, and is kept by its node, as the node's
+/// last judgement of its sessions read.
+async fn led_room(dir: &std::path::Path, leader: Option<&str>) -> (Shared<Memory>, Holdings) {
     let shared = reads::room(dir, None);
     let holdings = Holdings::default();
-    parks_grouped(&shared, &holdings).await;
+    parks_led(&shared, &holdings, leader).await;
     shared.read_sessions();
     (shared, holdings)
+}
+
+/// Such a room whose session 05f6 says of no session that it leads
+/// it.
+async fn grouped_room(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
+    led_room(dir, None).await
 }
 
 /// Lands each of `quiet` on the room, and holds that none woke
@@ -141,26 +156,10 @@ async fn a_pivot_that_reaches_a_parked_seat_wakes_it() {
     }
 }
 
-// The same row's other line: a question to a named group the seat
-// is in asks it, as at home, be the group its own or one above it.
-#[tokio::test]
-async fn a_question_to_a_named_group_a_parked_seat_is_in_wakes_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = grouped_room(room.path()).await;
-    let (_, wake, _) = hold_of(&shared);
-    for (after, to) in [(1, ITS), (2, ABOVE)] {
-        let asked = lands(&shared, &line(after, to, "question")).await;
-        assert_eq!(woken_for(&wake), Some(asked), "a question to {to}");
-        fs::remove_file(&wake).expect("the wake is taken");
-        parks_grouped(&shared, &holdings).await;
-    }
-}
-
-// What a worker's link holds against a sender, that one session
-// wake no group's every parked session at once, a room holds by its
-// count: a pivot to every session wakes six of its parked seats
-// that minute and owes the rest, each woken as the count next
-// allows with no new line.
+// A room's count paces what a line that reaches many wakes, and
+// denies no sender: a pivot to every session wakes six of its
+// parked seats that minute and owes the rest, each woken as the
+// count next allows with no new line.
 #[tokio::test(start_paused = true)]
 async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
     let room = tempfile::tempdir().expect("a temporary folder");
@@ -180,4 +179,93 @@ async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
         8,
         "the rest are owed, and woken as the minute ends"
     );
+}
+
+// Our council on the change that woke a room's seat as home does
+// (000116, 10 December 2026): a room's seat says no pivot, so what
+// that change let a fenced seat do was ask a named group and start
+// every parked member of it on every room. The session a seat's own
+// presence says leads it asks its group and wakes it, before the
+// narrowing that council asked for and after.
+#[tokio::test]
+async fn a_question_to_a_named_group_from_the_session_a_parked_seat_says_leads_it_wakes_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = led_room(room.path(), Some("7WRKR1")).await;
+    let (_, wake, _) = hold_of(&shared);
+    for (after, to) in [(1, ITS), (2, ABOVE)] {
+        let asked = lands(&shared, &line(after, to, "question")).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(asked),
+            "its leader's question to {to}"
+        );
+        fs::remove_file(&wake).expect("the wake is taken");
+        parks_led(&shared, &holdings, Some("7WRKR1")).await;
+    }
+}
+
+// The same council's row: a line that names one seat by address and
+// a group beside it reaches the group's seats as well as the one
+// named, a pivot whoever sent it and a question that names the seat
+// itself.
+#[tokio::test]
+async fn a_line_that_names_a_seat_beside_a_group_reaches_a_parked_seat_of_the_group() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut pivot = line(1, ITS, "pivot");
+    pivot["to"] = json!(["@OTHER1", ITS]);
+    let mut asked = line(2, ITS, "question");
+    asked["to"] = json!(["@OTHER1", ITS, "@3WRKR5"]);
+    for said in [pivot, asked] {
+        let id = lands(&shared, &said).await;
+        assert_eq!(woken_for(&wake), Some(id), "{said}");
+        fs::remove_file(&wake).expect("the wake is taken");
+        parks_grouped(&shared, &holdings).await;
+    }
+}
+
+// The row that council left (000116), ruled the same day: a seat
+// on a room says no pivot, yet may ask a named group, and the
+// change that woke a room's seat as home does let one fenced seat
+// start every parked member of a group, on every room, by asking
+// it. A count paces such wakes and denies none. So a question to
+// a group asks a parked seat on a room only from the session the
+// seat's own presence says leads it; from any other it is read at
+// the seat's next turn. Here the seat says no session leads it.
+#[tokio::test]
+async fn a_question_to_a_named_group_wakes_not_a_parked_seat_that_says_none_leads_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    wakes_none(
+        &shared,
+        &[line(1, ITS, "question"), line(2, ABOVE, "question")],
+    )
+    .await;
+    let asked = lands(&shared, &line(3, "@3WRKR5", "question")).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "a question to its own address"
+    );
+}
+
+// And here it says another session than the sender leads it: the
+// sender's question wakes it not, and its leader's does, however
+// the seat spelled its leader's address.
+#[tokio::test]
+async fn a_question_to_a_named_group_wakes_not_a_parked_seat_another_session_leads() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = led_room(room.path(), Some("other1")).await;
+    let (_, wake, _) = hold_of(&shared);
+    wakes_none(
+        &shared,
+        &[line(1, ITS, "question"), line(2, ABOVE, "question")],
+    )
+    .await;
+    let mut asked = line(3, ITS, "question");
+    asked["from"] = json!("OTHER1");
+    let asked = lands(&shared, &asked).await;
+    assert_eq!(woken_for(&wake), Some(asked), "its leader's question");
 }
