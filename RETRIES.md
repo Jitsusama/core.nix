@@ -339,11 +339,12 @@ case, and none of it by knowing who asks:
    and no window: each is ended at its fifteenth minute and dialled
    afresh 2 to 14 s later, so about sixty stay alive until the wedge
    itself ends. Until 9 December 2026 such a program had no bound and
-   its machine was never dialled again. What the end does not clear:
-   a redial rides the ssh master its tunnel already keeps while that
-   answers its keepalives, so a wedge in the master's own channel
-   outlives the end, and its cure is the provider's program's (9R6RA6
-   207a3477). A machine this node made is named ahead, so its first
+   its machine was never dialled again. A redial rides the ssh master
+   its tunnel already keeps only where that master carries one word
+   through to the place within 6 s; one that does not is ended and
+   dialled afresh, so a wedged master is not ridden again (9R6RA6
+   911d974f: the provider's program's own bound, live at home since 9
+   December 2026). A machine this node made is named ahead, so its first
    dial has the five minutes; its program waits for the machine's key
    first, about eight minutes at the most on a slow boot, so that dial
    may be ended once and dialled again, which loses nothing. The
