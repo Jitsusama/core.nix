@@ -14773,7 +14773,8 @@ an agent asking either, or the list, is refused. The stop is
 `starts.stopped` in the node's state folder, so an agent able to
 write there could lift it, as it could stop the node. The stop and
 its resume go on to each room a link there reaches (`"StartsOf"`,
-below), once the person is answered. Every start,
+below): the asks are begun as the word is done there, and the
+person's answer waits on none of them. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "left_started_by",
@@ -16410,9 +16411,10 @@ stopped only when it is asked again.
 
 The stop the person says of the machine they work at (`"Starts"`)
 reaches its rooms by this ask, with nobody asking each by name.
-Once the node there has stopped its own starts it answers the
-person, how its own starts stand and no more, and then asks each
-machine a link there reaches: a `list` first, and a `stop` where
+Once the node there has stopped its own starts it begins to ask
+each machine a link there reaches, and answers the person, how
+its own starts stand and no more, waiting on no room. Each is
+asked a `list` first, and a `stop` where
 the room says its starts are allowed. A room that says they are
 stopped already was stopped by another word, as the person's by
 name, and is left to it. A room that links while the stop stands
@@ -16441,7 +16443,9 @@ room isn't known stopped, `so agents there may start sessions
 still`, with how its ask ended. Known wrong: the `list` and the
 `stop` are two asks, so a room stopped by name between them is
 kept as stopped by the node; no answer names the rooms a stop
-has not reached, which the log alone says; and a stop that stood
+has not reached, which the log alone says, and a room whose ask
+went unanswered may start sessions still until it next links or
+the person says the word again; and a stop that stood
 before a node took this build reaches its rooms only once it is
 said again.
 

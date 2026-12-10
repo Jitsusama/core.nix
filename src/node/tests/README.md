@@ -162,9 +162,11 @@ areas sharing one would hide one from a reader:
 - `rooms_stopped.rs`: the person's stop of agents' starts, said where
   they work, reaching the rooms that machine's links reach. Each is
   stopped with it, one that links while it stands as it links, and
-  none twice; their resume lets go the rooms it stopped, one out of
-  reach as it links again, and leaves a room found stopped, or said
-  by name meanwhile, as it is.
+  none twice; one whose answer told nothing is asked again at the
+  person's next word and not as another machine links; their
+  resume lets go the rooms it stopped, one out of reach as it links
+  again, and leaves a room found stopped, or said by name meanwhile,
+  as it is.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
