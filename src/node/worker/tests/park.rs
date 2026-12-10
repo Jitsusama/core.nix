@@ -479,6 +479,103 @@ async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
     );
 }
 
+// The council on the change that left a seat's own restart unmarked
+// (its round 000105, F4 and F8): that each flag of a model said
+// twice marks a hold stood on one case, one flag said twice side by
+// side. Each of the four marks, said side by side or with another
+// flag between.
+#[tokio::test]
+async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
+    let flags = [
+        ("--model", "opus-5"),
+        ("--models", "opus-*,sonnet-5"),
+        ("--provider", "anthropic"),
+        ("--thinking", "high"),
+    ];
+    for (at, (flag, word)) in flags.into_iter().enumerate() {
+        let (other, its) = flags[(at + 1) % flags.len()];
+        let beside = json!(["pi", "--session", "01a1", flag, word, flag, word]);
+        let apart = json!([
+            "pi",
+            "--session",
+            "01a1",
+            flag,
+            word,
+            other,
+            its,
+            flag,
+            word
+        ]);
+        for command in [beside, apart] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut seat = room(dir.path(), Some("\"fence\""));
+            booked(&seat, vouched(), "skiff", "5e551011");
+            seated(&mut seat, "01a1", false);
+            let before = told(&seat).await;
+            assert_eq!(
+                before["Ok"]["StartedOwn"]["asked"]["from"],
+                json!("kestrel"),
+                "its first program is told who asked: {before}"
+            );
+            let naming = json!({"AgainOwn": {"command": command}});
+            let (_, named) = asked(client_with(&seat, &Holdings::default()), naming.clone()).await;
+            assert_eq!(
+                named,
+                json!({"Ok": {"Named": {"held": "5e551011"}}}),
+                "it is named: {naming}"
+            );
+            assert_eq!(told(&seat).await, of_no_asker(), "{naming}");
+        }
+    }
+}
+
+// The same round (F2, F6 and F17): that a hold's own session is one
+// seated in that very hold stood on no case, so a naming of another
+// hold's seat could have come to pass as a hold's own, unseen. A
+// session the node seated in another hold, named from this one,
+// marks as any other's does.
+#[tokio::test]
+async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut seat = room(dir.path(), Some("\"fence\""));
+    booked(&seat, vouched(), "skiff", "5e551011");
+    seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    let command = ["pi", "--session", "01b2"].map(str::to_owned);
+    let found = seats::Found {
+        session: "01b2",
+        hold: "b0b0d1ce",
+        hosted: false,
+        left: false,
+        spoke: None,
+    };
+    let hold = seats::Hold {
+        id: "b0b0d1ce",
+        command: &command,
+        since: "2026-12-09T00:00:00Z",
+    };
+    seat.seats
+        .look(&[found], &[hold], &[], jiff::Timestamp::now())
+        .expect("a look");
+    assert!(
+        seat.seats.sits("01b2", "b0b0d1ce"),
+        "01b2 sits in the other hold"
+    );
+    let before = told(&seat).await;
+    assert_eq!(
+        before["Ok"]["StartedOwn"]["asked"]["from"],
+        json!("kestrel"),
+        "its first program is told who asked: {before}"
+    );
+    let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01b2"]}});
+    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    assert_eq!(
+        named,
+        json!({"Ok": {"Named": {"held": "5e551011"}}}),
+        "the other hold's seat is named from this one"
+    );
+    assert_eq!(told(&seat).await, of_no_asker());
+}
+
 // The council on this change, twice: the seats mark a hold once it
 // and its agent fence are found for a naming, before the command is
 // judged as pi's or anything is written, and no ask unmarks it. So
