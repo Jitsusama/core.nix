@@ -218,3 +218,68 @@ async fn a_holder_that_moved_on_holds_back_no_start_of_the_session_its_command_n
         "and no holder is given it"
     );
 }
+
+// A window that views a session a host runs is a hold whose program
+// is mycelium's own join of it, and its holder keeps that window
+// while the host is gone. That program resumes nothing by itself,
+// so with nothing joined in it the hold holds back no start of the
+// session it names, relayed here or asked here; with the host's
+// session joined in it, it holds it.
+#[tokio::test]
+async fn a_window_that_views_a_hosts_session_holds_it_only_while_it_is_joined_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let viewing = |session: &str| {
+        json!([
+            "/nix/store/x-mycelium-0.1.0/bin/mycelium",
+            "--realm",
+            "work",
+            "attach",
+            "--host",
+            "work-attended",
+            "--session",
+            session
+        ])
+    };
+    let (gone, joined) = ("s-host-gone", "s-host-joined");
+    held_here(dir.path(), ("v1", 4246), &viewing(gone));
+    held_here(dir.path(), ("v2", 4247), &viewing(joined));
+    let hosted = json!({"session": joined, "addresses": ["HOSTD1"], "groups": [],
+                        "busy": false, "state": "listening", "owner": {"pid": 1},
+                        "hosted": {"host": "work-attended"},
+                        "at": jiff::Timestamp::now().to_string()});
+    skiff.store.start_here(joined, hosted, true);
+    skiff.read_sessions();
+    let sessions = skiff.lock().state.sessions();
+    let seated = sessions.iter().find(|one| one.id == joined);
+    assert_eq!(
+        seated.and_then(|one| one.held.as_deref()),
+        Some("v2"),
+        "the host's session is joined in its window"
+    );
+
+    assert_eq!(
+        refused_here(&skiff, dir.path(), joined, None).await,
+        Some(format!(
+            "{joined} is held on skiff already, so it isn't reopened"
+        )),
+        "a window its host's session is joined in holds it"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "and no holder is given it"
+    );
+
+    let asked = [gone.to_owned()];
+    let relayed = skiff.reopenable(&asked, &asked, false);
+    let relayed = relayed.expect("a window whose host is gone holds back no relayed start");
+    skiff.let_reopenings_go(&relayed);
+    assert_eq!(
+        refused_here(&skiff, dir.path(), gone, None).await,
+        None,
+        "nor one asked here"
+    );
+    let given = fs::read_to_string(dir.path().join("given")).expect("its holder is given it");
+    assert!(given.contains(gone), "{given}");
+}

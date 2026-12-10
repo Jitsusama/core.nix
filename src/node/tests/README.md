@@ -654,7 +654,9 @@ areas sharing one would hide one from a reader:
   link says live there. The node's record of each names those
   machines, least first, and what a link said goes with it, as where
   another link takes its place.
-- `held_already.rs`: a start asked of this node, here, of a session
+- `held_already.rs`: a window that only views a host's session
+  holds it only while it is joined there; and a start asked of this
+  node, here, of a session
   a hold here resumes already by its command, or one carried from
   here: refused in a relayed start's words, its holder given
   nothing, and one nothing here holds started as before. A holder
@@ -684,7 +686,9 @@ areas sharing one would hide one from a reader:
   three a look and none while memory is short: pi's bare resume of
   its session, in the fence and on the model its line keeps and in
   no folder its hold didn't reach. A line whose cell lives or left
-  is let go, one whose session came back from a carry before its
+  is let go, as is one whose session a hold here resumes already by
+  its command, unless that hold's pi moved on to another session;
+  one whose session came back from a carry before its
   hold began is begun as any other, a session two lines keep is
   begun by neither, and a start that fails, as one whose folder is
   gone does, is kept on its line and asked no more that boot.

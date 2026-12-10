@@ -13572,7 +13572,11 @@ its command resumed for another without ending, as on a fork, and
 its holder's record keeps the command it began by, which then names
 a session nothing runs. A hold nobody stands in yet still holds what it names,
 as does one a host's session is joined in, and one whose session's
-id the named word begins. So a session a window resumes,
+id the named word begins. A hold whose program is mycelium's own join
+of a host's session (`attach --host`) holds the session it names only
+while that session is joined in it: its holder keeps the window while
+the host is gone, and that program resumes nothing by itself. So a
+session a window resumes,
 whose pi has yet to say a presence, is begun a second time by no start
 asked of its own machine, the node's own after a boot among them. One
 still live or parked there is refused nothing on this road, since a
@@ -25507,7 +25511,9 @@ parked ones and the longest held first. Each start is the agent the
 machine declares for its realm, `pi` where it declares none, given
 `--session` and the line's session, and `--model` with its name
 where the line keeps one: it is held as any start is, no window is
-opened, and the node says nothing to the session. It begins in the
+opened, and the node says nothing to the session. The command its
+hold ran is not run again, so a session a shell's script ran is begun
+as the agent itself and never through that script. It begins in the
 folder the session said it ran in where that is the folder its
 hold's program started in or lies within it, and otherwise in that
 folder. A line that says no fence is begun as the person's own; one
@@ -25520,7 +25526,12 @@ are not laid on the start yet.
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another
 session stands by, begins nothing and is taken away, which the log
-says with why; a carry ordered before the hold began is one the
+says with why. So does one whose session a hold here resumes
+already, read by that hold's command as a start relayed here reads
+the holds, a hold whose pi moved on to another session aside: a
+session begun by hand since the boot says no presence until its pi
+has read its log, and is begun by nothing beside it.
+A carry ordered before the hold began is one the
 session came back from, and takes no line. A session two lines of
 an earlier boot keep is begun by neither until one stands alone,
 which the log says once. Before each start the node reads the
