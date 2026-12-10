@@ -17,7 +17,7 @@ fn said_at(millis: i64) -> String {
 
 /// The session `id` on `machine`, standing as `state`, with `presence`,
 /// last written an hour before now.
-fn session(id: &str, machine: &str, state: State, presence: Value) -> Session {
+pub(super) fn session(id: &str, machine: &str, state: State, presence: Value) -> Session {
     Session {
         id: id.to_owned(),
         address: id.to_ascii_uppercase(),
