@@ -25228,6 +25228,14 @@ keeps no line and says why, once, and keeps none in its state either:
 lines in two places would have a later boot begin sessions from
 both.
 
+Wherever the lines lie, the node opens their folder once for each
+thing it does there, as a folder and never through a link, and it is
+the folder it opened that it judges, lists, reads and writes, whatever
+that name is given to meanwhile. A line is written under another name
+first, in a file made new after anything under that name is removed,
+and read only where it is a plain file, so a link laid in the folder
+is followed for nothing.
+
 ## Coming Next
 
 Each lands behind a seam above, or as a seam of its own:

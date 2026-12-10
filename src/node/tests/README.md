@@ -634,4 +634,7 @@ areas sharing one would hide one from a reader:
   can't take it. A line for each hold one session stands in, with no
   word of its command but those that choose its model; taken away as
   the hold ends by an ask or its session is carried, and two minutes
-  after any other end; one of an earlier boot left as it stands.
+  after any other end; one of an earlier boot left as it stands. A
+  node told a folder keeps them there and reads them back, and
+  neither reads nor writes one that isn't its account's alone; a
+  link under a line's other name is never written through.
