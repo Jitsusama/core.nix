@@ -11867,7 +11867,7 @@ impl<S: Store> Shared<S> {
         let mut lanes = lost::here(&ended, sessions, &known, now);
         lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
         let told = (&self.lost.told, now);
-        for notice in lost::notices(&lanes, sessions, &self.machine, told) {
+        for notice in ended::finding::notices(&lanes, sessions, &self.machine, told) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],
