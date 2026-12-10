@@ -26,7 +26,9 @@
 //! and how it stands there ([`Rooms::listed`]), so a room the stop
 //! hasn't reached is named to them and not to the log alone: the
 //! stop's own answer says each is asked, and their list says how
-//! each ask ended.
+//! each ask ended. A room this machine made that no link reaches is
+//! asked nothing, and is named too, from the book of its makes, as
+//! not known stopped.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -234,6 +236,12 @@ impl Rooms {
         }
     }
 
+    /// Whether the person's stop said here stands as one that
+    /// reaches the rooms.
+    fn reaching(&self) -> bool {
+        self.lock().reaching
+    }
+
     fn lock(&self) -> MutexGuard<'_, Kept> {
         // A panic while holding the lock leaves the record as it was
         // before it, so carrying on with it is sound.
@@ -334,20 +342,20 @@ impl Rooms {
     /// each machine it has to do with, in the order of their names:
     /// while the stop stands, each machine `reached` now, by the
     /// link numbered so, each put an ask under that stop, in reach
-    /// still or not, and each room a word is kept of; once it is
-    /// resumed, each room still owed that resume; and so none
-    /// where no stop was said and nothing is kept. A room this
-    /// machine made that no link has reached since the stop was
-    /// said, or since the node started, is known to nothing here
-    /// and so is not named.
+    /// still or not, each this machine `made` that its book holds
+    /// standing, linked yet or not, and each room a word is kept
+    /// of; once it is resumed, each room still owed that resume;
+    /// and so none where no stop was said and nothing is kept.
     ///
     /// A room reads by how the ask last put to it under the word
     /// that stands fared, which is kept in memory alone. So a
     /// machine reached by another link than it was put through, or
     /// put nothing yet, reads as asked, which it is about to be;
-    /// and a room kept by a node before this one, with no link to
-    /// ask it through, reads as not known stopped.
-    fn listed(&self, reached: &[(String, u64)]) -> Vec<Reached> {
+    /// and a room kept by a node before this one, or made here and
+    /// not linked since the stop, with no link to ask it through,
+    /// reads as not known stopped. One gone out of reach since it
+    /// answered reads by that answer still, however old.
+    fn listed(&self, reached: &[(String, u64)], made: &[String]) -> Vec<Reached> {
         let kept = self.lock();
         let links: HashMap<&str, u64> = (reached.iter())
             .map(|(machine, link)| (machine.as_str(), *link))
@@ -357,6 +365,7 @@ impl Rooms {
             let put = (kept.asked.iter()).filter(|(_, put)| put.said == kept.said);
             machines.extend(put.map(|(machine, _)| machine.as_str()));
             machines.extend(links.keys());
+            machines.extend(made.iter().map(String::as_str));
         }
         let stands = |machine: &str| {
             let fared = (kept.asked.get(machine))
@@ -375,6 +384,8 @@ impl Rooms {
                     // No ask of this node's is put a machine named
                     // so ([`Self::owed`]).
                     _ if !named_plainly(machine) => untold("unasked"),
+                    // None is let go under a stop that stands: that
+                    // ending is a resume's, put under another word.
                     Some(Fared::Asking | Fared::LetGo) => (Stands::Asking, None),
                     None if links.contains_key(machine) => (Stands::Asking, None),
                     None => untold("unreached"),
@@ -478,9 +489,44 @@ impl<S: Store> Shared<S> {
 
     /// How the person's stop said here, or its resume, stands with
     /// each machine it has to do with ([`Rooms::listed`]), as their
-    /// answer names them.
-    pub(super) fn rooms_listed(&self) -> Vec<Reached> {
-        self.rooms.listed(&self.asks.reached_by())
+    /// answer names them: while the stop stands, the machines this
+    /// node made among them, as its book holds them standing, since
+    /// one no link has reached is asked nothing and known nowhere
+    /// else. Where the book can't be read the answer names the rest
+    /// and the log says so: the person's word is done and answered
+    /// whatever the book is.
+    pub(super) async fn rooms_listed(&self) -> Vec<Reached> {
+        let made = if self.rooms.reaching() {
+            self.made_standing().await
+        } else {
+            Vec::new()
+        };
+        self.rooms.listed(&self.asks.reached_by(), &made)
+    }
+
+    /// The machines this node made that its book holds standing,
+    /// ended or not; none, said to the log, where the book can't be
+    /// read.
+    async fn made_standing(&self) -> Vec<String> {
+        let book = self.book.clone();
+        let read = tokio::task::spawn_blocking(move || book.standing())
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|read| read.map_err(|error| error.to_string()));
+        match read {
+            Ok(standing) => (standing.made.into_iter())
+                .map(|made| made.machine)
+                .collect(),
+            Err(why) => {
+                said!(
+                    "the machines {} made couldn't be read from its book, so the answer to \
+                     the person's stop of agents' starts names none of them that no link \
+                     reaches: {why}",
+                    self.machine
+                );
+                Vec::new()
+            }
+        }
     }
 
     /// Asks each machine a link here reaches now what it is owed,
