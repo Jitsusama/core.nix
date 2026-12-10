@@ -318,6 +318,11 @@ impl Guard {
         for dir in gone.iter().chain(forgot) {
             uses.heard.remove(dir);
         }
+        // What was opened in a forgotten folder until its next mark went
+        // unheard, so no build in it counts as watched from before that.
+        for dir in forgot {
+            uses.watched.remove(dir);
+        }
         // One marked in this walk and forgotten after, by the tidy or as
         // another id needed a group, has no mark to hear by, so it isn't
         // dated as heard: the next walk marks it again, and until then its

@@ -752,7 +752,15 @@ or launchd, and [`home.nix`][2] the account's.
   built, which nothing tells from a replacement, and every crate above a
   library builds from it, where a live executable so taken costs only the
   link its next run makes. A pinned snapshot's older builds, of either
-  kind, go an hour unused. A build with a file cargo shares with its
+  kind, go an hour unused. A filesystem unmounted and mounted again loses
+  every mark under it with nothing said, and its folders keep their ids
+  and handles, so the guard knows a mark by the mount it was made through
+  as well, by the id the kernel gives no mount twice (Linux 6.8 on; before
+  it, by the one a new mount may be given again): a folder reached through
+  another mount is marked again at the next hour's walk and heard, and
+  watched, only from then, where it passed as heard throughout, as a
+  builds image let go and mounted again each night would have.
+  A build with a file cargo shares with its
   profile, as the binary a person runs is, never goes, since taking it
   frees nothing. Each goes
   with cargo's locks held, and only while no process works in its target
@@ -2011,6 +2019,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
 | `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |
 | `src/replaced.rs`, `opens.rs`, `unwatched.rs` | older builds, and the watch that dates them, or a Mac's lack of one |
+| `src/opens/folders.rs`    | which folder a mark is on: its handle, and the mount it's reached through |
 | `src/writers.rs`, `freeze.rs`, `freezer.rs` | who writes most, and freezing them through systemd |
 | `src/desktop.rs`, `notifier.rs` | notices and power saving over D-Bus, or on a Mac |
 | `src/dial.rs`             | dialling a bus no longer than a call waits               |

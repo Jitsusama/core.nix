@@ -1,6 +1,9 @@
+use crate::daemon::{CALM, Home, tick};
 use crate::discover::file;
 use crate::pool::{assert_on_btrfs, subvolume};
+use disk_guard::clock::Tick;
 use disk_guard::opens::{Seen, Watch};
+use disk_guard::replaced::Uses;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -221,4 +224,35 @@ fn a_watch_within_a_share_claims_no_id_past_it_but_joins_one_claimed() {
 fn a_watch_on_what_is_not_a_directory_is_refused() {
     let watch = watch();
     assert!(watch.watch(Path::new("/nonexistent/deps")).is_err());
+}
+
+#[test]
+fn a_folder_the_watch_forgot_is_watched_only_from_its_next_mark() {
+    // What was opened in it between the two went unheard, so no build in
+    // it is taken as watched, and unopened, from before the second.
+    let home = Home::new();
+    let (config, deps) = home.replaced_build("0%");
+    let mut guard = home.guard(config);
+    guard.listen(std::sync::Arc::new(watch()));
+    let watched = |guard: &mut disk_guard::daemon::Guard, wall: f64| {
+        guard.step(&Tick { wall, ..tick() }, &CALM).unwrap();
+        let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
+            .unwrap()
+            .unwrap_or_default();
+        kept.watched.get(&deps).copied()
+    };
+    let began = tick().wall;
+    let first = watched(&mut guard, began).expect("a build's deps, watched from its first mark");
+    // Made anew at its path, as a clean and a build leave it: the mark
+    // went with the folder it was on, which the next hour's walk finds.
+    let aside = deps.with_file_name("deps-before");
+    fs::rename(&deps, &aside).unwrap();
+    fs::rename(&aside, &deps).unwrap_or_else(|error| panic!("{error}"));
+    fs::remove_dir_all(&deps).unwrap();
+    fs::create_dir(&deps).unwrap();
+    let again = watched(&mut guard, began + 3700.0).expect("the deps made anew, watched again");
+    assert!(
+        again > first,
+        "a folder forgotten and marked again counted as watched throughout: {first} then {again}"
+    );
 }
