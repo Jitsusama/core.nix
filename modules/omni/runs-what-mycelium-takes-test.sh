@@ -4,7 +4,8 @@
 # reads as another, fails saying which, with omni's own words unless a
 # caller gives its three; and an empty table fails, since it asked
 # nothing. The stand-in answers `balance` with its usage, `machines` with
-# another command's, and refuses the rest as clap does, ending 2.
+# another command's, and refuses the rest as mycelium does, ending 64
+# where clap's own end would be 2.
 #
 #   runs-what-mycelium-takes-test.sh RUNS-WHAT-MYCELIUM-TAKES
 set -euo pipefail
@@ -23,7 +24,7 @@ cat > "${work}/mycelium" << EOF
 case \$1 in
   balance) echo 'Usage: mycelium balance [OPTIONS]' ;;
   machines) echo 'Usage: mycelium machine [OPTIONS] [NAME]' ;;
-  *) echo "error: unrecognized subcommand '\$1'" >&2; exit 2 ;;
+  *) echo "error: unrecognized subcommand '\$1'" >&2; exit 64 ;;
 esac
 EOF
 chmod +x "${work}/mycelium"
