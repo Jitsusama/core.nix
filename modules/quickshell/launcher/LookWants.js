@@ -29,7 +29,7 @@ const OPENS = "Open: ";
 const PULL = /^[a-z]+:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/u;
 // The most characters of a room's file a want carries, as the harness holds it
 // (look-want.ts, which cuts a longer file at its end and says so): a want saying more is
-// none the harness raised, so it stays what its session asks.
+// none the harness raised, so no file of it is read here.
 const TEXT_MOST = 32000;
 // What a carried file's name here is made of: anything else in its look's id, which holds
 // its session's address as the room says it, is written as a dash (copied).
@@ -133,7 +133,7 @@ function pointedBy(wants) {
             return carried(given);
         }
         // A path, diff or terminal a room points at is the room's, so a want naming one
-        // stays its session's, and its words aren't read for another.
+        // points at nothing here (leadsThere), and its words aren't read for another.
         return KINDS.includes(given.kind) || given.kind === undefined
             ? pointing(given.title, given.target, given.kind) : null;
     }
@@ -171,25 +171,27 @@ function offersOf(wants) {
 // leaves its session needing nobody). As is a look offering choices of its own, which waits
 // on him with them: a room's ask is a look of its own window with choices, and said as what
 // its session asks its row read the session's name and "needs your yes", its title, what
-// happened and what follows each choice nowhere (XL4N3E, 2026-12-10). Only one the harness
-// raised as a look, carrying one or worded as one, so a gate's approval stays its session's.
-// Titled by its look, else by its words; null for one taking his words beside no choice of
-// its own, or one saying no title.
+// happened and what follows each choice nowhere (XL4N3E, 2026-12-10). Only one carrying
+// a look that says its kind and title, as the harness raises one, so a gate's approval,
+// however worded, stays its session's; as does one that also takes his words, which a
+// look's row has no way to give. Titled by its look, else by its words; null for one
+// saying no title.
 function leadsThere(wants, address) {
     const said = String(wants.said ?? "");
     const worded = said.startsWith(TITLED) ? said.slice(TITLED.length) : said;
-    const called = String(wants.ask?.look?.title ?? worded).trim();
-    const raised = said.startsWith(TITLED) || (wants.ask?.look ?? null) !== null;
-    const chosen = raised && offersOf(wants).some(one => one.value !== Shows.SEEN);
+    const given = wants.ask?.look;
+    const called = String(given?.title ?? worded).trim();
+    const chosen = typeof given?.kind === "string" && named(given.title)
+        && wants.ask.allowOther !== true && offersOf(wants).length > 0;
     return (Shows.only(wants) || chosen) && called !== ""
         ? { title: called, target: address, kind: "terminal" } : null;
 }
 
 // The look a session's want is, or null for any other want: only an approval, which the
-// harness raises a look as, saying what it points at on the web, or showing only what its
-// session holds (leadsThere), from a time it can be answered by. Its id is its session's
-// and its want's, so a want raised once the last was lowered is a look of its own, while one
-// raised over another keeps its id (reworded). It has no file, so nothing
+// harness raises a look as, saying what it points at on the web, or leading to its session
+// where nothing here opens it (leadsThere), from a time it can be answered by. Its id is
+// its session's and its want's, so a want raised once the last was lowered is a look of its
+// own, while one raised over another keeps its id (reworded). It has no file, so nothing
 // settles it but the session lowering its want; `want`
 // names the session its answer goes to and the want it answers (`asks`), so an answer never
 // reaches a later want, with the count of its raising where its session says one (`raised`,

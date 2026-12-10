@@ -622,7 +622,8 @@ QtObject {
             one.presence.wants.ask = { look: look };
             return LookWants.look(one);
         };
-        expect("never a path, a page off the web, another scheme, or a room's file or terminal",
+        expect("offering nothing, never a path, a page off the web, another scheme, or a room's"
+            + " file or terminal",
             [LookWants.look(asking("approval", "Look: Hull", "Open: /home/room/hull.md")),
                 LookWants.look(asking("approval", "Look: Hull", "Open: http://e.com")),
                 LookWants.look(asking("approval", "Look: Hull", "Open: steam://run/1")),
@@ -765,7 +766,7 @@ QtObject {
         const itsOwn = { kind: "terminal", title: "Test Row", target: "01a2-its-session" };
         const roomAsk = showing(itsOwn, { choices: offered });
         roomAsk.presence.wants.asked = "It ran.\nIt needs a yes.\nOpen: 01a2-its-session";
-        // Known by the look it carries, whatever its words.
+        // Known by the look it carries, whatever its words, and by nothing less.
         roomAsk.presence.wants.said = "Pick one";
         const led = LookWants.look(roomAsk) ?? { offers: [] };
         expect("a room's look of its own window with choices leads to its session, saying its"
@@ -783,13 +784,25 @@ QtObject {
         pathed.presence.wants.ask = { choices: offered };
         const gated = asking("approval", "May I push?", "Push main?");
         gated.presence.wants.ask = { choices: offered };
-        expect("as does a room's path with choices, by its look or by its words alone; never a"
-            + " gate's approval with choices, nor one whose title is blank",
+        const lookless = asking("approval", "Look: at the plan", "Push main?");
+        lookless.presence.wants.ask = { look: { title: "Plan" }, choices: offered };
+        expect("as does a room's path with choices, a file of more words than are sent, and one"
+            + " offering that it was seen beside a choice, before it or after; never one"
+            + " worded as a look that carries none, a gate's approval with choices, one"
+            + " carrying a look of no kind or of no title, one that also takes his words, one"
+            + " whose choices say no value, nor one whose title is blank",
             [shown(hull, { choices: offered }),
-                LookWants.look(pathed), LookWants.look(gated),
+                shown(Object.assign({}, file, { text: "x".repeat(32001) }), { choices: offered }),
+                shown(itsOwn, { choices: [just, offered[0]] }),
+                shown(itsOwn, { choices: [offered[0], just] }),
+                LookWants.look(pathed), LookWants.look(gated), LookWants.look(lookless),
+                shown({ kind: "terminal" }, { choices: offered }),
+                shown(itsOwn, { choices: offered, allowOther: true }),
+                shown(itsOwn, { choices: [{ label: "Keep It" }] }),
                 shown({ kind: "terminal", title: " " }, { choices: offered })]
                 .map(one => one?.kind ?? null),
-            ["terminal", "terminal", null, null]);
+            ["terminal", "terminal", "terminal", "terminal", null, null, null, null, null, null,
+                null]);
         expect("so its session is none that asks, and it is listed to read",
             [LookWants.asking([showing(hull)]).length,
                 LookWants.looks([showing(hull)]).reading.map(one => one.kind)],
