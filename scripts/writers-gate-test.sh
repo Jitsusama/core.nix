@@ -633,6 +633,42 @@ if [[ -e ${work}/out/gate-${aged:0:8}.log ]]; then
   echo "FAIL a git that lists no names of its own ends the gate before its log is begun" >&2
   failed=1
 fi
+# A fetch made while the checkout is held is handed the file it is
+# held by closed, as each step's program is: git may leave a fetch's
+# tidying running past the run, and one that had the file open would
+# keep the next run there out until it ended. The tip here is one
+# only the repository main is fetched from holds, so it is fetched
+# once the checkout is held.
+cd "${work}/later-origin"
+git checkout -q -b far-tip "${more_tip}"
+far_tip=$(commit "a tip only where main is fetched from")
+git checkout -q main
+cd "${work}"
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << GIT
+case " \$* " in
+  *" fetch "*)
+    if { true >&9; } 2> /dev/null; then echo "open \$*"; else echo "closed \$*"; fi >> "${work}/git-fd"
+    ;;
+  *) ;;
+esac
+exec "${real_git}" "\$@"
+GIT
+chmod +x "${work}/bin/git"
+orders
+mac_fetched
+shell_says
+rm -f "${work}/git-fd"
+WRITERS_GATE_FROM="${work}/later-origin" ran "${work}/origin" "${plain}" "${far_tip}"
+rm -f "${work}/bin/git"
+tests_at "${far_tip}" "a tip fetched from where main is has its tests run"
+fetches=$(grep -c . "${work}/git-fd") || fetches=0
+handed=$(grep -c '^open ' "${work}/git-fd") || handed=0
+if [[ ${fetches} -lt 2 || ${handed} != 0 ]]; then
+  echo "FAIL a fetch made under the hold is handed its file closed: ${handed} of ${fetches} had it" >&2
+  cut -c1-120 "${work}/git-fd" >&2
+  failed=1
+fi
 # One whose gate can't say its list is asked for main's.
 orders
 ran "${work}/origin" "${mute}"
