@@ -36,7 +36,8 @@
 // ends the turn it's run in where it begins, so that turn's rest is kept
 // as the last turn of the loop inside.
 //
-// keytimes_test.cpp holds it to each.
+// keytimes_test.cpp holds it to each but the last two: no case there
+// sleeps a loop or runs one inside a handler.
 
 #include "keytimes.h"
 
@@ -121,6 +122,10 @@ QVariantList KeyTimes::heldTurns(double from, double to) const {
     if (turning > 0 && now - turning >= HELD_LEAST_MS)
         says(turning, now);
     return held;
+}
+
+double KeyTimes::turnsKeptSince() const {
+    return turnsKept > TURNS_KEPT ? turns[turnsKept % TURNS_KEPT].began : 0;
 }
 
 double KeyTimes::pressed() const { return handling; }

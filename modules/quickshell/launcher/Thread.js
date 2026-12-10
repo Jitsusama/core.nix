@@ -80,9 +80,28 @@ function said(all, inSpan, of) {
 // thread: the line stays one a journal shows whole.
 const TURNS_SAID = 8;
 
+// A name's own mark that ends a part of the line, taken out of what ran
+// in a turn: the words after it close the line, where its readers find
+// what the watch knew by the last part that opens as one of its own
+// (modules/call-under-load's known).
+const PART_ENDS = /;/gu;
+
+// What is said of turns the plugin no longer keeps: its ring holds the
+// last 256, so a line written long after its stall, or on a thread that
+// turned often since, may read a stall whose turns were written over,
+// which would else read as none having held it, or as fewer.
+function unkept(since, from, to) {
+    if (since <= from) {
+        return "";
+    }
+    return since >= to ? "; its loop's turns no longer kept"
+        : `; its loop's turns kept only from ${Math.round(since - from)} ms into it`;
+}
+
 // What the shell's loop did across a stall, from `from` to `to`, by the
-// turns that held its thread (`turns`, KeyTimes.heldTurns: each `[began,
-// ended]`, those of 2 ms or more): how many, how long each held it inside
+// turns that held its thread (`loop.turns`, KeyTimes.heldTurns: each
+// `[began, ended]`, those of 2 ms or more; `loop.since`, when the oldest
+// still kept began, KeyTimes.turnsKeptSince): how many, how long each held it inside
 // the stall, in the order they ran, and what ran in the longest where
 // there were several (`ranIn`, what Pacing.stallSpent says of a span). A
 // stall is the gap between two ticks of a timer, which one long turn makes
@@ -91,22 +110,24 @@ const TURNS_SAID = 8;
 // one turn: Joel's openings of 10 Dec 2026 stalled 34 ms a tick after
 // their sources were woken, the thread running through all of it, and the
 // gap alone couldn't tell one hold from many. Nothing where no turn of
-// a millisecond was kept in it.
-function turned(turns, from, to, ranIn) {
-    const held = (turns ?? [])
+// half a millisecond was kept in it, but that its turns are no longer
+// kept where they aren't.
+function turned(loop, from, to, ranIn) {
+    const lost = unkept(loop?.since ?? 0, from, to);
+    const held = (loop?.turns ?? [])
         .map(([began, ended]) => [Math.max(began, from), Math.min(ended, to)])
         .filter(([began, ended]) => Math.round(ended - began) >= 1);
     if (held.length === 0) {
-        return "";
+        return lost;
     }
     const lasted = held.map(([began, ended]) => Math.round(ended - began));
     const more = lasted.length - TURNS_SAID;
     const each = `${lasted.slice(0, TURNS_SAID).join(", ")} ms`
         + (more > 0 ? ` and ${more} more` : "");
     const longest = held.reduce((most, one) => one[1] - one[0] > most[1] - most[0] ? one : most);
-    const ran = held.length > 1 ? ranIn(longest[0], longest[1]) : "";
+    const ran = held.length > 1 ? ranIn(longest[0], longest[1]).replace(PART_ENDS, ",") : "";
     return `; its loop held it in ${held.length} turn${held.length === 1 ? "" : "s"} of ${each}`
-        + (ran === "" ? "" : `, the longest running ${ran}`);
+        + (ran === "" ? "" : `, the longest running ${ran}`) + lost;
 }
 
 // A span's major page faults as its line ends: none said as none, so it
