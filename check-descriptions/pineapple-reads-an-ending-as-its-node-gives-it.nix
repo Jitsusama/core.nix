@@ -50,6 +50,9 @@
   that the reader doesn't declare or names only in a comment, and as the unknown and a gained
   ending that came to the status the unasked left; a node with no unknown, by names that pair
   it with a constant, is said once, and a status declared after a comment that opens its line
-  is said, with a blank after the comment or none and whatever the comment holds; and a case
-  whose change changes nothing says so
+  is said, with a blank after the comment or none and whatever the comment holds, as is one
+  written whole in a comment closed on its line, one under a name led by an underscore or raw
+  in small letters, and a comment that runs over lines or isn't closed on its own; names that
+  give the client's ending a status the node ends any failure with are said; and a case whose
+  change changes nothing says so
 ''

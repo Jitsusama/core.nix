@@ -152,7 +152,12 @@ let
   unreadable =
     name: line: "${node} holds a line in `${name}` no arm can be read from: ${builtins.toJSON line}";
   unseen =
-    line: "${reader} declares an `i32` in a line no status is read from: ${builtins.toJSON line}";
+    line:
+    "${reader} spells an `i32` declaration in a line no status is read from: " + builtins.toJSON line;
+  spans =
+    line:
+    "${reader} holds `/*` with no `*/` after it on its line, where it is read a line at a time: "
+    + builtins.toJSON line;
   # A blank no keyboard shows, which Rust parts words at.
   blank = builtins.fromJSON "\"\\u00a0\"";
   # Why a function of the node's block is not read.
@@ -443,6 +448,49 @@ let
     "a reader declaring a status after a comment that holds two slashes" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* see a://b */ const E2BIG: i32 = 66;";
       must = [ (unseen "/* see a://b */ const E2BIG: i32 = 66;") ];
+    };
+    "a reader holding a whole declaration in a comment closed on its line" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* const E2BIG: i32 = 66; */";
+      must = [ (unseen "/* const E2BIG: i32 = 66; */") ];
+    };
+    "a reader holding a status inside a comment that runs over lines" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" (
+        "/* was **65**:\n" + "const E2BIG: i32 = 66;\n*/"
+      );
+      must = [
+        "${reader} holds E2BIG, a status stop-endings.nix pairs with no ending"
+        (spans "/* was **65**:")
+      ];
+    };
+    "a reader declaring a status on a line comment's line that closes a comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was:\n// */ const E2BIG: i32 = 66;";
+      must = [ (spans "/* was:") ];
+    };
+    "a reader declaring a status after a comment closed by two stars and a slash" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* 2 * 3 **/ const E2BIG: i32 = 66;";
+      must = [ (unseen "/* 2 * 3 **/ const E2BIG: i32 = 66;") ];
+    };
+    "a reader naming a slash and a star in a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "// as stops/*.json holds";
+      must = [ (spans "// as stops/*.json holds") ];
+    };
+    "a reader declaring a status under a name led by an underscore" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const _E2BIG: i32 = 66;";
+      must = [ (unseen "const _E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status under a raw name in small letters" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "static r#busy: i32 = 66;";
+      must = [ (unseen "static r#busy: i32 = 66;") ];
+    };
+    "names that give the client's ending a status the node ends any failure with" = {
+      gave = reading (named // { client.UNREAD_HERE = "1"; }) agreeing;
+      must = [
+        (
+          "modules/pineapple/stop-endings.nix names 1 for UNREAD_HERE in `client`, which"
+          + " mycelium ends with however else it fails, so pineapple, where UNREAD_HERE holds"
+          + " that status, reads each such failure as UNREAD_HERE"
+        )
+      ];
     };
     "names whose constant for the client's ending the reader doesn't declare" = {
       gave = reading (named // { client.UNREAD = "14"; }) agreeing;

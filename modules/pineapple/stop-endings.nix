@@ -368,13 +368,22 @@ let
       );
       # Each constant that also reads how the client here ends on words
       # it can't read, where it holds another status than that. One
-      # with no value is said as `short` says it, so once.
+      # with no value is said as `short` says it, so once. And one
+      # `client` gives a status the program ends with outside the
+      # match, said first and alone: no reading tells the client's
+      # ending on words it can't read from its giving up, so no
+      # constant may read that status, as none paired with a way may
+      # (`outside`).
       client = lib.mapAttrsToList (
         name: status:
         let
           held = holds name;
         in
-        if held ? why then
+        if lib.elem status beyond then
+          "${here} names ${status} for ${name} in `client`, which mycelium ends with however"
+          + " else it fails, so pineapple, where ${name} holds that status, reads each such"
+          + " failure as ${name}"
+        else if held ? why then
           "${reader} ${held.why}"
         else if held.value != status then
           "${reader} holds ${name} as ${held.value}, where a mycelium here that reads no act in"
@@ -396,16 +405,24 @@ let
       # its line, with a blank after it or none and whatever it
       # holds, or in a list folded, after its bracket as rustfmt
       # folds a long list or after its equals sign as it folds a long
-      # value, would be decided by and never weighed. A line that
-      # opens as a line comment is none; one that only ends in a
-      # comment spelling such a declaration is said, where it isn't
-      # read as one.
+      # value, or under a name the reading takes no constant by, led
+      # by an underscore, in small letters or raw, would be decided by
+      # and never weighed. A line that opens as a line comment is
+      # none, which holds only where no comment runs over lines
+      # (`spans`); one that only ends in a comment spelling such a
+      # declaration, or holds one whole in a comment closed on its
+      # line, is said, where it isn't read as one: the line says what
+      # it spells, not that it declares.
       opens = "[[:space:]]*(([^/[:space:]]|/[^/]).*)?";
-      typed = "${opens}(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
+      upper = "[A-Z][A-Z0-9_]*";
+      called = "(r#)?[A-Za-z_][A-Za-z0-9_]*";
+      int = "[^=]*i32[^=]*";
+      typed = "${opens}(const|static( mut)?) ${called}: ${int} =";
       alone =
         line:
         let
-          found = builtins.match "[^/]*const ([A-Z][A-Z0-9_]*): [^=]*i32[^=]* = [[]?([A-Z][A-Z0-9_, ]*)[]]?;.*" line;
+          list = "[[]?([A-Z][A-Z0-9_, ]*)[]]?";
+          found = builtins.match "[^/]*const (${upper}): ${int} = ${list};.*" line;
         in
         found != null
         && !(lib.elem (lib.head found) declared)
@@ -413,16 +430,29 @@ let
       unseen =
         map
           (
-            line: "${reader} declares an `i32` in a line no status is read from: ${builtins.toJSON (bare line)}"
+            line:
+            "${reader} spells an `i32` declaration in a line no status is read from: "
+            + builtins.toJSON (bare line)
           )
           (
             lib.filter (
               line:
               builtins.match "${typed}.*" line != null
-              && builtins.match (constant "i32" number "[A-Z][A-Z0-9_]*") line == null
+              && builtins.match (constant "i32" number upper) line == null
               && !alone line
             ) lines
           );
+      # Each line of the reader holding `/*` with no `*/` after it. The
+      # reader is read a line at a time, so a comment that ran over
+      # lines would have a declaration inside it read as one, and one
+      # on the line that closes it passed over where that line opens
+      # as a line comment. Said of the text, as every line is: a `/*`
+      # in a string or a line comment is said too.
+      spans = map (
+        line:
+        "${reader} holds `/*` with no `*/` after it on its line, where it is read a line"
+        + " at a time: ${builtins.toJSON (bare line)}"
+      ) (lib.filter (line: builtins.match ".*/[*]([^*]|[*]+[^*/])*[*]*" line != null) lines);
       kept = ends names.keep;
       keep =
         if kept ? why then
@@ -539,6 +569,7 @@ let
           ++ client
           ++ unpaired
           ++ unseen
+          ++ spans
           ++ [
             keep
             word
