@@ -1,10 +1,11 @@
 //! A machine whose run did an act it said itself wasn't for it is
 //! known to take the run: asked it at once from then on, beside its
 //! lot's acts, until a run there fails, in whichever realm and
-//! whether or not an act was asked before it. One whose run failed is
-//! never known so, nor one the act was left to the run for by anything
-//! but the machine's own answer; and an act that fails, or another
-//! machine's run, forgets none.
+//! whether or not an act was asked before it, one that never ran
+//! there included. One whose run failed is never known so, nor one
+//! the act was left to the run for by anything but the machine's own
+//! answer; and an act that fails, another machine's run, or a run
+//! that couldn't start here, forgets none.
 
 use std::fs;
 
@@ -13,7 +14,7 @@ use pineapple::pause::carry::{AGAIN_MS, Carrier};
 use serde_json::{Value, json};
 
 use super::super::carry::{heard, keep};
-use super::super::{Machine, asked_with, machine, scratch};
+use super::super::{Machine, NEVER_RAN, asked_with, machine, scratch};
 use super::all::UNSTARTED;
 use super::{LATER, NAME, OLDER_HERE, look, naming, runs_on};
 
@@ -273,7 +274,7 @@ fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() 
     // What fails of the second stop, given the Mac in another realm
     // than it is known in, how, and how many acts the realm it is
     // known in asks of it by the end.
-    let cases: [(&str, &str, Option<&'static str>, usize); 2] = [
+    let cases: [(&str, &str, Option<&'static str>, usize); 3] = [
         (
             "node-takers-act-elsewhere",
             "mycelium stops keep --realm other -- mac ",
@@ -285,6 +286,12 @@ fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() 
             "mycelium run --realm other --need machine=mac",
             None,
             2,
+        ),
+        (
+            "node-takers-unsent-elsewhere",
+            "mycelium run --realm other --need machine=mac",
+            Some(UNSTARTED),
+            1,
         ),
     ];
     for (folder, refusing, refusal, acts) in cases {
@@ -312,12 +319,69 @@ fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() 
             ),
             (1, acts, 2),
             "an act that fails in another realm says nothing of the machine's runs, \
-             so it is asked its run at once where it is known; a run that fails \
-             there, asked after its act, has its node asked first again in each \
-             ({folder}): {:?}",
+             so it is asked its run at once where it is known, as after a run \
+             that couldn't start here; a run that fails there, asked after its \
+             act, has its node asked first again in each ({folder}): {:?}",
             here.asked
         );
     }
+}
+
+#[test]
+fn a_run_that_never_ran_there_forgets_its_machine_as_any_that_failed() {
+    let state = scratch("node-takers-asleep");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &naming(&[]), &state, 0, &mut here);
+
+    here.unreached = Some("run --need machine=mac");
+    changed(&state, NAME, &record, "pr:owner/name#13");
+    let asleep = look(&mut carrier, &naming(&[]), &state, 5_000, &mut here);
+    here.unreached = None;
+    changed(&state, NAME, &record, "pr:owner/name#14");
+    look(
+        &mut carrier,
+        &naming(&[]),
+        &state,
+        5_000 + AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (
+            asleep[0].failed.as_deref(),
+            acts_of(&here, "mac"),
+            runs_on(&here, "mac")
+        ),
+        (Some(NEVER_RAN), 2, 3),
+        "as a laptop asleep: its run asked at once never ran there, and once it \
+         is back its node is asked first again, then its run"
+    );
+}
+
+#[test]
+fn a_run_that_couldnt_start_here_after_an_act_makes_no_machine_known_to_take_a_run() {
+    let state = scratch("node-takers-unstarted-first");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let mut here = Machine {
+        refusing: Some("run --need machine=mac"),
+        refusal: Some(UNSTARTED),
+        ..machine()
+    };
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &naming(&[]), &state, 0, &mut here);
+    here.refusing = None;
+    look(&mut carrier, &naming(&[]), &state, AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (acts_of(&here, "mac"), runs_on(&here, "mac")),
+        (2, 2),
+        "no run did the act, so the machine is not known to take one: its node \
+         is asked first again: {:?}",
+        here.asked
+    );
 }
 
 #[test]

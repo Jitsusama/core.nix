@@ -28,9 +28,11 @@
 //! client ends,
 //! and a word it prints first where the act was done.
 //! The machines are asked a lot at a time, the runs a lot needs following
-//! its acts, so a machine that takes a run waits for its own lot's acts
-//! alone, never for every lot's, and only until it is known to take
-//! one: a machine whose run did an act after the machine itself said
+//! what it is asked first, so a machine that takes a run waits for its
+//! own lot alone, never for every lot's: for the lot's acts, and for
+//! the run of each machine in it known to take one, which is asked
+//! beside them. It waits so only until it is known to take a run
+//! itself: a machine whose run did an act after the machine itself said
 //! the act wasn't for it, keeping no folder or taking no word of this
 //! one's, is remembered while this daemon runs, and asked the
 //! run at once, beside its lot's acts and with no act of its own, until
@@ -38,16 +40,26 @@
 //! its node first again once it is back. An act that fails forgets no
 //! machine, whichever realm it was asked in. A node that hangs on an
 //! act then holds back no run of its own lot to a machine known to
-//! take one; a
+//! take one. A known machine's run that hangs holds back, the once
+//! before it is forgotten, the run of each machine in its lot not yet
+//! known, where the act asked of it before would have answered at
+//! once; a
 //! lot still waits for the one before it. An answer that says nothing
 //! lasting of the machine makes none known: something on the way from
 //! before the act, or a client here that asked nothing, may be the
 //! moment's or the record's, and a machine remembered by one would be
 //! asked no act while its runs ended well. A run that couldn't start
-//! here says nothing of its machine either, so it forgets none. One
-//! remade under its name while this daemon runs, into a machine whose
-//! node keeps the folder, fails the next run asked of it, is
-//! forgotten, and is asked its node a minute on, as after any failure.
+//! here says nothing of its machine either, so it forgets none; one
+//! that failed here once its client started, as where this machine's
+//! own node is down, reads as any failed run and forgets its machine,
+//! at the cost of an act a minute on. One
+//! remade under its name while this daemon runs, into a machine made
+//! for agents, starts no run asked of it (src/pause/reach.rs): the
+//! next fails, it is forgotten, and it is asked its node a minute on,
+//! as after any failure. A known machine's run that ends well is
+//! taken as the act done, its node asked nothing, so nothing here
+//! would notice a node that had come to keep the folder on a machine
+//! where a run still ended well.
 //! A failed run of a machine known so is told as the run failed, with
 //! no word of its node, which wasn't asked.
 //!
@@ -165,6 +177,10 @@ const KEPT: &str = "kept";
 /// with (src/pause/system.rs).
 const ENDED: &str = "(exit status: ";
 
+/// What opens the signal a program was ended by, where what a failed
+/// run said ends with one in a status's place (src/pause/system.rs).
+const SIGNALLED: &str = " (signal: ";
+
 /// The fields of a record a machine's copy holds: what the guard there
 /// reads of a stop, and nothing pineapple keeps for itself.
 const COPIED: [&str; 7] = [
@@ -235,7 +251,8 @@ pub(super) const CUT: &str = " ...";
 /// did an act after the machine itself said the act wasn't for it,
 /// until a run fails there, in whichever realm it was asked and
 /// whether or not an act was asked before it; an act that fails
-/// forgets none. Kept in memory only, since a restart asking each its
+/// forgets none, nor a run that couldn't start here. Kept in memory
+/// only, since a restart asking each its
 /// act once more costs an ask a machine.
 pub(super) type Takers = BTreeSet<(Option<String>, String)>;
 
@@ -380,11 +397,14 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
 }
 
 /// Whether `why` is the client here saying it couldn't start, so
-/// nothing was sent: it opens as `unstarted` does and names no status
-/// the client ended with, which one that started always does, so what
-/// a machine's run printed can't be read as nothing sent.
+/// nothing was sent: it opens as `unstarted` does and names neither a
+/// status the client ended with nor a signal that ended it. One that
+/// started and was read names one of the two after what it printed,
+/// so what a machine's run printed can't be read as nothing sent; one
+/// killed at its limit, or whose words were still held open then, is
+/// told in this machine's own words, which open otherwise.
 fn unsent(why: &str, unstarted: &str) -> bool {
-    why.starts_with(unstarted) && ended(why).is_none()
+    why.starts_with(unstarted) && ended(why).is_none() && !why.contains(SIGNALLED)
 }
 
 /// The status the program whose run failed saying `why` ended with, or
@@ -511,8 +531,9 @@ fn taker(one: &Reached) -> (Option<String>, String) {
 }
 
 /// Forgets `machine` among `takers`, in whichever realm it is known,
-/// so its node is asked first again: a run there `failed`. One that
-/// couldn't start here says nothing of the machine, and forgets none.
+/// so its node is asked first again: a run there `failed`, whether
+/// there or here once its client started. One that couldn't start
+/// here says nothing of the machine, and forgets none.
 fn forget(takers: &mut Takers, failed: &Failed, machine: &str) {
     if !failed.alone {
         takers.retain(|(_, known)| known != machine);
@@ -715,20 +736,24 @@ mod tests {
             ("failed", false, "unsent", unsent.to_owned()),
             "an act that couldn't start here sent nothing, so it too failed alone"
         );
-        let printed = "mycelium can't run: so it printed (exit status: 1)";
-        assert_eq!(
-            (
-                reads(Err(printed)),
-                run_failed(printed, None, "mycelium can't run: ").alone,
-                run_failed(unsent, None, "mycelium can't run: ").alone
-            ),
-            (
-                ("failed", false, "machine", printed.to_owned()),
-                false,
-                true
-            ),
-            "a client that started ended with a status, so what it or a machine's run \
-             printed, opening as one that couldn't start does, is no act or run unsent"
+        for printed in [
+            "mycelium can't run: so it printed (exit status: 1)",
+            "mycelium can't run: so it printed (signal: 9 (SIGKILL))",
+        ] {
+            assert_eq!(
+                (
+                    reads(Err(printed)),
+                    run_failed(printed, None, "mycelium can't run: ").alone,
+                ),
+                (("failed", false, "machine", printed.to_owned()), false),
+                "a client that started ended with a status or by a signal, so what it \
+                 or a machine's run printed, opening as one that couldn't start does, \
+                 is no act or run unsent"
+            );
+        }
+        assert!(
+            run_failed(unsent, None, "mycelium can't run: ").alone,
+            "and a run that couldn't start here is one unsent, as an act"
         );
     }
 

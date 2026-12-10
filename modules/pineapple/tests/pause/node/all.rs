@@ -112,6 +112,12 @@ fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resum
          lands; nothing is dropped or run \
          there, the Mac runs its resume, and the stop is undone whole"
     );
+    assert_eq!(
+        asked_with(&here, "mycelium stops keep -- mac ").len(),
+        2,
+        "and the Mac's node was asked first at the resume as at the stop: Joel's \
+         own stop knows no machine to take a run"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
