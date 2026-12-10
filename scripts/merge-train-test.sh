@@ -3336,6 +3336,37 @@ git -C "${work}/peer" push -q --force origin "${stood}:refs/heads/main"
 rode goes "main is now ${kept:0:12}" \
   "the same tip lands once main is again the one it was made on" land "${kept}"
 
+# Nor is what was taken out put back where main, set back, has since
+# moved on to a commit the tip doesn't hold. The tip's heads were cut
+# on the main that was taken out and hold it, so laid again onto main
+# as it is they would carry it back in. The landing lays nothing: it
+# says main was set back and that nothing landed. Until the change
+# after 10 December 2026's eighth it read such a main as one that had
+# only moved, laid the heads again, and landed them.
+taken=$(git ls-remote origin refs/heads/main | cut -f 1)
+before=$(git rev-parse "${taken}^1")
+later=$(adds_more "${taken}" set-back-on)
+rode goes "riding ${later:0:12}" \
+  "a train is made on a main that will be set back and then move on" \
+  make "${later}"
+kept=$(made)
+pass "${kept}"
+git -C "${work}/peer" fetch -q origin refs/heads/main
+git -C "${work}/peer" push -q --force origin "${before}:refs/heads/main"
+moves "${before}" > /dev/null
+gone_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+rode refuses "was set back" \
+  "a main set back and then moved on has none of the tip's heads laid onto it again" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ||
+  ${said} == *"laid again"* ]]; then
+  echo "FAIL and the landing a main was set back and moved on under lays" \
+    "nothing and says nothing landed: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${gone_on}" \
+  "and main stands where it moved on to, what was taken out still out"
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,
