@@ -5599,7 +5599,8 @@ fn run_link(
     // A link never hears its node's start line: its store holds the
     // name its node said the machine that keeps copies says.
     let store = store.told_copies(copies.as_deref());
-    let (holds, refusals) = (HeldOff(state.join(HELD_OFF)), state.clone());
+    let holds = HeldOff(state.join(HELD_OFF));
+    refused_names_kept(state.clone(), keyed);
     // A node that says no shares shares nothing, so its link doesn't.
     let shares = match said {
         None => Some(own),
@@ -5635,7 +5636,7 @@ fn run_link(
         by: membership.clone(),
         far: far.clone(),
     };
-    let served = match keyed {
+    match keyed {
         Keyed::ByAHand(far) => {
             serve_link(store, &Holding::new(proven(far), holds), shares, starting)
         }
@@ -5648,14 +5649,79 @@ fn run_link(
             serve_link(store, &Holding::new(pinned, holds), shares, starting)
         }
         Keyed::ByNone => serve_link(store, &Holding::new(membership, holds), shares, starting),
-    };
-    // A far end refused the name of the machine that keeps copies
-    // is told why as this process ends; kept here too, it leaves a
-    // trace on the machine that refused it.
-    if let (Err(why), Some(said)) = (&served, link::copies::refused_as()) {
-        keep_refused(&refusals, said, None, &why.to_string());
     }
-    served
+}
+
+/// How long after a far end was refused the name of the machine
+/// that keeps copies no further line is kept of that name by that
+/// key: such a far end is dialled, or dials, again each minute, and
+/// a line a dial would grow the file without bound.
+const REFUSED_NAME_AGAIN: jiff::SignedDuration = jiff::SignedDuration::from_hours(1);
+
+/// How much of the end of `refused-keys.jsonl` is read for an
+/// earlier line of the same name and key.
+const REFUSED_TAIL: u64 = 64 * 1024;
+
+/// Has this process's link keep, in `state`'s `refused-keys.jsonl`,
+/// each far end it refuses the name of the machine that keeps
+/// copies, as it refuses it: why is said to that far end alone, and
+/// only once it has gone or said more, so a line kept as the link
+/// ended would wait on the end it is about. The line says the name
+/// said and, as `from`, the machine the key that let the link in
+/// proved (`keyed`), none where no key did, since the name said is
+/// the one made out to be there and the key is who came. No more
+/// than one is kept in [`REFUSED_NAME_AGAIN`] for a name and a key
+/// ([`refused_lately`]).
+fn refused_names_kept(state: PathBuf, keyed: &Keyed) {
+    let key = match keyed {
+        Keyed::ByNone => None,
+        Keyed::ByAHand(far) | Keyed::FromAWay(far) | Keyed::KeepsCopies(far) => Some(far.clone()),
+    };
+    link::copies::keep_refusals_by(move |said, why| {
+        let now = jiff::Timestamp::now();
+        if refused_lately(&state, key.as_deref(), said, now) {
+            return;
+        }
+        let line = serde_json::json!({
+            "at": now.to_string(),
+            "from": key,
+            "asked": null,
+            "said": said,
+            "why": why,
+        });
+        refusal_kept(&state, &line);
+    });
+}
+
+/// Whether `state`'s `refused-keys.jsonl` holds, in its last
+/// [`REFUSED_TAIL`] bytes, a line saying a far end let in by `key`
+/// that said hello as `said`, whatever the case of its letters, was
+/// refused the name of the machine that keeps copies less than
+/// [`REFUSED_NAME_AGAIN`] before `now`. A file that can't be read
+/// holds none, so the line is kept; and where other refusals fill
+/// that much of the file within the hour the line is kept again,
+/// which bounds it by what they write.
+fn refused_lately(state: &Path, key: Option<&str>, said: &str, now: jiff::Timestamp) -> bool {
+    use std::io::{Read as _, Seek as _};
+    let mut tail = Vec::new();
+    let read = std::fs::File::open(state.join("refused-keys.jsonl")).and_then(|mut file| {
+        let from_end = file.metadata()?.len().saturating_sub(REFUSED_TAIL);
+        file.seek(io::SeekFrom::Start(from_end))?;
+        file.take(REFUSED_TAIL).read_to_end(&mut tail)
+    });
+    if read.is_err() {
+        return false;
+    }
+    String::from_utf8_lossy(&tail).lines().any(|line| {
+        let Ok(kept) = serde_json::from_str::<serde_json::Value>(line) else {
+            return false;
+        };
+        let named = (kept["said"].as_str()).is_some_and(|kept| kept.eq_ignore_ascii_case(said));
+        let at = (kept["at"].as_str()).and_then(|at| at.parse::<jiff::Timestamp>().ok());
+        named
+            && kept["from"].as_str() == key
+            && at.is_some_and(|at| now.duration_since(at) < REFUSED_NAME_AGAIN)
+    })
 }
 
 /// What a line of the file of keys that lets a link in sets, to any
@@ -6399,9 +6465,7 @@ impl Raw {
 }
 
 /// Keeps, in `state`'s `refused-keys.jsonl`, that `from`'s key asked
-/// `original` and was refused for `why`, a JSON line each; or, with
-/// nothing asked, that a link's far end that said hello as `from`
-/// was refused the name of the machine that keeps copies.
+/// `original` and was refused for `why`, a JSON line each.
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
     let line = serde_json::json!({
         "at": jiff::Timestamp::now().to_string(),
@@ -6409,6 +6473,12 @@ fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
         "asked": original,
         "why": why,
     });
+    refusal_kept(state, &line);
+}
+
+/// Adds `line` to `state`'s `refused-keys.jsonl`, saying so where it
+/// can't.
+fn refusal_kept(state: &Path, line: &serde_json::Value) {
     // Whole in one write, so two refusals kept at once tear neither's
     // line (round council-20261206T221624510-000067, F26).
     let line = format!("{line}\n");

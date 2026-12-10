@@ -14321,9 +14321,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// The folders this node was started with, for a process running
-    /// apart from it to read and write where it does: paths alone and
-    /// nothing kept in them, so said to whoever asks, as they were worked
-    /// out when it started ([`folders_said`]).
+    /// apart from it to read and write where it does, and the name it
+    /// is told the machine that keeps copies says: paths and that one
+    /// name, and nothing kept in the folders, so said to whoever asks,
+    /// as they were worked out when it started ([`folders_said`]).
     ///
     /// # Errors
     ///
