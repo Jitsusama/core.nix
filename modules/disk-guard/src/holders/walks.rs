@@ -127,8 +127,8 @@ pub const SAID: usize = 3;
 /// which the journal names it: as on a Mac, which tells no reads.
 pub const SLOW: f64 = 5.0;
 
-/// The most paths clears took from that are kept. Past it the root
-/// stands for them all, and no place rests on an older walk.
+/// The most paths clears took from within a day that are kept. Past it
+/// the root stands for them all, and no place rests on an older walk.
 pub const CLEARS: usize = 4096;
 
 /// Why a walk's size isn't kept by its subvolume's stamp, so the place
@@ -210,13 +210,22 @@ pub fn took(clears: &mut Clears, path: &Path, at: f64) -> bool {
     let folder = unnamed(path);
     let mut reached = false;
     for taken in std::iter::once(path).chain(folder.as_deref()) {
-        if clears.len() >= CLEARS {
+        let lies = resolved(taken);
+        // A path kept already is no more to keep, whatever is kept.
+        let full = |clears: &Clears| clears.len() >= CLEARS && !clears.contains_key(&lies);
+        if full(clears) {
+            // A clear a day older than this one ends no rest, no walk
+            // that old resting still, and between two measures nothing
+            // else lets go of it.
+            forget(clears, at);
+        }
+        if full(clears) {
             // Every place lies under the root.
             let newest = clears.values().copied().fold(at, f64::max);
             *clears = Clears::from([(PathBuf::from("/"), newest)]);
             reached = true;
         }
-        let known = clears.entry(resolved(taken)).or_insert(at);
+        let known = clears.entry(lies).or_insert(at);
         *known = known.max(at);
     }
     reached

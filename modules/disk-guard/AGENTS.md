@@ -1809,8 +1809,10 @@ or launchd, and [`home.nix`][2] the account's.
     clear, the folder it ran in; a guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
-    4,096 the root stands for them all, no place rests on a walk older
-    than the newest, and the guard's log says so.
+    4,096 paths the root stands for them all, no place rests on a walk
+    older than the newest, and the guard's log says so. A clear a day
+    older than the one being noted is let go first, so only a day's
+    count towards that, and a path kept already is no new one.
   - Another folder at the path: a rest is of the folder walked, by its
     device and inode, so one removed and made again is walked.
   - A disk nearly full or worse: no place rests at a measure begun

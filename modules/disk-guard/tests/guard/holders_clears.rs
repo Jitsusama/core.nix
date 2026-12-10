@@ -84,6 +84,12 @@ fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_the_root_stand
         );
     }
     assert_eq!(clears.len(), holders::CLEARS, "each within the most");
+    // A path kept already is no more to keep.
+    let again = holders::took(&mut clears, Path::new("/proc/nowhere/7"), 200.0);
+    assert!(
+        !again && clears.len() == holders::CLEARS,
+        "a path cleared again at the most kept had the root stand for all"
+    );
     let folded = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
     assert!(
         folded,
