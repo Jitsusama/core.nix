@@ -849,6 +849,14 @@ command = "history"
 short = "his"
 kinds = ["list", "page"]
 
+# A page others write has the pictures it names on the web fetched only
+# once asked, by this (modules/reader/src/web.rs); Neovim has no command
+# by any of its names.
+[acts.pictures]
+command = "pictures"
+short = "pic"
+kinds = ["page"]
+
 # Files gathered across folders for one answer, as Vim's arglist; the
 # gathered; another folder; a new folder.
 

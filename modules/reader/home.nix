@@ -58,7 +58,11 @@
 # it, Tab, Shift+Tab, the arrows, Ctrl+N and Ctrl+P choose a line and
 # write it in, Ctrl+Y takes it, Ctrl+E puts the menu away, and after :e
 # and a space it lists the files. :his lists the lines run, Return running
-# one again, and @: runs the last. The same table, as
+# one again, and @: runs the last. :pic fetches the pictures on the web
+# of a page others write, as sessions write the quests' (othersWrite
+# below, written as reader/others.json in the configuration home): such a
+# page shows a picture beside it, and one its words name on the web only
+# once asked, its box saying how (src/web.rs says why). The same table, as
 # the launcher lists it over
 # the reader's window, is below, and a check holds the two alike
 # (reader-says-the-keys-it-takes).
@@ -436,10 +440,19 @@ in
     description = "The reader's keys, as the launcher lists them, for the check that holds them to the reader's own.";
   };
 
+  options.jitsusama.reader.othersWrite = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests" ];
+    description = "The folders others write pages in, as sessions write the quests': a page in one has a picture its words name on the web fetched only once asked.";
+  };
+
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     home.packages = [ reader ];
 
     xdg.configFile."reader/theme.json".text = builtins.toJSON theme;
+    xdg.configFile."reader/others.json".text = builtins.toJSON {
+      folders = config.jitsusama.reader.othersWrite;
+    };
 
     # The file each reader shows now, for its Recent in the launcher to lead
     # with, kept as mpv keeps what it plays (../mpv/home.nix says why in the

@@ -158,7 +158,7 @@ pub fn program(
         costs,
         out: &mut out,
         base,
-        copy: crate::web::is_copy(base),
+        page: crate::web::Page::in_folder(base),
         pictures: 0,
         blocks: 0,
         head: Head::Headings,
@@ -252,9 +252,10 @@ struct Walker<'a> {
     out: &'a mut String,
     /// The folder the file is in, which its pictures' paths start from.
     base: Option<&'a std::path::Path>,
-    /// Whether the page is a copy of another machine's words, which has
-    /// no picture fetched and no file read for it (web.rs).
-    copy: bool,
+    /// What the page's pictures may do, by the folder it lies in: a copy
+    /// of another machine's words has none fetched and no file read for
+    /// it, and one others write waits to be asked (web.rs).
+    page: crate::web::Page,
     /// How many pictures the world holds, to name the next.
     pictures: usize,
     /// How many blocks the page has, to number the next.
