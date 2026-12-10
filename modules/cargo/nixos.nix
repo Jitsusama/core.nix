@@ -17,7 +17,9 @@
 # since kept nearly all of it, 45.3 GiB of the disk for 1.3 GB on 10
 # December, so one holding far more than its filesystem uses is copied
 # afresh at a start, before it's mounted, while what it uses is a quarter
-# of its size or less (builds.sh). At 48 GB, on 13
+# of its size or less, and in the small hours of a machine that stays up,
+# where nothing holds its folder (builds.sh). The file is root's alone,
+# as each account's folder in it is that account's. At 48 GB, on 13
 # November, one workspace's 25 GiB of intermediates beside the others'
 # filled it while the disk had 313 GiB free, and links failed with "Disk
 # full?"; a build still running holds its folder, so the guard can't help. Reserving it whole kept
@@ -36,6 +38,19 @@ let
   cfg = config.jitsusama.cargo.builds;
   accounts = lib.filterAttrs (_: user: user.isNormalUser) config.users.users;
   owners = lib.mapAttrsToList (name: user: "${name}:${user.group}") accounts;
+  # The program asked for one of its verbs over the machine's image.
+  asked =
+    verb:
+    lib.escapeShellArgs (
+      [
+        (lib.getExe script)
+        verb
+        cfg.image
+        cfg.size
+        cfg.folder
+      ]
+      ++ owners
+    );
   script = pkgs.writeShellApplication {
     name = "cargo-builds";
     runtimeInputs = [
@@ -43,6 +58,7 @@ let
       pkgs.compsize
       pkgs.coreutils
       pkgs.e2fsprogs
+      pkgs.findutils
       pkgs.util-linux
     ];
     text = builtins.readFile ./builds.sh;
@@ -82,16 +98,7 @@ in
 
   config.systemd.services.cargo-builds =
     let
-      attach = lib.escapeShellArgs (
-        [
-          (lib.getExe script)
-          "attach"
-          cfg.image
-          cfg.size
-          cfg.folder
-        ]
-        ++ owners
-      );
+      attach = asked "attach";
     in
     {
       description = "Gives cargo's builds a filesystem of their own";
@@ -116,4 +123,29 @@ in
         ];
       };
     };
+
+  # A start copies an image afresh, and a machine that stays up for weeks
+  # has none: on 10 December a laptop up since 29 November held 45.3 GiB
+  # of its disk for 0.2 GB of builds, and no account there may restart the
+  # unit. So each night the same copy is asked of the mounted image, which
+  # is unmounted for it only where nothing holds the folder, a build above
+  # all, and mounted again (builds.sh). In the small hours, since a build
+  # begun in the seconds it takes finds no folder of its own and fails;
+  # not caught up after a night missed, since the next start copies it.
+  config.systemd.services.cargo-builds-let-go = {
+    description = "Copies cargo's image afresh where it holds far more than it uses";
+    after = [ "cargo-builds.service" ];
+    unitConfig.ConditionPathIsMountPoint = cfg.folder;
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = asked "let-go";
+      Nice = 19;
+      IOSchedulingClass = "idle";
+    };
+  };
+  config.systemd.timers.cargo-builds-let-go = {
+    description = "Copies cargo's image afresh each night, where nothing holds it";
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = "*-*-* 04:15";
+  };
 }

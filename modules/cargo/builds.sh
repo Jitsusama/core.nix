@@ -201,6 +201,13 @@ attach() {
   if [ -e "$image" ] && ! mountpoint -q "$folder" && ! sound "$image"; then
     rm -f "$image"
   fi
+  # Root's alone, as each account's folder in it is that account's: the
+  # file holds every account's builds, and read raw it would show them to
+  # any other. An image made before this keeps the mode it was made with
+  # until it's attached.
+  if [ -e "$image" ]; then
+    chmod 0600 "$image"
+  fi
   if [ -e "$image" ] && ! mountpoint -q "$folder"; then
     let_go "$image"
   fi
@@ -209,6 +216,7 @@ attach() {
     # time Btrfs lets it be, so a block the filesystem inside writes over is
     # written in place. Other filesystems never copy on write.
     touch "$image.new"
+    chmod 0600 "$image.new"
     if [ "$(stat -f -c %T "$(dirname "$image")")" = btrfs ]; then
       chattr +C "$image.new"
     fi
@@ -267,6 +275,68 @@ detach() {
   fi
 }
 
+# Copies a mounted image afresh where nothing holds its folder: a start
+# copies one, but a machine that stays up for weeks has none, and holes
+# punched as builds are deleted leave runs the disk keeps whole. It
+# unmounts the folder, which fails while a build or anything else holds
+# it, leaving all as it was, and attaches it again, where the copy is
+# made. Meanwhile the folder is the bare one underneath, root's, so a
+# build begun in those seconds fails to make its own in it, where one
+# begun before holds the mount and stops the unmounting. So it's run in
+# the small hours, and asked only of an image a start would copy.
+idle() {
+  local image=$1 folder=$3 disk kind recent held size blocks free block used loop why
+  if [ ! -e "$image" ] || ! mountpoint -q "$folder"; then
+    return 0
+  fi
+  disk=$(dirname "$image")
+  kind=$(stat -f -c %T "$disk") || return 0
+  if [ "$kind" != btrfs ]; then
+    return 0
+  fi
+  recent=$(find "$image.left" -mtime -7 2>/dev/null) || recent=""
+  if [ -n "$recent" ]; then
+    return 0
+  fi
+  sync -f "$folder" || return 0
+  sync -f "$disk" || return 0
+  held=$(held_on_disk "$image")
+  size=$(stat -c %s "$image") || return 0
+  # What its files use, as the mounted filesystem counts it, which leaves
+  # out its own tables; the copy counts those once it's unmounted.
+  read -r blocks free block < <(stat -f -c '%b %f %S' "$folder") || return 0
+  used=$(((blocks - free) * block))
+  if [ $((held - used)) -le $((size / 16)) ] || [ "$used" -gt $((size / 4)) ]; then
+    return 0
+  fi
+  loop=$(findmnt -n -o SOURCE --target "$folder") || return 0
+  if ! why=$(umount "$folder" 2>&1); then
+    printf 'cargo-builds: %s is left mounted, and its image as it was: %s\n' "$folder" "$why"
+    return 0
+  fi
+  losetup -d "$loop" || true
+  attach "$@"
+}
+
+# One at a time, by a lock beside the folder: a switch's reload arriving
+# while an image is copied would otherwise clear the copy away as one cut
+# short.
+alone() {
+  local folder=$1 lock
+  mkdir -p "$(dirname "$folder")"
+  exec {lock}>"$folder.lock"
+  flock "$lock"
+}
+
+# Says how it's asked and ends 64, where it's given under COUNT words.
+asked() {
+  if [ "$2" -lt "$1" ]; then
+    printf '%s\n' "cargo-builds takes attach, let-go or detach" \
+      "  try  cargo-builds --help" >&2
+    exit 64
+  fi
+}
+
 case ${1-} in
   -h | --help)
     cat << 'EOF'
@@ -277,24 +347,40 @@ cargo-builds  give cargo's builds a filesystem of their own
   a folder for each ACCOUNT:GROUP; detach unmounts it.
   An image holding far more of a Btrfs disk than its
   filesystem uses is copied afresh before it's mounted.
-  Its unit runs both.
+  let-go does that for a mounted image, attaching it
+  again, where nothing holds FOLDER. Its units run all
+  three.
 
 EXAMPLES
   cargo-builds attach /var/cache/cargo-builds.img 96G \
     /var/cache/cargo-builds jitsusama:users
+  cargo-builds let-go /var/cache/cargo-builds.img 96G \
+    /var/cache/cargo-builds jitsusama:users
   cargo-builds detach /var/cache/cargo-builds
 
 EXIT
-  0   attached or detached
+  0   attached or detached, or left as it was, saying why
   64  asked wrongly
   else what failed: losetup, mkfs, e2fsck or mount
 EOF
     ;;
-  attach) shift && attach "$@" ;;
-  detach) shift && detach "$@" ;;
-  *)
-    printf '%s\n' "cargo-builds takes attach or detach" \
-      "  try  cargo-builds --help" >&2
-    exit 64
+  attach)
+    shift
+    asked 3 $#
+    alone "$3"
+    attach "$@"
     ;;
+  let-go)
+    shift
+    asked 3 $#
+    alone "$3"
+    idle "$@"
+    ;;
+  detach)
+    shift
+    asked 1 $#
+    alone "$1"
+    detach "$@"
+    ;;
+  *) asked 1 0 ;;
 esac

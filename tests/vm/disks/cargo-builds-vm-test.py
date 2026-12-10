@@ -84,7 +84,7 @@ def test_an_image_made_whole_hands_back_what_is_free_once_attached(up: BaseMachi
     image, folder = "/var/cache/whole.img", "/mnt/whole"
     before = stored(up)
     up.succeed(f"touch {image} && chattr +C {image} && fallocate -l 300M {image}")
-    up.succeed(f"mkfs.ext4 -q -E nodiscard {image} && chmod 600 {image}")
+    up.succeed(f"mkfs.ext4 -q -E nodiscard {image} && chmod 644 {image}")
     assert allocated(up, image) >= 300 * 1024 * 1024
     assert stored(up) - before >= 250 * 1024 * 1024, "reserved whole, the disk stores no more"
     said = up.succeed(f"{script} attach {image} 300M {folder} joel:users")
@@ -94,7 +94,8 @@ def test_an_image_made_whole_hands_back_what_is_free_once_attached(up: BaseMachi
     assert kept < 300 * 1024 * 1024 / 4, f"attached, the disk still stores {kept} bytes for it"
     assert "copied afresh" in said, f"it said: {said}"
     assert "C" in up.succeed(f"lsattr {image}").split()[0], "the copy copies on write"
-    assert up.succeed(f"stat -c %a {image}").strip() == "600", "the copy took another mode"
+    # Made readable by all, as older machines' were, it's root's alone once attached.
+    assert up.succeed(f"stat -c '%U %a' {image}").strip() == "root 600", "others read the copy"
     up.succeed(f"mountpoint -q {folder} && test -d {folder}/joel")
     # Copied once, it holds what it uses, so the next attach leaves it the file it is.
     file = up.succeed(f"stat -c %i {image}")
@@ -170,10 +171,44 @@ def test_a_mounted_image_is_copied_afresh_only_at_its_next_attach(up: BaseMachin
     up.succeed(f"{script} detach {folder} && rm {image}")
 
 
-def test_the_image_never_copies_on_write(up: BaseMachine) -> None:
-    """Btrfs holds the image without copy-on-write, so builds only overwrite its blocks."""
+def test_a_mounted_image_nothing_holds_is_copied_afresh_where_it_stands(up: BaseMachine) -> None:
+    """Asked to let go, as each night, a mounted image is copied and mounted again, under no build.
+
+    A laptop up since 29 November had no start to copy its image at, and no account there may
+    restart the unit.
+    """
+    script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
+    image, folder = "/var/cache/idle.img", "/mnt/idle"
+    file = whole(up, image)
+    up.succeed(f"mkdir -p {folder}")
+    up.succeed(f"mount $(losetup --find --show --direct-io=on {image}) {folder}")
+    up.succeed(f"install -d -o joel -g users -m 0700 {folder}/joel")
+    as_account(up, f"echo kept > {folder}/joel/kept")
+    # Working in the folder holds the mount, as a build does.
+    up.succeed(
+        f"systemd-run --uid=joel --unit=holder -p Type=exec "
+        f"-p WorkingDirectory={folder}/joel sleep infinity"
+    )
+    held = up.succeed(f"{script} let-go {image} 300M {folder} joel:users 2>&1")
+    assert "left mounted" in held, f"under a build, it said: {held}"
+    assert up.succeed(f"stat -c %i {image}") == file, "under a build, the image was copied"
+    up.succeed(f"mountpoint -q {folder} && systemctl stop holder")
+    said = up.succeed(f"{script} let-go {image} 300M {folder} joel:users 2>&1")
+    assert "copied afresh" in said, f"with nothing holding it, it said: {said}"
+    assert up.succeed(f"stat -c %i {image}") != file, "it's the file it was"
+    up.succeed(f"mountpoint -q {folder}")
+    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
+    # Holding what it uses, it isn't unmounted again: a file open in it stays open.
+    again = up.succeed(f"exec 7<{folder}/joel/kept; {script} let-go {image} 300M {folder} x:x 2>&1")
+    assert again == "", f"asked a second time, it said: {again}"
+    up.succeed(f"{script} detach {folder} && rm {image}")
+
+
+def test_the_image_is_roots_alone_and_never_copies_on_write(up: BaseMachine) -> None:
+    """Btrfs holds the image without copy-on-write, and no account but root reads it raw."""
     flags = up.succeed(f"lsattr {IMAGE}").split()[0]
     assert "C" in flags
+    assert up.succeed(f"stat -c '%U %a' {IMAGE}").strip() == "root 600"
 
 
 def test_each_account_has_a_folder_only_it_reads(up: BaseMachine) -> None:

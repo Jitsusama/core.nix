@@ -3,10 +3,12 @@
 # copy-on-write, attached with direct IO and mounted ext4 with a folder for
 # each account; holding only what's written in it, and an old image made
 # whole copied afresh when attached, so the disk itself stores only that,
-# though never while mounted, nor while it holds many builds, and left as
-# it was for a week where a copy fails; kept across a detach and attach, and across a switch's
-# reload with a file open in it; made again when it's past repairing; and
-# made at half what's free when asked for more than the disk holds.
+# though at an attach never while mounted, nor while it holds many builds,
+# and left as it was for a week where a copy fails; a mounted one copied
+# where it stands when asked to let go, under no build; root's alone; kept
+# across a detach and attach, and across a switch's reload with a file
+# open in it; made again when it's past repairing; and made at half what's
+# free when asked for more than the disk holds.
 # The size asked for isn't the default, so the test proves it's read. The
 # test is cargo-builds-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
