@@ -26167,8 +26167,12 @@ last ask, whole, with `why` where it began nothing. After those come
 the sessions a boot would not bring back, each `unkept`: a hold here
 holds it and the node keeps no line of that hold, as where two
 sessions stand in one hold or a host runs the session. It is told by
-`hold`, `folder` and the session that stands in the hold, or, where
-none does, the one its command resumes, with no `boot`; a session a
+`hold`, `folder` and the session that stands in the hold, with no
+`boot`. The sessions that stand in holds are told first; only then
+is a hold none stands in told by the session its command resumes,
+with no `address`, where that word is an id by its shape (letters,
+digits and `. _ -`, at most 128) and nothing told that session yet,
+so no hold takes a session's telling by naming it. A session a
 line already tells, and a hold that holds no session, are not told
 so, and a hold begun within the minute is until the next look keeps
 its line. A reader leaves
