@@ -14,11 +14,11 @@
 # swaps the subvolume into the folder's place, so its path always names the
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
-# dated, for three days, then removed, since it holds the data a second
-# time once the two part ways: by a later run, or by the day's own run
-# with --kept, since a move runs only as the account's manager starts, and
-# on a machine that stays up none came: four copies kept on 29 November
-# still stood on 10 December, one of 8 GiB.
+# dated, for three days by its name's stamp, then removed, since it holds
+# the data a second time once the two part ways: by a later run, or by the
+# day's own run with --kept, since a move runs only as the account's
+# manager starts, and on a machine that stays up none came: four copies
+# kept on 29 November still stood on 10 December, one of 8 GiB.
 #
 # A folder left because a process held it is moved once that process
 # quits: the run starts its folder's waiter, named with --waiter, which
@@ -54,7 +54,8 @@ EXAMPLES
 
 EXIT
   0   each folder moved, or left as it was, saying why
-  1   a folder couldn't be moved, and was left as it was
+  1   a folder couldn't be moved, and was left as it was,
+      or a kept folder past its days couldn't be removed
   64  asked wrongly
 EOF
   exit 0
@@ -234,17 +235,33 @@ kept() {
   echo "$1.before-subvolume-$stamp"
 }
 
-# Removes the copies of the folder `$1` kept past three days, saying each.
-# A kept copy's change time is its rename's, which nothing sets back, and
-# nothing writes in it after.
+# Removes the copies of the folder `$1` kept three days or more, saying
+# each, and returns 1 where one couldn't be removed. A copy's age is read
+# from the stamp its move named it with, to the second: a removal cut
+# short sets the folder's change time to that moment, which would keep
+# what's left three days more, and a name bearing no such stamp is no copy
+# a move kept, so it stays.
 spent() {
-  local folder=$1 beside name old
+  local folder=$1 beside name cutoff
   beside=$(dirname -- "$folder")
   name=$(basename -- "$folder")
-  find "$beside" -maxdepth 1 -name "$name.before-subvolume-*" \
-    -ctime +2 -print0 2> /dev/null | while IFS= read -r -d '' old; do
-    rm -rf -- "$old" && echo "removed $old, kept three days since the move"
-  done
+  [ -d "$beside" ] || return 0
+  cutoff=$(date -d '3 days ago' +%Y%m%d%H%M%S) || return 1
+  find "$beside" -maxdepth 1 -name "$name.before-subvolume-*" -print0 2> /dev/null | {
+    local old stamp failed=0
+    while IFS= read -r -d '' old; do
+      stamp=${old##*.before-subvolume-}
+      [[ $stamp =~ ^([0-9]{14})-[0-9]+$ ]] || continue
+      [[ ${BASH_REMATCH[1]} < $cutoff ]] || continue
+      if rm -rf -- "$old"; then
+        echo "removed $old, kept three days since the move"
+      else
+        echo "✕ couldn't remove $old, kept three days since the move" >&2
+        failed=1
+      fi
+    done
+    exit "$failed"
+  }
 }
 
 # Clears what a run stopped partway left, and the copies kept past three
@@ -650,13 +667,23 @@ if [ -n "$move" ]; then
   exit
 fi
 if [ -n "$kept_only" ]; then
-  # By the path its move kept them beside, the folder's real one, or the
-  # one given where the folder is gone and its copies may still stand.
+  status=0
   for folder in "$@"; do
-    real=$(realpath -- "$folder" 2> /dev/null) || real=$folder
-    spent "$real"
+    # A move refuses a link, so none kept anything beside one, and what's
+    # beside the folder it points at is that folder's own run's to remove.
+    if [ -L "$folder" ]; then
+      echo "$folder is a link, which no move takes, so nothing is kept beside it"
+      continue
+    fi
+    # By the path its move kept them beside, the folder's real one, which
+    # realpath gives though the folder itself is gone.
+    if ! real=$(realpath -m -- "$folder"); then
+      status=1
+      continue
+    fi
+    spent "$real" || status=1
   done
-  exit 0
+  exit "$status"
 fi
 status=0
 for folder in "$@"; do

@@ -9,6 +9,5 @@
   subvolume as it is; and a copy marked for its late writes, or a split, keeps its folder and
   fails each run, though a mark with nothing written since its copy began is cleared; and a
   waiter that held nothing a minute three times running starts the move no more, its count cleared
-  once a start lands the move; and a folder kept beside its subvolume is removed by the day's
-  own timer once three days have passed, with no start of the manager, and left while younger
+  once a start lands the move
 ''

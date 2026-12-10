@@ -763,6 +763,7 @@ gather {
     ./modules/spotify/checks.nix
     ./modules/ssh-tpm-agent/checks.nix
     ./modules/subject-hubs/checks.nix
+    ./modules/subvolumes/checks.nix
     ./modules/sun/checks.nix
     ./modules/swayidle/checks.nix
     ./modules/swayimg/checks.nix
