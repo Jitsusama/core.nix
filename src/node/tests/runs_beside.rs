@@ -428,6 +428,15 @@ async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own()
 // it is asked on past the first refusal: what holds is that none
 // taken began anywhere else.
 //
+// A run says where it began by the mark it finds beside it or above
+// it, which the kernel answers from the folder it stands in, so one
+// begun in any folder but one of its quest's scratch says so, the
+// link's end among them. Until 10 December 2026 it was asked `pwd -P`,
+// which a shell may answer by reading again, by name, the path it was
+// started under: with the scratch swapped for the link between its
+// readings, a run standing in its scratch said the link's end, and a
+// writer's gate went red by it once.
+//
 // A swap is refused in one of three sentences, by where the node met
 // it ([`Met`]), and which one is a race inside the node, so all three
 // count toward the twenty. Until 8 December 2026 only the read-back's
@@ -447,7 +456,23 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     let elsewhere = dir.path().join("elsewhere");
     fs::create_dir_all(quests.join("tmp")).expect("its scratch");
     fs::create_dir_all(&elsewhere).expect("another folder");
-    let within = fs::canonicalize(&quests).expect("it is there");
+    fs::write(quests.join("within"), "").expect("the quest's mark");
+    fs::write(elsewhere.join("strayed"), "").expect("the other folder's mark");
+    // The asking says each folder for what it is, so none strays
+    // unsaid.
+    let asked = [
+        (quests.join("tmp"), "here\n"),
+        (elsewhere.clone(), "strayed\n"),
+        (dir.path().to_owned(), "neither\n"),
+    ];
+    for (folder, says) in asked {
+        let said = (std::process::Command::new("/bin/sh").args(["-c", WHERE]))
+            .current_dir(&folder)
+            .output()
+            .expect("a shell");
+        let said = String::from_utf8_lossy(&said.stdout);
+        assert_eq!(said, says, "asked in {}", folder.display());
+    }
     let done = Arc::new(AtomicBool::new(false));
     let swaps = {
         let done = done.clone();
@@ -470,16 +495,15 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     // the swapping has ended, so a failure leaves no thread going.
     let strayed = async {
         while !met.borrow().enough() {
-            match link.run(handed_on(BESIDE, "pwd -P")).await {
+            match link.run(handed_on(BESIDE, WHERE)).await {
                 Ok((_, said)) => {
-                    // One whose folder was swapped away under it says
-                    // nothing of where it is.
+                    // One that can't read the folder above its own, as
+                    // one swapped away under it may not, says nothing.
                     let (out, _) = heard(said).await;
-                    let began = String::from_utf8_lossy(&out).trim().to_owned();
-                    if Path::new(&began).starts_with(&within) {
-                        met.borrow_mut().began += 1;
-                    } else if !began.is_empty() {
-                        return Some(began);
+                    match String::from_utf8_lossy(&out).trim() {
+                        "here" => met.borrow_mut().began += 1,
+                        "" => {}
+                        other => return Some(other.to_owned()),
                     }
                 }
                 Err(why) => met.borrow_mut().refused(why),
@@ -500,6 +524,14 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
         "one taken begins in the scratch of its quest: {met:?}"
     );
 }
+
+/// Says `strayed` where the folder it runs in holds a file of that
+/// name, `here` where the folder above it holds one named `within`,
+/// `neither` in any other whose folder above it can be read, and
+/// nothing where it can't: names read from the folder stood in, never
+/// a path read again.
+const WHERE: &str = "if [ -e ./strayed ]; then echo strayed; \
+     elif [ -e ../within ]; then echo here; elif [ -d .. ]; then echo neither; fi";
 
 /// What a room beside's asks met while the scratch of their quest was
 /// swapped for a link and back: each refusal a swap earns, counted by
