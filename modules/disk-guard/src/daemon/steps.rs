@@ -115,8 +115,8 @@ impl Guard {
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,
-            uses: Arc::new(Mutex::new(uses_kept(&state.join("uses.json")))),
-            uses_path: state.join("uses.json"),
+            uses: Arc::new(Mutex::new(uses_kept(&state.join(USES)))),
+            uses_path: state.join(USES),
             opens: None,
             marks: marks_kept(state),
             marks_saved: None,
@@ -548,6 +548,10 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
         .map(|measure| measure.at);
     Ok((memory, damaged, unfinished))
 }
+
+/// The file in the guard's state that keeps which builds were used, read
+/// as a guard starts and saved at the same name.
+const USES: &str = "uses.json";
 
 /// Which builds were used and when, as the last guard kept them at
 /// `path`, less those whose folders are gone.

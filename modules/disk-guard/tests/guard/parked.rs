@@ -149,8 +149,9 @@ fn a_quest_whose_session_is_parked_keeps_what_it_left() {
 }
 
 // A marker holds from the boot it was written in and for a week awake.
-// Its session is the one its file is named for, whatever it holds, and
-// its quest the one it names by an id. It's counted where it tells less
+// Its session is the one its file is named for, whatever it holds, a
+// whole one saying another included, and its quest the one it names by
+// an id, or none where it says none. It's counted where it tells less
 // than it should: torn, too large to read, dated over an hour ahead, or
 // naming a quest there's no README of, which is held all the same, since
 // one may be there by the time its scratch is walked. A link is no
@@ -178,6 +179,15 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
         r#"{"session":"s-unloaded","wake":"/run/wake"}"#,
     );
     file(&parked.join("s-empty.json"), "{}");
+    file(
+        &parked.join("s-nulled.json"),
+        r#"{"session":"s-nulled","quest":null}"#,
+    );
+    // Whole, and saying another session than the one it is named for.
+    file(
+        &parked.join("s-file.json"),
+        r#"{"session":"s-said","quest":"QEST-20200101-HELDAA"}"#,
+    );
     file(
         &parked.join("s-other.json"),
         r#"{"quest":"QEST-20200101-BEFORE","session":7}"#,
@@ -211,6 +221,8 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
         "s-week",
         "s-unloaded",
         "s-empty",
+        "s-nulled",
+        "s-file",
         "s-other",
         "s-lost",
         "s-odd",
@@ -329,6 +341,9 @@ fn a_marker_ages_only_while_the_machine_is_awake() {
 
 // No folder of markers is a machine whose sessions never park; one that
 // can't be read holds what a guard that read none held, and is counted.
+// One that lists its markers and lets none be looked at holds each by
+// its name, since nothing says which are of this boot and week, and
+// counts each.
 #[test]
 fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not() {
     use std::os::unix::fs::PermissionsExt;
@@ -349,12 +364,24 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     let found = read(&parked, &quests, (0.0, at), &Awake::default());
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     let untold = Parks {
-        untold: vec![parked],
+        untold: vec![parked.clone()],
         ..Parks::default()
     };
     assert_eq!(
         found, untold,
         "an unreadable folder of markers wasn't counted"
+    );
+    fs::set_permissions(&parked, fs::Permissions::from_mode(0o444)).unwrap();
+    let found = read(&parked, &quests, (0.0, at), &Awake::default());
+    fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
+    let named = Parks {
+        sessions: set(&["s-held"]),
+        untold: vec![parked.join("s-held.json")],
+        ..Parks::default()
+    };
+    assert_eq!(
+        found, named,
+        "a marker listed that couldn't be looked at didn't hold its session and be counted"
     );
 }
 
@@ -401,7 +428,8 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     file(
         &sessions.join("s-named.json"),
-        r#"{"quest":"QEST-20261115-DDD444","process":{"pid":200,"bootToken":"this"}}"#,
+        r#"{"quest":"QEST-20261115-DDD444",
+            "process":{"pid":200,"bootToken":"this","startTicks":5}}"#,
     );
     let resting = Parks {
         sessions: set(&["s-parked", "s-named"]),
@@ -538,7 +566,7 @@ fn a_survey_that_walked_nothing_still_says_a_marker_told_less() {
 /// As `owned_trees`, its sessions' records in `sessions` and the markers
 /// of those parked in `parked`.
 #[cfg(target_os = "linux")]
-fn parking(home: &Home) -> Config {
+pub(crate) fn parking(home: &Home) -> Config {
     let more = r#""trees": "{0}/cut", "sessions": "{0}/sessions","#;
     marked(home, owned_trees(home), more)
 }
@@ -546,7 +574,7 @@ fn parking(home: &Home) -> Config {
 /// The record of the tree `held_tree` builds, cut for session `session`
 /// by a process that has ended.
 #[cfg(target_os = "linux")]
-fn cut_for(home: &Home, session: &str) {
+pub(crate) fn cut_for(home: &Home, session: &str) {
     let record = format!(
         r#"{{"path":"{}","owners":[{{"pid":400,"startedAt":1000000}}],"sessions":["{session}"]}}"#,
         home.root.join("trees/app").display()
@@ -557,7 +585,8 @@ fn cut_for(home: &Home, session: &str) {
 // The minute's look at who holds each tree reads the markers too: a tree
 // whose session parks keeps its build as its process ends, still keeps
 // it a minute after the marker went, as a session woken needs, and gives
-// it up five minutes after with nothing else holding it.
+// it up five minutes after the look that first found the marker gone,
+// with nothing else holding it.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_tree_keeps_its_build_while_its_session_is_parked() {
@@ -603,7 +632,9 @@ fn days_on(first: &Tick, days: f64, asleep: f64) -> Tick {
 // eight days on, a tree whose session parked as the guard started has
 // lost its build where the machine was awake throughout, and keeps it
 // where the machine slept seven of them, or where the marker was written
-// again a day before. Its build was used an hour before each time, so
+// again a day before. A marker whose week ended lingers as one gone
+// does, so the build is looked for five minutes past the first look
+// that found the week over. Its build was used an hour before each time, so
 // only who holds the tree decides it: a build a week unused goes anyway.
 #[cfg(target_os = "linux")]
 #[test]
@@ -630,7 +661,14 @@ fn a_guard_holds_a_parked_sessions_tree_for_a_week_awake_and_no_longer() {
             target,
             crate::whole_seconds(first.wall + 8.0 * DAY - 3600.0),
         );
-        guard.step(&days_on(&first, 8.0, asleep), &CALM).unwrap();
+        let ended = days_on(&first, 8.0, asleep);
+        guard.step(&ended, &CALM).unwrap();
+        let past = Tick {
+            wall: ended.wall + 301.0,
+            monotonic: ended.monotonic + 301.0,
+            ..ended
+        };
+        guard.step(&past, &CALM).unwrap();
         assert_eq!(
             built.exists(),
             kept,

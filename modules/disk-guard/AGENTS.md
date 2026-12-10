@@ -312,16 +312,20 @@ or launchd, and [`home.nix`][2] the account's.
   boot, to the guard as to the harness, so there the week alone ends
   one. What a marker holds is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
-  minutes past the marker's going, and through the reading after the
-  one that held it however long after, since a survey may walk for
-  longer: a session woken clears its marker a moment before its record
-  names its new process. The markers are read
+  minutes past the first reading that finds the marker gone or its
+  week ended, however long after the last that held it, since a survey
+  may walk for an hour between the two and a step reads the markers
+  for its look and again for each survey: a session woken clears its
+  marker a moment before its record names its new process. The markers
+  are read
   once for each survey and each look at who holds the trees, beside
   the processes, so the scratch and the trees are judged by one
   reading. A marker that can't be read as a JSON object or is past the
   64 KiB that are read, the folder of them where that can't be, one
   naming a quest by no id or one there's no README of and one dated
-  over an hour ahead keep no less than a guard that read none kept:
+  over an hour ahead keep no less than a guard that read none kept,
+  nor does one listed that can't be looked at, or a listing that fails
+  part way:
   each still holds the session it is named for, and with it the quest
   that session's record names, the record being the one named for the
   session or saying it, and a quest named by an id is held with a
