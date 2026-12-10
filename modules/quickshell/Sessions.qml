@@ -5816,7 +5816,8 @@ Singleton {
         }
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own
-    // record (PiSource's markKind): false while no node answers or it says no mark.
+    // record (PiSource's markKind): false until a node has answered and while it says no
+    // mark. A mark read stays as read while the node isn't answering.
     readonly property bool markedAway: {
         void PiSource.markKind?.revision;
         return SessionLines.markedAway(Object.values(PiSource.markKind?.held ?? {}), machine);

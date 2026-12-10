@@ -49,9 +49,17 @@
 //! whom it reached, which is given through any holder: the daemon's
 //! own look holds the lock for a moment every few seconds. What that
 //! costs is a look, five seconds, for a stop pressed elsewhere or cut
-//! off, or a resume, that meets a holder. A look that read the stop
-//! as standing just before its resume was typed may still put its
-//! copy after the resume's, which the next look mends.
+//! off, or a resume, that meets a holder. A stop on everything is
+//! read again as its turn comes in a look, which may be minutes
+//! after the look began, and left to the next look where it stands
+//! no longer. What is still not closed: a look that read the stop
+//! as standing just before its resume was typed may put its copy
+//! after the resume's, which the next look mends; and a resume's
+//! record is marked before its undo takes the lock, and a give
+//! under way when the undo begins is not stopped, so at a machine
+//! both roads ask the carrier's resume and the undo's may go at
+//! once, and the one stamped earlier be refused, told as a failure
+//! and tried again a minute on.
 //!
 //! An answer that the act isn't for the machine leaves it out for good
 //! only where the machine itself said so, of what it is from ask to
@@ -125,10 +133,21 @@ pub(super) fn is(name: &str) -> bool {
 /// for all that can be told (the file's header): the pause folder
 /// under `state` is held, and the stop is resumed, or stands with no
 /// note yet of whom its press reached. The lock is asked last, so a
-/// press that ended since its record was read is seen as ended.
+/// press that ended since its record was read is seen as ended. And
+/// one that reads now as other than `record`, which the look read as
+/// it began, resumed since or gone or unread, is left to the next
+/// look as well, which reads it as it then is.
 pub(super) fn under_way(state: &Path, name: &str, record: &Value) -> bool {
     if !is(name) {
         return false;
+    }
+    let kept = crate::record::in_place(&state.join("stops"), name);
+    if kept
+        .ok()
+        .flatten()
+        .is_none_or(|kept| stands(&kept) != stands(record))
+    {
+        return true;
     }
     let noted = pressed(state, name).is_some_and(|pressed| pressed.get(HELD).is_some());
     !(stands(record) && noted) && held_now(state)

@@ -16,5 +16,9 @@
   one kept without a height taking its block's, a set saying the file was edited only when its
   words changed, the first width from the window kept, the first screen setting the block
   after a long one, and a page in the runtime folder or beneath it, by name or by where a link
-  leads, asking for none of the pictures on the web it names where a page anywhere else asks
+  leads, asking for none of the pictures on the web it names where a page anywhere else asks,
+  one others write, or one such a page or a copy led to by a name however it leads since,
+  asking only once he asks and only for those in the words it shows, each once, an ask a set
+  of other words ended, or one ended untaken, said lapsed once,
+  and a link written as a file's address set as words with nothing to follow
 ''

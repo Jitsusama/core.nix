@@ -932,6 +932,38 @@ said_fetched=$(how_many "$fetched")
 ((said_fetched == 1)) \
   || fail "a page a waiting page's link led to said its pictures are fetched as it opens"
 
+# His ask is for the words the page shows. Its writer adds a picture and
+# keeps the file open, so no save is heard and the page shows the words
+# from before: :pic there sets it from the file as it is, asks for none
+# of what he has not been shown, and says so; asked again of what then
+# shows, it asks for it. The file closed, its save is heard as any is.
+lapsed='^said: No picture asked for: the page is no longer as it was shown'
+unseen='^fetching: https://reader.invalid/unseen.png'
+theirs=$(how_many '^opened: (.*/)?theirs/words.md, ')
+press ':e theirs/words.md'
+press -k Return
+logged '^opened: (.*/)?theirs/words.md, ' $((theirs + 1))
+exec 9>> theirs/words.md
+printf '\n![One unseen](https://reader.invalid/unseen.png)\n' >&9
+saves=$(how_many '^saved: ')
+asks=$(how_many "$asking")
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 1))
+logged "$lapsed" 1
+logged '^saved: ' $((saves + 1))
+sent=$(how_many "$unseen")
+((sent == 0)) || fail "a picture named in words he had not been shown was fetched at his ask"
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 2))
+logged "$unseen" 1
+logged '^saved: ' $((saves + 2))
+exec 9>&-
+logged '^saved: ' $((saves + 3))
+said_lapsed=$(how_many "$lapsed")
+((said_lapsed == 1)) || fail "an ask of the page as it shows was said lapsed"
+
 # :q closes it.
 press ':q'
 press -k Return

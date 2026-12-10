@@ -76,6 +76,13 @@ def test_a_session_moving_into_its_host_keeps_its_window_and_every_key(
         kept = desktop.as_account(f"qs ipc call sessions keepPlace {session}").strip()
         assert kept != "", "the launcher kept no place"
         moved_to_the_join(desktop, session)
+        # The join sets no mode, so a key typed while it waits shows wherever the
+        # terminal echoes as it begins. How long it waits is the builder's: the frames
+        # alone passed where it was quick, so what its stand-in wrote down is read.
+        echoes = desktop.machine.succeed(
+            desktop.in_session(f"cat $XDG_RUNTIME_DIR/join-echo-{session}")
+        ).strip()
+        assert echoes == "-echo", f"the join began on a terminal that echoes: {echoes!r}"
         # setsid -f returns before its fork runs, so the pid is looked for
         # under a deadline: on a loaded builder a fixed pause can miss it.
         sleeper = desktop.as_account(

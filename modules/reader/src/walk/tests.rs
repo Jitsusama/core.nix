@@ -295,7 +295,10 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
     let page = format!("![A plate](plate.svg)\n\n![A chart]({named})\n");
     let waiting = walked_in(&world, &page, Some(&theirs));
     let unasked = !crate::web::asked(named);
-    crate::web::ask_of(&theirs.join(NOTES));
+    // The window says what shows; the walk must set from those very words
+    // for his ask of them to be taken.
+    crate::web::shows(&theirs.join(NOTES), &page);
+    let taken = crate::web::ask_of(&theirs.join(NOTES));
     let asked = walked_in(&world, &page, Some(&theirs));
     // What its writer adds after his ask is no part of it.
     let added = "https://reader.invalid/added-by-others.png";
@@ -313,6 +316,7 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
         "its picture on the web is a box saying how to ask for it: {waiting}"
     );
     assert!(unasked, "a page others write had {named} asked for unasked");
+    assert!(taken, "his ask of the page as shown was not taken");
     assert!(
         asked.contains("#picture(\"A chart\")") && crate::web::asked(named),
         "once he asked, its picture on the web is asked for, its box saying only what it \
@@ -324,6 +328,30 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
             && !crate::web::asked(added),
         "a picture added after his ask waits for one of its own, beside the one he asked \
          for: {later}"
+    );
+}
+
+#[test]
+fn a_link_written_as_a_files_address_is_words_and_no_link() {
+    let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
+    // Followed, it would go to the desktop as an address, and one to
+    // markdown would open in a second reader that knew nothing of the
+    // page that led to it, so its pictures were fetched as it opened.
+    for written in [
+        "[A way out](file:///shared/other.md)",
+        "[A way out](FILE://localhost/shared/other.md)",
+        "<file:///shared/other.md>",
+    ] {
+        let set = walked(&world, &format!("Words, and {written}.\n"));
+        assert!(
+            !set.contains("#link("),
+            "{written} was set as a link to follow: {set}"
+        );
+    }
+    let set = walked(&world, "Words, and [a way out](other.md).\n");
+    assert!(
+        set.contains("#link(\"other.md\")["),
+        "a link to a file beside the page was set as no link: {set}"
     );
 }
 
