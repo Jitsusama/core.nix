@@ -4095,6 +4095,58 @@ mod tests {
         );
     }
 
+    // Our council on the going and coming (000060: F2, F9, F12): a
+    // link begun while no node was at its socket said its node
+    // «went away», and then that it «answers again», of a node that
+    // had never answered it. The machine that dialled reads these
+    // lines to tell a node that started again from one that never
+    // was, so a first node is said as a first.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_begun_with_no_node_says_none_answers_yet_and_then_that_one_does() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let (_handing, handed) = watch::channel(None);
+        let (_asked, carrying, _taken) = from_node(
+            path.clone(),
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
+        let mut node = carrying.node();
+        let unanswered =
+            tokio::time::timeout(PATIENCE, node.wait_for(|node| node.away.is_some())).await;
+        let unanswered = unanswered
+            .expect("the first asking ends")
+            .expect("the asking stands");
+        let since = unanswered.away.expect("away since");
+        drop(unanswered);
+        tokio::time::sleep_until(since + ASKED_AGAIN_AFTER * 3 + ASKED_AGAIN_AFTER / 2).await;
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
+            .await
+            .expect("the link asks the node that came");
+        let first = tokio::time::timeout(PATIENCE, node.wait_for(|node| node.answered == 1)).await;
+        let first = first.expect("a node answers").expect("the asking stands");
+        assert_eq!(first.answered, 1);
+        drop(first);
+
+        let said = crate::lines::said();
+        let of = |words: &str| said.iter().filter(|line| line.contains(words)).count();
+        assert_eq!(
+            of("asks of tern, and no node answers it yet"),
+            1,
+            "said once that none answers a link begun with none: {said:?}"
+        );
+        assert_eq!(
+            of("asks of tern, and a node answers it, after "),
+            1,
+            "said once as the first node answers, with how long none did: {said:?}"
+        );
+        assert!(
+            of("went away") == 0 && of("answers again") == 0,
+            "a node that never answered is said to have gone or come back: {said:?}"
+        );
+    }
+
     /// A node at `listener` that takes the next asking of a link,
     /// answers that the link carries, and hangs up.
     async fn carries_and_hangs_up(listener: &tokio::net::UnixListener) {
