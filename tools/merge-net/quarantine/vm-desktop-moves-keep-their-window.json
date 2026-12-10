@@ -1,0 +1,15 @@
+[
+  {
+    "at": 1796919828,
+    "commit": "a56365e2cddd3caa3e1437653a6329af6872354d",
+    "due": "2026-12-13",
+    "due_why": "Its owner is G9XNTT (the gate seat, which keeps this list and cuts core's locks of mycelium), since its cure reaches core by a lock. The subtest is right and the fault is the program's. #9460, merged at beae6a83b3c2 on 10 Dec 15:04 UTC, moved core's lock of mycelium to its 1237th main, which holds mycelium's commit 86eeb104b, 'fix(hold): set a terminal's modes at each start'. A holder now sets its terminal back to the modes it was opened with, which echo, before every start of its program; before, a program that had turned echo off left it off for the next start. So a key typed between a start and the new program's own setting of its modes is echoed by the terminal into the window. The subtest types on while a held session's program is started again, as the join and then as attach, and the stand-in for each sets 'stty raw -echo' only once it runs, so the subtest reads a lasting change from about the hundredth frame of its recording: 'the window Joel types in changed in frames [100, 101, 102, ...'. That cause is read in mycelium's source, and its lead (KP0L6A, 10 Dec 16:21 UTC) read the same there; no run has yet shown the changed pixels to be typed letters, which the test's keeper (0AC8C136) is printing. By that reading Joel meets it on a session moving in place: letters typed in the moment its program starts again show as stray text in its window, each key still reaching the program. The counts are whole runs of the test on 10 Dec. At db3842de4d02, main just before the lock: green 4 of 4. At beae6a83b3c2, the lock's merge: green 2, red 2. At a56365e2cddd, a later main: red 3 of 3, two of them the net's. So it fails some runs from the lock on and none before it. KP0L6A ruled that the lock stays, since nodes already run the 1237th, that the mend in mycelium is VTE40Q's, whose src/hold is, and that a main holding it is named for core only once it holds another cure KP0L6A waits for, so the mend is not here at once. The entry comes off in the change that locks core to a mycelium main holding the mend, with this test run whole and green five times at that change's head; the due moves, with the reason said here, if no such main is named by then. While it stands, a run whose only failed subtest is this one is excused, so nothing in a VM fails a change by which a session moving into its host loses a key, moves or resizes its window, changes on the screen, runs a second program, or opens a second viewer. The test's other three subtests still run and still fail a run",
+    "owner_pr": 9460,
+    "owner_session": "G9XNTT",
+    "reason": "failed in both of the net's whole runs at a56365e2cddd; first red at beae6a83b3c2, #9460, which locked core to mycelium's 1237th main",
+    "subtests": [
+      "test_a_session_moving_into_its_host_keeps_its_window_and_every_key"
+    ],
+    "test": "vm-desktop-moves-keep-their-window"
+  }
+]
