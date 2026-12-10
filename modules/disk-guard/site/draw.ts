@@ -1,14 +1,17 @@
 // The disk's page under its hold, as markup: the manifest's rows, one a
 // class, each a fold that opens on what the class is for and what it
-// shares; the sum under them and the disk's own lines; the log of what the
-// drives were written and how worn they are; and what keeps the Nix store.
-// A row's state is its mark's shape, its gauge and its words together,
-// never a colour alone. Every word read from a record is escaped before it
-// reaches the page.
+// shares; the sum under them, with what has gone since the count once the
+// rows hold more than the disk stores, and the disk's own lines; the log of
+// what each drive was written and how worn it is, a drive followed from day
+// to day by its name, and what memory the machine swapped out, said once
+// since it is no one drive's; and what keeps the Nix store. A row's state
+// is its mark's shape, its gauge and its words together, never a colour
+// alone. Every word read from a record is escaped before it reaches the
+// page.
 
 import { escaped } from "./hold.ts";
-import type { Day, Drive, Keeper, Peak, Store } from "./kept.ts";
-import type { Account, Cargo, Mark } from "./model.ts";
+import { type Day, type Drive, type Keeper, type Peak, type Store, upTo } from "./kept.ts";
+import { type Account, atLine, type Cargo, type Mark, TWENTIETH } from "./model.ts";
 import {
   capital,
   counted,
@@ -37,8 +40,8 @@ const LISTED = 5;
  * while fewer days are kept.
  */
 const CHART = { wide: 260, tall: 64, days: 30, widest: 26, foot: 18 } as const;
-/** The words for which drive, where a machine has more than one. */
-const ORDINALS = ["first", "second", "third", "fourth"];
+/** Where the count's own words are, which the feed leaves out for the paths in them. */
+const COMMAND = "<code>disk-guard account</code> in a terminal";
 
 /** A measure as a drawing writes it, to a tenth of a pixel. */
 function px(value: number): string {
@@ -147,10 +150,15 @@ function besideSaid(row: Cargo, account: Account): string {
     return fact("What it is", "What more than one class holds, counted once.");
   }
   if (row.kind === "uncounted") {
-    const said =
-      account.countedAt === null
-        ? "Everything the disk stores that no class has counted, which is all of it until the guard counts."
-        : "What the disk stores that no class has counted: written since the count, until the next.";
+    if (account.countedAt !== null) {
+      const since =
+        "What the disk stores that no class has counted: written since the count, until the next.";
+      return fact("What it is", since);
+    }
+    // Only a Btrfs disk is counted, so only one is told a count is to come.
+    const said = account.btrfs
+      ? "Everything the disk stores that no class has counted, which is all of it until the guard counts."
+      : "Everything the disk stores that no class has counted. The guard counts a Btrfs disk's classes, and this disk isn't one.";
     return fact("What it is", said);
   }
   if (pool === null) {
@@ -212,15 +220,37 @@ function rowOf(row: Cargo, account: Account, open: boolean): string {
 </details>`;
 }
 
+/** A size as one of the sum's figures. */
+function figure(bytes: number): string {
+  return `<span class="figure">${escaped(size(bytes))}</span>`;
+}
+
+/**
+ * What has gone since the count, once the classes hold more than the disk stores: the
+ * rows over the sum are as counted, so they then sum to more than is in the hold, and
+ * the sum says why rather than leave them not adding up. Nothing while the count fits,
+ * to the tenth the page says sizes to.
+ */
+function clearedSaid(account: Account, now: number): string {
+  if (account.cleared < TWENTIETH || account.countedAt === null) {
+    return "";
+  }
+  const then = escaped(when(account.countedAt, now));
+  return ` The classes were counted ${then}, and ${figure(account.cleared)} has gone since: the rows above still hold it, until the next count.`;
+}
+
 /** The manifest's sum: what's in the hold and what's open make the disk. */
-function sumOf(account: Account): string {
-  const figure = (bytes: number): string => `<span class="figure">${escaped(size(bytes))}</span>`;
-  return `${figure(account.used)} in the hold and ${figure(account.free)} open make the disk's ${figure(account.size)}.`;
+function sumOf(account: Account, now: number): string {
+  const sum = `${figure(account.used)} in the hold and ${figure(account.free)} open make the disk's ${figure(account.size)}.`;
+  return `${sum}${clearedSaid(account, now)}`;
 }
 
 /** What a line of the disk's use is held to, and since when it's been passed. */
 function markSaid(mark: Mark, account: Account): string {
   const set = `${size(mark.may)}, ${setPoint(mark.may, account.size)} of the disk.`;
+  if (atLine(account.used, mark.may)) {
+    return escaped(`${set} The disk is at it.`);
+  }
   const stands =
     mark.over > 0
       ? ` The disk is past it by ${size(mark.over)}. ${sinceSaid(mark)}`
@@ -228,12 +258,17 @@ function markSaid(mark: Mark, account: Account): string {
   return escaped(`${set}${stands}`.trim());
 }
 
-/** The disk's own lines, which sum to its size, and the two lines its use is held to. */
+/**
+ * The disk's own lines, each with its share of what they sum to, as the command has it:
+ * on Btrfs that is its devices' size, every copy counted, which needn't be the size the
+ * disk gives for files. Then the two lines its use is held to.
+ */
 function linesOf(account: Account): string {
+  const whole = account.lines.reduce((sum, line) => sum + line.bytes, 0);
   const rows = account.lines
     .map(
       (line) =>
-        `<tr><th scope="row">${escaped(line.name)}</th><td class="figure">${escaped(size(line.bytes))}</td><td class="figure">${share(line.bytes, account.size)}</td></tr>`,
+        `<tr><th scope="row">${escaped(line.name)}</th><td class="figure">${escaped(size(line.bytes))}</td><td class="figure">${share(line.bytes, whole)}</td></tr>`,
     )
     .join("");
   const table =
@@ -251,54 +286,66 @@ function linesOf(account: Account): string {
   return `${table}${free}${held === "" ? "" : `<dl class="facts">${held}</dl>`}`;
 }
 
-/** What stands over the rows when the classes can't be judged or aren't counted, or nothing. */
+/**
+ * What stands over the rows when the classes can't be judged or aren't counted, or
+ * nothing. Why budgets went unread is the command's to say: it opens on a file's path,
+ * which the feed never carries.
+ */
 function caveatOf(account: Account): string {
-  if (account.unjudged !== null) {
-    return `What this machine holds the disk to couldn't be read, so nothing here is judged against it: ${escaped(account.unjudged)}`;
+  if (account.unjudged) {
+    return `What this machine holds the disk to couldn't be read, so nothing here is judged against it. ${COMMAND} says why.`;
   }
-  if (account.countedAt === null) {
-    return "The guard hasn't counted this disk's classes yet. It counts a Btrfs disk by night, once its machine declares classes.";
+  if (account.countedAt !== null) {
+    return "";
   }
-  return "";
+  // The guard counts a Btrfs disk and no other, so no other is told a count is to come.
+  return account.btrfs
+    ? "The guard hasn't counted this disk's classes yet. It counts a Btrfs disk by night, once its machine declares classes."
+    : "The guard counts the classes of a Btrfs disk, and this disk isn't one, so its use isn't divided by class.";
 }
 
-/** What the count had to say of the machine's declaration, each as it said it. */
+/**
+ * That the count had notes on the machine's declaration, and where they are said, or
+ * nothing where it had none. Each note opens on a folder's path, so the feed carries how
+ * many there are and the command says them.
+ */
 function notesOf(account: Account): string {
-  return account.notes.map((note) => `<li>${escaped(note)}</li>`).join("");
-}
-
-/** The newest reading of what `pick` reads off a drive, over the days kept, and its day. */
-function latest<Value>(
-  days: readonly Day[],
-  drive: number,
-  pick: (drive: Drive) => Value | null,
-): { readonly value: Value; readonly day: string } | undefined {
-  for (const day of [...days].reverse()) {
-    const told = day.drives[drive];
-    const value = told === undefined ? null : pick(told);
-    if (value !== null) {
-      return { value, day: day.day };
-    }
+  const { notes } = account;
+  if (notes === 0) {
+    return "";
   }
-  return undefined;
+  const had = notes === 1 ? "one note" : `${inWords(notes)} notes`;
+  return `The count had ${had} on what this machine declares. ${COMMAND} says ${notes === 1 ? "it" : "them"}.`;
 }
 
-/** The days' chart for one drive: a bar a day, its swapped-out part marked, the newest open. */
-function chartOf(days: readonly Day[], drive: number): string {
+/** Every drive the days hold, by its name, in the order of their names. */
+function drivesIn(days: readonly Day[]): readonly string[] {
+  const names = new Set(days.flatMap((day) => day.drives.map((drive) => drive.name)));
+  return [...names].sort((one, other) => one.localeCompare(other));
+}
+
+/** The drive named `name` as `day` holds it, where it was there that day. */
+function driveOn(day: Day, name: string): Drive | undefined {
+  return day.drives.find((drive) => drive.name === name);
+}
+
+/** The days' chart for one drive: a bar for each day it was there, the newest day's open. */
+function chartOf(days: readonly Day[], name: string): string {
   const kept = days.slice(-CHART.days);
-  const most = Math.max(1, ...kept.map((day) => day.drives[drive]?.written ?? 0));
+  const most = Math.max(1, ...kept.map((day) => driveOn(day, name)?.written ?? 0));
   const slot = Math.min(CHART.widest, CHART.wide / Math.max(1, kept.length));
   const wide = slot * kept.length;
   const room = CHART.tall - CHART.foot - 2;
   const floor = CHART.tall - CHART.foot;
   const bars = kept
     .map((day, at) => {
-      const written = day.drives[drive]?.written ?? 0;
+      const written = driveOn(day, name)?.written;
+      if (written === undefined) {
+        return "";
+      }
       const tall = (written / most) * room;
-      const swapped = (Math.min(day.swappedOut, written) / most) * room;
-      const x = at * slot + 2;
       const newest = at === kept.length - 1 && kept.length > 1 ? " newest" : "";
-      return `<rect class="day${newest}" x="${px(x)}" y="${px(floor - tall)}" width="${px(slot - 4)}" height="${px(tall)}"/><rect class="swapped" x="${px(x)}" y="${px(floor - swapped)}" width="${px(slot - 4)}" height="${px(swapped)}"/>`;
+      return `<rect class="day${newest}" x="${px(at * slot + 2)}" y="${px(floor - tall)}" width="${px(slot - 4)}" height="${px(tall)}"/>`;
     })
     .join("");
   const [first] = kept;
@@ -323,15 +370,19 @@ interface Tally {
 
 /** A count drawn as the kit's block. */
 function tally(count: Tally): string {
-  const [figure = "0", unit = ""] = count.counted.split(" ");
+  const [amount = "0", unit = ""] = count.counted.split(" ");
   const said = [unit, count.each ?? ""].filter((word) => word !== "").join(" ");
-  return `<div class="tally"><p class="number">${escaped(figure)} <span class="unit">${escaped(said)}</span></p><div><p>${escaped(count.words)}</p>${count.drawn ?? ""}<p class="note">${escaped(count.note)}</p></div></div>`;
+  return `<div class="tally"><p class="number">${escaped(amount)} <span class="unit">${escaped(said)}</span></p><div><p>${coded(count.words)}</p>${count.drawn ?? ""}<p class="note">${escaped(count.note)}</p></div></div>`;
 }
 
-/** What one drive was written, a day, and at the most. */
-function writtenOf(days: readonly Day[], drive: number, which: string): string {
+/**
+ * What one drive was written, a day, and at the most, over the days it was there: a
+ * drive that came for a day, as a card does, has a tally of those days alone, and is
+ * said as not there on the newest.
+ */
+function writtenOf(days: readonly Day[], name: string, which: string): string {
   const told = days.flatMap((day) => {
-    const written = day.drives[drive]?.written;
+    const written = driveOn(day, name)?.written;
     return written === undefined ? [] : [{ day, written }];
   });
   const newest = told.at(-1);
@@ -339,55 +390,92 @@ function writtenOf(days: readonly Day[], drive: number, which: string): string {
     return "";
   }
   const before = told.slice(0, -1);
-  const swapped =
-    newest.day.swappedOut > 0
-      ? `, of which ${size(newest.day.swappedOut)} was memory swapped out`
-      : "";
-  const on = `On ${dayOf(newest.day.day)}`;
-  const chart = chartOf(days, drive);
+  const chart = chartOf(days, name);
+  const on = dayOf(newest.day.day);
   if (before.length === 0) {
-    const words = `written to ${which} on ${dayOf(newest.day.day)}, the one day kept${swapped}.`;
+    const one = days.length === 1 ? "the one day kept" : "the one day kept that held it";
+    const words = `written to ${which} on ${on}, ${one}.`;
     return tally({ counted: size(newest.written), words, drawn: chart, note: "Days are UTC's." });
   }
+  const there = newest.day === days.at(-1);
   const sum = before.reduce((bytes, each) => bytes + each.written, 0);
   const most = before.reduce((one, other) => (other.written > one.written ? other : one));
   const kept = before.length === 1 ? "the day" : `the ${inWords(before.length)} days`;
-  const words = `written to ${which} over ${kept} kept before the newest, and ${size(most.written)} at the most, on ${dayOf(most.day.day)}.`;
-  const note = `${on}, the newest day kept, ${size(newest.written)}${swapped}. Days are UTC's.`;
+  const words = `written to ${which} over ${kept} kept before ${there ? "the" : "its"} newest, and ${size(most.written)} at the most, on ${dayOf(most.day.day)}.`;
+  const last = there ? "the newest day kept" : "the newest day kept that held it";
+  const note = `On ${on}, ${last}, ${size(newest.written)}. Days are UTC's.`;
   return tally({ counted: size(sum / before.length), each: "a day", words, drawn: chart, note });
 }
 
-/** How worn one drive says it is, where it has said. */
-function wearOf(days: readonly Day[], drive: number, which: string): string {
-  const used = latest(days, drive, (told) => told.usedPercent);
-  if (used === undefined) {
-    return "";
-  }
-  const life = latest(days, drive, (told) => told.writtenInLife);
-  const hours = latest(days, drive, (told) => told.hoursOn);
-  const after = [
-    life === undefined ? "" : `${size(life.value)} written`,
-    hours === undefined ? "" : `${counted(hours.value)} hours powered on`,
-  ].filter((said) => said !== "");
-  const words = `of ${which}'s rated life is used${after.length === 0 ? "" : `, after ${after.join(" in ")}`}.`;
-  const worn = Math.min(100, used.value);
-  const bar = `<svg class="wear" viewBox="0 0 ${CHART.wide} 16" width="${CHART.wide}" height="16" aria-hidden="true"><path class="track" d="M0 8H${CHART.wide}"/><rect class="held" x="0" y="5.5" width="${px((worn / 100) * CHART.wide)}" height="5"/><path class="its-line" d="M${CHART.wide - 0.5} 1.5v13"/></svg>`;
-  const note = `As the drive last said of itself, on ${dayOf(used.day)}.`;
-  return tally({ counted: String(used.value), each: "in a hundred", words, drawn: bar, note });
+/** What a drive said of its wear on one day: all three parts of it, and the day. */
+interface Worn {
+  readonly day: string;
+  readonly usedPercent: number;
+  readonly writtenInLife: number;
+  readonly hoursOn: number;
 }
 
-/** The log: what each drive was written and how worn it is, or that no day is kept yet. */
-function logOf(account: Account): string {
-  const drives = Math.max(0, ...account.days.map((day) => day.drives.length));
-  if (drives === 0) {
+/**
+ * What one drive last said of its wear: its rated life used, what it was written in its
+ * life and its hours on, all three from the newest day that holds them all, as the
+ * command takes them, so no figure of one day is dated by another's.
+ */
+function wornOn(days: readonly Day[], name: string): Worn | undefined {
+  return [...days].reverse().flatMap((day) => {
+    const drive = driveOn(day, name);
+    const used = drive?.usedPercent ?? null;
+    const life = drive?.writtenInLife ?? null;
+    const hours = drive?.hoursOn ?? null;
+    return used === null || life === null || hours === null
+      ? []
+      : [{ day: day.day, usedPercent: used, writtenInLife: life, hoursOn: hours }];
+  })[0];
+}
+
+/** How worn one drive says it is, where it has said. */
+function wearOf(days: readonly Day[], name: string, which: string): string {
+  const worn = wornOn(days, name);
+  if (worn === undefined) {
+    return "";
+  }
+  const words = `of ${which}'s rated life is used, after ${size(worn.writtenInLife)} written in ${counted(worn.hoursOn)} hours powered on.`;
+  const filled = (Math.min(100, worn.usedPercent) / 100) * CHART.wide;
+  const bar = `<svg class="wear" viewBox="0 0 ${CHART.wide} 16" width="${CHART.wide}" height="16" aria-hidden="true"><path class="track" d="M0 8H${CHART.wide}"/><rect class="held" x="0" y="5.5" width="${px(filled)}" height="5"/><path class="its-line" d="M${CHART.wide - 0.5} 1.5v13"/></svg>`;
+  const note = `As the drive last said of itself, on ${dayOf(worn.day)}.`;
+  const said = String(worn.usedPercent);
+  return tally({ counted: said, each: "in a hundred", words, drawn: bar, note });
+}
+
+/**
+ * What memory the machine swapped out on the newest day kept, said once and of the
+ * machine: the guard keeps one figure a day, whichever drive holds the swap or none,
+ * so it is no part of any one drive's writes and never drawn as one.
+ */
+function swappedSaid(days: readonly Day[]): string {
+  const newest = days.at(-1);
+  if (newest === undefined || newest.swappedOut === 0 || newest.drives.length === 0) {
+    return "";
+  }
+  const said = `On ${dayOf(newest.day)} the machine swapped ${size(newest.swappedOut)} of memory out, which is among what a drive was written where swap is on one.`;
+  return `<p class="sum">${escaped(said)}</p>`;
+}
+
+/**
+ * The log: what each drive was written and how worn it is, then what the machine
+ * swapped out, or that no day is kept yet. A drive is said by its name once the days
+ * hold more than one, since its place in a day's list isn't its place in another's.
+ */
+function logOf(account: Account, now: number): string {
+  const days = upTo(account.days, now);
+  const names = drivesIn(days);
+  if (names.length === 0) {
     return `<p class="empty">The guard keeps each day's writes here once it has run a day.</p>`;
   }
-  const said: string[] = [];
-  for (let drive = 0; drive < drives; drive += 1) {
-    const which = drives === 1 ? "the drive" : `the ${ORDINALS[drive] ?? `${drive + 1}th`} drive`;
-    said.push(writtenOf(account.days, drive, which), wearOf(account.days, drive, which));
-  }
-  return said.join("");
+  const said = names.flatMap((name) => {
+    const which = names.length === 1 ? "the drive" : `\`${name}\``;
+    return [writtenOf(days, name, which), wearOf(days, name, which)];
+  });
+  return `${said.join("")}${swappedSaid(days)}`;
 }
 
 /** One kind of root that keeps the store: what it's for, who makes it, and what it keeps. */
@@ -396,8 +484,8 @@ function keeperOf(keeper: Keeper, whole: number): string {
   const alone = keeper.alone * scale;
   const shared = Math.min(keeper.shared * scale, GAUGE.wide - alone);
   const bar = `<svg class="gauge" viewBox="0 0 ${GAUGE.wide + 2} ${GAUGE.tall}" width="${GAUGE.wide + 2}" height="${GAUGE.tall}" aria-hidden="true"><path class="track" d="M0 8H${GAUGE.wide}"/><rect class="held" x="0" y="5.5" width="${px(alone)}" height="5"/><rect class="with" x="${px(alone + 0.5)}" y="6" width="${px(Math.max(0, shared - 1))}" height="4"/></svg>`;
-  const what =
-    keeper.whatFor === "" ? "Roots their machine says nothing of" : capital(keeper.whatFor);
+  // What it's for, or else its kind's name, which is all the guard's own two kinds have.
+  const what = capital(keeper.whatFor || keeper.name || "roots their machine says nothing of");
   const by = keeper.madeBy === "" ? "" : `<span class="by">made by ${coded(keeper.madeBy)}</span>`;
   const roots = `${counted(keeper.roots)} root${keeper.roots === 1 ? "" : "s"}`;
   return `<li><span class="what"><span class="nm">${coded(what)}</span>${by}</span><span class="roots">${roots}</span>${bar}<span class="keeps"><span class="figure">${gib(keeper.alone)}</span> <span class="unit">GiB</span> alone<span class="with-others"> · <span class="figure">${gib(keeper.shared)}</span> with others</span></span></li>`;
@@ -411,14 +499,9 @@ function storesOf(store: Store | null, now: number): string {
   const taken = `in ${counted(store.paths)} paths of the Nix store. No root keeps ${size(store.unrooted)} of it, in ${counted(store.unrootedPaths)} paths: the most a collection would take.`;
   const note = `As the guard read it ${when(store.at, now)}. The sizes are Nix's own, of each path unpacked, so they say which kind to look at, not what letting one go would free.`;
   const rows = store.keepers.map((keeper) => keeperOf(keeper, store.bytes)).join("");
-  const beside = [
-    store.shared > 0 ? `More than one kind keeps ${size(store.shared)}.` : "",
-    store.moreRoots > 0
-      ? `${capital(inWords(store.moreRoots))} more root${store.moreRoots === 1 ? "" : "s"} that no kind names keep${store.moreRoots === 1 ? "s" : ""} ${size(store.moreAlone)} alone.`
-      : "",
-  ].filter((said) => said !== "");
+  const beside = store.shared > 0 ? `More than one kind keeps ${size(store.shared)}.` : "";
   const list = rows === "" ? "" : `<ul class="keepers">${rows}</ul>`;
-  const sum = beside.length === 0 ? "" : `<p class="sum">${escaped(beside.join(" "))}</p>`;
+  const sum = beside === "" ? "" : `<p class="sum">${escaped(beside)}</p>`;
   const whole = tally({ counted: size(store.bytes), each: "unpacked", words: taken, note });
   return `${whole}${list}${sum}`;
 }

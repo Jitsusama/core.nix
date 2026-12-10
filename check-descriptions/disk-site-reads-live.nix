@@ -4,13 +4,18 @@
   socket is, reads live in headless Chromium: the disk's sentence and every class listed the
   largest first, when the disk was read and its classes counted, the disk's use moving as the
   daemon reads it and a class as it's counted while the reader's row keeps its place, its
-  fold and the keys, no disk drawn once its record goes, broken while the daemon is away with
-  the account kept and live once it's back, stale once the server goes with it kept, a daemon
-  the server never reached said unheard with no disk drawn, a path and a folder's name the
-  daemon tells never reaching the page, a class's words drawn as words and never as markup,
-  j, k, a, g, G, Return and ? answering, a tap on a key its head shows doing what typing it
-  does, a second disk a place to go, the web-design skill's page checks passing at a phone's
-  width and a desk's in both looks, a first visit within its budget of files, bytes and
-  elements, both visits reaching only the sites' server and the second answered unchanged,
-  and nothing logged
+  fold and the keys, what is written since the count said as not yet counted and what is
+  cleared as gone since it with no crate over the water, the moments said again as the
+  clock passes midnight and the count turns old with nothing told and nothing shifting, no
+  disk drawn once its record goes, broken while the daemon is away with the account kept and
+  live once it's back, stale once the server goes with it kept through its next try, a
+  daemon the server never reached said unheard with no disk drawn, a record it can't read
+  said so while the rest stays drawn, a path or a folder's name an older daemon tells drawn
+  nowhere and the fields disk.nix leaves undeclared never sent, a record's words drawn as
+  words wherever the page writes them, j, k, a, g, G, Return and ? answering, a tap on a key
+  its head shows doing what typing it does, a second disk a place to go and kept through the
+  skip link's address, a disk asked for and no longer told said so with no other in its
+  place, the web-design skill's page checks passing at a phone's width and a desk's in both
+  looks, a first visit within its budget of files, bytes and elements, both visits reaching
+  only the sites' server and the second answered unchanged, and nothing logged
 ''

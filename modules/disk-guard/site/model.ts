@@ -2,11 +2,14 @@
 // one for each disk the guard accounts for, keyed disk-account:<its mount>,
 // in the shape `disk-guard account --json` answers
 // (modules/disk-guard/src/accounting.rs), less every path and every name of
-// a folder, which the feed never carries. A disk's own figures are as the
-// daemon last read them, its classes as the guard last counted them by
-// night, and both moments are kept, so the page never passes a count off as
-// now. Nothing here touches the page, so every case is proven in node, and
-// what the page couldn't make sense of is said rather than drawn as whole.
+// a folder: the daemon leaves those out, with the count's notes told as how
+// many they are and unread budgets as a yes or no. Nothing here reads a
+// field that would hold one, so a daemon that told them still draws none. A
+// disk's own figures are as the daemon last read them, its classes as the
+// guard last counted them by night, and both moments are kept, so the page
+// never passes a count off as now. Nothing here touches the page, so every
+// case is proven in node, and what the page couldn't make sense of is said
+// rather than drawn as whole.
 
 import type { Fields, Held, Record as Told } from "../../local-sites/kit/records.ts";
 import { number, object, text } from "../../local-sites/kit/records.ts";
@@ -18,6 +21,13 @@ const KEYED = "disk-account:";
 
 /** The account's shape this page reads, as the guard names it. */
 const SCHEMA = "disk-guard.account/2";
+
+/**
+ * A twentieth of a GiB. The page says sizes to a tenth of one, so a size
+ * nearer its line than this reads the same as the line, and is said as at
+ * it rather than as over or under by a figure that rounds to nothing.
+ */
+const TWENTIETH = 2 ** 30 / 20;
 
 /** One kind of chunk on a Btrfs disk: what's cut for it, stored in it and held empty. */
 interface Chunks {
@@ -61,7 +71,7 @@ interface Cargo {
   readonly holds: number;
   /** The most its machine says it may hold, where it says. */
   readonly may: number | null;
-  /** How far past that it is; nothing while within it. */
+  /** How far past that it is; nothing while within it or at it, as `pastBy` has it. */
   readonly over: number;
   /** The bytes it holds that something outside it holds too. */
   readonly shared: number;
@@ -93,6 +103,8 @@ interface Account {
   readonly free: number;
   readonly used: number;
   readonly lines: readonly Line[];
+  /** Whether the disk is Btrfs: the one kind whose classes the guard counts. */
+  readonly btrfs: boolean;
   readonly pool: Pool | null;
   /** What the classes divide: the data a Btrfs disk stores, or all that's used. */
   readonly divided: number;
@@ -102,13 +114,19 @@ interface Account {
   readonly countedAt: number | null;
   /** When the disk's own figures were read. */
   readonly readAt: number | null;
-  readonly notes: readonly string[];
+  /**
+   * What the classes held when counted that the disk no longer stores: what went
+   * since the count, less what was written since. Nothing while the count fits.
+   */
+  readonly cleared: number;
+  /** How many notes the count had on the machine's declaration; the command says them. */
+  readonly notes: number;
   /** The line the disk stays under to stay healthy: Joel's. */
   readonly line: Mark | null;
   /** The guard's own budget for the disk's use. */
   readonly budget: Mark | null;
-  /** Why what the machine holds the disk to couldn't be read, where it couldn't. */
-  readonly unjudged: string | null;
+  /** Whether what the machine holds the disk to couldn't be read; the command says why. */
+  readonly unjudged: boolean;
   readonly peaks: readonly Peak[];
   readonly days: readonly Day[];
   readonly store: Store | null;
@@ -175,9 +193,19 @@ interface Budgets {
   readonly uncounted: number | null;
 }
 
+/** Whether `holds` is so near `may` that the page's tenths say them alike. */
+function atLine(holds: number, may: number): boolean {
+  return Math.abs(holds - may) < TWENTIETH;
+}
+
+/** How far `holds` is past `may`: nothing while it's within it, or at it. */
+function pastBy(holds: number, may: number): number {
+  return holds <= may || atLine(holds, may) ? 0 : holds - may;
+}
+
 function markOf(held: Fields, used: number): Mark | null {
   const may = count(held, "budget_bytes");
-  return may === undefined ? null : { may, over: Math.max(0, used - may), since: sinceOf(held) };
+  return may === undefined ? null : { may, over: pastBy(used, may), since: sinceOf(held) };
 }
 
 function budgetsOf(record: Fields, used: number): Budgets {
@@ -207,7 +235,7 @@ function budgetsOf(record: Fields, used: number): Budgets {
       classes.set(named, may);
     } else if ((on === "largest" || on === "item") && named !== undefined) {
       const folders = each.get(named) ?? { may, past: [] };
-      if (on === "item" && holds !== undefined && holds > may) {
+      if (on === "item" && holds !== undefined && pastBy(holds, may) > 0) {
         folders.past.push(holds);
       }
       each.set(named, folders);
@@ -227,7 +255,7 @@ function beside(kind: Kind, name: string, holds: number, may: number | null): Ca
     name,
     holds,
     may,
-    over: may === null ? 0 : Math.max(0, holds - may),
+    over: may === null ? 0 : pastBy(holds, may),
     shared: 0,
     madeBy: "",
     whatFor: "",
@@ -257,7 +285,7 @@ function classesOf(record: Fields, budgets: Budgets, unread: string[], key: stri
       name,
       holds,
       may,
-      over: may === null ? 0 : Math.max(0, holds - may),
+      over: may === null ? 0 : pastBy(holds, may),
       shared: count(said, "shared_bytes") ?? 0,
       madeBy: text(said, "made_by") ?? "",
       whatFor: text(said, "for") ?? "",
@@ -309,13 +337,15 @@ function accountOf(record: Told, unread: string[]): Account | undefined {
   }
   const counted = cargo.reduce((sum, row) => sum + row.holds, 0);
   const uncounted = count(record, "uncounted_bytes") ?? Math.max(0, divided - counted);
-  cargo.push(beside("uncounted", "not yet counted", uncounted, budgets.uncounted));
+  // Only a Btrfs disk is ever counted, so on another the row promises no count.
+  const btrfs = record["btrfs"] !== null && record["btrfs"] !== undefined;
+  const waits = btrfs || countedAt !== null ? "not yet counted" : "not counted";
+  cargo.push(beside("uncounted", waits, uncounted, budgets.uncounted));
   // What a Btrfs disk has in use that is no file's data: its metadata chunks, whole, since
   // their empty room is no file's to fill, and its system chunks.
   if (pool && used > divided) {
     cargo.push(beside("own", "the filesystem's own", used - divided, null));
   }
-  const unjudged = text(record, "budgets_unread") ?? null;
   return {
     key,
     mount: key.slice(KEYED.length),
@@ -323,25 +353,45 @@ function accountOf(record: Told, unread: string[]): Account | undefined {
     free,
     used,
     lines: linesOf(record),
+    btrfs,
     pool: pool ?? null,
     divided,
     cargo: cargo.sort(bySize),
     countedAt,
     readAt: number(record, "read_at") ?? null,
+    // The classes are as counted and the disk as read now, so once more went than came
+    // since the count they hold more than is stored.
+    cleared: Math.max(0, counted - divided),
     notes: notesOf(record),
     line: budgets.line,
     budget: budgets.budget,
-    unjudged: record["budgets"] === null || record["budgets"] === undefined ? unjudged : null,
+    unjudged: unjudgedBy(record),
     peaks: peaksOf(record),
     days: daysOf(record),
     store: storeOf(record),
   };
 }
 
-/** What the count had to say of the machine's declaration, as it said it. */
-function notesOf(record: Fields): readonly string[] {
+/**
+ * How many notes the count had on the machine's declaration. The daemon tells how many,
+ * since each note opens on a folder's path; one that told the notes themselves is read
+ * for how many they are and no more.
+ */
+function notesOf(record: Fields): number {
   const notes = record["count_notes"];
-  return Array.isArray(notes) ? notes.filter((note) => typeof note === "string") : [];
+  return Array.isArray(notes) ? notes.length : (count(record, "count_notes") ?? 0);
+}
+
+/**
+ * Whether what the machine holds the disk to couldn't be read. The daemon tells that as
+ * true, since why opens on a file's path; one that told why is read as a yes and no more.
+ * Budgets that did come are read whatever it says, so a yes left over from before the
+ * machine's config was mended judges nothing unread.
+ */
+function unjudgedBy(record: Fields): boolean {
+  const unread = record["budgets_unread"];
+  const said = unread === true || (typeof unread === "string" && unread !== "");
+  return said && !Array.isArray(record["budgets"]);
 }
 
 /** Every disk `held` holds, `/` first, with each it couldn't read named. */
@@ -378,4 +428,4 @@ function judged(account: Account): boolean {
 }
 
 export type { Account, Accounts, Cargo, Chunks, Each, Kind, Line, Mark, Pool, Since };
-export { accountsOf, foldersPast, judged, overOf, pastALine };
+export { accountsOf, atLine, foldersPast, judged, overOf, pastALine, TWENTIETH };

@@ -27,6 +27,44 @@ function day(more: { readonly [field: string]: unknown } = {}) {
   return read(told({ read_at: NOW - 60, counted_at: at("2026-12-10T06:32"), ...more }));
 }
 
+/** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
+const MIB = 2 ** 20;
+
+/** Words that would promise a disk a count to come. */
+const PROMISED = /yet|by night/u;
+
+/** What the day's row `name` holds. */
+function holdsOf(name: string): number {
+  return day().cargo.find((row) => row.name === name)?.holds ?? 0;
+}
+
+/** How the row `name` is said to stand once its class is allowed `may` bytes. */
+function standingAt(name: string, may: number): string | undefined {
+  const row = day({ budgets: allowing(name, may / GIB) }).cargo.find((each) => each.name === name);
+  return row && standingSaid(row);
+}
+
+/** The day's disk with `used` bytes in use. */
+function using(used: number) {
+  return day({ used_bytes: used, free_bytes: 952.9 * GIB - used });
+}
+
+/** A disk off Btrfs that was never counted, as a Mac's or a second disk's is told. */
+function offBtrfs() {
+  const lines = (theDay()["budgets"] as { on: string }[]).filter(
+    (each) => each.on === "healthy" || each.on === "used",
+  );
+  return day({
+    btrfs: null,
+    divided_bytes: theDay()["used_bytes"],
+    counted_at: null,
+    classes: [],
+    budgets: lines,
+    shared_between_classes_bytes: 0,
+    uncounted_bytes: theDay()["used_bytes"],
+  });
+}
+
 /** The day's budgets with the class `name` allowed `may` GiB. */
 function allowing(name: string, may: number): unknown {
   return (theDay()["budgets"] as { class: string | null }[]).map((held) =>
@@ -52,6 +90,23 @@ it("a size reads as the guard's command says it, in binary units to a tenth", ()
     ["143.3", "0", "under 0.1", "1,907.3"],
     "a column's figure is GiB alone: nothing as 0, and never a tenth rounded away",
   );
+});
+
+// Each expectation is what `shown` in modules/disk-guard/src/units.rs writes for the
+// same bytes, which is Rust's `{:.1}`: it parts no thousands, and rounds a value
+// exactly between two tenths to the even one.
+it("a size the command writes with four digits or on a tie reads the same here", () => {
+  assert.deepEqual(
+    [1010 * MIB, 1023.94 * GIB, 1000 * GIB].map(size),
+    ["1010.0 MiB", "1023.9 GiB", "1000.0 GiB"],
+    "a size from 1000 to 1023.9 of its unit has no comma, as the command writes none",
+  );
+  assert.deepEqual(
+    [0.25 * GIB, 1.25 * GIB, 2.25 * GIB, 0.75 * GIB, 1.75 * GIB, 2.5 * GIB].map(size),
+    ["256.0 MiB", "1.2 GiB", "2.2 GiB", "768.0 MiB", "1.8 GiB", "2.5 GiB"],
+    "a size exactly between two tenths goes to the even one, as the command's does",
+  );
+  assert.equal(gib(1.25 * GIB), "1.2", "and a column's figure rounds as a size does");
 });
 
 it("a measured share keeps its tenth, and a share that was set gains no zero", () => {
@@ -126,8 +181,57 @@ it("the sentence says a disk not yet counted, and one held to no line", () => {
   );
   const uncounted = day({ counted_at: null, classes: swap, budgets: [] });
   assert.equal(headline(uncounted).turn, "not yet counted.", "no count, so no class to judge");
-  const unread = day({ budgets: null, budgets_unread: "the config wouldn't read" });
+  assert.equal(
+    lede(uncounted, NOW),
+    "The disk holds 659.4 GiB of its 952.9 GiB. " +
+      "Its classes aren't counted yet: the guard counts them by night, once its machine declares some.",
+    "a Btrfs disk is told when its count comes, and on what",
+  );
+  const unread = day({ budgets: null, budgets_unread: true });
   assert.equal(headline(unread).turn, "held to no line.", "no budgets read, so no line to hold to");
+});
+
+it("a disk off Btrfs is never told its classes will be counted, since the guard counts none", () => {
+  const account = offBtrfs();
+  assert.deepEqual(
+    headline(account),
+    { lead: "69.2% full,", turn: "under your line." },
+    "it is said against the one line it is held to, and never as not yet counted",
+  );
+  const said = [lede(account, NOW), stamps(account, NOW)].join(" ");
+  assert.equal(
+    said,
+    "The disk holds 659.4 GiB, 7.6 under your 70% line. " +
+      "Its classes aren't counted: the guard counts a Btrfs disk's, and this isn't one. " +
+      "Disk read at 14:04 · classes not counted",
+    "the lede and the stamps say what is so, with no count promised",
+  );
+  assert.ok(!PROMISED.test(said), "nothing says a count is to come");
+});
+
+it("a disk nearer your line than a tenth can say is at it, never 0 or under 0.1 from it", () => {
+  const line = day().line?.may ?? 0;
+  for (const used of [line, line - 10 * MIB, line + 10 * MIB]) {
+    const account = using(used);
+    assert.equal(
+      lede(account, NOW).split(". ")[0],
+      "The disk holds 667.0 GiB, at your 70% line",
+      "within a twentieth of a GiB of the line, to either side, is at it",
+    );
+    assert.equal(headline(account).turn, "four over.", "and the sentence doesn't call it past");
+  }
+  assert.ok(
+    lede(using(line + 60 * MIB), NOW).startsWith(
+      "The disk holds 667.1 GiB, 0.1 past your 70% line.",
+    ),
+    "a tenth past the line is said as a tenth past",
+  );
+  assert.ok(
+    lede(using(line - 60 * MIB), NOW).startsWith(
+      "The disk holds 667.0 GiB, 0.1 under your 70% line.",
+    ),
+    "and a tenth under as a tenth under",
+  );
 });
 
 it("the lede says the disk against Joel's line, then the class furthest past its own", () => {
@@ -198,6 +302,19 @@ it("a row's state is a word with by how much", () => {
     (row) => row.name === "caches",
   );
   assert.equal(caches && standingSaid(caches), "over by 0.4", "a row newly past its line is over");
+});
+
+it("a row nearer its line than a tenth can say is at it, never over or within by under 0.1", () => {
+  const holds = holdsOf("caches");
+  assert.deepEqual(
+    [holds - 10 * MIB, holds + 10 * MIB, holds - 60 * MIB, holds + 60 * MIB].map((may) =>
+      standingAt("caches", may),
+    ),
+    ["at its line", "at its line", "over by 0.1", "within, 0.1 to spare"],
+    "within a twentieth of a GiB is at the line, and past that says a tenth",
+  );
+  const one = day({ budgets: allowing("caches", (holds - 10 * MIB) / GIB) });
+  assert.equal(headline(one).turn, "four over.", "and the sentence counts it as over no more");
 });
 
 it("a line passed says since when, as far as the days kept say", () => {

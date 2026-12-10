@@ -3,6 +3,7 @@
     "disk-account": [
       {
         "key": "disk-account:/",
+        "kind": "disk-account",
         "schema": "disk-guard.account/2",
         "size_bytes": 1023168584090,
         "free_bytes": 315143225345,
@@ -415,9 +416,15 @@
         ],
         "counted_at": 1796884320.5,
         "read_at": 1796911507,
-        "count_notes": [],
+        "count_notes": 0,
         "shared_between_classes_bytes": 1073741824,
         "uncounted_bytes": 0,
+        "swap_files": [
+          {
+            "bytes": 137438953472,
+            "used_bytes": 10093173146
+          }
+        ],
         "swap_peaks": [
           {
             "day": "2026-12-04",
@@ -468,6 +475,7 @@
             "swapped_out_bytes": 210000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 1620000000000,
                 "discarded_bytes": 664200000000,
                 "used_percent": 10,
@@ -481,6 +489,7 @@
             "swapped_out_bytes": 420000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 2310000000000,
                 "discarded_bytes": 947100000000,
                 "used_percent": 10,
@@ -494,6 +503,7 @@
             "swapped_out_bytes": 330000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 1940000000000,
                 "discarded_bytes": 795400000000,
                 "used_percent": 10,
@@ -507,6 +517,7 @@
             "swapped_out_bytes": 180000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 1710000000000,
                 "discarded_bytes": 701100000000,
                 "used_percent": 10,
@@ -520,6 +531,7 @@
             "swapped_out_bytes": 40000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 880000000000,
                 "discarded_bytes": 360800000000,
                 "used_percent": 11,
@@ -533,6 +545,7 @@
             "swapped_out_bytes": 90000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 1120000000000,
                 "discarded_bytes": 459200000000,
                 "used_percent": 11,
@@ -546,6 +559,7 @@
             "swapped_out_bytes": 370000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 2050000000000,
                 "discarded_bytes": 840500000000,
                 "used_percent": 11,
@@ -559,6 +573,7 @@
             "swapped_out_bytes": 510000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 2440000000000,
                 "discarded_bytes": 1000400000000,
                 "used_percent": 11,
@@ -572,6 +587,7 @@
             "swapped_out_bytes": 480000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 2400000000000,
                 "discarded_bytes": 984000000000,
                 "used_percent": 11,
@@ -585,6 +601,7 @@
             "swapped_out_bytes": 120000000000,
             "disks": [
               {
+                "name": "nvme0n1",
                 "written_bytes": 710000000000,
                 "discarded_bytes": 291100000000,
                 "used_percent": 11,
@@ -600,6 +617,7 @@
           "bytes": 130200000000,
           "kinds": [
             {
+              "name": "system generations",
               "roots": 12,
               "alone_bytes": 23192823398,
               "shared_bytes": 15998753178,
@@ -607,6 +625,7 @@
               "for": "systems to boot back into"
             },
             {
+              "name": "direnv shells",
               "roots": 44,
               "alone_bytes": 18468359373,
               "shared_bytes": 6442450944,
@@ -614,6 +633,7 @@
               "for": "that folder's shell, so it opens at once"
             },
             {
+              "name": "home generations",
               "roots": 31,
               "alone_bytes": 8912057139,
               "shared_bytes": 10093173146,
@@ -621,6 +641,7 @@
               "for": "homes to go back to"
             },
             {
+              "name": "result links",
               "roots": 9,
               "alone_bytes": 6549825126,
               "shared_bytes": 3543348019,
@@ -628,6 +649,19 @@
               "for": "what was built, until its link is removed"
             },
             {
+              "name": "other roots",
+              "roots": 6,
+              "alone_bytes": 1288490189,
+              "shared_bytes": 2147483648
+            },
+            {
+              "name": "running programs",
+              "roots": 212,
+              "alone_bytes": 536870912,
+              "shared_bytes": 20401094656
+            },
+            {
+              "name": "current system",
               "roots": 2,
               "alone_bytes": 429496730,
               "shared_bytes": 15891378995,
@@ -635,6 +669,7 @@
               "for": "the system that runs now and the one booted from"
             },
             {
+              "name": "profiles",
               "roots": 3,
               "alone_bytes": 322122547,
               "shared_bytes": 966367642,
@@ -642,6 +677,7 @@
               "for": "programs an account installed by hand, and its channels"
             },
             {
+              "name": "home in use",
               "roots": 1,
               "alone_bytes": 214748365,
               "shared_bytes": 9771050598,
@@ -649,11 +685,43 @@
               "for": "each account's home as it stands"
             }
           ],
-          "more_roots": 6,
-          "more_alone_bytes": 966367642,
+          "other_roots": [
+            {
+              "roots": 1,
+              "alone_bytes": 429496730,
+              "shared_bytes": 858993459
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 214748365,
+              "shared_bytes": 0
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 107374182,
+              "shared_bytes": 322122547
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 107374182,
+              "shared_bytes": 0
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 64424509,
+              "shared_bytes": 107374182
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 42949674,
+              "shared_bytes": 0
+            }
+          ],
+          "more_roots": 0,
+          "more_alone_bytes": 0,
           "unrooted_paths": 6512,
           "unrooted_bytes": 10522669875,
-          "shared_bytes": 16320875725
+          "shared_bytes": 59762536346
         },
         "budgets": [
           {
@@ -956,7 +1024,8 @@
             "past_each_day_since": null,
             "oldest_day_kept": null
           }
-        ]
+        ],
+        "budgets_unread": false
       }
     ]
   }

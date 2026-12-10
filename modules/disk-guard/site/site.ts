@@ -5,8 +5,10 @@
 // are, and what keeps the Nix store. It watches the disk-account daemon's
 // records over the sites' server, so the disk's own figures move as the
 // daemon reads them, and its standing line says whether what it shows is
-// live, when the disk was read and when its classes were counted. Nothing
-// on it changes anything: nothing is cleared for being over a line.
+// live, when the disk was read and when its classes were counted. Those
+// moments are said against the clock, so they are said again each minute,
+// whether or not the feed speaks. Nothing on it changes anything: nothing
+// is cleared for being over a line.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { keyed } from "../../local-sites/kit/keyed.ts";
@@ -34,6 +36,8 @@ const UNHEARD =
   "<span id=\"said\">Not hearing the disk's account.</span> Its daemon didn't say how the disk stands; the line below says why.";
 /** The part of the page's address that names a disk, before its mount. */
 const DISK = "#disk=";
+/** A minute, in milliseconds: how often what's said against the clock is said again. */
+const MINUTE = 60_000;
 
 const hull = found("#hull", HTMLDivElement);
 const ledeLine = found("#lede", HTMLParagraphElement);
@@ -46,8 +50,7 @@ const caveat = found("#caveat", HTMLParagraphElement);
 const manifest = found("#manifest", HTMLUListElement);
 const sum = found("#sum", HTMLParagraphElement);
 const lines = found("#lines", HTMLDivElement);
-const notesFold = found("#notes-fold", HTMLDetailsElement);
-const notes = found("#notes", HTMLUListElement);
+const notes = found("#notes", HTMLParagraphElement);
 const log = found("#log", HTMLDivElement);
 const stores = found("#stores", HTMLDivElement);
 const keys = found("#keys", HTMLDialogElement);
@@ -74,22 +77,56 @@ function now(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/** The mount the page's address names, or none, as where it names one that can't be read. */
-function asked(): string | null {
-  if (!location.hash.startsWith(DISK)) {
-    return null;
+/** The mount `hash` names, or nothing where it names no disk or one that can't be read. */
+function namedBy(hash: string): string | undefined {
+  if (!hash.startsWith(DISK)) {
+    return undefined;
   }
   try {
-    return decodeURIComponent(location.hash.slice(DISK.length));
+    return decodeURIComponent(hash.slice(DISK.length));
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-/** The disk the page shows: the one its address names, or the first told. */
+// The disk the reader last asked for by the page's address. It is kept apart from the
+// address, which goes on to name other things, as the skip link's #main does, and those
+// leave the disk on screen as it is.
+let wanted = namedBy(location.hash);
+
+/**
+ * The disk the page shows: the one asked for, or the first told while none was. A disk
+ * asked for that the daemon doesn't tell is none, and never another in its place.
+ */
 function chosen(): Account | undefined {
-  const mount = asked();
-  return accounts.find((account) => account.mount === mount) ?? accounts[0];
+  return wanted === undefined ? accounts[0] : accounts.find((account) => account.mount === wanted);
+}
+
+/** Whether the reader asked for a disk the daemon tells nothing of, while it tells others. */
+function missing(): boolean {
+  return wanted !== undefined && accounts.length > 0 && chosen() === undefined;
+}
+
+/** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? "";
+  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
+}
+
+/** The page's address for the disk at `mount`. */
+function addressOf(mount: string): string {
+  return `${DISK}${encodeURIComponent(mount)}`;
+}
+
+/**
+ * What the page says of a disk asked for that the daemon tells nothing of: that it
+ * doesn't, in the sentence's place, and the disks it does tell, each a place to go.
+ */
+function unheardOf(mount: string): string {
+  const told = accounts.map(
+    (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
+  );
+  return `<span id="said">No account of <code>${escaped(mount)}</code>.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${listed(told)}.`;
 }
 
 /** Writes `markup` into `element` only when it differs from what was last written there. */
@@ -111,12 +148,16 @@ function sayWhen(): void {
   }
   const account = chosen();
   if (account !== undefined) {
-    const said = stamps(account, now());
-    if (stampsLine.textContent !== said) {
-      stampsLine.textContent = said;
-    }
-  } else if (standing?.state === "broken") {
+    stamp(stamps(account, now()));
+  } else if (standing?.state === "broken" && !missing()) {
     settle(ledeLine, UNHEARD);
+  }
+}
+
+/** Writes the stamps' words, only when they differ from what's there. */
+function stamp(said: string | null): void {
+  if (stampsLine.textContent !== said) {
+    stampsLine.textContent = said;
   }
 }
 
@@ -155,15 +196,38 @@ function drawManifest(account: Account): void {
   });
 }
 
-/** The disks, as places to go, shown only where the daemon tells more than one. */
-function drawDisks(account: Account): void {
-  disks.hidden = accounts.length < 2;
+/**
+ * The disks, as places to go, shown where the daemon tells more than one, or tells any
+ * while the one asked for isn't among them; `account` is the one shown, if one is.
+ */
+function drawDisks(account: Account | undefined): void {
+  disks.hidden = accounts.length < 2 && !missing();
   const places = accounts.map((each, at) => {
     const here = each === account ? ' aria-current="page"' : "";
     const full = share(each.used, each.size);
-    return `<a href="${DISK}${encodeURIComponent(each.mount)}"${here}><kbd>${at + 1}</kbd> <code>${escaped(each.mount)}</code> <span class="figure">${full}</span></a>`;
+    return `<a href="${addressOf(each.mount)}"${here}><kbd>${at + 1}</kbd> <code>${escaped(each.mount)}</code> <span class="figure">${full}</span></a>`;
   });
   settle(disks, places.join(""));
+}
+
+/**
+ * The page with no disk to show: as it opened while the daemon tells none, as once its
+ * last has gone, and saying so in words where the reader asked for one it doesn't tell,
+ * rather than showing another as if it were the one asked for.
+ */
+function drawNone(): void {
+  drawDisks(undefined);
+  settle(hull, opening.crest);
+  if (wanted !== undefined && missing()) {
+    settle(ledeLine, unheardOf(wanted));
+    // No figure is shown, so there is no moment to say one is from.
+    stamp("");
+    return;
+  }
+  if (standing?.state !== "broken") {
+    settle(ledeLine, opening.lede);
+  }
+  stamp(opening.stamps);
 }
 
 function draw(): void {
@@ -171,13 +235,7 @@ function draw(): void {
   waiting.hidden = account !== undefined;
   parts.hidden = account === undefined;
   if (account === undefined) {
-    // A daemon that tells no disk, as once its last has gone, leaves none drawn as if it stood.
-    disks.hidden = true;
-    settle(hull, opening.crest);
-    if (standing?.state !== "broken") {
-      settle(ledeLine, opening.lede);
-    }
-    stampsLine.textContent = opening.stamps;
+    drawNone();
     return;
   }
   const said = headline(account);
@@ -196,11 +254,12 @@ function draw(): void {
   caveat.hidden = warned === "";
   settle(caveat, warned);
   drawManifest(account);
-  settle(sum, sumOf(account));
+  settle(sum, sumOf(account, now()));
   settle(lines, linesOf(account));
-  notesFold.hidden = account.notes.length === 0;
-  settle(notes, notesOf(account));
-  settle(log, logOf(account));
+  const noted = notesOf(account);
+  notes.hidden = noted === "";
+  settle(notes, noted);
+  settle(log, logOf(account, now()));
   settle(stores, storesOf(account.store, now()));
   markCursor();
 }
@@ -250,11 +309,11 @@ function toOver(): void {
   go(next?.key);
 }
 
-/** Shows the `nth` disk the daemon tells, counted from one. */
+/** Shows the `nth` disk the daemon tells, counted from one, where there is another to show. */
 function toDisk(nth: number): void {
   const account = accounts[nth - 1];
-  if (account !== undefined && accounts.length > 1) {
-    location.hash = `${DISK}${encodeURIComponent(account.mount)}`;
+  if (account !== undefined && (accounts.length > 1 || missing())) {
+    location.hash = addressOf(account.mount);
   }
 }
 
@@ -335,11 +394,28 @@ ledeLine.addEventListener("click", (event) => {
   }
 });
 
+// Only an address that names a disk changes the disk shown. Any other, as the skip
+// link's #main, leaves it, so following one never swaps the disk under the reader.
 addEventListener("hashchange", () => {
+  const mount = namedBy(location.hash);
+  if (mount === undefined || mount === wanted) {
+    return;
+  }
+  wanted = mount;
   drawn.clear();
   sayWhen();
   draw();
 });
+
+// The stamps, the lede, the sum and the stores say moments against the clock: "at 14:04",
+// "the count is three nights old". So they are said again each minute, whether or not the
+// feed speaks: a reading from before midnight is yesterday's by morning, and a count
+// turns old with no new record. Nothing is asked of the feed for it, and a part whose
+// words didn't change isn't written.
+setInterval(() => {
+  sayWhen();
+  draw();
+}, MINUTE);
 
 // The hold is drawn for the room it has, so it's drawn again when that changes, which only
 // the reader's own window does.

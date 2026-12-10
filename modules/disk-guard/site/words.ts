@@ -1,11 +1,20 @@
 // The words the disk's page says a disk in: its sizes as the guard's own
-// command says them, in binary units to a tenth, so the page and
-// `disk-guard account` agree to the digit and a budget set as 135 GiB reads
-// as 135; the moments its figures were read and counted; and the sentence
-// that opens the page. Nothing here touches the page, so every case is
-// proven in node.
+// command says them (`shown`, modules/disk-guard/src/units.rs), in binary
+// units to a tenth with no comma and a tie rounded to the even digit, so
+// the page and `disk-guard account` agree to the digit and a budget set as
+// 135 GiB reads as 135; the moments its figures were read and counted; and
+// the sentence that opens the page. Nothing here touches the page, so every
+// case is proven in node.
 
-import { type Account, type Cargo, foldersPast, judged, type Mark, overOf } from "./model.ts";
+import {
+  type Account,
+  atLine,
+  type Cargo,
+  foldersPast,
+  judged,
+  type Mark,
+  overOf,
+} from "./model.ts";
 
 const GIB = 2 ** 30;
 /** The units a size is said in, the largest it fills first, as the guard's `shown` has them. */
@@ -27,9 +36,23 @@ const FIRST = /^./u;
 const THOUSANDS = /\B(?=(\d{3})+(?!\d))/gu;
 const DAY_SAID = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
-/** `value` to a tenth, its thousands parted by a comma. */
+/**
+ * `value` to a tenth, as Rust's `{:.1}` writes it and so as the guard's command does:
+ * no comma, and a value exactly between two tenths, which only a quarter or three
+ * quarters is, rounded to the even one, where `toFixed` alone would round it up.
+ */
 function tenth(value: number): string {
-  const [whole = "0", part = "0"] = value.toFixed(1).split(".");
+  const quarters = value * 4;
+  if (!Number.isInteger(quarters) || quarters % 2 === 0) {
+    return value.toFixed(1);
+  }
+  const under = Math.floor(value * 10);
+  return ((under % 2 === 0 ? under : under + 1) / 10).toFixed(1);
+}
+
+/** `value` to a tenth with its thousands parted by a comma, for a column of the page's own. */
+function parted(value: number): string {
+  const [whole = "0", part = "0"] = tenth(value).split(".");
   return `${whole.replace(THOUSANDS, ",")}.${part}`;
 }
 
@@ -48,21 +71,23 @@ function inWords(count: number): string {
   return WORDS[count] ?? counted(count);
 }
 
-/** A number of bytes as the guard says one: "143.3 GiB", "204.8 MiB", "0 B". */
+/** A number of bytes as the guard says one: "143.3 GiB", "1010.0 MiB", "0 B". */
 function size(bytes: number): string {
   const unit = UNITS.find(([least]) => bytes >= least);
   return unit === undefined ? `${Math.round(bytes)} B` : `${tenth(bytes / unit[0])} ${unit[1]}`;
 }
 
 /**
- * A number of bytes in GiB alone, for a column of them: "143.3", "0" for
- * nothing, and "under 0.1" for what a tenth would round away.
+ * A number of bytes in GiB alone, for a column of them: "143.3", "1,907.3", "0" for
+ * nothing, and "under 0.1" for what a tenth would round away. A sentence takes it only
+ * for an amount of a twentieth of a GiB or more, which those two never are: nearer its
+ * line than that, a thing is said as at it.
  */
 function gib(bytes: number): string {
   if (bytes === 0) {
     return "0";
   }
-  return bytes / GIB < 0.05 ? "under 0.1" : tenth(bytes / GIB);
+  return bytes / GIB < 0.05 ? "under 0.1" : parted(bytes / GIB);
 }
 
 /** A measured share of a whole, to a tenth of a percent, as the guard says one. */
@@ -124,12 +149,13 @@ function nightsOld(countedAt: number, now: number): string {
 /**
  * The two moments the page's figures come from, on its face: when the disk
  * itself was read, and when its classes were counted, with how old that
- * count is once it has missed a night.
+ * count is once it has missed a night. Both are said against `now`, so they
+ * are said again as it moves: "at 14:04" is yesterday's once midnight passes.
  */
 function stamps(account: Account, now: number): string {
   const read = account.readAt === null ? "Disk read" : `Disk read ${when(account.readAt, now)}`;
   if (account.countedAt === null) {
-    return `${read} · classes not yet counted`;
+    return `${read} · ${account.btrfs ? "classes not yet counted" : "classes not counted"}`;
   }
   const old = stale(account, now) ? `, ${nightsOld(account.countedAt, now)} ago` : "";
   return `${read} · classes counted ${when(account.countedAt, now)}${old}`;
@@ -155,13 +181,17 @@ function headline(account: Account): Headline {
   if (folders > 0) {
     return { lead, turn: `${inWords(folders)} folder${folders === 1 ? "" : "s"} over.` };
   }
-  if (account.unjudged !== null) {
+  if (account.unjudged) {
     return { lead, turn: "held to no line." };
   }
-  if (account.countedAt === null) {
+  // Only a Btrfs disk is counted, so only one waits for a count.
+  if (account.countedAt === null && account.btrfs) {
     return { lead, turn: "not yet counted." };
   }
-  return { lead, turn: judged(account) ? "all within." : "held to no line." };
+  if (judged(account)) {
+    return { lead, turn: "all within." };
+  }
+  return { lead, turn: account.line === null ? "held to no line." : "under your line." };
 }
 
 /** What the disk holds against Joel's line, in a sentence. */
@@ -171,6 +201,10 @@ function againstTheLine(account: Account): string {
     return `The disk holds ${size(used)} of its ${size(account.size)}.`;
   }
   const set = setPoint(line.may, account.size);
+  // Nearer the line than a tenth can say, to either side, is at it: never "0 under".
+  if (atLine(used, line.may)) {
+    return `The disk holds ${size(used)}, at your ${set} line.`;
+  }
   return line.over > 0
     ? `The disk holds ${size(used)}, ${gib(line.over)} past your ${set} line.`
     : `The disk holds ${size(used)}, ${gib(line.may - used)} under your ${set} line.`;
@@ -178,11 +212,13 @@ function againstTheLine(account: Account): string {
 
 /** How the classes stand against what each may hold, in a sentence, or nothing to say. */
 function againstTheirOwn(account: Account): string {
-  if (account.unjudged !== null) {
+  if (account.unjudged) {
     return "What its machine holds it to couldn't be read, so no class is judged.";
   }
   if (account.countedAt === null) {
-    return "Its classes aren't counted yet: the guard counts them by night.";
+    return account.btrfs
+      ? "Its classes aren't counted yet: the guard counts them by night, once its machine declares some."
+      : "Its classes aren't counted: the guard counts a Btrfs disk's, and this isn't one.";
   }
   const over = overOf(account);
   const [worst] = over;
@@ -246,7 +282,10 @@ function standingSaid(row: Cargo): string {
   if (past > 0) {
     return `within, ${past === 1 ? "one folder" : `${inWords(past)} folders`} over`;
   }
-  return row.holds === row.may ? "at its line" : `within, ${gib(row.may - row.holds)} to spare`;
+  // Nearer its line than a tenth can say, to either side, is at it: never "under 0.1".
+  return atLine(row.holds, row.may)
+    ? "at its line"
+    : `within, ${gib(row.may - row.holds)} to spare`;
 }
 
 /** Since when the disk's use has been past `mark`, as far as the days kept say. */

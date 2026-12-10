@@ -1,37 +1,18 @@
 // The disk's page under its hold, as the markup it draws: the manifest's
-// rows, the sum and the disk's own lines, the log and the stores, for the
-// day in day.ts and for what a disk may lack.
+// rows, the sum under them, the disk's own lines, and what stands over the
+// rows or under the folds of a disk not judged, not counted or with notes,
+// for the day in day.ts and for what a disk may lack. The log and the
+// stores are log.test.ts's, and what may never reach the page
+// strays.test.ts's.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../draw.ts";
-import type { Account, Cargo } from "../model.ts";
-import { at, GIB, read, theDay, told } from "./day.ts";
+import { caveatOf, linesOf, notesOf, rowOf, sumOf } from "../draw.ts";
+import { at, GIB, read, since, theDay, told } from "./day.ts";
+import { MIB, NOW, row, words } from "./drawn.ts";
 
-/** The afternoon of the day the account was read on, on this machine's clock. */
-const NOW = at("2026-12-10T14:05");
-
-/** Markup a record's hostile words would make, were they drawn as markup. */
-const MARKUP = /<b>|<img|onmouseover='x'/u;
-
-/** The row named `name` in `account`, which the day holds. */
-function row(account: Account, name: string): Cargo {
-  const found = account.cargo.find((each) => each.name === name);
-  if (found === undefined) {
-    throw new Error(`the account has no row named ${name}`);
-  }
-  return found;
-}
-
-/** `markup` as the words a reader sees, its tags and the space between them left out. */
-function words(markup: string): string {
-  return markup
-    .replace(/<[^>]*>/gu, " ")
-    .replace(/&#39;/gu, "'")
-    .replace(/\s+/gu, " ")
-    .replace(/ ([.,:])/gu, "$1")
-    .trim();
-}
+/** Words that would promise a disk a count to come. */
+const PROMISED = /yet|by night|until/u;
 
 it("a row says its name, what it holds, what it may hold and how it stands", () => {
   const account = read();
@@ -106,41 +87,58 @@ it("the filesystem's own row says what its chunks store and hold empty", () => {
   assert.ok(own.includes("System 32.0 MiB of chunks."), "and its system chunks");
 });
 
-it("every word a record gave is drawn as words, never as markup", () => {
-  const hostile = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>";
-  const day = theDay();
-  const classes = (day["classes"] as { name: string }[]).map((each) =>
-    each.name === "caches" ? { ...each, name: hostile, for: hostile, made_by: hostile } : each,
+it("the sum says what's in the hold and what's open make the disk", () => {
+  assert.equal(
+    words(sumOf(read(), NOW)),
+    "659.4 GiB in the hold and 293.5 GiB open make the disk's 952.9 GiB.",
+    "the manifest should close on the disk's own sum",
   );
-  const store = day["store"] as { kinds: object[] };
-  const kinds = store.kinds.map((kind) => ({ ...kind, for: hostile, made_by: hostile }));
-  const account = read(
-    told({
-      classes,
-      count_notes: [hostile],
-      store: { ...store, kinds },
-      lines: [{ name: hostile, bytes: GIB }],
-    }),
-  );
-  const drawn = [
-    rowOf(row(account, hostile), account, true),
-    notesOf(account),
-    storesOf(account.store, NOW),
-    linesOf(account),
-    caveatOf(read(told({ budgets: null, budgets_unread: hostile }))),
-  ].join("");
-  assert.ok(!MARKUP.test(drawn), "no word of a record should be drawn as markup");
-  assert.ok(
-    drawn.includes("Mend the &lt;b&gt;Hull&lt;/b&gt;"),
-    "the words themselves should still be said",
+  assert.equal(
+    words(sumOf(read(told(since(14 * GIB))), NOW)),
+    "673.4 GiB in the hold and 279.5 GiB open make the disk's 952.9 GiB.",
+    "what was written since the count is a row of its own, so the sum needs no more words",
   );
 });
 
-it("the sum says what's in the hold and what's open make the disk", () => {
+it("the sum says what has gone since the count, once the rows hold more than the disk does", () => {
+  const counted = { counted_at: at("2026-12-10T06:32") };
+  const cleared = read(told({ ...since(-100 * GIB), ...counted }));
   assert.equal(
-    words(sumOf(read())),
-    "659.4 GiB in the hold and 293.5 GiB open make the disk's 952.9 GiB.",
-    "the manifest should close on the disk's own sum",
+    words(sumOf(cleared, NOW)),
+    "559.4 GiB in the hold and 393.5 GiB open make the disk's 952.9 GiB. " +
+      "The classes were counted at 06:32, and 100.0 GiB has gone since: " +
+      "the rows above still hold it, until the next count.",
+    "the sum should say why the rows over it come to more than is in the hold",
+  );
+  assert.ok(
+    words(sumOf(cleared, NOW + 86_400)).includes("were counted yesterday at 06:32"),
+    "the count's moment is said against now, so a day on it is yesterday's",
+  );
+  const dust = read(told({ ...since(-10 * MIB), ...counted }));
+  assert.ok(
+    !sumOf(dust, NOW).includes("gone since"),
+    "ten MiB gone is under what the page's tenths can say, so nothing is said of it",
+  );
+});
+
+it("a line's share is its share of what the lines sum to, as the command has it", () => {
+  const lines = [
+    { name: "data stored", bytes: 300 * GIB },
+    { name: "unallocated", bytes: 100 * GIB },
+  ];
+  const said = words(linesOf(read(told({ lines }))));
+  assert.ok(
+    said.includes("data stored 300.0 GiB 75.0%") && said.includes("unallocated 100.0 GiB 25.0%"),
+    `lines that sum to less than the disk's size should still share a hundred, not ${said}`,
+  );
+});
+
+it("a line the disk's use is at, to a tenth, is said as at it", () => {
+  const line = read().line?.may ?? 0;
+  const said = words(linesOf(read(told({ used_bytes: line + 10 * MIB }))));
+  assert.ok(
+    said.includes("Your line 667.0 GiB, 70% of the disk. The disk is at it."),
+    `ten MiB past the line should read as at it, not ${said}`,
   );
 });
 
@@ -163,97 +161,58 @@ it("the disk's own lines are listed with their shares, then the two lines its us
   );
 });
 
-it("the log says what the drive was written a day, at the most, and how worn it is", () => {
-  const said = words(logOf(read()));
-  assert.ok(
-    said.includes(
-      "1.7 TiB a day written to the drive over the nine days kept before the newest, and 2.2 TiB at the most, on 8 Dec.",
-    ),
-    `the log should open on the drive's writes a day, not ${said}`,
-  );
-  assert.ok(
-    said.includes(
-      "On 10 Dec, the newest day kept, 661.2 GiB, of which 111.8 GiB was memory swapped out.",
-    ),
-    "the newest day should be said apart, with what of it was swapped out",
-  );
-  assert.ok(
-    said.includes(
-      "11 in a hundred of the drive's rated life is used, after 63.3 TiB written in 1,161 hours powered on.",
-    ),
-    "the drive's wear should be said as it last said it",
-  );
-});
-
-it("the log says each drive apart where there are two, and waits where no day is kept", () => {
-  const day = theDay();
-  const two = (day["written"] as { disks: object[] }[]).map((each) => ({
-    ...each,
-    disks: [...each.disks, { written_bytes: 1e9 }],
-  }));
-  const said = words(logOf(read(told({ written: two }))));
-  assert.ok(
-    said.includes("written to the first drive"),
-    "the first drive should be named as the first",
-  );
-  assert.ok(said.includes("written to the second drive"), "and the second as the second");
-  assert.equal(
-    words(logOf(read(told({ written: [] })))),
-    "The guard keeps each day's writes here once it has run a day.",
-    "with no day kept, the log says what will fill it",
-  );
-});
-
-it("the stores say what the store holds, what no root keeps, and each kind by what it's for", () => {
-  const { store } = read(
-    told({ store: { ...(theDay()["store"] as object), at: at("2026-12-10T06:41") } }),
-  );
-  const said = words(storesOf(store, NOW));
-  assert.ok(
-    said.startsWith(
-      "121.3 GiB unpacked in 81,204 paths of the Nix store. No root keeps 9.8 GiB of it, in 6,512 paths: " +
-        "the most a collection would take. As the guard read it at 06:41.",
-    ),
-    `the stores should open on the store's totals, not ${said}`,
-  );
-  assert.ok(
-    said.includes(
-      "Systems to boot back into made by each switch 12 roots 21.6 GiB alone · 14.9 with others",
-    ),
-    "each kind should be said by what it's for, who makes it and what it keeps",
-  );
-  assert.ok(
-    said.endsWith(
-      "More than one kind keeps 15.2 GiB. Six more roots that no kind names keep 921.6 MiB alone.",
-    ),
-    "what kinds share and the roots no kind names close the stores",
-  );
-  assert.ok(
-    storesOf(store, NOW).includes("<code>nix profile</code>"),
-    "what a declaration sets between backticks is drawn as code",
-  );
-});
-
-it("the stores wait where the guard has read none", () => {
-  assert.equal(
-    words(storesOf(null, NOW)),
-    "The guard reads what keeps the Nix store with the night's count, and has read none yet.",
-    "with no store read, the stores say what will fill them",
-  );
-});
-
 it("what stands over the rows says a disk not judged or not counted, and nothing otherwise", () => {
   assert.equal(caveatOf(read()), "", "a disk counted and judged needs no word over its rows");
-  assert.ok(
-    caveatOf(read(told({ counted_at: null }))).startsWith(
-      "The guard hasn't counted this disk's classes yet.",
-    ),
-    "a disk never counted says so",
+  assert.equal(
+    caveatOf(read(told({ counted_at: null }))),
+    "The guard hasn't counted this disk's classes yet. " +
+      "It counts a Btrfs disk by night, once its machine declares classes.",
+    "a Btrfs disk never counted says so, and when it will be",
   );
+  assert.equal(
+    words(caveatOf(read(told({ budgets: null, budgets_unread: true })))),
+    "What this machine holds the disk to couldn't be read, so nothing here is judged against it. " +
+      "disk-guard account in a terminal says why.",
+    "budgets that went unread say so in one sentence, and where why is said",
+  );
+});
+
+it("a disk off Btrfs is told no count is to come, over its rows and in its one row", () => {
+  const day = theDay();
+  const account = read(
+    told({
+      btrfs: null,
+      divided_bytes: day["used_bytes"],
+      counted_at: null,
+      classes: [],
+      shared_between_classes_bytes: 0,
+      uncounted_bytes: day["used_bytes"],
+    }),
+  );
+  const said = [
+    caveatOf(account),
+    ...account.cargo.map((each) => words(rowOf(each, account, true))),
+  ].join(" ");
   assert.ok(
-    caveatOf(read(told({ budgets: null, budgets_unread: "its config wouldn't read" }))).endsWith(
-      "nothing here is judged against it: its config wouldn&#39;t read",
+    said.startsWith(
+      "The guard counts the classes of a Btrfs disk, and this disk isn't one, " +
+        "so its use isn't divided by class. not counted 659.4 GiB",
     ),
-    "budgets that went unread say why, as the daemon said it",
+    `a disk off Btrfs should say why it has no classes, not ${said}`,
+  );
+  assert.ok(!PROMISED.test(said), "and promise no count");
+});
+
+it("the count's notes are said as how many they are, and where they are said", () => {
+  assert.equal(notesOf(read()), "", "a count with no notes says nothing of them");
+  assert.equal(
+    words(notesOf(read(told({ count_notes: 1 })))),
+    "The count had one note on what this machine declares. disk-guard account in a terminal says it.",
+    "one note is said as one",
+  );
+  assert.equal(
+    words(notesOf(read(told({ count_notes: 3 })))),
+    "The count had three notes on what this machine declares. disk-guard account in a terminal says them.",
+    "and three as three",
   );
 });

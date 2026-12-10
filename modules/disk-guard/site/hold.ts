@@ -7,7 +7,10 @@
 // Joel's, is painted across the hold with its disc on the hull, the guard's
 // own budget is an older mark lower down, and the sea stands outside where
 // the disk's use is, so how near the water is to the line is the first
-// thing seen.
+// thing seen. The crates are as the guard last counted them and the water
+// is as the disk reads now, so once more has gone since the count than the
+// classes held then, every crate is drawn that much smaller, the cargo
+// stands at the water and never over it, and the hold says what has gone.
 //
 // It is drawn for the width it's given, wide with its figures beside the
 // hull and narrow with them inside it, never one scaled to the other, and
@@ -15,7 +18,7 @@
 // crate. The whole of it is hidden from a screen reader by the figure it's
 // drawn in, since the manifest under it says every crate in words.
 
-import type { Account, Cargo } from "./model.ts";
+import { type Account, type Cargo, TWENTIETH } from "./model.ts";
 import { gib, setPoint, size } from "./words.ts";
 
 const ESCAPES: { readonly [character: string]: string } = {
@@ -105,19 +108,27 @@ function crateOf(row: Cargo, box: Pick<Crate, "x" | "y" | "wide" | "tall">): Cra
 }
 
 /**
- * Stows `cargo` in a hold `wide` by `tall` standing for `whole` bytes, each
- * crate's area its share of them: the filesystem's own across the keel, then
- * tier on tier from the largest, each tier taking crates while that leaves
- * them nearer square, as a squarified treemap fills a strip. Its place comes
- * from sizes alone, so a crate keeps it from reading to reading.
+ * How much smaller than counted the classes' crates are drawn: the share of what they
+ * held then that the disk stores now, once that is less, and whole otherwise.
  */
-function stowed(
-  cargo: readonly Cargo[],
-  whole: number,
-  wide: number,
-  tall: number,
-): readonly Crate[] {
-  const perByte = (wide * tall) / whole;
+function shrunk(account: Account): number {
+  const counted = account.divided + account.cleared;
+  return account.cleared > 0 && counted > 0 ? account.divided / counted : 1;
+}
+
+/**
+ * Stows `account`'s cargo in a hold `wide` by `tall` standing for the whole
+ * disk, each crate's area its share of it: the filesystem's own across the
+ * keel, then tier on tier from the largest, each tier taking crates while
+ * that leaves them nearer square, as a squarified treemap fills a strip. Its
+ * place comes from sizes alone, so a crate keeps it from reading to reading.
+ * All but the filesystem's own are drawn as `shrunk` has them, which is
+ * smaller than they hold once the count holds more than the disk stores, so
+ * the cargo's top is where the disk's use is whatever has gone since.
+ */
+function stowed(account: Account, wide: number, tall: number): readonly Crate[] {
+  const { cargo } = account;
+  const perByte = (wide * tall) / account.size;
   const crates: Crate[] = [];
   let floor = tall;
   for (const ballast of cargo.filter((row) => row.kind === "own" && row.holds > 0)) {
@@ -125,6 +136,18 @@ function stowed(
     floor -= deep;
     crates.push(crateOf(ballast, { x: 0, y: floor, wide, tall: deep }));
   }
+  return [...crates, ...tiered(cargo, wide, floor, perByte * shrunk(account))];
+}
+
+/** The crates over the ballast, tier on tier up from `floor`, at `perByte` pixels a byte. */
+function tiered(
+  cargo: readonly Cargo[],
+  wide: number,
+  from: number,
+  perByte: number,
+): readonly Crate[] {
+  const crates: Crate[] = [];
+  let floor = from;
   const rest = cargo.filter((row) => row.kind !== "own" && row.holds > 0);
   let at = 0;
   while (at < rest.length) {
@@ -359,13 +382,45 @@ function oldLine(account: Account, frame: Frame, level: number): string {
   return `${tick}<g class="quiet">${labelled("the guard's budget", size(budget.may), place)}</g>`;
 }
 
+/**
+ * What has gone since the count, said in the open hold where a line of words stands
+ * clear: between Joel's line and the water, over the cargo it is said of, else under
+ * what's open, else over it. Clear is under the deck, over the water, and off Joel's line and, in a narrow
+ * hold, off the line's own words, which stand over it inside the hull. Where nowhere
+ * is, the hold says nothing of it, and the manifest's sum says it at any width. Nothing
+ * while the count fits, to the tenth the page says sizes to.
+ */
+function gone(account: Account, frame: Frame, level: number, open: number): string {
+  if (account.cleared < TWENTIETH) {
+    return "";
+  }
+  const { line } = account;
+  const marked =
+    line === null ? null : frame.y + frame.tall * (1 - Math.min(1, line.may / account.size));
+  const clear = (at: number): boolean => {
+    const top = at - 12;
+    const foot = at + 4;
+    const offLine =
+      marked === null || foot <= marked - (frame.narrow ? 22 : 2) || top >= marked + 2;
+    return top >= frame.y + 2 && foot <= level - 2 && offLine;
+  };
+  const places = [...(marked === null ? [] : [marked + 16]), open + 18, open - 18];
+  const y = places.find(clear);
+  if (y === undefined) {
+    return "";
+  }
+  const middle = frame.x + frame.wide / 2;
+  return `<text class="note" x="${px(middle)}" y="${px(y)}" text-anchor="middle">${escaped(size(account.cleared))} <tspan class="name">gone since the count</tspan></text>`;
+}
+
 /** What's in the hold and what's open, said beside the water and in the open hold. */
 function soundings(account: Account, frame: Frame, level: number): string {
   const open = level - frame.y;
   const middle = frame.x + frame.wide / 2;
+  const at = frame.y + (frame.narrow ? 24 : open / 2 + 4);
   const room =
     open >= (frame.narrow ? 62 : 30)
-      ? `<text class="note" x="${px(middle)}" y="${px(frame.y + (frame.narrow ? 24 : open / 2 + 4))}" text-anchor="middle">${escaped(size(account.free))} <tspan class="name">open</tspan></text>`
+      ? `<text class="note" x="${px(middle)}" y="${px(at)}" text-anchor="middle">${escaped(size(account.free))} <tspan class="name">open</tspan></text>${gone(account, frame, level, at)}`
       : "";
   if (frame.narrow) {
     return room;
@@ -381,7 +436,7 @@ function soundings(account: Account, frame: Frame, level: number): string {
 function holdOf(account: Account, width: number, cursor: string | null): string {
   const frame = frameFor(width);
   const level = frame.y + frame.tall * (1 - Math.min(1, account.used / account.size));
-  const crates = stowed(account.cargo, account.size, frame.wide, frame.tall)
+  const crates = stowed(account, frame.wide, frame.tall)
     .map((crate) => crateOfHold(crate, frame, cursor))
     .join("");
   return `<svg class="hold-drawn" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" data-width="${width}" aria-hidden="true">

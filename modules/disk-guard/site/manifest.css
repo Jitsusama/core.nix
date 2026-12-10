@@ -275,8 +275,15 @@ details[open] > summary .turn {
   padding-inline: 0;
 }
 
-.fold ul {
-  margin-block: 0 var(--items);
-  padding-inline-start: var(--inset);
+/* That the count had notes, under the folds as one more thing the count says. The
+   notes themselves are the command's to say, so this is a sentence and no fold. */
+.noted {
+  padding: var(--items) var(--mark) 0;
+  border-block-start: 1px solid var(--edge);
+  color: var(--text);
+}
+
+.noted[hidden] {
+  display: none;
 }
 

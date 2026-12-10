@@ -2,33 +2,37 @@
 
 The page is the one Nix builds, served by the real local-sites server beside a
 stand-in disk-account daemon (modules/local-sites/tests/stand_in_daemon.py)
-holding a real day's account under made-up names (disk-account.json), read a
-minute ago and counted three hours before, through the disk feed exactly as
-modules/local-sites/disk.nix declares it (DISK_KINDS). The stand-in also tells
-what `disk-guard account --json` holds and the feed leaves out, a path and
-every folder's name, so a field the declaration lets through shows here. The
-page must say it's live with the disk's sentence and every class listed, take
-the disk's use as the daemon reads it and a class as it's counted while moving
-nothing under the reader, leave no disk drawn once its record goes, say broken
-when the daemon stops while keeping what it drew and live once it's back, say
-stale when the server goes, say a daemon it never reached as unheard, draw a
-class's words as words and never as markup, step its rows by the keys and by a
-tap on the keys its head shows, show a second disk as a place to go, keep to
-its budget, and pass the web-design skill's page checks at a phone's width and
-a desk's in both looks. Anything the page logs fails it. The server, the
-browser and the tab are modules/local-sites/tests/live_page.py's.
+holding a day's account in the shape the daemon tells (disk-account.json),
+read a minute ago and counted three hours before, through the disk feed exactly
+as modules/local-sites/disk.nix declares it (DISK_KINDS). The page must say
+it's live with the disk's sentence and every class listed, take the disk's use
+as the daemon reads it and a class as it's counted while moving nothing under
+the reader, say what has gone since the count and keep its cargo under the
+water, say its moments again as the clock moves with nothing told and nothing
+shifting, leave no disk drawn once its record goes, say broken when the daemon
+stops while keeping what it drew and live once it's back, say stale when the
+server goes, say a daemon it never reached as unheard, say a record it can't
+read, draw a record's words as words and never as markup, draw no path and no
+folder's name an older daemon tells, step its rows by the keys and by a tap on
+the keys its head shows, show a second disk as a place to go and keep it
+through an address that names no disk, say a disk asked for and no longer
+told, keep to its budget, and pass the web-design skill's page checks at a
+phone's width and a desk's in both looks. Anything the page logs fails it. The
+server, the browser and the tab are modules/local-sites/tests/live_page.py's.
 """
 
 import copy
 import json
 import os
+import re
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, WebSocket, expect
 from stand_in_daemon import StandIn
 
 if TYPE_CHECKING:
@@ -42,22 +46,55 @@ PACE_MS = 6000
 # AGAIN) while the page stays connected to it, so a daemon back is live well
 # inside this.
 BACK_MS = 12000
-# A page that dropped what it drew on a change shows it within a redraw;
-# waiting this long lets it, before the test looks for what should stay.
-REDRAWN_MS = 1500
 GIB = 1 << 30
 # What the day's disk comes to: how full, and how many classes are past their lines.
 SAID = "69.2% full, four over."
 # Every row of the day's manifest: nineteen classes, what they share, what none
 # has counted, and the filesystem's own.
 ROWS = 22
-# What `disk-guard account --json` says that the feed never carries.
-LEFT_OUT = "/home/someone/secret"
+# The crates the day's hold stows: each class and what they share, since what none has
+# counted holds nothing and the filesystem's own lies under them as ballast.
+CRATES = 20
+# A path as an older daemon might tell one in a field that is nothing else, which the
+# feed's declaration leaves out, and one inside a field the feed passes whole.
+UNDECLARED = "/home/someone/undeclared"
+NESTED = "/home/someone/nested"
+# Words that are markup, and a quote that would break out of an attribute.
+HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
+# What the page counts of its own layout shift from when this runs, in a tab whose
+# clock a test moves, where the skill's own probe would wait on that clock.
+SHIFT_WATCHED = """() => {
+  window.shifted = [];
+  window.shiftWatch = new PerformanceObserver((list) => {
+    window.shifted.push(...list.getEntries());
+  });
+  window.shiftWatch.observe({ type: "layout-shift" });
+}"""
+SHIFTED = """async () => {
+  await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+  const box = (rect) => [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(" ");
+  const moved = ({ node, previousRect, currentRect }) => {
+    const named = node instanceof Element ? node : node?.parentElement;
+    return `${named?.localName}#${named?.id} from ${box(previousRect)} to ${box(currentRect)}`;
+  };
+  return [...window.shifted, ...window.shiftWatch.takeRecords()].map(
+    (shift) => `${shift.value.toFixed(5)} by ${shift.sources.map(moved).join(", ")}`,
+  );
+}"""
+# Where the water stands outside the hull and where each crate's top does, as drawn.
+WATER_AND_CRATES = """() => {
+  const wave = document.querySelector("#hull .wave").getAttribute("d");
+  const level = Number(/^M[0-9.]+ ([0-9.]+)/u.exec(wave)[1]);
+  const tops = [...document.querySelectorAll("#hull .crate .box")].map((box) =>
+    Number(box.getAttribute("y")),
+  );
+  return [level, Math.min(...tops), tops.length];
+}"""
 # What a first visit to the page may cost, drawn from the day's account: the
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=466, elements=1100)
+BUDGET = Budget(files=30, kilobytes=471, elements=1113)
 
 
 def the_day() -> Record:
@@ -70,12 +107,48 @@ def the_day() -> Record:
     return record
 
 
-def laced(record: Record) -> Record:
-    """Give `record` with what the command's own answer holds and the feed leaves out."""
-    whole = copy.deepcopy(record)
-    whole["path"] = LEFT_OUT
-    whole["swap_files"] = [{"path": LEFT_OUT, "bytes": GIB, "used_bytes": GIB}]
-    return whole
+def listed(record: Record, field: str) -> list[Record]:
+    """Give a copy of the list of objects `record` holds as `field`."""
+    held = copy.deepcopy(record[field])
+    assert isinstance(held, list), f"the day's {field} is a list"
+    return held
+
+
+def since(record: Record, more: int) -> Record:
+    """Give `record`'s fields as the daemon reads them once `more` bytes more of data are stored.
+
+    Fewer where `more` is under nothing: written or cleared by day. The disk's own
+    figures move and its classes stay as counted, with what none has counted the
+    guard's own remainder, never under nothing, as day.ts's `since` has it.
+    """
+    pool = copy.deepcopy(record["btrfs"])
+    assert isinstance(pool, dict), "the day's disk is Btrfs"
+    data = pool["data"]
+    data["stored_bytes"] += more
+    data["empty_bytes"] -= more
+    # Data past its chunks' empty room is cut new chunks from what's unallocated.
+    short = max(0, -data["empty_bytes"])
+    data["empty_bytes"] += short
+    data["chunks_bytes"] += short
+    pool["unallocated_bytes"] -= short
+    now = {
+        "data stored": data["stored_bytes"],
+        "data chunks' empty room": data["empty_bytes"],
+        "unallocated": pool["unallocated_bytes"],
+    }
+    lines = listed(record, "lines")
+    for line in lines:
+        line["bytes"] = now.get(str(line["name"]), line["bytes"])
+    return {
+        "key": record["key"],
+        "used_bytes": bytes_of(record, "used_bytes") + more,
+        "free_bytes": bytes_of(record, "free_bytes") - more,
+        "divided_bytes": bytes_of(record, "divided_bytes") + more,
+        "uncounted_bytes": max(0, bytes_of(record, "uncounted_bytes") + more),
+        "btrfs": pool,
+        "lines": lines,
+        "read_at": int(time.time()),
+    }
 
 
 def bytes_of(record: Record, field: str) -> int:
@@ -85,20 +158,18 @@ def bytes_of(record: Record, field: str) -> int:
     return held
 
 
-def with_class(record: Record, called: str, more: Record) -> list[object]:
+def with_class(record: Record, called: str, more: Record) -> list[Record]:
     """Give `record`'s classes with the one `called` so changed by `more`."""
-    classes = copy.deepcopy(record["classes"])
-    assert isinstance(classes, list), "the day's classes are a list"
+    classes = listed(record, "classes")
     for each in classes:
         if each["name"] == called:
             each.update(more)
     return classes
 
 
-def with_budget(record: Record, called: str, more: Record) -> list[object]:
+def with_budget(record: Record, called: str, more: Record) -> list[Record]:
     """Give `record`'s budgets with the one on the class `called` changed by `more`."""
-    budgets = copy.deepcopy(record["budgets"])
-    assert isinstance(budgets, list), "the day's budgets are a list"
+    budgets = listed(record, "budgets")
     for held in budgets:
         if held["on"] == "class" and held["class"] == called:
             held.update(more)
@@ -113,7 +184,7 @@ def day() -> Record:
 @pytest.fixture
 def accounting_daemon(tmp_path: Path, day: Record) -> Iterator[StandIn]:
     stand_in = StandIn(
-        tmp_path / "disk-account.sock", "disk-account", {"disk-account": [laced(day)]}
+        tmp_path / "disk-account.sock", "disk-account", {"disk-account": [day]}
     ).start()
     yield stand_in
     stand_in.leave()
@@ -156,9 +227,12 @@ def the_page_says(page: Page, said: str, why: str) -> None:
 
 
 def the_keys_are_on(page: Page, key: str, why: str) -> None:
-    """Expect the row `key` names to hold focus, and its crate to be the one marked."""
+    """Expect the row `key` names to hold focus, and no other row's crate to be marked."""
     held = page.locator("#manifest > li:has(summary:focus)")
     expect(held, why).to_have_attribute("data-key", key, timeout=PACE_MS)
+    # A row with nothing in it, and the filesystem's own, have no crate to mark.
+    marked = page.locator(f'#hull .crate.on:not([data-key="{key}"])')
+    expect(marked, f"{why}: another row's crate was marked").to_have_count(0)
 
 
 def test_the_disk_is_drawn_live_with_every_class_listed_largest_first(
@@ -184,19 +258,22 @@ def test_the_disk_is_drawn_live_with_every_class_listed_largest_first(
     expect(page.locator("#lede"), "the lede didn't say the disk against its line").to_contain_text(
         "The disk holds 659.4 GiB, 7.6 under your 70% line."
     )
-    stamps = page.locator("#stamps")
-    expect(stamps, "the page didn't say when the disk was read").to_contain_text("Disk read at")
-    expect(stamps, "the page didn't say when its classes were counted").to_contain_text(
-        "classes counted"
-    )
+    # A minute ago and three hours ago are yesterday's for a while after midnight.
+    a_moment = r"(yesterday )?at \d\d:\d\d"
+    expect(
+        page.locator("#stamps"), "the page didn't say when the disk was read and counted"
+    ).to_have_text(re.compile(rf"^Disk read {a_moment} · classes counted {a_moment}$"))
     crates = page.locator("#hull .crate")
-    expect(crates, "the hold didn't stow a crate for each class holding anything").to_have_count(20)
+    expect(crates, "the hold didn't stow a crate for each class holding anything").to_have_count(
+        CRATES
+    )
     expect(page.locator("#log"), "the log didn't say the drive's wear").to_contain_text(
         "of the drive's rated life is used"
     )
     expect(page.locator("#stores"), "the stores didn't say the store").to_contain_text(
         "in 81,204 paths of the Nix store"
     )
+    expect(page.locator("#notes"), "a count with no notes said it had some").to_be_hidden()
 
 
 def test_the_disks_use_moves_as_the_daemon_reads_it_and_nothing_under_the_reader_does(
@@ -209,21 +286,86 @@ def test_the_disks_use_moves_as_the_daemon_reads_it_and_nothing_under_the_reader
     row.locator("summary").click()
     expect(row.locator("details"), "the row didn't open").to_have_attribute("open", "")
     row.evaluate("row => { row.dataset.seen = 'before'; }")
-    accounting_daemon.tell(
-        "disk-account",
-        changed=[
-            {
-                "key": day["key"],
-                "used_bytes": bytes_of(day, "used_bytes") + 14 * GIB,
-                "free_bytes": bytes_of(day, "free_bytes") - 14 * GIB,
-                "read_at": int(time.time()),
-            }
-        ],
-    )
+    # Fourteen GiB written since the count: the disk reads fuller, and no class has it yet.
+    accounting_daemon.tell("disk-account", changed=[since(day, 14 * GIB)])
     the_page_says(page, "70.7% full, past your line.", "the disk's new use wasn't heard")
     expect(row, "a reading drew the reader's row afresh").to_have_attribute("data-seen", "before")
     expect(row.locator("details"), "a reading shut the row").to_have_attribute("open", "")
     the_keys_are_on(page, "class:rest of home", "a reading took the keys off the reader's row")
+    figure = '#manifest > li[data-key="{}"] .holds .figure'
+    expect(
+        page.locator(figure.format("uncounted")), "what was written wasn't said as uncounted"
+    ).to_have_text("14.0")
+    expect(
+        page.locator(figure.format("own")), "what was written was booked to the filesystem"
+    ).to_have_text("51.3")
+    expect(page.locator("#sum"), "the sum said something had gone").not_to_contain_text("gone")
+
+
+def test_what_is_cleared_by_day_is_said_as_gone_since_the_count_with_the_cargo_under_the_water(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    # A hundred GiB cleared since the count: the disk reads emptier, the classes as counted.
+    accounting_daemon.tell("disk-account", changed=[since(day, -100 * GIB)])
+    the_page_says(page, "58.7% full, four over.", "the disk's new use wasn't heard")
+    expect(page.locator("#sum"), "the sum didn't say what has gone").to_contain_text(
+        "559.4 GiB in the hold and 393.5 GiB open make the disk's 952.9 GiB. The classes were "
+        "counted"
+    )
+    expect(page.locator("#sum"), "the sum didn't say how much has gone").to_contain_text(
+        "and 100.0 GiB has gone since: the rows above still hold it, until the next count."
+    )
+    expect(page.locator("#hull"), "the hold didn't say what has gone").to_contain_text(
+        "100.0 GiB gone since the count"
+    )
+    level, top, crates = page.evaluate(WATER_AND_CRATES)
+    assert crates == CRATES, f"the hold stowed {crates} crates"
+    assert top >= level - 0.05, f"a crate stands at {top}, over the water at {level}"
+    assert top <= level + 1.5, f"the cargo stops at {top}, short of the water at {level}"
+
+
+def test_the_moments_are_said_again_as_the_clock_moves_with_nothing_told_and_nothing_shifting(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    # The afternoon of the day, on this machine's clock, which is the browser's too.
+    now = datetime(2026, 12, 10, 14, 5).astimezone()
+    read, counted = now.replace(minute=4), now.replace(hour=6, minute=32)
+    times = {"read_at": int(read.timestamp()), "counted_at": int(counted.timestamp())}
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], **times}])
+    root, _ = disk_served
+    for size in SIZES:
+        opened = Opened(
+            browser, f"{root}disk/", size, "dark", lambda page: page.clock.install(time=now)
+        )
+        try:
+            opened.first(drawn)
+            page = opened.page
+            stamps, lede = page.locator("#stamps"), page.locator("#lede")
+            expect(stamps, "the stamps missaid the day").to_have_text(
+                "Disk read at 14:04 · classes counted at 06:32"
+            )
+            expect(lede, "the lede missaid the day").to_contain_text("One folder is past its own")
+            page.evaluate(SHIFT_WATCHED)
+            # Past midnight, with the daemon telling nothing: only the clock moved.
+            page.clock.fast_forward("10:00:00")
+            expect(stamps, "a reading from before midnight still read as today's").to_have_text(
+                "Disk read yesterday at 14:04 · classes counted yesterday at 06:32"
+            )
+            # Past the next, when the count has missed a night.
+            page.clock.fast_forward("24:00:00")
+            expect(stamps, "a count never turned old without a new record").to_have_text(
+                "Disk read on 10 Dec at 14:04 · classes counted on 10 Dec at 06:32, two nights ago"
+            )
+            expect(lede, "the lede never said the count is old").to_contain_text(
+                "The count is two nights old."
+            )
+            the_page_says(page, SAID, "the clock's move changed the disk's sentence")
+            shifted = page.evaluate(SHIFTED)
+            assert shifted == [], f"saying the moments again at {size} shifted the page {shifted}"
+        finally:
+            opened.close()
 
 
 def test_a_class_counted_anew_changes_its_own_row(
@@ -259,11 +401,13 @@ def test_a_daemon_that_stops_is_said_broken_with_the_account_kept_then_live(
     the_page_stands(page, "live")
     accounting_daemon.leave()
     the_page_stands(page, "broken")
-    page.wait_for_timeout(REDRAWN_MS)
+    # The page writes how it stands and what it draws in the one task, so both are read now.
     the_page_says(page, SAID, "the broken page lost its disk")
     expect(page.locator("#manifest > li"), "the broken page lost its rows").to_have_count(ROWS)
     accounting_daemon.start()
     the_page_stands(page, "live", BACK_MS)
+    the_page_says(page, SAID, "the page back live lost its disk")
+    expect(page.locator("#manifest > li"), "the page back live lost its rows").to_have_count(ROWS)
     # A reading after it's back shows the watch delivers again, not just the old page.
     change = {
         "key": day["key"],
@@ -282,8 +426,15 @@ def test_a_server_that_goes_is_said_stale_with_the_account_kept(
     _, server = disk_served
     disk_opened.loses(server)
     the_page_stands(page, "stale")
-    page.wait_for_timeout(REDRAWN_MS)
     the_page_says(page, SAID, "the stale page lost its disk")
+    # Nothing more is told a stale page, so what follows is its own next try at the
+    # server, which the browser logs as it fails: the account must outlast that too.
+    with page.expect_console_message(
+        lambda line: "WebSocket connection to" in line.text, timeout=BACK_MS
+    ):
+        pass
+    the_page_says(page, SAID, "the stale page lost its disk as it tried again")
+    expect(page.locator("#manifest > li"), "the stale page lost its rows").to_have_count(ROWS)
 
 
 def never_reached(page: Page) -> None:
@@ -326,65 +477,173 @@ def test_a_disk_that_goes_leaves_none_drawn_as_if_it_stood(
     expect(page.locator("#stamps"), "the gone disk's stamps stayed").to_have_text(
         "Disk not yet read · classes not yet counted"
     )
-    accounting_daemon.tell("disk-account", changed=[laced(day)])
+    accounting_daemon.tell("disk-account", changed=[day])
     the_page_says(page, SAID, "the disk told again wasn't drawn")
     expect(page.locator("#manifest > li"), "the disk told again lost rows").to_have_count(ROWS)
 
 
-def test_what_the_feed_leaves_out_never_reaches_the_page(
-    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+def stray(day: Record) -> Record:
+    """Give what an older daemon told of places, where the daemon's record now has none."""
+    classes = with_class(day, "caches", {"roots": [NESTED]})
+    for each in classes:
+        items = each["items"]
+        assert isinstance(items, list), "a class's folders are a list"
+        each["items"] = [{**item, "name": NESTED} for item in items]
+    store = copy.deepcopy(day["store"])
+    assert isinstance(store, dict), "the day's store is an object"
+    store["store"] = NESTED
+    store["other_roots"] = [{**root, "name": NESTED} for root in store["other_roots"]]
+    return {
+        "key": day["key"],
+        "path": UNDECLARED,
+        "swap_files": [{"path": UNDECLARED, "bytes": GIB, "used_bytes": GIB}],
+        "classes": classes,
+        "count_notes": [f"{NESTED} is reached through a link, so nothing is counted as it"],
+        "budgets": [{**held, "item": NESTED} for held in listed(day, "budgets")],
+        "budgets_unread": f"{NESTED}: expected a size at line 3",
+        "store": store,
+    }
+
+
+def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
-    page = disk_opened.page
-    the_page_says(page, SAID, "the page missaid the day's disk")
     declared = set(json.loads(os.environ["DISK_KINDS"])["disk-account"]["fields"])
-    told = set(day) - {"key"}
-    assert told <= declared, f"the day tells {told - declared}, which the feed doesn't declare"
-    assert declared - told <= {"budgets_unread"}, (
+    told = set(day) - {"key", "kind"}
+    assert told - declared == {"swap_files"}, (
+        f"of what the day tells, the feed leaves out {told - declared}, where it should leave "
+        "out the swap files, which the page draws nothing from, and those alone"
+    )
+    assert declared <= told, (
         f"the feed declares {declared - told}, which the day never tells, so no test reads it"
     )
-    # Names where the command's own answer has them, inside what the feed does pass.
-    named = with_class(day, "caches", {"roots": [LEFT_OUT]})
-    for each in named:
-        assert isinstance(each, dict), "a class is an object"
-        each["items"] = [{**item, "name": LEFT_OUT} for item in each["items"]]
-    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "classes": named}])
-    page.wait_for_timeout(REDRAWN_MS)
-    for row in page.locator("#manifest summary").all():
-        row.click()
-    assert LEFT_OUT not in page.content(), "a path or a folder's name reached the page"
+    # Every line the feed sends the page, to see what the declaration itself keeps back.
+    heard: list[str] = []
+
+    def listening(page: Page) -> None:
+        def opened(socket: WebSocket) -> None:
+            socket.on("framereceived", lambda line: heard.append(str(line)))
+
+        page.on("websocket", opened)
+
+    root, _ = disk_served
+    opened = Opened(browser, f"{root}disk/", SIZES[-1], "dark", listening)
+    try:
+        opened.first(drawn)
+        page = opened.page
+        accounting_daemon.tell("disk-account", changed=[stray(day)])
+        expect(page.locator("#notes"), "the count's notes weren't said as how many").to_have_text(
+            "The count had one note on what this machine declares. "
+            "disk-guard account in a terminal says it."
+        )
+        # Then the budgets gone, as where the config wouldn't read, which is when why is told.
+        accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "budgets": None}])
+        the_page_says(page, "69.2% full, held to no line.", "unread budgets weren't heard")
+        expect(page.locator("#caveat"), "unread budgets weren't said over the rows").to_have_text(
+            "What this machine holds the disk to couldn't be read, so nothing here is judged "
+            "against it. disk-guard account in a terminal says why."
+        )
+        # Both changes are drawn, each by what it says in words, so every fold now holds
+        # whatever the page made of them.
+        for row in page.locator("#manifest summary").all():
+            row.click()
+        drawn_now = page.content()
+        for place in (NESTED, UNDECLARED):
+            assert place not in drawn_now, f"{place}, which an older daemon told, was drawn"
+        # The feed passes a declared field whole, so the page is what draws no name out of
+        # one, and the daemon is what tells none. Were this to fail, the feed has begun to
+        # trim inside a field, and disk.nix's note on it wants saying so.
+        assert any(NESTED in line for line in heard), (
+            "the feed's lines weren't heard, or it no longer passes a declared field whole"
+        )
+        assert not any(UNDECLARED in line for line in heard), (
+            "the feed passed a field disk.nix doesn't declare: a path asked of, or a swap file's"
+        )
+    finally:
+        opened.close()
 
 
-def test_a_classs_words_are_drawn_as_words(
+def test_a_record_the_page_cant_read_is_said_so_while_the_rest_stays_drawn(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
 ) -> None:
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
-    # Markup, and a quote that would break out of an attribute it's written into.
-    hostile = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
+    standing = page.locator("#standing")
+    expect(standing, "a whole answer was said as unread").not_to_contain_text("Couldn't read")
+    # A second disk told with no size, as a daemon half started tells one.
+    half = {"key": "disk-account:/home", "schema": day["schema"]}
+    accounting_daemon.tell("disk-account", changed=[half])
+    expect(standing, "a record with no size wasn't said as unread").to_contain_text(
+        "Couldn't read: disk-account:/home, which names no disk or says no size and room.",
+        timeout=PACE_MS,
+    )
+    the_page_stands(page, "live")
+    the_page_says(page, SAID, "a record the page couldn't read took the disk's place")
+    expect(page.locator("#manifest > li"), "the disk it could read lost rows").to_have_count(ROWS)
+    expect(page.locator("#disks"), "a disk it couldn't read was a place to go").to_be_hidden()
+    # Told whole, it is read, and nothing is left said of it.
+    accounting_daemon.tell("disk-account", changed=[{**day, "key": "disk-account:/home"}])
+    expect(page.locator("#disks a"), "the disk told whole wasn't a place").to_have_count(2)
+    expect(standing, "a record told whole was still said as unread").not_to_contain_text(
+        "Couldn't read"
+    )
+
+
+def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    # The class furthest past its line, which the lede names, under hostile words.
+    classes = with_class(day, "rest of home", {"name": HOSTILE, "made_by": HOSTILE, "for": HOSTILE})
+    store = copy.deepcopy(day["store"])
+    assert isinstance(store, dict), "the day's store is an object"
+    store["kinds"] = [{"name": HOSTILE, "roots": 1, "alone_bytes": GIB, "shared_bytes": GIB}]
+    # A second drive, so each is said by its name, and a day that is no date.
+    written = listed(day, "written")
+    for each in written:
+        disks = each["disks"]
+        assert isinstance(disks, list), "a day's drives are a list"
+        disks.append({"name": HOSTILE, "written_bytes": GIB})
+    written.append({"day": HOSTILE, "swapped_out_bytes": GIB, "disks": []})
     change = {
         "key": day["key"],
-        "classes": with_class(
-            day, "swap files", {"name": hostile, "made_by": hostile, "for": hostile}
-        ),
-        "count_notes": [hostile],
-        "lines": [{"name": hostile, "bytes": GIB}],
+        "classes": classes,
+        "budgets": with_budget(day, "rest of home", {"class": HOSTILE}),
+        "lines": [{"name": HOSTILE, "bytes": GIB}],
+        "store": store,
+        "written": written,
     }
     accounting_daemon.tell("disk-account", changed=[change])
-    row = page.locator("#manifest > li").nth(1)
+    # A second disk whose mount is hostile, which the disks' row draws from its key.
+    other = {**day, "key": f"disk-account:{HOSTILE}"}
+    accounting_daemon.tell("disk-account", changed=[other])
+    row = page.locator("#manifest > li").nth(2)
     expect(row.locator(".nm"), "the class's name never reached its row").to_have_text(
-        hostile, timeout=PACE_MS
+        HOSTILE, timeout=PACE_MS
     )
     row.locator("summary").click()
-    expect(
-        row.locator(".facts dd").first, "the class's words never reached its fold"
-    ).to_contain_text(hostile)
-    expect(page.locator("#notes"), "the count's note never reached the page").to_contain_text(
-        hostile
-    )
-    # Past a redraw, so the hold, the row and the folds have each drawn every field.
-    page.wait_for_timeout(REDRAWN_MS)
+    for where, part in {
+        "the lede, which names the class furthest past its line": page.locator("#lede"),
+        "the class's fold": row.locator(".facts dd").first,
+        "the disk's own lines": page.locator("#lines"),
+        "the log, which says a drive by its name": page.locator("#log"),
+        "the log's chart, which says its last day": page.locator("#log svg.days").first,
+        "the stores, which say a kind by its name": page.locator("#stores"),
+        "the disks, which say a mount": page.locator("#disks"),
+    }.items():
+        expect(part, f"the hostile words never reached {where}").to_contain_text(
+            HOSTILE, timeout=PACE_MS
+        )
+    # The disk asked for by a hostile address and not told, which the sentence names.
+    page.evaluate("mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }", "<b>Hull")
+    the_page_says(page, "No account of <b>Hull.", "a disk not told wasn't said by its mount")
+    expect(page.locator("#lede"), "the disks told weren't offered").to_contain_text(HOSTILE)
+    # And the hostile disk itself, drawn whole.
+    page.locator("#disks a").nth(1).click()
+    the_page_says(page, SAID, "the hostile disk wasn't shown")
     markup = page.locator('b:has-text("Hull"), img[src="x"], [onmouseover]')
-    expect(markup, "a class's words were drawn as markup somewhere").to_have_count(0)
+    expect(markup, "a record's words were drawn as markup somewhere").to_have_count(0)
 
 
 def test_the_keys_step_the_rows_go_to_what_is_over_and_open_one(disk_opened: Opened) -> None:
@@ -463,6 +722,53 @@ def test_a_second_disk_is_a_place_to_go(
     )
     page.keyboard.press("1")
     the_page_says(page, SAID, "1 didn't show the first disk again")
+
+
+def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_told_is_said(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    home = copy.deepcopy(day)
+    home["key"] = "disk-account:/home"
+    home["used_bytes"] = bytes_of(day, "used_bytes") - 200 * GIB
+    home["free_bytes"] = bytes_of(day, "free_bytes") + 200 * GIB
+    accounting_daemon.tell("disk-account", changed=[home])
+    places = page.locator("#disks a")
+    expect(places, "the second disk wasn't shown as a place").to_have_count(2, timeout=PACE_MS)
+    page.keyboard.press("2")
+    the_page_says(page, "48.2% full, four over.", "2 didn't show the second disk")
+    # The skip link's address names the manifest and no disk.
+    page.locator("a.skip").focus()
+    page.keyboard.press("Enter")
+    expect(page, "the skip link didn't go to the manifest").to_have_url(re.compile(r"#main$"))
+    # A reading of the second disk after it: were the first shown now, this would change
+    # nothing on the page, so its showing proves which disk stayed.
+    less = {
+        "key": home["key"],
+        "used_bytes": bytes_of(home, "used_bytes") - 10 * GIB,
+        "free_bytes": bytes_of(home, "free_bytes") + 10 * GIB,
+    }
+    accounting_daemon.tell("disk-account", changed=[less])
+    the_page_says(page, "47.2% full, four over.", "the skip link swapped the disk shown")
+    expect(places.nth(1), "the second disk was no longer the one shown").to_have_attribute(
+        "aria-current", "page"
+    )
+    # The disk shown goes: the page says so, and shows no other in its place.
+    accounting_daemon.tell("disk-account", gone=[str(home["key"])])
+    the_page_says(page, "No account of /home.", "a disk no longer told wasn't said so")
+    expect(page.locator("#lede"), "the disks still told weren't offered").to_contain_text(
+        "Its daemon tells nothing of the disk this address names, which may be unmounted. "
+        "It tells of /."
+    )
+    expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
+    expect(page.locator("#stamps"), "the stamps were another disk's").to_have_text("")
+    expect(places, "the one disk told wasn't a place to go").to_have_count(1)
+    expect(page.locator("#disks"), "the disks told weren't shown").to_be_visible()
+    # The link in the sentence goes to the disk that is told.
+    page.locator("#lede a").click()
+    the_page_says(page, SAID, "the disk still told wasn't shown when asked for")
+    expect(page.locator("#disks"), "one disk was shown as a place to go").to_be_hidden()
 
 
 def test_the_disks_page_keeps_to_its_budget(browser: Browser, disk_served: Served) -> None:

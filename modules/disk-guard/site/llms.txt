@@ -13,6 +13,7 @@
 - The data: the disk-account daemon's `disk-account` records, one a disk,
   which the page watches live over the sites' server at /feed/disk. An
   agent on the machine runs `disk-guard account --json` itself for the
-  same account, with the paths and folders' names the feed leaves out.
+  same account, with the paths, the folders' names and the count's notes
+  the daemon leaves out.
 - [The machines](../system/): every machine, and how each stands.
 - [All his sites](../llms.txt): the home this page sits in.

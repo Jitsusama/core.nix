@@ -1,15 +1,22 @@
 // What the guard keeps beside its count of a disk, as the disk's page reads
 // it from the account: what each drive was written each day and what it
-// last said of its wear, the most swap in use each day, and what keeps the
-// Nix store, each kind of root said by what it's for, never by a name or a
-// path.
+// last said of its wear, each drive known by the name the kernel gives it,
+// since a day holds only the drives that were there; what memory the
+// machine swapped out that day, which is no one drive's; the most swap in
+// use each day; and what keeps the Nix store, each kind of root said by
+// what it's for or else by its kind's name, never by a root's own link.
 
 import type { Fields } from "../../local-sites/kit/records.ts";
 import { number, object, text } from "../../local-sites/kit/records.ts";
 import { count, listed } from "./read.ts";
 
+/** A day as the guard names one: "2026-12-10". */
+const DATED = /^\d{4}-\d{2}-\d{2}$/u;
+
 /** What one drive was written in a day, and what it last said of its wear. */
 interface Drive {
+  /** The kernel's name for it, which is what makes it the same drive on another day. */
+  readonly name: string;
   readonly written: number;
   readonly discarded: number | null;
   readonly usedPercent: number | null;
@@ -20,7 +27,9 @@ interface Drive {
 /** One day of the drives' log, by the day in UTC. */
 interface Day {
   readonly day: string;
+  /** What memory the machine swapped out, to whichever drive or to none. */
   readonly swappedOut: number;
+  /** The drives that were there that day, which needn't be another day's. */
   readonly drives: readonly Drive[];
 }
 
@@ -34,6 +43,8 @@ interface Peak {
 
 /** One kind of root that keeps the Nix store, said by what it's for. */
 interface Keeper {
+  /** The kind's name, as the machine declared it or the guard's own for the rest. */
+  readonly name: string;
   readonly roots: number;
   readonly alone: number;
   readonly shared: number;
@@ -47,20 +58,21 @@ interface Store {
   readonly paths: number;
   readonly bytes: number;
   readonly keepers: readonly Keeper[];
-  readonly moreRoots: number;
-  readonly moreAlone: number;
   readonly unrootedPaths: number;
   readonly unrooted: number;
   readonly shared: number;
 }
 
+/** A day's drives. One with no name can't be followed to another day, so it isn't kept. */
 function drivesOf(day: Fields): readonly Drive[] {
   return listed(day, "disks").flatMap((disk) => {
+    const name = text(disk, "name");
     const written = count(disk, "written_bytes");
-    return written === undefined
+    return name === undefined || written === undefined
       ? []
       : [
           {
+            name,
             written,
             discarded: count(disk, "discarded_bytes") ?? null,
             usedPercent: count(disk, "used_percent") ?? null,
@@ -80,6 +92,21 @@ function daysOf(record: Fields): readonly Day[] {
       : [{ day, swappedOut: count(said, "swapped_out_bytes") ?? 0, drives: drivesOf(said) }];
   });
   return days.sort((one, other) => one.day.localeCompare(other.day));
+}
+
+/** The day `now`, in seconds since 1970, falls on in UTC, as the guard names its days. */
+function dayAt(now: number): string {
+  return new Date(now * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * The days up to today's. The guard keeps a day dated after today, which a clock
+ * that ran ahead left, and its command says none until the calendar reaches it;
+ * neither does the page. A day that is no date is kept, and said as written.
+ */
+function upTo(days: readonly Day[], now: number): readonly Day[] {
+  const today = dayAt(now);
+  return days.filter((day) => !DATED.test(day.day) || day.day <= today);
 }
 
 function peaksOf(record: Fields): readonly Peak[] {
@@ -104,6 +131,7 @@ function storeOf(record: Fields): Store | null {
     return null;
   }
   const keepers = listed(said, "kinds").map((kind) => ({
+    name: text(kind, "name") ?? "",
     roots: count(kind, "roots") ?? 0,
     alone: count(kind, "alone_bytes") ?? 0,
     shared: count(kind, "shared_bytes") ?? 0,
@@ -116,8 +144,6 @@ function storeOf(record: Fields): Store | null {
     paths,
     bytes,
     keepers,
-    moreRoots: count(said, "more_roots") ?? 0,
-    moreAlone: count(said, "more_alone_bytes") ?? 0,
     unrootedPaths: count(said, "unrooted_paths") ?? 0,
     unrooted: count(said, "unrooted_bytes") ?? 0,
     shared: count(said, "shared_bytes") ?? 0,
@@ -125,4 +151,4 @@ function storeOf(record: Fields): Store | null {
 }
 
 export type { Day, Drive, Keeper, Peak, Store };
-export { daysOf, peaksOf, storeOf };
+export { daysOf, peaksOf, storeOf, upTo };

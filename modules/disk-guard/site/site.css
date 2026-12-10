@@ -204,14 +204,36 @@ html:not([data-theme="light"]) body {
 }
 
 /* When the disk was read and when its classes were counted, on the page's
-   face beside how live it is, on a line of their own so they never move it. */
+   face beside how live it is, on a line of their own so they never move it.
+   The line spans the head rather than hugging its words, so it stays where it
+   is as they lengthen: said again each minute, "at 14:04" becomes "on 10 Dec
+   at 14:04". */
 .page-head .standing {
   justify-content: center;
+  inline-size: 100%;
 }
 
 #stamps {
   flex-basis: 100%;
+  /* Its line stays while it has nothing to say, as of a disk asked for and not told. */
+  min-block-size: 1lh;
   color: var(--muted);
+}
+
+/* Their words lengthen as their moments age, "at 14:04" to "on 10 Dec at 14:04" and
+   then the count's nights, and they are said again each minute. So a narrow page
+   keeps the lines the longest of them takes, and nothing under them moves at
+   midnight. */
+@media (max-width: 40rem) {
+  #stamps {
+    min-block-size: 2lh;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  #stamps {
+    min-block-size: 3lh;
+  }
 }
 
 html:not(.js) .page-head .keys {
