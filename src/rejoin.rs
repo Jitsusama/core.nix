@@ -5662,31 +5662,35 @@ mod tests {
 
     // A test lead's row of 10 December 2026: the exact times of the
     // cases of a join's telling are counted from these waits, so a
-    // change to one says here first which of them it moves.
+    // change to one says here first which of them it moves. A window
+    // asks whether its session runs for `settles`, and the case of
+    // Ctrl+C pressed a second into that asking leans on it being
+    // longer than a second.
     #[test]
     fn the_waits_a_join_tells_its_window_by_are_a_second_doubling_to_thirty() {
         let waits = Waits::default();
 
         assert_eq!(
-            (waits.first, waits.most, waits.held),
+            (waits.first, waits.most, waits.held, waits.settles),
             (
                 Duration::from_secs(1),
                 Duration::from_secs(30),
-                Duration::from_secs(45)
+                Duration::from_secs(45),
+                Duration::from_secs(2)
             ),
-            "first, most and held"
+            "first, most, held and settles"
         );
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_node_that_says_on_after_keeping_a_window_is_read_to_its_end() {
         // A test lead's row of 10 December 2026: what a node says
-        // after it keeps a word is read as bytes, so a line of more
-        // than a reader holds, none of it text, is read through to
-        // the node letting it go, and a word kept 46 s is told again
-        // a second on, as one that said nothing more. Read as lines,
-        // that first line would end the reading at once, and the join
-        // would ask again while the node still kept its word.
+        // after it keeps a word is read as bytes, so a long line,
+        // none of it text, is read through to the node letting it
+        // go, and a word kept 46 s is told again a second on, as one
+        // that said nothing more. Read as lines, that first line
+        // would end the reading at once, and the join would ask again
+        // while the node still kept its word.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let node = dir.path().join("work.sock");
         let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
