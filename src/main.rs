@@ -16030,8 +16030,8 @@ mod tests {
 
         use super::super::{
             Keyed, KeysAsk, REFUSED_TAIL, Unopened, answer_asked, attach_named, attach_next,
-            attach_through, dated_lately, hold_off, judged, keep_anothers, maker_kept, run_link,
-            said_of, through_here,
+            attach_through, dated_lately, hold_off, judged, keep_anothers, kept_asked_of,
+            maker_kept, run_link, said_of, through_here,
         };
         use super::dialled;
 
@@ -16800,6 +16800,51 @@ mod tests {
             );
             assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied);
             assert!(judged(Ok(7), 7).is_ok(), "its own account is asked");
+        }
+
+        // `holds kept` says what a node brings back after a boot, and
+        // a hand or an agent acts on its word, so whose word it is is
+        // judged before anything is asked. On 10 December 2026 a
+        // socket another account laid under the temporary folder,
+        // where a command given no runtime folder looks, said nothing
+        // was kept and was believed. No whole run can hold this, since
+        // a test serves no socket as another account, so each arm of
+        // the judgement is held here: the asker's own account and
+        // root's are asked; root asks another's only where it chose
+        // the place; and no other end is asked, one the system says
+        // no account of among them, even of root where it chose.
+        #[test]
+        fn holds_kept_asks_its_own_account_root_and_what_root_chose_and_no_other() {
+            let by = |account: u32| Ok(account);
+            let unsaid = || Err(std::io::Error::other("no credentials here"));
+            let another = |this: u32| {
+                format!(
+                    "what answers there runs as account 7001 and not this one's ({this}), so \
+                     it isn't asked"
+                )
+            };
+
+            assert!(kept_asked_of(by(7000), 7000, false).is_ok(), "its own");
+            assert!(kept_asked_of(by(0), 7000, false).is_ok(), "root's");
+            assert!(kept_asked_of(by(0), 0, false).is_ok(), "root of root");
+            assert!(kept_asked_of(by(7001), 0, true).is_ok(), "root chose");
+
+            let found = kept_asked_of(by(7001), 0, false).expect_err("root only found it");
+            assert_eq!(found.to_string(), another(0));
+            let named = kept_asked_of(by(7001), 7000, true).expect_err("named by no root");
+            assert_eq!(named.to_string(), another(7000));
+            assert_eq!(named.kind(), std::io::ErrorKind::PermissionDenied);
+            let looked = kept_asked_of(by(7001), 7000, false).expect_err("another's");
+            assert_eq!(looked.to_string(), another(7000));
+            for (this, placed) in [(0, true), (0, false), (7000, true), (7000, false)] {
+                let refused = kept_asked_of(unsaid(), this, placed).expect_err("no account");
+                assert_eq!(
+                    refused.to_string(),
+                    "what answers there runs as no account the system says (no credentials \
+                     here), so it isn't asked",
+                    "asked as {this}, chosen {placed}"
+                );
+            }
         }
     }
 }
