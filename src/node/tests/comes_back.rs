@@ -1521,3 +1521,42 @@ async fn a_line_keeps_where_its_holds_folder_stood() {
         "where its folder stood: {kept}"
     );
 }
+
+// The folder a hold's folder lies in may be one this account passes
+// through and can't list, as another account's folder often is. The
+// node asks where it stands by looking at it, never by reading it,
+// so such a line keeps the folder's own number and its filesystem
+// as any other does, and isn't left on its device alone.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_line_keeps_where_its_folder_stood_in_a_folder_its_account_can_only_pass_through() {
+    if rustix::process::geteuid().is_root() {
+        // Root reads every folder, so nothing here tells the two apart.
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let quay = dir.path().join("quay");
+    fs::create_dir_all(quay.join("harbour")).expect("the folder its hold runs in");
+    fs::set_permissions(&quay, fs::Permissions::from_mode(0o300)).expect("passed through alone");
+    holds(dir.path(), "k2", &json!({"folder": quay.join("harbour")}));
+    stands_in(&store, dir.path(), ("s-k2", "LANE32"), "k2", &json!({}));
+    let mut kept = Value::Null;
+    for _ in 0..300 {
+        looks(&skiff);
+        kept = line(dir.path(), "k2").expect("the hold is kept");
+        if kept["stood"].get("inode").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let found = fs::metadata(&quay).expect("the folder it lies in");
+    fs::set_permissions(&quay, fs::Permissions::from_mode(0o700)).expect("its own again");
+
+    assert_eq!(
+        kept["stood"]["inode"],
+        json!(found.ino()),
+        "the number the folder it lies in goes by: {kept}"
+    );
+}
