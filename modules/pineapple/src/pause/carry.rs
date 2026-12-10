@@ -239,7 +239,18 @@ pub(super) struct Failed {
     pub(super) why: String,
     pub(super) never_ran: bool,
     alone: bool,
-    pub(super) refused: bool,
+    refused: bool,
+}
+
+impl Failed {
+    /// Whether what was asked may have landed there all the same, so
+    /// that its undoing is owed: not where mycelium never ran it or put
+    /// it to no node, nor where the failure is the stop's alone, each
+    /// cause of which leaves nothing there. A cause named the stop's
+    /// alone that may leave something there is to be told apart here.
+    pub(super) fn may_have_landed(&self) -> bool {
+        !(self.never_ran || self.alone)
+    }
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this

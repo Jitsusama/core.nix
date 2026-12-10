@@ -468,9 +468,11 @@ fn steps(
             machines_left.push(machine.kept());
             took.push(one);
         }
-        // Otherwise the resume never ran there, and nothing says the stop
-        // did, as a stop kept before it was asked can't: there is nothing
-        // to undo, so it isn't tried again.
+        // Otherwise the resume can't have landed there, never run, sent
+        // by no link, refused by the machine's node or never started by
+        // the client here, and nothing says the stop did, as a stop kept
+        // before it was asked can't: there is nothing to undo, so it
+        // isn't tried again.
     }
     if took.iter().all(|one| one.failed.is_empty()) {
         paused["undone"] = json!(at);
