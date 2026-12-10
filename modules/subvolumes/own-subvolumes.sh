@@ -48,7 +48,7 @@ EXAMPLES
   own-subvolumes --after-quit move.service ~/.config/Slack
       wait until nothing holds the folder and no writer
       named runs, then start move.service again
-  own-subvolumes --kept ~/.config/google-chrome ~/.config/Slack
+  own-subvolumes --kept ~/.config/Slack ~/.mozilla
       remove each folder's copies kept past three days, and
       move nothing
 

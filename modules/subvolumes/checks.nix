@@ -3,7 +3,6 @@
 # proves. That a folder really moves, and its copy is kept under a stamped
 # name, is the VM test's to show (tests/vm/disks/subvolumes.nix).
 {
-  account,
   bareNixos,
   holds,
   lib,
@@ -27,9 +26,10 @@ onLinux {
   # account's manager starts.
   kept-folders-are-removed-each-day =
     let
+      # The one account of a workstation naming these folders beside its own.
       naming =
         folders:
-        account (bareNixos [
+        (bareNixos [
           self.nixosModules.workstation
           {
             home-manager.users.someone = {
@@ -37,7 +37,7 @@ onLinux {
               jitsusama.subvolumes.folders = folders;
             };
           }
-        ]);
+        ]).config.home-manager.users.someone;
       home = naming { "some folder" = { }; };
       # With none named the run would be asked wrongly each day, and fail.
       none = naming (lib.mkForce { });
