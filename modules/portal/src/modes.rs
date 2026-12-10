@@ -194,8 +194,9 @@ impl Fold {
 }
 
 /// How Normal's cursor moves, each as Vim's key of the same work
-/// moves one: by a square or a line, to a word's start or end, by
-/// Vim's small word or its big one, to an end of its line or its
+/// moves one: by a square or a line, to a word's start or end or back
+/// to the end of the one before, by Vim's small word or its big one,
+/// to an end of its line or its
 /// first letter, by paragraphs, to the next line that holds nothing or the one before,
 /// to a letter of its line, or to the other end of a bracket on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,6 +211,8 @@ pub enum Motion {
     BigWordOn,
     BigWordBack,
     BigWordEnd,
+    WordEndBack,
+    BigWordEndBack,
     LineStart,
     LineFirst,
     LineEnd,
@@ -1149,8 +1152,8 @@ impl Modes {
             _ if between.is_some() => between.unwrap_or_default(),
             // Vim's own key for a page's outline.
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
-            // And its two for the cursor's word inside longer ones.
-            (Some('g'), KeyCode::Char(way @ ('*' | '#'))) if plain => within(way == '#', count),
+            // And its four for the cursor's word and the word before.
+            (Some('g'), KeyCode::Char(to @ ('*' | '#' | 'e' | 'E'))) if plain => after_g(to, count),
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -1532,11 +1535,20 @@ fn moves(letter: char, count: Option<u32>) -> Does {
     }
 }
 
-/// What `*` or `#` does after `g`: the word under the cursor is
-/// sought wherever it is, on or back, as many matches as counted.
-fn within(back: bool, count: Option<u32>) -> Vec<Does> {
+/// What one of four keys does after `g`: at `*` or `#` the word
+/// under the cursor is sought wherever it is, on or back, and at `e`
+/// or `E` the cursor goes back to the end of the word before, by
+/// Vim's small word or its big one; each as many times as counted.
+fn after_g(key: char, count: Option<u32>) -> Vec<Does> {
     let times = count.unwrap_or(1);
-    vec![Does::Seek(Seek::Part { back, times })]
+    vec![match key {
+        'e' => Does::Go(Motion::WordEndBack, times),
+        'E' => Does::Go(Motion::BigWordEndBack, times),
+        way => Does::Seek(Seek::Part {
+            back: way == '#',
+            times,
+        }),
+    }]
 }
 
 /// What a key that puts a line at a row of the view does: the line
@@ -3659,6 +3671,30 @@ mod tests {
         // The count was spent with its key: the next has none.
         assert_eq!(sought(&mut modes, &[letter('*')]), word(false, 1));
         assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn g_before_e_goes_back_to_the_end_of_the_word_before_as_many_as_counted() {
+        let mut modes = normal();
+        let went = |motion, times| [Does::Go(motion, times)];
+        let small = pressed(&mut modes, &[letter('g'), letter('e')]);
+        assert_eq!(small, went(Motion::WordEndBack, 1));
+        let big = pressed(&mut modes, &[letter('g'), key(KeyCode::Char('E'), SHIFT)]);
+        assert_eq!(big, went(Motion::BigWordEndBack, 1));
+        // A count before g waits with it and is that many words.
+        let counted = [letter('4'), letter('g'), letter('e')];
+        assert_eq!(pressed(&mut modes, &counted), went(Motion::WordEndBack, 4));
+        // The pair and its count are spent: the key alone is its own.
+        assert_eq!(
+            pressed(&mut modes, &[letter('e')]),
+            went(Motion::WordEnd, 1)
+        );
+        // While selecting the pair is Normal's, and the selection
+        // stays for its end to follow the cursor.
+        pressed(&mut modes, &[letter('v')]);
+        let selecting = pressed(&mut modes, &[letter('g'), letter('e')]);
+        assert_eq!(selecting, went(Motion::WordEndBack, 1));
+        assert!(modes.selects().is_some(), "g e ended the selection");
     }
 
     #[test]

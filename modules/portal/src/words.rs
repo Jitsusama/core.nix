@@ -1,5 +1,5 @@
-//! Vim's words on a cell's screen: where `w`, `b` and `e` take a
-//! cursor, and `W`, `B` and `E`; and its paragraphs, which the empty
+//! Vim's words on a cell's screen: where `w`, `b`, `e` and `ge` take
+//! a cursor, and `W`, `B`, `E` and `gE`; and its paragraphs, which the empty
 //! line its words stop at ends: where `}` and `{` take one.
 //!
 //! The screen's own word keys part words at a list of letters, each a
@@ -217,6 +217,33 @@ pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
     point
 }
 
+/// Where Vim's `ge` takes a cursor: the last square of the word
+/// before the one it's in, or the empty line before; with neither
+/// before it, the first square the screen holds.
+pub fn end_back<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+    let kind = |point: Point| word.kind(screen.grid()[point].c);
+    let started = kind(from);
+    let mut point = from;
+    // Back out of the word it's in.
+    loop {
+        let Some((next, ended)) = before(screen, point) else {
+            return point;
+        };
+        point = next;
+        if started == Kind::Blank || ended || kind(point) != started {
+            break;
+        }
+    }
+    // Over the blanks to the word before, a line that ends being one.
+    while kind(point) == Kind::Blank && !empty_line(screen, point) {
+        match before(screen, point) {
+            Some((next, _)) => point = next,
+            None => break,
+        }
+    }
+    point
+}
+
 /// Whether a letter is one of a word's: a letter, a figure or an
 /// underscore.
 pub fn lettered(letter: char) -> bool {
@@ -426,6 +453,60 @@ mod tests {
         });
         let columns: Vec<usize> = big.iter().map(|(_, column)| *column).collect();
         assert_eq!(columns, [3, 10, 15]);
+    }
+
+    /// Three screens: two of words over lines that hold nothing and
+    /// an indent, the second ending on a line that holds nothing,
+    /// and one whose first line, of thirty letters, the screen wraps
+    /// onto two rows.
+    const SCREENS: [&str; 3] = [
+        "on two  ab.cd\r\n\r\n  x (y\r\nz) end\r\n\r\nq",
+        "  a b\r\n\r\n\r\nc.d\r\ne\r\n",
+        "abcdefghijklmnopqrstuvwxyz  yz\r\nnext one\r\n\r\nc\r\nd",
+    ];
+
+    /// Where Neovim 0.12.6's `ge` and `gE` took its cursor on them,
+    /// an empty line between two screens' asks: from every square of
+    /// the first two and every third of the last, each key alone and
+    /// after a count of 2, 3 and 9. An ask is the cursor's line, from
+    /// one, and its square, from none, the keys, and after the equals
+    /// sign the line and square it went to.
+    const BACKED: &str = include_str!("words.neovim.txt");
+
+    #[test]
+    fn ge_goes_back_to_the_end_of_the_word_before_where_neovim_s_goes() {
+        let mut read = Vec::new();
+        for (lines, asks) in SCREENS.iter().zip(BACKED.split("\n\n")) {
+            let screen = screen(lines);
+            let wrapped = *lines == SCREENS[2];
+            // The last screen's first line is its first two rows.
+            let placed = |said: &str| {
+                let (line, column) = said.split_once(',').expect("a line and a square");
+                let line: i32 = line.parse().expect("a line");
+                let column: usize = column.parse().expect("a square");
+                match (wrapped, line) {
+                    (true, 1) => Point::new(Line(i32::from(column >= 20)), Column(column % 20)),
+                    (true, _) => Point::new(Line(line), Column(column)),
+                    _ => Point::new(Line(line - 1), Column(column)),
+                }
+            };
+            let differs = |ask: &&str| {
+                let (from, to) = ask.split_once('=').expect("an ask and its answer");
+                let (at, keys) = from.split_once(';').expect("a square and keys");
+                let times = keys.trim_end_matches(['g', 'e', 'E']).parse().unwrap_or(1);
+                let word = if keys.ends_with('E') {
+                    Word::Big
+                } else {
+                    Word::Small
+                };
+                let back = |point, _| end_back(&screen, point, word);
+                (0..times).fold(placed(at), back) != placed(to)
+            };
+            let differ: Vec<&str> = asks.split_whitespace().filter(differs).collect();
+            assert_eq!(differ, [""; 0], "Neovim's went elsewhere");
+            read.push(asks.split_whitespace().count());
+        }
+        assert_eq!(read, [224, 96, 128]);
     }
 
     #[test]

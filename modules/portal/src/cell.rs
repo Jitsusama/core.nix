@@ -1478,6 +1478,8 @@ fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
         Motion::BigWordOn => words::on(screen, stands, Word::Big),
         Motion::BigWordBack => words::back(screen, stands, Word::Big),
         Motion::BigWordEnd => words::end(screen, stands, Word::Big),
+        Motion::WordEndBack => words::end_back(screen, stands, Word::Small),
+        Motion::BigWordEndBack => words::end_back(screen, stands, Word::Big),
         Motion::LineStart => {
             // The screen's own key to a line's start stops first at
             // the start of a row the line wrapped onto: twice is the
@@ -2139,6 +2141,13 @@ mod tests {
             (Motion::BigWordEnd, 1, 10),
             (Motion::WordBack, 1, 8),
             (Motion::WordEnd, 2, 10),
+            // Back to the end of the word before, as Vim's `ge`
+            // goes, a run of marks being a word, and `gE` to the end
+            // before a blank.
+            (Motion::WordEndBack, 1, 9),
+            (Motion::WordEndBack, 2, 6),
+            (Motion::BigWordEndBack, 1, 3),
+            (Motion::BigWordEndBack, 3, 0),
         ];
         for (nth, (motion, times, column)) in goes.into_iter().enumerate() {
             joined.go(motion, times);

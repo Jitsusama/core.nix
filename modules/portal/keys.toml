@@ -177,7 +177,7 @@ does = "Right a square"
 act = "right"
 group = "moving"
 
-# The six that go by words are a group of their own inside Moving: the
+# The eight that go by words are a group of their own inside Moving: the
 # launcher lists no more than thirteen rows at a level, and with the two
 # that go by paragraphs Moving's own would be fourteen.
 [[key]]
@@ -213,6 +213,18 @@ group = "moving/words"
 [[key]]
 chord = "E"
 does = "To an end before a blank"
+group = "moving/words"
+
+# Back to the end of the word before, as his editor's two go after g:
+# a line that holds nothing is a stop, as it is for w and b.
+[[key]]
+chord = "g e"
+does = "Back to the end of the word before"
+group = "moving/words"
+
+[[key]]
+chord = "g E"
+does = "Back to an end before a blank"
 group = "moving/words"
 
 # To a letter of the cursor's line, as his editor's go to one: the key
@@ -916,7 +928,9 @@ group = "copying"
 # `y G` and `y g g` take whole lines to the last line and the first,
 # and after `y g g` the cursor rests on the first; after a count
 # either takes them to the line it names, the one the cursor's own
-# `G` goes to after that count. A search isn't here yet.
+# `G` goes to after that count. `y g e` and `y g E` take from the end
+# of the word before to the cursor's square, that square too. A search
+# isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
@@ -945,6 +959,16 @@ group = "copying/words"
 [[key]]
 chord = "y B"
 does = "Copy back to the blank before"
+group = "copying/words"
+
+[[key]]
+chord = "y g e"
+does = "Copy back to the end of the word before"
+group = "copying/words"
+
+[[key]]
+chord = "y g E"
+does = "Copy back to the end before the blank before"
 group = "copying/words"
 
 [[key]]
