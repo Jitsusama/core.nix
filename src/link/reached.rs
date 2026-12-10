@@ -177,19 +177,24 @@ impl Unheld {
 
 /// The name the file of SSH links written from the ways this node
 /// holds gives the machine a line reaches, which that machine said
-/// over this node's dial of the line, where no way kept bore it out
-/// as the line was first dialled ([`Lined::awaiting`]). It is
-/// weighed again as the link opens and as the ways kept change, by
+/// over this node's dial of the line, where no way kept bears it
+/// out as the link opens: one none bore out as the line was first
+/// dialled ([`Lined::awaiting`]), or one that held then
+/// ([`Lined::borne`]) whose way has moved or lapsed since, which
+/// held the far end of its old line once nothing spoke against it
+/// (our council on the first weighing, 000053: F1, F8, F11). It is
+/// weighed as the link opens and as the ways kept change, by
 /// the rule it was first weighed by ([`unborne`]): whom the way kept
 /// under the name was heard from and, as any far end of such a line
 /// is asked at its link's opening, whether the ways kept leave it
 /// the address its line reached. A way kept under the name at
 /// another address bears nothing out for the machine at this one,
 /// whoever it was heard from (our council on the weighing again,
-/// 000050: F1, F17, F20). It is only ever
+/// 000050: F1, F17, F20). Over one link it is only ever
 /// weighed upward: once a way kept bears it out the far end is held
 /// to it for as long as the link stands, and nothing weighs it
-/// after. Why it waits still is told the log as that changes.
+/// until the next link over the line opens. Why it waits still is
+/// told the log as that changes.
 pub(super) struct Awaited {
     /// The name.
     name: String,
@@ -214,11 +219,14 @@ pub(super) struct Awaited {
 }
 
 impl Awaited {
-    /// The name `lined` carries, where it waits for a way kept to
-    /// bear it out and is the name `said`, the one the far end said
-    /// it is, over this node's dial of `reached`; none where it
-    /// holds already, where the far end said another, which no way
-    /// kept can bear out, or where this machine's node shares
+    /// The name `lined` carries, where the file written from the
+    /// ways the node holds gives it and it is the name `said`, the
+    /// one the far end said it is, over this node's dial of
+    /// `reached`: it is weighed as the link opens
+    /// ([`Self::holds_now`]), whether or not it held as its line
+    /// was first dialled. None where it is its writer's word, which
+    /// holds from the first, where the far end said another, which
+    /// no way kept can bear out, or where this machine's node shares
     /// nothing, which keeps no record of which machine made it at
     /// `places`.
     pub(super) fn of(
@@ -227,7 +235,7 @@ impl Awaited {
         reached: Option<&str>,
         places: Option<&Places>,
     ) -> Option<Self> {
-        let name = lined.and_then(Lined::awaits).filter(|name| *name == said)?;
+        let name = (lined.and_then(Lined::weighed)).filter(|name| *name == said)?;
         Some(Self {
             name: name.to_owned(),
             reached: reached.map(str::to_owned),

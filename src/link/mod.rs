@@ -1880,22 +1880,27 @@ async fn run_paced(
     // that name by whoever wrote the line.
     let held_now = lined.as_ref().and_then(dial::Lined::holds);
     let mut once_held = named_by_its_line(dialled, held_now, &other.machine);
-    // A name the file written from the ways gives, which no way kept
-    // bore out as its line was first dialled, is weighed again here
-    // and as the ways kept change after ([`End::bear_out`]): where
-    // one bears it out by now, at the address this line reached, the
-    // far end is held to it before its hello, as one whose name held
-    // from the first.
+    // A name the file written from the ways gives is weighed here,
+    // as each link over its line opens, whether or not a way kept
+    // bore it out as the line was first dialled, and as the ways
+    // kept change after ([`End::bear_out`]): where one bears it out
+    // by now, at the address this line reached, the far end is held
+    // to it before its hello, and where none does the name waits,
+    // though it held before. One weighed as its line was first
+    // dialled alone held the far end of a line whose way had since
+    // moved, once that way lapsed and nothing spoke against it.
     let mut awaited = None;
-    if once_held == Dialled::Line {
+    if matches!(once_held, Dialled::Line | Dialled::Named) {
         let at = reached.as_deref();
         awaited = reached::Awaited::of(lined.as_ref(), &other.machine, at, shares.as_ref());
     }
-    if let Some(waits) = awaited.as_mut()
-        && waits.holds_now(true).await
-    {
-        once_held = Dialled::Named;
-        awaited = None;
+    if let Some(waits) = awaited.as_mut() {
+        if waits.holds_now(true).await {
+            once_held = Dialled::Named;
+            awaited = None;
+        } else {
+            once_held = Dialled::Line;
+        }
     }
     let mut dialled = once_held;
     // Whether the ways kept leave the far end the machine it said: one
@@ -11507,16 +11512,17 @@ impl<S: Store> End<S> {
 
     /// Weighs again the name the file written from the ways this
     /// node holds gives the line that reached the other end, where
-    /// no way kept bore it out as the line was first dialled or as
-    /// the link opened ([`reached::Awaited`]). Once one does, at the
+    /// no way kept bore it out as the link opened
+    /// ([`reached::Awaited`]). Once one does, at the
     /// address the line reached, the far end is held to that name
     /// for as long as this link stands, as if from the first, which the
     /// log says where no way kept speaks against it, and else once
     /// none does ([`Self::judge_again`]). A room started while its
     /// ways were a day unsaid held such a line to no name until its
     /// node started again, though its maker said each way again as
-    /// it linked (our council 000048: F1, F14, F21). It is only
-    /// ever weighed upward: one held is never weighed again.
+    /// it linked (our council 000048: F1, F14, F21). Over one link
+    /// it is only ever weighed upward: one this link holds is not
+    /// weighed again while it stands.
     async fn bear_out(&mut self) {
         let Some(awaited) = self.awaited.as_mut() else {
             return;
