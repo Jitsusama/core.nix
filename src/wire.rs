@@ -840,6 +840,15 @@ pub enum Request {
         /// end built before the word.
         #[serde(default)]
         opened: i64,
+        /// The fence the cell that senses each unit runs in on the
+        /// room, by the unit as `units` says it: handed on only by
+        /// the end of a link this node dialled by its own program
+        /// to a machine a make of its booked under that very name.
+        /// A unit none is said of, and every unit of an ask from any
+        /// other end or one built before the word, is judged at the
+        /// strictest.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        fences: BTreeMap<String, Kind>,
     },
     /// As `Sensed`, held open: answered once a record of the cell's
     /// own has moved after `after`, or with none once `within` seconds
@@ -3020,6 +3029,7 @@ mod tests {
             after: 7,
             ask: 3,
             opened: 1_796_500_000_000,
+            fences: BTreeMap::new(),
         };
         let written = serde_json::to_value(&asked).expect("it writes");
         assert_eq!(
@@ -3047,6 +3057,7 @@ mod tests {
                 after: 0,
                 ask: 0,
                 opened: 0,
+                fences: BTreeMap::new(),
             },
             "one an end built before the words wrote reads as nought of each"
         );

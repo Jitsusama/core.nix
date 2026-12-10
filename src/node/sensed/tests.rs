@@ -15,6 +15,7 @@ use crate::store::memory::Memory;
 mod again;
 mod behind;
 mod bounds;
+mod fences;
 mod held;
 mod links;
 mod named;

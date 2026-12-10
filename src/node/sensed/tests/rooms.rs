@@ -10,8 +10,8 @@ use std::time::Duration;
 use super::*;
 use crate::wire::Request;
 
-const SKIFF: &str = "changes/git.example/jsama/skiff";
-const OSPREY: &str = "changes/git.example/jsama/osprey";
+pub(super) const SKIFF: &str = "changes/git.example/jsama/skiff";
+pub(super) const OSPREY: &str = "changes/git.example/jsama/osprey";
 
 /// The table `said`, read as a node reads it from a folder of its
 /// own under `dir`.
@@ -76,6 +76,7 @@ pub(super) fn asks_as(
         after,
         ask: 0,
         opened: 0,
+        fences: BTreeMap::new(),
     })
 }
 
