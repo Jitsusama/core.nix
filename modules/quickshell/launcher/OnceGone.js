@@ -22,13 +22,3 @@ function waitsOn(shown, framing, counting) {
     }
     return framing || counting ? "" : "moment";
 }
-
-// Whether the rows held from running (the launcher's holdGone) are still
-// due to run the moment they are let go, once a row has joined them
-// waiting on `waits`. Only one that joins leaves them due: a wait begun
-// for it is theirs too, every row running together, and left due, a
-// let-go ran a row asked with the launcher up before the frame that
-// draws it closed (a council, 2026-12-10).
-function dueStill(waits, due) {
-    return due && waits === "";
-}
