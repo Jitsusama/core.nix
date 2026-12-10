@@ -271,9 +271,26 @@ pub const CARRY_TAKES_LONGEST: usize = 400;
 /// none otherwise.
 #[must_use]
 pub fn carry_takes_read(said: &str) -> Option<String> {
+    carry_takes_line(said).ok()
+}
+
+/// `said` as [`carry_takes_read`] reads it, or why it is no such
+/// line, as the log says it of a file that holds it.
+fn carry_takes_line(said: &str) -> Result<String, String> {
     let line = said.trim();
-    let fits = (1..=CARRY_TAKES_LONGEST).contains(&line.len());
-    (fits && !line.chars().any(escaped)).then(|| line.to_owned())
+    if line.is_empty() {
+        return Err("holds no line".to_owned());
+    }
+    if line.contains('\n') {
+        return Err("holds more than one line".to_owned());
+    }
+    if line.len() > CARRY_TAKES_LONGEST {
+        return Err(format!("holds a line past {CARRY_TAKES_LONGEST} bytes"));
+    }
+    if line.chars().any(escaped) {
+        return Err("holds a character that ends a line or steers how one shows".to_owned());
+    }
+    Ok(line.to_owned())
 }
 
 /// What such a program takes as declared, or none where it is no line
@@ -304,6 +321,10 @@ fn carry_takes_beside(beside: &Path) -> Option<Result<String, String>> {
     match rustix::fs::open(beside, flags, Mode::empty()) {
         Ok(opened) => Some(carry_takes_within(fs::File::from(opened))),
         Err(rustix::io::Errno::NOENT) => None,
+        // What a link named last is opened as, where none is followed.
+        Err(rustix::io::Errno::LOOP | rustix::io::Errno::MLINK) => {
+            Some(Err("is a link, which is never followed".to_owned()))
+        }
         Err(error) => Some(Err(format!(
             "can't be opened as a file of its own: {}",
             io::Error::from(error)
@@ -330,12 +351,46 @@ fn carry_takes_within(opened: fs::File) -> Result<String, String> {
             "runs past the {CARRY_TAKES_FILE_MOST} bytes a line of it may"
         ));
     }
-    std::str::from_utf8(&said)
-        .ok()
-        .and_then(carry_takes_read)
-        .ok_or_else(|| {
-            format!("holds no one line of {CARRY_TAKES_LONGEST} bytes at most, plainly written")
-        })
+    let said =
+        std::str::from_utf8(&said).map_err(|_| "holds bytes that are no UTF-8".to_owned())?;
+    carry_takes_line(said)
+}
+
+/// What this process last read a file named [`CARRY_TAKES`] as
+/// saying no line by, as the log was told it ([`takes_fault_anew`]).
+#[cfg(not(test))]
+static TAKES_FAULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+thread_local! {
+    /// As a process's, kept by a test's thread for itself, as it keeps
+    /// its lines, so no test spends what another counts on.
+    static TAKES_FAULT: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `fault`, what this reading says of a file named [`CARRY_TAKES`]
+/// that says no line, where the log is to be told it: the reading
+/// before said no such thing, or another. A node reads its
+/// configuration at each measuring and each start, so a file that
+/// says none is told of once while it says none for the one reason,
+/// and again once that changed or a reading between found a line or
+/// no file. It keeps one configuration's, as a process reads one.
+fn takes_fault_anew(fault: Option<String>) -> Option<String> {
+    let anew = |kept: &mut Option<String>| {
+        let says = fault.is_some() && *kept != fault;
+        kept.clone_from(&fault);
+        says
+    };
+    #[cfg(not(test))]
+    let says = anew(
+        &mut TAKES_FAULT
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    #[cfg(test)]
+    let says = TAKES_FAULT.with_borrow_mut(anew);
+    fault.filter(|_| says)
 }
 
 /// How a start cuts a tree of its own here ([`Declared::trees`]).
@@ -1189,16 +1244,22 @@ pub fn read(file: &Path) -> Option<Declared> {
     // the program it speaks of says it anew with nothing else touched:
     // one that stands and says no line leaves no older word standing.
     let beside = file.with_file_name(CARRY_TAKES);
-    match carry_takes_beside(&beside) {
-        None => {}
-        Some(Ok(takes)) => declared.carry_takes = Some(takes),
+    let fault = match carry_takes_beside(&beside) {
+        None => None,
+        Some(Ok(takes)) => {
+            declared.carry_takes = Some(takes);
+            None
+        }
         Some(Err(why)) => {
             declared.carry_takes = None;
-            said!(
+            Some(format!(
                 "{} {why}, so this machine says nothing of what a carry's program takes here",
                 beside.display()
-            );
+            ))
         }
+    };
+    if let Some(fault) = takes_fault_anew(fault) {
+        said!("{fault}");
     }
     for line in declared
         .kept_lively
@@ -2334,6 +2395,163 @@ mod tests {
             carry_takes_at(&file),
             serde_json::json!("its own word"),
             "with no file beside it, its own word is read again"
+        );
+    }
+
+    // Our council's round on the stricter reading (9 December 2026)
+    // found the log told of such a file at each reading, and a node
+    // reads its configuration at each measuring and each start: it is
+    // told once while the file says none for the one reason.
+    #[test]
+    fn a_file_that_says_no_line_is_said_once_while_its_reason_stands() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let named = beside.display().to_string();
+        let said_of_it = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains(&named))
+                .count()
+        };
+        let reads_none = |times: usize| {
+            for _ in 0..times {
+                assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+            }
+        };
+        fs::write(&beside, "").expect("written");
+        reads_none(3);
+        assert_eq!(said_of_it(), 1, "three readings of one reason say it once");
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        reads_none(2);
+        assert_eq!(said_of_it(), 2, "another reason is said, and once too");
+        fs::write(&beside, "a line\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        assert_eq!(said_of_it(), 2, "a line that reads has nothing said of it");
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        reads_none(2);
+        assert_eq!(said_of_it(), 3, "the reason come back is said again, once");
+        fs::remove_file(&beside).expect("removed");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        reads_none(2);
+        assert_eq!(said_of_it(), 4, "as it is after no file stood there");
+    }
+
+    // The same round: one sentence stood for five causes, two of them
+    // unseen in the file, and a link was told of as too many of them.
+    #[test]
+    fn the_log_says_why_a_file_says_no_line() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let says = |why: &str, what: &str| {
+            let before = crate::lines::said().len();
+            assert_eq!(carry_takes_at(&file), serde_json::Value::Null, "{what}");
+            let said = crate::lines::said()[before..].to_vec();
+            let line = format!(
+                "{} {why}, so this machine says nothing of what a carry's program takes here",
+                beside.display()
+            );
+            assert!(
+                said.iter().any(|one| one.contains(&line)),
+                "{what} is told of as it is: {said:?}"
+            );
+        };
+        for (no_line, why, what) in [
+            (Vec::new(), "holds no line", "an empty file"),
+            (
+                b"one\ntwo\n".to_vec(),
+                "holds more than one line",
+                "two lines",
+            ),
+            (
+                vec![b'x'; 401],
+                "holds a line past 400 bytes",
+                "a line past the most",
+            ),
+            (
+                b"\xff\xfe".to_vec(),
+                "holds bytes that are no UTF-8",
+                "bytes that are no text",
+            ),
+            (
+                "\u{feff}a line".as_bytes().to_vec(),
+                "holds a character that ends a line or steers how one shows",
+                "a line behind a byte-order mark",
+            ),
+        ] {
+            fs::write(&beside, no_line).expect("written");
+            says(why, what);
+        }
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, "a line elsewhere").expect("written");
+        fs::remove_file(&beside).expect("removed");
+        std::os::unix::fs::symlink(&elsewhere, &beside).expect("linked");
+        says("is a link, which is never followed", "a link");
+    }
+
+    // What our council found proved by no test: a folder, a socket and
+    // a file nobody may read each stand there and say none, so the
+    // configuration's own word stands no longer, and the log names
+    // the file.
+    #[test]
+    fn what_stands_beside_and_is_no_file_to_read_says_none() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({"carry_takes": "its own word"}));
+        let beside = folder.path().join("takes");
+        let says_none = |what: &str| {
+            let before = crate::lines::said().len();
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{what} stands over the configuration's word and says none"
+            );
+            let said = crate::lines::said()[before..].join("\n");
+            assert!(
+                said.contains(&beside.display().to_string()),
+                "and the log names {what}: {said}"
+            );
+        };
+        fs::create_dir(&beside).expect("a folder is made");
+        says_none("a folder");
+        fs::remove_dir(&beside).expect("removed");
+        let bound = std::os::unix::net::UnixListener::bind(&beside).expect("a socket is bound");
+        says_none("a socket");
+        drop(bound);
+        fs::remove_file(&beside).expect("removed");
+        fs::write(&beside, "a line nobody may read").expect("written");
+        fs::set_permissions(&beside, fs::Permissions::from_mode(0o000)).expect("closed");
+        // Whoever reads every file all the same, as root does, reads
+        // its line, which is no case of this.
+        if fs::read(&beside).is_err() {
+            says_none("a file nobody may read");
+        }
+    }
+
+    // And nothing held the most a file holds from above: a line of
+    // the most takes two bytes of ending, and a third makes it no
+    // line, though its ends trimmed it would read as one.
+    #[test]
+    fn a_line_of_the_most_takes_two_bytes_of_ending_and_no_third() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        fs::write(&beside, format!("{}\n\n", "x".repeat(400))).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("x".repeat(400)),
+            "two bytes of ending leave the line whole"
+        );
+        fs::write(&beside, format!("{}\n\n\n", "x".repeat(400))).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::Value::Null,
+            "a third is past the most the file holds"
         );
     }
 
