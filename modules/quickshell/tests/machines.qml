@@ -278,6 +278,16 @@ QtObject {
                 "busy \u00b7 short of memory and processors", "this machine", ""]),
             JSON.stringify(offered));
 
+        // The folder a start names there: a room holds none of his, and is known by the
+        // node's own `worker`, said only as true; one with no record is named none too.
+        const begins = [byName("lantern"), byName("anchor"), { name: "room", worker: true },
+            { name: "odd", worker: "true" }, null, undefined]
+            .map(record => Machines.startsIn(record, "/home/anchor/quests/reef"));
+        expect("a start names his folder on his own machine, none on a room or one unknown",
+            JSON.stringify(begins) === JSON.stringify(["/home/anchor/quests/reef",
+                "/home/anchor/quests/reef", "", "/home/anchor/quests/reef", "", ""]),
+            JSON.stringify(begins));
+
         // How an update ended, from its node's answer to the ask.
         const ended = [
             { id: "find-1", updated: { step: "done", commit: "c0ffee1234", restarted: [] } },

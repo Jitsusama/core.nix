@@ -140,6 +140,17 @@ function startNote(placed, record, place) {
     return record ? side(record, place) : "";
 }
 
+// The folder a start on a machine names: `folder` on one of his own, and
+// none on a room, which holds none of his folders, so its node begins the
+// session at its home on purpose. Naming his folder there began it at
+// home too, by a fall the node is dropping for a refusal (KP0L6A,
+// 2026-12-10). A room is a machine whose record says `worker`, the word
+// of the node that reached it and never the machine's own; one with no
+// record names none either, nothing saying it holds his.
+function startsIn(record, folder) {
+    return record?.worker === true || (record ?? null) === null ? "" : folder;
+}
+
 // The machines in the order they're listed: this one first, then those
 // reached, then those out of reach, each by name, as Order.js orders live
 // states. A machine two realms both list is one machine, kept once with
