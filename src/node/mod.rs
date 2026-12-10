@@ -3165,6 +3165,7 @@ where
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
+    let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
@@ -3241,7 +3242,6 @@ where
     // at once; later ones as what is held changes, or with the minute.
     let sweeping = Arc::new(std::sync::atomic::AtomicBool::new(false));
     worker::end_orphans(&shared, &sweeping);
-    let mut twice_moved = shared.asks.twice_moved();
     let result = loop {
         tokio::select! {
             () = &mut stop => break Ok(()),
@@ -3288,8 +3288,6 @@ where
                 drop(shared.judge_sessions_apart());
             }
             () = shared.rejudge.notified() => drop(shared.judge_sessions_apart()),
-            // A session held twice by a far machine, or no longer.
-            Ok(()) = twice_moved.changed() => drop(shared.judge_sessions_apart()),
             Some(working) = judged.recv() => {
                 // A session seen arriving where it was carried may let the
                 // trees it left here go.
@@ -3335,6 +3333,7 @@ where
     feeding.abort();
     sensing.abort();
     indexing.abort();
+    judging_twice.abort();
     // Neither the easing, the resting of links, the keeping of
     // receptors nor the tidying of messages outlives the node.
     for task in [&easing, &resting, &keeping_receptors, &tidying]
@@ -10495,6 +10494,17 @@ impl<S: Store> Shared<S> {
                 }
             }
         }))
+    }
+
+    /// Judges every session again each time one comes to be held twice
+    /// by a far machine, or no longer is ([`Asks::twice_moved`]),
+    /// for as long as the node runs: what the record says of it moves
+    /// with no other change to wake it.
+    async fn judge_on_twice(self) {
+        let mut moved = self.asks.twice_moved();
+        while moved.changed().await.is_ok() {
+            drop(self.judge_sessions_apart());
+        }
     }
 
     /// Waits for a judgement of the sessions begun after this ask, asking
