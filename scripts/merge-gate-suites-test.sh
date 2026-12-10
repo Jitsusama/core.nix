@@ -544,14 +544,14 @@ expect refuses "${strange}" \
 # tip, which answer nothing here. The gate names the head, and says
 # to land the tip that passed again once they pass, which lands where
 # its pass still carries by then: tests started at the head before
-# the tip was made end inside the fifteen minutes a pass carries for.
+# the tip was made end inside the thirty minutes a pass carries for.
 git push -q origin "${onward}:main"
 unkept "${share}" "${share_tip}" "${main}"
 pass "${share_tip}"
 remade "ends 1" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
   "a tip made again whose head lacks the tests carries no pass"
 cure="once they pass there, land ${share_tip} again: it lands where it was made,"
-cure+=" and its pass of the checks last written, no more than fifteen minutes"
+cure+=" and its pass of the checks last written, no more than thirty minutes"
 cure+=" before. Where either is older by then, make the train again, build the"
 cure+=" checks at its tip and land that."
 remade "ends 1" "${share_tip}" "${again}" "${cure}" \
