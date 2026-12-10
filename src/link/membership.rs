@@ -163,6 +163,14 @@ pub struct Hello {
     /// and none is asked of it.
     #[serde(default)]
     pub stays: bool,
+    /// Whether it hands its node the other end's ask whether an
+    /// arrival began no session here
+    /// ([`Frame::Unbegun`](super::Frame::Unbegun)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub unbegun: bool,
     /// Whether it answers a quest asked of its node
     /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
     /// why; an end older than this skips the frame, as one it can't
@@ -511,6 +519,7 @@ impl Membership for Realm {
             takes_pi: true,
             stood: true,
             stays: true,
+            unbegun: true,
             hyphae: true,
             senses: true,
             views: true,

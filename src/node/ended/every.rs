@@ -620,6 +620,13 @@ impl Ends {
         kept.looked && !self.short()
     }
 
+    /// Whether anything is kept of `session`: that it ended here for
+    /// good, or left. Either way a session of it was present here.
+    #[must_use]
+    pub fn knows(&self, session: &str) -> bool {
+        self.lock().lines.contains_key(session)
+    }
+
     /// When the carry `session` is kept as having refused was
     /// ordered, as [`Self::look`] hands it to what asks of a leaving.
     #[must_use]

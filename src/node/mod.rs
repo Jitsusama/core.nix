@@ -131,6 +131,7 @@ pub use tie::{
     records as tie_records, talk,
 };
 mod turns;
+mod unbegun;
 mod worker;
 pub use worker::Worker;
 
@@ -6648,6 +6649,10 @@ struct Shared<S> {
     /// The arrivals of quests' own trees this machine is beginning
     /// outside its count ([`laying`]).
     laying: Arc<laying::Laying>,
+    /// When each carry this node asked after, as one whose arrival
+    /// may have begun no session, may be asked after again
+    /// ([`unbegun`]).
+    unbegun: Arc<unbegun::Asking>,
     /// This node's own socket, which a carry the person asks of it runs
     /// its steps through, as `mycelium carry` does.
     node: PathBuf,
@@ -9969,6 +9974,7 @@ impl<S: Store> Shared<S> {
             telling: Arc::default(),
             arrivals: Arc::default(),
             laying: Arc::default(),
+            unbegun: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
@@ -10579,9 +10585,12 @@ impl<S: Store> Shared<S> {
     /// be told which were. It watches where the sessions of the rest run,
     /// for `settle_moved`. Before any of it, it tells of each failed
     /// carry an earlier run of this node left untold
-    /// ([`Self::tell_failed_untold`]).
+    /// ([`Self::tell_failed_untold`]), and asks after each that
+    /// failed at its answer step, whose arrival may have begun no
+    /// session where it went ([`Self::ask_unbegun`]).
     fn settle_carries(&self) {
         self.tell_failed_untold();
+        self.ask_unbegun();
         self.let_go_carried();
         let Some(settler) = &self.settles else {
             return;
@@ -14661,6 +14670,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
+            Request::Unbegun(_) => Err("an arrival's ask is answered by `unbegun`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -20198,7 +20208,12 @@ impl<S: Store> Shared<S> {
     /// node left untold, with what was done `here` of it since
     /// ([`Self::tell_stopped`]), and keeps that it told.
     fn tell_stopped_kept(&self, one: &kept::Untold, here: &FailedHere) {
-        self.tell_stopped(one, here);
+        let before = format!(
+            "This machine's node was stopped before it told of a carry it kept as failed at \
+             {}, and tells of it now that it runs again. ",
+            one.said.escape_debug()
+        );
+        self.tell_stopped(one, here, &before);
         self.keep_failed_told(std::slice::from_ref(&one.carry.id));
     }
 
@@ -20207,25 +20222,22 @@ impl<S: Store> Shared<S> {
     /// as the session's starter ([`Self::tell_starter`]) and the cell
     /// that orchestrates its quest ([`Self::tell_orchestrating`]), each
     /// once, what the node would have told as the carry failed, behind
-    /// the words that it was stopped before it did, and before what it
-    /// did `here` of it once started again
+    /// `before`, the words of why it tells only now (that it was
+    /// stopped before it did, or that the machine the carry went to
+    /// has since answered that nothing began there), and before what
+    /// it did `here` of it since
     /// ([`crate::carry::failed_here_said`]), or, where that is
     /// nothing, that the session may rest closed here. As when a
     /// carry fails, the starter and the orchestrator hear nothing of a
     /// session that runs here again. What it reads of the record it
     /// says escaped, since a line there is whatever was written to
     /// the file.
-    fn tell_stopped(&self, one: &kept::Untold, here: &FailedHere) {
+    fn tell_stopped(&self, one: &kept::Untold, here: &FailedHere, before: &str) {
         let said = |field: &str| one.carry.said(field).escape_debug().to_string();
         let (quest, name, to) = (said("quest"), said("address"), said("to"));
         let by = one.carry.said("by");
         let step = kept::failed_at(&one.carry).unwrap_or("unsaid");
         let failed = (step.escape_debug().to_string(), one.why.clone());
-        let before = format!(
-            "This machine's node was stopped before it told of a carry it kept as failed at \
-             {}, and tells of it now that it runs again. ",
-            one.said.escape_debug()
-        );
         let shown = |address: &String| address.escape_debug().to_string();
         let again: Vec<String> = here.again.iter().map(shown).collect();
         let not: Vec<(String, String)> = (here.not.iter())
@@ -20244,7 +20256,7 @@ impl<S: Store> Shared<S> {
             && by != ease::by(&self.machine)
             && !by.eq_ignore_ascii_case(one.carry.said("address"));
         if ordered {
-            let mut told = before.clone();
+            let mut told = before.to_owned();
             told.push_str(&crate::carry::ended_said(places, Err(Some(&failed))));
             told.push_str(&after);
             self.tell_carried(by, told);
@@ -20263,7 +20275,7 @@ impl<S: Store> Shared<S> {
             places,
             (Some(by), &heard),
             Some(&failed),
-            (&before, &after),
+            (before, &after),
         );
         if matches!(orchestrator, Ok(None)) {
             said!(
@@ -20274,7 +20286,7 @@ impl<S: Store> Shared<S> {
         }
         let heard = [by, one.carry.said("address")];
         let told = &heard[usize::from(!ordered)..];
-        self.tell_orchestrating(places, (Some(by), told), Some(&failed), (&before, &after));
+        self.tell_orchestrating(places, (Some(by), told), Some(&failed), (before, &after));
     }
 
     /// Whether the session `id` runs here, or waits parked to run
@@ -21665,9 +21677,15 @@ impl<S: Store> Shared<S> {
         if let Some(starts) = &self.carry_starts {
             starts.asking();
         }
+        let arrives = (self.carry_starts.as_ref())
+            .and_then(|_| crate::carry::arrives(&asked.command))
+            .map(|arrives| arrives.session.to_owned());
         let answered = self.started(asked, START_WAITS_MOST).await;
         if let Some(starts) = &self.carry_starts {
             starts.answered(answered.is_ok());
+        }
+        if let (Some(session), Ok(Response::Started(started))) = (arrives, &answered) {
+            self.keep_started_there(&session, started);
         }
         answered
     }
@@ -28720,6 +28738,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
+        Ok(Request::Unbegun(asked)) => shared.unbegun(asked).await.into(),
         Ok(Request::Take {
             machine,
             kind,
@@ -40028,12 +40047,15 @@ esac
             .collect()
     }
 
-    /// Each line of the record of carries beside `socket`.
+    /// Each line of the record of carries beside `socket`, but the
+    /// node's own that keep the hold a carry's start was answered
+    /// with, which every carry whose start is answered leaves.
     fn carries_kept(socket: &Path) -> Vec<Value> {
         fs::read_to_string(socket.with_file_name("carries.jsonl"))
             .unwrap_or_default()
             .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|line| line.get("started").is_none())
             .collect()
     }
 

@@ -27,7 +27,9 @@ use crate::placement::Need;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
-use crate::wire::{CarryAsked, Ran, Reply, Request, Response, Run, Start, Started, Stay, View};
+use crate::wire::{
+    CarryAsked, Ran, Reply, Request, Response, Run, Start, Started, Stay, Unbegun, View,
+};
 
 /// How long a run, a lend or a steer asked of another machine has to be
 /// answered.
@@ -198,6 +200,13 @@ pub(super) enum Asked {
         /// Whether the mark is lifted.
         lift: bool,
     },
+    /// Say whether the arrival of `session` a carry of this machine
+    /// asked there, held there as `held` where this machine kept
+    /// that, began no session there.
+    Unbegun {
+        session: String,
+        held: Option<String>,
+    },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -256,6 +265,11 @@ impl Asked {
             Self::Stood => Some(Self::Stood),
             // A mark laid or lifted twice stands as it did after once.
             Self::Stays { lift } => Some(Self::Stays { lift: *lift }),
+            // A read, which changes nothing however often it is asked.
+            Self::Unbegun { session, held } => Some(Self::Unbegun {
+                session: session.clone(),
+                held: held.clone(),
+            }),
             _ => None,
         }
     }
@@ -688,6 +702,31 @@ impl Asks {
     pub async fn stays(&self, machine: &str, lift: bool) -> Reply {
         self.send(machine, Asked::Stays { lift }, Some(ANSWERED_WITHIN))
             .await?
+    }
+
+    /// Asks `machine`, which a carry of this machine asked the
+    /// arrival of `session`, whether that arrival, held there as
+    /// `held` where this machine kept that, began no session there,
+    /// through the link reaching it, answering what its node says:
+    /// [`Response::Noted`] where none did, and otherwise why that
+    /// can't be said. It is `machine`'s node's own reading; this one
+    /// takes only that yes for one.
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing, and whether it was asked
+    /// first: nothing is known then, and it may be asked again.
+    pub async fn unbegun(
+        &self,
+        machine: &str,
+        session: &str,
+        held: Option<&str>,
+    ) -> Result<Reply, Unsent> {
+        let asked = Asked::Unbegun {
+            session: session.to_owned(),
+            held: held.map(str::to_owned),
+        };
+        self.send(machine, asked, Some(ANSWERED_WITHIN)).await
     }
 
     /// Asks `machine` to take the signed build `take` names, through the
@@ -1681,6 +1720,39 @@ pub(super) async fn stays(node: PathBuf, here: String, from: String, lift: bool)
         Err(error) => Err(format!(
             "the ask of its node stopped, so its mark may be laid or lifted or as it was: \
              ask again to read how it stands: {error}"
+        )),
+    }
+}
+
+/// Hands the ask of the machine `from`, whether the arrival of
+/// `session` held here as `held` began no session here, to this
+/// machine's node at `node`, which judges for itself who hands it and
+/// answers from its own holds and sessions. A node that couldn't be
+/// reached, or went before it answered, is said so: neither is a yes,
+/// and it may be asked again.
+pub(super) async fn unbegun(
+    node: PathBuf,
+    from: String,
+    session: String,
+    held: Option<String>,
+) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node)?;
+        client.ask(&Request::Unbegun(Unbegun {
+            session,
+            held,
+            from: Some(from),
+        }))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err(error)) => Err(format!(
+            "its node couldn't be asked, or went before it answered, so nothing is known of \
+             the arrival: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so nothing is known of the arrival: {error}"
         )),
     }
 }

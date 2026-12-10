@@ -95,6 +95,7 @@ pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
 pub mod too_old;
+mod unbegun;
 pub(crate) mod usable;
 mod waiting;
 pub mod ways;
@@ -507,6 +508,22 @@ pub enum Frame {
         /// Whether the mark is lifted, where it is laid otherwise.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         lift: bool,
+    },
+    /// Ask the other end's node whether the arrival of a carried
+    /// session this end's machine asked it began no session there
+    /// ([`crate::wire::Unbegun`]), answered by [`Frame::Started`]:
+    /// that none did, or why that can't be said. An end hands it to
+    /// its node only where something proved which machine the other
+    /// end is.
+    Unbegun {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session the arrival would have run.
+        session: String,
+        /// The hold the arrival's start was answered with, where the
+        /// asking node kept it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held: Option<String>,
     },
     /// Have the other end's machine take a signed build
     /// ([`crate::take`]).
@@ -2541,6 +2558,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Update { .. }
         | Frame::Stood { .. }
         | Frame::Stays { .. }
+        | Frame::Unbegun { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2757,6 +2775,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Update { .. }
         | Frame::Stood { .. }
         | Frame::Stays { .. }
+        | Frame::Unbegun { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2862,6 +2881,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Update { .. }
             | Frame::Stood { .. }
             | Frame::Stays { .. }
+            | Frame::Unbegun { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -4590,6 +4610,10 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
         Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
+        Asked::Unbegun { .. } => (
+            said.unbegun,
+            "say whether an arrival began no session there",
+        ),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -6986,6 +7010,7 @@ impl<S: Store> End<S> {
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
+            Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -7313,12 +7338,11 @@ impl<S: Store> End<S> {
         match frame {
             // A sibling room's start of a carried session's arrival is
             // judged as it's answered ([`Self::answer_arrival`]), by
-            // the word of the end that made this machine.
-            Frame::Start { start, .. } if self.asks_an_arrival(start) => None,
-            // The arrival of a carry this end itself asked the room
-            // to make back here for the person is handed to this
+            // the word of the end that made this machine. And the
+            // arrival of a carry this end itself asked the room to
+            // make back here for the person is handed to this
             // machine's node ([`Self::answer_back`]).
-            Frame::Start { start, .. } if self.carried_back(start) => None,
+            Frame::Start { start, .. } if self.asks_an_arrival(start) || self.carried_back(start) => None,
             // The one start a worker may ask, a gate, is judged as it's
             // answered ([`Self::answer_gate`]). Only a worker's goes to
             // the gate: one from an end yet to say what it declares
@@ -7436,6 +7460,10 @@ impl<S: Store> End<S> {
             // Judged as it's answered ([`Self::stood`]), by what proved
             // the link: a room beside this one may ask as its maker may.
             | Frame::Stood { .. }
+            // Judged as it's answered ([`Self::unbegun`]), by what
+            // proved the link, and again by this machine's node: a
+            // machine asks it of an arrival its own carry asked here.
+            | Frame::Unbegun { .. }
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
             | Frame::Patch { .. }
@@ -8403,6 +8431,7 @@ impl<S: Store> End<S> {
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
+            Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {
@@ -29661,6 +29690,7 @@ mod tests {
             brakes: true,
             homes: true,
             lists: true,
+            unbegun: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),

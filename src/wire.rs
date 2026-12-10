@@ -451,6 +451,16 @@ pub enum Request {
     /// name and carries it on, or refuses it with the seat told
     /// nothing.
     CarryAsked(CarryAsked),
+    /// Whether the arrival of a carried session that another
+    /// machine's carry asked of this one began no session here
+    /// ([`Unbegun`]), answered [`Response::Noted`] where none did:
+    /// no hold here names the session, none of it waits to start,
+    /// and none was ever present here. Anything else is refused
+    /// saying which, and is no yes. A node answers it only to the
+    /// end of its link with the machine that asks, which says that
+    /// machine as `from`; a client that says no `from` is refused:
+    /// a session has no say in where another runs.
+    Unbegun(Unbegun),
     /// Have `machine` take the signed build of `kind` at the store path
     /// `path`, and say how that ended ([`crate::take`]). Nothing in it
     /// names a key or a cache: the machine's own nix fetches the path and
@@ -650,6 +660,12 @@ pub enum Request {
         /// link's word alone, for as long as it carries.
         #[serde(default)]
         copies: bool,
+        /// Whether the link carries a node's ask whether an arrival
+        /// began no session ([`Request::Unbegun`]), which one older
+        /// than that can't read; a link that doesn't say is handed
+        /// none.
+        #[serde(default)]
+        unbegun: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1394,6 +1410,25 @@ pub struct CarryAsked {
     pub unit: String,
     /// Why it asks.
     pub why: String,
+}
+
+/// An arrival asked after ([`Request::Unbegun`]): whose it was, the
+/// hold its start was answered with where the asker kept that, and
+/// which machine asks. What is answered is the asked node's own
+/// reading of its own holds and sessions, never the arrival's words
+/// nor a session's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unbegun {
+    /// The session the arrival would have run.
+    pub session: String,
+    /// The hold the asked machine answered the arrival's start with,
+    /// where the node that asked the start kept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
+    /// The machine that asks, as the end of its link with this one
+    /// says; absent where a client asks, which is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 /// A command to run, and where. It never makes a machine, since a run
@@ -2235,7 +2270,9 @@ pub enum Response {
     Spawned,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
-    /// How the lines of a link fared is noted ([`Request::Fared`]).
+    /// How the lines of a link fared is noted ([`Request::Fared`]),
+    /// or an arrival asked after began no session
+    /// ([`Request::Unbegun`]).
     Noted,
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,

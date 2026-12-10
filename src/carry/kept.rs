@@ -25,7 +25,7 @@
 //! ([`told_failed`]), so a node started again can tell of one a stop
 //! left untold ([`untold`]).
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
@@ -227,9 +227,11 @@ fn lines_kept(file: &Path) -> io::Result<Vec<Value>> {
 
 /// The carries among `lines` that were ordered since `since`, newest
 /// first, each saying the step it failed at where a line of the
-/// node's own among them says so ([`failure`]).
+/// node's own among them says so ([`failure`]), and the hold its
+/// start was answered with where one does ([`started_there`]).
 fn carries(lines: Vec<Value>, since: jiff::Timestamp) -> Vec<Kept> {
     let failed = failures(&lines);
+    let there = said_of(&lines, STARTED, THERE);
     let mut kept: Vec<Kept> = lines
         .into_iter()
         .filter_map(|mut line| {
@@ -244,12 +246,51 @@ fn carries(lines: Vec<Value>, since: jiff::Timestamp) -> Vec<Kept> {
             if let Some(step) = failed.get(&id) {
                 object.insert(FAILED.to_owned(), Value::from(step.as_str()));
             }
+            object.remove(THERE);
+            if let Some(held) = there.get(&id) {
+                object.insert(THERE.to_owned(), Value::from(held.as_str()));
+            }
             Some(Kept { id, at, line })
         })
         .filter(|kept| kept.at >= since)
         .collect();
     kept.sort_by_key(|one| std::cmp::Reverse(one.at));
     kept
+}
+
+/// The field of the node's own line that names the carry whose start
+/// the machine it went to answered ([`started_there`]).
+const STARTED: &str = "started";
+
+/// The field that holds the hold a carry's start was answered with
+/// where it went: on the node's own line ([`started_there`]) and on a
+/// carry as read ([`read`]).
+pub const THERE: &str = "there";
+
+/// The line this machine's node keeps, beside the carries' own, once
+/// the machine the carry `id` went to answered its session's start as
+/// held there as `held`, said at `at`: what the node asks that
+/// machine after, should the session never be seen to run there, kept
+/// so a node started again asks the same. It holds no `session`, so a
+/// reader of the carries, of any age, takes it for no carry.
+#[must_use]
+pub fn started_there(id: &str, held: &str, at: jiff::Timestamp) -> Value {
+    serde_json::json!({ STARTED: id, THERE: held, "said": at.to_string() })
+}
+
+/// Who asked the carry `id`, as the last line of the node's own in
+/// `file` that keeps a failure of it holds them ([`failure`]); none
+/// where none does.
+///
+/// # Errors
+///
+/// When the file is there but can't be read.
+pub fn asked_of(file: &Path, id: &str) -> io::Result<Option<Value>> {
+    let lines = lines_kept(file)?;
+    let own = |line: &&Value| line.get("session").is_none();
+    let of_it = |line: &&Value| line.get(FAILED).and_then(Value::as_str) == Some(id);
+    let mut kept = (lines.iter().filter(own).filter(of_it)).filter_map(|line| line.get(ASKED));
+    Ok(kept.next_back().cloned())
 }
 
 /// The field of a line that says a carry failed: on the node's own
@@ -352,22 +393,24 @@ pub struct Untold {
 pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
     let lines = lines_kept(file)?;
     let own = |line: &&Value| line.get("session").is_none();
-    let told: HashSet<String> = (lines.iter().filter(own))
-        .filter_map(|line| line.get(TOLD).and_then(Value::as_str))
-        .map(str::to_owned)
-        .collect();
-    let owed: HashMap<String, (String, String, Option<Value>)> = (lines.iter().filter(own))
-        .filter_map(|line| {
-            let id = line.get(FAILED).and_then(Value::as_str)?;
-            let why = line.get(WHY).and_then(Value::as_str)?;
+    // In the file's order: a failure kept after a telling is owed one
+    // of its own, as when the machine a carry went to answers later
+    // that nothing began there.
+    let mut owed: HashMap<String, (String, String, Option<Value>)> = HashMap::new();
+    for line in lines.iter().filter(own) {
+        if let Some(told) = line.get(TOLD).and_then(Value::as_str) {
+            owed.remove(told);
+        }
+        let failed = line.get(FAILED).and_then(Value::as_str);
+        let why = line.get(WHY).and_then(Value::as_str);
+        if let (Some(id), Some(why)) = (failed, why) {
             let said = line.get("said").and_then(Value::as_str).unwrap_or_default();
             let asked = line.get(ASKED).cloned();
-            Some((id.to_owned(), (said.to_owned(), why.to_owned(), asked)))
-        })
-        .collect();
+            owed.insert(id.to_owned(), (said.to_owned(), why.to_owned(), asked));
+        }
+    }
     Ok(carries(lines, since)
         .into_iter()
-        .filter(|carry| !told.contains(&carry.id))
         .filter_map(|carry| {
             let (said, why, asked) = owed.get(&carry.id)?.clone();
             Some(Untold {
@@ -383,13 +426,20 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
 /// The step each carry failed at, by its id, as the node's own lines
 /// among `lines` say ([`failure`]): the last said of each.
 fn failures(lines: &[Value]) -> HashMap<String, String> {
+    said_of(lines, FAILED, "step")
+}
+
+/// What the node's own lines among `lines` that name a carry in their
+/// field `names` say in their field `says`, by the carry's id: the
+/// last said of each.
+fn said_of(lines: &[Value], names: &str, says: &str) -> HashMap<String, String> {
     lines
         .iter()
         .filter(|line| line.get("session").is_none())
         .filter_map(|line| {
-            let id = line.get(FAILED).and_then(Value::as_str)?;
-            let step = line.get("step").and_then(Value::as_str)?;
-            Some((id.to_owned(), step.to_owned()))
+            let id = line.get(names).and_then(Value::as_str)?;
+            let said = line.get(says).and_then(Value::as_str)?;
+            Some((id.to_owned(), said.to_owned()))
         })
         .collect()
 }
