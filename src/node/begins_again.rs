@@ -170,7 +170,7 @@ fn held_now(here: &facts::Machine) -> Option<String> {
 /// What `here`, this machine, declares and lacks, as one word: the
 /// same for the same declaration and the same lacks, so a look tells
 /// by it whether either changed since a refusal.
-fn state_of(here: &facts::Machine) -> String {
+pub(super) fn state_of(here: &facts::Machine) -> String {
     let declared = serde_json::to_string(&here.declared).unwrap_or_default();
     let lacks = here.room.as_ref().and_then(|room| room.lacks.as_ref());
     let said = format!("{declared} {lacks:?}");
@@ -214,10 +214,10 @@ pub(super) struct Pace {
     looking: AtomicBool,
     /// The holds whose lines this run of the node asked of and asks
     /// no more.
-    asked: Mutex<HashSet<String>>,
+    pub(super) asked: Mutex<HashSet<String>>,
     /// What this run last asked of each hold whose line waits and
     /// couldn't be written then, which paces it in the line's place.
-    unkept: Mutex<HashMap<String, Again>>,
+    pub(super) unkept: Mutex<HashMap<String, Again>>,
     /// Whether the log was told the person's stop holds the returns
     /// of fenced sessions since a look last found it didn't.
     stopped: AtomicBool,
