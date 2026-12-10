@@ -177,6 +177,35 @@ async fn a_far_word_that_says_its_session_parked_or_ended_there_is_no_session_he
     );
 }
 
+// A row of 10 December 2026, from a trace of the look for lost lanes:
+// a home node's stub says its session lives on the machine it names,
+// not on the one that told it, yet the store refuses it against a
+// session held here as it does that machine's own word, and it is
+// counted as one. So the machine named as holding the session twice
+// may be one that only passed the stub on. Held as it stands: where
+// two rooms that link only their home both hold a session, the stub
+// home passes the room whose word it did not keep is the one word of
+// the double that reaches a room (our councils 000102 and 000103).
+#[tokio::test(start_paused = true)]
+async fn a_far_stub_of_a_session_held_here_is_counted_as_its_tellers_own_living_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let mut heard = node_hearing(&socket);
+    let kestrel = kestrel_holding();
+    let (_lines, mut far) = dialled_by_skiff(&kestrel, dir.path(), socket).await;
+    let stub = json!({"addresses": [], "groups": [], "relayedFrom": "tern"});
+    says(&mut far, &[skiffs_word("lane-7", stub)]).await;
+
+    let (_, line) = twice_heard(&mut heard, 3 * MOVES)
+        .await
+        .expect("kestrel's node hears of the session held twice");
+    assert_eq!(
+        line,
+        json!({"twice": ["lane-7"]}),
+        "skiff's stub of one tern holds is said as skiff's own word is"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_sessions_held_twice_are_said_again_only_as_they_change() {
     let dir = tempfile::tempdir().expect("a temporary folder");
