@@ -25969,11 +25969,14 @@ What a start came to is kept on its line as `"again"`, `{"boot",
 "at", "waits"}`, with `"why"` where nothing began, which is the
 first 240 characters of a refusal and a count of the rest, and with
 `"state"` where the line waits. A start that began, or was refused
-for its line or its folder, is asked once a boot: it is said in the
-log once and is not asked again until the machine next boots. One
-refused because no machine takes it now, as on a machine that holds
-as many sessions as it may, is asked again while the boot lasts,
-the fewest times refused first. It is asked at the first look that
+for its line or because the machine has no folder it names, is
+asked once a boot: it is said in the log once and is not asked
+again until the machine next boots. One refused for anything else
+is asked again while the boot lasts, the fewest times refused
+first: no machine takes it now, as on a machine that holds as many
+sessions as it may; the hour's limits on agents' starts hold it; a
+start of it is still going; or the node couldn't start what holds
+it. It is asked at the first look that
 finds what the machine declares or its room lacks changed since the
 refusal (`"state"` is one word made of both), and else after a wait
 of a minute that doubles with each refusal (`"waits"` counts them)
@@ -25981,7 +25984,20 @@ to sixteen minutes, and no count ends it. The log says it once for
 a session and a cause, `SESSION, which the boot before this one
 ended in the hold ID, isn't begun again yet, and is asked again
 while this boot lasts: WHY`, and a node started again in the same
-boot takes the pace up from the line.
+boot takes the pace up from the line. Where a waiting line can't be
+written the node paces it from its own memory for as long as it
+runs, so a disk that refuses one write costs no session its return.
+
+A session that ran in a fence is begun as an agent's start, which
+the person's stop of agents' starts refuses. While that stop
+stands, or whether it does can't be read, the node asks nothing of
+such a line and marks nothing on it, and says once in the log `no
+session the boot before this one ended that ran in a fence is begun
+again at this look, since the person stopped agents starting
+sessions, or whether they did can't be read: each waits for the
+look that finds agents' starts resumed`. The look after `mycelium
+starts resume` begins them. A session that ran in no fence is begun
+as the person's own start, which no stop holds.
 
 A node's own state does not outlive every boot: a room's is on its
 boot disk, which an image swap replaces. A node told a folder, by
