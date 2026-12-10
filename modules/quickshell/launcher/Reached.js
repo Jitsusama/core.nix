@@ -23,6 +23,29 @@ function refused(told) {
     return told.find(why => why !== "") ?? "";
 }
 
+// Who hears that an act did nothing, as the launcher `stands`, in its
+// one order, since a walk is asked before what is up (Launcher.qml's
+// heardNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
+// outside (`walking`) has its walk told, whatever is up ("walk"), which
+// only the journal hears where its walk answered before it ran (`late`)
+// and nobody where there is no word to tell it (`worded` false,
+// "unworded"), since a walk told nothing reads as done; a launcher
+// `open` or still `opening` stays ("stayed"); over his `talk` line
+// alone the word waits for his next opening ("waits"); shut, the
+// launcher opens to say it ("opened").
+function heard(stands) {
+    if (stands.walking) {
+        if (!stands.worded) {
+            return "unworded";
+        }
+        return stands.late ? "late" : "walk";
+    }
+    if (stands.open || stands.opening) {
+        return "stayed";
+    }
+    return stands.talk ? "waits" : "opened";
+}
+
 // What `launcher do` is answered for an act walked in `names`, from why it
 // was refused (`refused`): done; unavailable where its daemon had no
 // answer to give, `noAnswer` in the launcher's words, so the terminal

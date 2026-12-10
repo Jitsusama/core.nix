@@ -1953,8 +1953,8 @@ Scope {
     // Says a Go To's session is no longer here, in a notice's Go To's own words, opening the
     // launcher on Agents to say it with Joel's first keys held back (Prompt.qml's linked), as
     // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
-    // and a look's Go in Now, which runs once the launcher has shut, while he may be typing
-    // into the terminal he expected, and a session's own Go To made before it was heard.
+    // which a link asks, and a session's own Go To made before it was heard, which runs once
+    // the launcher has shut, while he may be typing into the terminal he expected.
     // As an act asked from outside runs, its walk is told why and nothing opens: the word
     // waits for no opening then (tellOnOpen), so the launcher came up saying nothing.
     // Whether it said so.
@@ -1963,39 +1963,40 @@ Scope {
             return false;
         const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
-        heardNothing(gone.why);
+        heardNothing(gone.why, gone.gone);
         return true;
     }
 
     // Decides who hears that an act did nothing, and says which. Its word
     // is told by its caller first (toldThat or tellOnOpen), which says it
-    // on the foot where the launcher is open and keeps it for the next
-    // opening where it isn't; this says nothing itself. In this order,
-    // since a walk is asked before what is up: an act asked from outside
-    // has its walk told `why`, whatever is up, and nothing stays or opens
-    // ("walk"; "late" where its walk answered before it ran, so only the
-    // journal hears); a launcher up or still opening stays, its foot
-    // saying it ("stayed", stayUp); over his talk line alone nothing opens
-    // and the word waits for his next opening ("waits"); shut, it opens on
-    // Agents to say it, his first keys held back ("opened"). One rule for
+    // on the foot where the launcher is open, under a walk too, as a
+    // refusal's word is, and keeps it for the next opening where it
+    // isn't; this says nothing itself. The order is Reached.heard's, held
+    // there by its own rows: an act asked from outside has its walk told
+    // `why`, or `what` it was where no why is said, since a walk told
+    // nothing reads as done, and nothing stays or opens; a launcher up or
+    // still opening stays, its foot saying it (stayUp, which the next
+    // Return clears before its act, so one asked with no Return read
+    // keeps nothing); over his talk line alone nothing opens and the word
+    // waits for his next opening; shut, it opens on Agents to say it, his
+    // first keys held back. One rule for
     // a look's Go To that found no session, one that couldn't go, and a
     // copy that couldn't be written (Now.qml): kept apart there, a walk
     // over his talk line was answered done for a look that opened nothing
     // (#9452's round; Y2YBTS's ruling, 2026-12-10 [1c1cdd1f]).
-    function heardNothing(why) {
-        if (walking) {
-            walkRefused(why);
-            return walkedLate ? "late" : "walk";
-        }
-        if (open || opening) {
+    function heardNothing(why, what) {
+        const word = [why, what].find(said => typeof said === "string" && said !== "") ?? "";
+        const by = Reached.heard({ walking, late: walkedLate, worded: word !== "", open,
+            opening, talk: talkLine.up });
+        if (by === "walk" || by === "late") {
+            walkRefused(word);
+        } else if (by === "stayed") {
             stayUp();
-            return "stayed";
+        } else if (by === "opened") {
+            intoAgentsToTell();
+            prompt.linked();
         }
-        if (talkLine.up)
-            return "waits";
-        intoAgentsToTell();
-        prompt.linked();
-        return "opened";
+        return by;
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
