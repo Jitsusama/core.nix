@@ -16056,9 +16056,13 @@ next look. What the other node answers decides what is told:
   can't be read, so a hush on it would tell such a loss to nobody.
 - no answer in time, a refusal, or an answer that names no word
   for the session: told as before, saying `its node, asked how its
-  session stands, gave no answer`. The log says `MACHINE's node
-  said nothing of how the sessions of N lanes stand there, so each
-  is told as before it was asked, saying so: WHY`.
+  session stands, gave no answer`. Of a refusal or no answer in
+  time the log says `MACHINE's node said nothing of how the
+  sessions of N lanes stand there, so each is told as before it
+  was asked, saying so: WHY`. Where S of the N are lanes told on
+  `ended` alone (below), which are then told to nobody, it says
+  before the colon `, but the S of them a presence that names
+  this machine shuts out, told to nobody`.
 - a link from before the ask, at either end: told as before,
   saying `its node couldn't be asked how its session stands`.
 
