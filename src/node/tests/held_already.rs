@@ -191,4 +191,30 @@ async fn a_holder_that_moved_on_holds_back_no_start_of_the_session_its_command_n
     );
     let given = fs::read_to_string(dir.path().join("given")).expect("its holder is given it");
     assert!(given.contains(named), "{given}");
+    fs::remove_file(dir.path().join("given")).expect("what it was given is read");
+
+    // What frees a hold is its session's absence, never another's
+    // presence: a hold the session it names still stands in holds
+    // it, though a second session is seen there beside it, as a
+    // child of its pi may say one.
+    let (stays, beside) = ("s-stays", "s-beside");
+    held_here(dir.path(), ("d5", 4245), &json!(["pi", "--session", stays]));
+    for (session, address) in [(stays, "STAYS1"), (beside, "BESID1")] {
+        let says = json!({"session": session, "addresses": [address], "groups": [],
+                          "busy": false, "state": "listening", "owner": {"pid": 4245},
+                          "at": jiff::Timestamp::now().to_string()});
+        skiff.store.start_here(session, says, true);
+    }
+    skiff.read_sessions();
+    assert_eq!(
+        refused_here(&skiff, dir.path(), stays, None).await,
+        Some(format!(
+            "{stays} is held on skiff already, so it isn't reopened"
+        )),
+        "a hold its session still stands in holds it, whoever else is seen there"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "and no holder is given it"
+    );
 }
