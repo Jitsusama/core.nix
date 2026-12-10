@@ -297,6 +297,16 @@ chord = "_"
 does = "To the first letter; after a count, one fewer lines down"
 group = "moving/lines"
 
+# To a square of the line by its number, as his editor's goes: the count
+# before it names the square, over every row the screen wrapped the line
+# across, and past the line's last letter it's that letter. After it j
+# and k keep to that column. It opens no closed fold, as his editor's
+# opens none.
+[[key]]
+chord = "|"
+does = "To the line's first square; after a count, to that square"
+group = "moving/lines"
+
 # A count before it is of lines, as his editor's: 3 $ is the end of
 # the line two below, a line the screen wrapped and a closed fold one
 # each. After it j and k keep to each line's end.
@@ -1058,6 +1068,13 @@ group = "copying/lines"
 [[key]]
 chord = "y _"
 does = "Copy the cursor's line; a count is of lines, as y y's"
+group = "copying/lines"
+
+# Between the cursor and the square a count names, from either side of
+# it, the later of the two left out as his editor leaves it.
+[[key]]
+chord = "y |"
+does = "Copy between the cursor and the square a count names"
 group = "copying/lines"
 
 [[key]]

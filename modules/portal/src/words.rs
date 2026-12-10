@@ -53,6 +53,19 @@ pub(crate) fn wraps<T>(screen: &Term<T>, line: Line) -> bool {
         .contains(Flags::WRAPLINE)
 }
 
+/// The first and the last row of the line a row is one of, however
+/// many the screen wrapped that line across.
+pub(crate) fn rows<T>(screen: &Term<T>, row: Line) -> (Line, Line) {
+    let (mut first, mut last) = (row, row);
+    while first > screen.topmost_line() && wraps(screen, first - 1) {
+        first -= 1;
+    }
+    while last < screen.bottommost_line() && wraps(screen, last) {
+        last += 1;
+    }
+    (first, last)
+}
+
 /// Whether a square is one a wide letter only spills onto, which no
 /// cursor rests on.
 pub(crate) fn spilt<T>(screen: &Term<T>, point: Point) -> bool {
@@ -116,10 +129,7 @@ fn empty_line<T>(screen: &Term<T>, point: Point) -> bool {
 /// holds a letter, over every row the screen wrapped the line across,
 /// or the line's first square where it holds none.
 pub fn first_letter<T>(screen: &Term<T>, from: Point) -> Point {
-    let mut line = from.line;
-    while line > screen.topmost_line() && wraps(screen, line - 1) {
-        line -= 1;
-    }
+    let mut line = rows(screen, from.line).0;
     let first = Point::new(line, Column(0));
     loop {
         let row = &screen.grid()[line];
