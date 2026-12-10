@@ -45,12 +45,13 @@ fn share() -> link::Frame {
 }
 
 /// Returns once the store keeps tern's machine as linking `links`
-/// and no others. Its record gains a link as facts that say it are
-/// heard and is written whole only where facts say something else
-/// of the machine too (`link::stubs::Written::more`), so this
-/// waits for facts only where `links` holds a name the record did
-/// not hold before them: a case that ends on fewer would return at
-/// once, or never.
+/// and no others. Each facts a [`Room`] says are measured anew
+/// (`Room::links`), so they differ from the last kept by when they
+/// were measured and the record is written whole, as said
+/// (`link::stubs::Written::more`): it holds the links of the last
+/// facts heard. So this returns once facts that say `links` and no
+/// others are heard, which are the last of a breath only where no
+/// facts before them in it say the same.
 async fn terns_links_kept(store: &Memory, links: &[&str]) {
     let kept = async {
         loop {
@@ -148,12 +149,19 @@ async fn one_said_in_a_breath_with_facts_of_another_machines_name_is_let_go() {
     let breath = [
         link::Frame::Machine(Box::new(wrens)),
         tells("s-gull", "GULLAA", "gull"),
+        tells("s-near", "NEARAA", "wren"),
     ];
     tern.breathes(&breath).await;
     marked(&skiff, &mut tern).await;
 
     let all = skiff.lists().await;
     assert!(!names(&all, "s-gull"), "it is listed nowhere: {all:?}");
+    // Nor do such facts take what tern's own lent: a word said after
+    // them of a session on wren, which tern links, is weighed by the
+    // links kept of tern and listed.
+    assert!(names(&all, "s-near"), "one on wren is listed: {all:?}");
+    let near = said_of(before, "s-near");
+    assert!(near.is_empty(), "and nothing of it is let go: {near:?}");
     // Facts under another machine's name are refused before any
     // row is taken off the list, so a row they lent would stand:
     // the list is what says they lent none, and the log how the
