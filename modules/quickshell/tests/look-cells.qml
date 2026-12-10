@@ -625,6 +625,47 @@ QtObject {
             [null, null, null, null, null]);
         expect("a carried look saying no kind is read by its target",
             carrying({ title: "Hull", target: "https://github.com/o/r/pull/9" }).kind, "pr");
+        // A room's file whose want carries its words is a look here, which a copy of them
+        // written on this machine opens: it was a row of choices with nothing to read them
+        // against (WCJQSG, 2026-12-10).
+        const words = "# Hull\n\n\tTwo texts for your yes.\n";
+        const file = { kind: "file", title: " Hull ", target: "/home/room/hull.md", text: words };
+        const sent = more => carrying(Object.assign({}, file, more));
+        const copy = sent({});
+        expect("a room's file carrying its words is a look of a file, none of the room's to open",
+            [copy.kind, copy.title, copy.target, copy.text, copy.cut, copy.form, copy.cell],
+            ["file", "Hull", "", words, false, "md", "F8BA0979"]);
+        expect("cut where its want says so, and ending as its path does, of two this machine picks",
+            [sent({ cut: true }).cut, sent({ cut: "yes" }).cut, sent({ target: "/r/run.sh" }).form,
+                sent({ target: "/r/README.MARKDOWN" }).form, sent({ target: undefined }).form,
+                sent({ target: "/r/md" }).form],
+            [true, false, "txt", "md", "txt", "txt"]);
+        expect("never one of no words, words that are no text, more than is sent, or no title",
+            [sent({ text: "" }), sent({ text: " \n\t" }), sent({ text: 7 }),
+                sent({ text: undefined }), sent({ text: "x".repeat(32001) }),
+                sent({ title: " " })],
+            [null, null, null, null, null, null]);
+        expect("as many characters as the harness sends is one",
+            sent({ text: "x".repeat(32000) }).text.length, 32000);
+        const posting = raised("2026-11-08T13:15:00.000Z");
+        posting.presence.wants.ask = { look: file, choices: [{ value: "post", label: "Post It" },
+            { value: "hold", label: "Hold It" }] };
+        const texts = LookWants.look(posting);
+        expect("with choices it waits on him with them, and opening it answers nothing",
+            [texts.kind, texts.asks, texts.offers.map(one => one.value),
+                LookWants.openAnswers(texts), LookWants.looks([posting]).waiting.length,
+                LookWants.asking([posting]).length],
+            ["file", true, ["post", "hold"], null, 1, 0]);
+        expect("its file here is named by its id alone, all but plain characters as dashes",
+            [LookWants.filedAs(copy),
+                LookWants.filedAs({ id: "want:../../etc/x y:approval@$(id)", form: "md" }),
+                LookWants.filedAs({ id: "a/b\n\u202ec", form: "sh; rm" }), LookWants.filedAs({}),
+                LookWants.filedAs(null),
+                LookWants.filedAs({ id: "x".repeat(400), form: "txt" }).length],
+            ["quickshell-look-want-F8BA0979-approval-2026-11-08T13-10-00.000Z.md",
+                "quickshell-look-want-..-..-etc-x-y-approval---id-.md",
+                "quickshell-look-a-b--c.txt", "quickshell-look-.txt", "quickshell-look-.txt",
+                140]);
         // One that asks nothing back is a thing to read wherever it points: what nothing here
         // opens leads to its session, where it can be read, and opening it answers it as seen.
         const showing = (look, ask) => {
@@ -642,6 +683,10 @@ QtObject {
             [there.title, there.kind, there.target, there.cell, there.asks,
                 LookWants.openAnswers(there)],
             ["Hull", "terminal", "F8BA0979", "F8BA0979", false, "seen"]);
+        expect("where its want carries its words it is a look of a file, seen as its copy opens",
+            [shown(file).kind, shown(file).asks, LookWants.openAnswers(shown(file)),
+                LookWants.looks([showing(file)]).reading.map(one => one.kind)],
+            ["file", false, "seen", ["file"]]);
         expect("as is a page off the web, and one of no look, titled by its words",
             [shown({ kind: "page", title: "Hull", target: "http://e.com" }).kind,
                 LookWants.look(worded).title, LookWants.look(worded).kind],

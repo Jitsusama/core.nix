@@ -446,6 +446,8 @@
         "heldLong": "{count} too long to check, so not offered",
         "ifNothing": "it goes quiet into History 3 days after it came",
         "expires": "it expires into History at {clock}",
+        "opensCopy": "a copy of its file, kept here until you log out",
+        "opensStart": "the start of its file, cut short where it was sent",
         "review": "{at} review",
         "diff": "{at} diff",
         "yesterday": "yesterday",

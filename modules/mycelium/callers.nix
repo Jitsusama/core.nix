@@ -217,8 +217,9 @@ in
   ))
   (holds ../quickshell/Sessions.qml [ "root.realm, \"place\"]" ] "place" (realm ++ [ "place" ]))
   # The start's words are made in SessionStarts.js (elsewhere), which Sessions.qml's
-  # startOn runs: with a folder for one of his own machines, and with none for a room
-  # or wherever the node places it.
+  # startOn runs: with a folder for one of his own machines, with none for a room, and
+  # with a folder and no machine wherever the node places it, which it does as a bare
+  # place does, beginning at that machine's home where the folder isn't.
   (holds ../quickshell/SessionStarts.js
     [
       "realm, \"start\"]"
@@ -243,6 +244,14 @@ in
       "start"
       "--need"
       "machine=somewhere"
+    ]
+  ))
+  (holds ../quickshell/SessionStarts.js [ "on === \"\" ? []" ] "start" (
+    realm
+    ++ [
+      "start"
+      "--folder"
+      "/home/someone"
     ]
   ))
   (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (

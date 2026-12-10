@@ -3,6 +3,7 @@
 // the place one starts at, how it stands as Agents says it, what the void is told of it,
 // and how it shows under the line while it starts. The
 // `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkStarts.js,
+// the TalkColon.js that tries which word a colon after would start a line that asks by,
 // the launcher/Sprouting.js it reads a seed's lines by, the TalkLine.js the last cases read
 // it through, tests/lib/Expect.js and Agents' own words as words.json beside this file and
 // runs `qml -platform offscreen talk-starts.qml` after talk-thread.qml. Long because every
@@ -10,6 +11,7 @@
 // once, and where a place is put and where a start then begins are told apart by them.
 import QtQuick
 import "Expect.js" as Expect
+import "TalkColon.js" as Colon
 import "TalkLine.js" as Said
 import "TalkStarts.js" as Starts
 
@@ -163,8 +165,21 @@ QtObject {
             // another by a stroke, and more words than one only spell with a colon.
             "start a cell now: or should I wait?", "start a cell: or wait?",
             "start a cell and/or wait: what do you think?", "start a cell wrt: the red gate?",
-            // A mark against a letter asks in any word but a link.
+            "start a cell fyi: the red gate?", "start a cell ps: the red gate?",
+            "start a cell nb: the red gate?",
+            // A dash, an ellipsis or a face after the colon hides no word that turns the
+            // line: read as the very next word, each of these began a paid cell (a
+            // council, 2026-12-10).
+            "start a cell: - or wait?", "start a cell now: \u2026 or should I wait?",
+            "start a cell: :) or wait?", "start a cell: \ud83d\ude42 or wait?",
+            // A mark against a letter asks in any word but a link, and in a link's word
+            // before the link begins; a link's last mark asks, and a word with no "://"
+            // is no link, so its mark asks as any word's does.
             "start a cell or not?i can't tell", "start a cell or wait?thoughts",
+            "start a cell or wait?https://example.com/run",
+            "start a cell or read https://example.com/a?",
+            "start a cell or read https://example.com/?q=1?",
+            "start a cell to read example.com/?q=1 for me",
             // Nor is one before an ellipsis or a letter of another script, nor one
             // further in than a word's last twelve characters.
             "start a cell right now:\u2026 or wait?", "start a cell for caf:\u00e9 or wait?",
@@ -219,7 +234,7 @@ QtObject {
             ["start a cell now: gate red? thanks", false],
             ["start a cell now: is it red? thanks", true],
             ["start a cell now: or should I wait?", false],
-            ["start a cell now: so should I wait?", true],
+            ["start a cell now: order the rows by date?", true],
             ["start a session re: the gate?", false],
             ["start a session re: the gate: is it red?", true],
             ["start a cell to review this: is it right?", true],
@@ -778,17 +793,74 @@ QtObject {
         // Over a line that names a thing to start yet asks, the foot says it's the void's
         // and what would start it, by the thing he named; over a start, or a line that
         // names none, nothing, so the foot they have stands.
-        const voided = line => Starts.saidAsking(line, { asksVoid: "void: colon after {thing}" });
+        const tellings = { asksVoid: "void", asksVoidColon: "void: colon after {after}" };
+        const heard = { wheres: zones, zones: nodes, cut: false, heard: true };
+        const voided = (line, listed) => Colon.saidAsking(line, tellings, listed ?? heard);
         Expect.same("the foot says a start that asks is the void's, and how to start it",
             [voided("start a cell to mend the a ?? b fallback"),
-                voided("Start 2 Sessions, or wait?"),
+                voided("Start 2 Sessions, to mend the a ?? b fallback"),
                 voided("start a cell: mend the a ?? b fallback"), voided("is the gate red?"),
                 voided("start a cell to mend it"), voided(undefined),
-                Starts.saidAsking("start a cell or wait?", undefined)],
-            ["void: colon after cell", "void: colon after sessions", "", "", "", "", ""]);
+                Colon.saidAsking("start a cell or wait?", undefined, heard)],
+            ["void: colon after cell", "void: colon after Sessions", "", "", "", "", ""]);
+        // Only where that colon would start it: over a line a word turns, one whose mark
+        // stands on the thing or ahead of it, one with the colon there already, a face's
+        // colon, it says the void alone. The thing named whatever the line, the telling
+        // stood unchanged after he did what it said (a council, 2026-12-10).
+        const unstarted = ["start a cell or wait?", "Start 2 Sessions, or wait?",
+            "start a cell: or wait?", "start a cell?: mend the gate",
+            "start a? cell to mend the gate", "please? start a cell now",
+            "start a cell:) or not?", "start a cell ?"];
+        Expect.same("over a line no colon would start, it says the void alone",
+            unstarted.filter(line => voided(line) !== "void"), []);
+        // The word it names is one the line begins a start by with a colon typed after
+        // it, at the place the line puts: the thing where it puts none or puts a zone
+        // further on, which no colon sets off, and the place where it puts one right
+        // after the thing, which a colon on the thing would set off as task. Where the
+        // place it puts is none listed, no colon starts it and none is named.
+        const colons = [["start a cell in core.nix to mend the a ?? b fallback", "core.nix"],
+            ["start a cell in the world repo to mend the a ?? b fallback", "world"],
+            ["start a cell at //system/reef to mend the a ?? b fallback", "//system/reef"],
+            ["start a cell in //nowhere/listed to mend the a ?? b fallback", ""],
+            ["start a cell in \u201ccore.nix\u201d to mend the a ?? b fallback", "core.nix"],
+            ["start a cell in the morning to mend the a ?? b fallback", "cell"],
+            ["start a cell to mend the a ?? b fallback in //system/reef", "cell"],
+            ["start a cell now: gate red?", "cell"]];
+        Expect.same("the word it names is the one a colon after keeps the place by",
+            colons.map(([line]) => voided(line)),
+            colons.map(([, after]) => after === "" ? "void" : `void: colon after ${after}`));
+        const typedAt = (line, after) => line.split(" ")
+            .map(word => word.replace(/^\u201c|\u201d$/gu, "") === after ? `${word}:` : word)
+            .join(" ");
+        Expect.same("and each of those lines, the colon typed there, starts at the same place",
+            colons.filter(([, after]) => after !== "").filter(([line, after]) => {
+                const now = saidIn(line, false);
+                const then = saidIn(typedAt(line, after), false);
+                return !Starts.begins(typedAt(line, after)) || now.place !== then.place
+                    || now.named !== then.named;
+            }), []);
+        Expect.same("a word it names is said as any of his is, what isn't plain a mark",
+            voided("start a cell in caf\u00e9 to mend the a ?? b fallback",
+                { wheres: [{ start: "caf\u00e9" }], zones: [], cut: false, heard: true }),
+            "void: colon after caf?");
+        // A repository is a place only by the list: with the places not heard, a line
+        // putting something by "in" is told the void alone, and any other as before.
+        const awaited = { wheres: [], zones: [], cut: false, heard: false };
+        Expect.same("with the places unheard, a line that puts one by in names no colon",
+            [voided("start a cell in core.nix to mend the a ?? b fallback", awaited),
+                voided("start a cell to mend the a ?? b fallback", awaited),
+                Colon.saidAsking("start a cell to mend the a ?? b fallback", tellings, undefined)],
+            ["void", "void: colon after cell", "void: colon after cell"]);
         Expect.same("and Agents' own words say so",
-            Starts.saidAsking("start a cell or wait?", shippedSaid()),
-            "asks the void, and starts nothing: a colon after cell starts it");
+            [Colon.saidAsking("start a cell to mend the a ?? b fallback", shippedSaid(), heard),
+                Colon.saidAsking("start a cell or wait?", shippedSaid(), heard)],
+            ["asks the void, and starts nothing: a colon after cell starts it",
+                "asks the void, and starts nothing"]);
+        // A thing rounded by more marks than any word bears is read as none, so a run of
+        // them a line long is rounded at no key.
+        Expect.same("a thing behind a run of marks longer than any word is none",
+            [Starts.begins(`start a cell${"!".repeat(5)} now`),
+                Starts.begins(`start a cell${"!".repeat(24)} now`)], [true, false]);
 
         // Ahead of his Return the foot names the place, which he never typed: said over
         // no session it's the one he last started work in, and that went unsaid.

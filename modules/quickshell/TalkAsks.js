@@ -16,11 +16,14 @@
 // ending in a mark the list lacked (councils, 2026-12-10).
 const ASKS = /[?\uff1f\ufe56\ufe16\u2047\u2048\u2049\u2753\u2754\u061f\u203d\u2e2e\u037e]/u;
 
-// A link, and his own mark in one against a plain letter or figure after
-// it, where it is the link's and asks nothing, as "?q=1" is. In any other
-// word a mark against a letter asks: taken as the word's own there, a
-// question with its space missed, "start a cell or not?i can't tell",
-// started a paid cell (a council, 2026-12-10).
+// Where a link begins in a word, and his own mark in one against a plain
+// letter or figure after it, where it is the link's and asks nothing, as
+// "?q=1" is. In any other word a mark against a letter asks: taken as the
+// word's own there, a question with its space missed, "start a cell or
+// not?i can't tell", started a paid cell. So does one before the link in
+// its word, the same miss ahead of a pasted link, "or wait?https://...":
+// excused wherever it stood in a word bearing a link, that one started a
+// paid cell too (councils, 2026-12-10).
 const LINK = /:\/\//u;
 const QUERY = /\?(?=[A-Za-z0-9])/gu;
 
@@ -52,10 +55,12 @@ const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
 const LONGEST = 24;
 
 // Whether a word as typed asks (ASKS): "cell?", "cell?!", "wait?(y/n)",
-// "not?i" and a mark standing alone, never a link's own (QUERY).
+// "not?i" and a mark standing alone, never a link's own (QUERY), which
+// stands after where the link begins (LINK).
 function asking(typed) {
     const word = String(typed ?? "");
-    return ASKS.test(LINK.test(word) ? word.replace(QUERY, "") : word);
+    const at = word.search(LINK);
+    return ASKS.test(at < 0 ? word : word.slice(0, at) + word.slice(at).replace(QUERY, ""));
 }
 
 // His words `typed` with each mark standing alone that is the word before's
@@ -111,19 +116,27 @@ function counted(words) {
     return words.filter(word => !Puts.wordless(word)).length;
 }
 
+// The first word of `said` past its word `at` that is a word (counted), ""
+// for none. Read as the very next, a dash, an ellipsis or a face typed
+// after a colon hid the word that turns the line, and "start a cell: - or
+// wait?" started a paid cell (a council, 2026-12-10).
+function wordPast(said, at) {
+    return said.find((word, here) => here > at && !Puts.wordless(word)) ?? "";
+}
+
 // Where the word stands whose colon sets the task off in `said`, joined,
 // whose thing to start is its word `at`: `said.length` where none does. A
 // colon on the thing does, whatever follows but a word that turns the line
-// (TURNS). One further on (colonAt) does where it stands on one of the
-// AFTER words after the thing, AFTER words or more stand past it up to
-// and with the first that asks, and nothing between the thing and the
-// word after the colon turns the line. The first count is taken from the
+// (TURNS), the first after it (wordPast). One further on (colonAt) does
+// where it stands on one of the AFTER words after the thing, AFTER words
+// or more stand past it up to and with the first that asks, and nothing
+// between the thing and the word after the colon turns the line. The first count is taken from the
 // thing: taken from the line's first word, "please spin up a cloud cell
 // now: gate red?" started a paid cell where "start a cell now: gate red?"
 // asked (a council, 2026-12-10).
 function taskAt(said, at) {
     const ends = colonAt(said, at);
-    if (ends === said.length || turns(said[ends + 1])) {
+    if (ends === said.length || turns(wordPast(said, ends))) {
         return said.length;
     }
     if (ends === at) {

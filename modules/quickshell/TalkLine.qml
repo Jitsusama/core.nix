@@ -22,6 +22,7 @@ import QtQuick
 import KeyTimes
 import "Asks.js" as Asks
 import "Columns.js" as Columns
+import "TalkColon.js" as Colon
 import "TalkLine.js" as Said
 import "TalkOver.js" as Over
 import "TalkStarts.js" as Starts
@@ -427,11 +428,25 @@ Scope {
         agents()?.askOffers();
         agents()?.askPlaces(true);
     }
+    // Whether what's typed names a thing to start, a start or a line that asks and is the
+    // void's (TalkStarts.js's names). The places are asked for over the second too, since
+    // which word the foot says a colon goes after turns on what they list.
+    readonly property bool startNamed: up && thread === null && hears !== null
+        && Starts.names(prompt.text)
+    onStartNamedChanged: {
+        if (startNamed && !Starts.begins(prompt.text))
+            agents()?.askPlaces(true);
+    }
     // What the foot says over a line that names a thing to start yet asks, which is the
-    // void's (TalkStarts.js's saidAsking), "" over any other: so a task that only bears a
-    // mark is seen to go to the void before his Return, and what would start it.
-    readonly property string asksVoid: up && thread === null && hears !== null
-        ? Starts.saidAsking(prompt.text, said) : ""
+    // void's (TalkColon.js's saidAsking), "" over any other: so a task that only bears a
+    // mark is seen to go to the void before his Return, and the word a colon after would
+    // start it by, at the place it puts, where there is one. The places count as heard
+    // once an ask of them is answered with a list and none is out.
+    readonly property string asksVoid: startNamed && !starts
+        ? Colon.saidAsking(prompt.text, said, { wheres: startRows, zones: startZones,
+            cut: agents()?.startPlacesCut === true, heard: placesHeard }) : ""
+    readonly property bool placesHeard: agents() !== null && !agents().startPlacesAsking
+        && (agents().startPlacesAsked || placesAnswered) && agents().startPlacesUnlisted === ""
     // Where the session a line is said over (`over`, or null) works as it says now,
     // null for none (TalkStarts.js's worked): read for the foot, and kept at his Return.
     function worksAt(over) {
@@ -455,14 +470,14 @@ Scope {
             starts ? startPlaces : Where.listed(rows, zones));
     }
     // The places a start could begin at, In the Cloud's rows and the node's own names
-    // for its zones, kept while the line holds a start and made again only as what
+    // for its zones, kept while the line names a thing to start and made again only as what
     // they read is set again, the places for one: made at each reading, every letter
     // typed after a start began made both again over as many as 2000 places (a
     // council, 2026-12-10). A
     // start already Returned is asked with the line holding none, and reads them afresh.
-    readonly property var startRows: starts && agents() !== null
+    readonly property var startRows: startNamed && agents() !== null
         ? Cloud.wheres(agents().startWheres(), agents().startPlaces) : []
-    readonly property var startZones: starts && agents() !== null
+    readonly property var startZones: startNamed && agents() !== null
         ? Starts.zonesNamed(agents().startPlaces) : []
     // Every place of them a start may be told to begin at, each once, which he picks
     // among when asked where (TalkWhere.js's listed).

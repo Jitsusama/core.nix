@@ -26,6 +26,14 @@ const TITLED = "Look: ";
 const OPENS = "Open: ";
 // A pull request's address, as ForYou.js's pointsAt reads one.
 const PULL = /^[a-z]+:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/u;
+// The most characters of a room's file a want carries, as the harness holds it
+// (look-want.ts, which cuts a longer file at its end and says so): a want saying more is
+// none the harness raised, so it stays what its session asks.
+const TEXT_MOST = 32000;
+// What a carried file's name here is made of: anything else in its look's id, which holds
+// its session's address as the room says it, is written as a dash (filedAs).
+const UNPLAIN = /[^A-Za-z0-9.-]/gu;
+const MARKDOWN = /\.(?:md|markdown)$/iu;
 
 function named(value) {
     return typeof value === "string" && value.trim() !== "";
@@ -47,11 +55,42 @@ function pointing(title, target, kind) {
     return { title: called, target: at, kind: KINDS.includes(kind) ? kind : kindOf(at) };
 }
 
+// The look a room's file is where its want carries the file's words (`look.text`, the
+// harness's look-want.ts, with `look.cut` where it sent only their start): nothing here
+// opens a room's path, yet its words written to a file of this machine's own can be read,
+// so its Open does that (Now.qml's openLook, filedAs) where the want was a row of choices
+// with nothing to read them against (WCJQSG, 2026-12-10). It has no target, since the
+// room's path names nothing here and is never opened; `form` is how its file here ends,
+// this machine's pick of two by how the room's path ends, never the room's word. Null
+// where it says no title, no words, or more of them than the harness sends.
+function carried(given) {
+    const called = String(given.title ?? "").trim();
+    const { text } = given;
+    if (called === "" || typeof text !== "string" || text.trim() === ""
+        || text.length > TEXT_MOST) {
+        return null;
+    }
+    return { title: called, target: "", kind: "file", text, cut: given.cut === true,
+        form: MARKDOWN.test(String(given.target ?? "")) ? "md" : "txt" };
+}
+
+// The name of the file a carried look's words are written to, in a folder of this machine's
+// own: its id with all but letters, digits, dots and dashes written as dashes, so it holds
+// no step into another folder and nothing a shell or a program reads as more than a name,
+// behind a word of the shell's so it's never a name of dots alone.
+function filedAs(one) {
+    const plain = String(one?.id ?? "").replace(UNPLAIN, "-").slice(0, 120);
+    return `quickshell-look-${plain}.${one?.form === "md" ? "md" : "txt"}`;
+}
+
 // The look the want carries: its own `ask.look`, else from its words, "Look: <title>" and a
 // last line "Open: <target>"; null where it says neither.
 function pointedBy(wants) {
     const given = wants.ask?.look;
     if (given !== undefined && given !== null) {
+        if (given.kind === "file") {
+            return carried(given);
+        }
         // A path, diff or terminal a room points at is the room's, so a want naming one
         // stays its session's, and its words aren't read for another.
         return KINDS.includes(given.kind) || given.kind === undefined
