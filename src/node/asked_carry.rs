@@ -180,7 +180,7 @@ impl<S: Store> Shared<S> {
         }
         let started = self.seats_fence(target, &address)?;
         self.none_on_way(easing::id(target), &address)?;
-        given(&self.machine, &shares, (to, quest), &address)?;
+        given(self, &shares, (to, quest), &address)?;
         held_back(&shares, (quest, to), &address)?;
         self.has_room(to, &address)?;
         let id = easing::id(target);
@@ -365,22 +365,24 @@ fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Resul
     }
 }
 
-/// Whether the machine that made `here` said `to` was given `quest`
-/// ([`Places::sibling_given`]), the word the room asked starts a
-/// seat's arrival by, read here so `address` isn't told to end for a
-/// start that room would refuse.
+/// Whether the machine that made `node`'s said `to` was given
+/// `quest` ([`Places::sibling_given`]), the word the room asked
+/// starts a seat's arrival by, read here so `address` isn't told to
+/// end for a start that room would refuse.
 ///
 /// # Errors
 ///
-/// Where it didn't, which `here` and the machine that made it never
-/// are; and where that word can't be read, which only the log says
-/// why, as it names this node's files.
-fn given(
-    here: &str,
+/// Where it didn't, which `node`'s machine and the one that made it
+/// never are; and where that word can't be read, which only the log
+/// says why, as it names this node's files, at a pace no asker
+/// chooses ([`Shared::given_unread`]).
+fn given<S: Store>(
+    node: &Shared<S>,
     places: &Places,
     (to, quest): (&str, &str),
     address: &str,
 ) -> Result<(), String> {
+    let here = &node.machine;
     match places.sibling_given(to, quest) {
         Ok(true) => Ok(()),
         Ok(false) => Err(format!(
@@ -388,16 +390,6 @@ fn given(
              given {quest}, and {here} carries its seat at a program's asking only to a room \
              beside it that was given its quest, so the quest is to be given to {to:?} first"
         )),
-        Err(error) => {
-            said!(
-                "what the machine that made {here} said {to:?} was given can't be read, so \
-                 {address} isn't carried there: {error}"
-            );
-            Err(format!(
-                "what the machine that made {here} said of the rooms beside it can't be read \
-                 now, as this node's log says why, so {address} isn't carried: asking again \
-                 reads it again"
-            ))
-        }
+        Err(error) => Err(node.given_unread((address, to), &error)),
     }
 }

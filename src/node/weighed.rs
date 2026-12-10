@@ -176,6 +176,34 @@ impl<S: Store> Shared<S> {
         refusal
     }
 
+    /// What refuses a carry of the session by `address` to `to`
+    /// where what the machine that made this one said `to` was
+    /// given couldn't be read, `unread` being why: a seat's own
+    /// carry and a program's alike. Only the log says why, as it
+    /// names this node's files, and it says so once in a while for
+    /// a seat and this cause ([`Self::beside_left_said`]): a seat
+    /// chooses how often it asks its own carry, and a program how
+    /// often it asks a seat's, so a line an ask would fill the log.
+    pub(super) fn given_unread(
+        &self,
+        (address, to): (&str, &str),
+        unread: &dyn std::fmt::Display,
+    ) -> String {
+        let here = &self.machine;
+        if let Some(unsaid) = self.beside_left_said(address, "given") {
+            said!(
+                "what the machine that made {here} said {to:?} was given can't be read, so \
+                 {address} isn't carried there: {unread}; said once in ten minutes for a \
+                 seat and a cause, {unsaid} more unsaid since the last"
+            );
+        }
+        format!(
+            "what the machine that made {here} said of the rooms beside it can't be read now, \
+             as this node's log says why, so {address} isn't carried: asking again reads it \
+             again"
+        )
+    }
+
     /// Why a look carries no seat by `address` to `to`, by what its
     /// carry would be refused for before `to` is asked anything:
     /// whether `to` is a room beside this one couldn't be read
