@@ -4984,7 +4984,24 @@ fn watch(socket: &Path, groups: Pattern, recent: usize) -> io::Result<()> {
 
 /// `realm`, once it reads as one. A realm names a socket and goes into the
 /// command run over SSH, so it is held to letters, digits, `-` and `_`.
+///
+/// One that opens with `-` is refused too, by a line of its own. What
+/// the refusal is worth: a realm is typed after `--realm` in the lines
+/// this program runs and prints (a holder's start, the words that join
+/// a hold, a link's dial, the line `mycelium sprout` says last), where
+/// one that opens with a dash reads as a flag. Until 10 December 2026
+/// `--realm=-x` and a `MYCELIUM_REALM` of `-x` passed, and a node of
+/// such a realm could start no hold: its holder is started by
+/// `--realm -x holder`, which this program's own reading of its words
+/// refuses. So nothing such a realm did well is taken away, and what
+/// is asked wrongly is said before anything is asked.
 fn realm_named(realm: String) -> io::Result<String> {
+    if realm.starts_with('-') {
+        return Err(asked_wrongly_by(format!(
+            "{realm:?} is not a realm: one can't open with -, since a line that names it \
+             after --realm would read it as a flag"
+        )));
+    }
     if realm.is_empty()
         || !realm
             .bytes()
@@ -9063,8 +9080,8 @@ const SHOWN_MOST: usize = 2 * mycelium::forage::ADDRESS_MOST;
 /// may hold another realm, and the portal looks for an address on one
 /// node alone. So the words name the node the sprout asked, by `by`:
 /// the realm it was asked in, always, which is the command's own word
-/// and held to a realm's letters before anything is asked
-/// ([`realm_named`]); and the socket its words named, unless that is
+/// and held to a realm's letters, the first no dash, before anything
+/// is asked ([`realm_named`]); and the socket its words named, unless that is
 /// the realm's own, since a portal told a socket keeps nothing of the
 /// realm's buffers. A socket no line types whole ([`typed`]) is named
 /// by no command.
