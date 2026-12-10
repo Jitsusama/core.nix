@@ -6295,7 +6295,11 @@ mod tests {
     // written once the seat could be, and nothing wrote the newer
     // before a try after that. Here a session's seat can't be
     // written, the join comes to know another, the seat can be
-    // written again, and a try begins.
+    // written again, and a try begins. The seat is read a moment
+    // before the newer is due: what was to write the older, left
+    // standing beside what writes the newer, had written by then,
+    // and the case passed all the same since the newer is written
+    // last (our council 000154).
     #[tokio::test(start_paused = true)]
     async fn a_seat_unwritten_is_written_as_the_session_known_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -6317,7 +6321,10 @@ mod tests {
         windows.seat = Some(Seat::of("0e51", "Harbour work".to_owned()));
         std::fs::remove_dir(&writing).expect("the name is free again");
         windows.learns(&node, "skiff", &target, again);
-        tokio::time::sleep(again * 5 / 2).await;
+        let due = again + spread(again);
+        tokio::time::sleep(due.saturating_sub(Duration::from_millis(1))).await;
+        assert!(!seat.exists(), "the older session is written by nothing");
+        tokio::time::sleep(Duration::from_millis(2)).await;
 
         let kept = std::fs::read_to_string(&seat);
         assert_eq!(
@@ -6390,6 +6397,84 @@ mod tests {
             kept.ok().as_deref(),
             Some("0e51 skiff 5e55\n"),
             "the session heard is still the one kept"
+        );
+    }
+
+    // Where the watch of a try hears another session and its
+    // write fails, what was to write the older is let go all the
+    // same, and the try after writes the one heard (KP0L6A's row
+    // of 10 December 2026). The
+    // seat's own name holds a folder here, so no seat can be named,
+    // and the name a seat is written by first is a pipe this case
+    // reads: what the join wrote there is waited for, on no clock,
+    // and is all that shows its watch heard. The name is then freed
+    // and a try begins; the clock is stopped and moved past the
+    // hour and more the newer is written after.
+    #[test]
+    fn a_session_heard_that_cant_be_kept_is_written_by_the_try_after() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        recorded_as(dir.path(), 1);
+        let listed = listing_it_as("idle").replace("0e50", "0e51");
+        let mut watch = node_of_one_watch(dir.path(), Some(listed));
+        let (mut over, tell) = join_of_a_hold(dir.path());
+        let mut windows = over.windows.take().expect("the hold's windows");
+        windows.seat = Some(Seat::of("0e50", "Harbour work".to_owned()));
+        let (node, target) = (over.node.clone(), over.target.clone());
+        let seat = hold::named::seat(dir.path(), "win1");
+        std::fs::create_dir_all(seat.join("full")).expect("the seat's name is taken");
+        let writing = dir.path().join(".win1.seat");
+        let made = std::process::Command::new("mkfifo").arg(&writing).status();
+        assert!(made.expect("mkfifo runs").success(), "a pipe is made");
+        let (reads, mut read) = mpsc::unbounded_channel();
+        let piped = writing.clone();
+        std::thread::spawn(move || reads.send(std::fs::read_to_string(piped)));
+        let hour = Duration::from_secs(3600);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let stopped = runtime.block_on(async {
+            windows.learns(&node, "skiff", &target, hour);
+            let mut words = tokio::process::Command::new("sleep");
+            let words = words.arg("1000").kill_on_drop(true).spawn();
+            let mut words = words.expect("words that run");
+            let closes = async {
+                watch.asked.recv().await.expect("the node is asked");
+                watch.goes.send(()).expect("the node goes on");
+                let kept = watch.went.recv().expect("the node went on");
+                let wrote = read.recv().await.expect("the join's write is read");
+                assert_eq!(
+                    wrote.ok().as_deref(),
+                    Some("0e51 skiff 5e55\n"),
+                    "the session heard was written, to a seat that can't be named"
+                );
+                recorded_as(dir.path(), 0);
+                tell.send(()).expect("the join is told");
+                kept
+            };
+            let runs = over.runs_watched(&mut words, &mut windows);
+            let both = async { tokio::join!(closes, runs) };
+            let ended = tokio::time::timeout(Duration::from_secs(20), both).await;
+            // The node's end of the watch, open until the words' wait ended.
+            let (_kept, stopped) = ended.expect("the session is heard and the wait ends");
+            assert!(!writing.exists(), "the join took the pipe away");
+            std::fs::remove_dir_all(&seat).expect("the seat's name is free again");
+            windows.learns(&node, "skiff", &target, hour);
+            tokio::time::pause();
+            tokio::time::sleep(hour * 3).await;
+            stopped
+        });
+
+        assert!(
+            matches!(stopped, Ok(Stopped::Closed)),
+            "the last window closed"
+        );
+        let kept = std::fs::read_to_string(&seat);
+        assert_eq!(
+            kept.ok().as_deref(),
+            Some("0e51 skiff 5e55\n"),
+            "the try after wrote the session heard"
         );
     }
 }
