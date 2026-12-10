@@ -1544,19 +1544,84 @@ or launchd, and [`home.nix`][2] the account's.
   fault passing moves no stamp, while what the account may not read is
   left out of every walk until a change of mode or owner stamps it.
   The kept sizes are saved unflushed, since a measure runs on a disk
-  short of room and they need not outlast the boot. Known and left:
+  short of room: a file a hard stop left older or unreadable only has
+  more walked. Known and left:
   - A place that is a folder in a busy subvolume, as a cache under the
     home is, shares that subvolume's stamp, which moves with any write
-    there, so it is walked each time, as before.
+    there, so no stamp spares it: it rests instead where its walk is
+    costly, as the next point says.
   - A stamp under a tenth of a second old is none, since a second write
     to one file within the kernel's clock tick stamps nothing until its
     blocks are written out.
   - A machine that went down hard replays what was synced without
-    moving the stamp, so sizes kept in another boot are let go, and the
-    first measure after a boot walks everything.
-  - Off Btrfs, and on a Mac, nothing is kept and every place is walked.
-  - Nothing asks for a whole measure, and a kept size has no age: one
-    is taken again only once its stamp moves or the boot changes.
+    moving the stamp, so sizes kept by a stamp in another boot are let
+    go, and the first measure after a boot walks every place but those
+    that rest.
+  - Off Btrfs no stamp keeps a size, so every place is walked but
+    those that rest; on a Mac, which tells no reads, none rests.
+  - Nothing asks for a whole measure, and a size kept by a stamp has
+    no age: one is taken again only once its stamp moves or the boot
+    changes.
+- **A place costly to walk rests.** A stamp spares a place that is a
+  subvolume of its own and none of those in a home's one subvolume,
+  which any write in the home moves: on 10 December a measure spared
+  821 places and still read 7.8 GB walking the rest, four times a day.
+  Nothing tells a guard without root what changed inside a subvolume,
+  so a measure keeps what each place's walk cost beside the sizes, in
+  `sized.json`'s `walks`: when, the size it gave, how long it took,
+  what it read from disk and why no stamp keeps the size, where none
+  does (`unstamped`, `unsettled` for a subvolume changed within a tenth
+  of a second of the ask, `missed` for a fault that hid part of it,
+  `failed`). A place whose stamp doesn't spare it, and whose last walk
+  read 16 MiB or more from disk within the day, isn't walked: it takes
+  that walk's size. A walk reads only what the page cache doesn't
+  hold, so one that read less is cheap to make again and is made each
+  measure. What a walk cost outlives a boot, as a size kept by a stamp
+  doesn't. Three things end a rest before its day:
+  - A clear of the guard's own that may have taken from the place at
+    or after its walk: a reclaim, one that failed part way, a folder
+    kept for what was written as it was emptied, and a delete a guard
+    before left half done. Each is kept with its time for a day, by
+    where its path lies with links resolved and, for a command's
+    clear, the folder it ran in; a guard starting reads them from its
+    journal's end, so one started between a clear and the next measure
+    sizes the place all the same. Past 4,096 the root stands for them
+    all, and no place rests on a walk older than the newest.
+  - Another folder at the path: a rest is of the folder walked, by its
+    device and inode, so one removed and made again is walked.
+  - A disk nearly full or worse: no place rests at a measure begun
+    then, since which place grew is worth every walk.
+
+  The measure's `walk` line says how many places it `rested`, and
+  after it a `sized` line names each of its three costliest walks that
+  read 16 MiB or more, or took five seconds where reads aren't told:
+  the place, what the walk read, how long it took, the size and why no
+  stamp keeps it. The ledger's entry keeps when each rested size is
+  of, so a guard started again reads sizes and their days from one
+  file, and a place's growth is said over the time between the two
+  walks its sizes are of. A rested holder's `as_of` is when its size is
+  of, and it says so in words: the day and the minute, in UTC.
+  `src/holders/walks.rs` holds it. Known and left:
+  - The day bounds which measure may still rest a place, not how old
+    a size a holder says: that is older by the wait for the next
+    measure, twelve hours at most while a disk is pressed and nothing
+    holds the measure off, and stands as long as none runs.
+  - The ledger reads no growth of a place while it rests, then what
+    it grew since its last walk at once.
+  - What anything but the guard removed or wrote it never knew: such a
+    place says its older size, with its day, until its rest ends,
+    though the measure the disks' own movement set off may be the one
+    that rests it. Nothing asks for one place to be sized sooner.
+  - A guard starting reads its clears from the last mebibyte of each
+    journal file, thousands of lines: a clear written before those
+    within the day isn't read, and its place may rest.
+  - A disk that hands a freed inode's number to the next folder made,
+    as ext4 does and Btrfs seldom does, can have a folder made again
+    taken for the one walked, until its day ends.
+  - A walk whose reads can't be told never rests, as on a Mac, nor one
+    a fault cut into, nor one kept from ahead of a clock set back. A
+    clock set back by less than the walk's age lengthens its rest by
+    as much.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
@@ -1757,6 +1822,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
