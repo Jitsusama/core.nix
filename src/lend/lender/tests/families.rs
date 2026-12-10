@@ -283,3 +283,442 @@ async fn a_request_naming_its_most_tokens_twice_alike_is_held_to_that() {
     assert!(matches!(ended, Ended::Whole), "{body}");
     assert_eq!(used.charged, Some(reserved_for(&body, 64)));
 }
+
+/// Each way a request names the most tokens it may be answered with,
+/// and where one naming it so is asked.
+const MOSTS: [(&str, &str); 3] = [
+    ("/v1/chat/completions", "max_tokens"),
+    ("/v1/chat/completions", "max_completion_tokens"),
+    ("/v1/responses", "max_output_tokens"),
+];
+
+#[tokio::test]
+async fn a_request_names_its_most_tokens_by_any_one_of_three_names() {
+    for (path, most) in MOSTS {
+        let mut lending = openai();
+        let mut body = json!({"model": "a-model"});
+        body[most] = json!(64);
+        // An answer saying nothing of what it used is charged all that
+        // was held for it, which shows what was.
+        let lend = asking_at(path, &body);
+        let (ended, used) = carried_to_its_end(&mut lending, lend, said_whole(&json!({}))).await;
+        assert!(matches!(ended, Ended::Whole), "{body}");
+        assert_eq!(used.charged, Some(reserved_for(&body, 64)), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn a_request_naming_two_mosts_that_differ_is_refused() {
+    let mut lending = openai();
+    for (body, why) in [
+        (
+            json!({"model": "a-model", "max_tokens": 64, "max_output_tokens": 65}),
+            "a model's request names max_tokens 64 and max_output_tokens 65, which differ",
+        ),
+        (
+            json!({"model": "a-model", "max_completion_tokens": 1, "max_tokens": 64}),
+            "a model's request names max_tokens 64 and max_completion_tokens 1, which differ",
+        ),
+        (
+            json!({"model": "a-model", "max_tokens": 64, "max_completion_tokens": 64,
+                   "max_output_tokens": 1000}),
+            "a model's request names max_tokens 64 and max_output_tokens 1000, which differ",
+        ),
+    ] {
+        let lend = asking_at("/v1/chat/completions", &body);
+        let mut answers = answer(&lending.lender, "agents-1", lend);
+        let (status, said) = refusal_and_why(&mut answers).await;
+        assert_eq!((status, said.as_str()), (400, why), "{body}");
+    }
+    assert!(!lending.relay.was_asked(), "none was carried");
+}
+
+#[tokio::test]
+async fn a_request_is_held_to_its_models_most_however_it_names_its_own() {
+    let mut lending = openai();
+    for (path, most) in MOSTS {
+        let mut body = json!({"model": "a-model"});
+        body[most] = json!(1001);
+        let mut answers = answer(&lending.lender, "agents-1", asking_at(path, &body));
+        let (status, why) = refusal_and_why(&mut answers).await;
+        assert_eq!(
+            (status, why.as_str()),
+            (
+                400,
+                "a request of a-model may ask at most 1000 tokens, not 1001"
+            ),
+            "{body}"
+        );
+    }
+    let body = json!({"model": "a-model", "input": []});
+    let lend = asking_at("/v1/responses", &body);
+    let mut answers = answer(&lending.lender, "agents-1", lend);
+    let (status, why) = refusal_and_why(&mut answers).await;
+    assert_eq!(
+        (status, why.as_str()),
+        (
+            400,
+            "a model's request names no max_tokens, max_completion_tokens or \
+             max_output_tokens"
+        ),
+        "one naming none"
+    );
+    assert!(!lending.relay.was_asked(), "none was carried");
+}
+
+#[tokio::test]
+async fn a_request_naming_a_service_tier_the_lend_has_no_price_for_is_refused() {
+    let mut lending = openai();
+    for (tier, named) in [
+        (json!("priority"), "\"priority\""),
+        (json!("scale"), "\"scale\""),
+        (json!("Default"), "\"Default\""),
+        (json!(2), "2"),
+    ] {
+        let body = json!({"model": "a-model", "max_output_tokens": 64, "service_tier": tier});
+        let lend = asking_at("/v1/responses", &body);
+        let mut answers = answer(&lending.lender, "agents-1", lend);
+        let (status, why) = refusal_and_why(&mut answers).await;
+        let refused = format!(
+            "a model's request names the service tier {named}, which this machine's lend has \
+             no price for"
+        );
+        assert_eq!((status, why), (400, refused), "{body}");
+    }
+    assert!(!lending.relay.was_asked(), "none was carried");
+    // The tiers that cost no more than the lend's prices are carried,
+    // among them the one a messages request names to stay at them.
+    for tier in [
+        json!("auto"),
+        json!("default"),
+        json!("flex"),
+        json!("standard_only"),
+        serde_json::Value::Null,
+    ] {
+        let body = json!({"model": "a-model", "max_output_tokens": 64, "service_tier": tier});
+        let lend = asking_at("/v1/responses", &body);
+        let _answers = answer(&lending.lender, "agents-1", lend);
+        assert_eq!(
+            lending.relay.asked().await.body,
+            body.to_string().into_bytes()
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_request_asking_more_answers_than_one_is_refused() {
+    let mut lending = openai();
+    for n in [0, 2, 128] {
+        let body = json!({"model": "a-model", "max_completion_tokens": 64, "n": n});
+        let lend = asking_at("/v1/chat/completions", &body);
+        let mut answers = answer(&lending.lender, "agents-1", lend);
+        let (status, why) = refusal_and_why(&mut answers).await;
+        let refused = format!("a model's request may ask one answer, not {n}");
+        assert_eq!((status, why), (400, refused), "{body}");
+    }
+    assert!(!lending.relay.was_asked(), "none was carried");
+    let body = json!({"model": "a-model", "max_completion_tokens": 64, "n": 1});
+    let lend = asking_at("/v1/chat/completions", &body);
+    let _answers = answer(&lending.lender, "agents-1", lend);
+    lending.relay.asked().await;
+}
+
+#[tokio::test]
+async fn a_request_asking_with_what_its_upstream_keeps_is_refused() {
+    let mut lending = openai();
+    // Each has its upstream ask with what it keeps, an earlier answer's
+    // whole conversation or a prompt stored there, up to the model's
+    // window and none of it in the body's bytes a reservation counts.
+    for (name, kept) in [
+        ("previous_response_id", json!("resp_1")),
+        ("conversation", json!("conv_1")),
+        ("conversation", json!({"id": "conv_1"})),
+        ("prompt", json!({"id": "pmpt_1", "version": "2"})),
+    ] {
+        let mut body = json!({"model": "a-model", "max_output_tokens": 64, "input": "Hi."});
+        body[name] = kept;
+        let lend = asking_at("/v1/responses", &body);
+        let mut answers = answer(&lending.lender, "agents-1", lend);
+        let (status, why) = refusal_and_why(&mut answers).await;
+        let refused = format!(
+            "a model's request names {name}, asking with what its upstream keeps, which \
+             its body can't bound"
+        );
+        assert_eq!((status, why), (400, refused), "{body}");
+    }
+    assert!(!lending.relay.was_asked(), "none was carried");
+    assert_eq!(lending.spent("agents-1"), 0, "and none spent any");
+    // One naming none of them, and a prompt its own body spells, asks
+    // with its body alone.
+    let body = json!({"model": "a-model", "max_output_tokens": 64, "prompt": "Hi.",
+                      "previous_response_id": null, "conversation": null});
+    let lend = asking_at("/v1/responses", &body);
+    let _answers = answer(&lending.lender, "agents-1", lend);
+    lending.relay.asked().await;
+}
+
+/// What a responses request's answer says it used: 1,000 tokens asked,
+/// 600 of them read from its cache, and 50 answered, 30 of them in
+/// reasoning.
+fn responses_usage() -> serde_json::Value {
+    json!({"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 600},
+           "output_tokens": 50, "output_tokens_details": {"reasoning_tokens": 30},
+           "total_tokens": 1050})
+}
+
+/// What an answer saying it used 1,000 tokens asked, 600 of them read
+/// from its cache, and 50 answered costs of [`openai`]'s model: 400 at
+/// $3 a million, 600 at $0.30 a million and 50 at $15 a million, which
+/// its reasoning's 30 are among.
+const WITHIN: u64 = 2130;
+
+/// A responses request, streamed, with at most 64 tokens answered.
+fn responses_asked() -> serde_json::Value {
+    json!({"model": "a-model", "max_output_tokens": 64, "stream": true, "store": false,
+           "input": [{"role": "user", "content": "hello"}]})
+}
+
+/// An event of a responses stream, of `kind`, its response standing as
+/// `status` and saying it used `usage`.
+fn responses_event(kind: &str, status: &str, usage: &serde_json::Value) -> serde_json::Value {
+    json!({"type": kind, "response": {
+        "id": "resp_1", "object": "response", "status": status, "model": "a-model",
+        "service_tier": "default", "output": [], "usage": usage}})
+}
+
+/// A responses stream as it begins: made, and its text coming, which
+/// says a usage of its own that is never read for one.
+fn responses_begun() -> Vec<serde_json::Value> {
+    vec![
+        responses_event("response.created", "in_progress", &serde_json::Value::Null),
+        responses_event(
+            "response.in_progress",
+            "in_progress",
+            &serde_json::Value::Null,
+        ),
+        json!({"type": "response.output_text.delta", "output_index": 0,
+               "delta": "\"usage\":{\"output_tokens\":9999}"}),
+    ]
+}
+
+#[tokio::test]
+async fn a_responses_stream_is_settled_to_what_it_says_it_used_as_it_ends() {
+    for (kind, status) in [
+        ("response.completed", "completed"),
+        ("response.incomplete", "incomplete"),
+    ] {
+        let mut lending = openai();
+        let mut events = responses_begun();
+        events.push(responses_event(kind, status, &responses_usage()));
+        let lend = asking_at("/v1/responses", &responses_asked());
+        // No `[DONE]` ends it: its last event says it is done.
+        let (ended, used) = carried_to_its_end(&mut lending, lend, said_streamed(&events)).await;
+        assert!(matches!(ended, Ended::Whole), "{kind}");
+        assert_eq!(
+            used.charged,
+            Some(WITHIN),
+            "{kind}: its cache's tokens taken from those asked, its reasoning's never added"
+        );
+        assert_eq!(lending.spent("agents-1"), WITHIN, "{kind}");
+    }
+}
+
+#[tokio::test]
+async fn a_responses_stream_that_fails_or_says_no_end_is_charged_its_reservation() {
+    let reserved = reserved_for(&responses_asked(), 64);
+    let mut failed = responses_begun();
+    // Even one that says what it used: a failed answer isn't a done one.
+    failed.push(responses_event(
+        "response.failed",
+        "failed",
+        &responses_usage(),
+    ));
+    let mut unsaid = responses_begun();
+    unsaid.push(
+        json!({"type": "response.output_text.done", "output_index": 0,
+                       "text": "Hello."}),
+    );
+    for (events, how) in [(failed, "failed"), (unsaid, "said no end")] {
+        let mut lending = openai();
+        let lend = asking_at("/v1/responses", &responses_asked());
+        let (ended, used) = carried_to_its_end(&mut lending, lend, said_streamed(&events)).await;
+        assert!(matches!(ended, Ended::Whole), "{how}");
+        assert_eq!(used.charged, Some(reserved), "{how}");
+        assert_eq!(lending.spent("agents-1"), reserved, "{how}");
+    }
+}
+
+#[tokio::test]
+async fn a_responses_stream_cut_before_it_says_what_it_used_is_charged_its_reservation() {
+    let mut lending = openai();
+    let lend = asking_at("/v1/responses", &responses_asked());
+    // Its relay hangs up after `response.in_progress`: a responses
+    // stream says what it used on its last event alone.
+    let answer = said_partway(&responses_begun());
+    let (ended, used) = carried_to_its_end(&mut lending, lend, answer).await;
+    assert!(
+        matches!(ended, Ended::Refused(Refusal { status: 502, .. })),
+        "it is cut short"
+    );
+    let reserved = reserved_for(&responses_asked(), 64);
+    assert_eq!(used.charged, Some(reserved));
+    assert_eq!(lending.spent("agents-1"), reserved);
+}
+
+#[tokio::test]
+async fn a_responses_streams_last_event_is_read_however_much_of_its_answer_it_holds() {
+    let mut lending = openai();
+    let mut events = responses_begun();
+    let mut last = responses_event("response.completed", "completed", &responses_usage());
+    // Its last event says its whole answer again, and the tools it was
+    // asked with: here 300 KiB of them.
+    last["response"]["output"] = json!([{"type": "message", "role": "assistant",
+        "content": [{"type": "output_text", "text": "x".repeat(300 * 1024)}]}]);
+    events.push(last);
+    let lend = asking_at("/v1/responses", &responses_asked());
+    let (ended, used) = carried_to_its_end(&mut lending, lend, said_streamed(&events)).await;
+    assert!(matches!(ended, Ended::Whole), "it is answered whole");
+    assert_eq!(used.charged, Some(WITHIN));
+}
+
+#[tokio::test]
+async fn an_answer_whole_is_charged_its_caches_tokens_within_those_asked_apart() {
+    let mut answer = responses_event("", "completed", &responses_usage())["response"].take();
+    answer["output"] = json!([{"type": "message", "role": "assistant",
+        "content": [{"type": "output_text", "text": "Hello."}]}]);
+    let mut asked = responses_asked();
+    asked["stream"] = json!(false);
+    for (path, body, answer) in [
+        ("/v1/responses", asked, answer),
+        (
+            "/v1/chat/completions",
+            json!({"model": "a-model", "max_completion_tokens": 64,
+                   "messages": [{"role": "user", "content": "hello"}]}),
+            json!({"id": "chatcmpl-1", "object": "chat.completion", "model": "a-model",
+                   "service_tier": "default",
+                   "choices": [{"index": 0, "finish_reason": "stop",
+                                "message": {"role": "assistant", "content": "Hello."}}],
+                   "usage": {"prompt_tokens": 1000, "completion_tokens": 50,
+                             "total_tokens": 1050,
+                             "prompt_tokens_details": {"cached_tokens": 600},
+                             "completion_tokens_details": {"reasoning_tokens": 30}}}),
+        ),
+    ] {
+        let mut lending = openai();
+        let lend = asking_at(path, &body);
+        let (ended, used) = carried_to_its_end(&mut lending, lend, said_whole(&answer)).await;
+        assert!(matches!(ended, Ended::Whole), "{path}");
+        assert_eq!(used.charged, Some(WITHIN), "{path}");
+        assert_eq!(lending.spent("agents-1"), WITHIN, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn an_answer_saying_more_of_its_cache_than_it_asked_is_charged_both_whole() {
+    let mut lending = openai();
+    let body = json!({"model": "a-model", "max_completion_tokens": 64,
+                      "messages": [{"role": "user", "content": "hello"}]});
+    // Its cache's 600 can't be among the 100 it asked, so they were
+    // counted beside them.
+    let answer = json!({"id": "chatcmpl-1", "object": "chat.completion", "model": "a-model",
+                        "choices": [],
+                        "usage": {"prompt_tokens": 100, "completion_tokens": 50,
+                                  "prompt_tokens_details": {"cached_tokens": 600}}});
+    let lend = asking_at("/v1/chat/completions", &body);
+    let (_, used) = carried_to_its_end(&mut lending, lend, said_whole(&answer)).await;
+    // 100 asked at $3 a million, 600 read at $0.30 and 50 answered at $15.
+    assert_eq!(used.charged, Some(300 + 180 + 750));
+}
+
+/// A chat completion's request, streamed and asking its usage at the
+/// stream's end, with at most 64 tokens answered.
+fn completion_asked() -> serde_json::Value {
+    json!({"model": "a-model", "max_completion_tokens": 64, "stream": true,
+           "stream_options": {"include_usage": true},
+           "messages": [{"role": "user", "content": "hello"}]})
+}
+
+/// A chat completion's stream up to its usage: 1,000 tokens asked, 600
+/// of them read from its cache and 100 written to it, and 50 answered,
+/// 30 of them in reasoning.
+fn completion_said() -> Vec<serde_json::Value> {
+    let mut last = completion_piece("", true);
+    last["choices"][0]["finish_reason"] = json!("stop");
+    vec![
+        completion_piece("Hello.", true),
+        last,
+        json!({"id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "a-model",
+               "choices": [],
+               "usage": {"prompt_tokens": 1000, "completion_tokens": 50,
+                         "total_tokens": 1050,
+                         "prompt_tokens_details": {"cached_tokens": 600,
+                                                   "cache_write_tokens": 100},
+                         "completion_tokens_details": {"reasoning_tokens": 30}}}),
+    ]
+}
+
+#[tokio::test]
+async fn a_chat_completions_stream_is_charged_its_caches_tokens_within_those_asked_apart() {
+    let mut lending = openai();
+    let lend = asking_at("/v1/chat/completions", &completion_asked());
+    let answer = done(said_streamed(&completion_said()));
+    let (ended, used) = carried_to_its_end(&mut lending, lend, answer).await;
+    assert!(matches!(ended, Ended::Whole), "it is answered whole");
+    // 300 asked at $3 a million, 600 read at $0.30, 100 written at $3.75
+    // and 50 answered at $15.
+    assert_eq!(used.charged, Some(900 + 180 + 375 + 750));
+    assert_eq!(lending.spent("agents-1"), 2205);
+}
+
+#[tokio::test]
+async fn a_stream_cut_after_its_usage_is_charged_its_caches_tokens_apart_and_its_most() {
+    let mut lending = openai();
+    let lend = asking_at("/v1/chat/completions", &completion_asked());
+    // Its relay hangs up before the stream says it is done.
+    let answer = said_partway(&completion_said());
+    let (ended, used) = carried_to_its_end(&mut lending, lend, answer).await;
+    assert!(
+        matches!(ended, Ended::Refused(Refusal { status: 502, .. })),
+        "it is cut short"
+    );
+    // As above for those asked, and its 64 answered at most at $15.
+    assert_eq!(used.charged, Some(900 + 180 + 375 + 960));
+    assert_eq!(lending.spent("agents-1"), 2415);
+}
+
+#[tokio::test]
+async fn an_answer_saying_a_service_tier_the_lend_has_no_price_for_is_charged_its_reservation() {
+    // A request with more bytes than the tokens its answer says were
+    // asked, as every one has, so it reserves more than they cost.
+    let mut asked = responses_asked();
+    asked["input"][0]["content"] = json!("x".repeat(4000));
+    let reserved = reserved_for(&asked, 64);
+    assert!(reserved > WITHIN, "{reserved} against {WITHIN}");
+    for tier in ["priority", "scale"] {
+        let mut lending = openai();
+        let mut events = responses_begun();
+        let mut last = responses_event("response.completed", "completed", &responses_usage());
+        last["response"]["service_tier"] = json!(tier);
+        events.push(last);
+        let lend = asking_at("/v1/responses", &asked);
+        let (ended, used) = carried_to_its_end(&mut lending, lend, said_streamed(&events)).await;
+        assert!(matches!(ended, Ended::Whole), "{tier}");
+        assert_eq!(
+            used.charged,
+            Some(reserved),
+            "{tier}: what it says it used costs more than the lend's prices say"
+        );
+    }
+    // A chat completion says its tier at its top. One saying it used
+    // more at the lend's prices than it reserved is charged that.
+    let mut lending = openai();
+    let mut asked = completion_asked();
+    asked["stream"] = json!(false);
+    let answer = json!({"id": "chatcmpl-1", "object": "chat.completion", "model": "a-model",
+                        "service_tier": "priority", "choices": [],
+                        "usage": {"prompt_tokens": 1000, "completion_tokens": 50}});
+    assert!(reserved_for(&asked, 64) < UNTOLD, "it reserves less");
+    let lend = asking_at("/v1/chat/completions", &asked);
+    let (_, used) = carried_to_its_end(&mut lending, lend, said_whole(&answer)).await;
+    assert_eq!(used.charged, Some(UNTOLD));
+}
