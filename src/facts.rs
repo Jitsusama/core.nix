@@ -2468,9 +2468,8 @@ mod tests {
     // December 2026): each room was measured from nowhere, which read
     // the free disk of the root of whatever ran the test, and a byte
     // written between the two measures left one a hair roomier. A
-    // test's machine says no disk and no room of its builder's, so
-    // two measured a moment apart differ in when they were measured
-    // and in nothing a builder's load moves.
+    // machine measured from nowhere says no disk and no room of its
+    // builder's, so two measured a moment apart differ by neither.
     #[test]
     fn a_machine_measured_from_nowhere_says_no_disk_or_room_of_its_builder() {
         let machine = measure("kestrel", &Sources::nowhere());
