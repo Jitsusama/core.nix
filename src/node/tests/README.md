@@ -67,7 +67,9 @@ areas sharing one would hide one from a reader:
 - `here_mark.rs`: what a node answers a read of whether the person is
   at the machine that made its own. It answers what that machine last
   said, as its link's end kept it, and nothing of any other machine or
-  where it reads no maker for itself.
+  where it reads no maker for itself. And what a node told the file
+  says as it changes: each link it keeps says the word at once, a file
+  that flaps seldom, and one written again as it was not at all.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks

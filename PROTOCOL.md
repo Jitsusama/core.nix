@@ -11161,24 +11161,37 @@ starts (`mycelium node --here-mark FILE`), and `written` when that
 file was last written, in milliseconds since 1970. Only a node says
 it, in its answer to `"Machine"`, and so to each of its links' ends
 that takes facts, each time the end says the machine, a minute
-apart while the link stands: a change is said at the next. The file
+apart while the link stands. A node watches the file, and a change
+of its word is said at once by the end of each link the node keeps
+in its own process, no oftener than once a second (RETRIES.md,
+section 11); the end of a link another machine dialled says it at
+its next keep. The file
 is read each time, 16 bytes at most, and one that isn't there, is
 no plain file, can't be read or holds anything but the one word,
 space about it aside, is said as nothing, as it is by a node told
-of no file, a machine only measured and a node too old to say. An
+of no file, a machine only measured and a node too old to say. One
+met empty within 100 ms of its writing is read once more that long
+after, before it is said as nothing. An
 end keeps it in the machine's record only of the machine that made
 its own, as that end's hello said and the record of which machine
 made this one weighs it, over a link a key proved, and adds
 `heard`, when it heard it by its own clock in milliseconds since
 1970, whatever the machine said of that. Of any other machine it
 keeps none, whatever was said, and a word that is no such mark
-costs a record only the mark. A room reads none of its maker's
+costs a record only the mark. Nothing said is no mark only where
+the machine's node answered its end, which a machine says by what
+it declares or by `declares_nothing`: an end whose node did not
+answer says its machine with neither and with no mark, and the end
+that hears it keeps the mark it held, with when it heard it. A mark
+said again as it was moves `heard` in the record and nothing else.
+A room reads none of its maker's
 files, so this is how a seat there tells here from away: it asks
 its node `"HereMark"` (The Socket), which answers
 `{"HereMark": {"mark", "written", "heard"}}`, what the machine it
 reads for itself as its maker last said, and `{"HereMark": null}`
 where it reads none so, keeps no record of that machine or was said
-none. The answer stands as last heard after the link has gone, so
+none: it is not known, never a word that the person is away. The
+answer stands as last heard after the link has gone, so
 `heard` says how old it is. It asks no other machine and changes
 nothing. It is the machine's own word, as all it says of itself
 is, and opens nothing.

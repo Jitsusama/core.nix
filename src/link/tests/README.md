@@ -16,7 +16,8 @@ grow no further:
   or moved under it.
 - `here_mark.rs`: whether the person is at a machine, as it says with
   its machine. It is kept only of the machine that made this one, over
-  a link a key proved, with when this end heard it.
+  a link a key proved, with when this end heard it. A word its node
+  did not answer takes none back, and one said again moves only that.
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.
