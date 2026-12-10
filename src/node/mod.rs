@@ -17853,7 +17853,7 @@ impl<S: Store> Shared<S> {
         if let Some(kept) = kept.as_object_mut() {
             kept.extend(self.starter_left(session));
         }
-        ordered::keep(&self.carries, &kept)
+        self.keep_as_this_runs(kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
         self.said.sessions_said();
         self.tell_carries();
@@ -21942,7 +21942,7 @@ impl<S: Store> Shared<S> {
         self.let_first(ask, first)?;
         let fence = kept.get("fence").cloned();
         let fence = fence.and_then(|kind| serde_json::from_value(kind).ok());
-        ordered::keep(&self.carries, &kept).map_err(|error| Unmade {
+        self.keep_as_this_runs(kept).map_err(|error| Unmade {
             why: format!("the carry couldn't be kept, so it isn't ordered: {error}"),
             kept: None,
         })?;
