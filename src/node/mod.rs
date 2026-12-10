@@ -88,6 +88,7 @@ pub(crate) mod document;
 mod given;
 mod glyph;
 mod hub;
+mod hung_up;
 mod hyphae;
 mod idle;
 mod joins;
@@ -25556,8 +25557,9 @@ impl<S: Store> Shared<S> {
     /// refused where it was to start here (`here`, naming `folder`) and
     /// was refused before anything began
     /// ([`began_nothing_here`]), or wherever it was placed, where another
-    /// start here held a session it names ([`held_here_already`]), so it
-    /// spends none of the limits; else as it started or failed.
+    /// start here held a session it names ([`held_here_already`]) or its
+    /// asker hung up before anything began it ([`Self::asker_stands`]),
+    /// so it spends none of the limits; else as it started or failed.
     fn kept_ended(
         &self,
         admitted: starts::Admitted,
@@ -25568,7 +25570,8 @@ impl<S: Store> Shared<S> {
         match started {
             Err(why)
                 if (here && began_nothing_here(why, &self.machine, folder.as_deref()))
-                    || held_here_already(why, &self.machine, &named) =>
+                    || held_here_already(why, &self.machine, &named)
+                    || self.asker_hung_up(why) =>
             {
                 self.starts.keep_unbegun(admitted, why, joined);
             }
@@ -26334,7 +26337,7 @@ impl<S: Store> Shared<S> {
             // as an agent's, it began nothing there, so it weighs there no
             // longer (followups 454 and 495).
             if let Err(why) = &reply
-                && held_there_already(why, &machine, &named)
+                && (held_there_already(why, &machine, &named) || self.asker_hung_up(why))
             {
                 self.lock().starts.unplaced(&machine, weighed);
             }
@@ -26396,7 +26399,7 @@ impl<S: Store> Shared<S> {
                     .start_on(machine.clone(), asked, (starts_in(fence, screen), within))
                     .await;
                 if let Err(why) = &reply
-                    && held_here_already(why, &machine, &named)
+                    && (held_here_already(why, &machine, &named) || self.asker_hung_up(why))
                 {
                     self.lock().starts.unplaced(&machine, weighed);
                 }
@@ -26504,6 +26507,12 @@ impl<S: Store> Shared<S> {
             self.lock().starts.unplaced(machine, weighed);
             return None;
         };
+        // Its asker hung up: asked of no machine, it weighs there no
+        // longer, and its refusal stands wherever else it would go.
+        if let Err(gone) = self.asker_stands(&cloud, machine) {
+            self.lock().starts.unplaced(machine, weighed);
+            return Some(Err(gone));
+        }
         said!("a start past every machine's room goes to {machine}, in the cloud");
         let fenced = starts_in(fence, screen);
         let there = cloud.once.clone();
@@ -26528,6 +26537,14 @@ impl<S: Store> Shared<S> {
             let said = why.escape_debug();
             said!("a start past every machine's room is placed as before, as {said}");
             return None;
+        }
+        // Its asker hung up as it was begun here: it weighs here no
+        // longer, and this machine is passed over for nothing.
+        if let Ok(Err(why)) = &answered
+            && self.asker_hung_up(why)
+        {
+            self.lock().starts.unplaced(machine, weighed);
+            return Some(Err(why.clone()));
         }
         // Refused by that machine's own hold, it stands, as a second log
         // of the session would follow elsewhere, but began nothing there,
@@ -27406,6 +27423,7 @@ impl<S: Store> Shared<S> {
         reopens: bool,
         within: Duration,
     ) -> Reply {
+        self.asker_stands(&asked, machine)?;
         let (there, folder) = (asked.once.clone(), asked.folder.clone());
         let answered = if reopens {
             self.asks.reopen_within(machine, asked, within).await
@@ -27465,6 +27483,40 @@ impl<S: Store> Shared<S> {
                 ))
             }
         }
+    }
+
+    /// Refuses `asked`, a client's own start about to begin on
+    /// `machine`, by a holder here or by the link reaching it, where
+    /// its asker has hung up ([`hung_up::hung_up`]), and says so in the
+    /// log. What the refusal gives: nothing would read the answer, and
+    /// what ended the asker begins the session by a road of its own,
+    /// as the shell does once its ask has waited half a minute, so a
+    /// start begun here all the same was a second program on one
+    /// session's log (a lead's row of 10 December 2026). One asked
+    /// under a name is begun as it was: its asker asks again under
+    /// that name and is answered the one that landed ([`once`]). So
+    /// is every start no client's connection is kept for, the node's
+    /// own, a relay's and a sprout's among them, and every start off
+    /// Linux, where the hang-up isn't told.
+    fn asker_stands(&self, asked: &Start, machine: &str) -> Result<(), String> {
+        if asked.once.is_some() || !hung_up::hung_up() {
+            return Ok(());
+        }
+        // Quoted, since the asker chose it.
+        let program = asked.command.first().map_or("", String::as_str);
+        said!(
+            "a start of {} placed on {machine} begins nothing: its asker hung up before \
+             anything began it",
+            program.escape_debug()
+        );
+        Err(format!("{}{}", self.machine, hung_up::BEGAN_NOTHING))
+    }
+
+    /// Whether `why` refused a start for its asker's hang-up
+    /// ([`Self::asker_stands`]), alone or after one elsewhere that
+    /// began nothing: it began nothing wherever it was placed.
+    fn asker_hung_up(&self, why: &str) -> bool {
+        hung_up::refused(before_its_wait(why), &self.machine, AND_HERE)
     }
 
     /// Starts `asked` on `machine`: this one by its own starter, another
@@ -27753,6 +27805,9 @@ impl<S: Store> Shared<S> {
         // fence: never looser than the start named for itself.
         let kept_in = kept_fence(fence, asked.work.fence, &asked.command);
         let how = (exactly, asked.none_joined.said());
+        // Last of all, so an asker that hung up while this start
+        // waited for room or for its turn has no holder begun.
+        self.asker_stands(&asked, &machine)?;
         let told = (within, asked.command);
         let (held, holder) = self.holds(starter, folder.clone(), told, how).await?;
         // Said beside the hold, so what it reads on the worker socket is
@@ -29583,7 +29638,14 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
         }
-        if say_answer(&shared, request, &mut writing).await.is_err() {
+        // A client's own start is answered with its connection kept,
+        // so nothing is begun for an asker that hung up meanwhile.
+        let asked_on = match &request {
+            Ok(Request::Start(_)) => hung_up::end_of(writing.as_ref()),
+            _ => None,
+        };
+        let answering = say_answer(&shared, request, &mut writing);
+        if hung_up::while_asked_on(asked_on, answering).await.is_err() {
             return;
         }
     }
