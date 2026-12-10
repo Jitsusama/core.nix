@@ -754,7 +754,9 @@ that ended went by, in any case, where that one's presence says a
 later `at` than its own, each read as a time. A name it left it
 holds for no seat that says it, and what it says of who leads it is
 not read where the one that ended lists the name letter for letter,
-as news finds its sender: that one's word stands there in its place.
+as news finds its sender: what is read there is then the word of
+those that ended, as below, an older one's that names a leader over
+a later one's that names none.
 Only a session out of reach has left a name, since only it
 may have ended unseen: one in reach holds each name it lists whatever
 an ended one says, since its `at` may stand still while it waits, so
@@ -786,7 +788,7 @@ each says one that reads, and one that says none is read under one
 that says one; of any other two alike, that of
 the session whose id sorts last.
 What a session has left is read from each presence's `at` alone, and
-that has four bounds, each a known wrong. A session's `at` is its
+that has the bounds that follow, each a known wrong. A session's `at` is its
 harness's word, written anew at each start of its process and each
 change of what it says, which one at work makes about each half
 minute and one that waits only where another's act changes what it
@@ -796,9 +798,14 @@ of reach: a session that wrote anew in the minutes before its link
 dropped may read as having left a name it holds. A node's own store
 may keep a far `at` five minutes out of its file, and a node that
 ended holding one so starts again reading that much further behind;
-a mark of out of reach made while it ran wrote it. A session held
-only as another node's stub says no `at`, so it is read as having
-left none. A session that
+a mark of out of reach made while it ran wrote it. That is so only
+where the mesh's root and its folder of presences are that node's
+account's alone to write in: where another account may write in
+either, each far word is written whole and none is behind its file.
+A session held
+only as another node's stub says no `at` as a link keeps it, so it
+is read as having left none; one kept with a time, as a store from
+before links took it away may hold, is read by that time. A session that
 took a name up and ended on a machine in reach leaves no presence
 here, its link having said its end, so the name it took is lent
 again. A session out of reach that waited while one beside it
@@ -807,13 +814,19 @@ until its machine is in reach. And a session says its own `at`, by
 its own machine's clock: by a late one, or a clock that runs ahead,
 a session that ended takes from one out of reach the names it listed
 itself. A seat that says one of them is then lent none of that
-session's names, and news of one is read by the ended one's word of
-who leads it, in place of that session's. The other way, an ended one
+session's names, and news of one the ended one listed letter for
+letter is read by the word of those that ended, in place of that
+session's; news of one under letters no later end lists is read by
+that session's word still, so the case a sender's address is written
+in picks which of the two words is read. The other way, an ended one
 whose `at` runs behind, or one out of reach whose `at` runs ahead,
 leaves the name lent, and nothing holds an `at` to this node's clock.
 The words of two that ended are ordered by the same `at`s, above, and
 where one's end was said from a machine since out of reach its `at`
-is a far one, read as the link last carried it. At
+is a far one, read as the link last carried it: the `at` its
+presence said as it said the end, which a link sends within its ten
+seconds' pace, so the ten minutes reach this order only where a
+session writes its `at` anew after it says it ended. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
@@ -2023,12 +2036,17 @@ The lines are:
    once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
-   a far `at` lags by about a minute at most. To a worker, which acts
-   on none of them but a far `at`, and on that only to read which
-   names a session out of reach has left and to order the words of
-   two that ended (The Store, above), such a change goes at most once
-   every 10 minutes, so there a far `at` lags by about ten minutes at
-   most, by which those readings may be wrong. So it goes
+   a far `at` lags by about a minute at most. To a worker such a
+   change goes at most once every 10 minutes, so there a far `at`
+   lags by about ten minutes at most, and a worker's node reads one
+   older by that wherever it reads one. By it that node reads which
+   names a session out of reach has left, which the lag may make
+   wrong, and orders the words of two that ended (The Store, above).
+   As any node does, it also tells by it a lane lost from one that
+   went on, and how long an end it keeps may be a leaving for the
+   machine that says the session; takes it as when a lane went idle
+   that says no other mark; and keeps it as when a session was last
+   heard. So it goes
    from a worker to a sibling it links. To either, none reads what a
    session's `step`, `stepDetail`, `strip` or `code` says, the last
    since an install landing moves every session's at once; nor of
@@ -5288,9 +5306,8 @@ Three seams shape a link:
   as who it is goes whole only once one told whole ends, for as
   long as the link stands: a link made again tells by ids. One told
   so that only ticks is told again each ten minutes, as to a worker,
-  which reads a far `at` only for the names a session out of reach
-  has left and the order of two ended ones' words, and may be wrong
-  by that lag (The Store). An end whose hello doesn't say `many`
+  which reads a far `at` older by that lag wherever it reads one
+  (Presence, above). An end whose hello doesn't say `many`
   keeps 64, and is told 64, each whole. One left out that this
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
