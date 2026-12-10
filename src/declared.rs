@@ -2432,6 +2432,68 @@ mod tests {
         says("is a link, which is never followed", "a link");
     }
 
+    // What our council found proved by no test: a folder, a socket and
+    // a file nobody may read each stand there and say none, so the
+    // configuration's own word stands no longer, and the log names
+    // the file.
+    #[test]
+    fn what_stands_beside_and_is_no_file_to_read_says_none() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({"carry_takes": "its own word"}));
+        let beside = folder.path().join("takes");
+        let says_none = |what: &str| {
+            let before = crate::lines::said().len();
+            assert_eq!(
+                carry_takes_at(&file),
+                serde_json::Value::Null,
+                "{what} stands over the configuration's word and says none"
+            );
+            let said = crate::lines::said()[before..].join("\n");
+            assert!(
+                said.contains(&beside.display().to_string()),
+                "and the log names {what}: {said}"
+            );
+        };
+        fs::create_dir(&beside).expect("a folder is made");
+        says_none("a folder");
+        fs::remove_dir(&beside).expect("removed");
+        let bound = std::os::unix::net::UnixListener::bind(&beside).expect("a socket is bound");
+        says_none("a socket");
+        drop(bound);
+        fs::remove_file(&beside).expect("removed");
+        fs::write(&beside, "a line nobody may read").expect("written");
+        fs::set_permissions(&beside, fs::Permissions::from_mode(0o000)).expect("closed");
+        // Whoever reads every file all the same, as root does, reads
+        // its line, which is no case of this.
+        if fs::read(&beside).is_err() {
+            says_none("a file nobody may read");
+        }
+    }
+
+    // And nothing held the most a file holds from above: a line of
+    // the most takes two bytes of ending, and a third makes it no
+    // line, though its ends trimmed it would read as one.
+    #[test]
+    fn a_line_of_the_most_takes_two_bytes_of_ending_and_no_third() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        fs::write(&beside, format!("{}\n\n", "x".repeat(400))).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::json!("x".repeat(400)),
+            "two bytes of ending leave the line whole"
+        );
+        fs::write(&beside, format!("{}\n\n\n", "x".repeat(400))).expect("written");
+        assert_eq!(
+            carry_takes_at(&file),
+            serde_json::Value::Null,
+            "a third is past the most the file holds"
+        );
+    }
+
     #[test]
     fn a_line_holds_no_separator_and_no_character_that_steers_how_it_shows() {
         assert_eq!(
