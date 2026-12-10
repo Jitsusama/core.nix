@@ -309,7 +309,8 @@ impl Tray {
     /// read then puts the next move no nearer a count already given
     /// than it did before records rested. Answers the line to say
     /// once every record that rested was taken up or let go, of how
-    /// they went. Each
+    /// they went. One kept under another key by the same cell as the
+    /// same sense moves whole, at its count ([`rekeyed`]). Each
     /// record newly held wakes the cells that wait to look, since one
     /// taken up may be past the count its cell waits after. What its
     /// changes hold stays, until no receptor has said it for a
@@ -354,6 +355,7 @@ impl Tray {
         let judged = |sense: &Sense| !unjudged.keys().any(|unit| sense.unit().holds(unit));
         let mut held_anew = false;
         let mut standing = BTreeSet::new();
+        let mut left = rekeyed::Left::of(records, cells, asked);
         for (session, cell) in cells {
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
@@ -372,6 +374,11 @@ impl Tray {
                     *seq += u64::from(!stood.was_read());
                     records.insert(key.clone(), stood.standing_again(*seq));
                     (held_anew, *unrested) = (true, true);
+                } else if let Some(moved) = (!stands)
+                    .then(|| left.wanted(records, cell, wanted))
+                    .flatten()
+                {
+                    records.insert(key.clone(), moved);
                 } else if !stands {
                     let stood = again.taken(&key, |rested| {
                         let stood = || Record::taken_again(cell, sense, units, rested, *seq);
@@ -391,7 +398,10 @@ impl Tray {
                     record.cell == cell.address
                         && matches!(&record.stands, Stands::Refused(stood) if stood == refused)
                 });
-                if !stands {
+                let moved = (!stands).then(|| left.refused(records, &cell.address, refused));
+                if let Some(moved) = moved.flatten() {
+                    records.insert(key.clone(), moved);
+                } else if !stands {
                     let stood = again.taken(&key, |rested| {
                         Record::refused_again(&cell.address, refused, rested, *seq)
                     });
@@ -778,6 +788,7 @@ mod answer;
 mod aside;
 mod lanes;
 mod record;
+mod rekeyed;
 mod rest;
 mod rooms;
 mod source;
