@@ -39,6 +39,7 @@
 //! - [`outcome`]: how a hold ended, and the last its program showed, kept
 //!   once it is gone as `<id>.ended`
 //! - [`named`]: the commands a held session may start again by
+//! - `passed`: the records a listing of what is held passes over
 //! - [`steering`]: the steers a parked program wakes for
 //! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
@@ -58,6 +59,7 @@ pub mod kept_path;
 pub mod modes;
 pub mod named;
 pub mod outcome;
+mod passed;
 pub mod start;
 pub mod steering;
 pub mod stood;
@@ -453,6 +455,12 @@ pub(crate) const RECORD_MOST: u64 = 8 << 20;
 /// reads: without waiting, through no link and only from a plain file
 /// of at most [`RECORD_MOST`] bytes; none where it is none of those.
 pub(crate) fn recorded(path: &Path) -> Option<Held> {
+    stamped(path).map(|(held, _)| held)
+}
+
+/// What [`recorded`] reads at `path`, and beside it what tells the
+/// boot its holder wrote it in, from the same open file.
+fn stamped(path: &Path) -> Option<(Held, passed::Stamp)> {
     use std::io::Read as _;
     let file = open_small(path).ok()?;
     let looked = file.metadata().ok()?;
@@ -462,44 +470,26 @@ pub(crate) fn recorded(path: &Path) -> Option<Held> {
     // Its length is asked first, so one that goes on costs no read;
     // the read is bounded all the same, since a file may grow.
     if looked.len() > RECORD_MOST {
-        say_longer(path);
+        passed::longer(path);
         return None;
     }
     let mut said = Vec::new();
     let read = file.take(RECORD_MOST + 1).read_to_end(&mut said).ok()?;
     if u64::try_from(read).is_ok_and(|read| read > RECORD_MOST) {
-        say_longer(path);
+        passed::longer(path);
         return None;
     }
-    serde_json::from_slice(&said).ok()
-}
-
-/// Says in the log that the record at `path` is passed over as longer
-/// than is read, once for each path while this process runs, since
-/// what is held is read again and again: a hold whose holder may well
-/// run then stands in no list, which nothing else would say.
-fn say_longer(path: &Path) {
-    use std::collections::HashSet;
-    use std::sync::{LazyLock, Mutex, PoisonError};
-    static SAID: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
-    let first = SAID
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(path.to_owned());
-    if first {
-        crate::lines::say(&format!(
-            "the record {} is longer than the {RECORD_MOST} bytes read of one, so its hold \
-             is in no list while it is, though its holder may run; this is said once",
-            path.display()
-        ));
-    }
+    let held = serde_json::from_slice(&said).ok()?;
+    Some((held, passed::Stamp::of(&said, &looked)))
 }
 
 /// Every session held in `dir` whose holder still runs, oldest first.
 /// A record that is a pipe, a link or a file that goes on is passed
 /// over as one that doesn't parse is, so nothing left among them
 /// holds up whoever reads what is held; one passed over for its
-/// length is said in the log, once.
+/// length is said in the log, once. So is one an earlier boot left,
+/// though a process runs under its holder's number, where a machine
+/// keeps this folder through a boot.
 #[must_use]
 pub fn held(dir: &Path) -> Vec<Held> {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -507,9 +497,11 @@ pub fn held(dir: &Path) -> Vec<Held> {
     };
     let mut all: Vec<Held> = entries
         .filter_map(Result::ok)
-        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
-        .filter_map(|entry| recorded(&entry.path()))
-        .filter(|one| socket(dir, &one.id).exists() && runs(one.holder))
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .filter_map(|path| Some((stamped(&path)?, path)))
+        .filter(|((one, _), _)| socket(dir, &one.id).exists() && runs(one.holder))
+        .filter_map(|((one, stamp), path)| (!passed::boot_left(&path, &stamp)).then_some(one))
         .map(joins::counting(dir))
         .collect();
     all.sort_by(|a, b| a.since.cmp(&b.since));

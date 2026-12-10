@@ -2485,7 +2485,7 @@ impl Record {
         };
         fs::write(
             &self.staged,
-            serde_json::to_vec(&held).map_err(io::Error::other)?,
+            super::passed::record(&held).map_err(io::Error::other)?,
         )?;
         fs::rename(&self.staged, &self.path)
     }
