@@ -3970,4 +3970,69 @@ mod tests {
             ]
         );
     }
+
+    // Our councils on the watch a join with a window makes again
+    // (000122 to 000124) found nothing held how a watch for a hold's
+    // session ends where no node is there, where one hangs up
+    // unanswered and where one answers otherwise than by watching.
+    // The first two are a node that went, which is watched again;
+    // the last serves no watch, and is asked no more that try.
+    #[tokio::test]
+    async fn a_watch_for_a_session_says_whether_its_node_went_or_serves_no_watch() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let target = Target::Held("5e55".to_owned());
+        assert!(
+            matches!(listed_in(&node, "skiff", &target).await, Learnt::Went),
+            "no socket is there: the node went"
+        );
+
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let (refused, kept) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            // The first watch asked is hung up unanswered; the second
+            // is refused in a node's words and kept open.
+            let (unanswered, _) = listens.accept().expect("a watch is asked");
+            drop(unanswered);
+            let (second, _) = listens.accept().expect("a watch is asked again");
+            let mut asked = BufReader::new(second);
+            let mut line = String::new();
+            asked.read_line(&mut line).expect("the ask is read");
+            let mut answering = asked.into_inner();
+            answering
+                .write_all(b"{\"Err\":\"no such ask\"}\n")
+                .expect("the node refuses");
+            let _ = refused.send(answering);
+        });
+        assert!(
+            matches!(listed_in(&node, "skiff", &target).await, Learnt::Went),
+            "the node hung up unanswered: it went"
+        );
+        assert!(
+            matches!(listed_in(&node, "skiff", &target).await, Learnt::Unserved),
+            "the node answered otherwise than by watching: it serves none"
+        );
+        drop(kept);
+    }
+
+    // The same councils: the part more a join waits before it
+    // watches a node again that went had no test. Whatever sets it,
+    // it is less than the wait itself, so a join asks again within
+    // twice the wait; it is the same each time one process asks; and
+    // of a thirty-second wait it is whole seconds.
+    #[test]
+    fn the_part_more_a_join_waits_to_watch_again_is_less_than_the_wait() {
+        for again in [Duration::from_secs(30), Duration::from_millis(150)] {
+            let (once, twice) = (spread(again), spread(again));
+            assert!(once < again, "less than the wait of {again:?}");
+            assert_eq!(once, twice, "the same each time");
+        }
+        assert_eq!(spread(Duration::ZERO), Duration::ZERO, "none of no wait");
+        assert_eq!(
+            spread(Duration::from_secs(30)).subsec_nanos(),
+            0,
+            "whole seconds of thirty"
+        );
+    }
 }
