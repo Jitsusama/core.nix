@@ -261,6 +261,13 @@ git checkout -q main
 git checkout -q -b tip
 git merge -q --no-ff -m "the head on main" plain
 tip=$(git rev-parse HEAD)
+# One whose last commit says it was made an hour before these cases.
+cut_at aged "${main}"
+echo 'pub fn aged() {}' >> src/lib.rs
+git add src
+hour_ago=$(($(date +%s) - 3600))
+aged=$(GIT_COMMITTER_DATE="@${hour_ago} +0000" commit "a head an hour old")
+aged_said=$(TZ=UTC0 git log -1 --date=format-local:%FT%TZ --format=%cd "${aged}")
 # One whose gate can't say its list.
 cut_at mute "${main}"
 echo 'echo any check at all' > scripts/merge-gate.sh
@@ -558,6 +565,22 @@ check 0 has "${log}" "the head's own gate is asked what a merge waits for: 4 che
 check 0 lacks "${asked}" "mycelium-type-checks-for-a-mac" "and never for the one its flake doesn't hold"
 check 0 has "${log}" "MAC NOT RUN: the cache lacks the Mac's rustc path" \
   "a Mac's library the cache lacks is said as not run, and is no red"
+# The log says how old the head was as the run began, from its last
+# commit's own date, and again as one figure beside the run's
+# seconds: how long a head waits for its gate is counted nowhere
+# else.
+orders
+ran "${work}/origin" "${aged}"
+check 0 has "${log}" "the head's last commit is dated ${aged_said}, " \
+  "the log says when the head's last commit was made"
+waited=none
+age_line=$'\n'"head-age=([0-9]+)"$'\n'
+[[ ! ${log} =~ ${age_line} ]] || waited=${BASH_REMATCH[1]}
+if [[ ${waited} == none ]] || ((waited < 3600 || waited > 3900)); then
+  echo "FAIL the log says the head's age as the run began, an hour and a little: ${waited}" >&2
+  failed=1
+fi
+check 0 has "${log}" ", ${waited} seconds before this run began" "the same figure in words"
 # One whose gate can't say its list is asked for main's.
 orders
 ran "${work}/origin" "${mute}"
