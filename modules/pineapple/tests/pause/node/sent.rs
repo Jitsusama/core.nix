@@ -1,5 +1,6 @@
 //! When each copy says it was sent: later than the last put for its
-//! stop, whatever the clock reads, and noted before the copy is put.
+//! stop by a give before its own, whatever the clock reads, and noted
+//! before the give's first is put.
 
 use std::cell::Cell;
 use std::fs;
@@ -153,12 +154,96 @@ fn each_machine_a_stop_is_put_to_is_noted_as_owed_it_before_the_put() {
 fn cut_off_at_room(note: &Path) {
     let mut noted = json(note);
     let machines = noted["machines"].as_array_mut();
-    for one in machines.into_iter().flatten() {
-        if one["machine"] == "room" {
-            one["holds"] = json!("asking");
-        }
-    }
+    let mut machines = machines.into_iter().flatten();
+    let room = machines.find(|one| one["machine"] == "room");
+    room.expect("a note naming the room")["holds"] = json!("asking");
     fs::write(note, noted.to_string()).expect("the note as the give ran");
+}
+
+/// Each stop of `gives` that a machine couldn't take, beside the
+/// machine.
+fn failed(gives: &[Carried]) -> Vec<(&str, &str)> {
+    let failed = gives.iter().filter(|one| one.failed.is_some());
+    failed
+        .map(|one| (one.name.as_str(), one.machine.as_str()))
+        .collect()
+}
+
+/// A stop given to the room and the Mac under `state`, the room left
+/// as a give cut off leaves it, and `follows` then done to the stop.
+/// A daemon started since looks while no link reaches the room, a
+/// stop heard since failing there first, so the room waits untried
+/// for what follows: answers that daemon's carrier and the machine,
+/// in reach again.
+fn cut_off_then_waiting(state: &Path, follows: impl FnOnce(&Value)) -> (Carrier, Machine) {
+    let record = heard("slack:C1:1.000000");
+    keep(state, NAME, &record);
+    let named = naming(&["room"]);
+    let mut here = machine();
+    look(&mut Carrier::default(), &named, state, 9_000, &mut here);
+    cut_off_at_room(&state.join(format!("carried/{NAME}.json")));
+    follows(&record);
+    keep(state, LATER, &heard("slack:C2:2.000000"));
+    here.unreached = Some(LINK_DOWN);
+    let mut carrier = Carrier::default();
+    let gives = look(&mut carrier, &named, state, 9_001, &mut here);
+    assert_eq!(
+        failed(&gives),
+        [(LATER, "room")],
+        "the stop heard since is the one thing tried at the room, and fails there"
+    );
+    here.unreached = None;
+    (carrier, here)
+}
+
+#[test]
+fn a_machine_whose_give_was_cut_off_and_waits_untried_is_given_the_stops_resume_after() {
+    let state = scratch("node-sent-cut-resumed");
+    let (mut carrier, mut here) =
+        cut_off_then_waiting(&state, |record| keep(&state, NAME, &resumed(record)));
+    let at = 9_001 + AGAIN_MS;
+
+    let later = look(&mut carrier, &naming(&["room"]), &state, at, &mut here);
+
+    assert_eq!(
+        (later, stands_as_sent(&here)),
+        (
+            vec![
+                gave(LATER, "room", Gift::Stop),
+                gave(NAME, "room", Gift::Resume)
+            ],
+            Some((false, at))
+        ),
+        "a minute on, the room is given the resume of the stop whose give was cut \
+         off, which it waited for untried, and its node keeps the copy as resumed"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_give_was_cut_off_and_waits_untried_is_given_the_stops_end_after() {
+    let state = scratch("node-sent-cut-ended");
+    let ended = state.join(format!("stops/{NAME}.json"));
+    let (mut carrier, mut here) = cut_off_then_waiting(&state, |_| {
+        fs::remove_file(&ended).expect("the stop ends");
+    });
+    let at = 9_001 + AGAIN_MS;
+
+    let later = look(&mut carrier, &naming(&["room"]), &state, at, &mut here);
+
+    assert_eq!(
+        (later, state.join(format!("carried/{NAME}.json")).exists()),
+        (
+            vec![
+                gave(LATER, "room", Gift::Stop),
+                gave(NAME, "room", Gift::Removal)
+            ],
+            false
+        ),
+        "a minute on, the room is given the end of the stop whose give was cut off, \
+         which it waited for untried, and the note is forgotten"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -177,13 +262,12 @@ fn a_machine_whose_give_was_cut_off_is_told_as_lacking_the_stop_once_it_waits_un
 
     let gives = look(&mut carrier, &named, &state, 9_001, &mut here);
 
-    let failed: Vec<(&str, &str)> = gives
-        .iter()
-        .filter(|one| one.failed.is_some())
-        .map(|one| (one.name.as_str(), one.machine.as_str()))
-        .collect();
     assert_eq!(
-        (failed, unreached(&state, LATER), unreached(&state, NAME)),
+        (
+            failed(&gives),
+            unreached(&state, LATER),
+            unreached(&state, NAME)
+        ),
         (
             vec![(NAME, "room")],
             vec!["room".to_owned()],
@@ -198,12 +282,13 @@ fn a_machine_whose_give_was_cut_off_is_told_as_lacking_the_stop_once_it_waits_un
     let later = look(&mut carrier, &named, &state, 9_001 + AGAIN_MS, &mut here);
 
     assert_eq!(
-        (later, unreached(&state, LATER)),
+        (later, unreached(&state, NAME), unreached(&state, LATER)),
         (
             vec![
                 gave(NAME, "room", Gift::Stop),
                 gave(LATER, "room", Gift::Stop)
             ],
+            Vec::new(),
             Vec::new()
         ),
         "and a minute on, in reach again, it is given both and named by neither"
@@ -581,18 +666,25 @@ fn a_stop_on_everything_is_resumed_on_a_room_though_the_clock_stepped_back_since
             .get(&("room".to_owned(), "stop-all-1".to_owned()))?;
         Some((kept["resumed"].is_null(), kept["sent"].as_u64()?))
     };
-    let ahead = 10 * AGAIN_MS;
-    here.machine.clock = Some(ahead);
+    // The clock moves on at each thing asked, as a real one does
+    // between the pause's note and a machine's put.
+    here.machine.clock = Some(10 * AGAIN_MS);
+    here.machine.tick = 10;
 
     pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
 
+    let noted = noted_at_first_put(&here, 0)["sent"].as_u64();
     assert_eq!(
-        (held(&here.machine), &noted_at_first_put(&here, 0)["sent"]),
-        (Some((true, ahead)), &json!(ahead)),
-        "the room's node keeps the stop as sent when the clock read, which the pause \
-         had noted as the first node was asked"
+        (
+            held(&here.machine),
+            noted.is_some_and(|noted| noted >= 10 * AGAIN_MS)
+        ),
+        (noted.map(|noted| (true, noted)), true),
+        "the room's node keeps the stop as sent when the pause had noted as the \
+         first node was asked, the clock having read that and moved on since"
     );
     let mut here = here.machine;
+    let ahead = noted.unwrap_or_default();
 
     // The clock stepped back before the resume, whose first try no
     // link carries to the room.

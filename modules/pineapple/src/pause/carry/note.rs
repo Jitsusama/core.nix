@@ -6,9 +6,10 @@
 //! was sent (`node.rs`), and this machine is the only one that sends a
 //! stop it heard, so the order a node needs is the order the copies
 //! were put in here. The clock gives that only while it never steps
-//! back. So each copy is stamped no sooner than now and later than the
-//! last one put for its stop, and that stamp is noted before the copy
-//! is put, beside each machine it is put to that the note didn't name:
+//! back. So the copies of one give are stamped no sooner than now and
+//! later than the last put for their stop before it, and that stamp
+//! is noted before the first is put, beside each machine it is put to
+//! that the note didn't name:
 //! a restart while the give runs finds each owed whatever follows, and
 //! the next copy stamped later than one that may still land. Until
 //! its give answers, a machine the note didn't name is noted as
