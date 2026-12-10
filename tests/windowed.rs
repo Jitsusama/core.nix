@@ -1411,7 +1411,13 @@ fn a_join_waiting_for_a_window_ends_its_hold_where_no_carry_takes_its_session() 
         carry("2026-11-16T10:06:00Z", "0e50", "skiff", "failed"),
         carry("2026-11-16T10:04:00Z", "0e50", "skiff", "carrying"),
         carry("2026-11-16T10:07:00Z", "a771", "skiff", "carrying"),
-        carry("2026-11-16T10:08:00Z", "0e50", "osprey", "carrying"),
+        carry_of(
+            "2026-11-16T10:08:00Z",
+            "0e50",
+            "osprey",
+            "skiff",
+            "carrying"
+        ),
     ]);
     *node.carries.lock().expect("no thread panicked") = listing(&carries);
     let mut holder = holder_told(
@@ -1679,7 +1685,16 @@ fn a_join_with_a_window_open_follows_its_session_to_the_machine_a_carry_took_it_
     waits("the join, its window open, watches the node");
 
     // The carry: from here on the node lists the session on kestrel
-    // alone, and says so to the watch that stands.
+    // alone, and says so to the watch that stands, its carry among
+    // those it keeps.
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "arrived"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
     let words = kestrel_words(home.path());
     let there = seat_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
@@ -2413,6 +2428,102 @@ fn a_join_started_again_by_its_holder_starts_its_words_on_the_terminal_as_it_was
     assert!(
         by_the_line(again),
         "and so does the run of the join its holder started again: {again}"
+    );
+}
+
+/// An `ssh` in `home` that says each run in `asked` with the words
+/// it was given. One asked for skiff shows `far joined` and stays
+/// until something is written to `ends` in `home`, made here as a
+/// pipe, then ends as a dropped way does; once `down` is in `home`
+/// it ends so at once, as of a machine turned down. One asked for
+/// any other machine stays as [`ssh_that_names`]'s does.
+fn ssh_to_a_skiff_that_goes_down(home: &Path) {
+    let ends = home.join("ends");
+    let made = Command::new("mkfifo").arg(&ends).status();
+    assert!(made.is_ok_and(|made| made.success()), "a pipe is made");
+    program(
+        home,
+        "ssh",
+        &format!(
+            "echo \"run $*\" >> '{asked}'\n\
+             case \" $* \" in *' skiff '*)\n\
+             if [ -e '{down}' ]; then exit 255; fi\n\
+             echo 'far joined'; cat '{ends}' > /dev/null; exit 255 ;; esac\n\
+             echo 'far joined'\n\
+             if [ -t 0 ]; then exec cat > /dev/null; fi\n\
+             exec sleep 1000\n",
+            asked = home.join("asked").display(),
+            down = home.join("down").display(),
+            ends = ends.display(),
+        ),
+    );
+}
+
+/// A hold `id` in `home` of a join of skiff that is its own
+/// program, its first wait `first_wait` milliseconds, with one
+/// window on it that has shown `far joined`, the session its node
+/// lists kept beside it, skiff being one that goes down
+/// ([`ssh_to_a_skiff_that_goes_down`]): the node, the holder and
+/// the window.
+fn open_on_a_skiff_that_goes_down(
+    home: &Path,
+    id: &str,
+    first_wait: &str,
+) -> (Node, Running, UnixStream) {
+    ssh_to_a_skiff_that_goes_down(home);
+    let node = node_saying(&home.join("node.sock"));
+    let words = own_words(home, first_wait);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let holder = holder_of(home, id, &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.join("r/mycelium/harbour.held");
+    let mut first = window(&held, id);
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join(format!("{id}.seat")).exists().then_some(())
+    });
+    (node, holder, first)
+}
+
+/// Turns skiff down in `home`: the way joined drops, and every try
+/// after drops at once.
+fn skiff_goes_down(home: &Path) {
+    fs::write(home.join("down"), "").expect("skiff is marked down");
+    ends_far(home);
+}
+
+// A session's id is its own presence's word, so a seat on another
+// machine may say the id of a session that still runs where it is
+// joined. While this machine's node lists that session running in
+// the hold joined, no drop of the way moves its window: the join
+// tries skiff again, as it always did (HBZALA's row of 10 December
+// 2026).
+#[test]
+fn a_window_whose_way_drops_stays_while_its_session_is_listed_where_it_is_joined() {
+    let home = short_home();
+    let (node, mut holder, _first) = open_on_a_skiff_that_goes_down(home.path(), "claim1", "5");
+    let words = kestrel_words(home.path());
+    let one: serde_json::Value = serde_json::from_str(&listed()).expect("a change");
+    let claimed = seat_on("kestrel", "0e50", "idle", &words);
+    let all = serde_json::json!({"SessionsChanged": {
+        "sessions": [one["SessionChanged"]["session"], claimed],
+    }});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    skiff_goes_down(home.path());
+
+    let asked = home.path().join("asked");
+    until("the join has tried skiff four times more", || {
+        (lines_of(&asked, " skiff ") >= 5).then_some(())
+    });
+    assert_eq!(
+        lines_of(&asked, " kestrel "),
+        0,
+        "the window is joined nowhere else"
+    );
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "and the hold stands"
     );
 }
 
