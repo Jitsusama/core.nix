@@ -26,3 +26,6 @@ grow no further:
 - `other_words_narrowed.rs`: which of them are counted, the kept word
   bare of its label alone, and the count said by the clock while the
   link stands.
+- `twice_said.rs`: a far machine's living word of a session this
+  machine holds, living or parked here. One refused past the while a
+  word may take to move is said to the node, as a set, as it changes.
