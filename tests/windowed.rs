@@ -3646,3 +3646,43 @@ fn a_hold_that_ends_takes_the_session_its_join_kept_with_it() {
     });
     assert!(!kept.exists(), "and what its join kept is gone with it");
 }
+
+/// A window read while other threads start and end children is read
+/// to what it shows: a read that a signal's word interrupts is read
+/// again ([`read_through`]), not taken for the window's end. Children
+/// are started here several at a stroke and waited for after, so
+/// that some end while the thread that started them starts the
+/// next, which is when their end's word wakes another thread; what
+/// the window is to show is written only after many strokes, so the
+/// read stands through them.
+#[test]
+fn a_window_read_that_a_signal_interrupts_is_read_again() {
+    /// How many strokes of children the read stands through.
+    const STROKES: usize = 15;
+    let (mut window, mut far) = UnixStream::pair().expect("a window and its far end");
+    let starts: Vec<_> = (0..4)
+        .map(|_| {
+            std::thread::spawn(|| {
+                for _ in 0..STROKES {
+                    let started: Vec<_> = (0..8)
+                        .filter_map(|_| Command::new("true").spawn().ok())
+                        .collect();
+                    for mut child in started {
+                        let _ = child.wait();
+                    }
+                }
+            })
+        })
+        .collect();
+    let shows = std::thread::spawn(move || {
+        for start in starts {
+            let _ = start.join();
+        }
+        far.write_all(b"shown at last").expect("the far end writes");
+        far
+    });
+
+    let all = sees(&mut window, "shown at last");
+    assert_eq!(all, "shown at last", "all it showed, and once");
+    let _far = shows.join().expect("no thread panicked");
+}
