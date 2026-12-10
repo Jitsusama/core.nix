@@ -43,15 +43,7 @@ fn a_disk_of_another_kind_is_passed_over_with_nothing_journalled_for_it() {
 fn a_machine_whose_disks_are_all_of_another_kind_ends_each_night_without_a_word() {
     let home = Home::new();
     let mut guard = home.guard(declaring(&home));
-    let asked = Arc::new(AtomicUsize::new(0));
-    let noted = Arc::clone(&asked);
-    let counter: Counter = Arc::new(move |root, _, _, _, _| {
-        noted.fetch_add(1, Ordering::Relaxed);
-        Err(another_kind(root))
-    });
-    guard.count_with(counter);
-    still(&mut guard);
-    let heard = hearing(&mut guard);
+    let (heard, asked) = refusing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     taken_up(&mut guard);
     let tried = asked.load(Ordering::Relaxed);
@@ -60,6 +52,21 @@ fn a_machine_whose_disks_are_all_of_another_kind_ends_each_night_without_a_word(
     // No line names a mend, since none mends a disk of another kind.
     heard_only(&heard, &[]);
     assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
+}
+
+/// Has `guard`, held still, answer each root as on a disk of another
+/// kind, and gives what it hears from then on and how many roots it
+/// was asked through.
+fn refusing(guard: &mut Guard) -> (Arc<Mutex<Vec<String>>>, Arc<AtomicUsize>) {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let noted = Arc::clone(&asked);
+    let counter: Counter = Arc::new(move |root, _, _, _, _| {
+        noted.fetch_add(1, Ordering::Relaxed);
+        Err(another_kind(root))
+    });
+    guard.count_with(counter);
+    still(guard);
+    (hearing(guard), asked)
 }
 
 /// Each root a guard's counter was asked through.
@@ -193,15 +200,7 @@ fn a_root_asked_where_the_folder_above_it_lies_is_lost_only_on_a_disk_a_count_re
         std::path::Path::new("/proc/never/made"),
     );
     let mut guard = home.guard(config);
-    let asked = Arc::new(AtomicUsize::new(0));
-    let noted = Arc::clone(&asked);
-    let counter: Counter = Arc::new(move |root, _, _, _, _| {
-        noted.fetch_add(1, Ordering::Relaxed);
-        Err(another_kind(root))
-    });
-    guard.count_with(counter);
-    still(&mut guard);
-    let heard = hearing(&mut guard);
+    let (heard, asked) = refusing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     taken_up(&mut guard);
     heard_only(&heard, &[]);
