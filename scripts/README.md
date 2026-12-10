@@ -360,8 +360,12 @@ Programs run beside the repository rather than built into the command:
   `CARGO_TARGET_DIR`, so a test main gained since the head was cut
   is run against it. That checkout is named for the run's own, and
   one run at a time holds it: a second in the same checkout moves
-  nothing and ends `no-tip`. The tip must hold the head: one that doesn't,
-  or that can't be had or laid, ends the run with no test run. With
+  nothing and ends `no-tip`. Its tests are built in folders of that
+  checkout's own, so no other tree's build is run as the tip's. The
+  tip must hold the head: one that doesn't, or that can't be had or
+  laid, ends the run with no test run, and one that ended `no-tip`
+  judged no head, so its writer lays it again. The log says how far
+  the tip holds main and what main as fetched gained since. With
   no tip the tests are the head's own, the log says what that leaves
   unrun, and such a run lands nothing. Where
   the tip's checks hold the Mac's type-check the run's own isn't run;

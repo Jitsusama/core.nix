@@ -31,8 +31,14 @@
 # in CARGO_TARGET_DIR, named `tip-` and a short sum of where the
 # run's own checkout lies, which it reads for what git holds: two
 # runs in two checkouts told to keep their targets in one folder each
-# have a tip's checkout of their own, and cargo, which keys a crate
-# by where it lies, builds each its own programs. Git moves it from one run's tip to the next's, so a file the
+# have a tip's checkout of their own. The tests at a tip are built
+# in target folders of that checkout's own, beside it and of the
+# same name with `.built`, which nothing at the head and no other
+# checkout builds into. Cargo keys a crate by its place in its
+# workspace, not by where the checkout lies, and takes a build as
+# fresh where no source file is newer than it: built into folders
+# another tree builds into, a tip whose files are older than that
+# tree's build would have that tree's programs run as its own. Git moves it from one run's tip to the next's, so a file the
 # two share keeps its date and cargo builds only what differs, and
 # what a run left there, changed or untracked, is removed first. One
 # run at a time holds that checkout, by a lock on a file beside it
@@ -40,7 +46,10 @@
 # run in the same checkout, which already shares the head's tree
 # with the first, would move the tip from under the first one's
 # tests, so it ends `no-tip` and is laid again. The
-# tip must hold the head. A tip that doesn't ends the run 1, and one
+# tip must hold the head, and the log says how far it holds main and
+# how many commits main as fetched has gained since: a tip made on
+# an older main tests the head on that one, and is not refused for
+# it. A tip that doesn't hold the head ends the run 1, and one
 # that can't be had or laid ends it `no-tip`, before a lint or a test
 # is run for the one and before a test for the other. With no tip the
 # tests run at the head, the log says that what main gained since the
@@ -481,8 +490,10 @@ EOS
   return "${code}"
 }
 # Where cargo's tests run: the head, in the checkout, until a tip is
-# laid.
+# laid. And where they are built: under the run's target folders,
+# until a tip's checkout names folders of its own.
 tests_at=${work}
+tests_keep=${K}
 # The checkout kept for the tip, moved to it: it reads the run's
 # checkout for what git holds, since one kept from an earlier run may
 # have been made of a checkout that is gone; each file that differs
@@ -496,7 +507,7 @@ tip_moved() {
   [[ ${top} == "${at}" ]] || return 1
   printf '%s\n' "${objects}" > "${at}/.git/objects/info/alternates" || return 1
   git -C "${at}" checkout -q -f --detach "${TIP}" || return 1
-  git -C "${at}" clean -q -f -d -x
+  git -C "${at}" clean -q -f -f -d -x
 }
 # The tip laid for the tests, in the checkout kept for it or, where
 # that can't be moved to it, in one made anew. The checkout is held
@@ -524,6 +535,7 @@ lay_tip() {
   left=$(git -C "${at}" status --short 2>> "${L}" | grep -c .)
   echo "the tip's checkout ${at} holds ${left} files changed or untracked as the tests begin" >> "${L}"
   tests_at=${at}
+  tests_keep=${at}.built
 }
 # A step of the tests, run where the tests run.
 tests() {
@@ -540,8 +552,8 @@ half() {
 }
 rest() {
   local code=0
-  half rest "${K}/rest" --bins --test '*' || code=1
-  step doc "${K}/rest" nix develop -c cargo test --locked --no-fail-fast --doc || code=1
+  half rest "${tests_keep}/rest" --bins --test '*' || code=1
+  step doc "${tests_keep}/rest" nix develop -c cargo test --locked --no-fail-fast --doc || code=1
   return "${code}"
 }
 lay "${H}" || {
@@ -599,6 +611,11 @@ if [[ ${TIP} != none ]]; then
   }
   echo "the tests run at the tip ${TIP}, the head as it lands on main: the library's, the" \
     "command's with every file under tests/, the doc tests and the count of programs" >> "${L}"
+  held_main=$(git merge-base "${TIP}" refs/remotes/origin/main 2>> "${L}") || held_main=unread
+  behind=$(git rev-list --count "${held_main}..refs/remotes/origin/main" 2>> "${L}") ||
+    behind=unread
+  echo "the tip holds main as far as ${held_main:0:12}, ${behind} behind main as fetched: what" \
+    "main gained after that is not run against the head" >> "${L}"
 else
   echo "no tip is named, so the tests run at the head ${H:0:12}: what main gained since" \
     "${base:0:12} is not run against it, and a run with no tip lands nothing" >> "${L}"
@@ -610,7 +627,7 @@ step red-first "${K}/rf" nix develop -c bash scripts/red-first.sh "${base}" "${H
 rp=$!
 mac &
 mp=$!
-tests half lib "${K}/lib" --lib &
+tests half lib "${tests_keep}/lib" --lib &
 lp=$!
 tests rest &
 op=$!
