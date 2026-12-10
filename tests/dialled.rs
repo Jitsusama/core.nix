@@ -2050,3 +2050,35 @@ fn a_room_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_firs
          its own held as heard from a first-word maker"
     );
 }
+
+// What the cut must spare: a maker laid as the machine was made
+// vouches for the far end of such a line as before, whether a way
+// kept bore its name out or its file names nothing for it, so the
+// rooms of a laid maker go on passing ways among themselves.
+#[test]
+fn a_room_keeps_a_way_passed_on_over_a_line_of_its_ways_file_by_a_laid_makers_word() {
+    for names in [true, false] {
+        let home = tempfile::tempdir().expect("the node's home");
+        let home = home.path();
+        let there = [("192.0.2.10", "wren")];
+        furnished(home, &[("wren", "192.0.2.10")], &there);
+        made_by(home, "tern");
+        if names {
+            named(home, &there);
+        }
+        passing_on(home, "192.0.2.10", "wren");
+        let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+        if names {
+            log.says(HELD_AHEAD);
+        }
+        told(home, "192.0.2.10");
+        let ways = home.join("s").join("mycelium").join("ways");
+        let passed = fs::read_to_string(ways.join("osprey")).unwrap_or_default();
+        assert!(
+            passed.starts_with("# heard from wren at ") && passed.contains("osprey 192.0.2.30 "),
+            "a way passed on over a line of the file written from the ways, named: {names}, \
+             its own held as heard from a laid maker: {passed:?}"
+        );
+    }
+}
