@@ -9353,11 +9353,22 @@ that name and was never answered (`unanswered`), so a start asked
 under it by a carry that began before the line was said counts as
 gone to a link, past the hour the node's memory holds the name,
 whatever it is answered and wherever it is refused. That is a
-carry told beside the one that asked, before the session left. A
+carry told beside the one that asked: of the same session before
+it left, or a whole one of the same quest, for its own trees'
+start. A
 carry that began after the line was said reads nothing in it: a
-carry takes only a done file written since it began, so the line
-speaks of a leaving before it, since which the session ran here
-again. Where that record can't be read, a carry's start counts as
+carry takes a session's done file only where it was written since
+the carry began, so the line speaks of a leaving before it, since
+which the session ran here again. A whole carry takes the quest's
+own trees' done file wherever nothing marks it started, whatever
+its age, so a line under the trees' name, passed over so, leaves
+the trees' start asked of that machine twice, which no pi takes
+up. Both times compared are the node's own clock: one set back
+between a carry's beginning and a line said beside it leaves that
+line unread. Inside the hour the node's memory holds the name, an
+ask under it by the same asker for the same cell is one asked
+again whichever carry asks it, and proves nothing either. Where
+that record can't be read, a carry's start counts as
 gone to a link as well. Until 10 December 2026 only the node's
 memory held the name, for an hour, so a carry beside the first
 that this node refused or placed nowhere past that hour read as
