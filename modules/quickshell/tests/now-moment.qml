@@ -276,6 +276,14 @@ ShellRoot {
         function afterFrame(then) {
             then();
         }
+        // Whether it's feeling an opening, and the work it was told of
+        // while it was, by name, as Launcher.qml's feltSpan hears it.
+        property bool spansHeard: false
+        property var felt: []
+
+        function feltSpan(name, from) {
+            felt = felt.concat([name]);
+        }
         // The rows it was asked to step into, by key (Launcher.qml's enter).
         property var entered: []
 
@@ -2582,6 +2590,30 @@ ShellRoot {
             now.openedAt === keptOpening - 60000 && now.openingAt === -1,
             JSON.stringify([now.openedAt, keptOpening, now.openingAt]));
         theLauncher.open = false;
+        // Its opening work says each part by its own name before the whole
+        // is said, so a stall's list says which part held it: the time only
+        // where Now's rows are wanted, since only then is it placed.
+        const partsFelt = wanted => {
+            theLauncher.wanting = wanted;
+            theLauncher.felt = [];
+            theLauncher.spansHeard = true;
+            theLauncher.open = true;
+            theLauncher.spansHeard = false;
+            const felt = theLauncher.felt;
+            theLauncher.open = false;
+            const parts = felt.filter(name => name.startsWith("on opening's"));
+            const whole = felt.lastIndexOf("on opening");
+            return JSON.stringify([parts, whole > felt.lastIndexOf(parts[parts.length - 1])]);
+        };
+        const partsAlways = ["on opening's notices", "on opening's looks",
+            "on opening's weather"];
+        const intoAPlace = partsFelt(false);
+        expect("opened into a place, Now's opening says its parts, and no time placed",
+            intoAPlace === JSON.stringify([partsAlways, true]), intoAPlace);
+        const ontoNow = partsFelt(true);
+        expect("opened onto Now's rows, it says the time's placing too",
+            ontoNow === JSON.stringify([partsAlways.concat(["on opening's time"]), true]),
+            ontoNow);
         // A notice read while Now sleeps in an open launcher runs that
         // work then, so the read holds still from the launcher's opening,
         // not from none: Desktop still counts it unread until the launcher

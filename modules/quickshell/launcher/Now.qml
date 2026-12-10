@@ -250,14 +250,24 @@ Provider {
     // Its work as the launcher opens, felt whole: the bindings on when it
     // opened and the hour its looks are split by run as they're set. When
     // it opened is when the launcher did, however late Now woke, so a
-    // notice read since still holds still.
+    // notice read since still holds still. Each part is felt by its own
+    // name inside that, so a stall says which held it, "on opening's
+    // weather 9", and "on opening" keeps only what follows the launcher's
+    // open: in his journal "on opening" led the longest stalls of two of
+    // the 23 openings past 30 ms on 2026-12-09, 25 ms between them, with
+    // nothing saying which part, where a lab's whole turn is too short to
+    // tell.
     function opens() {
         // Taken before it's set, so what setting it runs finds none waiting.
         const kept = provider.openingAt;
         provider.openingAt = -1;
-        provider.openedAt = kept >= 0 ? kept : Date.now();
-        provider.looksHour = Math.floor(Date.now() / 3600000);
-        provider.reweather();
+        provider.felt("opening's notices", () => {
+            provider.openedAt = kept >= 0 ? kept : Date.now();
+        });
+        provider.felt("opening's looks", () => {
+            provider.looksHour = Math.floor(Date.now() / 3600000);
+        });
+        provider.felt("opening's weather", () => provider.reweather());
         // Placing the time and the date makes Time's and Today's rows, so
         // an opening into a place that shows none of Now's leaves them
         // stale until Now is wanted (H6EDLC, 2026-11-11), and one onto
@@ -269,7 +279,7 @@ Provider {
         // the minute, whenever it came before Now fell asleep, as a loaded
         // machine's openings into For You did (2026-11-12).
         if (provider.wanted)
-            provider.retimeIfStale();
+            provider.felt("opening's time", () => provider.retimeIfStale());
     }
 
     // When the launcher last opened, so a notice read since stays where
