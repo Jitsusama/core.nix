@@ -15533,6 +15533,27 @@ mod tests {
             );
         }
 
+        // Our council 000111 of 10 December 2026 (F4, F22): the line
+        // was paced by all the key was told, which holds the road it
+        // asked by and, for a session, the machine it asked one on, a
+        // word of its own choosing, so each name it asked kept a line.
+        // What answers at one socket is one thing for this machine's
+        // person to end, whatever a key asked of it.
+        #[test]
+        fn a_key_refused_again_at_one_socket_is_kept_once_whatever_it_asked() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+
+            for asked in [LINK, THROUGH, LINK, THROUGH] {
+                key_refused(dir.path(), &socket, asked);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let first = format!("{} (asked at {})", anothers_said(), socket.display());
+            assert_eq!(whys, [json!(first)], "the first alone: {kept:?}");
+        }
+
         // And only so lately: a line kept more than an hour before, or
         // dated ahead of now by a clock set back, hushes none.
         #[test]
