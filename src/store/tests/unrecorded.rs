@@ -22,14 +22,14 @@ fn a_machine_with_no_record_has_its_sessions_out_of_reach_a_day_let_go() {
                                       "state": "listening"});
         store.put_presence(session, machine, &body).expect("kept");
         store
-            .mark_unreachable(session, machine, since, Some(since))
+            .mark_unreachable(session, machine, since, Some(since), i64::MAX)
             .expect("marked out of reach");
     };
     carry("s-wren-long", "wren", long);
     carry("s-wren-lately", "wren", lately);
     carry("s-kestrel", "kestrel", long);
     store
-        .mark_unreachable("s-tern", "tern", long, Some(long))
+        .mark_unreachable("s-tern", "tern", long, Some(long), i64::MAX)
         .expect("marked out of reach");
     let linked = store
         .claim("kestrel")

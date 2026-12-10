@@ -148,7 +148,7 @@ fn a_stray_presence_a_shared_folder_reads_as_none_is_left_as_it_was_laid() {
             let_go_unrecorded(&store, i64::MAX).is_empty(),
             "at {mode:o} a look at the latest time lets go of nothing"
         );
-        (store.mark_unreachable("stray", "skiff", now(), Some(now())))
+        (store.mark_unreachable("stray", "skiff", now(), Some(now()), i64::MAX))
             .expect("asked by name to mark it, the store answers with no error");
         (store.remove_presence("stray", "skiff"))
             .expect("asked by name to let go of it, the store answers with no error");

@@ -571,7 +571,7 @@ async fn an_end_relayed_whose_hold_a_look_between_finds_out_of_reach_hushes_its_
     relayed_ago(dir.path(), 20);
     let (skiff, store, from) = carried(dir.path(), ("tern", "t1"));
     looks_on(&skiff, 7);
-    (store.mark_unreachable("0c01", "tern", 1, None)).expect("a memory store keeps");
+    (store.mark_unreachable("0c01", "tern", 1, None, i64::MAX)).expect("a memory store keeps");
     looks_on(&skiff, 1);
     stands(&store, ("tern", "t1"), from, 0);
     looks_on(&skiff, 8);

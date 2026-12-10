@@ -671,7 +671,9 @@ impl Memory {
     /// [`Store::mark_unreachable`] does, without telling anyone, as a
     /// mark a watch missed.
     pub fn miss_unreachable(&self, session: &str, machine: &str, since: i64, seen: Option<i64>) {
-        self.held().unreachable(session, machine, since, seen);
+        // Read against no clock: a watch that missed a mark says
+        // nothing of when.
+        (self.held()).unreachable(session, machine, since, seen, i64::MAX);
     }
 
     /// Says a watch may have missed something, as one that overflowed
@@ -705,24 +707,26 @@ impl Held {
     }
 
     /// Marks `session`, which `machine` carried here, out of reach
-    /// since `since`, as seen at `seen`, telling nobody, and says
-    /// whether a mark was written.
-    fn unreachable(&mut self, session: &str, machine: &str, since: i64, seen: Option<i64>) -> bool {
+    /// since `since`, as seen at `seen`, by the caller's clock `at`,
+    /// telling nobody, and says whether a mark was written.
+    fn unreachable(
+        &mut self,
+        session: &str,
+        machine: &str,
+        since: i64,
+        seen: Option<i64>,
+        at: i64,
+    ) -> bool {
         if self.carries(session, machine)
             && let Some(presence) = self.presences.get_mut(session)
-            && presence.body.get("unreachableSeen").is_none()
-            // A mark kept as it stands writes nothing, as in the folders.
-            && (seen.is_some() || presence.unreachable_since.is_none())
+            && let Some(mut fields) = presence.body.as_object().cloned()
+            // As the folders judge and mark it, in the presence too,
+            // where easing reads how long a lane has been out of
+            // reach; a mark kept as it stands writes nothing.
+            && super::marks_out_of_reach(&mut fields, since, seen, at)
         {
-            let since = *presence.unreachable_since.get_or_insert(since);
-            // As the folders mark it, in the presence too, where easing
-            // reads how long a lane has been out of reach.
-            if let Some(fields) = Arc::make_mut(&mut presence.body).as_object_mut() {
-                fields.insert("unreachableSince".to_owned(), Value::from(since));
-                if let Some(seen) = seen {
-                    fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
-                }
-            }
+            presence.unreachable_since = fields.get("unreachableSince").and_then(Value::as_i64);
+            presence.body = Arc::new(Value::Object(fields));
             return true;
         }
         false
@@ -1350,9 +1354,10 @@ impl Store for Memory {
         machine: &str,
         since: i64,
         seen: Option<i64>,
+        at: i64,
     ) -> io::Result<()> {
         let mut held = self.held();
-        if held.unreachable(session, machine, since, seen) {
+        if held.unreachable(session, machine, since, seen, at) {
             held.tell(&Change::Presence);
         }
         Ok(())

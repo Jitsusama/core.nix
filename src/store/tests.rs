@@ -99,7 +99,7 @@ fn a_worker_stays_one_until_its_link_says_it_is_none() {
         Some(true),
         "its link's admission makes one, whatever its record said"
     );
-    out_of_reach(&store, "tern", 1_793_305_804_647, None);
+    out_of_reach(&store, "tern", 1_793_305_804_647, None, i64::MAX);
     left(&store, "tern", jiff::Timestamp::UNIX_EPOCH);
     assert_eq!(
         worker(&store),
@@ -458,8 +458,8 @@ fn a_session_out_of_reach_says_since_when_in_its_presence() {
             .find(|one| one.session == "s1")
             .map(|one| one.body[field].clone())
     };
-    out_of_reach(&store, "kestrel", 7, Some(8));
-    out_of_reach(&store, "kestrel", 9, Some(10));
+    out_of_reach(&store, "kestrel", 7, Some(8), i64::MAX);
+    out_of_reach(&store, "kestrel", 9, Some(10), i64::MAX);
     assert_eq!(
         (
             body(&store, "unreachableSince"),
@@ -505,7 +505,7 @@ fn a_restart_keeps_when_a_machine_was_first_seen_gone() {
             .expect("carried");
     }
     store
-        .mark_unreachable("s1", "kestrel", 7, Some(8))
+        .mark_unreachable("s1", "kestrel", 7, Some(8), i64::MAX)
         .expect("marked");
     store
         .mark_linked("kestrel", 7)
@@ -536,7 +536,7 @@ fn a_restart_keeps_when_a_machine_was_first_seen_gone() {
     );
 
     store
-        .mark_unreachable("s1", "kestrel", 3, Some(4))
+        .mark_unreachable("s1", "kestrel", 3, Some(4), i64::MAX)
         .expect("marked");
     assert_eq!(
         seen("s1"),
@@ -568,7 +568,7 @@ fn a_stopped_node_sees_none_of_its_time_down() {
     let before = jiff::Timestamp::now().as_millisecond();
     // s1 dropped a minute ago as this node ran; s2 no link left marked.
     store
-        .mark_unreachable("s1", "kestrel", 7, Some(before - 60_000))
+        .mark_unreachable("s1", "kestrel", 7, Some(before - 60_000), i64::MAX)
         .expect("marked");
 
     // The stop is said a minute on, so what the sweep saw is a minute.
@@ -648,7 +648,7 @@ fn each_stop_adds_its_run_to_what_earlier_runs_saw() {
     let runs = [(10, 70, 60), (100, 130, 90), (200, 150, 90)];
     for (seen, at, all) in runs {
         store
-            .mark_unreachable("s1", "kestrel", 7, Some(seen))
+            .mark_unreachable("s1", "kestrel", 7, Some(seen), i64::MAX)
             .expect("seen by this run");
         put_away_out_of_reach(&store, at, &mut BTreeMap::new());
         assert_eq!(
@@ -659,7 +659,7 @@ fn each_stop_adds_its_run_to_what_earlier_runs_saw() {
     }
 
     store
-        .mark_unreachable("s2", "kestrel", 50, Some(20))
+        .mark_unreachable("s2", "kestrel", 50, Some(20), i64::MAX)
         .expect("marked");
     assert_eq!(
         field("s2", "unreachableSeen"),
@@ -667,7 +667,7 @@ fn each_stop_adds_its_run_to_what_earlier_runs_saw() {
         "a clock behind the drop sees it no sooner than it went"
     );
     store
-        .mark_unreachable("s3", "tern", 40, None)
+        .mark_unreachable("s3", "tern", 40, None, i64::MAX)
         .expect("marked apart from the node");
     assert_eq!(
         (
@@ -678,7 +678,7 @@ fn each_stop_adds_its_run_to_what_earlier_runs_saw() {
         "a link apart from the node marks when it went, and leaves the seeing"
     );
     store
-        .mark_unreachable("s3", "tern", 45, Some(60))
+        .mark_unreachable("s3", "tern", 45, Some(60), i64::MAX)
         .expect("seen");
     let _claim = store
         .claim("tern")
@@ -704,19 +704,19 @@ fn a_mark_kept_as_it_stands_tells_nothing() {
         .put_presence("s1", "kestrel", &serde_json::json!({"session": "s1"}))
         .expect("carried");
     store
-        .mark_unreachable("s1", "kestrel", 7, None)
+        .mark_unreachable("s1", "kestrel", 7, None, i64::MAX)
         .expect("marked apart from the node");
     let mut changes = store.changes().expect("a memory store tells its changes");
 
     store
-        .mark_unreachable("s1", "kestrel", 9, None)
+        .mark_unreachable("s1", "kestrel", 9, None, i64::MAX)
         .expect("marked again");
     assert!(
         changes.changes.try_recv().is_err(),
         "the first drop kept, unsaid"
     );
     store
-        .mark_unreachable("s1", "kestrel", 9, Some(10))
+        .mark_unreachable("s1", "kestrel", 9, Some(10), i64::MAX)
         .expect("seen");
     assert_eq!(
         changes.changes.try_recv().ok(),
@@ -737,7 +737,7 @@ fn a_stop_counts_a_drop_left_unseen_from_when_this_run_saw_it() {
             .put_presence(session, machine, &serde_json::json!({"session": session}))
             .expect("carried");
         store
-            .mark_unreachable(session, machine, since, None)
+            .mark_unreachable(session, machine, since, None, i64::MAX)
             .expect("marked apart from the node");
     }
 
@@ -767,7 +767,7 @@ fn a_machine_the_sweep_claimed_is_put_away_under_its_claim() {
         .put_presence("s1", "tern", &serde_json::json!({"session": "s1"}))
         .expect("carried");
     store
-        .mark_unreachable("s1", "tern", 40, Some(60))
+        .mark_unreachable("s1", "tern", 40, Some(60), i64::MAX)
         .expect("seen");
     let claim = store.claim("tern").expect("claimed").expect("free");
     assert!(

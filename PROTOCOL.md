@@ -1162,7 +1162,14 @@ while the node ran is seen, as it stops, from the drop or from when that
 run began, whichever is later; a node killed before its stop loses that
 run's sight of a dialled drop. Such a mark, or one the start couldn't
 see afresh, is timed meanwhile from its drop, so its lanes may go, then
-count again from the next start for what is left of the hour. A start
+count again from the next start for what is left of the hour.
+Whoever marks reads what stands against its own clock: an
+`unreachableSeen` with no `unreachableSince`, which no node
+writes, and an `unreachableSince` over a minute ahead of that
+clock are no mark, and are made anew; an `unreachableSeen` that
+far ahead, beside an `unreachableSince` that stands, gives way
+to the one handed, where one is.
+A start
 that can't claim a machine says so and runs on. The next link to that
 machine settles
 them: the far end's `Have`

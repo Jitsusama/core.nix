@@ -898,13 +898,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// gains `seen`, never before its `since`, as nothing is seen gone
     /// before it went. With no `seen`, as a link running apart from the
     /// node marks it, only `since` is kept. Carrying it again clears the
-    /// mark.
+    /// mark. What the presence says of a mark already is read against
+    /// `at`, the caller's own clock as it calls, as
+    /// [`marks_out_of_reach`] says.
     fn mark_unreachable(
         &self,
         session: &str,
         machine: &str,
         since: i64,
         seen: Option<i64>,
+        at: i64,
     ) -> io::Result<()>;
 
     /// Puts away what this run has seen of a session `machine` carries out
@@ -1396,12 +1399,63 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     }
 }
 
+/// How far ahead of its caller's clock a mark out of reach may read
+/// and be kept: a minute. A link stamps each drop a millisecond past
+/// the drop before it, so a burst of drops stamps ahead of the clock
+/// by its count, far under a minute; and a minute gains a mark laid
+/// by hand nothing against the day one is kept ([`UNRECORDED_KEPT`]).
+pub const MARK_AHEAD: i64 = 60 * 1000;
+
+/// Marks `fields`, what a carried presence says, out of reach since
+/// `since` as seen at `seen`, by the caller's clock `at`, and says
+/// whether it changed them ([`Store::mark_unreachable`]).
+///
+/// A since no more than [`MARK_AHEAD`] past `at` stands. So does a
+/// seen beside it that is no further ahead, and nothing is changed:
+/// such a mark is this run's or a killed run's, whose time down
+/// counts as seen. A since that stands with no seen gains `seen`
+/// where one is given, and is left as it is where none is.
+///
+/// What no store writes is no mark, and is made anew from `since`
+/// and `seen` as given, with no seen where none is given: a seen
+/// with no since, since the two are written together; and a since
+/// further ahead than that, which would never come to be a day old.
+/// A seen that far ahead beside a since that stands would never
+/// count, so it gives way to `seen` where one is given, and is left
+/// where none is.
+pub(crate) fn marks_out_of_reach(
+    fields: &mut serde_json::Map<String, Value>,
+    since: i64,
+    seen: Option<i64>,
+    at: i64,
+) -> bool {
+    let kept = |word: &str| {
+        let stamp = fields.get(word).and_then(Value::as_i64);
+        stamp.filter(|stamp| stamp.saturating_sub(at) <= MARK_AHEAD)
+    };
+    let since = match (kept("unreachableSince"), kept("unreachableSeen"), seen) {
+        (Some(_), Some(_), _) | (Some(_), None, None) => return false,
+        (kept, _, _) => kept.unwrap_or(since),
+    };
+    fields.insert("unreachableSince".to_owned(), Value::from(since));
+    match seen {
+        Some(seen) => {
+            fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
+        }
+        None => {
+            fields.remove("unreachableSeen");
+        }
+    }
+    true
+}
+
 /// Marks every session `machine` carried here out of reach since `since`,
 /// as this running node saw at `seen`, if it runs to see it: a link that
 /// drops says nothing of whether they still run, so they stay until a link
-/// to that machine comes back and says which do.
-pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<i64>) {
-    let _unwritten = out_of_reach_unwritten(store, machine, since, seen);
+/// to that machine comes back and says which do. `at` is the caller's
+/// clock as it calls, which each mark already there is read against.
+pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<i64>, at: i64) {
+    let _unwritten = out_of_reach_unwritten(store, machine, since, seen, at);
 }
 
 /// As [`out_of_reach`], answering whether the machine's record was
@@ -1415,6 +1469,7 @@ pub fn out_of_reach_unwritten(
     machine: &str,
     since: i64,
     seen: Option<i64>,
+    at: i64,
 ) -> bool {
     let mut unwritten = false;
     // What it said it is stays, as of when a link last carried it.
@@ -1434,7 +1489,7 @@ pub fn out_of_reach_unwritten(
     }
     for presence in store.presences() {
         if presence.elsewhere.as_deref() == Some(machine)
-            && let Err(error) = store.mark_unreachable(&presence.session, machine, since, seen)
+            && let Err(error) = store.mark_unreachable(&presence.session, machine, since, seen, at)
         {
             said!("couldn't mark {} out of reach: {error}", presence.session);
         }
@@ -1548,7 +1603,7 @@ pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
             if let Err(error) = store.mark_ended(machine, at) {
                 said!("couldn't mark {machine}'s link ended: {error}");
             }
-            out_of_reach(store, machine, at, Some(at));
+            out_of_reach(store, machine, at, Some(at), at);
         }
         Ok(None) => {}
         Err(error) => said!("couldn't claim {machine} to mark it out of reach: {error}"),
@@ -1609,7 +1664,7 @@ fn sweep_unclaimed(
         match store.claim(&machine) {
             Ok(Some(claim)) => {
                 let since = last_linked(store, &machine).unwrap_or(now);
-                out_of_reach(store, &machine, since, Some(seen));
+                out_of_reach(store, &machine, since, Some(seen), now);
                 keep(machine, claim);
             }
             Ok(None) if marked.contains(&machine) => {

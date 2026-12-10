@@ -235,7 +235,7 @@ async fn a_session_held_out_of_reach_is_counted_as_living() {
     business(&skiff, |said| said["linked"] == lives).await;
 
     let at = jiff::Timestamp::now().as_millisecond();
-    store::out_of_reach(&store, "tern", at, Some(at));
+    store::out_of_reach(&store, "tern", at, Some(at), i64::MAX);
     let out = async {
         loop {
             let held = skiff.holds().await;

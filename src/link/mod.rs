@@ -6988,7 +6988,7 @@ impl<S: Store> End<S> {
         // to the node: its next start, or its easing, which times a mark
         // it hasn't seen from the drop.
         let seen = (self.housed == Housed::InItsNode).then_some(left);
-        store::out_of_reach(&self.store, &self.other, left, seen);
+        store::out_of_reach(&self.store, &self.other, left, seen, left);
         result
     }
 
@@ -24746,7 +24746,7 @@ mod tests {
         skiff.mark_worker("osprey", true);
         until(&kestrel, |store| held_of(store, "ospr01").is_some()).await;
         let nearly = i64::try_from(ENDS_AFTER.as_millis()).expect("a few seconds") - 300;
-        store::out_of_reach(&skiff, "osprey", now() - nearly, None);
+        store::out_of_reach(&skiff, "osprey", now() - nearly, None, i64::MAX);
         until(&kestrel, |store| held_of(store, "ospr01").is_none()).await;
         assert!(
             held_of(&kestrel, "wren01").is_some(),
@@ -24801,7 +24801,7 @@ mod tests {
         skiff
             .mark_admitted("osprey", now() - 2_000)
             .expect("a memory store marks");
-        store::out_of_reach(&skiff, "osprey", now() - hold - 1_000, None);
+        store::out_of_reach(&skiff, "osprey", now() - hold - 1_000, None, i64::MAX);
         told_past(&skiff, &kestrel, "home01").await;
         assert_eq!(
             held_of(&kestrel, "ospr01").as_ref(),
@@ -24833,7 +24833,7 @@ mod tests {
         skiff
             .mark_admitted("heron", now() - hold - looks - 500)
             .expect("a memory store marks");
-        store::out_of_reach(&skiff, "heron", now() - hold * 2 + 1_000, None);
+        store::out_of_reach(&skiff, "heron", now() - hold * 2 + 1_000, None, i64::MAX);
         told_past(&skiff, &kestrel, "home03").await;
         assert!(
             held_of(&kestrel, "hern01").is_none(),
@@ -24849,7 +24849,7 @@ mod tests {
         skiff
             .mark_admitted("gull", now() - 5_000)
             .expect("a memory store marks");
-        store::out_of_reach(&skiff, "gull", now() - hold * 2 - 10_000, None);
+        store::out_of_reach(&skiff, "gull", now() - hold * 2 - 10_000, None, i64::MAX);
         // An end is said ahead of a presence, so the stub is gone by
         // the first telling past the marks, where a hold counted from
         // the link let in would have it stand 17 seconds more.
@@ -27485,7 +27485,7 @@ mod tests {
         tokio::time::advance(KEEP_EVERY).await;
         early.extend(heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await);
         let gone_since = now() - usable::UNREACHED_STILL_COUNTS;
-        store::out_of_reach(&skiff, "osprey", gone_since, None);
+        store::out_of_reach(&skiff, "osprey", gone_since, None, i64::MAX);
         tokio::time::advance(KEEP_EVERY).await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
 
@@ -28370,7 +28370,7 @@ mod tests {
 
         // Out of reach, tern's word still stands, and the stub waits.
         skiff
-            .mark_unreachable("tern01", "tern", 1_000, None)
+            .mark_unreachable("tern01", "tern", 1_000, None, i64::MAX)
             .expect("marked out of reach");
         says(&mut far_writing, &[present("kest02")]).await;
         until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
@@ -28545,7 +28545,13 @@ mod tests {
             skiff
                 .put_presence(session, machine, &left)
                 .expect("its machine's word of it is kept");
-            store::out_of_reach(&skiff, machine, now - 9 * 3_600_000, Some(now - seen_for));
+            store::out_of_reach(
+                &skiff,
+                machine,
+                now - 9 * 3_600_000,
+                Some(now - seen_for),
+                i64::MAX,
+            );
         }
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
@@ -28625,7 +28631,13 @@ mod tests {
         // Seen gone ten seconds short of the ten minutes: a link's
         // opening has stalled past five on a loaded machine.
         let short = 10 * 60_000 - 10_000;
-        store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
+        store::out_of_reach(
+            &skiff,
+            "heron",
+            now - 9 * 3_600_000,
+            Some(now - short),
+            i64::MAX,
+        );
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
@@ -28708,7 +28720,13 @@ mod tests {
         // sound code, here one would hide a name given at once.
         let now = now();
         let short = 10 * 60_000 - 10_000;
-        store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
+        store::out_of_reach(
+            &skiff,
+            "heron",
+            now - 9 * 3_600_000,
+            Some(now - short),
+            i64::MAX,
+        );
         until(&skiff, |store| {
             listed(store) == Some(json!(["QUEST63", "W6W6W6W3"]))
         })
@@ -28875,6 +28893,7 @@ mod tests {
             "heron",
             now - 9 * 3_600_000,
             Some(now - 11 * 60_000),
+            i64::MAX,
         );
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
@@ -30864,7 +30883,7 @@ mod tests {
         skiff
             .put_presence("walgit", "kestrel", &json!({"session": "walgit"}))
             .expect("a copy is kept");
-        store::out_of_reach(&skiff, "kestrel", now(), Some(now()));
+        store::out_of_reach(&skiff, "kestrel", now(), Some(now()), i64::MAX);
         let (near, far) = tokio::io::duplex(1 << 16);
         let _skiff_end = end(&skiff, "skiff", near);
         let (_far_reading, mut far_writing) = tokio::io::split(far);
@@ -34335,7 +34354,7 @@ mod tests {
                 &json!({"session": "lane-2", "addresses": ["G0NE77"]}),
             )
             .expect("a memory store puts");
-        store::out_of_reach(&skiff, "tern", away, None);
+        store::out_of_reach(&skiff, "tern", away, None, i64::MAX);
         skiff
             .put_presence(
                 "wren-1",
@@ -34345,7 +34364,7 @@ mod tests {
             .expect("a memory store puts");
         // Out of reach as long, so wren's session counts nowhere and
         // only whose it is keeps its word from counting for tern.
-        store::out_of_reach(&skiff, "wren", away, None);
+        store::out_of_reach(&skiff, "wren", away, None, i64::MAX);
         skiff
             .mark_linked("tern", away)
             .expect("a memory store marks");
@@ -34455,6 +34474,7 @@ mod tests {
             "osprey",
             now() - usable::UNREACHED_STILL_COUNTS,
             Some(now() - 60_000),
+            i64::MAX,
         );
         let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
         let (seats, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
@@ -36848,7 +36868,7 @@ mod tests {
         };
         skiff.put_presence("old01", "tern", body).expect("kept");
         let since = jiff::Timestamp::now().as_millisecond() - 1000;
-        (skiff.mark_unreachable("old01", "tern", since, None)).expect("marked");
+        (skiff.mark_unreachable("old01", "tern", since, None, i64::MAX)).expect("marked");
         let reached = |store: &Memory| {
             let kept = store.presences().into_iter();
             kept.filter(|one| one.session == "old01")
@@ -42816,7 +42836,7 @@ mod tests {
         let ospreys = json!({"session": "ospr01", "addresses": ["OSPR01"]});
         let own = json!({"session": "skf01", "addresses": ["WCJQSG", "BOTH01"]});
         skiff.put_presence(id, "tern", &terns).expect("kept");
-        store::out_of_reach(&skiff, "tern", 1, None);
+        store::out_of_reach(&skiff, "tern", 1, None, i64::MAX);
         skiff
             .put_presence("ospr01", "osprey", &ospreys)
             .expect("kept");
@@ -43076,7 +43096,7 @@ mod tests {
         let ospreys = json!({"session": "ospr01", "addresses": ["BOTH01"]});
         skiff.put_presence(id, "tern", &terns).expect("kept");
         skiff.put_presence(other, "tern", &others).expect("kept");
-        store::out_of_reach(&skiff, "tern", 1, None);
+        store::out_of_reach(&skiff, "tern", 1, None, i64::MAX);
         skiff
             .put_presence("ospr01", "osprey", &ospreys)
             .expect("kept");
@@ -44216,7 +44236,13 @@ mod tests {
             .put_presence("near01", "tern", &padded("near01", (1 << 20) - 256))
             .expect("a presence within the most is kept");
         folders
-            .mark_unreachable("near01", "tern", 1_796_000_000_000, Some(1_796_000_000_001))
+            .mark_unreachable(
+                "near01",
+                "tern",
+                1_796_000_000_000,
+                Some(1_796_000_000_001),
+                i64::MAX,
+            )
             .expect("it is marked out of reach");
         // One that says no session's facts is kept as it was said.
         let odd = json!({"session": "odd01", "state": 5});
@@ -46214,7 +46240,7 @@ mod tests {
 
         let (began, left) = (tokio::time::Instant::now(), now());
         store.mark_ended("wren", left).expect("the drop marked");
-        store::out_of_reach(&store, "wren", left, Some(left));
+        store::out_of_reach(&store, "wren", left, Some(left), i64::MAX);
         heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
 
         let took = began.elapsed();
@@ -46238,7 +46264,7 @@ mod tests {
         let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
 
         let (began, left) = (tokio::time::Instant::now(), now());
-        store::out_of_reach(&store, "wren", left, Some(left));
+        store::out_of_reach(&store, "wren", left, Some(left), i64::MAX);
         heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
 
         assert!(
@@ -46970,7 +46996,7 @@ mod tests {
 
         let (began, left) = (tokio::time::Instant::now(), now());
         skiff.mark_ended("wren", left).expect("the drop marked");
-        store::out_of_reach(&skiff, "wren", left, Some(left));
+        store::out_of_reach(&skiff, "wren", left, Some(left), i64::MAX);
         heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
 
         let took = began.elapsed();
@@ -47092,7 +47118,7 @@ mod tests {
                     .expect("wren's session let go");
             } else {
                 let left = now();
-                store::out_of_reach(&skiff, "wren", left, Some(left));
+                store::out_of_reach(&skiff, "wren", left, Some(left), i64::MAX);
             }
 
             heard_until(
@@ -60440,7 +60466,7 @@ mod tests {
         skiff
             .put_presence("lane-1", "tern", &lane)
             .expect("a memory store puts");
-        store::out_of_reach(&skiff, "tern", away, None);
+        store::out_of_reach(&skiff, "tern", away, None, i64::MAX);
         skiff
             .mark_linked("tern", away)
             .expect("a memory store marks");
@@ -63428,7 +63454,7 @@ mod tests {
             "heron",
             json!({"session": "lane-5", "addresses": ["HERN05"]}),
         );
-        (skiff.mark_unreachable("lane-5", "heron", now(), Some(now())))
+        (skiff.mark_unreachable("lane-5", "heron", now(), Some(now()), i64::MAX))
             .expect("a memory store marks");
 
         let said = [

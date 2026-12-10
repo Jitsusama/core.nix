@@ -36,7 +36,7 @@ async fn health_says_a_machine_at_rest_stopped_on_the_nodes_word_and_no_refused_
     assert!(skiff.at_rest.ask("wren", WHY), "its rest is asked");
     skiff.at_rest.taken("wren", 7).expect("and taken");
     drop(claims[place("tern")].take());
-    store::out_of_reach(&skiff.store, "tern", 7000, None);
+    store::out_of_reach(&skiff.store, "tern", 7000, None, i64::MAX);
 
     let health = daemon::Holds::health(&skiff);
     let source = |machine: &str| {

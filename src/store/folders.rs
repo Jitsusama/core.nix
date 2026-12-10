@@ -2603,6 +2603,7 @@ impl Store for Folders {
         machine: &str,
         since: i64,
         seen: Option<i64>,
+        at: i64,
     ) -> io::Result<()> {
         let Some((presence, file)) = self.carried(session, machine)? else {
             return Ok(());
@@ -2613,22 +2614,10 @@ impl Store for Folders {
         let Some(fields) = body.as_object_mut() else {
             return Ok(());
         };
-        if fields.contains_key(UNREACHABLE_SEEN) {
-            return Ok(());
-        }
         // A mark an earlier run or an older node left keeps its time and
         // gains when this run saw it, which is never before it went.
-        let kept = fields.get(UNREACHABLE).and_then(Value::as_i64);
-        let since = kept.unwrap_or(since);
-        match seen {
-            Some(seen) => {
-                fields.insert(UNREACHABLE.to_owned(), Value::from(since));
-                fields.insert(UNREACHABLE_SEEN.to_owned(), Value::from(seen.max(since)));
-            }
-            None if kept.is_some() => return Ok(()),
-            None => {
-                fields.insert(UNREACHABLE.to_owned(), Value::from(since));
-            }
+        if !super::marks_out_of_reach(fields, since, seen, at) {
+            return Ok(());
         }
         let written = rewrite_mark(&presence, &file, &body);
         self.wrote(&file);
@@ -5263,7 +5252,7 @@ mod tests {
         // Out of reach, tern's word is still the one that stands: the
         // stub waits until that word is let go.
         store
-            .mark_unreachable("s-t", "tern", 1_000, None)
+            .mark_unreachable("s-t", "tern", 1_000, None, i64::MAX)
             .expect("marked out of reach");
         assert_eq!(
             put("tern"),
@@ -6672,7 +6661,7 @@ mod tests {
             assert_eq!(one.elsewhere.as_deref(), Some("tern"));
         }
         store
-            .mark_unreachable("s-far", "tern", 1_000, Some(2_000))
+            .mark_unreachable("s-far", "tern", 1_000, Some(2_000), i64::MAX)
             .expect("marked");
         for one in found("s-far") {
             let one = one.expect("still there");
@@ -7341,7 +7330,7 @@ mod tests {
             .keep_presence("planted", "kestrel")
             .expect("keeping what isn't carried here is quiet");
         store
-            .mark_unreachable("planted", "kestrel", 1, Some(1))
+            .mark_unreachable("planted", "kestrel", 1, Some(1), i64::MAX)
             .expect("marking what isn't carried here is quiet");
         store
             .put_away_unreachable("seen", "kestrel", 2)
@@ -7795,10 +7784,10 @@ mod tests {
             .expect("its time is set");
 
         store
-            .mark_unreachable("there", "kestrel", 7, Some(8))
+            .mark_unreachable("there", "kestrel", 7, Some(8), i64::MAX)
             .expect("marked");
         store
-            .mark_unreachable("there", "kestrel", 9, Some(10))
+            .mark_unreachable("there", "kestrel", 9, Some(10), i64::MAX)
             .expect("marked again");
         let held = store.presences();
         assert_eq!(
@@ -7842,7 +7831,7 @@ mod tests {
         older[UNREACHABLE] = json!(5);
         fs::write(&file, older.to_string()).expect("an older mark");
         store
-            .mark_unreachable("there", "kestrel", 9, Some(10))
+            .mark_unreachable("there", "kestrel", 9, Some(10), i64::MAX)
             .expect("seen at this start");
         let held = store.presences();
         assert_eq!(
@@ -7868,7 +7857,7 @@ mod tests {
                 .put_presence(session, machine, &json!({"session": session}))
                 .expect("carried");
             store
-                .mark_unreachable(session, machine, 8, seen)
+                .mark_unreachable(session, machine, 8, seen, i64::MAX)
                 .expect("marked");
         }
         // kestrel's claim can't be made, so the sweep fails on it, sorted
@@ -7949,7 +7938,7 @@ mod tests {
         };
 
         store
-            .mark_unreachable("there", "kestrel", 7, None)
+            .mark_unreachable("there", "kestrel", 7, None, i64::MAX)
             .expect("marked apart from the node");
         assert_eq!(marks(), (json!(7), Value::Null), "when it went, unseen");
         assert_eq!(
@@ -7958,11 +7947,11 @@ mod tests {
             "keeping the file's time"
         );
         store
-            .mark_unreachable("there", "kestrel", 9, None)
+            .mark_unreachable("there", "kestrel", 9, None, i64::MAX)
             .expect("marked again");
         assert_eq!(marks(), (json!(7), Value::Null), "the first drop kept");
         store
-            .mark_unreachable("there", "kestrel", 9, Some(3))
+            .mark_unreachable("there", "kestrel", 9, Some(3), i64::MAX)
             .expect("seen by a clock behind");
         assert_eq!(marks(), (json!(7), json!(7)), "seen no sooner than it went");
     }
@@ -8109,7 +8098,7 @@ mod tests {
         assert_eq!(gone.len(), 1, "one is kept as gone");
         assert_eq!(gone[0].body["at"], json!(said), "dated by the last kept");
         store
-            .mark_unreachable("marked", "kestrel", 7, None)
+            .mark_unreachable("marked", "kestrel", 7, None, i64::MAX)
             .expect("marked out of reach");
         assert_eq!(written("marked"), json!(said), "a mark writes it");
         let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
@@ -8135,7 +8124,7 @@ mod tests {
             .and_then(|file| file.set_modified(vouched))
             .expect("its time is set");
         store
-            .mark_unreachable("there", "kestrel", 7, Some(8))
+            .mark_unreachable("there", "kestrel", 7, Some(8), i64::MAX)
             .expect("marked");
 
         store
@@ -10190,7 +10179,7 @@ mod tests {
                 .find(|one| one.name == "tern")
                 .map(|one| one.worker)
         };
-        crate::store::out_of_reach(&store, "tern", 1_793_305_804_647, None);
+        crate::store::out_of_reach(&store, "tern", 1_793_305_804_647, None, i64::MAX);
         assert_eq!(worker(&store), Some(true), "its link's drop keeps it one");
         crate::store::left(&store, "tern", jiff::Timestamp::UNIX_EPOCH);
         assert_eq!(worker(&store), Some(true), "and so does its leaving");
@@ -10897,7 +10886,7 @@ mod tests {
         // Laid now, so its time is none the copy has.
         let laid = json!({"session": "s-far", "machine": "tern"});
         lay(&presence, "s-far", &laid, true);
-        (store.mark_unreachable("s-far", "tern", 1_796_000_000, None)).expect("marked");
+        (store.mark_unreachable("s-far", "tern", 1_796_000_000, None, i64::MAX)).expect("marked");
         assert_eq!(time(&copy), Some(aged()), "its copy's time is kept");
         assert_eq!(time(&file), Some(aged()), "and given the file written");
         let read = store.presences();

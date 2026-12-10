@@ -3670,7 +3670,7 @@ impl<D: Dial> Drop for Forgets<D> {
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
-            let unwritten = store::out_of_reach_unwritten(store, machine, at, Some(at));
+            let unwritten = store::out_of_reach_unwritten(store, machine, at, Some(at), at);
             // A record that couldn't be written is said there and
             // reads ready still, which is all a reader goes by
             // (council 000023: F1, F8, F14, F18).
