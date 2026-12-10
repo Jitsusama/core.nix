@@ -4675,8 +4675,11 @@ Three seams shape a link:
   what the file the line passed from gave. Where the file that
   takes a line gives what the one before gave, by the same
   word, the line is named as it was and the next link says
-  nothing of the passing, though the line is the new file's
-  and the log says whose; no name from the file written from
+  nothing of that passing, though the line is the new file's
+  and the log says whose: where a passing before it gave
+  another name or word and no link has opened since, what
+  that link says of it names the file that has the line by
+  then. No name from the file written from
   the ways is not no name from another. A
   line taken out of every file and put back, once two reads have
   missed it, is dialled afresh and named as its file then says,
