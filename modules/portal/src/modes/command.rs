@@ -48,6 +48,11 @@ enum Runs {
     /// Lists the portal's own keys, as `:help` opens his editor's
     /// help: the finder's list of them, the keys its own.
     Helps,
+    /// Starts new work in a cell of its own, from the words after
+    /// it: no command of Vim's, so it's named as a command of his
+    /// own is there, by a capital, and by its whole word in small
+    /// letters, which names nothing in his editor.
+    Sprouts,
 }
 
 /// A command the line knows.
@@ -93,7 +98,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 16] = [
+const COMMANDS: [Known; 18] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -110,7 +115,32 @@ const COMMANDS: [Known; 16] = [
     known("buffers", "buffers", "lists", Runs::Lists),
     known("files", "files", "lists", Runs::Lists),
     known("help", "h", "lists keys", Runs::Helps),
+    known("Sprout", "Sp", "sprouts", Runs::Sprouts),
+    known("sprout", "sprout", "sprouts", Runs::Sprouts),
 ];
+
+/// What names the folder or place new work begins in, before its
+/// words, as `++enc=` names an encoding before a file's name there.
+const IN: &str = "++in=";
+
+/// New work as typed after the command: the folder or place named
+/// first by `++in=`, where one is, and the words, whole. None where
+/// no words say the work, or what names the place names nothing.
+fn sprout(after: &str) -> Option<Does> {
+    let (place, words) = match after.strip_prefix(IN) {
+        Some(named) => {
+            let (place, words) = named.split_once(' ')?;
+            (Some(place).filter(|place| !place.is_empty()), words.trim())
+        }
+        None => (None, after),
+    };
+    // What names a place names one, or the line is none of his.
+    let unplaced = after.starts_with(IN) && place.is_none();
+    (!words.is_empty() && !unplaced).then(|| Does::Sprout {
+        words: words.to_owned(),
+        place: place.map(str::to_owned),
+    })
+}
 
 /// What the menu's keys are going through on the command line, as his
 /// editor's completion does: each press writes the next on the line.
@@ -379,6 +409,15 @@ impl Modes {
                 self.mode = Mode::Listed(after.to_owned());
                 vec![Does::Keys]
             }
+            Some(Runs::Sprouts) => {
+                let asked = sprout(after);
+                if asked.is_none() {
+                    // Vim's own words for it, E471.
+                    let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+                    self.note = Some(parts(&["argument required", takes]));
+                }
+                asked.into_iter().collect()
+            }
             Some(_) if !after.is_empty() => {
                 // Vim's own words for it, E488.
                 self.note = Some(vec![format!("trailing characters: {after}")]);
@@ -552,6 +591,55 @@ mod tests {
     }
 
     #[test]
+    fn sprout_takes_the_work_whole_and_a_place_named_before_it() {
+        let sprouts = |words: &str, place: Option<&str>| {
+            vec![Does::Sprout {
+                words: words.to_owned(),
+                place: place.map(str::to_owned),
+            }]
+        };
+        // A command of his own is named by a capital, as in Vim, and
+        // this one by its whole word in small letters too.
+        for name in ["Sp", "Spr", "Sprout", "sprout", "Sprout!"] {
+            let line = format!("{name}  mend the gate's hinge ");
+            let does = ran(&mut normal(), &line);
+            assert_eq!(does, sprouts("mend the gate's hinge", None), ":{line}");
+        }
+        // What follows is the work whole, whatever it holds.
+        let pull = "https://github.com/Jitsusama/core.nix/pull/9488";
+        let asked = format!("Sprout {pull}");
+        assert_eq!(ran(&mut normal(), &asked), sprouts(pull, None));
+        let dashed = "Sprout --join it ++in=x # | !";
+        let whole = sprouts("--join it ++in=x # | !", None);
+        assert_eq!(ran(&mut normal(), dashed), whole);
+        let placed = "Sprout ++in=//system/reef  mend it";
+        let within = sprouts("mend it", Some("//system/reef"));
+        assert_eq!(ran(&mut normal(), placed), within);
+        // Over the finder's list it leaves him in the list.
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "Sp mend it"), sprouts("mend it", None));
+        assert_eq!(modes.mode, Mode::Listed(String::new()));
+        // With no work said it starts none, and says what it takes.
+        for line in ["Sprout", "sprout  ", "Sp ++in=reef", "Sp ++in= mend it"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            assert_eq!(noted(&modes), ["argument required", takes], ":{line}");
+        }
+        // Small letters short of the whole word are no command, and
+        // Vim's own `:sp` is none here.
+        for line in ["sp", "sprou x", "S x", "sprouts x"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let unknown = format!("no command {line}");
+            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+        }
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(':'), letter('s')]);
+        assert_eq!(noted(&modes), ["sprout sprouts"]);
+    }
+
+    #[test]
     fn ls_gives_the_keys_to_the_list_of_buffers_and_explore_to_the_list_of_every_cell() {
         for (line, floats) in [
             ("ls", Does::Buffers),
@@ -683,7 +771,8 @@ mod tests {
                 "bd unlists",
                 "e opens any",
                 "Ex browses",
-                "h lists keys"
+                "h lists keys",
+                "Sp sprouts"
             ]
         );
         pressed(&mut modes, &[letter('q'), letter('u')]);
@@ -739,11 +828,11 @@ mod tests {
             let mut modes = typed_on("");
             // Back from the line as typed is the menu's last.
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "help", "{before:?} from nothing");
+            assert_eq!(line(&modes), "Sprout", "{before:?} from nothing");
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "Explore", "{before:?} again");
+            assert_eq!(line(&modes), "help", "{before:?} again");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "help", "Tab after");
+            assert_eq!(line(&modes), "Sprout", "Tab after");
             pressed(&mut modes, from_ref(&next));
             assert_eq!(line(&modes), "quit", "Tab past the last");
         }

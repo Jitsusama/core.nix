@@ -436,6 +436,13 @@ pub enum Does {
         back: bool,
         every: bool,
     },
+    /// New work is started in a cell of its own, which the window
+    /// opens once the node holds it: the work as he typed it, and
+    /// the folder or place he named for it, where he named one.
+    Sprout {
+        words: String,
+        place: Option<String>,
+    },
 }
 
 /// How the key that asked was last heard: pressed once, pressed again

@@ -59,7 +59,7 @@ use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Span, Step};
 use crate::mouse;
 use crate::node::Heard;
-use crate::reach::{self, Answered, Asked, Reach};
+use crate::reach::{self, Answered, Asked, Reach, Sprouting};
 use crate::seen::Seen;
 use crate::shell::{self, Back};
 use crate::theme::Theme;
@@ -72,7 +72,7 @@ mod seeking;
 mod selecting;
 mod waiting;
 
-use finding::Finding;
+use finding::{Awaited, Finding};
 use terminal_kit::layout::one_line;
 use terminal_kit::{Exit, Failure};
 use waiting::Waiting;
@@ -261,6 +261,11 @@ pub struct Window<Out: Write> {
     /// each with what the desktop's shell reopens it by, on a thread
     /// where nothing gives way either.
     reopening: Sender<Vec<(Cell, Back)>>,
+    /// Where new work he said to start is sent, on a thread where
+    /// nothing gives way either, and the cells started that the
+    /// window has yet to show (finding/sprouting.rs).
+    sprouting: Sender<Sprouting>,
+    awaited: Vec<Awaited>,
     /// What places the cells in the finder's list, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
@@ -343,6 +348,15 @@ fn his(event: &Event) -> bool {
     }
 }
 
+/// What each thread that asks the node for the window answers by: its
+/// answer told to the window, which once closed hears nothing more.
+fn answers(tell: &Sender<Told>) -> impl Fn(Answered) + Send + Sync + 'static {
+    let tell = tell.clone();
+    move |answered| {
+        let _ = tell.send(Told::Reach(answered));
+    }
+}
+
 fn room(columns: u16, rows: u16, square: (u16, u16)) -> Size {
     Size {
         columns: columns.max(1),
@@ -371,38 +385,15 @@ impl<Out: Write> Window<Out> {
             // A window that has closed hears nothing more.
             let _ = says.send(Told::Cell(0, said));
         })?;
-        let answers = tell.clone();
-        let asks = reach::asking(opens.reach.clone(), move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let looks = reach::looking(opens.reach.clone(), move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let reads = reach::asking(opens.reach.clone(), move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let gathers = reach::asking(opens.reach.clone(), move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let recalls = reach::recalling(opens.logs, move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let afar = reach::recalling_afar(opens.reach.clone(), move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let closing = reach::closing(opens.reach, move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
-        let answers = tell.clone();
-        let reopening = reach::reopening(move |answered| {
-            let _ = answers.send(Told::Reach(answered));
-        });
+        let asks = reach::asking(opens.reach.clone(), answers(&tell));
+        let looks = reach::looking(opens.reach.clone(), answers(&tell));
+        let reads = reach::asking(opens.reach.clone(), answers(&tell));
+        let gathers = reach::asking(opens.reach.clone(), answers(&tell));
+        let recalls = reach::recalling(opens.logs, answers(&tell));
+        let afar = reach::recalling_afar(opens.reach.clone(), answers(&tell));
+        let closing = reach::closing(opens.reach.clone(), answers(&tell));
+        let reopening = reach::reopening(answers(&tell));
+        let sprouting = reach::sprouting(opens.reach, answers(&tell));
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
         let mut window = Self {
@@ -434,6 +425,8 @@ impl<Out: Write> Window<Out> {
             far: Far::default(),
             closing,
             reopening,
+            sprouting,
+            awaited: Vec::new(),
             order,
             waiting,
             clock: cells::now,
@@ -655,10 +648,7 @@ impl<Out: Write> Window<Out> {
                     self.modes.counted();
                 }
                 self.order.turns = cells::turns(&self.held);
-                self.sees();
-                self.read_waits();
-                self.found_again();
-                self.read_lines();
+                self.cells_moved();
             }
             Told::Node(Heard::Said(answer)) => {
                 self.said.took(&answer);
@@ -1366,6 +1356,7 @@ mod tests {
     use crate::language;
     use crate::last::State;
     use crate::node::Node;
+    use crate::sprout::Started;
 
     /// How long an idle host may take over a shell's first words.
     const PATIENCE: Duration = Duration::from_secs(10);
@@ -1393,6 +1384,8 @@ mod tests {
         closed: Receiver<Vec<Cell>>,
         /// The cells it has the shell's thread bring back, likewise.
         reopened: Receiver<Vec<(Cell, Back)>>,
+        /// What it has asked of new work, each thing in its turn.
+        sprouted: Receiver<Sprouting>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1473,6 +1466,8 @@ mod tests {
         window.closing = closing;
         let (reopening, reopened) = mpsc::channel();
         window.reopening = reopening;
+        let (sprouting, sprouted) = mpsc::channel();
+        window.sprouting = sprouting;
         window.clock = || NOW;
         Opened {
             window,
@@ -1485,6 +1480,7 @@ mod tests {
             asked_afar,
             closed,
             reopened,
+            sprouted,
         }
     }
 
@@ -4616,6 +4612,196 @@ mod tests {
         asked_for_and_shown(&mut opened, "GATE01");
         runs(&mut opened, "bn");
         asked_for_and_shown(&mut opened, "MIRROR");
+    }
+
+    /// What the window has asked of new work since this was last
+    /// read, each thing in a few words.
+    fn sprouts_asked(opened: &Opened) -> Vec<String> {
+        let said = |asked| match asked {
+            Sprouting::Start(new, from) => {
+                let within = new.place.unwrap_or_default();
+                format!("start [{}] in [{within}] from {}", new.words, from.address)
+            }
+            Sprouting::Find(started) => format!("find {}", started.held),
+        };
+        opened.sprouted.try_iter().map(said).collect()
+    }
+
+    /// A start on this machine, present as `address` where the node
+    /// said so.
+    fn started(address: Option<&str>) -> Started {
+        Started {
+            machine: "kestrel".to_owned(),
+            held: "fc4a5671".to_owned(),
+            address: address.map(str::to_owned),
+        }
+    }
+
+    /// Hears what became of work he said to start from the gate.
+    fn hears_sprouted(opened: &mut Opened, started: Result<Started, Vec<String>>) {
+        let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), started));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    /// Hears which session the node says holds that start.
+    fn hears_held_by(opened: &mut Opened, session: Option<&str>) {
+        let holder = session.map(str::to_owned);
+        let heard = Told::Reach(Answered::Held(started(None), holder));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    #[test]
+    fn sprout_starts_new_work_and_opens_its_cell_once_the_node_holds_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "Sprout ++in=reef mend the gate's hinge");
+        let start = "start [mend the gate's hinge] in [reef] from GATE01";
+        assert_eq!(sprouts_asked(&opened), [start]);
+        notes(&opened, &["sprouting", "its cell opens once it's here"]);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // It started, and the node said the address its session is
+        // present as: no hold is asked after, and nothing is opened
+        // until the node holds that cell, whatever case it said.
+        hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+        notes(
+            &opened,
+            &["sprouted on kestrel", "its cell opens once it's here"],
+        );
+        node_says(
+            &mut opened,
+            &[says("ROOMS1", "Rooms Link to Rooms", "moving")],
+        );
+        assert_eq!(opened.asked(), [""; 0], "another cell came");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        asked_for_and_shown(&mut opened, "NEARBY");
+        assert_eq!(sprouts_asked(&opened), [""; 0], "an address names it");
+        // It is shown once: what the node says of it after opens
+        // nothing again, though he has gone back to the gate.
+        runs(&mut opened, "b 1");
+        asked_for_and_shown(&mut opened, "GATE01");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
+        assert_eq!(opened.asked(), [""; 0], "it was opened again");
+    }
+
+    #[test]
+    fn a_sprout_the_node_named_no_cell_for_is_found_by_the_session_that_holds_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "sprout mend it");
+        assert_eq!(
+            sprouts_asked(&opened),
+            ["start [mend it] in [] from GATE01"]
+        );
+        // A node from before it said an address says the hold alone:
+        // which session holds it is asked at once, and once.
+        hears_sprouted(&mut opened, Ok(started(None)));
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked while it's asked");
+        // None holds it yet, and the cells moved meanwhile: asked
+        // again. None again, and nothing moved: not until they do.
+        hears_held_by(&mut opened, None);
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
+        hears_held_by(&mut opened, None);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked with nothing moved");
+        assert_eq!(opened.asked(), [""; 0], "a cell was opened");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
+        // The lanes' session holds it: that cell is the one.
+        hears_held_by(&mut opened, Some("NEARBY"));
+        asked_for_and_shown(&mut opened, "NEARBY");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "it was looked for still");
+    }
+
+    #[test]
+    fn a_sprout_s_cell_is_said_and_not_opened_once_he_is_elsewhere_or_typing() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        node_says(
+            &mut opened,
+            &[says("ROOMS1", "Rooms Link to Rooms", "moving")],
+        );
+        // He gives the keys back to the cell before it is there:
+        // what he types is the gate's, so nothing moves under it.
+        runs(&mut opened, "Sprout mend it");
+        hears_sprouted(&mut opened, Ok(started(Some("NEARBY"))));
+        opened.type_in("i");
+        assert_eq!(opened.window.modes.mode, Mode::Cell);
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(opened.asked(), [""; 0], "it opened under his typing");
+        notes(&opened, &["sprouted NEARBY", ":e NEARBY opens it"]);
+        assert_eq!(opened.window.modes.mode, Mode::Cell);
+        // He goes to another cell before it is there: while that one
+        // is being opened no other is, and once he is there he is no
+        // longer where he asked from.
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "Sprout mend the other");
+        hears_sprouted(&mut opened, Ok(started(Some("LANES2"))));
+        runs(&mut opened, "e ROOMS1");
+        node_says(&mut opened, &[says("LANES2", "More Lanes", "quiet")]);
+        notes(&opened, &["sprouted LANES2", ":e LANES2 opens it"]);
+        asked_for_and_shown(&mut opened, "ROOMS1");
+        hears_sprouted(&mut opened, Ok(started(Some("LANES4"))));
+        node_says(&mut opened, &[says("LANES4", "Lanes Anew", "quiet")]);
+        assert_eq!(opened.asked(), [""; 0], "it opened from another cell");
+        notes(&opened, &["sprouted LANES4", ":e LANES4 opens it"]);
+        assert_eq!(opened.window.cell.address, "ROOMS1");
+        // A start refused is said as the node said it, and awaits
+        // nothing.
+        let refused = ["not sprouted", "kestrel is over its room"];
+        hears_sprouted(&mut opened, Err(refused.map(str::to_owned).to_vec()));
+        notes(&opened, &refused);
+        node_says(&mut opened, &[says("LANES3", "Lanes Again", "quiet")]);
+        assert_eq!(opened.asked(), [""; 0], "a refusal opened a cell");
+        // Nothing is asked where he says no work.
+        let starts = sprouts_asked(&opened).len();
+        runs(&mut opened, "Sprout");
+        assert_eq!((starts, sprouts_asked(&opened).len()), (2, 0));
+    }
+
+    #[test]
+    fn a_sprout_s_cell_opens_under_no_selection_or_list_nor_where_he_is_in_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let joins = |opened: &Opened| {
+            let asked = opened.asked();
+            asked
+                .iter()
+                .filter(|asked| asked.starts_with("join"))
+                .count()
+        };
+        // A selection standing would end under his hands.
+        hears_sprouted(&mut opened, Ok(started(Some("LANES1"))));
+        opened.type_in("v");
+        node_says(&mut opened, &[says("LANES1", "The First Lanes", "quiet")]);
+        assert_eq!(joins(&opened), 0, "it opened under a selection");
+        notes(&opened, &["sprouted LANES1", ":e LANES1 opens it"]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Over a list the keys are the list's, where its row comes.
+        hears_sprouted(&mut opened, Ok(started(Some("LANES2"))));
+        runs(&mut opened, "Ex");
+        node_says(&mut opened, &[says("LANES2", "More Lanes", "quiet")]);
+        assert_eq!(joins(&opened), 0, "it opened under a list");
+        runs(&mut opened, "q");
+        assert_eq!(joins(&opened), 0, "it opened as the list closed");
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // A cell he opened himself before the node's command answered
+        // is where he is: it is neither opened again nor said.
+        node_says(&mut opened, &[says("LANES3", "Lanes Again", "quiet")]);
+        runs(&mut opened, "e LANES3");
+        asked_for_and_shown(&mut opened, "LANES3");
+        hears_sprouted(&mut opened, Ok(started(Some("LANES3"))));
+        assert_eq!(joins(&opened), 0, "the cell he is in was opened");
+        notes(
+            &opened,
+            &["sprouted on kestrel", "its cell opens once it's here"],
+        );
     }
 
     #[test]

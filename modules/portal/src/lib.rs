@@ -33,6 +33,7 @@
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `shell`: the desktop shell's door that brings a closed cell back.
+//! - `sprout`: the node's command that starts new work in a cell.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
 //! - `view`: which rows of a cell's screen show, as Vim's `zt` sets them.
@@ -74,6 +75,7 @@ pub mod seek;
 pub mod seen;
 pub mod select;
 pub mod shell;
+pub mod sprout;
 pub mod talks;
 pub mod theme;
 pub mod verbs;

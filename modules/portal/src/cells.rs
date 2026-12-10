@@ -576,7 +576,7 @@ pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
@@ -831,7 +831,7 @@ mod tests {
     }
 
     /// The realm named, and no socket given.
-    fn work() -> Asks<'static> {
+    pub(crate) fn work() -> Asks<'static> {
         Asks {
             realm: Some("work"),
             socket: None,

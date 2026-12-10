@@ -11894,6 +11894,25 @@ onLinux {
         # stands by it, counted too and not read: so whether
         # anything a worker sends is written under that
         # folder by them was not read.
+        # At 80696ff3, the lock core took after 346ed52c,
+        # the callers above its tests are eighteen and the
+        # lines more above its tests that say `"siblings"`
+        # six. The two callers more, read: `keep_above`
+        # writes or takes away `above` under the folder of
+        # the machine and the quest, a name the file sets
+        # down, holding sixteen quests' ids at the most,
+        # and `above_given` reads it; each weighs the
+        # machine and the quest (`may_be_machine`,
+        # `is_quest`) before it calls. By the comment of
+        # `keep_above` those ids are this machine's own
+        # word and never the worker's; `kept_for` and
+        # `above_ours`, two more new runs, which make
+        # them, were not read, nor what a worker is served
+        # by what is kept. The two lines more stand in
+        # `kept_above` and `above_kept_for`, new and each
+        # read whole: each lists a folder, `siblings` or a
+        # worker's under it, the second only for a name
+        # that may be a machine's, and writes nothing.
         # Read once in
         # `carry_back` of src/node/mod.rs and in
         # src/share/asked_back.rs above its tests, and held by
@@ -13357,6 +13376,42 @@ onLinux {
         # at most. The records of this list that
         # said 20a538cd were each read again in that
         # change, as each says.
+        # At 80696ff3, the lock core took after
+        # 346ed52c, 73 mains on: `Frame` of
+        # src/link/mod.rs and `Request` of src/wire.rs
+        # are the same line for line and this check
+        # passes with its list as it was, so it brings
+        # no frame, ask or share more. src/wire.rs
+        # gains seventeen lines and loses none: two
+        # fields of the person's own answer on their
+        # starts, said in the record over
+        # `frame StartsOf` with who sends that frame
+        # now. The secret's record was read again as
+        # it asks, and the four lines more of
+        # src/share/exchange.rs that
+        # mycelium-lends-from-the-store holds, as the
+        # record of `carry_from` above says. No other
+        # record of this list was read again at it,
+        # and 69 files of src change. Run whole at
+        # 0ee5fb7d, the commit that made the checks
+        # true for it, ahead of its merge:
+        # mycelium-lends-from-the-store,
+        # mycelium-takes-its-callers-words,
+        # a-reopen-reads-its-lock-s-words,
+        # every-call-to-mycelium-is-where-its-row-says
+        # and this check pass, with
+        # vm-a-fenced-run-stays-fenced,
+        # vm-a-switch-paces-a-running-node and
+        # vm-the-locked-node-recalls-by-pi-s-reader
+        # whole, the three merge-net named for it;
+        # vm-desktop-moves-keep-their-window passed
+        # whole five times of five, as its quarantine
+        # entry asked of the lock that took it off.
+        # None of these was read to ask anything the
+        # records of this lock say it brings. This
+        # check builds for
+        # Linux alone, and no Mac had built that lock
+        # as it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -13943,6 +13998,63 @@ onLinux {
         # two runs read for `frame Stops`, and what they call was
         # not read. How many starts a list gives, and what a stop
         # of starts holds off, were not read.
+        # At 80696ff3, the lock core took after 346ed52c:
+        # src/link/starts_of.rs is unchanged, and `starts_of`
+        # of src/link/starts.rs and of src/node/starts_of.rs,
+        # `makers_word` of src/node/braked.rs,
+        # `vouches_for_its_maker` of src/link/mod.rs and
+        # `Answered` and `Ended` of src/starts_of.rs, what the
+        # frame is answered, are the same line for line. So
+        # what takes the frame is as it was. What changes, by
+        # comments alone, is who sends it. By the opening
+        # comment of src/node/rooms_stopped.rs, new and read
+        # no further but in `rooms_reached`, `rooms_watched`
+        # and `rooms_listed`, the node that takes the person's
+        # stop asks each machine a link there reaches to stop
+        # with it, and each that links while the stop stands;
+        # it keeps which it stopped and at the person's resume
+        # asks those and no other to start again; a machine it
+        # made that no link reaches is asked nothing. So by
+        # that comment a maker sends this frame with no word
+        # said of the room by name, and a room takes it as it
+        # took one said by name. That stop is the one
+        # `starts_asked` of src/node/mod.rs takes, by its
+        # comment where the person's own login asks; what
+        # judges that asker was not read, and it is all that
+        # judges the stop sent on. `starts_there` of
+        # src/node/starts_of.rs, the ask by name, changes for
+        # it, read: it judges the asker the person as before,
+        # then takes the room's turn and hands on to
+        # `asked_of`, new in that file, which by its comment
+        # puts the ask to the link and judges nobody, the stop
+        # said at the node being its other caller; that caller
+        # was not read. The person's own answer, `Starts` of
+        # `Response` in src/wire.rs, gains `rooms` and
+        # `rooms_short` after `stopped` and `newest`, which
+        # stand first as before: each machine the stop has to
+        # do with, those the node made that no link reaches
+        # among them while the stop stands, how it stands
+        # with each and one word of how its last ask ended,
+        # never what the room said; and why they may be fewer
+        # than the machines the node made. The answer waits
+        # on no room, and two seconds at the most on the
+        # node's book of its makes (`READ_WITHIN` of
+        # src/node/rooms_made.rs). The search of src finds
+        # that answer made in `starts_asked` alone. A reader
+        # from before drops both fields unread, by their
+        # comments. Core asks that stop in pineapple's pause
+        # and reads its answer there and in
+        # modules/agents/src/starts_stopped.rs: the one that
+        # reads it by place, src/pause/stop.sh of pineapple,
+        # takes `stopped` first in `Starts`, where it stands
+        # still. None of them was read again past that, and
+        # no test of core's was read to link a room to a node
+        # that is stopped. Not read: what a room's node at an
+        # older lock makes of a stop sent on; what a node that
+        # starts again with a stop standing asks, past the
+        # comment of `rooms_watched` that it asks each room as
+        # it links; and what stays of the rooms it stopped
+        # once the lock is taken back.
         "frame StartsOf"
         # A room beside this one asking whether the arrival of a
         # carried session would be let here, before its carry tells
@@ -14041,6 +14153,16 @@ onLinux {
         # a stop's record and a room's starts beside an arrival's
         # ask and a secret's value; the node's refusal of every
         # secret is as it was. So the command still runs nowhere.
+        # At 80696ff3, the lock core took after 346ed52c:
+        # src/link/secret.rs, src/node/secret.rs and
+        # src/hidden.rs are unchanged, `secret` of
+        # src/link/starts.rs and `Secret` of src/wire.rs are
+        # the same line for line, and each line of src that
+        # names the frame or the ask a node is handed for it
+        # says what it said, so the frame is made nowhere
+        # outside tests still and the node's refusal of every
+        # secret is as it was. So the command still runs
+        # nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.

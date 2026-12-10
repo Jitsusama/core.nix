@@ -166,6 +166,9 @@ onLinux {
           (pkgs.writeShellScriptBin "qs" ''
             exec ${lib.getExe pkgs.python3} ${./tests/shell-standing-in.py} "$@"
           '')
+          (pkgs.writeShellScriptBin "mycelium" ''
+            exec ${lib.getExe pkgs.python3} ${./tests/mycelium-standing-in.py} "$@"
+          '')
           pkgs.sway-unwrapped
           pkgs.wl-clipboard
           pkgs.wtype
