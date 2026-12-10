@@ -280,7 +280,9 @@ impl Passing {
         let settled = changed
             .is_none_or(|changed| (changed.elapsed()).is_ok_and(|since| since >= SETTLES_IN));
         self.read = settled.then_some((changed, now));
-        // What can't be held is the node's to say, which keeps them all.
+        // What can't be held is the node's to say, and to let go,
+        // which keeps them all: a link's lines may go to the log of
+        // the machine that dialled it.
         let Ok(mut held) = held_in(&self.folder, None, now, &mut BTreeMap::new()) else {
             return Vec::new();
         };
@@ -386,9 +388,11 @@ impl Passing {
         }
         let held = match kept(&file, &name, now) {
             Ok(held) => held,
-            // A file of no bytes is no record: what is said is kept
-            // over it as over none.
-            Err(Unkept::None | Unkept::Empty) => None,
+            // A file of no bytes is no record, and bytes that are no
+            // way lapse a day after they were written: what is said
+            // is kept over either as over none, whether or not a
+            // node is there to remove it.
+            Err(Unkept::None | Unkept::Empty | Unkept::Lapsed(_)) => None,
             Err(Unkept::NoWay(why) | Unkept::Refused(why)) => {
                 return Err(format!("the way held to {name} stands unread: {why}"));
             }

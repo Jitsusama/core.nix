@@ -190,9 +190,10 @@ fn kept_in(folder: &Path, name: &str, reached: Option<&str>, now: Timestamp) -> 
                 format!("the way kept for it is at {kept}")
             });
         }
-        // None kept, a file of no bytes, which is none, or one a day
-        // unsaid, which lapses.
-        Ok(None) | Err(Unkept::None | Unkept::Empty) => {}
+        // None kept, a file of no bytes, which is none, one a day
+        // unsaid, which lapses, or bytes that are no way a day
+        // after they were written, which lapse as it does.
+        Ok(None) | Err(Unkept::None | Unkept::Empty | Unkept::Lapsed(_)) => {}
         Err(Unkept::NoWay(why) | Unkept::Refused(why)) => {
             return Some(format!("the way kept for it can't be taken: {why}"));
         }
