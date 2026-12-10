@@ -561,3 +561,95 @@ async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
         "and its seat is told nothing, nor any carry kept"
     );
 }
+
+// A room beside starts a seat's arrival only where their maker said
+// it was given the seat's quest, and nobody asks that room before
+// the seat is told. Heron stands beside skiff as tern does, and
+// kestrel never said it was given the quest, so the carry is refused
+// with nothing told and nothing kept.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let chosen = easing::Chosen {
+        to: "heron".to_owned(),
+        ..its_seat_to_tern()
+    };
+    assert_eq!(
+        room.carry_to_ease(&chosen, None).await,
+        Err(format!(
+            "the machine that made skiff never said heron was given {QUEST}, so skiff \
+             carries none of it there to ease itself"
+        )),
+        "a room its maker never gave the quest is refused before the seat is told"
+    );
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
+    );
+}
+
+// What its maker said fails closed: a record last kept with a fault
+// may name a pair its maker no longer says, so the carry is refused
+// to tern too, in words that name none of this node's files, since
+// a refusal goes on into the reason a later carry is told by.
+#[tokio::test]
+async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let state = dir.path().join("places").join("state");
+    fs::write(state.join("siblings-unkept"), "").expect("the record is marked unkept");
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(format!(
+            "what the machine that made skiff said of the rooms beside it can't be read \
+             now, as its log says why, so skiff carries none of {QUEST} there to ease itself"
+        )),
+        "a record that can't be read gives no room the quest"
+    );
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
+    );
+}
+
+// The same word's other half: its look leaves out a room their maker
+// never said was given the seat's quest, rather than choose a carry
+// its node refuses each time it is asked. Heron has room as tern
+// does and was never given the quest; with tern's mark gone too, no
+// room is left and the look says why of each.
+#[tokio::test]
+async fn a_rooms_look_passes_over_a_room_its_maker_never_gave_the_seats_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let never = |to: &str| {
+        format!(
+            "the machine that made skiff never said {to} was given {QUEST}, so skiff \
+             carries none of it there to ease itself"
+        )
+    };
+    let line = last_look_beside(&room, &["heron"], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (&line["choice"], &line["to"]),
+        (&json!("carry"), &json!("tern")),
+        "tern, given the quest, is chosen, and heron never: {line}"
+    );
+    let state = dir.path().join("places").join("state");
+    let given = state
+        .join("siblings")
+        .join("tern")
+        .join(QUEST)
+        .join("given");
+    fs::remove_file(given).expect("tern's mark is taken away");
+    let none = last_look_beside(&room, &["heron"], as_a_room_beside(dir.path())).await;
+    let why = none["why"].as_str().unwrap_or_default();
+    assert!(
+        none["choice"] == "nothing"
+            && why.contains(&never("tern"))
+            && why.contains(&never("heron")),
+        "with no room given the quest, the look carries nothing, saying why: {none}"
+    );
+}
