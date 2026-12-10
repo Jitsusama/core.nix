@@ -1125,7 +1125,7 @@ The lines are:
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes", "lists", "unbegun", "secrets"}}`,
+   "brakes", "homes", "lists", "unbegun", "secrets", "stops"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1229,7 +1229,11 @@ The lines are:
    asked none. `secrets` says it hands its node a secret's value the
    other end's machine sends it (`Secret`, below), or refuses it
    saying why; an end older than it would skip the frame, so none is
-   sent to it.
+   sent to it. `stops` says it hands its node an ask that a stop's
+   record be kept on its machine or dropped there (`Stops`, below),
+   or answers it that its machine takes the asker for no maker of
+   its own; an end older than it would skip the frame, and its asker
+   would wait on an answer that never comes, so it is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3669,6 +3673,42 @@ The lines are:
     a parser says of a line it can't read may quote it. A frame
     that reads is counted by its kind and its bytes as any is, and
     no line an end says holds anything of it.
+29. `{"Stops": {"ask", "act"}}`: keep the record of a stop the person
+    said in the stops folder of the other end's machine, or drop one
+    from it, as a `"Stops"` request says it: `act` is `{"keep":
+    record}` or `{"drop": ID}`. It is answered by `Started` with
+    `{"Stops": {"machine", "ended"}}`, how it ended there. An end
+    sends it only to one saying `stops`; where the other end didn't
+    say it, the ask is answered at the asking end that its mycelium
+    is too old to keep or drop a stop's record, and nothing crosses.
+    The other end hands it to its own node's socket only where a
+    brake's three hold (frame 26): its membership proved which
+    machine asked, a hand pinned the key that proved it, and its
+    record of the machine that made it names that machine. Any other
+    end is answered `{"Stops": {"machine", "ended": {"not-its-maker":
+    {"why"}}}}` in the answering end's own words, with its node asked
+    nothing, and so is an end weighed as a worker: `HERE keeps and
+    drops a stop's record only when asked over a link its key proved,
+    which this one isn't`, `HERE keeps and drops a stop's record only
+    at the word of the machine that made it, which its record
+    doesn't name OTHER as`, the same of a key `pinned from a way
+    passed on to HERE`, and `HERE keeps and drops no stop's record
+    for` a worker. That answer is no `Err`: a machine that takes its
+    asker for no maker may be the person's own, where their own
+    command keeps a stop, so whatever asked tells it from every
+    other refusal and goes on by that road. The end hands its node
+    the name of the machine that asked as `from`, and the node
+    judges for itself who hands it that word (The Socket, below).
+    Its log says `OTHER asked HERE to keep a stop's record, ID`, or
+    `to drop`, with `, refused: WHY` where it handed nothing on; the
+    id is said only where it is one a file is named by, and
+    otherwise as `of an id that names no file`. A node the end
+    couldn't reach did nothing, answered `unreached`; one that was
+    asked and went before it answered may have acted, answered
+    `unknown`. Either end may ask it; a link the other machine
+    dialled carries one where it said `stops` as it connected. The
+    answer is waited on as a steer's is, and never asked again by
+    the link: whatever asked holds the stop, and asks again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -10167,6 +10207,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
+| `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one seat of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
@@ -10187,7 +10228,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -10451,8 +10492,9 @@ there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
 asked to lay or lift, `{"Unbegun": {"session", "held"?}}` for an
-arrival that machine is asked after, or `"Update"`, and the link
-writes back `{"ask", "reply"}` with the other end's reply. Beside a
+arrival that machine is asked after, `{"Stops": act}` for a stop's
+record that machine is asked to keep or drop, or `"Update"`, and the
+link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
 which the link says on the start's frame (A Link, line 8); a link
@@ -10513,6 +10555,10 @@ A link says `unbegun` as it connects too, since one older can't read
 an `Unbegun`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry an ask whether
 an arrival began`.
+A link says `stops` as it connects too, since one older can't read a
+`Stops`, and to one that doesn't the node answers that ask itself,
+`too-old` with `<machine>'s link here is too old to carry a stop's
+record`.
 A link says `beside` as it connects too: its end holds a take its
 node says was asked by name (`named`, which the node says of a take
 of `mycelium` it let by only for naming the machine asked among the
@@ -15120,6 +15166,186 @@ MACHINE` asks it of this machine's node, and `--lift` lifts: it
 prints the answer and ends 0 only where the node answered how the
 mark stands, and otherwise prints nothing, says why on its standard
 error and fails.
+
+`"Stops"` asks that the record of a stop the person said be kept in
+`machine`'s stops folder, `act` `{"keep": record}`, or dropped from
+it, `{"drop": ID}`. A person stops their agents by a word said where
+they work; the tool that hears it writes a record of each stop into
+a folder that every session on that machine reads before it goes
+on, and a room has a folder of its own. Until this ask the one road
+for a record onto a room was a command run there as the person's,
+and a room whose launcher runs commands as another account than its
+node's could begin none, so a stop said at home held no session on
+any room. It is asked and judged as a brake is (`"Stays"`, above),
+with three things of its own.
+
+It is the person's alone to ask. A node asked for another machine
+hands the ask to the link that reaches that machine only where the
+asker is judged the person, as a steer's sender is; any other is
+ended `unasked`, `only the person has a stop's record kept or
+dropped on a room, and this asks as` what it was judged, with
+nothing handed on.
+
+It dials nothing and is asked once. Whatever else is asked of a
+machine dials it where its link rests, and waits for a link that
+dropped; a stop goes to the link that is up as it is asked, or ends
+`unreached`, `no link reaches MACHINE now`. A machine whose link the
+node lets rest has nothing on it for a stop to hold, a stop said
+for every room would dial every room at rest at once, and whatever
+asked holds the stop and asks again ([RETRIES.md](RETRIES.md), 12).
+A room that links after a stop was said is told of it at that
+asker's next look, and holds nothing until then.
+
+And every way it ends is told apart, since what asks acts on which
+it was. `ended` is one of nine, each a word that `mycelium stops`
+prints alone on its standard output, ending with a status of its
+own, why on one line of its standard error, `mycelium: WORD: WHY`:
+
+| `ended` | Status | What it says |
+|---------|--------|--------------|
+| `kept` | 0 | the record stands in the room's folder, renamed into place and the folder synced |
+| `dropped` | 0 | no record of that id stands in the room's folder |
+| `unreached` | 69 | the ask reached this machine's node and was put nowhere that could act on it: no link reaches the room now, the link dropped as the ask was put to it, or the room's end couldn't reach its node. The record is as it was |
+| `unknown` | 75 | the ask was put to the room's link, or to a node, and went unanswered: the link dropped before it answered, the room didn't answer in time, or a node was asked and went. The record may be kept or dropped or as it was, and the ask is safe made again: a record kept twice is the same bytes, and one dropped twice is as gone |
+| `refused` | 65 | the ask reached the machine it names and was judged there and not done, for what asking again wouldn't mend: the record is none a room keeps, the record of its id there was sent later, the folder is full of stops that stand, the record couldn't be written or taken away, or a link's end named another machine than its own. That machine answered, so it is in reach |
+| `unasked` | 64 | the ask was refused on the asker's own machine before any link was tried, by the command or by that machine's node: the record is none a room keeps, the asker isn't the person, or the node there takes no such ask from it. It says nothing of whether the room is in reach, and asked again the same way it ends the same |
+| `not-its-maker` | 77 | the machine asked takes the asking machine's word as no maker's of its own: its link's key isn't proved or was pinned by no hand, or its record names no maker or another |
+| `no-folder` | 78 | the room's node keeps no stops folder (below) |
+| `too-old` | 76 | a node on the way, or either end of the room's link, is from before this ask, and why opens with whose: `this machine's node is from before the ask (`what it said`)`, `MACHINE's link here is too old to carry a stop's record`, `MACHINE's mycelium is too old to keep or drop a stop's record`, or `MACHINE's node is from before the ask (`what it said`)` |
+
+Where this machine's own node can't be asked the command says none
+of these: it prints no word and fails as every command of the client
+does, `mycelium: this machine's node couldn't be asked: WHY`, and
+status 1. That node is back in seconds, where a room no link reaches
+may be hours, so what asks asks again at its next look and backs off
+for `unreached` alone. A client from before the ask ends 64 too, its
+status for words it can't read, and prints no word: like `unasked`
+it asked nothing of the room. Until 10 December 2026 a refusal said
+on this side ended `refused` as the room's own does, and what asks
+read every 65 as the room in reach, which a room out of reach would
+have been asked by every minute. On 77, 78, 76 and 64 nothing on
+this road will keep the record however often it is asked, so what
+asks falls back to the road it had before, a command run on the room
+as the person's; on 69 and 75 it asks again, and on 65 it says why
+and asks no more.
+
+The record is typed: `id`, and any of `shadow`, a boolean,
+`said_by`, `where`, words or `{"link"?, "thread"?}`, `words`,
+`reaches`, a list of words, `resumed`, `{"at"?, "by"?}` with `at` in
+milliseconds since 1970, and `sent`, a whole number of milliseconds
+since 1970 by the clock of whatever asks, as it sent this copy
+(below). Each but `id` may be left out or null, and is then left out
+of the file. Any other field is refused by its name, never dropped,
+since one dropped unseen could be the one that narrows a stop or
+lifts it: `a room keeps no field NAME of a stop: it keeps id,
+shadow, said_by, where, words, reaches, resumed and sent`. The `id`
+is the file's name with `.json` after it, so it is 1 to 200 letters,
+digits, `.` and `-`, the first of them no `.`: one name in one
+folder, which holds no slash and is neither `..` nor a name the node
+stages a record under. An id that isn't is refused unread by each
+node it reaches, and no log says it. The node makes the file's name
+and its bytes from those fields, so nothing an asker words is a path
+or a line of the file, and adds `carried_from`, the machine that had
+it kept. Two bounds hold, each for what it gives. A record is at
+most 32768 bytes as it crosses, this record as one line of JSON: it
+crosses as one line of a link every other ask of its room shares,
+and each session on the room reads every record its folder holds
+before it goes on. And a folder that holds 256 records or more,
+every `.json` there counted, the resumed with the standing, grows no
+further by the resumed: a keep of an id not there makes room for
+itself, the node taking away the record that says `resumed` and was
+sent longest ago, one that says no `sent` first, and saying which in
+its log, `stop asked of MACHINE: its folder held 256 records, so ID,
+the resumed one sent longest ago, was taken away to make room for
+ID`. What asks resumes a stop by keeping its record again, so
+without it the folder, which is on the room's one disk and read
+whole by each session, would grow with every stop ever said. A
+record kept in the place of one of its id counts nothing, and one
+dropped makes room. Where no record there says `resumed` none is
+taken away, and the new one is kept beside them: a stop the person
+said holds however many stand. It is `refused` only at 4096 records
+with none resumed, `its stops folder holds N records, none of them
+resumed, and keeps 4096 at most: a record dropped there makes room`,
+which is the one guard of the room's disk, 128 MiB at a record's
+most.
+
+The copies of a record end as they were sent, in whatever order
+they land. An id stands again after it was resumed, in a copy that
+may be the first one's very words, and an ask that ended `unknown`
+may land after one sent since, over another link or the same: the
+room's end hands each ask to its node apart, and nothing recalls
+one. So what asks says in each copy when it sent it, `sent`, and the
+node writes no copy over one of its id whose `sent` is later: that
+keep is `refused`, `the record of that id there was sent at N, later
+than this one's M, so it stands as it is`, and the file is as it
+was. One sent at the same time or after is written, and so is one
+over a record that says no `sent` or that can't be read as a
+record. A copy that says no `sent` asks no order and is written
+whatever stands, as one a hand keeps. So a stop is resumed on a
+room by keeping its record again with `resumed` in it, and never by
+a drop: a drop takes the record away whenever it was sent and
+forgets the order with it, so a keep sent before it that lands
+after it is kept. A drop is for the person's hand: what asks ends a
+stop as it resumes one, by keeping its record again with `resumed`
+in it and a later `sent`.
+
+A node asked for its own machine acts only where the ask says
+`from` and the asker is believed to hand on that machine's word as
+the one that made this one, by a brake's test; any other asker is
+ended `not-its-maker`, an ask with no `from` told the command to
+say at the machine that made it, `mycelium stops keep MACHINE
+RECORD` or `mycelium stops drop MACHINE ID`. A `from` beside another
+machine's name is `refused`. It keeps a record by writing it as
+one line under a name of its own in the folder, mode 0644, syncing
+it, renaming it into place and syncing the folder, and answers
+`kept` only after: no session reads half a record, and one said
+kept stands after a power cut. It opens the folder and each name in
+it through no link, so a link laid in the place of a record is
+written through to nothing, and one dropped is taken away itself,
+never what it names. It drops the record of an id whoever laid it:
+a record a command run on the room as the person's wrote, on a room
+whose node came to keep the folder since, is ended by this road as
+one it kept is, and a keep writes over the record of an id whoever
+laid it all the same. One that isn't there is `dropped` already.
+The node holds nothing of a stop besides the file: it keeps no list
+of what it was asked, asks nothing again, and lifts nothing by
+itself.
+
+The folder is the one the node was told of as it started, `mycelium
+node --stops DIR`, named whole from the root or the node refuses to
+start. A build from before the flag refuses it, so a unit names the
+folder as `MYCELIUM_STOPS` in the node's environment instead, which
+such a build reads past; a node given it there starts itself again
+with it as the flag and without the variable, as with a queue's
+record above, and a name not whole from the root there is said in
+its log and left out. A node told of none keeps records in
+`pineapple/stops` in its state home, the folder `XDG_STATE_HOME`
+names or `.local/state` under its home, only where that stands as a
+folder already, a link to one followed: it is for rooms made before
+their unit named the folder, whose image lays such a link to the
+folder their sessions read, and goes once no room from before the
+word stands. The node never makes a stops folder, since one it made
+is one no session reads, and a record kept there would be said
+`kept` and hold nobody. Where it was told of none and none stands,
+it ends each ask `no-folder`, to the machine that made it alone.
+
+The record's `words` are the person's, and on a room every seat's
+model may read the folder, so what is kept there is what the person
+is willing for every session on that room to read; the node's log
+holds none of them. It says each ask, `stop asked of MACHINE: to
+keep ID, N bytes, by ASKER`, or `to drop ID`, the asker as the
+kernel names it and as for a take, with `for MACHINE` after it
+where an end handed it on; how it ended, `stop of MACHINE ended: ID
+WORD, asked by ASKER`, with `: WHY` after the word where it wasn't
+done; and an ask whose id names no file, `stop asked of MACHINE is
+refused unread: WHY, by ASKER`.
+
+`mycelium stops keep MACHINE RECORD` asks it of this machine's
+node, `RECORD` being the JSON object itself or `-` to read it from
+the input, of which it reads no more than twice the most a room
+keeps; `mycelium stops drop MACHINE ID` drops one. What no room
+keeps it refuses itself, in the words a room's node would, before
+any node is asked.
 
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
 is `mycelium`, the node itself, `harness`, what its sessions start

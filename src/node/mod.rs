@@ -125,6 +125,7 @@ pub(crate) mod standing;
 mod start_unread;
 use start_unread::start_taken;
 mod starts;
+mod stops;
 mod team;
 mod tie;
 mod woven;
@@ -2564,6 +2565,11 @@ pub struct Given {
     /// now ([`facts::Sources::told_queue`]); none where its own account
     /// keeps the queue.
     pub queue_record: Option<PathBuf>,
+    /// The folder it keeps the records of the person's stops in, which
+    /// its machine's sessions read ([`crate::stop_kept`]): the one its
+    /// start told it of, never one an ask names; none where it keeps
+    /// none.
+    pub stops: Option<PathBuf>,
     /// How it keeps the refusals of links whose way in turned it away.
     pub refusals: Refusals,
     /// This machine's sessions' steer inboxes.
@@ -6756,6 +6762,9 @@ struct Shared<S> {
     /// The queue's record it was told of, which another account than
     /// its own keeps ([`Given::queue_record`]).
     queue_record: Option<Arc<ToldQueue>>,
+    /// The folder it keeps the records of the person's stops in, if it
+    /// keeps one ([`Given::stops`]).
+    stops: Option<PathBuf>,
     /// The queue's record it looks for in its data home while it is
     /// told of none.
     found_queue: Arc<FoundQueue>,
@@ -9971,6 +9980,7 @@ impl<S: Store> Shared<S> {
             fences_held,
             counts_busy,
             queue_record,
+            stops,
             refusals,
             steers,
             waiting,
@@ -10152,6 +10162,7 @@ impl<S: Store> Shared<S> {
                     fault: Mutex::default(),
                 })
             }),
+            stops,
             found_queue: Arc::new(FoundQueue {
                 file: facts::Sources::here().found_queue,
                 said: Mutex::default(),
@@ -14795,7 +14806,9 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
-            Request::Unbegun(_) | Request::Secret(_) => Err("answered by `of_an_end`".to_owned()),
+            Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_) => {
+                Err("answered by `of_an_end`".to_owned())
+            }
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -29080,7 +29093,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
-        Ok(of @ (Request::Unbegun(_) | Request::Secret(_))) => shared.of_an_end(of).await.into(),
+        Ok(of @ (Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_))) => {
+            shared.of_an_end(of).await.into()
+        }
         Ok(Request::Take {
             machine,
             kind,
@@ -30651,6 +30666,8 @@ mod tests {
     mod from_demand;
     // And a room saying how the take of the build it runs went.
     mod stood_asked;
+    mod stops;
+    mod stops_asked;
     // And what a node told of idle lanes, kept past its own life.
     mod told_idle;
     // And a lane lost, told to the cells that started and own it.
@@ -31065,6 +31082,7 @@ mod tests {
             // So is how busy its processors are.
             counts_busy: false,
             queue_record: None,
+            stops: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -31500,6 +31518,7 @@ mod tests {
             fences_held: false,
             counts_busy: false,
             queue_record: None,
+            stops: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),

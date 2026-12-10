@@ -440,6 +440,20 @@ pub enum Request {
     /// `from`, it is refused: a room's own account lays the mark by
     /// hand, and a session there has no say in it.
     Stays(Stay),
+    /// Keep the record of a stop the person said in the stops folder
+    /// of `machine`, a room this machine made, or drop one there
+    /// ([`crate::stop_kept::Asked`]), answered by how that ended
+    /// ([`Response::Stops`]). The node asked of another machine takes
+    /// it only from an asker it judges the person, and puts it to the
+    /// link that reaches that machine now, dialling none. A room
+    /// takes it only from the machine that made it, over a link its
+    /// key proved: the end of that link hands it to the room's node,
+    /// saying which machine asked as `from`, and the node believes
+    /// that word as it believes a mark asked laid or lifted
+    /// ([`Self::Stays`]). The folder is the one the room's node was
+    /// told of as it started, never one the ask names. A request of
+    /// its own, so a node too old to know it refuses it.
+    Stops(crate::stop_kept::Asked),
     /// Carry the one seat of a quest that stands on this machine to a
     /// room beside it, as a program on the machine that made this
     /// one asks ([`CarryAsked`]). A machine takes this only from the
@@ -675,6 +689,12 @@ pub enum Request {
         /// none.
         #[serde(default)]
         unbegun: bool,
+        /// Whether the link carries a node's ask that a stop's record
+        /// be kept or dropped ([`Request::Stops`]), which one older
+        /// than that can't read; a link that doesn't say is handed
+        /// none.
+        #[serde(default)]
+        stops: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -2351,6 +2371,9 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stands: Option<String>,
     },
+    /// How a stop's record asked kept or dropped on a room ended
+    /// ([`Request::Stops`]): done, or which of the ways it wasn't.
+    Stops(crate::stop_kept::Answered),
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
     /// as `took`, or `pointed back` or `unproved` with `why`; or

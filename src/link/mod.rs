@@ -93,6 +93,7 @@ mod started;
 pub mod starts;
 pub mod steers;
 mod stood;
+mod stops;
 pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
@@ -519,6 +520,17 @@ pub enum Frame {
         /// Whether the mark is lifted, where it is laid otherwise.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         lift: bool,
+    },
+    /// Have the other end's machine keep the record of a stop the
+    /// person said, or drop one ([`crate::stop_kept::Act`]), answered
+    /// by [`Frame::Started`] with how that ended. An end hands it to
+    /// its node only where its key proved the other end and its
+    /// record names that machine as the one that made this one.
+    Stops {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// What is asked of the stops folder there.
+        act: crate::stop_kept::Act,
     },
     /// Ask the other end's node whether the arrival of a carried
     /// session this end's machine asked it began no session there
@@ -2618,6 +2630,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Update { .. }
         | Frame::Stood { .. }
         | Frame::Stays { .. }
+        | Frame::Stops { .. }
         | Frame::Unbegun { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
@@ -2836,6 +2849,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Update { .. }
         | Frame::Stood { .. }
         | Frame::Stays { .. }
+        | Frame::Stops { .. }
         | Frame::Unbegun { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
@@ -2943,6 +2957,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Update { .. }
             | Frame::Stood { .. }
             | Frame::Stays { .. }
+            | Frame::Stops { .. }
             | Frame::Unbegun { .. }
             | Frame::Secret { .. }
             | Frame::Take { .. }
@@ -4709,6 +4724,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
         Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
+        Asked::Stops(_) => (said.stops, crate::stop_kept::AN_OLDER_END_CANNOT),
         Asked::Unbegun { .. } => (
             said.unbegun,
             "say whether an arrival began no session there",
@@ -7205,6 +7221,7 @@ impl<S: Store> End<S> {
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
+            Frame::Stops { ask, act } => self.stops(ask, act),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
@@ -7558,6 +7575,7 @@ impl<S: Store> End<S> {
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
+            Frame::Stops { ask, act } => Some(self.stop_refused(*ask, act)),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -8707,6 +8725,7 @@ impl<S: Store> End<S> {
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
+            Asked::Stops(act) => Frame::Stops { ask: id, act },
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
@@ -17075,6 +17094,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod starts_read;
+    mod stops_kept;
     mod twice_kept;
     mod twice_said;
 
@@ -30113,6 +30133,7 @@ mod tests {
             lists: true,
             unbegun: true,
             secrets: true,
+            stops: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),

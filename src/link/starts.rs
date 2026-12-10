@@ -201,6 +201,9 @@ pub(super) enum Asked {
         /// Whether the mark is lifted.
         lift: bool,
     },
+    /// Keep the record of a stop the person said in that machine's
+    /// stops folder, or drop one there.
+    Stops(crate::stop_kept::Act),
     /// Say whether the arrival of `session` a carry of this machine
     /// asked there, held there as `held` where this machine kept
     /// that, began no session there.
@@ -269,6 +272,9 @@ impl Asked {
             Self::Stood => Some(Self::Stood),
             // A mark laid or lifted twice stands as it did after once.
             Self::Stays { lift } => Some(Self::Stays { lift: *lift }),
+            // A record kept twice is the same bytes in the same place,
+            // and one dropped twice is as gone.
+            Self::Stops(act) => Some(Self::Stops(act.clone())),
             // A read, which changes nothing however often it is asked.
             Self::Unbegun { session, held } => Some(Self::Unbegun {
                 session: session.clone(),
@@ -800,6 +806,29 @@ impl Asks {
     pub async fn stays(&self, machine: &str, lift: bool) -> Reply {
         self.send(machine, Asked::Stays { lift }, Some(ANSWERED_WITHIN))
             .await?
+    }
+
+    /// Asks `machine` to keep the record of a stop the person said,
+    /// or to drop one, as `act` says, through the link that reaches
+    /// it now, answering how that ended there. Unlike any other ask
+    /// that names a machine, it dials none: a machine whose link the
+    /// node lets rest has nothing on it for a stop to hold, a stop
+    /// for every room would otherwise dial every room at rest at
+    /// once, and what asks holds the stop and asks again. This
+    /// machine's node judges nothing of what crosses: `machine` hears
+    /// only the machine that made it, over a link its key proved.
+    ///
+    /// # Errors
+    ///
+    /// Where no link reaches `machine` now, or the one that did let
+    /// the ask go unanswered, which may have been done there all the
+    /// same.
+    pub async fn stops(&self, machine: &str, act: crate::stop_kept::Act) -> Result<Reply, Unsent> {
+        let _ = (machine, act);
+        Err(Unsent {
+            why: "a stop's record is asked by the commit after its tests".to_owned(),
+            sent: false,
+        })
     }
 
     /// Asks `machine`, which a carry of this machine asked the

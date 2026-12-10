@@ -22,6 +22,7 @@ use mycelium::receptor::Source;
 use mycelium::share::exchange::{
     LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST, kept_from_a_keeper,
 };
+use mycelium::stop_kept::{CARRIED_FROM, Ended, MAKES_ROOM_AT, MOST_RECORDS, NO_ID, Record};
 
 /// PROTOCOL.md as it reads: the document wraps its lines, so a run of
 /// spaces of any kind counts as one.
@@ -322,4 +323,74 @@ fn what_is_written_of_none_joined_is_what_a_starts_line_says() {
         (false, None),
         "one left out says nothing and is left out"
     );
+}
+
+// The tool that hears the person's stops is written from this
+// document: it reads each ending's status, asks again on some and
+// falls back to its older road on others. A status that moved in the
+// crate alone would have it ask for ever where it should fall back.
+#[test]
+fn what_is_written_of_how_a_stops_record_ends_and_is_bounded_is_what_the_crate_holds() {
+    let protocol = protocol();
+    let why = String::new;
+    let ways = [
+        Ended::Kept,
+        Ended::Dropped,
+        Ended::Unreached { why: why() },
+        Ended::Unknown { why: why() },
+        Ended::Refused { why: why() },
+        Ended::Unasked { why: why() },
+        Ended::NotItsMaker { why: why() },
+        Ended::NoFolder,
+        Ended::TooOld { why: why() },
+    ];
+    for ended in &ways {
+        let row = format!("| `{}` | {} |", ended.word(), ended.status());
+        assert!(protocol.contains(&row), "the table of endings says {row}");
+    }
+    let [
+        _,
+        _,
+        unreached,
+        unknown,
+        refused,
+        unasked,
+        not_its_maker,
+        no_folder,
+        too_old,
+    ] = ways.map(|ended| ended.status());
+    let (bytes, id) = (Record::MOST_BYTES, NO_ID);
+    let named = id
+        .strip_prefix("a stop's id is ")
+        .and_then(|rule| rule.strip_suffix(", and this one isn't"))
+        .expect("the rule, between what opens and closes its refusal");
+    for said in [
+        format!(
+            "On {not_its_maker}, {no_folder}, {too_old} and {unasked} nothing on this road \
+             will keep the record however often it is asked, so what asks falls back to the \
+             road it had before, a command run on the room as the person's"
+        ),
+        format!("A client from before the ask ends {unasked} too"),
+        "Where this machine's own node can't be asked the command says none of these: it \
+         prints no word and fails as every command of the client does"
+            .to_owned(),
+        format!(
+            "on {unreached} and {unknown} it asks again, and on {refused} it says why and asks \
+             no more"
+        ),
+        format!("A record is at most {bytes} bytes as it crosses"),
+        format!(
+            "a folder that holds {MAKES_ROOM_AT} records or more, every `.json` there counted, \
+             the resumed with the standing, grows no further by the resumed"
+        ),
+        format!("It is `refused` only at {MOST_RECORDS} records with none resumed"),
+        format!("and keeps {MOST_RECORDS} at most: a record dropped there makes room"),
+        format!("so it is {named}"),
+        format!("and adds `{CARRIED_FROM}`, the machine that had it kept"),
+        "A room that links after a stop was said is told of it at that asker's next look, \
+         and holds nothing until then"
+            .to_owned(),
+    ] {
+        assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
+    }
 }

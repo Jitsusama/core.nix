@@ -375,7 +375,7 @@ pub fn shares(state: &Path) -> Places {
     }
 }
 
-fn state_home() -> PathBuf {
+pub(crate) fn state_home() -> PathBuf {
     xdg("XDG_STATE_HOME", &[".local", "state"])
 }
 

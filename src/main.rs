@@ -718,6 +718,28 @@ enum Action {
         #[arg(long)]
         lift: bool,
     },
+    /// Keeps a stop's record on a room made here, or drops one.
+    ///
+    /// A stop the person said is read by each session from a folder
+    /// on its own machine, and this has a room's node keep a record
+    /// there or drop one. It prints one word of how that ended and
+    /// ends with a status of its own for each: `kept` or `dropped`
+    /// (0), `unreached` (69), `unknown` (75), `refused` (65),
+    /// `unasked` (64), `not-its-maker` (77), `no-folder` (78) or
+    /// `too-old` (76), with why on one line of stderr. `refused` is
+    /// the room's own answer, so the room is in reach; `unasked` is
+    /// said on this machine before any link is tried, of a record no
+    /// room keeps or an asker that isn't the person. Where this
+    /// machine's own node can't be asked it prints no word and fails
+    /// as any command does (1). It dials no room and asks none
+    /// again: what asks holds the stop and asks again. Only the
+    /// person asks it, and a room hears it only from the machine
+    /// that made it, over a link its key proved.
+    #[command(after_help = "Example:\n  mycelium stops drop tern stop-1")]
+    Stops {
+        #[command(subcommand)]
+        act: StopsAct,
+    },
     /// Asks a machine to take a signed build.
     ///
     /// The build is mycelium itself, the harness or pi, named by its store
@@ -1531,6 +1553,27 @@ struct Node {
         )
     )]
     queue_record: Option<PathBuf>,
+    /// The folder this node keeps the records of the person's stops
+    /// in at the word of the machine that made it (`mycelium stops`),
+    /// which each session here reads, named whole from the root. A
+    /// unit says it as `MYCELIUM_STOPS` in the node's environment,
+    /// which a build from before this flag reads past. Told of none,
+    /// the node keeps them in `pineapple/stops` in its state home,
+    /// the folder `XDG_STATE_HOME` names or `.local/state` under its
+    /// home, only where that stands as a folder already, as on a
+    /// room made before its unit named one, and makes none; where
+    /// none stands it keeps no stop's record and says so when asked.
+    #[arg(
+        long,
+        value_name = "DIR",
+        // As the queue's record: a unit that names no folder starts
+        // its node all the same.
+        value_parser = clap::builder::TypedValueParser::map(
+            clap::builder::OsStringValueParser::new(),
+            PathBuf::from
+        )
+    )]
+    stops: Option<PathBuf>,
     /// The socket this machine's own health daemon answers on in the
     /// daemon interface, whose words its machine record carries as
     /// `health`; PROTOCOL.md says what is asked.
@@ -1833,6 +1876,31 @@ impl Node {
             ))),
             told => Ok(told.map(Path::to_path_buf)),
         }
+    }
+
+    /// The stops folder it was told of, if any: a unit that names
+    /// none tells it of none, and it then keeps the one standing in
+    /// its state home ([`mycelium::stop_kept::standing`]).
+    ///
+    /// # Errors
+    ///
+    /// When the folder isn't named whole from the root: the node
+    /// would keep a stop's record in whatever folder it was started
+    /// in, where no session reads it.
+    fn stops(&self) -> io::Result<Option<PathBuf>> {
+        let _ = &self.stops;
+        Ok(None)
+    }
+
+    /// The stops folder it keeps a stop's record in: the one it was
+    /// told of ([`Self::stops`]), else the one that stands already
+    /// in its state home, and it makes none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::stops`].
+    fn stops_kept(&self) -> io::Result<Option<PathBuf>> {
+        Ok(self.stops()?.or_else(mycelium::stop_kept::standing))
     }
 
     /// The builders it is told of: those its files name and those lent
@@ -2811,6 +2879,41 @@ impl From<Asked> for Work {
             fence: None,
         }
     }
+}
+
+/// What `mycelium stops` is asked to do.
+#[derive(Subcommand)]
+enum StopsAct {
+    /// Keeps a record in the room's stops folder.
+    ///
+    /// In the place of one of its id where one is there. The room's
+    /// node writes the file from the record's fields and adds
+    /// `carried_from`, the machine that had it kept.
+    #[command(
+        after_help = "Example:\n  mycelium stops keep tern \\\n    '{\"id\":\"stop-1\",\"shadow\":false}'"
+    )]
+    Keep {
+        /// The room, such as `tern`.
+        machine: String,
+        /// The record, a JSON object, or `-` to read it from the
+        /// input: `id`, and any of `shadow`, `said_by`, `where`,
+        /// `words`, `reaches`, `resumed` and `sent`. Any other field
+        /// is refused by its name. A record whose `sent` is earlier
+        /// than that of the one kept there under its id is refused.
+        record: String,
+    },
+    /// Drops the record of an id from the room's stops folder.
+    ///
+    /// One that isn't there is dropped already, and one is dropped
+    /// whoever laid it there and whenever it was sent: a keep sent
+    /// before it and landing after is then kept.
+    #[command(after_help = "Example:\n  mycelium stops drop tern stop-1")]
+    Drop {
+        /// The room, such as `tern`.
+        machine: String,
+        /// The record's id, as it was kept.
+        id: String,
+    },
 }
 
 /// What is asked of the receptors, by the words after `receptors`.
@@ -4378,6 +4481,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 },
             )
         }
+        Action::Stops { act } => return stops(&socket, act),
         Action::Take {
             machine,
             kind,
@@ -5066,7 +5170,8 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
-    let (queue_record, builders, copies) = (node.queue_record()?, node.builders(), node.copies());
+    let (queue_record, stops) = (node.queue_record()?, node.stops_kept()?);
+    let (builders, copies) = (node.builders(), node.copies());
     if queue_record.is_none()
         && let Some(why) = place::found_queue_unlooked()
     {
@@ -5108,6 +5213,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         fences_held: mycelium::facts::FENCES_HELD,
         counts_busy: true,
         queue_record,
+        stops,
         awake: Awake::here(),
         updater: place::updater(),
         serves,
@@ -10996,6 +11102,28 @@ fn print_stays(socket: &Path, stay: mycelium::wire::Stay) -> io::Result<()> {
     }
 }
 
+/// Asks the node at `socket` to have a room keep a stop's record or
+/// drop one, as `act` says, prints the one word of how that ended
+/// and ends with that ending's own status
+/// ([`mycelium::stop_kept::Ended::status`]), why on one line of
+/// stderr. Whatever asked holds the stop and asks again by which it
+/// was, so each ending of the ask is one of those: a record this
+/// refuses, or an ask the node here refuses, is `unasked`, since no
+/// link was tried and it says nothing of the room; a node here that
+/// was asked and went before it answered is `unknown`, and one from
+/// before the ask is `too-old`.
+///
+/// # Errors
+///
+/// Where the node here couldn't be asked at all, which is no ending
+/// of the ask and fails as any command does: `unreached` says no
+/// link reaches the room, which may last hours and is asked again
+/// ever more slowly, and a node here is back in seconds.
+fn stops(socket: &Path, act: StopsAct) -> io::Result<ExitCode> {
+    let _ = (socket, act);
+    todo!("filled by the commit after its tests")
+}
+
 fn print_line(value: &impl serde::Serialize) -> io::Result<()> {
     write_line(&mut io::stdout().lock(), value)
 }
@@ -13412,6 +13540,138 @@ mod tests {
                 refused.contains("whole from the root") && refused.contains(part),
                 "a file not named whole from the root is refused by name: {refused}"
             );
+        }
+    }
+
+    // A unit names the folder a room's sessions read stops from; a
+    // folder named in part would be found from wherever the node was
+    // started, and a stop kept there holds nobody.
+    #[test]
+    fn a_node_is_told_of_the_folder_it_keeps_the_records_of_stops_in() {
+        let told = |words: &[&str]| match Command::try_parse_from(
+            [["mycelium", "node"].as_slice(), words].concat(),
+        )
+        .map(|asked| asked.action)
+        {
+            Ok(Some(Action::Node(node))) => node.stops().map_err(|why| why.to_string()),
+            Ok(_) => panic!("{words:?} is no node"),
+            Err(error) => panic!("{words:?} is no node: {error}"),
+        };
+        assert_eq!(
+            told(&["--stops", "/var/lib/stops"]),
+            Ok(Some(std::path::PathBuf::from("/var/lib/stops"))),
+            "a node is told of the folder by its name"
+        );
+        assert_eq!(
+            told(&["--stops", ""]),
+            Ok(None),
+            "a unit naming no folder tells it of none"
+        );
+        assert_eq!(told(&[]), Ok(None), "and untold, it is told of none");
+        for part in ["stops", "./state/stops", " "] {
+            let refused = told(&["--stops", part]).expect_err("a part of a name");
+            assert!(
+                refused.contains("whole from the root") && refused.contains(part),
+                "a folder not named whole from the root is refused by name: {refused}"
+            );
+        }
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node.get_arguments().find(|flag| flag.get_id() == "stops");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "MYCELIUM_STOPS",
+            "pineapple/stops",
+            "only where that stands as a folder already",
+            "makes none",
+            "says so when asked",
+        ] {
+            assert!(
+                help.contains(said),
+                "the flag's help says {said} of where a node told of none keeps them: {help:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn stops_is_asked_to_keep_a_record_or_to_drop_one_by_its_id_and_names_each_ending() {
+        use mycelium::stop_kept::Ended;
+        let asked = |words: &[&str]| {
+            let words = [["mycelium", "stops"].as_slice(), words].concat();
+            match Command::try_parse_from(words.clone()).map(|asked| asked.action) {
+                Ok(Some(Action::Stops { act })) => Ok(match act {
+                    super::StopsAct::Keep { machine, record } => ("keep", machine, record),
+                    super::StopsAct::Drop { machine, id } => ("drop", machine, id),
+                }),
+                Ok(_) => panic!("{words:?} is no stop asked"),
+                Err(error) => Err(error.kind()),
+            }
+        };
+        assert_eq!(
+            asked(&["keep", "tern", "{\"id\":\"stop-1\"}"]),
+            Ok(("keep", "tern".to_owned(), "{\"id\":\"stop-1\"}".to_owned()))
+        );
+        assert_eq!(
+            asked(&["keep", "tern", "-"]),
+            Ok(("keep", "tern".to_owned(), "-".to_owned())),
+            "a record read from the input is asked by a dash"
+        );
+        assert_eq!(
+            asked(&["drop", "tern", "stop-1"]),
+            Ok(("drop", "tern".to_owned(), "stop-1".to_owned()))
+        );
+        // A stop's id may open with a dash, and a machine's name is
+        // another node's word: after `--` each is read as what it
+        // is, and never as a flag.
+        assert_eq!(
+            asked(&["drop", "--", "-tern", "-stop-1"]),
+            Ok(("drop", "-tern".to_owned(), "-stop-1".to_owned()))
+        );
+        assert_eq!(
+            asked(&["keep", "--realm", "work", "--", "-tern", "-"]),
+            Ok(("keep", "-tern".to_owned(), "-".to_owned())),
+            "the realm said before it, as whatever asks says it"
+        );
+        assert!(
+            asked(&["drop", "tern", "-stop-1"]).is_err(),
+            "where without it a dash opens a flag, and is refused as none this takes"
+        );
+        for words in [
+            &["keep", "tern"][..],
+            &["drop", "tern"][..],
+            &["tern"][..],
+            &[][..],
+        ] {
+            assert!(asked(words).is_err(), "{words:?} asks nothing whole");
+        }
+        // Whatever asks reads the status, so the help a person reads
+        // names each with the word it is printed as.
+        let stops = Command::command();
+        let stops = stops.find_subcommand("stops").expect("the command");
+        let help = stops.get_long_about().map(ToString::to_string);
+        let help = help.unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        let why = String::new;
+        for ended in [
+            Ended::Kept,
+            Ended::Dropped,
+            Ended::Unreached { why: why() },
+            Ended::Unknown { why: why() },
+            Ended::Refused { why: why() },
+            Ended::Unasked { why: why() },
+            Ended::NotItsMaker { why: why() },
+            Ended::NoFolder,
+            Ended::TooOld { why: why() },
+        ] {
+            let (word, status) = (ended.word(), ended.status());
+            let said = match ended {
+                Ended::Kept => "`kept` or".to_owned(),
+                Ended::Dropped => "`dropped` (0)".to_owned(),
+                _ => format!("`{word}` ({status})"),
+            };
+            assert!(help.contains(&said), "the help says {said}: {help:?}");
         }
     }
 

@@ -324,6 +324,12 @@ reader.
 - `stays.rs`: `mycelium stays ROOM` asking this machine's node to lay
   the mark that keeps a room on the build it runs, `--lift` to lift
   it, and printing what the node answers stands
+- `stops.rs`: `mycelium stops keep ROOM RECORD` and `mycelium stops
+  drop ROOM ID` asking this machine's node to have a room keep a
+  stop's record or drop one: the act reaching the node as said, a
+  record read from the input, one word printed and a status of its
+  own for each way it ends with why on one line of stderr, and what
+  no room keeps refused before any node is asked
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
 - `taken.rs`: a node started on a build of mycelium a take pointed its
@@ -403,8 +409,10 @@ reader.
   limits, read against what the crate makes public and running no
   command: the fixed words a desk's cell is fed, a named folder's
   limits, a worker's largest scratch file, the words that open a
-  refusal for cores taken now and what an end or a link too old to
-  be asked a build by name answers. A test that reads `PROTOCOL.md`
+  refusal for cores taken now, what an end or a link too old to
+  be asked a build by name answers, and how a stop's record asked
+  kept on a room ends, by which status, and is bounded. A test that
+  reads `PROTOCOL.md`
   against the crate lives here, since the checks a merge waits for
   run this file and no test of the library's
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped

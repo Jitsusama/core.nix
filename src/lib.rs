@@ -155,6 +155,7 @@ pub mod state;
 pub mod steer;
 pub mod stimuli;
 pub mod stop;
+pub mod stop_kept;
 pub mod store;
 pub mod swarm;
 pub mod take;
