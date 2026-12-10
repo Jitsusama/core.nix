@@ -640,6 +640,17 @@ impl Seats {
         (self.lock().seats.get(session)).is_some_and(|seat| seat.hold == hold)
     }
 
+    /// Whether `hold` is the seat of `session` and of no other
+    /// session this record keeps, running there or not, whatever
+    /// either says of a host: a book names one starter of a hold,
+    /// and of two seated in one it can't say which it started.
+    #[must_use]
+    pub fn sits_alone(&self, session: &str, hold: &str) -> bool {
+        let kept = self.lock();
+        let mut its = (kept.seats.values()).filter(|seat| seat.hold == hold);
+        its.next().is_some_and(|seat| seat.session == session) && its.next().is_none()
+    }
+
     /// The sessions whose seat `hold` is, less each conversation a
     /// host runs: those `hold`'s end is the end of.
     #[must_use]
