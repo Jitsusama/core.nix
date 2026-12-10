@@ -204,18 +204,22 @@ pub type Clears = BTreeMap<PathBuf, f64>;
 /// Notes in `clears` that a clear took from `path` at `at`, by where
 /// the path lies with its links resolved, as a place's is. A command's
 /// candidate is named for its folder and its source (`survey::named`),
-/// so the folder is noted beside the name as it stands.
-pub fn took(clears: &mut Clears, path: &Path, at: f64) {
+/// so the folder is noted beside the name as it stands. Says whether
+/// the most kept was reached, the root now standing for all before.
+pub fn took(clears: &mut Clears, path: &Path, at: f64) -> bool {
     let folder = unnamed(path);
+    let mut reached = false;
     for taken in std::iter::once(path).chain(folder.as_deref()) {
         if clears.len() >= CLEARS {
             // Every place lies under the root.
             let newest = clears.values().copied().fold(at, f64::max);
             *clears = Clears::from([(PathBuf::from("/"), newest)]);
+            reached = true;
         }
         let known = clears.entry(resolved(taken)).or_insert(at);
         *known = known.max(at);
     }
+    reached
 }
 
 /// The folder a command's candidate runs in, where `path` is named as
