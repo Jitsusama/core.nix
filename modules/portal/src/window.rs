@@ -4643,13 +4643,15 @@ mod tests {
         node_says(&mut opened, &[]);
         let row = row_of(&opened, "NEARBY");
         assert!(row.contains("node back 1 min  NEARBY"), "{row:?}");
+        // Asked for then, it is waited for rather than refused.
+        let waits = ["lanes Are Woven isn't up yet", "opens when it is"];
         runs(&mut opened, "b 3");
-        notes(&opened, &["no cell: lanes Are Woven", "node back 1 min"]);
+        notes(&opened, &waits);
         // Return on its row says the same, and asks the node nothing.
         opened.type_in("G");
         let _looked = opened.asked();
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        notes(&opened, &["no cell: lanes Are Woven", "node back 1 min"]);
+        notes(&opened, &waits);
         assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
         // Once it has been back as long as its links take to form,
         // the cell is gone as it was.
@@ -4661,9 +4663,13 @@ mod tests {
             "{row:?} waits on the node"
         );
         // Held again, it is a buffer hidden under the name it has
-        // now, and gone again its row keeps that name.
+        // now, and gone again its row keeps that name. Up this long
+        // after he asked for it, it is said and not opened.
         let renamed = turned("NEARBY", "lanes Are Rewoven", "quiet", 31);
         node_says(&mut opened, &[renamed]);
+        notes(&opened, &["lanes Are Rewoven is up", ":b 3 opens it"]);
+        let joins = |ask: &String| ask.starts_with("join");
+        assert!(!opened.asked().iter().any(joins), "opened under him");
         let row = row_of(&opened, "NEARBY");
         assert!(row.contains("3 #h lanes Are Rewoven"), "{row:?} isn't back");
         assert!(!row.contains("gone"), "{row:?} is said gone still");
@@ -4684,6 +4690,69 @@ mod tests {
         // A row this narrow cuts the name to say both.
         assert!(row.contains("3    lanes Are"), "{row:?} isn't named");
         assert!(row.contains("last seen 3 h  NEARBY"), "{row:?}");
+    }
+
+    #[test]
+    fn a_buffer_asked_for_before_its_cell_is_up_opens_once_the_node_holds_it() {
+        let mut opened = among_turns();
+        buffered(&mut opened, &["MIRROR", "NEARBY"]);
+        let hears = |opened: &mut Opened, heard: Heard| {
+            opened.window.hear(Told::Node(heard)).expect("it hears");
+        };
+        // What a node started again says first: the cells it holds
+        // now, and so none of those it has yet to hear of again.
+        let holds = |cells: &[&Value]| Heard::Answer(json!({"records": cells}));
+        let gate = turned("GATE01", "Gate on a Room", "moving", 10);
+        let mirror = says("MIRROR", "The Mirror Builds", "needs-you");
+        let lanes = turned("NEARBY", "lanes Are Woven", "quiet", 30);
+        // The node is started again under the open window: it hangs
+        // up, and answers again holding the gate alone, its other
+        // sessions yet to come back to it. A buffer asked for then
+        // is waited for, and the node is asked nothing.
+        hears(&mut opened, Heard::Silent);
+        hears(&mut opened, holds(&[&gate]));
+        runs(&mut opened, "b 3");
+        let waits = ["lanes Are Woven isn't up yet", "opens when it is"];
+        notes(&opened, &waits);
+        // The wait stands while the node is silent again and while
+        // it holds no more; then it holds the rest, and the lanes
+        // open unasked.
+        hears(&mut opened, Heard::Silent);
+        hears(&mut opened, holds(&[&gate]));
+        notes(&opened, &waits);
+        assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
+        hears(&mut opened, holds(&[&gate, &mirror, &lanes]));
+        asked_for_and_shown(&mut opened, "NEARBY");
+        // One he asks for and then goes from the cell he asked from
+        // is said once it's up, and nothing moves under his hands.
+        hears(&mut opened, holds(&[&gate, &lanes]));
+        runs(&mut opened, "b 2");
+        notes(
+            &opened,
+            &["The Mirror Builds isn't up yet", "opens when it is"],
+        );
+        runs(&mut opened, "b 1");
+        asked_for_and_shown(&mut opened, "GATE01");
+        hears(&mut opened, holds(&[&gate, &mirror, &lanes]));
+        notes(&opened, &["The Mirror Builds is up", ":b 2 opens it"]);
+        assert_eq!(opened.asked(), [""; 0], "it was opened under him");
+        // With none of the others up, the next buffer is waited
+        // for as one named is.
+        hears(&mut opened, holds(&[&gate]));
+        opened.type_in("]b");
+        notes(
+            &opened,
+            &["The Mirror Builds isn't up yet", "opens when it is"],
+        );
+        // Still not up once the node has been back five minutes,
+        // it is waited for no more, and the line says why it has no
+        // cell; up after that, it is opened by nothing but him.
+        opened.window.clock = || NOW + 300;
+        hears(&mut opened, holds(&[&gate]));
+        notes(&opened, &["no cell: The Mirror Builds", "gone 5 min"]);
+        hears(&mut opened, holds(&[&gate, &mirror]));
+        notes(&opened, &["no cell: The Mirror Builds", "gone 5 min"]);
+        assert_eq!(opened.asked(), [""; 0], "a wait given up opened it");
     }
 
     #[test]

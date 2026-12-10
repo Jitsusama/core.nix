@@ -24,6 +24,14 @@
 //! A buffer leaves the list by `:bd` alone, as one of his editor's
 //! does.
 //!
+//! One he asks for while its cell may only be yet to come up, the
+//! node silent or just back, is remembered as wanted, with the cell
+//! he asked from, so the window opens it once the node holds it
+//! rather than refuse him what a minute would bring (Joel,
+//! 2026-12-10, after a restart: "i could not load the buffers with
+//! them at all, i got an error"). One buffer is wanted at a time,
+//! the last asked for, and no file keeps it: it is this window's.
+//!
 //! The list outlives the window: it's kept in a file of the realm's
 //! under the state folder, written at each cell opened or taken off,
 //! and the realm's next window opens with every cell it names,
@@ -153,6 +161,9 @@ pub struct Buffers {
     /// the sessions it was asked of; none where no buffer lacked a
     /// cell when it was last weighed.
     asked: Option<(i64, Vec<String>)>,
+    /// The buffer he asked for whose cell wasn't up yet, and the
+    /// cell the window showed as he asked.
+    wanted: Option<(String, String)>,
 }
 
 /// Something a cell says of itself as it's kept: on one line, with
@@ -308,8 +319,30 @@ impl Buffers {
     pub fn deleted(&mut self, address: &str) -> Option<u32> {
         let number = self.number(address)?;
         self.listed.retain(|buffer| buffer.address != address);
+        // One taken off the list is wanted no more.
+        self.wanted.take_if(|(wanted, _)| wanted == address);
         self.keep();
         Some(number)
+    }
+
+    /// Remembers the buffer at `address` as wanted, asked for from
+    /// the cell at `from` while its own wasn't up yet, in the place
+    /// of any wanted before it. One that is no buffer is not wanted.
+    pub fn wants(&mut self, address: &str, from: &str) {
+        if self.number(address).is_some() {
+            self.wanted = Some((address.to_owned(), from.to_owned()));
+        }
+    }
+
+    /// The buffer wanted, and the cell it was asked for from.
+    pub fn wanted(&self) -> Option<(&str, &str)> {
+        let (address, from) = self.wanted.as_ref()?;
+        Some((address, from))
+    }
+
+    /// Wants no buffer, as once the one wanted is up, or won't be.
+    pub fn unwants(&mut self) {
+        self.wanted = None;
     }
 
     /// What the cell of the buffer at `address` last said of itself
@@ -827,6 +860,25 @@ mod tests {
         );
         assert_eq!(became(&next, "GATE01"), (None, "kestrel".to_owned()));
         assert!(!read().contains("ended="), "an end is kept of a cell held");
+    }
+
+    #[test]
+    fn a_buffer_is_wanted_one_at_a_time_and_no_more_once_off_the_list() {
+        let mut buffers = of(&["GATE01", "MIRROR", "ROOMS1"]);
+        assert_eq!(buffers.wanted(), None, "none was asked for");
+        buffers.wants("MIRROR", "GATE01");
+        assert_eq!(buffers.wanted(), Some(("MIRROR", "GATE01")));
+        buffers.wants("ROOMS1", "GATE01");
+        assert_eq!(buffers.wanted(), Some(("ROOMS1", "GATE01")), "the last");
+        buffers.wants("DRAWER", "GATE01");
+        assert_eq!(buffers.wanted(), Some(("ROOMS1", "GATE01")), "no buffer");
+        buffers.deleted("MIRROR");
+        assert_eq!(buffers.wanted(), Some(("ROOMS1", "GATE01")), "another's");
+        buffers.deleted("ROOMS1");
+        assert_eq!(buffers.wanted(), None, "off the list");
+        buffers.wants("GATE01", "GATE01");
+        buffers.unwants();
+        assert_eq!(buffers.wanted(), None, "called off");
     }
 
     #[test]
