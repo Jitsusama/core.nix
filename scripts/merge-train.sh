@@ -1228,7 +1228,10 @@ land_train() {
   # known: the remote takes it only while its main is that.
   local leased lost=0
   leased=$(held_to "${tip}")
-  if [[ -n ${leased} ]]; then
+  # Held so, git lets the push set main back where the tip doesn't
+  # hold the main named, so that is asked here once more, beside the
+  # push itself, whatever `held_to` asked.
+  if [[ -n ${leased} ]] && git merge-base --is-ancestor "${leased}" "${tip}"; then
     git push -q origin --force-with-lease="refs/heads/main:${leased}" \
       "${tip}:refs/heads/main" || lost=$?
   else
@@ -1265,6 +1268,12 @@ land_train() {
           "what was taken out of main. Where that stays out, make the train" \
           "again on main as it is; where main is put forward again, land" \
           "${passed_at:-${tip}} again." >&2
+        exit 1
+      fi
+      if [[ -n ${leased} && ${now} != "${leased}" ]]; then
+        echo "merge-train: main moved on to ${now:0:12}, which ${tip:0:12}" \
+          "holds, as ${tip:0:12} was pushed held to ${leased:0:12}, so it" \
+          "didn't land: land ${passed_at:-${tip}} again." >&2
         exit 1
       fi
       echo "merge-train: ${tip:0:12} couldn't be pushed as main, though main" \
