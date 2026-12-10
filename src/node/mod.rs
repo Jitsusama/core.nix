@@ -29638,17 +29638,31 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
         }
-        // A client's own start is answered with its connection kept,
-        // so nothing is begun for an asker that hung up meanwhile.
-        let asked_on = match &request {
-            Ok(Request::Start(_)) => hung_up::end_of(writing.as_ref()),
-            _ => None,
-        };
-        let answering = say_answer(&shared, request, &mut writing);
-        if hung_up::while_asked_on(asked_on, answering).await.is_err() {
+        if say_asked(&shared, request, &mut writing).await.is_err() {
             return;
         }
     }
+}
+
+/// Writes the node's answer to `request` on `writing`, as
+/// [`say_answer`] does: a client's own start with a copy of its
+/// connection kept ([`hung_up`]), so nothing is begun for an asker
+/// that hung up meanwhile, and every other ask as it was.
+async fn say_asked<S: Store>(
+    shared: &Shared<S>,
+    request: Result<Request, String>,
+    writing: &mut tokio::net::unix::OwnedWriteHalf,
+) -> io::Result<()> {
+    if !matches!(request, Ok(Request::Start(_))) {
+        return say_answer(shared, request, writing).await;
+    }
+    let asked_on = hung_up::end_of(writing.as_ref());
+    // Boxed: the answer is held once more beside the connection kept.
+    Box::pin(hung_up::while_asked_on(
+        asked_on,
+        say_answer(shared, request, writing),
+    ))
+    .await
 }
 
 /// Writes the node's answer to `request` on `writing`, a line. What
