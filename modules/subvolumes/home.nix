@@ -92,6 +92,12 @@ let
       }
     ];
   units = lib.concatLists (lib.mapAttrsToList unitsFor cfg.folders);
+  # A move keeps the folder as it was for three days and removes it at a
+  # later run, which comes only as the account's manager next starts. On a
+  # machine that stays up none came, and four copies kept on 29 November
+  # still stood on 10 December, one of 8 GiB, so each day removes those
+  # past their three, moving nothing.
+  kept = lib.concatMapStringsSep " " (folder: "%h/${folder}") (lib.attrNames cfg.folders);
 in
 {
   options.jitsusama.subvolumes.folders = lib.mkOption {
@@ -132,7 +138,25 @@ in
   };
 
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    systemd.user.services = lib.listToAttrs units;
+    systemd.user.services = lib.listToAttrs units // {
+      own-subvolumes-kept = lib.mkIf (cfg.folders != { }) {
+        Unit.Description = "Removes the folders kept beside their subvolumes past three days";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe ownSubvolumes} --kept ${kept}";
+        };
+      };
+    };
+    # Each day, and at a start for a day missed, since a copy's three days
+    # may end while the machine sleeps.
+    systemd.user.timers.own-subvolumes-kept = lib.mkIf (cfg.folders != { }) {
+      Unit.Description = "Removes kept folders past three days, each day";
+      Timer = {
+        OnCalendar = "daily";
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
 
     # systemd orders nothing against a unit it doesn't have, so a writer
     # named wrongly would race its folder's move unseen.

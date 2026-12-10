@@ -14,8 +14,11 @@
 # swaps the subvolume into the folder's place, so its path always names the
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
-# dated, for three days, then removed by a later run, since it holds the
-# data a second time once the two part ways.
+# dated, for three days, then removed, since it holds the data a second
+# time once the two part ways: by a later run, or by the day's own run
+# with --kept, since a move runs only as the account's manager starts, and
+# on a machine that stays up none came: four copies kept on 29 November
+# still stood on 10 December, one of 8 GiB.
 #
 # A folder left because a process held it is moved once that process
 # quits: the run starts its folder's waiter, named with --waiter, which
@@ -45,6 +48,9 @@ EXAMPLES
   own-subvolumes --after-quit move.service ~/.config/Slack
       wait until nothing holds the folder and no writer
       named runs, then start move.service again
+  own-subvolumes --kept ~/.config/google-chrome ~/.config/Slack
+      remove each folder's copies kept past three days, and
+      move nothing
 
 EXIT
   0   each folder moved, or left as it was, saying why
@@ -67,8 +73,13 @@ asked_wrongly() {
 writers=()
 waiter=''
 move=''
+kept_only=''
 while :; do
   case ${1:-} in
+  --kept)
+    kept_only=yes
+    shift
+    ;;
   --writer)
     [ $# -ge 2 ] || asked_wrongly
     writers+=("$2")
@@ -91,6 +102,13 @@ done
 if [ -n "$move" ]; then
   if [ $# -ne 1 ]; then
     echo "✕ own-subvolumes --after-quit needs a unit, then one folder" >&2
+    echo "  try  own-subvolumes --help" >&2
+    exit 64
+  fi
+elif [ -n "$kept_only" ]; then
+  # Removing takes folders and no seconds, since it copies nothing.
+  if [ $# -lt 1 ]; then
+    echo "✕ own-subvolumes --kept needs folders" >&2
     echo "  try  own-subvolumes --help" >&2
     exit 64
   fi
@@ -216,13 +234,24 @@ kept() {
   echo "$1.before-subvolume-$stamp"
 }
 
+# Removes the copies of the folder `$1` kept past three days, saying each.
+# A kept copy's change time is its rename's, which nothing sets back, and
+# nothing writes in it after.
+spent() {
+  local folder=$1 beside name old
+  beside=$(dirname -- "$folder")
+  name=$(basename -- "$folder")
+  find "$beside" -maxdepth 1 -name "$name.before-subvolume-*" \
+    -ctime +2 -print0 2> /dev/null | while IFS= read -r -d '' old; do
+    rm -rf -- "$old" && echo "removed $old, kept three days since the move"
+  done
+}
+
 # Clears what a run stopped partway left, and the copies kept past three
 # days. An account removes a subvolume's root by emptying it, as rm does.
 tidy() {
-  local folder=$1 new beside name old root
+  local folder=$1 new old root
   new=$(making "$folder")
-  beside=$(dirname "$folder")
-  name=$(basename "$folder")
   # A copy a run kept for the writes in it, but couldn't set aside, stays
   # until Joel has looked; each run until then fails at making its copy.
   # A mark with no copy is one a run stopped before it could clear.
@@ -242,10 +271,7 @@ tidy() {
     fi
     rm -rf -- "$new"
   fi
-  find "$beside" -maxdepth 1 -name "$name.before-subvolume-*" \
-    -ctime +2 -print0 2> /dev/null | while IFS= read -r -d '' old; do
-    rm -rf -- "$old" && echo "removed $old, kept three days since the move"
-  done
+  spent "$folder"
 }
 
 # Says which file under `$1` changed since the stamp `$2`, or nothing. A
@@ -622,6 +648,15 @@ after_quit() {
 if [ -n "$move" ]; then
   after_quit "$1"
   exit
+fi
+if [ -n "$kept_only" ]; then
+  # By the path its move kept them beside, the folder's real one, or the
+  # one given where the folder is gone and its copies may still stand.
+  for folder in "$@"; do
+    real=$(realpath -- "$folder" 2> /dev/null) || real=$folder
+    spent "$real"
+  done
+  exit 0
 fi
 status=0
 for folder in "$@"; do

@@ -365,3 +365,27 @@ def test_a_folder_with_late_writes_set_aside_stays_until_they_are_dealt_with(
     as_account(moved, "rmdir missing.split-1")
     as_account(moved, restart)
     assert inode(moved, f"{HOME}/missing") == "256"
+
+
+def test_a_kept_folder_goes_after_three_days_with_no_start_of_the_manager(
+    moved: BaseMachine,
+) -> None:
+    """The day's own run removes a folder kept past three days, and leaves a younger one.
+
+    A move runs only as the account's manager starts, so on a machine that stayed up eleven days
+    four kept folders stood eight days past their three. The clock stays moved on, so this runs
+    last.
+    """
+    as_account(moved, "systemctl --user is-active own-subvolumes-kept.timer")
+    kept = moved.succeed(f"ls -d {HOME}/moved.before-subvolume-*").split()
+    as_account(moved, "systemctl --user start own-subvolumes-kept.service")
+    assert moved.succeed(f"ls -d {HOME}/moved.before-subvolume-*").split() == kept
+    # Four days on, the timer's day has come, and nothing starts the run but the timer.
+    moved.succeed("date -s '+4 days'")
+    moved.wait_until_succeeds(
+        f"! ls -d {HOME}/moved.before-subvolume-*", timeout=timedelta(minutes=3)
+    )
+    told = as_account(moved, "journalctl --user -u own-subvolumes-kept.service -o cat")
+    assert f"removed {kept[0]}, kept three days since the move" in told, f"the run said: {told}"
+    assert inode(moved, f"{HOME}/moved") == "256"
+    assert moved.succeed(f"cat {HOME}/moved/deep/file").strip() == "kept"
