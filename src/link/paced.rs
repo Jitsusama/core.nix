@@ -4,10 +4,13 @@
 //! what no far end reads goes too, but no oftener than every minute, so
 //! a far session's `at`, which readers there judge it heard by, lags by
 //! at most about a minute. A worker's link sends such a change no oftener
-//! than every ten minutes, since nothing on a worker acts on a far `at`:
-//! there it only dates and orders the node's records and health's count
-//! of presences left saying they run, which no launcher reads and which
-//! ten minutes' lag leaves true enough. So does a worker's link to a
+//! than every ten minutes, since a worker acts on a far `at` in one
+//! place alone: a question's wake reads a session out of reach as
+//! having left a name to one that ended later, and PROTOCOL.md says
+//! the ten minutes as that reading's bound. Beside that it only dates
+//! and orders the node's records and health's count of presences left
+//! saying they run, which no launcher reads and which ten minutes' lag
+//! leaves true enough. So does a worker's link to a
 //! sibling it links, and to either what a session's step, what it
 //! has used, the lines it pins and what it waits on say is unread as
 //! its `at` is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
@@ -27,8 +30,11 @@
 //!   minute's lag leaves true enough, and the harness reads it only of
 //!   presences with an owner, which far ones lack, and of a starting
 //!   session's own last presence, which it takes as its restart within
-//!   ten minutes. A node's own store may leave the `at` in a session's
-//!   file up to five minutes behind the one it reads out (its
+//!   ten minutes. A worker's node reads it too, of a session out of
+//!   reach, to tell a name it left to one that ended later, which the
+//!   ten minutes and the five below both bound. A node's own store may
+//!   leave the `at` in a session's file up to five minutes behind the
+//!   one it reads out (its
 //!   `TICKS_FOR`), which that last reading meets, and the node's own
 //!   next run until each machine says its sessions again. It goes in
 //!   each body sent, and at least each minute while it moves, or each
@@ -79,8 +85,9 @@ pub const PACE: Duration = Duration::from_secs(10);
 /// lags by at most about this.
 pub const REFRESH: Duration = Duration::from_secs(60);
 
-/// [`REFRESH`] over a link to a worker, whose machine acts on no far
-/// `at`, so a far `at` there lags by at most about this.
+/// [`REFRESH`] over a link to a worker, whose machine reads a far `at`
+/// only for the names a session out of reach left, a reading this
+/// bounds, so a far `at` there lags by at most about this.
 pub const WORKER_REFRESH: Duration = Duration::from_secs(10 * 60);
 
 /// The fields of a presence no far reader takes as news.
