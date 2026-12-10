@@ -3105,6 +3105,42 @@ mod tests {
         assert!(!terminal.is_parked(), "woken, it is no longer parked");
     }
 
+    // A lead's ruling of 10 Dec 2026, a term for a Mac: what is held
+    // tells a record an earlier boot left by the boot its holder
+    // wrote into it, so a holder writes it, and writes it still when
+    // a join has it write its record again.
+    #[tokio::test]
+    async fn a_holder_writes_the_boot_it_holds_in_into_its_record() {
+        let Some(boot) = crate::facts::boot_id() else {
+            eprintln!("skipped: this machine names no boot");
+            return;
+        };
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let named = |dir: &Path| {
+            let said = fs::read(dir.join("trial1.json")).expect("its record");
+            let record: serde_json::Value = serde_json::from_slice(&said).expect("a record");
+            record["boot"].as_str().map(str::to_owned)
+        };
+        assert_eq!(named(&dir), Some(boot.clone()), "the boot it holds in");
+        assert_eq!(
+            listed(&dir),
+            vec![held.clone()],
+            "and it is listed as this boot's"
+        );
+
+        let mut joined = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        joined.types("echo joined $((6 * 7))\r").await;
+        joined.sees("joined 42").await;
+        assert_eq!(
+            named(&dir),
+            Some(boot),
+            "and still once a join had it written again"
+        );
+        joined.types("exit 0\r").await;
+        assert_eq!(exited(holder).await, Some(0), "it ends as its program does");
+    }
+
     #[tokio::test]
     async fn a_held_program_outlives_the_terminal_that_left_it() {
         let root = tempfile::tempdir().expect("a temporary folder");

@@ -199,6 +199,41 @@ fn a_record_naming_no_boot_is_held_on_linux_whenever_it_was_written() {
     assert!(said.is_empty(), "and the log says nothing of it: {said:?}");
 }
 
+// The same ruling. A Mac may keep its holders' folder through a
+// boot, so a record whose holder the boot ended lay there still with
+// its socket, and read as held wherever that holder's number had
+// gone to another process of the account: a session the boot ended
+// was then taken for held, and came back by nothing.
+#[test]
+fn a_record_naming_another_boot_is_passed_over_and_said_once() {
+    // Where this machine names no boot there is none to tell a
+    // record by, and nothing here to hold.
+    let Some(boot) = crate::facts::boot_id() else {
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    holds(dir.path(), "ab12", 0);
+    names_boot(dir.path(), "ab12", &boot);
+    holds(dir.path(), "cd34", 0);
+    names_boot(dir.path(), "cd34", "0b5e4c1a-55f2-4b7e-9c2d-3a1f6e8d7b40");
+    assert_eq!(
+        ids_held(dir.path()),
+        ["ab12"],
+        "this boot's alone, though a process runs under the other's number"
+    );
+    assert_eq!(ids_held(dir.path()), ["ab12"], "and so again");
+    let said = said_of(dir.path());
+    assert_eq!(said.len(), 1, "one line however often it is read: {said:?}");
+    assert!(
+        said[0].contains("cd34.json") && said[0].contains("names another boot"),
+        "it names the record and says why: {said:?}"
+    );
+    assert!(
+        dir.path().join("cd34.json").exists() && socket(dir.path(), "cd34").exists(),
+        "and both are left where they lie, for a hand"
+    );
+}
+
 /// The mark a join of the hold `id` keeps in `dir` while it lives, as
 /// PROTOCOL.md says one is made: under a dotted name, locked whole,
 /// then named `ID.NONCE.join`, so it never shows unlocked. The lock
