@@ -11482,7 +11482,14 @@ and the command begins where it would have; but a start whose
 its home for want of a folder, naming
 no `folder` or one that isn't there, has nowhere else to begin, so
 its command isn't run and it ends non-zero, that line its last words,
-at its first run and at each after a park alike. An agent's is one an
+at its first run and at each after a park alike. Nor is a command
+run, whoever asked it, where one of its own words is `--session`, or
+opens `--session=`, which resumes a session: begun where it stood, pi
+would ask whether to fork that session into the folder, of a terminal
+nobody may be at. It ends non-zero, its last words `mycelium: no tree
+was cut for ZONE, so the session it resumes begins nowhere`. Only a
+whole word of the command is read, never the words of a script it
+runs. An agent's is one an
 agent asked of this node, one this node placed in a fence, or a relay
 it took as an agent's; a relay taken as the person's, a room's
 maker's among them, begins where it would have whatever fence it
@@ -12378,7 +12385,18 @@ that machine hasn't, or can't look at, is refused, as `tern has no
 folder src/elsewhere, which the start names` (a path within tern's
 home), since the work it's for is there and home won't do, unless
 that machine cuts the start a tree for its `zone` (`trees`, above). A
-sprout's start is strict; any asker may make one so. A strict start naming no
+sprout's start is strict; any asker may make one so. The node a start
+is asked of makes it so itself where it names a `folder` and its
+command is pi resuming a session, `--session` and the session with at
+most `--model` and a model after them, since pi begun at home would
+ask whether to fork that session there. It reads the start as it was
+asked: a session the node brings back, which names no folder, is held
+to none, and a start another node relayed is taken as it came. A
+start that isn't strict, names a `folder` that machine hasn't and
+begins in its home is said in that machine's log, once a start, as
+`tern has no folder "src/elsewhere", which a start names, so it begins
+in /home/worker, its home: an agent's start`, or `the person's start`.
+A strict start naming no
 machine that the machine placement chose refuses so is placed again on
 the asking node's machine alone, as a sprout's is (below). A start
 that machine runs within its strict fence's launcher is refused so

@@ -20,7 +20,12 @@
 //! agent's start at home so is the other: a lane there works in no
 //! tree and holds a seat's time, so it runs nothing either (KP0L6A
 //! ac362be4). The person's own, and a relay taken as theirs, begins
-//! where it would have, as above.
+//! where it would have, as above, unless its command's own words
+//! resume a session: begun where it stood, pi would find the session's
+//! log under another folder and ask, of a terminal nobody may be at,
+//! whether to fork it there, so the seat would sit on that question.
+//! Such a command isn't run either, whoever asked it, at its first run
+//! or at one after a park (a lead's order of 9 December 2026).
 
 use std::path::{Component, Path};
 use std::time::Duration;
@@ -63,14 +68,22 @@ macro_rules! cuts_or {
 /// program, the tree's name and the zone, then the command, they run the
 /// program, enter the folder it printed and run the command there; or,
 /// where it fails or prints none, say so and run the command where they
-/// began. The folder is entered where it ends, never by a link on the
+/// began, unless one of the command's own words is `--session` or
+/// opens `--session=`, which resumes a session: then they say so last
+/// and end badly, running no command. Only a whole word is read, so a
+/// script that holds the word, as a carried session's arrival does, is
+/// run as any other; nor is `--session-id`, which begins a session.
+/// The folder is entered where it ends, never by a link on the
 /// way, as a sprout's is, and the zone is said as given, never read for
 /// escapes as some `echo`s do. The program reads nothing from the
 /// session's terminal, where nobody may be to answer what it asks, and
 /// only a whole folder it prints is entered, never one found through
 /// `CDPATH`.
 const CUTS_AND_ENTERS: &str = cuts_or!(
-    "printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2"
+    "{ for word in \"$@\"; do case $word in --session | --session=*) printf 'mycelium: no \
+     tree was cut for %s, so the session it resumes begins nowhere\\n' \"$3\" >&2; exit 1 ;; \
+     esac; done; printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \
+     \"$PWD\" >&2; }"
 );
 
 /// As [`CUTS_AND_ENTERS`], for a start with nowhere else to begin:
@@ -92,7 +105,8 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// itself among them, runs its first words in none. One with `nowhere`
 /// else to begin, held strict or an agent's and at home for want of a
 /// folder, runs no command where no tree is cut ([`CUTS_OR_ENDS`]), at
-/// any run of it; any other begins where it would have.
+/// any run of it; any other begins where it would have, but for a run
+/// of it that resumes a session ([`CUTS_AND_ENTERS`]).
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     (zone, nowhere): (Option<&Path>, bool),
@@ -349,6 +363,120 @@ mod tests {
             (false, "", Some(NOWHERE)),
             "nor does one with nowhere else, where the cut isn't there: {err}"
         );
+    }
+
+    /// As [`ran`], for a command that may run nothing: whether its
+    /// words ended well too.
+    fn ran_or_not(began: &Path, cut: &Path, command: &[&str]) -> (bool, String, String) {
+        let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+        let words =
+            begun_in_a_tree_cut(cut, "sprout-1-0a1b2c3d", Path::new("areas/rows"), &command);
+        let (program, arguments) = words.split_first().expect("a program");
+        let out = Command::new(program)
+            .args(arguments)
+            .current_dir(began)
+            .output()
+            .expect("it runs");
+        (
+            out.status.success(),
+            String::from_utf8(out.stdout).expect("text"),
+            String::from_utf8(out.stderr).expect("text"),
+        )
+    }
+
+    /// What a command that resumes a session says last where no tree
+    /// is cut for its zone.
+    const RESUMES_NOWHERE: &str =
+        "mycelium: no tree was cut for areas/rows, so the session it resumes begins nowhere";
+
+    // A lead's order of 9 December 2026: a command that resumes a
+    // session ran where it stood when its tree's cut failed, at its
+    // first run or at one after a park. Pi found the session's log
+    // under another folder there and asked, of a terminal nobody was
+    // at, whether to fork it into this one, so the seat sat on that
+    // question. It runs nothing and says why last, whoever asked it.
+    #[test]
+    fn a_resume_whose_tree_isnt_cut_runs_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(&cut, "#!/bin/sh\necho 'no room for a tree' >&2\nexit 3\n");
+        for resuming in [
+            ["sh", "-c", "echo ran", "pi", "--session", "s-1"].as_slice(),
+            ["sh", "-c", "echo ran", "pi", "--session=s-1"].as_slice(),
+            [
+                "sh",
+                "-c",
+                "echo ran",
+                "pi",
+                "--model",
+                "m",
+                "--session",
+                "s-1",
+            ]
+            .as_slice(),
+        ] {
+            let (well, out, err) = ran_or_not(&began, &cut, resuming);
+            assert_eq!(
+                (well, out.as_str(), err.lines().next_back()),
+                (false, "", Some(RESUMES_NOWHERE)),
+                "{resuming:?} runs nothing, saying so last: {err}"
+            );
+        }
+    }
+
+    // What stays as it was: a resume whose tree is cut begins in it, a
+    // command that resumes nothing begins where it stood when the cut
+    // fails, and so does one whose script only holds the word, as a
+    // carried session's arrival does, which lays its own folder.
+    #[test]
+    fn a_resume_begins_in_its_tree_and_a_scripts_words_resume_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(
+            &cut,
+            "#!/bin/sh\nmkdir -p \"$PWD/w-$1/src/$2\" && echo \"$PWD/w-$1/src/$2\"\n",
+        );
+        let resuming = ["sh", "-c", "pwd", "pi", "--session", "s-1"];
+        let (well, out, err) = ran_or_not(&began, &cut, &resuming);
+        assert_eq!(
+            (well, out, err),
+            (
+                true,
+                format!(
+                    "{}\n",
+                    began.join("w-sprout-1-0a1b2c3d/src/areas/rows").display()
+                ),
+                String::new()
+            ),
+            "a resume whose tree is cut begins in it"
+        );
+        let failing = began.join("failing");
+        crate::stand_in::program(&failing, "#!/bin/sh\nexit 3\n");
+        for fresh in [
+            ["sh", "-c", "pwd", "pi"].as_slice(),
+            [
+                "sh",
+                "-c",
+                "pwd; : exec pi --session \"$1\"",
+                "pi-carry",
+                "s-1",
+            ]
+            .as_slice(),
+            ["sh", "-c", "pwd", "pi", "--session-id", "s-1"].as_slice(),
+        ] {
+            let (well, out, err) = ran_or_not(&began, &failing, fresh);
+            assert_eq!(
+                (well, out),
+                (true, format!("{}\n", began.display())),
+                "{fresh:?} begins where it stood: {err}"
+            );
+            assert!(
+                err.contains("so it begins in") && !err.contains("nowhere"),
+                "{fresh:?} says where it begins: {err}"
+            );
+        }
     }
 
     // A cut that asks something on its terminal would hold the session
