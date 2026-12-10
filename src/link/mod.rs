@@ -18202,6 +18202,9 @@ mod tests {
         for frame in said.clone() {
             sender.send(Ok(frame)).expect("sent");
         }
+        // As in `pulled_with_what_each_passed`: a frame gone missing
+        // fails here, where it would wait.
+        drop(sender);
         let mut queued = Waiting::default();
         let mut heard = Vec::new();
         for _ in 0..said.len() {
@@ -18235,10 +18238,10 @@ mod tests {
         drop(sender);
         let mut queued = Waiting::default();
         let mut pulled = Vec::new();
-        for _ in 0..waiting {
+        for nth in 1..=waiting {
             let frame = pull(&mut queued, &mut frames, false)
                 .await
-                .expect("a frame")
+                .unwrap_or_else(|| panic!("a frame at pull {nth} of {waiting}, after {pulled:?}"))
                 .expect("read");
             let passed = queued.passed().map(|facts| facts.links.clone());
             pulled.push((frame, passed));
@@ -18325,6 +18328,9 @@ mod tests {
         for frame in said {
             sender.send(Ok(frame)).expect("sent");
         }
+        // As in `pulled_with_what_each_passed`: a frame gone missing
+        // fails here, where it would wait.
+        drop(sender);
         let mut queued = Waiting::default();
 
         let first = pull(&mut queued, &mut frames, false).await;
@@ -18381,6 +18387,9 @@ mod tests {
         for frame in said.clone() {
             sender.send(Ok(frame)).expect("sent");
         }
+        // As in `pulled_with_what_each_passed`: a frame gone missing
+        // fails here, where it would wait.
+        drop(sender);
         let mut queued = Waiting::default();
 
         for frame in said {
@@ -18479,11 +18488,15 @@ mod tests {
     }
 
     // The word is taken back whichever way the pull takes its frame.
-    // One from an end yet to say its machine leaves none of its own,
-    // and no such end has had one left for it; were one left, the
-    // facts that stand where it pointed once the pull is done must
-    // not be read as passed. The case above holds the pull that
-    // takes a frame in its turn, and this the one that doesn't.
+    // A pull from an end held as unheard leaves none of its own, but
+    // the pull before it may have left one: an end that has said its
+    // machine is held so anew, mid-link, once this end learns it is
+    // a worker and refuses what the other asks (`Homed::unheard`).
+    // The facts that stand where the word pointed once this pull is
+    // done must not be read as passed. The case above holds the pull
+    // that takes a frame in its turn, this the one that takes the
+    // first waiting as it comes, and the next a share whose turn
+    // came.
     #[tokio::test]
     async fn a_pull_from_an_end_yet_to_say_its_machine_takes_back_the_word_left_before_it() {
         let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
@@ -18492,7 +18505,7 @@ mod tests {
         let (sender, mut frames) = mpsc::unbounded_channel();
         drop(sender);
         let mut queued = Waiting {
-            frames: VecDeque::from([Ok(first.clone()), Ok(newer)]),
+            frames: [Ok(first.clone()), Ok(newer.clone())].into_iter().collect(),
             passed: Some(0),
             ..Waiting::default()
         };
@@ -18500,7 +18513,41 @@ mod tests {
         let pulled = pull(&mut queued, &mut frames, true).await;
 
         assert_eq!(pulled.expect("a frame").expect("read"), first);
-        assert_eq!(queued.frames.len(), 1, "the newer facts wait still");
+        assert!(
+            queued.frames.len() == 1
+                && matches!(queued.frames.front(), Some(Ok(left)) if *left == newer),
+            "the newer facts wait still, alone"
+        );
+        assert_eq!(queued.passed(), None, "and are word of nothing passed");
+    }
+
+    // A share waiting first whose turn came is taken off the front
+    // where the end is held as unheard, by a road of its own. Two
+    // facts wait behind it and the word left before the pull points
+    // at the first: with the share gone the second stands there.
+    #[tokio::test]
+    async fn a_share_due_from_an_end_held_unheard_takes_back_the_word_left_before_it() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let share = want_of("QEST-20261126-SKIFF1", "README.md");
+        let said = [
+            Ok(share.clone()),
+            Ok(linking(&kestrel, &["tern"])),
+            Ok(linking(&kestrel, &["tern", "wren"])),
+        ];
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        drop(sender);
+        let mut queued = Waiting {
+            frames: said.into_iter().collect(),
+            ahead: HEARD_AHEAD_MOST,
+            passed: Some(1),
+            ..Waiting::default()
+        };
+
+        let pulled = pull(&mut queued, &mut frames, true).await;
+
+        assert_eq!(pulled.expect("a frame").expect("read"), share);
+        assert_eq!(queued.ahead, 0, "taken in its turn");
+        assert_eq!(queued.frames.len(), 2, "both facts wait still");
         assert_eq!(queued.passed(), None, "and are word of nothing passed");
     }
 
@@ -18510,21 +18557,29 @@ mod tests {
     // say. Until this only the node's cases reached it, and none had
     // two of the end's own facts waiting that named different
     // machines. The two here name one each, neither the other's, so
-    // neither the first alone nor the last alone answers both; a
-    // frame that read as none and facts that name no machine wait
-    // between them, and end the look at neither.
+    // neither the first alone nor the last alone answers both. A
+    // share, facts under another machine's name, a frame that read
+    // as none and facts of its own that name no machine wait between
+    // them, and the look ends at none of those. No node holds a
+    // frame that read as none anywhere but last, since a pull takes
+    // no more off the link once one waits: it is laid between so
+    // the look is held to weigh each frame by itself. And each name
+    // lent is one an end that hears the facts keeps
+    // (`stubs::links_said`): a path is lent by neither, nor a name
+    // of 256 letters, one longer than a file's may be.
     #[test]
     fn the_links_waiting_are_those_of_each_of_the_ends_own_facts_and_of_no_other_machines() {
         let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
         let heron = facts::measure("heron", &facts::Sources::nowhere());
+        let long = "w".repeat(256);
         let said = [
-            Ok(linking(&kestrel, &["tern"])),
+            Ok(linking(&kestrel, &["tern", "../gull"])),
             Ok(want_of("QEST-20261126-SKIFF1", "README.md")),
+            Ok(linking(&heron, &["gull"])),
             Err(io::Error::other("a line that couldn't be read")),
             Ok(linking(&kestrel, &[])),
-            Ok(linking(&kestrel, &["wren"])),
+            Ok(linking(&kestrel, &["wren", &long])),
             Ok(want_of("QEST-20261126-SKIFF1", "PLAN.md")),
-            Ok(linking(&heron, &["gull"])),
             Ok(stub_of_terns("tern01")),
         ];
         let queued = Waiting {
@@ -18535,7 +18590,7 @@ mod tests {
         assert_eq!(
             queued.links_waiting("kestrel"),
             BTreeSet::from(["tern".to_owned(), "wren".to_owned()]),
-            "each machine kestrel's own facts name, and not heron's gull"
+            "each machine kestrel's own facts name that an end keeps, and not heron's gull"
         );
     }
 
