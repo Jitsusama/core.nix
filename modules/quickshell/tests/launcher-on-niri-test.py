@@ -7460,12 +7460,17 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     # that name and kept it in place as it was renamed after, as a Play made a Pause is kept
     # (Launcher.qml's steadied), and the case went red (6 of the net's 39 runs, 4 to 6 Dec).
     # Named Cap before anything closes the step, the find can't hold it however the closing
-    # change is split. The rename is told past the stepping Return, and the change that closes
-    # the step comes after the wait for it, so further past that key still.
+    # change is split, so it's told split the way that went red: the stops gone alone, which
+    # closes the step, and the row saying it can't be set only once it has left. With the rename
+    # left to that second line, this order held the renamed row when a lab copy ran it. The
+    # rename is told past the stepping Return, and what closes the step comes after the wait
+    # for it, so further past that key still.
     told_past_the_last_key(machine, charge_limit("Cap", settable=True), [])
     try:
         shell.launcher_until(lambda shown: shown["path"][-1:] == ["Cap"])
-        machine.told(charge_limit("Cap", settable=False), LIMIT_STOPS)
+        machine.told([], LIMIT_STOPS)
+        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        machine.told(charge_limit("Cap", settable=False), [])
         # The Return is judged as the rows stand once the step has left.
         shell.launcher_until(
             lambda shown: len(shown["held"]) == depth - 1 and "Cap" not in shown["rows"]
@@ -7476,9 +7481,9 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
         # Past language.toml's wait of 300 ms, so the next Return is no doubled press.
         time.sleep(1)
         again = pressed_return(shell)
-    except AssertionError as failed:
+    except (AssertionError, launcher_on_niri.ShowingError) as failed:
         message = f"{failed}\nthe launcher said: {launcher_said(shell, since)}"
-        raise AssertionError(message) from failed
+        raise type(failed)(message) from failed
     said = launcher_said(shell, since)
     shell.close_launcher()
     left = [line for line in said if LEFT_BY_ITSELF in line]
