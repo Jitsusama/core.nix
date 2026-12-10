@@ -159,7 +159,10 @@ pub fn program(
         costs,
         out: &mut out,
         base: file.map(crate::links::folder_of),
-        page: file.map_or_else(|| crate::web::Page::in_folder(None), crate::web::Page::set),
+        page: file.map_or_else(
+            || crate::web::Page::in_folder(None),
+            |file| crate::web::Page::set(file, markdown),
+        ),
         pictures: 0,
         blocks: 0,
         head: Head::Headings,
