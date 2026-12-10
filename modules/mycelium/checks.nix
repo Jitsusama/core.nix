@@ -1603,6 +1603,128 @@ onLinux {
         )
       );
 
+  # A lending machine told tokens to feed hands its home realm's node a
+  # store file of them beside its lend, and one feeding none hands no
+  # such file; a machine told a command for the secrets other machines'
+  # sessions ask hands its home realm's node the command's words as one
+  # JSON list, and one told none hands none. A further realm's node is
+  # handed neither. A command for secrets named by no absolute path is
+  # refused, as is a list of no words or a word a unit would rewrite, and
+  # a token's command of no words. It proves what the node is handed, not
+  # what the commands mint or answer.
+  mycelium-feeds-and-asks-where-told =
+    holds "mycelium-feeds-and-asks-where-told"
+      "A lending machine told tokens to feed doesn't hand its home realm's node a store file of them after --feeds, one feeding none hands one, a machine told a command for secrets doesn't hand its home realm's node its words as one JSON list after --secret-asks-with, one told none hands one, a further realm's node is handed either, a command for secrets named by no absolute path isn't refused, or a list of no words, a word a unit would rewrite or a token's command of no words is taken."
+      (
+        let
+          asker = [
+            "${builtins.storeDir}/a-node/bin/node"
+            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "file"
+          ];
+          feeds = {
+            forge.command = [
+              "${builtins.storeDir}/a-mint/bin/mint"
+              "token"
+            ];
+            gateway = {
+              command = [
+                "${builtins.storeDir}/a-dev/bin/dev"
+                "tokens"
+              ];
+              every_s = 1800;
+            };
+          };
+          told = both // {
+            lend = lending // {
+              inherit feeds;
+            };
+            secretAsksWith = asker;
+          };
+          units = (linux told).systemd.user.services;
+          words = node: lib.splitString " " (toString node.Service.ExecStart);
+          after =
+            flag: node:
+            let
+              said = words node;
+              at = lib.lists.findFirstIndex (word: word == flag) null said;
+            in
+            if at == null || at + 1 >= lib.length said then null else lib.elemAt said (at + 1);
+          fed = after "--feeds" units.mycelium;
+          hands = flag: node: lib.elem flag (words node);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.secretAsksWith " one.message
+            ) home.assertions;
+          # The home realm's node told `said` for secrets, forced whole so
+          # words the option's type refuses fail here.
+          asksTold =
+            said:
+            let
+              line =
+                toString
+                  (linux (links // { secretAsksWith = said; })).systemd.user.services.mycelium.Service.ExecStart;
+            in
+            builtins.deepSeq line line;
+          feedsTold =
+            said:
+            let
+              line =
+                toString
+                  (linux (
+                    both
+                    // {
+                      lend = lending // {
+                        feeds = said;
+                      };
+                    }
+                  )).systemd.user.services.mycelium.Service.ExecStart;
+            in
+            builtins.deepSeq line line;
+          lendingAlone = (linux (both // { lend = lending; })).systemd.user.services;
+        in
+        fed != null
+        && lib.hasPrefix "${builtins.storeDir}/" fed
+        && lib.hasSuffix "-mycelium-feeds.json" fed
+        && hands "--lend" units.mycelium
+        && lib.hasInfix " --secret-asks-with ${lib.escapeShellArg (builtins.toJSON asker)} " (
+          toString units.mycelium.Service.ExecStart
+        )
+        && !(hands "--feeds" units.mycelium-other)
+        && !(hands "--secret-asks-with" units.mycelium-other)
+        && hands "--lend" lendingAlone.mycelium
+        && !(hands "--feeds" lendingAlone.mycelium)
+        && !(hands "--secret-asks-with" lendingAlone.mycelium)
+        && !refused (linux told)
+        && refused (
+          linux (
+            links
+            // {
+              secretAsksWith = [
+                "node"
+                "/a/file"
+              ];
+            }
+          )
+        )
+        && lib.all (wrong: !(builtins.tryEval (asksTold wrong)).success) [
+          [ ]
+          [ "/bin/an asker" ]
+          [
+            "/bin/asker"
+            "%h/file"
+          ]
+          [
+            "/bin/asker"
+            "a\"word"
+          ]
+        ]
+        && !(builtins.tryEval (feedsTold {
+          forge.command = [ ];
+        })).success
+      );
+
   # A machine's nodes say whether the person is at it only from a file
   # (here.nix): by default the one the harness keeps in its own state,
   # handed to the home realm's node and to each further realm's, since
