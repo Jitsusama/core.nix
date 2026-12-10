@@ -1838,6 +1838,7 @@ async fn run_paced(
             releases,
             lists: keeps_shown(starting.as_ref(), lent),
             copies: (keeps_copies.as_ref()).map(|held| (held, reached.as_deref())),
+            pinned: pinned_ahead.as_deref(),
         },
         hello_within,
     )
@@ -3163,7 +3164,9 @@ fn read_frames(
     let task = tokio::spawn(async move {
         let mut lines = line::Lines::new(reading);
         // The machine the first frame named, once one has been read: the
-        // hello's own word, before the link admits it.
+        // hello's own word, before the link admits it, where that is a
+        // mesh name. One that isn't is refused and said by nothing
+        // ([`shaped`]), so a frame skipped behind it is the other end's.
         let mut greeted: Option<String> = None;
         let mut skipped = Skipped::default();
         loop {
@@ -3198,7 +3201,9 @@ fn read_frames(
             };
             if greeted.is_none() {
                 greeted = Some(match &frame {
-                    Ok(Frame::Hello(hello)) => hello.machine.clone(),
+                    Ok(Frame::Hello(hello)) if store::folders::safe(&hello.machine).is_ok() => {
+                        hello.machine.clone()
+                    }
                     _ => "the other end".to_owned(),
                 });
             }
@@ -4738,6 +4743,11 @@ struct Greeting<'a> {
     /// dialled, where its far end is the machine that keeps copies
     /// of the quests this machine shares ([`told_keeps_copies`]).
     copies: Option<(&'a dial::Held, Option<&'a str>)>,
+    /// The name its way's pin held before the other end said one:
+    /// one this node gave it ahead, or the first an earlier far end
+    /// said over the way, a mesh name either way. Why a hello under
+    /// no mesh name is refused is kept under it ([`shaped`]).
+    pinned: Option<&'a str>,
 }
 
 impl From<bool> for Greeting<'_> {
@@ -4749,6 +4759,7 @@ impl From<bool> for Greeting<'_> {
             releases,
             lists: false,
             copies: None,
+            pinned: None,
         }
     }
 }
@@ -4761,7 +4772,8 @@ impl From<bool> for Greeting<'_> {
 /// name ahead of that ([`told_keeps_copies`]), so nothing is kept or
 /// moved under a name only such a far end said, and the far end of
 /// any other way is refused that machine's name there too
-/// ([`copies::its_own_way_alone`]), with nothing kept of it; where
+/// ([`copies::its_own_way_alone`]), with nothing kept of it, and
+/// then held to a mesh name's letters ([`shaped`]); where
 /// the node is told that machine dials it, the name is let in by a
 /// key whose line says so and by no other way, the name that key is
 /// pinned to asked there too, so a key pinned to another name keeps
@@ -4777,6 +4789,7 @@ async fn greet(
         releases,
         lists,
         copies,
+        pinned,
     } = says.into();
     let ours = Hello {
         releases,
@@ -4793,14 +4806,24 @@ async fn greet(
         });
     }
     let other = hello(frames, within).await?;
-    match copies {
-        Some((held, address)) => told_keeps_copies(store, held, address, &other.machine)?,
-        None => copies::its_own_way_alone(
+    if let Some((held, address)) = copies {
+        // Held to the one name this node was told, a mesh name, ahead
+        // of all else.
+        told_keeps_copies(store, held, address, &other.machine)?;
+    } else {
+        // Ahead of its name's shape: a far end let in by a key whose
+        // line says its machine keeps copies is refused any name but
+        // that machine's there, in words kept where the link came in
+        // as that key's coming, and one that says no mesh name is
+        // kept so still. No other way is refused a name there that
+        // is no mesh name, so no line of this node's log says one.
+        copies::its_own_way_alone(
             store,
             &other.machine,
             (membership.keeps_copies(), membership.keyed_to()),
         )
-        .map_err(refusal)?,
+        .map_err(refusal)?;
+        shaped(store, &other.machine, pinned)?;
     }
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {
@@ -4812,6 +4835,52 @@ async fn greet(
         return Err(refusal(why));
     }
     Ok(other)
+}
+
+/// Refuses a hello that gives its machine as `said` where that is
+/// no mesh name ([`store::folders::safe`]). The name is the far
+/// end's own words, and one no record could be kept under is no
+/// machine's. It was refused only as its claim was taken
+/// ([`takeover::claimed_as`]), and by then lines of the link's
+/// opening had said it at their head and a way's empty pin was
+/// filled with it ([`pinned`]), so that a far end which later said
+/// a mesh name over that way was refused as another. Refused here,
+/// no line says it and nothing is pinned or kept under it, so no
+/// far end writes a line of this node's log by the name it gives
+/// (our council on the count of the links a ways line proves,
+/// 000080: F35). Two ways are asked a name ahead of this and say
+/// the one given in the middle of what refuses it, its controls
+/// escaped: the dial held to the name this node was told
+/// ([`told_keeps_copies`]), and a link let in by a key whose line
+/// says its machine keeps copies ([`copies::its_own_way_alone`]),
+/// which cuts it and hands why to what keeps such a key's
+/// refusals. Why is kept under `pinned`, the name its way's
+/// pin held before, as that pin's own refusal keeps it and for the
+/// names it keeps it for ([`pinned`]): health says it while no link
+/// reaches that machine.
+fn shaped(store: &impl Store, said: &str, pinned: Option<&str>) -> io::Result<()> {
+    if store::folders::safe(said).is_ok() {
+        return Ok(());
+    }
+    let why = no_mesh_name(said);
+    if let Some(pinned) = pinned
+        && !copies::says_its_name(store, pinned)
+        && let Err(error) = store.refuse_link(pinned, &why)
+    {
+        said!("why {pinned} was refused isn't kept: {error}");
+    }
+    Err(refusal(why))
+}
+
+/// Why a hello that gives its machine `name`, which is no mesh name,
+/// is refused ([`shaped`]): by the name's length alone, since the
+/// name is the far end's words and this is said to the log.
+fn no_mesh_name(name: &str) -> String {
+    format!(
+        "the other end's hello gives its machine a name of {} bytes that is no mesh name, \
+         which letters, digits, -, _ and @ alone make: it is refused and nothing says it",
+        name.len()
+    )
 }
 
 /// How long after this end asked a room to carry a quest back to this
