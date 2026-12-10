@@ -8,7 +8,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::queue;
 
 use super::Window;
-use crate::modes::{Does, Jump, Mode, Move, Object, Span, Taken};
+use crate::modes::{Does, Mode, Move, Object, Span, Taken};
 use crate::select::Picked;
 
 impl<Out: Write> Window<Out> {
@@ -66,13 +66,20 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Takes the cursor through the places it jumped from, as his
-    /// editor's Ctrl+O, Ctrl+I and `''` do, a selection's end with
-    /// it, or says on the line why it went nowhere, where his editor
-    /// only rings.
-    pub(super) fn jumps(&mut self, jump: Jump) {
-        if let Err(why) = self.joined.jump(jump) {
-            self.modes.note = Some(vec![why.to_owned()]);
+    /// Takes the cursor through the places it jumped from or to one
+    /// he named, as his editor's Ctrl+O, Ctrl+I, `''` and a mark's
+    /// keys do, a selection's end with it, or says on the line why
+    /// it went nowhere, where his editor only rings; or names the
+    /// place the cursor is at, as his editor's `m` does.
+    pub(super) fn jumps(&mut self, by: &Does) {
+        match *by {
+            Does::Jump(jump) => {
+                if let Err(why) = self.joined.jump(jump) {
+                    self.modes.note = Some(vec![why.to_owned()]);
+                }
+            }
+            Does::Mark(letter) => self.joined.mark(letter),
+            _ => {}
         }
     }
 

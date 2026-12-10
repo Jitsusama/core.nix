@@ -10,7 +10,11 @@
 //! so is a last place on the line he stands on; a count past either
 //! end of the list goes nowhere. The place before the latest jump is
 //! kept apart for `''`, which is a jump itself, so twice it's there
-//! and back.
+//! and back. A mark of his own is a place named by a letter
+//! (`marks.neovim.txt`): going to one is a jump, which like `''`
+//! leaves the place `''` goes to as it was where it took him to the
+//! square he stood on, and `m` before either of the keys that go to
+//! one leaves where he stands as a jump would.
 //!
 //! A screen's lines move as its cell talks on, so a place is its line
 //! as counted from the first line the screen kept, how far into the
@@ -21,6 +25,8 @@
 //! else that row whatever it reads, since a session draws its last
 //! rows again and again and a place among them is still the screen's
 //! end.
+
+use std::collections::BTreeMap;
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
@@ -62,6 +68,8 @@ pub struct Jumps {
     before: Option<Place>,
     /// The one before that, until the jump is seen to have moved him.
     earlier: Option<Place>,
+    /// The marks of his own, by their letters.
+    named: BTreeMap<char, Place>,
 }
 
 impl Jumps {
@@ -84,9 +92,27 @@ impl Jumps {
         }
     }
 
+    /// Keeps a place he marks as one a jump was made from: wherever
+    /// he then is, on it too, it's the place `''` goes to.
+    pub fn marks(&mut self, from: Place) {
+        self.leaves(from);
+        self.earlier = None;
+    }
+
     /// The place the latest jump was made from, where one was made.
     pub fn before(&self) -> Option<&Place> {
         self.before.as_ref()
+    }
+
+    /// Names a place by a letter, as a mark of his own, in place of
+    /// any the letter named.
+    pub fn names(&mut self, letter: char, place: Place) {
+        self.named.insert(letter, place);
+    }
+
+    /// The place a letter names, where he's named one by it.
+    pub fn named(&self, letter: char) -> Option<&Place> {
+        self.named.get(&letter)
     }
 
     /// Walks `times` places back through the list from where he
@@ -246,15 +272,45 @@ mod tests {
         (to, unset)
     }
 
-    #[test]
-    fn the_list_is_walked_and_gone_back_through_as_neovim_s() {
+    /// What Neovim 0.12.6 answers with marks of his own among the
+    /// keys, as `NEOVIM` says the rest: `ma` and `mb` name a place,
+    /// a quote or a backtick before a letter goes to the one it
+    /// names, and none is ever named by `c`.
+    const MARKED: &str = include_str!("marks.neovim.txt");
+
+    /// Presses a key of a run that names a place or goes to one
+    /// named, or any other as `pressed` does.
+    fn marked(jumps: &mut Jumps, stands: &Place, key: &str) -> (Place, bool) {
+        let mut letters = counted(key).0.chars();
+        match (letters.next(), letters.next()) {
+            (Some('m'), Some('\'' | '`')) => jumps.marks(stands.clone()),
+            (Some('m'), Some(letter)) => jumps.names(letter, stands.clone()),
+            (Some(by @ ('\'' | '`')), Some(letter)) if letter.is_ascii_lowercase() => {
+                let Some(named) = jumps.named(letter).cloned() else {
+                    return (stands.clone(), true);
+                };
+                jumps.leaves(stands.clone());
+                let column = if by == '`' { named.column } else { INDENT };
+                let to = at(named.line, column);
+                jumps.lands(&to);
+                return (to, false);
+            }
+            _ => return pressed(jumps, stands, key),
+        }
+        (stands.clone(), false)
+    }
+
+    /// Presses each run of an answer file from the first line's
+    /// first square, holding each key to its answer, and counts the
+    /// keys pressed.
+    fn agrees(answers: &str, press: fn(&mut Jumps, &Place, &str) -> (Place, bool)) -> usize {
         let mut steps = 0;
-        for (nth, run) in NEOVIM.lines().enumerate() {
+        for (nth, run) in answers.lines().enumerate() {
             let mut jumps = Jumps::default();
             let mut stands = at(1, 0);
             for step in run.split(' ') {
                 let (key, answer) = step.split_once('=').expect("a key and its answer");
-                let (said, unset) = pressed(&mut jumps, &stands, key);
+                let (said, unset) = press(&mut jumps, &stands, key);
                 let no_mark = if unset { "!" } else { "" };
                 let ours = format!("{},{}{no_mark}", said.line, said.column);
                 assert_eq!(ours, answer, "run {}: {key} of {run}", nth + 1);
@@ -262,7 +318,38 @@ mod tests {
                 steps += 1;
             }
         }
-        assert_eq!(steps, 9600);
+        steps
+    }
+
+    #[test]
+    fn the_list_is_walked_and_gone_back_through_as_neovim_s() {
+        assert_eq!(agrees(NEOVIM, pressed), 9600);
+    }
+
+    #[test]
+    fn a_mark_of_his_own_is_named_and_gone_to_as_neovim_s() {
+        assert_eq!(agrees(MARKED, marked), 9600);
+        assert!(MARKED.contains(" `a="), "no run goes to a mark");
+    }
+
+    #[test]
+    fn a_place_marked_is_the_one_gone_back_to_though_he_stands_on_it_after() {
+        let mut jumps = Jumps::default();
+        jumps.leaves(at(5, 0));
+        jumps.lands(&at(9, 0));
+        // A jump that left him where he was leaves the place before.
+        jumps.leaves(at(9, 0));
+        jumps.lands(&at(9, 0));
+        assert_eq!(jumps.before(), Some(&at(5, 0)));
+        // A place he marks stays the one, on it or not.
+        jumps.marks(at(9, 0));
+        jumps.lands(&at(9, 0));
+        assert_eq!(jumps.before(), Some(&at(9, 0)));
+        assert_eq!(jumps.named('a'), None, "a mark nobody named");
+        jumps.names('a', at(3, 1));
+        jumps.names('a', at(4, 2));
+        assert_eq!(jumps.named('a'), Some(&at(4, 2)));
+        assert_eq!(jumps.named('b'), None, "another letter's mark");
     }
 
     #[test]

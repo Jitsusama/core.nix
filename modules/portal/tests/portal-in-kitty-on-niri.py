@@ -869,6 +869,12 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     press("-k", "Tab")
     held(midway, "Tab hadn't gone on again to the line Ctrl+O went back from")
     shot(pictures, "22a-jumps-back-and-on")
+    # A mark of his own names that line, and is gone back to by its letter.
+    press("ma")
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line after a mark")
+    press("'a")
+    held(midway, "a quote and the letter hadn't gone back to the line m named by it")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
     shot(pictures, "23-z-t")
