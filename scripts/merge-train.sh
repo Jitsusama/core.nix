@@ -595,10 +595,14 @@ checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # but none that isn't above zero, which the shell would answer for
 # as its own group. A holder named with its beginning whose line in
 # /proc can't be read from here, as by a landing in a fence with no
-# /proc, or where /proc hides another user's, is asked after as a
-# number alone is: until the change after 10 December 2026's fifth
-# such a landing took a living holder for gone and checked beside
-# it.
+# /proc, or where /proc shows another user's process and not its
+# line, is asked after as a number alone is: until the change after
+# 10 December 2026's fifth such a landing took a living holder for
+# gone and checked beside it. Another user's holder that neither
+# the shell nor /proc answers for, as in a fence with no /proc or
+# under a /proc that hides it whole, is still read as gone. And a
+# number given again to a process of this user, where the holder's
+# beginning can't be read, is waited for as the holder would be.
 #
 # A wait ends the landing once it has lasted as long as a pass
 # carries, and so does a folder that can't be taken over from a
@@ -681,8 +685,8 @@ holds_check() {
       if ln -s "${holds_as}" "${held}.breaking" 2> /dev/null; then
         by=$(readlink "${held}" 2> /dev/null) || by=""
         lives "${by}"
-        [[ -z ${by} || -n ${alive} ]] || rm -f "${held}"
-        rm -f "${held}.breaking"
+        [[ -z ${by} || -n ${alive} ]] || rm -f "${held}" 2> /dev/null || :
+        rm -f "${held}.breaking" 2> /dev/null || :
         takes=$((takes + 1))
         ((takes > 1)) || continue
       elif by=$(readlink "${held}.breaking" 2> /dev/null); then

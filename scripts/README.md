@@ -149,7 +149,8 @@ Programs run beside the repository rather than built into the command:
   so a landing that waited can push on a pass older than one
   carries, by as long as it waited and cargo then took.
   A holder whose beginning can't be read from here, as from a fence
-  with no `/proc`, is asked after by its number alone.
+  with no `/proc`, is asked after by its number alone, so a number
+  given again to a process of this user is waited for there.
   A landing lets go of its own hold alone.
   A checkout's first landing is spared the longest of that by a
   build kept there beforehand, as its gate runs: by hand, landing
