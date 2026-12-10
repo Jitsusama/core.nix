@@ -13714,37 +13714,61 @@ onLinux {
 
     # pineapple's stop on everything asks each machine's own node to keep
     # the stop first (modules/pineapple/src/pause/carry/node.rs):
-    # `mycelium stops keep -- MACHINE RECORD`. The mycelium core locks is
-    # from before that act, so its client reads no command in those words
-    # and ends 64, which pineapple takes as nothing asked and gives the
-    # machine its stop by a run, as before the act. This runs the locked
-    # client on those words for real, a stand-in for the machine and the
-    # record, and holds how it ends and that it names the word it can't
-    # read: a lock whose client ended another way there would have each
-    # stop fail where a run gave it. It fails at the lock that brings the
-    # act (mycelium's 1110th main), and is meant to: the change that moves
-    # the lock there takes this check away and gives the call its row in
-    # callers.nix, the words then being the lock's to take. Not held: what
-    # a node of this lock answers, since none is asked, and the words with
-    # a realm named before them.
-    mycelium-reads-no-stops-yet = pkgs.runCommandLocal "mycelium-reads-no-stops-yet" { } ''
-      HOME=$(mktemp -d)
-      export HOME
-      ended=0
-      timeout -k 5 30 ${mycelium} stops keep -- x '{}' </dev/null >said 2>&1 || ended=$?
-      if [ "$ended" != 64 ]; then
-        echo "the locked mycelium ended $ended on stops keep, where pineapple reads 64 of" \
-          "a client from before the act (modules/pineapple/src/pause/carry/node.rs):" \
-          "$(cat said)" >&2
-        exit 1
-      fi
-      if ! grep -qF "unrecognized subcommand 'stops'" said; then
-        echo "the locked mycelium ended 64 on stops keep without saying it reads no such" \
-          "command, so it may know the act and refuse these words: $(cat said)" >&2
-        exit 1
-      fi
-      touch $out
-    '';
+    # `mycelium stops keep -- MACHINE RECORD`, and to drop it by `stops
+    # drop` the same way. The mycelium core locks is from before that act,
+    # so its client reads no command in those words and ends 64, which
+    # pineapple takes as nothing asked and gives the machine its stop by a
+    # run, as before the act. This runs the locked client on the keep's
+    # words for real, a stand-in for the machine and the record, and holds
+    # how it ends and that it names the word it can't read: a lock whose
+    # client ended there in a way pineapple reads as a failure, which is
+    # any but 64, 76, 77 and 78, would have each stop fail where a run gave
+    # it. The word and the end are held to pineapple's source by its two
+    # lines, so a pineapple that asks or reads another fails here too. It
+    # fails at the lock that brings the act (mycelium #2252, its 1110th
+    # main), and is meant to: the change that moves the lock there takes
+    # this check away and gives the call its row in callers.nix, the words
+    # then being the lock's to take, so a lock moved with no hand stops
+    # there until one does. Not held: `stops drop`, which the same word
+    # opens; the words with a realm named before `stops`; what a node of
+    # this lock answers, since none is asked; and that the mycelium
+    # pineapple finds on its path is the locked one. Kept in Nix because
+    # the locked program and pineapple's source come from this evaluation.
+    mycelium-reads-no-stops-yet =
+      let
+        asking = builtins.readFile ../pineapple/src/pause/carry/node.rs;
+        moved = lib.filter (mark: !marked mark asking) [
+          "const ACT: &str = \"stops\";"
+          "const UNREAD_HERE: i32 = 64;"
+        ];
+        owed =
+          "if this lock brings the act, take this check away and give the call a row in "
+          + "modules/mycelium/callers.nix";
+      in
+      assert lib.assertMsg (moved == [ ]) (
+        "modules/pineapple/src/pause/carry/node.rs no longer says "
+        + lib.concatStringsSep " and " moved
+        + ", which mycelium-reads-no-stops-yet holds the locked client to: "
+        + "hold it to what pineapple asks and reads now."
+      );
+      pkgs.runCommandLocal "mycelium-reads-no-stops-yet" { } ''
+        HOME=$(mktemp -d)
+        export HOME XDG_STATE_HOME=$HOME/state XDG_RUNTIME_DIR=$HOME/run
+        ended=0
+        timeout -k 5 30 ${mycelium} stops keep -- x '{}' </dev/null >said 2>&1 || ended=$?
+        if [ "$ended" != 64 ]; then
+          echo "the locked mycelium ended $ended on stops keep (124 or 137: it never ended)," \
+            "where pineapple reads 64 of a client from before the act" \
+            "(modules/pineapple/src/pause/carry/node.rs); ${owed}: $(cat said)" >&2
+          exit 1
+        fi
+        if ! grep -qF "unrecognized subcommand 'stops'" said; then
+          echo "the locked mycelium ended 64 on stops keep without saying it reads no such" \
+            "command, so it may know the act and refuse these words; ${owed}: $(cat said)" >&2
+          exit 1
+        fi
+        touch $out
+      '';
 
     # The script that runs each saying is held too
     # (tests/takes-each-receptor-s-say.sh): on a stand-in mycelium that
