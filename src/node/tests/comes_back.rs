@@ -1478,9 +1478,11 @@ async fn a_command_whose_word_is_no_id_tells_no_session_unkept() {
 }
 
 // A folder a boot took is made again only where its line says the
-// folder it lay in is the place it was, so a line keeps that from
-// the look that finds the folder there: the device the folder it
-// lies in is on, and the account that owns it.
+// folder it lay in is the place it was, so a line keeps that: the
+// device the folder it lies in is on, the number that folder goes
+// by, the kind of filesystem it is on and its id, and the account
+// that owns the hold's folder. The system is asked by a thread no
+// look waits on, so the line keeps it at a look after the first.
 #[tokio::test]
 async fn a_line_keeps_where_its_holds_folder_stood() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1489,13 +1491,33 @@ async fn a_line_keeps_where_its_holds_folder_stood() {
     fs::create_dir_all(dir.path().join("harbour")).expect("the folder its hold runs in");
     holds(dir.path(), "k1", &json!({}));
     stands_in(&store, dir.path(), ("s-k1", "LANE31"), "k1", &json!({}));
-    looks(&skiff);
+    let mut kept = Value::Null;
+    for _ in 0..300 {
+        looks(&skiff);
+        kept = line(dir.path(), "k1").expect("the hold is kept");
+        if kept["stood"].get("inode").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
 
-    let kept = line(dir.path(), "k1").expect("the hold is kept");
     let found = fs::metadata(dir.path()).expect("the folder it lies in");
+    // Off 64-bit Linux a line keeps no kind the system says, but 0.
+    #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+    let kind = json!(
+        rustix::fs::statfs(dir.path())
+            .expect("its filesystem")
+            .f_type
+    );
+    #[cfg(not(all(target_os = "linux", target_pointer_width = "64")))]
+    let kind = json!(0);
+    let filesystem = rustix::fs::statvfs(dir.path())
+        .expect("its filesystem")
+        .f_fsid;
     assert_eq!(
         kept["stood"],
-        json!({"under": found.dev(), "owner": found.uid()}),
+        json!({"under": found.dev(), "owner": found.uid(), "inode": found.ino(),
+               "kind": kind, "filesystem": filesystem}),
         "where its folder stood: {kept}"
     );
 }
