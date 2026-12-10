@@ -1013,4 +1013,42 @@ mod tests {
             "and both are, an hour after the time each was said"
         );
     }
+
+    /// Whom the way kept for `name` in `folder` was heard from, and
+    /// the way, as of `now`.
+    fn passer(folder: &std::path::Path, name: &str, now: Timestamp) -> (String, Way) {
+        let held = kept(&folder.join(name), name, now);
+        let held = held.ok().flatten().expect("a way is kept");
+        (held.from, held.way)
+    }
+
+    // The owner's seat, 10 December 2026 (448f2113): what lets a
+    // room beside this one in by the way kept for it names the
+    // machine that way was heard from, and a room's node is heard
+    // in its own voice only where that machine is the one that made
+    // this one. A room said its own way over its own link as soon
+    // as it linked, and that word wrote the maker's out as whom the
+    // way was heard from, though the way was the very one the maker
+    // passed on.
+    #[test]
+    fn a_way_the_maker_passed_on_is_still_the_makers_word_once_its_machine_says_it_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        let maker = Maker::Another("heron".to_owned());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            passer(dir.path(), "osprey", now),
+            ("heron".to_owned(), way("osprey")),
+            "the way is kept as heard from the machine that made this one"
+        );
+        let held = kept(&dir.path().join("osprey"), "osprey", now);
+        assert_eq!(
+            held.ok().flatten().map(|held| held.at),
+            Some(now),
+            "and its day runs from its machine's own word of it"
+        );
+    }
 }
