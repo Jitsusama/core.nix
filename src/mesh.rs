@@ -456,6 +456,9 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 }
 
 /// The session a presence describes, on `here` unless it runs elsewhere.
+/// What a link writes into one it carried, the hold, the starter and
+/// the holder's count ([`HELD_AS`], [`STARTED_BY_AS`], [`JOINED_AS`]),
+/// is read only of one that names another machine than `here`.
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.
@@ -492,10 +495,16 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         .filter(|id| !crate::networks::woven::fed_by(id));
     let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
     let address = named.or(by_id)?;
+    // A link carries what another machine says of its sessions, so a
+    // presence that names this machine is this machine's own, and
+    // what its body says in a link's words is its own word: read as
+    // one a link wrote, a session could name another's holder as its
+    // own. Only another machine's is read for them.
+    let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
     // What a link last carried is the count now only while the session
     // lives within reach: of one ended, or on a machine out of reach, it
     // is not known, and the way that dropped is what closes a window.
-    let there = (presence.elsewhere.as_ref())
+    let there = far
         .filter(|_| presence.lives && presence.unreachable_since.is_none())
         .and_then(|_| joined_as(&presence.body));
     Some(Session {
@@ -535,17 +544,13 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
             }),
         // Its own machine's holders are read where they run; a link writes
         // the id one keeps a session elsewhere by into its presence.
-        held: presence
-            .elsewhere
-            .as_ref()
+        held: far
             .and_then(|_| presence.body.get(HELD_AS)?.as_str())
             .map(str::to_owned),
         // Its own machine's starts are read from the node's book; a link
         // writes the starter another machine's book names into its
         // presence.
-        started_by: presence
-            .elsewhere
-            .as_ref()
+        started_by: far
             .and_then(|_| presence.body.get(STARTED_BY_AS)?.as_str())
             .map(str::to_owned),
         owner: None,
