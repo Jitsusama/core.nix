@@ -64,15 +64,18 @@ Provider {
     // record of how a session took an answer of his is none (answers): told
     // by its words alone, one whose delivered line held text was a talk row
     // here while the agents daemon's rows of the same session showed none
-    // (#9278's round).
+    // (#9278's round). Its id is asked as the node gave it: made text
+    // first, a list holding such an id read as one, and its talk went
+    // unshown. One that isn't text is kept as none, as the agents daemon
+    // reads it, so no talk here carries an answer's id.
     readonly property var talks: {
         const byAddress = {};
         for (const record of AgentSources.talks) {
             const address = String(record?.address ?? "").toUpperCase();
-            if (answers(String(record?.id ?? "")))
+            if (answers(record?.id))
                 continue;
-            const talk = { id: String(record?.id ?? ""), at: "", words: "", stage: "", after: "",
-                reply: "", why: "", came: "" };
+            const talk = { id: typeof record?.id === "string" ? record.id : "", at: "",
+                words: "", stage: "", after: "", reply: "", why: "", came: "" };
             for (const event of Array.isArray(record?.lines) ? record.lines : []) {
                 if (event !== null && typeof event === "object")
                     folded(talk, event);

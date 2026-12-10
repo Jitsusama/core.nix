@@ -20,7 +20,8 @@
 //! name, what's read as a receipt and what's passed over as no talk:
 //! what's kept from his talks is only what this daemon would steer. The
 //! shell's own fold of the node's talk records passes over the same ids
-//! by a copy of that rule (Orchestrators.qml's `answers`), which no check
+//! by a copy of that rule, which the launcher also mints them by
+//! (launcher/AnswerIds.js's `names` and `minted`), and which no check
 //! holds to this one: change the two together.
 
 use std::collections::HashMap;
