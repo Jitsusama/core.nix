@@ -249,7 +249,11 @@ impl Passing {
     /// maker is known, so a way not found then is looked for once
     /// more, as the end first says ways and before any is judged;
     /// not found then either, none is the key's while this link
-    /// stands.
+    /// stands. A record that is there and isn't taken, for its
+    /// reading failed or this machine's clock is hours behind it,
+    /// settles nothing: it is looked for again at the next ways
+    /// said, as the fault may be gone by then (our council 000042:
+    /// F44).
     fn pin(&mut self, now: Timestamp, maker: Option<&Maker>) {
         let Pinned::PassedOn(passer) = &self.pinned else {
             return;
@@ -257,8 +261,12 @@ impl Passing {
         let near = |name: &str| {
             name == self.other || matches!(maker, Some(Maker::Another(made)) if made == name)
         };
-        let held = kept(&self.folder.join(&self.other), &self.other, now);
-        let way = (held.ok().flatten())
+        let held = match kept(&self.folder.join(&self.other), &self.other, now) {
+            Ok(held) => held,
+            Err(Unkept::Refused(_)) => return,
+            Err(Unkept::None | Unkept::Empty | Unkept::NoWay(_) | Unkept::Lapsed(_)) => None,
+        };
+        let way = held
             .filter(|held| held.from == *passer || (near(passer) && near(&held.from)))
             .map(|held| held.way);
         match way {
@@ -394,11 +402,19 @@ impl Passing {
     pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, maker: &Maker) {
         // Before any word is judged: the end's own may move whom
         // its way is held as heard from. A maker's record that
-        // can't be read finds nothing and settles nothing.
-        self.pin(
-            now,
-            Some(maker).filter(|maker| !matches!(maker, Maker::Unread(_))),
-        );
+        // can't be read finds nothing and settles nothing. Nor
+        // does a look at which nothing was said and nothing waits:
+        // the link reads no record of its maker for one, so what
+        // it says of the maker then is no word that there is none,
+        // and a way the maker holds would be settled as gone by
+        // whichever came first, the look or the end's first ways
+        // (our council 000042: F25, F38 and F43).
+        if !(said.is_empty() && self.waiting.is_empty()) {
+            self.pin(
+                now,
+                Some(maker).filter(|maker| !matches!(maker, Maker::Unread(_))),
+            );
+        }
         let waited = std::mem::take(&mut self.waiting);
         let waited = waited.into_iter().map(|(_, said)| said);
         for said in waited.chain(said.into_iter().take(MOST_HELD)) {
