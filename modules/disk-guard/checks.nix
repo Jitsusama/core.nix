@@ -221,7 +221,8 @@
   # from whatever owns it, so one that moves there moves here: the work
   # trees, the quests' scratch, the checkouts, the package stores and
   # the containers from where the account's guard reclaims, the caches
-  # and the agents' packages from the account's own settings. The call
+  # and the agents' packages from the account's own settings, pi's
+  # session logs from the folder pi's module makes and closes. The call
   # transcriber's is the graphical role's, which a workstation needn't
   # have, so it is held as written. Where the machine gives cargo's
   # builds a filesystem of their own, the file behind it is a class too.
@@ -232,9 +233,11 @@
       reclaimed = home.jitsusama.disk-guard.settings.sources;
       each = name: roots: classes.${name}.roots == roots && classes.${name}.each;
       whole = name: roots: classes.${name}.roots == roots && !(classes.${name}.each or false);
+      logs = "${home.home.homeDirectory}/.pi/agent/sessions";
+      made = home.home.activation.piKeepsItsFolderPrivate.data;
     in
     holds "disk-account-names-what-a-home-holds"
-      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
       (
         reclaimed.installs.roots == (
           classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
@@ -244,6 +247,8 @@
         && each "quests' scratch" [ reclaimed.workspaces.path ]
         && each "caches" [ home.xdg.cacheHome ]
         && each "agents' packages" [ home.jitsusama.pi-packages.root ]
+        && whole "pi's session logs" [ logs ]
+        && lib.hasInfix "mkdir -p ${lib.escapeShellArg logs}" made
         && whole "call transcriber's models" [ "${home.xdg.cacheHome}/call-transcripts" ]
         && whole "package stores" [
           reclaimed.go-mod.path
@@ -280,6 +285,9 @@
         && builtins.length shared.checkouts.roots == 2
         && lib.all (class: !(class.each or false)) (builtins.attrValues shared)
         && !(none ? checkouts)
+        && alone ? "pi's session logs"
+        && builtins.length shared."pi's session logs".roots == 2
+        && !(none ? "pi's session logs")
         && none ? "Nix store"
       );
 

@@ -123,6 +123,17 @@ in
           made_by = "pi-packages";
           for = "what the agents run, by the host it was fetched from, and the stores it installs from";
         };
+        # pi's own folder of logs alone: what else keeps a record of an
+        # agent's run keeps it elsewhere, in whichever class holds that.
+        # Whole, not log by log: its folders are named for where each
+        # session worked, hundreds of them. On 10 December its 2,101
+        # files' sizes summed to 51 GiB, and whatever they took of the
+        # disk was read as the rest of home.
+        "pi's session logs" = inHome {
+          roots = inHomes [ ".pi/agent/sessions" ];
+          made_by = "pi, a log for each session opened in it";
+          for = "what each session said and did, to resume it, mine it and count what it spent";
+        };
         "caches" = inHome {
           roots = inHomes [ ".cache" ];
           each = named;
