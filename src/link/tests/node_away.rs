@@ -762,3 +762,39 @@ async fn a_start_whose_asker_waits_long_is_held_twenty_five_seconds_all_the_same
         );
     }
 }
+
+// Council 000009 on pull 2208, 10 December 2026: the wait a start's
+// frame says was counted from when the link's loop heard the start,
+// and a frame waits its turn before that, behind whatever the loop
+// is in. So a start that waited seven seconds to be heard was held
+// seven seconds past its asker's wait less ten, and handed on after
+// its asker gave up. It is counted from when its line was read.
+#[tokio::test(start_paused = true)]
+async fn a_starts_wait_is_counted_from_when_its_frame_was_read_not_heard() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    // Each of these is refused at once, and skiff reads no answer
+    // yet: kestrel's end fills the pipe with them and stands in a
+    // write, hearing nothing more. The clock stands still, so a
+    // sleep ends only once every task waits: the end in its write.
+    let many: Vec<u64> = (100..1_100).collect();
+    asks_starts(&mut far, &many, false).await;
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    let asked = tokio::time::Instant::now();
+    asks_a_start_waited_on(&mut far, 2, true, 15_000).await;
+    // And this one once the line is read off the pipe.
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    tokio::time::advance(Duration::from_secs(7)).await;
+    let answers = answered(&mut lines, asked, many.len() + 1).await;
+    let Some((2, Err(_), after)) = answers.last() else {
+        panic!(
+            "the start that waited is refused last: {:?}",
+            answers.last()
+        );
+    };
+    assert!(
+        *after < Duration::from_secs(8),
+        "its asker had eight seconds left as it was heard, too little for a hold, so \
+         it is refused then and not held five more: {after:?}"
+    );
+}

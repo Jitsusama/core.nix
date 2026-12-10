@@ -976,6 +976,37 @@ mod tests {
         }
     }
 
+    // Council 000009 on pull 2208, 10 December 2026: the wait a
+    // start's frame says was counted as the frame was made, and a
+    // start kept here behind the shares said before it was written
+    // later saying it unchanged. The far end counts the wait from
+    // when it hears the frame, so it held such a start past its
+    // asker by as long as the frame had waited here, and one that
+    // names nothing then began where nothing would find it.
+    #[tokio::test(start_paused = true)]
+    async fn a_start_kept_here_says_its_askers_wait_less_what_it_waited() {
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        let Frame::Start { ask, start, .. } = start(1) else {
+            panic!("a start");
+        };
+        let within = Some(30_000);
+        outbox.keep(Frame::Start { ask, start, within });
+        tokio::time::advance(Duration::from_secs(12)).await;
+        let mut gone = Vec::new();
+        while !outbox.is_empty() {
+            gone.push(outbox.next().await.expect("the pace answers"));
+        }
+        let Some(Next::Goes(Frame::Start { within, .. })) = gone.last() else {
+            panic!("the start goes last, behind the piece: {gone:?}");
+        };
+        assert_eq!(
+            *within,
+            Some(18_000),
+            "twelve of its asker's thirty seconds went by while it was kept"
+        );
+    }
+
     #[test]
     fn only_a_files_bytes_under_a_pace_and_what_follows_them_are_kept() {
         let mut paced = Outbox::new(Some(swift()), OTHER);
