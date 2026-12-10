@@ -819,7 +819,9 @@ areas sharing one would hide one from a reader:
   the line of the one empty hold whose command resumes it, and the
   command's word seats nobody where another could be meant. A line
   is kept no longer than it is read back, and one that can't be read
-  back is said once with why.
+  back is said once with why. A line keeps the tree its node kept
+  with the lines and none laid in the holds folder, and a tree kept
+  for a hold that lies here no longer goes ten minutes on.
 - `begins_again.rs`: the sessions a boot ended, begun again from
   those lines. Each line of an earlier boot makes one start, once,
   three a look and none while memory is short: pi's bare resume of
@@ -848,7 +850,9 @@ areas sharing one would hide one from a reader:
 - `tree_again.rs`: a session that ran in a tree its room cut, begun
   again in it. Its line keeps the tree's name and zone, and the
   start that brings it back goes within the cut by the kept name, in
-  the fence it ran in, the new hold's tree said beside it; a line
+  the fence it ran in, the new hold's tree kept with its lines and
+  none laid in the holds folder; a start whose tree can't be kept
+  goes on and the log says so; a line
   whose name or zone no node gives, or that another account could
   write, begins nowhere, as does one whose machine cuts no tree now,
   which is asked again; a line marked as begun with no tree begins in
