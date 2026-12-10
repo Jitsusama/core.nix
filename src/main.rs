@@ -2486,6 +2486,9 @@ enum Tree {
     Holds,
     /// The session held here by this id.
     Held(String),
+    /// Each session the node here keeps a line of, to come back after
+    /// a boot, as `holds kept` asks.
+    HoldsKept,
     /// A program held, started in `folder` and joined unless `detached`.
     Hold {
         folder: Option<PathBuf>,
@@ -2618,6 +2621,8 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
             "a hold is marked as begun with no tree from within it, by holds self stood, \
              and {id} isn't the hold this runs in"
         )),
+        // No hold's id: an id is eight letters of sixteen.
+        (Some(id), None) if id == "kept" => Ok(Tree::HoldsKept),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
     }
@@ -4394,6 +4399,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         if let (Tree::End(id, tree), Some(_)) = (&asked, roomed) {
             return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
         }
+        // Nor has it a socket that says what its node keeps.
+        if let (Tree::HoldsKept, Some(_)) = (&asked, roomed) {
+            return Err(io::Error::other(KEPT_ROOMED));
+        }
         // Nor may it read the folder of holds, its node's alone, so
         // the hold it runs in is read of that node, beside what it
         // holds itself.
@@ -4789,6 +4798,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             Some(one) => print_line(&one),
             None => Err(not_held(&held, &id)),
         },
+        Tree::HoldsKept => print_kept(socket),
         Tree::Hold {
             folder,
             detached,
@@ -10734,6 +10744,33 @@ fn onward_said(rooms: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium:
         return Err(asked_wrongly_by(mycelium::take::word::UNNAMED));
     }
     Ok(Onward::To(rooms))
+}
+
+/// Why `holds kept` is answered to no session on a room.
+const KEPT_ROOMED: &str = "which holds a node keeps is the node's to say, and this session \
+                           reaches only the worker socket its node named to it, which answers \
+                           no such ask: ask it as the node's own account, or of the room's hand";
+
+/// Prints each session the node at `socket` keeps a line of, to come
+/// back after a boot, and how it stands ([`Request::HoldsKept`]): a
+/// line of JSON each, and nothing where it keeps none. A node started
+/// before it took the word refuses it as no request, said with what
+/// to do; that and every other refusal fails, so a pipe reads no
+/// refusal as nothing being kept.
+fn print_kept(socket: &Path) -> io::Result<()> {
+    match Client::connect(socket)?.ask(&Request::HoldsKept)? {
+        Ok(Response::HoldsKept(kept)) => kept.iter().try_for_each(print_line),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than which holds it keeps",
+        )),
+        Err(why) if why.starts_with("not a request: unknown variant") => {
+            Err(io::Error::other(format!(
+                "the node here was started before it said which holds it keeps: restart it \
+                 on this build ({why})"
+            )))
+        }
+        Err(why) => Err(io::Error::other(why)),
+    }
 }
 
 fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {

@@ -72,6 +72,7 @@ pub use asker::Processes;
 mod begins_again;
 mod cell;
 mod comes_back;
+mod kept_told;
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
@@ -14937,6 +14938,13 @@ impl<S: Store> Shared<S> {
         Response::StartedBy(held.into_iter().filter_map(by).collect())
     }
 
+    /// The realms this node's flows go to ([`Request::Flows`]).
+    fn flows_told(&self) -> Response {
+        Response::Flows {
+            to: self.flows.to.iter().cloned().collect(),
+        }
+    }
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -14945,6 +14953,7 @@ impl<S: Store> Shared<S> {
             Request::Shown => Ok(Response::Shown(self.shown_beside())),
             Request::Business => Ok(Response::Business(self.business())),
             Request::Rests => Ok(Response::Rests(self.rests())),
+            Request::HoldsKept => self.holds_kept_told().map(Response::HoldsKept),
             Request::Machine => Ok(Response::Machine(Box::new(self.measure_said()))),
             Request::HereMark => Ok(Response::HereMark(self.makers_here_mark())),
             // A carry's hands read the realm through this, so it answers
@@ -14963,9 +14972,7 @@ impl<S: Store> Shared<S> {
                 Ok(Response::Messages(self.lock().state.recent(&groups, limit)))
             }
             Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
-            Request::Flows => Ok(Response::Flows {
-                to: self.flows.to.iter().cloned().collect(),
-            }),
+            Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
@@ -31098,6 +31105,7 @@ fn read_apart(request: &Request) -> bool {
             | Request::Shown
             | Request::Business
             | Request::Rests
+            | Request::HoldsKept
             | Request::Messages { .. }
     )
 }
