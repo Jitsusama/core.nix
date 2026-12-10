@@ -587,6 +587,53 @@ fn a_holder_told_none_ever_joined_says_no_time_until_one_joins_and_leaves() {
     assert!(time(&left).is_some(), "the last one left it then: {left}");
 }
 
+/// What `stty -a` said of a held program's terminal as the program
+/// began, which the program wrote to `modes` under `home`: read
+/// once it has said the last of its lines, a line of its own, failing
+/// past the test's patience with what it said. Linux's cases alone
+/// ask it, so it is built there alone.
+#[cfg(target_os = "linux")]
+fn modes_as_begun(home: &Path) -> String {
+    let asked = Instant::now();
+    loop {
+        let said = fs::read_to_string(home.join("modes")).unwrap_or_default();
+        if said.lines().any(|line| line == "read") {
+            return said;
+        }
+        assert!(
+            asked.elapsed() < PATIENCE,
+            "the program never said its terminal's modes; it said {said:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A program that says its terminal's modes as it begins, then that
+/// they are read, and stays. It names its file by `home`'s own path:
+/// a holder lays the person's service manager's environment over its
+/// program's where one answers, so the program's `$HOME` may be none
+/// of the test's.
+#[cfg(target_os = "linux")]
+fn says_its_modes(home: &Path) -> String {
+    let modes = home.join("modes");
+    let modes = modes.display();
+    format!("stty -a > '{modes}'; echo read >> '{modes}'; sleep 1000")
+}
+
+// A hold's first start is on the terminal's modes as opened, its
+// echo on: a shell held from a terminal shows what is typed to it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_holder_told_nothing_of_its_echo_starts_its_program_echoing() {
+    let home = short_home();
+    let _holder = holder(home.path(), &says_its_modes(home.path()));
+    let modes = modes_as_begun(home.path());
+    assert!(
+        modes.split_whitespace().any(|mode| mode == "echo"),
+        "its first start echoes: {modes}"
+    );
+}
+
 // What a holder counted goes with its record as it ends, and whoever
 // starts its session again had nothing to read whether a terminal was
 // ever joined to it (VTE40Q, 2026-12-09: only the holder knows at its
