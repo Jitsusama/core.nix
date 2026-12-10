@@ -121,17 +121,28 @@ impl Seat {
 /// Who leads whom among the sessions a node holds, here or
 /// elsewhere, each by its own presence's word.
 pub(super) struct Leads {
-    /// The name each session says leads it, or that it says none,
-    /// by each address it goes by: where one that ended and one
-    /// that runs or parked go by one address, the word of the one
-    /// that stands.
-    said: HashMap<String, Option<String>>,
+    /// The name a session says leads it, or that it says none, by
+    /// each address it goes by, with the rank of that word
+    /// ([`Rank`]): where more than one session goes by an address,
+    /// the word of highest rank, and of two of one rank that of
+    /// the one read last.
+    said: HashMap<String, (Rank, Option<String>)>,
 }
+
+/// How the word a session says of who leads it ranks against
+/// another's that goes by the same address: whether the session
+/// stands, running or parked, and then whether it names a leader.
+/// One that ended leaves its address to the next, so its word is
+/// below any of one that stands, also one that says none leads
+/// it; and a session that names none says nothing of who leads one
+/// beside it that names one. Sessions are read by id, so which of
+/// two of one rank is read last is no judgement of either.
+type Rank = (bool, bool);
 
 impl Leads {
     /// The address the session that goes by `address` says leads it.
     pub(super) fn leader_of(&self, address: &str) -> Option<&String> {
-        self.said.get(address)?.as_ref()
+        self.said.get(address)?.1.as_ref()
     }
 }
 
@@ -151,9 +162,10 @@ pub(super) fn read<'a>(
         let mut its =
             (seat.as_ref()).map_or_else(|| goes_by(session), |seat| seat.addresses.clone());
         let stands = !matches!(session.state, State::Ended) || parked(session);
+        let rank: Rank = (stands, session.orchestrated_by.is_some());
         for led in &its {
-            if stands || !said.contains_key(led) {
-                said.insert(led.clone(), session.orchestrated_by.clone());
+            if said.get(led).is_none_or(|(kept, _)| rank >= *kept) {
+                said.insert(led.clone(), (rank, session.orchestrated_by.clone()));
             }
         }
         seats.extend(seat);
