@@ -1995,6 +1995,14 @@ fn made_on_a_first_word(home: &Path) {
         .expect("the mark of a first word is laid");
 }
 
+/// What the log says as osprey's way, passed on by wren, is judged
+/// and let go: no file is kept either where the way is never
+/// judged (our council on the dial of a ways line, 000072: F2, F11,
+/// F16, F26).
+const REFUSED: &str = "a way wren said is let go: it is a way to osprey, and one passed on is kept \
+                       only from the machine that made this one or from one that has said its \
+                       own way over its own link";
+
 // A line of the file written from the ways this node holds dials a
 // place a way kept gives, so where that way was heard from a maker
 // kept on an end's own first word the place is that maker's word,
@@ -2022,6 +2030,7 @@ fn a_room_keeps_no_way_passed_on_over_a_line_written_from_a_first_word_makers_wa
          dialled held to no name",
     );
     told(home, "192.0.2.10");
+    log.says(REFUSED);
     let ways = home.join("s").join("mycelium").join("ways");
     assert!(
         !ways.join("osprey").exists(),
@@ -2040,9 +2049,10 @@ fn a_room_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_firs
     furnished(home, &[("wren", "192.0.2.10")], &there);
     made_on_a_first_word(home);
     passing_on(home, "192.0.2.10", "wren");
-    let (_node, _log) = Log::writing_ways(home, &home.join("told"));
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
 
     told(home, "192.0.2.10");
+    log.says(REFUSED);
     let ways = home.join("s").join("mycelium").join("ways");
     assert!(
         !ways.join("osprey").exists(),
@@ -2079,6 +2089,42 @@ fn a_room_keeps_a_way_passed_on_over_a_line_of_its_ways_file_by_a_laid_makers_wo
             passed.starts_with("# heard from wren at ") && passed.contains("osprey 192.0.2.30 "),
             "a way passed on over a line of the file written from the ways, named: {names}, \
              its own held as heard from a laid maker: {passed:?}"
+        );
+    }
+}
+
+// And what the cut must not reach: a line of a file that lies apart
+// from the ways is a hand's, at a place whoever wrote it chose, so
+// a maker kept on an end's own first word vouches for its far end
+// as before, named or not. A cut that took every line under such a
+// maker passed each case above (our council on the dial of a ways
+// line, 000072: F9, F17).
+#[test]
+fn a_room_keeps_a_way_passed_on_over_a_hands_line_by_a_first_word_makers_word() {
+    for names in [true, false] {
+        let home = tempfile::tempdir().expect("the node's home");
+        let home = home.path();
+        let there = [("192.0.2.10", "wren")];
+        furnished(home, &[("wren", "192.0.2.10")], &there);
+        made_on_a_first_word(home);
+        if names {
+            named(home, &there);
+        }
+        passing_on(home, "192.0.2.10", "wren");
+        let apart = home.join("apart");
+        fs::create_dir(&apart).expect("a folder apart");
+        let (_node, log) = Log::writing_ways(home, &apart.join("told"));
+
+        if names {
+            log.says(HELD_AHEAD);
+        }
+        told(home, "192.0.2.10");
+        let ways = home.join("s").join("mycelium").join("ways");
+        let passed = fs::read_to_string(ways.join("osprey")).unwrap_or_default();
+        assert!(
+            passed.starts_with("# heard from wren at ") && passed.contains("osprey 192.0.2.30 "),
+            "a way passed on over a hand's line, named: {names}, its own held as heard from a \
+             first-word maker: {passed:?}"
         );
     }
 }

@@ -1962,6 +1962,14 @@ mod tests {
     /// `ways_first`, and else the second; no way is kept, so a name
     /// it gives waits.
     async fn handed_on(names: [Option<&str>; 2], ways_first: bool) -> [HeldBy; 2] {
+        handed_over(names, ways_first).await.0
+    }
+
+    /// What [`handed_on`] gives, and beside it whether the line is
+    /// marked a line of the file written from the ways
+    /// ([`Lined::of_ways`]), as it is first dialled and again once
+    /// the second file has taken it.
+    async fn handed_over(names: [Option<&str>; 2], ways_first: bool) -> ([HeldBy; 2], [bool; 2]) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (apart, beside) = (dir.path().join("apart"), dir.path().join("ways"));
         std::fs::create_dir(&apart).expect("a folder apart");
@@ -2006,7 +2014,8 @@ mod tests {
                 lined.and_then(Lined::weighed).map(str::to_owned),
             )
         };
-        let first = held_by(&ssh);
+        let of_ways = |ssh: &Ssh| ssh.lined.as_ref().is_some_and(Lined::of_ways);
+        let first = (held_by(&ssh), of_ways(&ssh));
 
         // The first file lets it go, each of two reads of that shown
         // by the dial of a line new to it, and the second takes it.
@@ -2015,7 +2024,7 @@ mod tests {
         put(&files[0], "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
         assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.10"]);
         assert!(held.write() > 0, "named still, so its link never ended");
-        [first, held_by(&ssh)]
+        ([first.0, held_by(&ssh)], [first.1, of_ways(&ssh)])
     }
 
     // A line two files name is dialled for the first, and passes to
@@ -2092,5 +2101,28 @@ mod tests {
             (None, None),
             "a line the file that took it names nothing for is held to a name no file gives"
         );
+    }
+
+    // The mark of a line of the file written from the ways follows
+    // the file that has the line, a name or none: a line no file
+    // names is that file's once it takes it, and a hand's once a
+    // file apart does (#2407, whose council, 000072: F1, F8, F18,
+    // F25, found the passing's half reached by no case).
+    #[tokio::test]
+    async fn a_line_is_marked_the_ways_files_as_that_file_takes_it_and_not_once_it_lets_it_go() {
+        for names in [None, Some("plover")] {
+            let (_, of_ways) = handed_over([None, names], false).await;
+            assert_eq!(
+                of_ways,
+                [false, true],
+                "taken by the file written from the ways, which names it {names:?}"
+            );
+            let (_, of_ways) = handed_over([names, None], true).await;
+            assert_eq!(
+                of_ways,
+                [true, false],
+                "let go by the file written from the ways, which named it {names:?}"
+            );
+        }
     }
 }
