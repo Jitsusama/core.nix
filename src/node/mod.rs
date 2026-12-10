@@ -48285,9 +48285,10 @@ esac
             "serves": [{"cell": "TERN01", "need": "a tow", "since": "2026-11-16T09:00:00Z"}],
             "relies": "nothing",
         });
-        store
-            .put_presence("rower", "skiff", &presence)
-            .expect("the presence is kept");
+        // A cell of skiff's own, which names no machine: one put
+        // under skiff's name, as only a link puts another's, names
+        // its reader and is listed with an empty presence.
+        store.start_here("rower", presence, true);
         let forage = watched_until(&mut client, "forage:ROWER1", |_| true).await;
         assert_eq!(
             (

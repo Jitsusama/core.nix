@@ -4,10 +4,12 @@
 //! body says are no machine's word of it: the node lists it held by
 //! nobody, started by nobody and counted by nobody, where one that
 //! names another machine is listed as its link wrote it. Nor is the
-//! host its body says read, so a look easing the machine, a room's
-//! or home's, chooses no such session: it is held by nobody and
-//! hosted by nobody, so whether it is on a person's screen can't be
-//! told, and parked, nothing would wake it.
+//! host its body says read, or any other word of its body: the node
+//! lists it with an empty presence, so a look easing the machine, a room's
+//! or home's, chooses no such session. Held by nobody and hosted by
+//! nobody, whether it is on a person's screen can't be told whatever
+//! it says of its screen, and where it says it is parked it reads
+//! as ended and no more: a look weighs no such session at all.
 
 use super::carries_itself::skiff_room;
 use super::room_eases::{as_a_room_beside, shares_its_quest};
@@ -105,47 +107,90 @@ async fn a_node_gives_no_words_to_join_a_presence_naming_its_machine() {
 // and the host was the body's own word, whatever machine the
 // presence named. So one naming its reader that said a background
 // host passed what keeps a session here for its hold and its
-// screen. It says no host now, as it says no hold, so the look
-// keeps it for exactly that, whatever else its body claims: a
-// fence, the wake of a hold the node said fenced, a host in the
-// background or on a screen.
+// screen. A reading of the mend that shut that, the same day,
+// found the body's `screen` read ahead of any host: saying its
+// window out of focus since the day before, such a session was told
+// off the person's screen by its own word. It is listed with an
+// empty presence now, so the look keeps it whatever its body claims:
+// a fence, the wake of a hold the node said fenced, a host in the
+// background or on a screen, a window long out of focus. Parked, the
+// look's line is what a room with no such presence says, so each
+// case holds first that the node lists it, on skiff.
 #[tokio::test]
 async fn a_rooms_look_chooses_no_presence_naming_it_whatever_host_it_says() {
+    let unsaid = "whether REED01 is on the person's screen can't be told";
     let cases = [
-        (
-            "idle",
-            "whether REED01 is on the person's screen can't be told",
-        ),
-        (
-            "parked",
-            "REED01 is parked where no holder or host would wake it",
-        ),
+        ("idle", false, unsaid),
+        ("idle", true, unsaid),
+        ("parked", false, "no session runs on skiff"),
     ];
     for host in ["lantern-background", "lantern"] {
-        for (state, why) in cases {
+        for (state, unwatched, why) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let store = Memory::default();
             let room = skiff_room(dir.path(), &store);
             shares_its_quest(dir.path());
-            let mut says = carried("s-reed", "REED01", ("skiff", "5e551011", "HARBOR"));
-            says["state"] = json!(state);
-            says["quest"] = json!(QUEST);
-            says["fence"] = json!("fence");
+            let mut says = claiming(state, QUEST, "fence");
             says["wake"] = json!(hold::wake(&room.held, "5e551011"));
-            says["driven"] = json!(false);
-            says["leases"] = json!({"background": true});
             says["hosted"] = json!({"host": host});
+            if unwatched {
+                says["screen"] = long_out_of_focus();
+            }
             store.start_elsewhere("s-reed", "skiff", says);
             room.read_sessions();
+            assert_eq!(
+                listed_of(&room, "s-reed"),
+                ("skiff".to_owned(), None, None, None),
+                "{state} in {host}, it is listed, held by nobody"
+            );
             over_its_processor(&dir.path().join("work.sock"));
             let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
             assert_eq!(
                 (&line["choice"], &line["why"]),
                 (&json!("nothing"), &json!(why)),
-                "{state} in {host}, it stays as one nobody holds or hosts: {line}"
+                "{state} in {host}, unwatched {unwatched}, it stays: {line}"
             );
         }
     }
+}
+
+/// What a presence naming skiff says to be chosen by a look there:
+/// its `state`, its quest and the fence it claims, that the person
+/// never wrote in it, and that it runs in the background.
+fn claiming(state: &str, quest: &str, fence: &str) -> Value {
+    let mut says = carried("s-reed", "REED01", ("skiff", "5e551011", "HARBOR"));
+    says["state"] = json!(state);
+    says["quest"] = json!(quest);
+    says["fence"] = json!(fence);
+    says["driven"] = json!(false);
+    says["leases"] = json!({"background": true});
+    says
+}
+
+/// A window as a presence says one out of focus since a day ago.
+fn long_out_of_focus() -> Value {
+    let since = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24);
+    json!({"focused": false, "since": since.to_string()})
+}
+
+/// The lines of thirteen looks of a home node that serves the
+/// quests' record and is over its processor, with `says` standing
+/// as a presence that names it.
+async fn home_looks_with(says: Value) -> Vec<Value> {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let home = easing_skiff_shared(&socket, &json!({})).await;
+    over_its_processor(&socket);
+    let mut easing = Easing::after(&[], Vec::new(), 1);
+    home.store.start_elsewhere("s-reed", "skiff", says);
+    home.read_sessions();
+    assert_eq!(
+        listed_of(&home, "s-reed"),
+        ("skiff".to_owned(), None, None, None),
+        "it is listed, held by nobody"
+    );
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
+    looks_from(&home, &mut easing, began, (0, 13), true).await
 }
 
 // The same council asked what a node that serves the quests' record
@@ -159,36 +204,82 @@ async fn a_rooms_look_chooses_no_presence_naming_it_whatever_host_it_says() {
 // where no screen can be told, stays as it did.
 #[tokio::test]
 async fn a_look_at_home_chooses_no_presence_naming_home_that_claims_a_fence() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let socket = dir.path().join("skiff").join("work.sock");
-    let home = easing_skiff_shared(&socket, &json!({})).await;
-    over_its_processor(&socket);
-    let mut easing = Easing::after(&[], Vec::new(), 1);
-    let mut says = carried("s-reed", "REED01", ("skiff", "5e551011", "HARBOR"));
-    says["state"] = json!("parked");
-    says["quest"] = json!("QEST-20261115-HARBOR");
-    says["fence"] = json!("strict");
-    says["driven"] = json!(false);
-    says["leases"] = json!({"background": true});
+    let mut says = claiming("parked", "QEST-20261115-HARBOR", "strict");
     says["hosted"] = json!({"host": "work-background", "conversation": "c-reed"});
-    home.store.start_elsewhere("s-reed", "skiff", says);
-    home.read_sessions();
-    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
-    let lines = looks_from(&home, &mut easing, began, (0, 13), true).await;
+    let lines = home_looks_with(says).await;
+    let last = lines.last().expect("a line");
+    assert_eq!(
+        (&last["choice"], &last["why"]),
+        (
+            &json!("nothing"),
+            &json!("whether harbor is on the person's screen can't be told")
+        ),
+        "parked by its own word alone, it reads as ended and is weighed by no look: {last}"
+    );
+    assert!(
+        lines.iter().all(|line| line["choice"] != "carry"),
+        "and no look on the way chose a carry: {lines:?}"
+    );
+}
+
+// The road the host's mend left (see the room's case above): idle,
+// no host said, its window out of focus since the day before by its
+// own word. Home chose it, and its carry was refused as the other's
+// was.
+#[tokio::test]
+async fn a_look_at_home_chooses_no_presence_naming_home_by_what_it_says_of_its_screen() {
+    let mut says = claiming("idle", "QEST-20261115-HARBOR", "strict");
+    says["screen"] = long_out_of_focus();
+    let lines = home_looks_with(says).await;
     let last = lines.last().expect("a line");
     assert_eq!(
         (&last["choice"], &last["why"]),
         (
             &json!("nothing"),
             &json!(
-                "whether harbor is on the person's screen can't be told; REED01 is parked \
-                 where no holder or host would wake it"
+                "whether harbor is on the person's screen can't be told; whether REED01 \
+                 is on the person's screen can't be told"
             )
         ),
-        "it stays as one nobody holds or hosts: {last}"
+        "its word of its screen is no machine's: {last}"
     );
     assert!(
         lines.iter().all(|line| line["choice"] != "carry"),
         "and no look on the way chose a carry: {lines:?}"
     );
+}
+
+// What the whole library said of that mend as it was first written:
+// a node telling of lost lanes read a presence gone from under this
+// machine's own name as a stub only by its body's `relayedFrom`
+// (`lost_moved.rs` holds that case), and with no body read it took
+// the stub for a later going of its lane, so the loss on tern went
+// untold. One listed with an empty presence says nothing of where its
+// session went, whatever it said: a word of the lane gone from
+// under skiff's own name, later than its going from tern and saying
+// no `relayedFrom`, carries no lane on either. On main it did, and
+// kept that loss from the cell that started the lane.
+#[tokio::test]
+async fn a_word_gone_under_this_machines_own_name_carries_no_lane_on() {
+    use super::told_lost::{booked, lane_saying, looks_in, runs_here, started, told_lost};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "m1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let went = jiff::Timestamp::now();
+    let at = json!({"at": went.to_string()});
+    lane_saying(&store, ("0m01", "LANE01"), ("tern", "m1"), 0, &at);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0m01", "tern").expect("let go");
+    let later = went + jiff::SignedDuration::from_mins(2);
+    let word = json!({"session": "0m01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "at": later.to_string()});
+    store.start_elsewhere("0m01", "skiff", word);
+    store.remove_presence("0m01", "skiff").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 13);
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its going from tern is told once: {told:?}");
+    assert!(told[0].contains("on tern, held m1,"), "of tern: {told:?}");
 }

@@ -1676,6 +1676,108 @@ mod tests {
         );
     }
 
+    // A reading of the host's mend (our security reader's, 10 December
+    // 2026): the body of a presence that names its reader was still
+    // handed whole to every reader of a session's presence, so what it
+    // said of its screen, its fence or its wake was read as a
+    // machine's word of it. It is listed with an empty presence, by
+    // what the listing reads into fields of its own, and our council on
+    // that (000259, the same day) asked for the rest held here: the
+    // fields that stay, the record as it is written, one out of reach,
+    // and the wake a parked one names.
+    #[test]
+    fn a_presence_naming_this_machine_is_listed_with_an_empty_presence() {
+        let body = json!({
+            "session": "01a1", "addresses": ["KESTRL", "OSPREY"],
+            "at": "2026-12-10T04:00:00Z", "title": "Lay the keel", "step": "caulking",
+            "worksOn": "the keel", "quest": "QEST-20261115-HARBOR",
+            "orchestratedBy": "HARBOR",
+            "terminal": {"driverId": "kitty", "value": "7", "scope": "1"},
+            "screen": {"focused": false, "since": "2026-12-09T04:00:00Z"},
+            "driven": false, "fence": "strict", "wake": "/run/holds/5e551011.wake",
+        });
+        let read = |out: Option<i64>| Presence {
+            session: "01a1".to_owned(),
+            body: body.clone().into(),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: out,
+        };
+        let here = session(&read(None), "skiff").expect("a presence reads");
+        assert_eq!(
+            *here.presence,
+            json!({}),
+            "one that names its reader, no word of it"
+        );
+        assert_eq!(
+            (here.id.as_str(), here.address.as_str(), here.state),
+            ("01a1", "KESTRL", State::Idle),
+            "and it is listed still, by its id, its address and how it says it stands"
+        );
+        assert_eq!(
+            (
+                here.title.as_deref(),
+                here.step.as_deref(),
+                here.working_on.as_deref(),
+                here.quest.as_deref(),
+                here.orchestrated_by.as_deref(),
+                here.window.is_some(),
+            ),
+            (
+                Some("Lay the keel"),
+                Some("caulking"),
+                Some("the keel"),
+                Some("QEST-20261115-HARBOR"),
+                Some("HARBOR"),
+                false,
+            ),
+            "what is read into a field of its own stays, but for a window"
+        );
+        assert!(
+            !here.goes_by("OSPREY"),
+            "and it goes by its address alone, its other names unread"
+        );
+        let written = serde_json::to_value(&here).expect("a record");
+        assert_eq!(
+            written["presence"],
+            json!({}),
+            "the record as it is written keeps the field, empty"
+        );
+        let away = session(&read(Some(1_765_339_200_000)), "skiff").expect("a presence reads");
+        assert_eq!(
+            (away.state, &*away.presence),
+            (State::Unreachable, &json!({})),
+            "one marked out of reach is listed so, with as little"
+        );
+    }
+
+    // The wake that reading named: on main a steer to the address of a
+    // presence naming its reader, saying it is parked and naming the
+    // wake of another session's live hold, was answered by that file.
+    #[test]
+    fn a_parked_presence_naming_this_machine_names_no_wake() {
+        let held = Path::new("/run/skiff/work.sock.held");
+        let wake = crate::hold::wake(held, "5e551011");
+        let read = Presence {
+            session: "01a1".to_owned(),
+            body: json!({
+                "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+                "state": "parked", "wake": wake,
+            })
+            .into(),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let here = session(&read, "skiff").expect("a presence reads");
+        assert_eq!(here.state, State::Ended, "parked, it reads as ended");
+        assert_eq!(
+            crate::steer::wake_among(&here, None, held, |_, _| Some(true)),
+            None,
+            "and the hold it names, live, is woken by no word of it"
+        );
+    }
+
     // What that mend must not take: this machine's own presence, which
     // names no machine, and another machine's, as its link wrote it,
     // are listed with their body whole.

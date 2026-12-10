@@ -533,9 +533,14 @@ areas sharing one would hide one from a reader:
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
-  is listed as its link wrote it. A look easing the machine, a
-  room's or home's, chooses no such session, whatever host or
-  fence its body says: nobody holds or hosts it.
+  is listed as its link wrote it. Nor is any other word of its
+  body read: it is listed with an empty presence, so a look easing the
+  machine chooses no such session. On a room that is walked for
+  a background host and one on a screen, idle, idle with a window
+  long out of focus, and parked; at home for one parked that
+  claims a fence and a background host, and for one idle that
+  says its window long out of focus. And a word gone from under
+  this machine's own name carries no lost lane on.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that
