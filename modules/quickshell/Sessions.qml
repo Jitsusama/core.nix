@@ -5214,8 +5214,7 @@ Singleton {
                     + (asked ? `opened to wait for its host, on ${on}`
                         : `kept, since ${root.unaskedSaid(one.place.named)}`));
             } else if (one.session.held && !one.session.presence?.hosted) {
-                if (!attach(one.session.held, one.into))
-                    kept[one.id] = one.place;
+                attach(one.session.held, one.into);
             } else if (root.refusedOwn(viewerOf(one.session.presence))) {
                 const id = String(one.session.presence?.session ?? "");
                 kept[id] = keptPlaces[id];

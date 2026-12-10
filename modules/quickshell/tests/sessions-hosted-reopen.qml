@@ -1652,15 +1652,15 @@ ShellRoot {
         // Go To has just asked a window to join its hold, which the node
         // hasn't named yet: a Reopen opens no second.
         asks() {
-            Sessions.attach("h-a", null);
+            root.attached = [Sessions.attach("h-a", null)];
             root.listings = [holdOf("h-a", "s-gone-to")];
             root.classed = Sessions.reopened({ id: "s-gone-to" }, "/tmp", "", null);
         },
         holds(spawned) {
             Expect.expect("a Reopen opens no window on a hold Go To joined moments ago",
                 spawned.length === 1 && spawned[0].endsWith("harbour h-a")
-                && !spawned[0].includes(root.classed),
-                spawned.join("\n"));
+                && !spawned[0].includes(root.classed) && root.attached[0] === true,
+                `${root.attached[0]}\n${spawned.join("\n")}`);
             return true;
         }
     }, {
@@ -1670,11 +1670,12 @@ ShellRoot {
             root.classed = Sessions.reopened({ id: "s-rejoined" }, "/tmp", "", null);
         },
         holds(spawned) {
-            Sessions.attach("h-b", null);
+            const joined = Sessions.attach("h-b", null);
             const now = Niri.spawns.slice(root.spawnedBefore);
-            Expect.expect("Go To opens no window on a hold a Reopen joined moments ago",
-                now.length === 1 && now[0].endsWith(joins(root.classed, "h-b")),
-                now.join("\n"));
+            Expect.expect("Go To opens no window on a hold a Reopen joined moments ago, and "
+                + "answers that one joins it",
+                now.length === 1 && now[0].endsWith(joins(root.classed, "h-b"))
+                && joined === true, `${joined}\n${now.join("\n")}`);
             return spawned.length === 1;
         }
     }, {
