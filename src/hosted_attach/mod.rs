@@ -794,6 +794,9 @@ impl<R: AsyncBufRead + Unpin> Frames<R> {
     }
 
     /// The next frame, or none once the connection ends between frames.
+    /// A line with no end is one of two faults, each said as what it
+    /// is: past the longest a frame may be, or one the host ended the
+    /// connection inside, with how many bytes of it had come.
     async fn next(&mut self) -> io::Result<Option<Value>> {
         let room = (LONGEST_FRAME + 1).saturating_sub(self.line.len());
         let limit = u64::try_from(room).unwrap_or(u64::MAX);
@@ -806,16 +809,24 @@ impl<R: AsyncBufRead + Unpin> Frames<R> {
             return Ok(None);
         }
         if line.pop() != Some(b'\n') {
-            return Err(broken("a frame longer than 1 MiB, or cut short"));
+            // The byte taken off was the frame's own.
+            let came = line.len() + 1;
+            if came > LONGEST_FRAME {
+                return Err(broken("sent a frame longer than 1 MiB"));
+            }
+            let bytes = if came == 1 { "byte" } else { "bytes" };
+            let ended = format!("ended the connection {came} {bytes} into a frame");
+            return Err(broken(&ended));
         }
         serde_json::from_slice(&line)
             .map(Some)
-            .map_err(|_| broken("a frame that isn't JSON"))
+            .map_err(|_| broken("sent a frame that isn't JSON"))
     }
 }
 
-fn broken(what: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("the host sent {what}"))
+/// A connection broken by what the host `did`.
+fn broken(did: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, format!("the host {did}"))
 }
 
 #[cfg(test)]
