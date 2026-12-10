@@ -3377,6 +3377,19 @@ The lines are:
     a machine whose own way is held as its own word, which is why it
     says that first, a way held as its maker's word counting so only
     once its machine has said the same way over this very link;
+    an end let in by a key pinned from a way its line says a
+    machine passed on, which nothing else held to its name,
+    counts so only while the way held is the very way that key
+    was pinned from, whichever machine it is held as heard from
+    by then, since a link such a key let in outlives the record
+    the key was pinned from. That way is the one kept under the
+    end's name as its link begins, or else as it first says
+    ways, where it is held as heard from the machine the line
+    names, or, where the line names the end's own machine or the
+    one `made-by` keeps, from either of those two; where no such
+    way is kept then, none counts while that link stands, but
+    where the line names one of those two, for which it is looked
+    for again each time the end says ways, until one is kept;
     and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
     said it. One naming the machine `made-by` keeps, in whatever
@@ -4034,12 +4047,15 @@ Three seams shape a link:
   by, an ASCII letter and then ASCII letters, digits and `-`, as in
   `MYCELIUM_FROM_A_WAY=MAKER`, it names the machine the way was
   heard from, and what writes the line writes that name, or `1`
-  where it names none. The name is read for one thing: where it is,
+  where it names none. The name is read for two things. Where it is,
   letter for letter, the machine this one's record of its maker
   names, laid as the machine was made and not kept on an end's
   first word, NAME's node is heard under its machine's name
   (below, where a worker's lines are taken), the maker's word of a
-  room being what its own dial of it is. All above holds of such a key as of
+  room being what its own dial of it is. And it says which record
+  the key's way is looked for in, which decides whether a way NAME
+  passes on is kept (`Ways`, above), where a line that names none
+  leaves that to whatever record stands. All above holds of such a key as of
   any way's. A build from before the name reads any word as set.
   Nor is a session on another machine opened
   through HERE for it ([A Held Session](#a-held-session)): `attach

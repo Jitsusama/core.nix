@@ -13,6 +13,9 @@
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
+//! An end let in by a key pinned from a way passed on has said its
+//! own only while the way kept is the one that key was pinned from
+//! ([`Passing::let_in_by_a_way`]).
 //! The time of a way held moves on the word of the end it was heard
 //! from alone, so no end keeps another's name on a way
 //! ([`Passing::moved`]).
@@ -37,7 +40,7 @@ use jiff::{SignedDuration, Timestamp};
 
 use super::ways::{
     AHEAD_AT_MOST, Heard, KEPT_IN, LAPSES_AFTER, MOST_HELD, MOST_SAID, Said, Unkept, Way, fits,
-    held_in, keep_one, kept,
+    held_in, keep_one, kept, now,
 };
 use crate::share::exchange::Places;
 
@@ -119,6 +122,26 @@ impl Maker {
     }
 }
 
+/// What the key that let a link's other end in was pinned from, as
+/// the passing of ways over that link holds it
+/// ([`Passing::let_in_by_a_way`]).
+#[derive(Debug)]
+enum Pinned {
+    /// Nothing the line that let it in names a machine for: a hand,
+    /// a dial, or a way whose line names none.
+    ByNone,
+    /// A way this machine passed on, which is yet to be found among
+    /// the ways kept.
+    PassedOn(String),
+    /// This way.
+    To(Way),
+    /// A way no longer kept as that machine's word once the link
+    /// could look, that machine being neither the end's own nor
+    /// the one that made this one: no way kept is known to be the
+    /// key's.
+    Gone,
+}
+
 /// One link's passing of ways between this machine and the other end's.
 #[derive(Debug)]
 pub struct Passing {
@@ -135,6 +158,10 @@ pub struct Passing {
     /// ([`Self::named_ahead`]): only then does its word of its own
     /// way write a record anew or change the way held.
     named_ahead: bool,
+    /// What the key that let the other end in was pinned from,
+    /// where the line that let it in names the machine that passed
+    /// a way on ([`Self::let_in_by_a_way`]).
+    pinned: Pinned,
     /// Whether the link's log was told that ways are let go over it.
     let_go: bool,
     /// The way last said to the other end or heard from it for each
@@ -166,6 +193,7 @@ impl Passing {
             other: other.to_owned(),
             made_it,
             named_ahead: false,
+            pinned: Pinned::ByNone,
             let_go: false,
             told: BTreeMap::new(),
             read: None,
@@ -187,6 +215,73 @@ impl Passing {
     /// link stands. Until it is told so, none did.
     pub const fn named_ahead(&mut self, held: bool) {
         self.named_ahead = held;
+    }
+
+    /// Tells that the key which let the other end in was pinned
+    /// from a way `passer` passed on to this machine, as the line
+    /// that let it in says. The key is that way's, so the way kept
+    /// under the end's name vouches for it only while it is that
+    /// very way ([`Self::vouched`]), whichever machine it is held
+    /// as heard from by then: that name moves under a link that
+    /// stands, as the maker's word takes a record back or a
+    /// machine's own takes it past its maker's silence, and the
+    /// way does not. Told once, as the link begins: a key lets a
+    /// link in the once, and the way is looked for then
+    /// ([`Self::pin`]). A line that names no machine tells nothing
+    /// here, and its end is vouched for as any other, by whatever
+    /// record stands: what writes such lines from before they
+    /// named one still links its rooms.
+    pub fn let_in_by_a_way(&mut self, passer: &str) {
+        self.pinned = Pinned::PassedOn(passer.to_owned());
+        self.pin(now(), None);
+    }
+
+    /// Finds the way the other end's key was pinned from, where a
+    /// line named its passer and it isn't found yet: the way kept
+    /// under the end's name as of `now`, where it is held as heard
+    /// from that passer. A key whose line names the end's own
+    /// machine, or `maker`, the one that made this one, was pinned
+    /// from a word of one of those two, and the record may be the
+    /// other's by now with the way as it was, so the way held as
+    /// heard from either is that key's. A line naming any other
+    /// machine has its way only in a record heard from that
+    /// machine: one heard from another since, the machine's own
+    /// once something held it, is no way this key was pinned from
+    /// (our council 000034: F1, F6, F12). As the link begins no
+    /// maker is known, so a way not found then is looked for once
+    /// more, as the end first says ways and before any is judged;
+    /// not found then either, none is the key's while this link
+    /// stands, where the line names such another machine. Where it
+    /// names the end's own or its maker, the way is looked for at
+    /// each ways said until one is found: a room beside this one
+    /// may hold the name on the record as a room long gone links
+    /// anew, until the maker's word or the room's own takes it
+    /// back, and that key is no less the word of one of those two
+    /// for it (our council 000043: F60). A record that is there
+    /// and isn't taken, for its reading failed or this machine's
+    /// clock is hours behind it, settles nothing: it is looked for
+    /// again at the next ways said, as the fault may be gone by
+    /// then (our council 000042: F44).
+    fn pin(&mut self, now: Timestamp, maker: Option<&Maker>) {
+        let Pinned::PassedOn(passer) = &self.pinned else {
+            return;
+        };
+        let near = |name: &str| {
+            name == self.other || matches!(maker, Some(Maker::Another(made)) if made == name)
+        };
+        let held = match kept(&self.folder.join(&self.other), &self.other, now) {
+            Ok(held) => held,
+            Err(Unkept::Refused(_)) => return,
+            Err(Unkept::None | Unkept::Empty | Unkept::NoWay(_) | Unkept::Lapsed(_)) => None,
+        };
+        let way = held
+            .filter(|held| held.from == *passer || (near(passer) && near(&held.from)))
+            .map(|held| held.way);
+        match way {
+            Some(way) => self.pinned = Pinned::To(way),
+            None if maker.is_some() && !near(passer) => self.pinned = Pinned::Gone,
+            None => {}
+        }
     }
 
     /// Whether the link's log is yet to be told that ways are let go
@@ -313,6 +408,21 @@ impl Passing {
     /// said that waited ([`Self::wait`]), and tells the log once of
     /// each way let go.
     pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, maker: &Maker) {
+        // Before any word is judged: the end's own may move whom
+        // its way is held as heard from. A maker's record that
+        // can't be read finds nothing and settles nothing. Nor
+        // does a look at which nothing was said and nothing waits:
+        // the link reads no record of its maker for one, so what
+        // it says of the maker then is no word that there is none,
+        // and a way the maker holds would be settled as gone by
+        // whichever came first, the look or the end's first ways
+        // (our council 000042: F25, F38 and F43).
+        if !(said.is_empty() && self.waiting.is_empty()) {
+            self.pin(
+                now,
+                Some(maker).filter(|maker| !matches!(maker, Maker::Unread(_))),
+            );
+        }
         let waited = std::mem::take(&mut self.waiting);
         let waited = waited.into_iter().map(|(_, said)| said);
         for said in waited.chain(said.into_iter().take(MOST_HELD)) {
@@ -594,11 +704,29 @@ impl Passing {
     /// link with this machine, and that way stands as of `now`: the
     /// way kept for it was heard from it, or from `maker`, the
     /// machine that made this one, and is the one it said over this
-    /// link ([`Self::stands_as_its_makers`]).
+    /// link ([`Self::stands_as_its_makers`]). Where the key that
+    /// let the end in was pinned from a way its line names the
+    /// passer of, and nothing else held it to its name
+    /// ([`Self::named_ahead`]), the way kept vouches for it only
+    /// while it is the very way that key was pinned from
+    /// ([`Self::pin`]): a link the key let in outlives the record,
+    /// and a way kept since under the name, the machine's own once
+    /// something held it, is no word of the end this key let in
+    /// (our council 000034: F1, F6, F12). Whom that way is held as
+    /// heard from may move meanwhile, and the end is the same
+    /// machine through it (our council 000039: F1, F8, F16, F20).
     fn vouched(&self, now: Timestamp, maker: &Maker) -> bool {
         let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
             return false;
         };
+        let its_keys = match &self.pinned {
+            Pinned::ByNone => true,
+            Pinned::To(way) => *way == held.way,
+            Pinned::PassedOn(_) | Pinned::Gone => false,
+        };
+        if !self.named_ahead && !its_keys {
+            return false;
+        }
         if held.from == self.other {
             return true;
         }
@@ -638,6 +766,7 @@ mod tests {
             other: "osprey".to_owned(),
             made_it: false,
             named_ahead: true,
+            pinned: Pinned::ByNone,
             let_go: false,
             told: BTreeMap::new(),
             read: None,
@@ -1659,6 +1788,7 @@ mod tests {
         ];
         for maker in makers {
             let dir = tempfile::tempdir().expect("a temporary folder");
+            let before = crate::lines::said().len();
             let mut passing = with_osprey_unheld(dir.path());
             passing.hear(vec![says("osprey", now)], now, &maker);
             passing.hear(vec![says("osprey", now)], now, &maker);
@@ -1666,7 +1796,10 @@ mod tests {
                 !dir.path().join("osprey").exists(),
                 "no record is written on the word of an end nothing held, made by {maker:?}"
             );
-            let told = passing.refused.iter();
+            // The lines said, since what the link keeps of them holds
+            // each once however often it is said.
+            let said = crate::lines::said();
+            let told = said.iter().skip(before);
             let told: Vec<_> = told.filter(|line| line.contains("osprey's own")).collect();
             assert_eq!(told.len(), 1, "and the log is told so once: {told:?}");
         }
@@ -1789,10 +1922,13 @@ mod tests {
         );
     }
 
-    // An end whose own word was let go has said no way that stands,
-    // so a way it passes on is kept no more than its own.
+    // Where none is held for its name, an end whose own word was let
+    // go has no way that stands, so a way it passes on is kept no
+    // more than its own. No more than that is pinned here: the
+    // machine that made this one is believed of every name, held
+    // to its own or not (our council 000034, F18).
     #[test]
-    fn an_unheld_end_whose_own_word_was_let_go_passes_no_way_on() {
+    fn an_unheld_end_none_is_held_for_that_made_no_machine_here_passes_no_way_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
         let maker = Maker::Another("heron".to_owned());

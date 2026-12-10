@@ -3936,7 +3936,9 @@ enum Lending {
 /// machine: a way is kept by who said it, and such an end is whichever
 /// machine its hello says. So is the far end of a dialled line while
 /// the ways kept speak against it ([`reached::Unheld`]), over which
-/// the end neither says nor keeps any.
+/// the end neither says nor keeps any. It is told which machine
+/// passed on the way that pinned the key the other end came in by,
+/// where its line names one ([`ways::Passing::let_in_by_a_way`]).
 fn ways_of(
     starting: Option<&Starting>,
     membership: &impl Membership,
@@ -3951,7 +3953,15 @@ fn ways_of(
     if !(here.ways && other.ways) || (dialled && !membership.proves()) {
         return None;
     }
-    ways::Passing::over(&here.machine, &other.machine, releases).map(Box::new)
+    let mut passing = ways::Passing::over(&here.machine, &other.machine, releases)?;
+    // A key pinned from a way passed on is the word of the machine
+    // that passed it on: where the line that let it in names that
+    // machine, the passing finds the way by it, and holds what
+    // vouches for the end to that very way.
+    if let Some(passer) = membership.passed_on_by() {
+        passing.let_in_by_a_way(passer);
+    }
+    Some(Box::new(passing))
 }
 
 /// The gates this machine answers its workers, if its node names any.
