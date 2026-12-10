@@ -2285,16 +2285,23 @@ QtObject {
             .map(one => typeof one === "string" ? one : JSON.stringify(one)).join("\n");
         expect("a hold resumes the session its command names, by id or by its log's path",
             ["s-plain", "s-script", "s-equals", "01a22da8-30f3-763c-a199-99f6dbcf9629", "s-stem",
-                "s-spaced", "s-given", "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-unnamed",
-                "s-text", "s-model", "s-dashed", ""]
+                "s-spaced", "s-given", "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-text",
+                "s-model", "s-dashed", "s-unnamed", ""]
                 .map(id => SessionStarts.holdResuming(holdsListed, id)),
             [{ id: "h-2", windowed: false }, { id: "h-3", windowed: true },
                 { id: "h-4", windowed: false }, { id: "h-5", windowed: false },
                 { id: "h-8", windowed: false }, { id: "h-11", windowed: false },
                 { id: "h-13", windowed: false }]
-                .concat(Array(5).fill({ id: "", windowed: false }),
+                .concat(Array(4).fill({ id: "", windowed: false }),
                     [{ id: "", windowed: false, unnamed: true, said: "--host" },
+                        { id: "", windowed: false, unnamed: true, said: "" },
                         { id: "", windowed: false }]));
+        expect("a hold nothing may join, listed first, hides none a window can join",
+            SessionStarts.holdResuming([{ id: "--x", command: ["pi", "--session", "s-twice"] },
+                { command: ["pi", "--session", "s-twice"] },
+                { id: "h-ok", command: ["pi", "--session", "s-twice"], joined: 1 }]
+                .map(one => JSON.stringify(one)).join("\n"), "s-twice"),
+            { id: "h-ok", windowed: true });
         expect("only a shell's script is read by its words: a person's words, and pi's own "
             + "-c, name none",
             ["s-said", "s-pis-own"].map(id => SessionStarts.holdResuming(holdsListed, id).id),
@@ -2309,7 +2316,7 @@ QtObject {
             ["h-16", "h-17", "", "h-18", false]);
         expect("the harness's waiting join is read as a pi's hold, since with no host it "
             + "runs that pi",
-            [undefined, { seated: {}, hosted: [] }]
+            [undefined, { seated: {}, hosts: () => false }]
                 .map(here => SessionStarts.holdResuming(holdsListed, "s-waiting", here).id),
             ["h-19", "h-19"]);
         // Joel's own again: a hold whose pi moved on to another session.
@@ -2319,7 +2326,7 @@ QtObject {
             { here: false, held: "h-4", presence: { session: "s-far" } },
             { here: true, held: null, presence: { session: "s-unheld" } },
             { here: true, held: "h-8", presence: {} }, null];
-        const seated = { seated: SessionStarts.seatedIn(seats), hosted: [] };
+        const seated = { seated: SessionStarts.seatedIn(seats), hosts: () => false };
         expect("a hold another session sits in resumes none, whatever its command names",
             ["s-plain", "s-script", "s-equals", "s-stem", "s-moved-on"]
                 .map(id => SessionStarts.holdResuming(holdsListed, id, seated).id),
@@ -2345,11 +2352,25 @@ QtObject {
                     { session: "s-unread", host: "h-bg", pid: 7 }]]);
         expect("a viewer's hold resumes its session only while a host here runs it, or it "
             + "sits in the hold itself",
-            [undefined, { seated: {}, hosted: [] }, { seated: {}, hosted: ["s-viewed"] },
-                { seated: { "h-12": "s-viewed" }, hosted: [] },
-                { seated: { "h-12": "s-other" }, hosted: ["s-viewed"] }]
+            [undefined, { seated: {}, hosts: () => false }, { seated: {}, hosts: () => true },
+                { seated: { "h-12": "s-viewed" }, hosts: () => false },
+                { seated: { "h-12": "s-other" }, hosts: () => true }]
                 .map(here => SessionStarts.holdResuming(holdsListed, "s-viewed", here).id),
             ["", "", "h-12", "h-12", "h-12"]);
+        // Its answer is read from a host's list on disk, the shell
+        // standing still as it is.
+        const hostsAsked = [];
+        const asking = held => ({ seated: held, hosts: id => {
+            hostsAsked.push(id);
+            return true;
+        } });
+        expect("whether a host runs a session is asked only for a viewer's hold of it "
+            + "that it doesn't sit in itself",
+            [["s-plain", "s-script", "s-waiting", "s-none", "s-viewed"]
+                .map(id => SessionStarts.holdResuming(holdsListed, id, asking({})).id),
+                SessionStarts.holdResuming(holdsListed, "s-viewed",
+                    asking({ "h-12": "s-viewed" })).id, hostsAsked],
+            [["h-2", "h-3", "h-19", "", "h-12"], "h-12", ["s-viewed"]]);
         expect("nothing listed resumes nothing",
             [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
             [{ id: "", windowed: false }, { id: "", windowed: false }]);
