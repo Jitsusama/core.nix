@@ -77,6 +77,7 @@ pub fn operated<T>(screen: &Term<T>, cursor: Point, taken: Taken, times: u32) ->
             return moved::moved(screen, cursor, motion, times).unwrap_or(nothing);
         }
         Taken::End { back } => return moved::ended(screen, cursor, back),
+        Taken::Line => return moved::to_line(screen, cursor, times),
         Taken::Of(object) => object,
     };
     let alone = (cursor, cursor);

@@ -893,8 +893,9 @@ group = "copying"
 # A count is that many of the motion. Y is `y $`, as his editor maps
 # it. `y ^` takes to the line's first letter from either side of it.
 # `y G` and `y g g` take whole lines to the last line and the first,
-# and after `y g g` the cursor rests on the first; neither takes a
-# count yet, which names a line. A search isn't here yet.
+# and after `y g g` the cursor rests on the first; after a count
+# either takes them to the line it names, the one the cursor's own
+# `G` goes to after that count. A search isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
