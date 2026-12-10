@@ -273,6 +273,14 @@ pub trait Membership: Send + Sync + 'static {
         false
     }
 
+    /// The name the key that proves the other end is pinned to,
+    /// where a key proves it ([`Proven`]): the one name that key
+    /// lets in, for what asks a name ahead of [`Self::admit`] to
+    /// hold the key to. None is said, unless the membership says so.
+    fn keyed_to(&self) -> Option<&str> {
+        None
+    }
+
     /// Why the end this membership admitted is admitted no longer, if
     /// it isn't, for a link that stands to end saying it. None is
     /// turned away once admitted, unless the membership says so.
@@ -475,6 +483,10 @@ impl<M: Membership> Membership for Holding<M> {
         self.by.keeps_copies()
     }
 
+    fn keyed_to(&self) -> Option<&str> {
+        self.by.keyed_to()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         (self.other.get())
             .and_then(|other| self.held_off(other))
@@ -599,6 +611,10 @@ impl<M: Membership> Membership for Proven<M> {
         self.by.pinned()
     }
 
+    fn keyed_to(&self) -> Option<&str> {
+        Some(&self.far)
+    }
+
     fn withdrawn(&self) -> Option<String> {
         self.by.withdrawn()
     }
@@ -642,6 +658,10 @@ impl<M: Membership> Membership for FromAWay<M> {
         Pinned::FromAWay
     }
 
+    fn keyed_to(&self) -> Option<&str> {
+        self.0.keyed_to()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
     }
@@ -678,6 +698,10 @@ impl<M: Membership> Membership for KeepsCopies<M> {
 
     fn keeps_copies(&self) -> bool {
         self.0.proves() && self.0.pinned() == Pinned::ByAHand
+    }
+
+    fn keyed_to(&self) -> Option<&str> {
+        self.0.keyed_to()
     }
 
     fn withdrawn(&self) -> Option<String> {

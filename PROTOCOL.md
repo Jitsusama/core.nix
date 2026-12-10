@@ -3786,14 +3786,19 @@ Three seams shape a link:
   that machine refuses it, and the refusal is kept as there. A
   far end let in by such a line that says another name is refused
   too, so a line that gives the word to another name makes no
-  plain link of it. On that one link no record of NAME is kept:
+  plain link of it; and one let in by such a line for another
+  name that says NAME is refused as the name is asked, kept as
+  those are, with nothing kept under NAME. On that one link no
+  record of NAME is kept:
   what it says of its machine is heard and put nowhere, so
   placement and carries, which go by the records a store holds,
   find no machine of that name, and no word that lists machines
   lists it. All else crosses that link as any machine's. A record
   an earlier link left of NAME is taken away as the node starts
   and as the link is let in, said once each: `the record an
-  earlier link left of NAME is taken away`. As the link is let in
+  earlier link left of NAME is taken away`. One that can't be
+  taken away is said, and the link let in writes it back as
+  ready no more. As the link is let in
   the log says `NAME is linked as the machine this node is told
   keeps copies of the quests shared with this machine, let in by
   a key whose line says so: no record of it is kept`. Both words
@@ -3802,11 +3807,19 @@ Three seams shape a link:
   leaves nothing out: a node given no such name links that
   machine as any other, its record kept as ready, as a build
   before this one does, and as a node started again without the
-  word does from then on. So the start line and the file of keys
+  word does from then on, for each link let in after that start:
+  a link let in under the word goes on leaving the record out
+  until it ends, so going back ends that machine's link once
+  too. The word is taken off the start line before a build from
+  before this one is run, which refuses a start line that holds
+  it. So the start line and the file of keys
   are to be the node's account's or root's alone to write:
   whoever writes either says which machine that is. A node given
   `--ssh-keeps-copies` too goes by that word, says once that the
-  other is not taken, and starts; one given its own name takes no
+  other is not taken, and starts, saying too, where the two name
+  different machines, that NAME, where it is another machine than
+  this one, is then linked as any machine, its record kept as
+  ready; one given its own name takes no
   such word and says so. The node says the name to a link that
   comes in as `copies_in`, beside `copies`
   ([The Socket](#the-socket)); beside a node of a build before
@@ -3814,7 +3827,8 @@ Three seams shape a link:
   that came in before its node was started with the word is told
   nothing of it, and keeps what that machine says as ready until
   it ends: where a node first takes the word, that machine's link
-  to it is ended once. Nothing the machine that dials reads rests
+  to it is ended once, as the node says where it takes a record
+  away at its start. Nothing the machine that dials reads rests
   on `copies_in`.
   One of a node's own `--ssh` destinations may be named as the machine
   that keeps copies of the quests this node shares, with the name that
