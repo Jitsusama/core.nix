@@ -829,28 +829,113 @@ QtObject {
         Expect.same("the word it names is the one a colon after keeps the place by",
             colons.map(([line]) => voided(line)),
             colons.map(([, after]) => after === "" ? "void" : `void: colon after ${after}`));
-        const typedAt = (line, after) => line.split(" ")
-            .map(word => word.replace(/^\u201c|\u201d$/gu, "") === after ? `${word}:` : word)
-            .join(" ");
+        // The colon typed as he'd type it reading the foot: right after the first place
+        // his line holds the word named, whatever rounds it. Typed after what rounds it,
+        // as the try once was, a closing bracket made a face of it.
+        const typedAt = (line, after) => line.replace(after, () => `${after}:`);
+        const strays = lines => lines.filter(([line, after]) => {
+            const now = saidIn(line, false);
+            const then = saidIn(typedAt(line, after), false);
+            return !Starts.begins(typedAt(line, after)) || now.place !== then.place
+                || now.named !== then.named;
+        });
         Expect.same("and each of those lines, the colon typed there, starts at the same place",
-            colons.filter(([, after]) => after !== "").filter(([line, after]) => {
-                const now = saidIn(line, false);
-                const then = saidIn(typedAt(line, after), false);
-                return !Starts.begins(typedAt(line, after)) || now.place !== then.place
-                    || now.named !== then.named;
-            }), []);
+            strays(colons.filter(([, after]) => after !== "")), []);
+        // A word named inside a bracket or a quote takes its colon ahead of what closes
+        // it, where a colon after the bracket's closing is tried no more: "(cell:)" is a
+        // face and starts nothing, so over that line the foot names a word further on,
+        // as it does past "[core.nix]", whose closing is a face's mouth too. And a word
+        // that stands earlier in his line too is never the one named: the colon typed
+        // after the first of them is another line than the one tried.
+        const rounded = [["start a (cell) to mend the a ?? b fallback", "to"],
+            ["start a \"cell\" to mend the a ?? b fallback", "cell"],
+            ["start a cell in [core.nix] to mend the a ?? b fallback", "to"],
+            ["start a cell (in core.nix) to mend the a ?? b fallback", "to"],
+            ["start a cell in core.nix, core.nix being red: why a ?? b", "core.nix"]];
+        Expect.same("a word named in a bracket or a quote is one a colon inside it starts by",
+            rounded.map(([line]) => voided(line)),
+            rounded.map(([, after]) => `void: colon after ${after}`));
+        Expect.same("and each of those, the colon typed there, starts at the same place",
+            strays(rounded), []);
+        Expect.same("a word that stands earlier in his line too is not the one named",
+            voided("start a cell in [core.nix] core.nix to mend the a ?? b fallback"), "void");
         Expect.same("a word it names is said as any of his is, what isn't plain a mark",
             voided("start a cell in caf\u00e9 to mend the a ?? b fallback",
                 { wheres: [{ start: "caf\u00e9" }], zones: [], cut: false, heard: true }),
             "void: colon after caf?");
-        // A repository is a place only by the list: with the places not heard, a line
-        // putting something by "in" is told the void alone, and any other as before.
+        // A place is one only by the list: with the places not heard, a line putting
+        // something by "in", or holding a //path past its thing whatever word puts it,
+        // is told the void alone, and any other as before.
         const awaited = { wheres: [], zones: [], cut: false, heard: false };
+        const lagoon = "start a cell on zone //system/scm/lagoon to mend the a ?? b";
         Expect.same("with the places unheard, a line that puts one by in names no colon",
             [voided("start a cell in core.nix to mend the a ?? b fallback", awaited),
+                voided(lagoon, awaited),
+                voided("start a cell to mend the a ?? b fallback in //system/reef", awaited),
                 voided("start a cell to mend the a ?? b fallback", awaited),
                 Colon.saidAsking("start a cell to mend the a ?? b fallback", tellings, undefined)],
-            ["void", "void: colon after cell", "void: colon after cell"]);
+            ["void", "void", "void", "void: colon after cell", "void: colon after cell"]);
+        // Heard, the zone is the word named; and one put too far past the thing for a
+        // colon after it to set a task off has no colon that keeps it, so none is named.
+        Expect.same("heard, the same line names the zone it puts, where a colon there starts",
+            [voided(lagoon), voided(lagoon.replace("on zone", "on the world zone"))],
+            ["void: colon after //system/scm/lagoon", "void"]);
+        // A list cut short may lack a repository for good, so by "in" it names none
+        // either; a //path it passes on to the node unlisted, so that one it still names.
+        const short = { wheres: zones, zones: nodes, cut: true, heard: true };
+        Expect.same("with the list cut short, a line that puts one by in names no colon",
+            [voided("start a cell in core.nix to mend the a ?? b fallback", short),
+                voided("start a cell in the morning to mend the a ?? b fallback", short),
+                voided("start a cell at //system/reef to mend the a ?? b fallback", short),
+                voided("start a cell to mend the a ?? b fallback", short)],
+            ["void", "void", "void: colon after //system/reef", "void: colon after cell"]);
+        // Where the line says the start a colon would make begins nowhere, none is
+        // named: asked with the very words tried, and only of a try that would start.
+        const triedSo = [];
+        const beginning = say => Object.assign({}, heard, { begun: tried => {
+            triedSo.push(tried);
+            return say;
+        } });
+        Expect.same("a colon whose start would begin nowhere is never named",
+            [voided("start a cell to mend the a ?? b fallback", beginning(false)),
+                voided("start a cell to mend the a ?? b fallback", beginning(true)),
+                voided("start a cell or wait?", beginning(true)), triedSo],
+            ["void", "void: colon after cell", "void",
+                ["start a cell: to mend the a ?? b fallback",
+                    "start a cell to: mend the a ?? b fallback",
+                    "start a cell: to mend the a ?? b fallback"]]);
+        // It begins somewhere at a place worked out for it, or where Return asks him
+        // where; nowhere with the places on their way, unlisted or none.
+        const somewhere = (place, how) => Colon.somewhere(Starts.aheadOf(place, false, how),
+            ["core.nix", "world"]);
+        Expect.same("a start begins somewhere at a place, or where Return asks him where",
+            [somewhere("core.nix", { places: 4, asking: false, asked: true, unlisted: "" }),
+                somewhere("", { places: 4, asking: false, asked: true, unlisted: "" }),
+                somewhere("", { places: 4, asking: true, asked: true, unlisted: "" }),
+                somewhere("", { places: 0, asking: false, asked: true, unlisted: "" }),
+                somewhere("", { places: 0, asking: false, asked: true, unlisted: "down" }),
+                somewhere("", { places: 4, asking: false, asked: true, unlisted: "",
+                    named: "nowhere" }),
+                Colon.somewhere(null, ["core.nix", "world"]),
+                Colon.somewhere(Starts.aheadOf("", false, { places: 4, asked: true }),
+                    ["core.nix"])],
+            [true, true, false, false, false, false, false, false]);
+        // The places count as heard as a start's own foot counts them: a list held is
+        // one, whatever became of an ask since, and with none held only an ask answered.
+        Expect.same("the places are heard with a list held, or an ask answered with none",
+            [Colon.heard({ places: 3, asking: true, asked: false, unlisted: "down" }),
+                Colon.heard({ places: 0, asking: false, asked: true, unlisted: "" }),
+                Colon.heard({ places: 0, asking: true, asked: true, unlisted: "" }),
+                Colon.heard({ places: 0, asking: false, asked: false, unlisted: "" }),
+                Colon.heard({ places: 0, asking: false, asked: true, unlisted: "down" })],
+            [true, true, false, false, false]);
+        // What rounds a place's name is walked off each end and nothing further in,
+        // and a //path's ending slashes likewise.
+        Expect.same("a word is rounded at its ends alone, and a //path loses its ending slashes",
+            [Starts.roundedPlace("(\u201ccore.nix\u201d)."), Starts.roundedPlace("a)b"),
+                Starts.roundedPlace(")))"), Starts.roundedPlace(undefined),
+                Starts.roundedPlace(`${")".repeat(4000)}x`), Starts.roundedPlace("(cell:)")],
+            ["core.nix", "a)b", "", "", `${")".repeat(4000)}x`, "cell"]);
         Expect.same("and Agents' own words say so",
             [Colon.saidAsking("start a cell to mend the a ?? b fallback", shippedSaid(), heard),
                 Colon.saidAsking("start a cell or wait?", shippedSaid(), heard)],
