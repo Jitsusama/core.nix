@@ -886,10 +886,14 @@ fn spread(again: Duration) -> Duration {
 /// let go as this answers. Or how the watch ended with none listed.
 async fn listed_in(node: &Path, on: &str, target: &Target) -> Learnt {
     // The half written to is kept: letting it go would end the watch.
-    let (mut lines, _asks) = match watch_of(node).await {
+    // Which account its far end runs as is not judged here: what is
+    // learnt names a session beside this hold and runs nothing, and a
+    // move of it is followed only by its own account's word
+    // ([`Over::follows`]).
+    let (mut lines, _asks, _by) = match watch_of(node).await {
         Ok(watch) => watch,
         Err(Watched::Unserved) => return Learnt::Unserved,
-        Err(Watched::Went | Watched::Left(_) | Watched::Moved(_)) => return Learnt::Went,
+        Err(Watched::Went | Watched::Left(_) | Watched::Moved(..)) => return Learnt::Went,
     };
     let runs = |session: &Session| {
         let one = std::slice::from_ref(session);
@@ -1011,8 +1015,9 @@ struct Moved {
 enum Leaves {
     /// It left: what to say of it.
     Left(String),
-    /// The node lists it on another machine.
-    Moved(Moved),
+    /// The node lists it on another machine: where, and the account
+    /// the system says what said so runs as, none where it says none.
+    Moved(Moved, Option<u32>),
 }
 
 /// What became of the session `target` on `on`, once this machine's
@@ -1043,7 +1048,7 @@ async fn leaves(
     loop {
         match watched(node, on, target, seat, returns).await {
             Watched::Left(said) => return Leaves::Left(said),
-            Watched::Moved(moved) => return Leaves::Moved(moved),
+            Watched::Moved(moved, by) => return Leaves::Moved(moved, by),
             Watched::Unserved => return std::future::pending().await,
             Watched::Went => tokio::time::sleep(again).await,
         }
@@ -1055,8 +1060,9 @@ enum Watched {
     /// The session left: what to say of it, by its title or else its
     /// id.
     Left(String),
-    /// The node lists the session on another machine.
-    Moved(Moved),
+    /// The node lists the session on another machine: where, and
+    /// the account the system says the watch's far end runs as.
+    Moved(Moved, Option<u32>),
     /// The node, or the watch, went.
     Went,
     /// The node answered the ask otherwise than by watching.
@@ -1066,13 +1072,21 @@ enum Watched {
 /// What a node's watch says, line by line.
 type Says = tokio::io::Lines<tokio::io::BufReader<tokio::net::unix::OwnedReadHalf>>;
 
+/// A watch that began ([`watch_of`]): what it says, the half its ask
+/// was written to, and the account its far end runs as.
+type Watching = (Says, tokio::net::unix::OwnedWriteHalf, Option<u32>);
+
 /// Asks the node at `node` for a watch of its sessions: what it says
-/// from then on, with the half the ask was written to, or else how
-/// the watch ended before it began.
-async fn watch_of(node: &Path) -> Result<(Says, tokio::net::unix::OwnedWriteHalf), Watched> {
+/// from then on, with the half the ask was written to and the
+/// account the system says the far end of that connection runs as
+/// (none where it says none), or else how the watch ended before it
+/// began. The account is read of the connection and not of a path,
+/// which can name another socket by the time it is connected to.
+async fn watch_of(node: &Path) -> Result<Watching, Watched> {
     let Ok(stream) = tokio::net::UnixStream::connect(node).await else {
         return Err(Watched::Went);
     };
+    let by = stream.peer_cred().ok().map(|far| far.uid());
     let (reading, mut writing) = stream.into_split();
     let watch = Request::Watch {
         groups: None,
@@ -1095,7 +1109,7 @@ async fn watch_of(node: &Path) -> Result<(Says, tokio::net::unix::OwnedWriteHalf
     ) {
         return Err(Watched::Unserved);
     }
-    Ok((lines, writing))
+    Ok((lines, writing, by))
 }
 
 /// Watches the node at `node` until it says the session `target` on
@@ -1114,11 +1128,14 @@ async fn watched(
     returns: Duration,
 ) -> Watched {
     // The half written to is kept: letting it go would end the watch.
-    let (mut lines, _asks) = match watch_of(node).await {
+    let (mut lines, _asks, by) = match watch_of(node).await {
         Ok(watch) => watch,
         Err(ended) => return ended,
     };
-    let mut listed = Listed::default();
+    let mut listed = Listed {
+        by,
+        ..Listed::default()
+    };
     loop {
         let line = match listed.due() {
             None => Some(lines.next_line().await),
@@ -1158,6 +1175,9 @@ struct Listed {
     /// Where the seat is listed instead, and when it has stood so
     /// long enough to be followed there ([`FOLLOWED_AFTER_PART`]).
     moves: Option<(Moved, tokio::time::Instant)>,
+    /// The account the system says what it watches runs as, none
+    /// where it says none: said with a move, for the join to judge.
+    by: Option<u32>,
 }
 
 impl Listed {
@@ -1274,7 +1294,7 @@ impl Listed {
             if let (None, Some(seat)) = (&moved.words, seat.as_mut()) {
                 seat.unreached = Some(moved.to.clone());
             }
-            return Some(Watched::Moved(moved));
+            return Some(Watched::Moved(moved, self.by));
         }
         if self.leaves_at.is_none_or(|at| at > now) {
             return None;
@@ -1495,7 +1515,12 @@ async fn hung_up(joined: &mut tokio::process::Child) {
 }
 
 /// How far a join takes the words that what answers at its node's
-/// socket says reach its session from here.
+/// socket says reach its session from here. Either way it takes them
+/// only of a connection whose far end the system says runs as the
+/// join's own account ([`Over::account`]): what a folder's path
+/// says of a socket says nothing of what is connected to there, and
+/// another account could else name a program run as this one
+/// (our council 000103 of 9 December 2026).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Takes {
     /// At each try, from the first that follows words other than
@@ -1509,11 +1534,6 @@ pub enum Takes {
     /// the node says no words once that link goes, so a way swapped
     /// for them would leave the window on words that reach nothing.
     WhereItMoved,
-    /// Never: the folder its socket is in was not there as the join
-    /// started, or is not this account's alone, so another account
-    /// could stand a socket there and name a program run as this
-    /// one. Whether its session still runs is read there as ever.
-    Never,
 }
 
 /// This machine's node told, by a join here, which window it is in,
@@ -1647,6 +1667,13 @@ pub struct Over {
     /// are taken no more while the node says the same, the words
     /// run before them standing.
     pub unstarted: Option<Vec<String>>,
+    /// The account this join runs as. What answers at `node` is taken
+    /// at its word, for the words that join the session from here,
+    /// only where the system says the far end of the connection it
+    /// answered on runs as this account; judged at each taking, of
+    /// the connection the words came by. Whether the session still
+    /// runs is read of any account's, as ever.
+    pub account: u32,
 }
 
 /// What a join given no words fails with.
@@ -1725,8 +1752,8 @@ impl Over {
                         self.say(&said);
                         break Some(0);
                     }
-                    Some(Leaves::Moved(moved)) => {
-                        if self.follows(&moved) {
+                    Some(Leaves::Moved(moved, by)) => {
+                        if self.follows(&moved, by) {
                             break Some(hold::holder::PARKED);
                         }
                         watches = moved.words.is_none();
@@ -1762,14 +1789,19 @@ impl Over {
     /// words, which is said once for each machine it moves to, the
     /// node watched on for them; where the hold can't be named
     /// them, which is said, the join then waiting for a window as it
-    /// was; and where it takes no words said at its node's socket
-    /// ([`Takes::Never`]), which is said the same.
-    fn follows(&mut self, moved: &Moved) -> bool {
+    /// was; and where the move was said `by` another account than
+    /// this join's, or by one the system says no account of, which
+    /// is said the same.
+    fn follows(&mut self, moved: &Moved, by: Option<u32>) -> bool {
         let Moved { name, to, words } = moved;
-        if self.takes == Takes::Never {
+        if by != Some(self.account) {
+            let whose = by.map_or_else(
+                || "the system says no account of".to_owned(),
+                |by| format!("runs as account {by} and not this one's ({})", self.account),
+            );
             self.say(&format!(
-                "{name} is said to have moved to {to} at a socket whose folder isn't this \
-                 account's alone, so this hold still joins {}.",
+                "{name} is said to have moved to {to} by what {whose}, so this hold still \
+                 joins {}.",
                 self.on
             ));
             return false;
@@ -1903,13 +1935,18 @@ impl Joining for Over {
         // node that takes an ask and answers nothing would hold a
         // window its person had closed.
         std::thread::spawn(move || {
-            let asked = Client::connect_within(&node, ASKED_WITHIN)
-                .and_then(|mut client| client.ask(&Request::Sessions));
+            let asked = Client::connect_within(&node, ASKED_WITHIN).and_then(|mut client| {
+                // The account its far end runs as, read of this
+                // connection before anything is asked on it.
+                let by = client.answered_by().ok();
+                client.ask(&Request::Sessions).map(|answer| (answer, by))
+            });
             let _ = answer.send(asked);
         });
         match answered.await {
-            Ok(Ok(Ok(Response::Sessions(sessions)))) => {
+            Ok(Ok((Ok(Response::Sessions(sessions)), by))) => {
                 if self.takes == Takes::AtEachTry
+                    && by == Some(self.account)
                     && let Some(reached) = reached_now(&sessions, &self.on, &self.target)
                 {
                     self.reached = Some(reached);
@@ -3319,6 +3356,7 @@ mod tests {
             takes: Takes::AtEachTry,
             told: None,
             unstarted: None,
+            account: rustix::process::geteuid().as_raw(),
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -3343,6 +3381,91 @@ mod tests {
             asking.read(&mut more).map_err(|error| error.kind()),
             Err(io::ErrorKind::WouldBlock),
             "the ask still waits for its answer: nothing waited it out"
+        );
+    }
+
+    // Our council on the change that judged a socket by its folder
+    // (000103 of 9 December 2026): a folder says nothing of what is
+    // connected to in it. The system says the account the far end of
+    // each connection runs as, and a join takes the words that reach
+    // its session of none but its own account's; whether its session
+    // still runs is read there as ever. No test can answer as another
+    // account, so this one has the join hold itself to be another.
+    #[test]
+    fn a_join_takes_no_words_of_what_answers_as_another_account_than_its_own() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let served = [
+            [
+                "mycelium", "--realm", "work", "attach", "--on", "skiff", "5e55",
+            ]
+            .as_slice(),
+            ["--", "ssh", "-p", "2200", "-t", "--", "skiff", "mycelium"].as_slice(),
+            ["--realm", "work", "attach", "5e55"].as_slice(),
+        ]
+        .concat();
+        let listed = serde_json::json!({"Ok": {"Sessions": [{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+            "attach": served,
+        }]}})
+        .to_string();
+        std::thread::spawn(move || {
+            for asking in listens.incoming().map_while(Result::ok) {
+                let mut asked = String::new();
+                let _ = BufReader::new(&asking).read_line(&mut asked);
+                let _ = writeln!(&asking, "{listed}");
+            }
+        });
+        let this = rustix::process::geteuid().as_raw();
+        let joining_as = |account: u32| Over {
+            words: Vec::new(),
+            node: node.clone(),
+            on: "skiff".to_owned(),
+            target: Target::Held("5e55".to_owned()),
+            closes: Vec::new(),
+            windows: None,
+            watches_again: Waits::default().most,
+            returns_within: Waits::default().most,
+            reached: None,
+            takes: Takes::AtEachTry,
+            told: None,
+            unstarted: None,
+            account,
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let mut own = joining_as(this);
+        let still = runtime.block_on(own.still());
+        assert!(
+            matches!(still, Still::Runs(_)),
+            "its session is read as running: {still:?}"
+        );
+        assert!(
+            own.reached.is_some(),
+            "and the words of a node of its own account are taken"
+        );
+
+        let mut another = joining_as(this.wrapping_add(1));
+        let still = runtime.block_on(another.still());
+        assert!(
+            matches!(still, Still::Runs(_)),
+            "whether its session runs is read of any account's: {still:?}"
+        );
+        assert_eq!(
+            another.reached, None,
+            "and no words are taken of what answers as another account"
         );
     }
 

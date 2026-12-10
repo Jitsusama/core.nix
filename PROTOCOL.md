@@ -10578,13 +10578,29 @@ started from this terminal, as one only the node's account finds,
 start nothing: the join says `PROGRAM can't be started here (WHY),
 so this join runs the words it ran last.`, runs those, and takes
 the node's words again only once it says others.
-And a join takes no words said at a socket whose folder is not this
-account's alone, as a node's is made, or was not there as the join
-started: where others may write there, or may make the folder later,
-another account could stand a socket of its own and name a program
-run as this one, so the join reads whether its session still runs
-and keeps its words. The folder is read once, as the join starts,
-and only that folder, none above it.
+And a join takes words only of what the system says runs as its own
+account, judged of each connection the words come by, at each
+taking, and not of the folder the socket is in: a path says nothing
+of what is connected to there, and another account could else stand
+a socket of its own and name a program run as this one. What answers
+as another account, or as none the system says, is still read for
+whether the session runs, and the join keeps its words and says
+nothing of it. A move such an answerer says is refused aloud: `NAME
+is said to have moved to MACHINE by what runs as account N and not
+this one's (M), so this hold still joins WHERE.`, or `by what the
+system says no account of` where it says none, and the hold joins
+where it did. `attach <name>`, `attach --next` and `attach
+--through`, which run first the words the node says, judge the same
+before they ask anything: where what answers at the node's socket
+runs as another account, each ends with it asked nothing, its
+refusal saying `what answers there runs as account N and not this
+one's (M), so it isn't asked`. So one run as root on a machine whose
+node runs as an account of its own is refused, and is run as that
+account instead. The cells such a join then reads come by a
+connection of their own, which picks the session and none of the
+words that are run. Whether a session still runs, how it ended and
+the seat a window waits for are read of any account's, so another
+account that answers there can end a join and can run nothing.
 It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
@@ -10710,11 +10726,13 @@ Where the node says no such words the join says once `TITLE moved to
 THERE, and this machine's node says no words that join it there from
 here.` and watches on; where the hold can't be named them it says
 `This hold couldn't be pointed at THERE, so it still joins MACHINE:
-WHY.` and watches no more; and where its socket's folder is one it
-takes no words at, as above, it says `TITLE is said to have moved to
-THERE at a socket whose folder isn't this account's alone, so this
-hold still joins MACHINE.` and watches no more where words were
-said. The id outlives the join, which ends each
+WHY.` and watches no more; and where what said the move answers as
+another account than the join's, or as none the system says, as
+above, it says `TITLE is said to have moved to THERE by what runs as
+account N and not this one's (M), so this hold still joins MACHINE.`
+(`by what the system says no account of` where it says none) and
+watches no more where words were said. The id outlives the join,
+which ends each
 time the last window on its hold goes: it is kept beside the hold's
 record as `<id>.seat`, three words and a new line, the session's id,
 the machine and the hold it was seen in (for a join by host and
