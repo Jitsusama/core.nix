@@ -2412,7 +2412,7 @@ mod tests {
         let said_of_it = || {
             crate::lines::said()
                 .iter()
-                .filter(|line| line.contains(&named))
+                .filter(|line| line.contains(&named) && line.contains("says nothing of what"))
                 .count()
         };
         let reads_none = |times: usize| {
@@ -2491,6 +2491,116 @@ mod tests {
         fs::remove_file(&beside).expect("removed");
         std::os::unix::fs::symlink(&elsewhere, &beside).expect("linked");
         says("is a link, which is never followed", "a link");
+    }
+
+    // Our council's round on the line said once (10 December 2026):
+    // once said, silence read as mended and as still wrong alike, so
+    // whoever mended the file had no word that it took. The end of a
+    // fault is said, once, as a line read again or as no file.
+    #[test]
+    fn a_fault_that_ends_is_said_once_to_have_ended() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let named = beside.display().to_string();
+        let said_of_its_end = |how: &str| {
+            let line = format!("{named} {how}");
+            crate::lines::said()
+                .iter()
+                .filter(|one| one.contains(&line))
+                .count()
+        };
+        fs::write(&beside, "a line\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        fs::write(&beside, "another line\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!("another line"));
+        fs::remove_file(&beside).expect("removed");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert!(
+            !crate::lines::said().iter().any(|one| one.contains(&named)),
+            "nothing is said of a file that never said none"
+        );
+
+        fs::write(&beside, "").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        fs::write(&beside, "a line\n").expect("written");
+        for _ in 0..3 {
+            assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        }
+        assert_eq!(
+            said_of_its_end("reads as a line again"),
+            1,
+            "the mend is said once: {:?}",
+            crate::lines::said()
+        );
+
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        fs::remove_file(&beside).expect("removed");
+        for _ in 0..3 {
+            assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        }
+        assert_eq!(
+            said_of_its_end("no longer stands, so nothing of it is read"),
+            1,
+            "a file taken away is said once: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            said_of_its_end("reads as a line again"),
+            1,
+            "and is no mend"
+        );
+    }
+
+    // The same round: the one line lands in a node's first minute, so
+    // a node up for weeks loses it from its journal while the fault
+    // stands, and a line lost while the journal was away was never
+    // said again. A fault that stands is said again each hour, with
+    // how many readings found it between.
+    #[tokio::test(start_paused = true)]
+    async fn a_fault_that_stands_is_said_again_each_hour_with_what_found_it() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let fault = format!(
+            "{} holds no line, so this machine says nothing of what a carry's program takes here",
+            beside.display()
+        );
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains(&fault))
+                .collect()
+        };
+        let minutes = |most: u64| tokio::time::advance(std::time::Duration::from_secs(most * 60));
+        fs::write(&beside, "").expect("written");
+        for _ in 0..3 {
+            assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        }
+        minutes(59).await;
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(said_of_it().len(), 1, "within the hour it is said once");
+        minutes(1).await;
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        let said = said_of_it();
+        assert_eq!(said.len(), 2, "the hour over, it is said again: {said:?}");
+        assert!(
+            said[1].ends_with(", as 3 readings since this was last said found too"),
+            "with the readings between: {said:?}"
+        );
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(said_of_it().len(), 2, "and not before another is over");
+        minutes(60).await;
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        let said = said_of_it();
+        assert_eq!(said.len(), 3, "each hour: {said:?}");
+        assert!(
+            said[2].ends_with(", as 1 reading since this was last said found too"),
+            "counted anew: {said:?}"
+        );
     }
 
     // What our council found proved by no test: a folder, a socket and
