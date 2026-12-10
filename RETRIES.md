@@ -518,11 +518,15 @@ in `src/link/here_watch.rs` and `src/facts.rs`.
    the links at its end, so the word the file comes to hold is always
    said. No jitter: nothing is dialled, and each link writes one frame
    on a connection that stands.
-2. ONE FRAME A LINK A WAKE, AND OFTEN NONE. A woken end measures its
-   machine and says it only where its node answered and the word is
-   another than that end said last. A file written again with the word
-   it held says nothing, so nothing of the machine is rewritten where
-   it is heard; the next keep says when it was last heard.
+2. ONE FRAME A LINK A WAKE, AND OFTEN NONE. The node reads the file
+   once a wake, away from its own loop, and wakes each end with the
+   word it holds. An end that said that word last, or would have to
+   a far end that takes no facts, measures nothing;
+   another measures its machine and says it only where its node
+   answered and the word is another than that end said last. A file
+   written again with the word it held costs no measure and says
+   nothing, so nothing of the machine is rewritten where it is heard;
+   the next keep says when it was last heard.
 3. IT WAKES NO LINK THAT ISN'T THERE. A link at rest has no end, and
    hears the word as it is dialled again for another reason. The end
    of a link another machine dialled runs apart from the node and
@@ -531,8 +535,9 @@ in `src/link/here_watch.rs` and `src/facts.rs`.
    says so once and each link says the word a minute apart, as before.
 5. NO MARK IS SAID ONLY WHERE THERE IS NONE. A file met empty within
    100 ms of its writing is read once more that long after
-   (`EMPTY_AGAIN`), on the thread that measures, before it is said to
-   hold no word. An end whose node did not answer it says its machine
+   (`EMPTY_AGAIN`), on the thread that reads it, never the node's own
+   loop for the watch's read, before it is said to hold no word. An
+   end whose node did not answer it says its machine
    with no mark, and the end that hears that keeps the mark it held,
    with when it heard it: only a word the node answered takes a mark
    back. A room that kept none would read the person as there.
@@ -542,8 +547,9 @@ said on a link inside ten seconds, either way, and five writes inside a
 quarter of a second are said in three words of the machine at the most,
 the last of them the word the file came to hold; in
 `src/link/tests/here_mark.rs`, a word its maker's node did not answer
-takes back no mark, and a mark said again unchanged moves only when it
-was heard; in `src/facts.rs`, a file met empty as it is written is read
-once more. Pinned: a file written again with the word it held says
-nothing on a link, and a pipe laid at the file is no mark and holds
-nobody.
+takes back no mark, a mark said again unchanged moves only when it
+was heard, and a file written again with the word it held costs a link
+no measure, one whose far end takes no facts too; in `src/facts.rs`,
+a file met empty as it is written is read once more. Pinned: a file
+written again with the word it held says nothing on a link, and a
+pipe laid at the file is no mark and holds nobody.
