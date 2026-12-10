@@ -7517,17 +7517,21 @@ onLinux {
           # `lend_here`, `lend_beside` and `lent` of
           # src/link/mod.rs and `held`, `dials` and
           # `given` of src/main.rs are the same line
-          # for line. `dialled` has one caller more,
+          # for line. `dialled` of src/node/mod.rs has
+          # one caller more, outside that file:
           # `ask_its_room` of src/node/asks_carry.rs,
           # new, read: the room a program's carry
           # names is dialled again where its link was
           # let rest, as any carry that names it does.
           # Three files of src/store change, read in
-          # each line: a store holds one name more,
+          # the lines they change: a store holds one
+          # name more,
           # the one its node is told the machine that
           # keeps copies says where that machine dials
           # this node (`copies_dials_in`), held for its
-          # process and written nowhere. A node is told
+          # process and written nowhere. A node says it
+          # to its link's process among its folders
+          # (`copies_in` of src/wire.rs). A node is told
           # it by a new word of its start line,
           # `--copies-link-in`. Read in the lines they
           # change, `keeper_held`, `copies`,
@@ -7536,9 +7540,17 @@ onLinux {
           # is kept under is refused at the start, and
           # a node given `--ssh-keeps-copies` too goes
           # by that word alone and says so.
-          # `copies_dialling_in` and `runs_as`, which
-          # they call, were not read, and
-          # `in_a_folder_of_its_own` is gone.
+          # `copies_dialling_in`, which they call, was
+          # not read. `in_a_folder_of_its_own` is gone.
+          # In its place a join asks what answers at
+          # its node's socket only where the system
+          # says that end runs as this account
+          # (`runs_as` and `judged`, read; its three
+          # calls were not followed). So what is said
+          # at 7b286a57 of the folder a join's socket
+          # is in stands no more at this lock, and
+          # whether that folder is judged anywhere was
+          # not read.
           # `its_own_dial_alone` of src/link/copies.rs
           # is gone too, and `its_own_way_alone` stands
           # in its place, read whole with all that file
@@ -7560,19 +7572,34 @@ onLinux {
           # `run_paced` change for that; what else
           # `run_paced` changes is what an end newly
           # holds, said in the records of this lock
-          # over the frames below.
+          # over the frames below. Each line
+          # `run_paced` changes was read, and none
+          # sets `lent` or `name_pinned`, which
+          # `let_in` is handed as it was; `let_in`,
+          # `told_keeps_copies` and
+          # `earlier_record_taken_away` are the same
+          # line for line.
           # `keep_refused` cuts what it writes of a
           # refusal to bounds and writes the lengths
           # it cut from. The lines of src outside its
           # test files that say `rests_links` or
-          # `keeps_copies` are 94: 86 of the 88 of
-          # cef8b39f, the same by file and text, and
-          # eight more, two inside the tests of
-          # src/main.rs and of src/wire.rs and six in
-          # lines read at this lock. Those that say
+          # `keeps_copies` are 94. Of the 88 of
+          # cef8b39f, 86 are the same by file and text
+          # and two change: one of src/link/carried.rs
+          # keeps a name it let go (`reaching`), and
+          # one of src/main.rs is given a name
+          # (`named`). Those two as they read now,
+          # four in lines read at this lock (one of
+          # src/link/copies.rs, two of
+          # src/link/mod.rs, one of src/main.rs) and
+          # the names of two tests, one in
+          # src/main.rs and one in src/wire.rs, are
+          # the eight that come. Those that say
           # `at_rest` are 196 again, the same by file
-          # and text, and the four lines that say
-          # `dialled(` are the same. No line of src
+          # and text; the two searches of `booked`
+          # find what they found; and the four lines
+          # of src/node/mod.rs above its tests that
+          # say `dialled(` are the same. No line of src
           # says `copies-named`, and those outside the
           # test files that say `copies_named` are
           # fourteen: the thirteen of cef8b39f by file
@@ -7580,9 +7607,13 @@ onLinux {
           # `copies_dials_in`. So what is said above
           # of rests and of who a link lends to stands
           # at this lock too. Of the name it stands
-          # for a node given `--ssh-keeps-copies`; one
+          # for a node given `--ssh-keeps-copies`, so
+          # far as `greet` shows, which asks
+          # `told_keeps_copies` there as it did; one
           # given `--copies-link-in` lets the name in
-          # as this paragraph says. Both rest on a
+          # as this paragraph says, and what a machine
+          # let in so may then ask was not read. Both
+          # rest on a
           # premise no check holds: no file of core
           # hands a node `--rests-links`,
           # `--ssh-keeps-copies` or `--copies-link-in`,
@@ -11197,8 +11228,9 @@ onLinux {
         # `named_past_its_hello`, both new. A
         # worker's message signed `mycelium@` and
         # the worker's machine, each `-` an `_`,
-        # letter for letter, is refused no more for
-        # want of a presence, where more than its
+        # letter for letter, is taken as it comes,
+        # with no presence asked of it, where more
+        # than its
         # hello names the worker: its link is proved,
         # or a provider's program this node runs
         # reached it. By the comment read that is the
@@ -12768,13 +12800,13 @@ onLinux {
         # vm-a-switch-paces-a-running-node,
         # vm-the-locked-node-recalls-by-pi-s-reader
         # and mycelium-lends-from-the-store pass.
-        # None of the five asks a start that says
-        # `within`, a program's carry or a link by
-        # `--copies-link-in`: they show that the
-        # lock builds and that what they held before
-        # holds. No file of core but this one says
-        # `StoodOwn` or `MYCELIUM_STOOD`, searched as
-        # text. This check builds for Linux alone,
+        # None of the five was read to ask anything
+        # the records of this lock say it brings:
+        # they show that the lock builds and that
+        # what they held before holds, and nothing
+        # more of it. No file of core but this one
+        # says `StoodOwn`, searched as text. This
+        # check builds for Linux alone,
         # and no Mac had built that lock as it
         # merged. Not read at it: the tests;
         # PROTOCOL.md and RETRIES.md, which it
@@ -12783,8 +12815,7 @@ onLinux {
         # src/rejoin.rs, src/state.rs, src/facts.rs,
         # src/client.rs, src/stand_in.rs and
         # src/record.rs; src/node/cut.rs,
-        # src/node/hub.rs but one change of
-        # `doubles`, src/node/worker/mod.rs,
+        # src/node/hub.rs, src/node/worker/mod.rs,
         # src/node/worker/reads.rs and the files of
         # src/node/ended; src/carry/ease.rs and
         # src/carry/easing.rs; src/link/outbox.rs,
@@ -12794,9 +12825,16 @@ onLinux {
         # of src/hold and of src/share; every other
         # file that lock changes that the records of
         # this list do not say was read at it; what
-        # the runs named here call; and what an end
+        # the runs named here call; the lines of
+        # src/link/mod.rs, src/link/starts.rs,
+        # src/link/node_away.rs and src/node/mod.rs
+        # outside the runs these records name; which
+        # askers' starts say `within`; what an end
         # or a node at an older lock makes of the
-        # words this one adds.
+        # words this one adds; and what a node at an
+        # older lock makes of the `folder` this one
+        # adds to a carry's kept line, where the
+        # lock is taken back.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -13133,7 +13171,8 @@ onLinux {
         # where it found 189. One of the 189 changes,
         # that line of `word`, and fourteen come, in
         # src/main.rs, src/node/worker/mod.rs and
-        # src/node/worker/own.rs: each is of
+        # src/node/worker/own.rs: each, by its text,
+        # is of
         # `StoodOwn`, a worker's new ask that its own
         # hold be marked as begun with no tree, which
         # is another thing than this frame and is
@@ -13254,7 +13293,8 @@ onLinux {
         # remembered. By the comment its book keeps
         # its newest starts alone, so a hold whose
         # start it let go is answered that one line;
-        # how many it keeps was not read.
+        # how many it keeps, and whether it outlives
+        # a restart of its node, were not read.
         "frame Unbegun"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
@@ -13388,15 +13428,28 @@ onLinux {
         # of that session is on its way
         # (`none_on_way`), and its refusal for a room
         # not given the quest says the quest is to be
-        # given there first. Core's own asks of the
-        # daemon's `carry`, in modules/agents, say no
-        # `why`, and no file of core but this one
-        # says `CarryAsked` or `ByAProgram`, searched
-        # as text: nothing of core asks such a carry.
+        # given there first. Nothing else in that
+        # file changes but that three of its runs
+        # may be called from beside it. Core's own
+        # asks of the daemon's `carry`, laid in
+        # modules/agents and sent by the shell
+        # (modules/quickshell/launcher/CarryBack.js,
+        # which sends a quest and a machine and no
+        # more), say no `why`, and no file of core
+        # but this one says `CarryAsked` or
+        # `ByAProgram`, searched as text: no program
+        # of core's asks such a carry. A session core
+        # runs in an agents' unit may run `mycelium
+        # carry` with `--why`, or ask the daemon
+        # itself; whether either is this ask was not
+        # read, so what such a session may move is
+        # bounded by what this paragraph says of the
+        # lock, and not by core.
         # Not read: `agent_rooms`, `runs_on`,
         # `given_to_write` and `given_a_seat`, which
         # the asking node judges by; `easing_on_way`;
-        # and the tests.
+        # what a program is told of an ask its room
+        # never answers; and the tests.
         "frame Carry"
         "frame End"
         "frame Follow"
