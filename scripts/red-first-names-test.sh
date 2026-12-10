@@ -431,6 +431,89 @@ laid_under pin-tested ' #[cfg(test)]' '-fn tried() {}' tested
 expect 0 tested pin-tested "Nothing judged" \
   "a pin alone, laid over a cut test's line under cfg(test), isn't built"
 
+# A pin added whole is barred too, and by each shape an attribute
+# that stood takes over a test: until the change after 10 December
+# 2026's third a pin added whole under a `#[cfg` was passed unbuilt,
+# and no case held an `#[ignore`, a `#[cfg` above the test attribute,
+# one over many lines, or a `/* */` line under one, which let the
+# bar fall. A line that opens as a comment and goes on as code is
+# code, and the attribute above it is that code's.
+git checkout -q -b guards main
+printf '%s\n' '#[cfg(unix)]' 'fn only_here() {}' '// then' \
+  '#[test]' '#[ignore]' 'fn slow() {}' '// then' \
+  '#[cfg(unix)]' '#[test]' 'fn above() {}' '// then' \
+  '#[test]' '#[cfg(any(' '    unix,' '    windows,' '))]' 'fn wide() {}' '// then' \
+  '#[ignore]' '/* why */' '#[test]' 'fn noted() {}' '// then' \
+  '#[cfg(unix)]' '/* why */ fn after() {}' '#[test]' 'fn free() {}' '// then' \
+  '#[test]' '/* said' ' * of it' ' */' 'fn told() {}' '// last' >> src/tests.rs
+commit 'test(src): more that stand'
+barred="built here all the same, since spare is laid under an \`#[ignore\` or a \`#[cfg\` that stood"
+
+git checkout -q -b pin-whole guards
+relaid src/tests.rs 'fn only_here() {}' $'#[test]\nfn spare() {}\nfn only_here() {}'
+commit 'test(src): pin that it is spare'
+laid_under pin-whole ' #[cfg(unix)]' '+#[test]' guards
+expect 0 guards pin-whole "${barred}" \
+  "a pin alone, added whole straight under a cfg that stood, is built"
+expect 0 guards pin-whole "0 red first, 1 pin that passed before." "and run as a pin"
+
+git checkout -q -b pin-ignored guards
+relaid src/tests.rs 'fn slow() {}' 'fn spare() {}'
+commit 'test(src): pin that it is spare'
+laid_under pin-ignored ' #[ignore]' '-fn slow() {}' guards
+expect 0 guards pin-ignored "${barred}" \
+  "a pin alone, laid over a cut test's line under an ignore that stood, is built"
+
+git checkout -q -b pin-above guards
+relaid src/tests.rs 'fn above() {}' 'fn spare() {}'
+commit 'test(src): pin that it is spare'
+expect 0 guards pin-above "${barred}" \
+  "a pin alone, laid under a test attribute that a cfg stands over, is built"
+
+git checkout -q -b pin-wide guards
+relaid src/tests.rs 'fn wide() {}' 'fn spare() {}'
+commit 'test(src): pin that it is spare'
+laid_under pin-wide ' ))]' '-fn wide() {}' guards
+expect 0 guards pin-wide "${barred}" \
+  "a pin alone, laid under a cfg that stood over many lines, is built"
+
+git checkout -q -b pin-noted guards
+relaid src/tests.rs 'fn noted() {}' 'fn spare() {}'
+commit 'test(src): pin that it is spare'
+expect 0 guards pin-noted "${barred}" \
+  "a pin alone, under an ignore that stood with a comment of the other kind below it, is built"
+
+git checkout -q -b pin-free guards
+relaid src/tests.rs 'fn free() {}' 'fn spare() {}'
+commit 'test(src): pin that it is spare'
+expect 0 guards pin-free "Nothing judged" \
+  "a pin alone, below a cfg that stands over code a comment opens, isn't built"
+
+git checkout -q -b pin-whole-free guards
+relaid src/tests.rs '// last' $'// last\n#[test]\nfn spare() {}'
+commit 'test(src): pin that it is spare'
+expect 0 guards pin-whole-free "Nothing judged" \
+  "a pin alone, added whole under no attribute that stood, isn't built"
+
+# A comment of either kind may stand between a test attribute and
+# its function: a test laid over a cut one's line there is named,
+# and one whose line changed there and kept its name is none added.
+git checkout -q -b told-over guards
+relaid src/tests.rs 'fn told() {}' 'fn holds() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+laid_under told-over '  */' '-fn told() {}' guards
+expect 0 guards told-over "red: holds" \
+  "a test laid over a cut one's line under a comment of the other kind is named"
+git checkout -q -b told-signed guards
+relaid src/tests.rs 'fn told() {}' 'async fn told() {}'
+commit 'test(src): await in it'
+echo 'plain weak calm still spare more' > src/lib.rs
+commit 'fix(src): more'
+expect 0 guards told-signed "adds no test" \
+  "a test whose line changed under a comment of the other kind and kept its name is no test added"
+
 # The attribute is seen however far above the function it stands
 # over: here thirteen lines, further than a patch's few lines of
 # what stands would show.
@@ -490,6 +573,12 @@ laid_over back 'fn holds() {}' 'fn calm() {}' lined
 expect 0 "${taken}" back "HEAD only takes back what main held" \
   "a head that only takes back a merge that laid a test over a cut one owes nothing"
 unsaid "${taken}" back "isn't read as one" "and is told of nothing it fell short by"
+unsaid main over "isn't read as one" "nor is a change that says nothing of taking back"
+# The line that passes it names the main it read, the name asked and
+# the commit it gave: until the change after 10 December 2026's
+# third it named neither, and whoever runs the check names main.
+expect 0 "${taken}" back "what main held, main read as lined at ${taken:0:12}:" \
+  "and the line that passes it names the main it read"
 
 # So with a merge that cut a test whole, whose taking back adds the
 # test under an added attribute, and with two merges taken back, one
@@ -515,6 +604,8 @@ echo 'other' > src/other.rs
 commit 'fix(src): change something else'
 judged "${taken}" back-then "doesn't say \`This reverts commit\` and a whole sha; it is judged" \
   "a taking back with a commit after it is judged"
+judged "${taken}" back-then "as any change is. Main was read as lined at ${whole:0:12}." \
+  "and is told which main it was read against"
 git checkout -q -b then-back "${taken}"
 echo 'other' > src/other.rs
 commit 'fix(src): change something else'
@@ -529,6 +620,42 @@ git revert -m 1 --no-commit "${taken}" > /dev/null
 git commit -q -m 'fix(src): take it back'
 judged "${taken}" back-hand "prove nothing of HEAD's change: calm" \
   "a taking back that doesn't say what it reverts is judged"
+# Nor are words a signature's check shows the commit's own: the
+# same taking back, signed, where git shows signatures with each
+# commit. Until the change after 10 December 2026's third a check
+# that read git's log with what a signature shows held every case.
+# The signer stands in for gpg: it signs anything, and calls any
+# signature good, showing the words in `shown`.
+printf '#!%s\n' "${BASH}" > "${work}/signer"
+cat >> "${work}/signer" << 'EOF'
+case " $* " in
+  *" --verify "*)
+    echo "[GNUPG:] GOODSIG 0000000000000000 a signer"
+    cat "${0%/*}/shown" >&2
+    ;;
+  *)
+    cat > /dev/null
+    printf '%s\n' '-----BEGIN PGP SIGNATURE-----' '' 'c2lnbmVk' '-----END PGP SIGNATURE-----'
+    echo "[GNUPG:] SIG_CREATED D 1 8 00 0 0000000000000000" >&2
+    ;;
+esac
+EOF
+chmod +x "${work}/signer"
+echo "${says}" > "${work}/shown"
+git config gpg.program "${work}/signer"
+git checkout -q -b back-signed "${taken}"
+git revert -m 1 --no-commit "${taken}" > /dev/null
+git commit -q -S -m 'fix(src): take it back'
+git config log.showSignature true
+shown=$(git log -1 --format=%B back-signed)
+if [[ ${shown} != *"${says}"* ]]; then
+  echo "FAIL git shows a signer's words with a signed commit's own: ${shown}" >&2
+  failed=1
+fi
+judged "${taken}" back-signed "prove nothing of HEAD's change: calm" \
+  "a taking back worded by hand is judged though its signature's check shows the words"
+git config --unset log.showSignature
+git config --unset gpg.program
 git checkout -q -b back-short "${taken}"
 git revert -m 1 --no-commit "${taken}" > /dev/null
 git commit -q -m 'Revert "Merge over on the merge train"' \
@@ -630,13 +757,27 @@ expect 0 "${taken}" back-ahead "HEAD adds no test over BASE" \
 
 # Main is the one the writers' gate fetches where nothing names
 # another, and a head is judged where neither names a commit.
-RED_FIRST_MAIN=nowhere judged "${taken}" back "names a commit as main; it is judged" \
+# Each is told the one name asked: until the change after 10
+# December 2026's third it was told neither name gave a commit.
+# Where both name one, the one named to the check is read.
+RED_FIRST_MAIN=nowhere judged "${taken}" back \
+  "since nowhere names no commit to read as main; it is judged" \
   "a taking back is judged where main is named by no commit"
-RED_FIRST_MAIN="" judged "${taken}" back "names a commit as main; it is judged" \
+RED_FIRST_MAIN="" judged "${taken}" back \
+  "since refs/remotes/origin/main names no commit to read as main; it is judged" \
   "and where nothing names main and none was fetched"
 git update-ref refs/remotes/origin/main lined
-RED_FIRST_MAIN="" expect 0 "${taken}" back "HEAD only takes back what main held" \
+RED_FIRST_MAIN="" expect 0 "${taken}" back \
+  "what main held, main read as refs/remotes/origin/main at ${whole:0:12}:" \
   "a taking back is read against the main the gate fetched where nothing names another"
+RED_FIRST_MAIN=nowhere judged "${taken}" back \
+  "since nowhere names no commit to read as main; it is judged" \
+  "and against no other where the name asked gives no commit, though the gate fetched one"
+git update-ref refs/remotes/origin/main over
+RED_FIRST_MAIN=lined expect 0 "${taken}" back "what main held, main read as lined at ${whole:0:12}:" \
+  "a main named to the check is read before the one the gate fetched"
+RED_FIRST_MAIN="" judged "${taken}" back "is no merge on main's own line; it is judged" \
+  "which is read where none is named, and holds no such merge"
 git update-ref -d refs/remotes/origin/main
 
 # A repository cut short of its history can't say all a merge
