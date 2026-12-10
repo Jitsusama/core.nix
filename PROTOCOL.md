@@ -4455,7 +4455,8 @@ Three seams shape a link:
   the folder of the file the node writes its ways to (`--ways`)
   is the one written from them, which the log says once as the
   node starts, or that none lies there. A name it gives a line
-  holds only once a way is kept under that name as heard from
+  holds only once a way is kept under that name, at the address
+  the line dials, as heard from
   the named machine itself, or from the machine kept as having
   made this one by a record laid as it was made, not one kept
   on an end's first word. Where none is as the line is first

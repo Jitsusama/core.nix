@@ -12,13 +12,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use jiff::Timestamp;
 use tokio::sync::{mpsc, watch};
 
 use super::dial::{Dial, Lined, Program, Ssh, Way};
-use super::ways::{self, Unkept};
+use super::reached::unborne;
+use super::ways::{self, Heard, Unkept};
 use crate::share::exchange::Places;
-use crate::store::folders::safe;
 
 /// Tells a node of each machine to link with.
 pub trait Discovery: Send + 'static {
@@ -700,8 +699,13 @@ impl Followed {
     /// `ssh`, the dial of a line of this file as [`Self::lined`]
     /// names it, held to no name yet where this is the file written
     /// from the ways the node holds and no way kept bears the name
-    /// out ([`unvouched`]), which the log says, each time such a
-    /// line is dialled, with why. The name then waits
+    /// out for the machine at the address the line dials
+    /// ([`unborne`]), which the log says, each time such a line is
+    /// dialled, with why. It is weighed here as it is after, so a
+    /// way kept under the name at another address bears nothing
+    /// out from the first: one that did held the far end to the
+    /// name once that way lapsed, with no way kept under it at all
+    /// (our council 000051: F1). The name then waits
     /// ([`Lined::awaiting`]): each link over the line weighs it
     /// again, as it opens and as the ways kept change, and holds
     /// its far end to the name from the moment a way kept bears it
@@ -718,8 +722,9 @@ impl Followed {
         let (Some(places), Some(name)) = (self.from_ways.clone(), name) else {
             return ssh;
         };
-        let named = name.clone();
-        let why = tokio::task::spawn_blocking(move || unvouched(&places, &named, ways::now()))
+        let (named, at) = (name.clone(), ssh.address().to_owned());
+        let read = move || unborne(&places, &named, Some(at.as_str()), ways::now());
+        let why = tokio::task::spawn_blocking(read)
             .await
             .unwrap_or_else(|error| Some(format!("the ways kept couldn't be read ({error})")));
         let Some(why) = why else {
@@ -739,10 +744,11 @@ impl Followed {
     }
 }
 
-/// Why no way this process keeps bears out `name`, the name a file
-/// written from the ways the node holds gives a line, as of `now`;
-/// or none where one does: a way is kept under the name as heard
-/// from the very machine it names, or from the one `places` keeps
+/// Why `kept`, what this process keeps as the way under `name`, is
+/// no word that bears that name out, the name a file written from
+/// the ways the node holds gives a line; or none where it is one:
+/// a way kept under the name as heard from the very machine it
+/// names, or from the one `places` keeps
 /// as having made this machine, by a record laid as the machine
 /// was made. One kept on the first word of an end that said it
 /// made this machine names no maker for this, as it names none
@@ -752,14 +758,12 @@ impl Followed {
 /// looked for: the mark is laid first, so a record a first word
 /// lays between the two is never read as laid with the machine
 /// (our council 000048: F16).
-pub(super) fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<String> {
-    let Some(folder) = ways::KEPT_IN.get() else {
-        return Some("this node keeps no ways".to_owned());
-    };
-    if safe(name).is_err() {
-        return Some("no way is kept under such a name".to_owned());
-    }
-    let heard = match ways::kept(&folder.join(name), name, now) {
+pub(super) fn unvouched(
+    places: &Places,
+    name: &str,
+    kept: &Result<Option<Heard>, Unkept>,
+) -> Option<String> {
+    let heard = match kept {
         Ok(Some(heard)) => heard,
         Ok(None) | Err(Unkept::None | Unkept::Empty | Unkept::NoWay(_) | Unkept::Lapsed(_)) => {
             return Some("no way is kept under that name".to_owned());
@@ -771,7 +775,7 @@ pub(super) fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<S
     if heard.from == name {
         return None;
     }
-    let from = heard.from;
+    let from = heard.from.as_str();
     let maker = match places.maker() {
         Ok(maker) => maker,
         Err(error) => {
@@ -782,7 +786,7 @@ pub(super) fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<S
             ));
         }
     };
-    if maker.as_deref() != Some(from.as_str()) {
+    if maker.as_deref() != Some(from) {
         return Some(format!(
             "the way kept under that name was heard from {from}, which is neither that \
              machine nor the one kept as having made this one"

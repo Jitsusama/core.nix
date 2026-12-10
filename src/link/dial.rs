@@ -1044,7 +1044,7 @@ impl Ssh {
     }
 
     /// The address SSH dials: the destination past any user it names.
-    fn address(&self) -> &str {
+    pub(super) fn address(&self) -> &str {
         let destination = self.destination.as_str();
         destination
             .rsplit_once('@')
