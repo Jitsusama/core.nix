@@ -79,10 +79,12 @@ area, each a module of `tests.rs` that shares its helpers:
   machine.
 - `named_here.rs`: what a worker's presence is judged against where
   a presence kept names this machine itself as where its session
-  runs. The session such a file is kept of is refused a worker, and
-  a connection that held it holds it no longer. A name it lists is
-  refused as one another machine's presence lists is, the listing
-  of sessions still listing it by that name.
+  runs. The session such a file is kept of is refused a worker in
+  the node's own words, a connection that held it holding it no
+  longer and refused it again while the file stands. A name it
+  lists is refused as one another machine's presence lists is, and
+  a name nothing lists is taken. The node's listing shows such a
+  file under that name and this machine's, its body unread.
 - `omni.rs`: what a worker's message carries for its harness alone.
   One `omni` object, kept as said within its bounds, in bytes and
   in how deep it nests; nothing in it is read as the message's own,
