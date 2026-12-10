@@ -7101,10 +7101,14 @@ def journal_says(shell: Shell, since: int, words: str) -> None:
         time.sleep(0.2)
 
 
-NOWHERE = 'Go To found no session at "EARLYQ", the sessions here not heard yet, heard by: '
+def went_nowhere(address: str, heard: str) -> str:
+    """Give Agents' journal line for a Go To that found no session, none here heard yet."""
+    return (
+        f'Go To found no session at "{address}", the sessions here not heard yet, heard by: {heard}'
+    )
 
 
-def walked_go_to_unheard_stays_shut(shell: Shell, name: str) -> None:
+def walked_go_to_unheard_stays_shut(shell: Shell, name: str, address: str) -> None:
     """Walk the Go To of a session not heard yet from outside, the launcher shut: it stays so.
 
     The act waits for the launcher to be gone and runs as walked, so its why is told to its
@@ -7118,7 +7122,7 @@ def walked_go_to_unheard_stays_shut(shell: Shell, name: str) -> None:
     did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
     assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
     journal_says(shell, since, "run once the launcher was gone, was refused as it ran")
-    journal_says(shell, since, f"{NOWHERE}late")
+    journal_says(shell, since, went_nowhere(address, "late"))
     shown = shell.showing()
     up = shown["open"] or shown["opening"]
     assert not up, f"a walked Go To's refusal opened the launcher, saying {shown['saying']}"
@@ -7170,9 +7174,9 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
                 f"a Go To pressed before any session was heard wasn't said as not heard: {early}"
             )
             assert "ended" not in early, f"it was said ended on no evidence: {early}"
-            journal_says(shell, pressed, f"{NOWHERE}opened")
+            journal_says(shell, pressed, went_nowhere("EARLYQ", "opened"))
             shell.close_launcher()
-            walked_go_to_unheard_stays_shut(shell, "Early Quest")
+            walked_go_to_unheard_stays_shut(shell, "Early Quest", "EARLYQ")
             # A link's Go To and its carry, asked meanwhile of a session nothing names, say the
             # same: whichever key asks, nothing has said it ended.
             for verb in ("goTo", "carryTo"):

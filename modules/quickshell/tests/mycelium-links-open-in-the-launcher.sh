@@ -202,10 +202,14 @@ only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
 only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
 only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
 # toldGone, which carryTo asks for a session no longer here, is held
-# whole, each statement as it stands: it words that the session is gone,
-# asks the launcher's one rule who hears, tells the word where that
-# hearer is him and nowhere else (Reached.saidAt, whose rows are
-# tests/catalogue.qml's), and gives who heard. It asked inUse itself
+# whole, each statement as it stands, with what it asks beneath it: it
+# words that the session is gone and hands the word to toldNothing, which
+# asks the launcher's one rule who hears (hearsNothing), tells the word
+# where that hearer is him and nowhere else (wordTold, by Reached.saidAt,
+# whose rows are tests/catalogue.qml's), keeping one that waits for an
+# opening his own chord makes (hisToTell), and does what the hearer asks
+# (heardBy). Held at toldGone alone, each of the others could lose its
+# part with every check green (#9493's round). It asked inUse itself
 # once, and so threw away the word of a Go To Joel pressed himself where
 # he had opened the launcher again by the time it ran; then it told
 # before it asked, and so wrote a program's late Go To on his foot, and
@@ -215,45 +219,112 @@ only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
 # check runs that press: it waits on the launcher's closed frame and a
 # motion's length, nothing a test lays, so a case of it would judge a
 # time.
-# Whether what stands from the line "$1" to the next closing brace alone
-# on a line, in the file "$2", reads as what's given on its input, each
-# line's indent apart; says "$3" and what stands there where it doesn't.
+# Whether what stands from the line "$1" to the line "$4" at the same
+# indent, in the file "$2", reads as what's given on its input, each
+# line's indent and its comments apart; says "$3" and how the two differ
+# where it doesn't. The lines are matched as they are written, no
+# pattern.
 stands_as() {
-  local body wanted
-  wanted=$(cat)
-  body=$(sed -n "/^ *$1\$/,/^ *}\$/p" "$2" | sed 's/^ *//')
-  if [ "$body" != "$wanted" ]; then
-    echo "$3: $body"
+  local found
+  cat > wanted
+  awk -v first="$1" -v last="$4" '
+    { line = $0; sub(/^ */, "", line) }
+    !on && line == first { on = 1; match($0, /^ */); shut = substr($0, 1, RLENGTH) last }
+    on && line !~ /^\/\// { print line }
+    on && $0 == shut { exit }
+  ' "$2" > stands
+  found=$(diff wanted stands) || true
+  if [ -n "$found" ]; then
+    printf '%s, wanted (<) and as it stands (>):\n%s\n' "$3" "$found"
     failed=1
   fi
 }
-unasked="the launcher's toldGone no longer asks who hears a gone session's word before it"
-unasked="$unasked tells it, tells it where that says and gives who heard, so a Go To Joel"
-unasked="$unasked pressed may say nothing, or a program's be written on his foot"
-stands_as 'function toldGone(moved) {' "$launcher" "$unasked" << 'WANTED'
+unasked="the launcher's toldGone no longer hands a gone session's word to toldNothing and"
+unasked="$unasked gives who heard, so a Go To Joel pressed may say nothing"
+stands_as 'function toldGone(moved) {' "$launcher" "$unasked" '}' << 'WANTED'
 function toldGone(moved) {
 const gone = goneSaid(moved);
-const hears = hearsNothing(gone.why, gone.gone, prompt.returnWaits);
-goneTold(Reached.saidAt(hears.by), gone);
+return toldNothing({ told: failedWords(gone.gone, gone.why), loose: true,
+about: gone.gone, failed: true }, gone.why, gone.gone);
+}
+WANTED
+untold="the launcher's toldNothing no longer asks who hears before it tells, tells where"
+untold="$untold that says and gives who heard, so a program's word may be written on his"
+untold="$untold foot, or his own over a launcher a link opened"
+stands_as 'function toldNothing(tell, why, what) {' "$launcher" "$untold" '}' << 'WANTED'
+function toldNothing(tell, why, what) {
+const hears = hearsNothing(why, what, prompt.returnWaits);
+wordTold(Reached.saidAt(hears.by), tell);
 return heardBy(hears);
 }
 WANTED
-elsewhere="the launcher's goneTold no longer tells a gone session's word only where its"
-elsewhere="$elsewhere hearer is Joel, as the launcher is or comes open or at his next opening"
-stands_as 'function goneTold(where, gone) {' "$launcher" "$elsewhere" << 'WANTED'
-function goneTold(where, gone) {
-if (where === "open")
-toldThat(gone.gone, gone.why);
-else if (where === "next")
-toldNext(gone.gone, gone.why);
+elsewhere="the launcher's wordTold no longer tells a word only where its hearer is Joel:"
+elsewhere="$elsewhere as the launcher is or comes open, or kept for an opening of his own"
+stands_as 'function wordTold(where, tell) {' "$launcher" "$elsewhere" '}' << 'WANTED'
+function wordTold(where, tell) {
+if (where === "open") {
+if (tell.failed === true)
+failedNow();
+tellOnOpen(tell.told, tell.loose, tell.about);
+} else if (where === "next") {
+toldForHim = ToldShut.toldShut(toldForHim,
+ToldShut.tell(tell.told, tell.loose, tell.about, Date.now()), walking);
+}
 }
 WANTED
+spent="the launcher's hisToTell no longer takes what waits for his own opening in only as"
+spent="$spent his chord opens it from shut"
+stands_as 'function hisToTell() {' "$launcher" "$spent" '}' << 'WANTED'
+function hisToTell() {
+if (open || opening || toldForHim.length === 0)
+return;
+toldOnOpen = ToldShut.joined(toldOnOpen, toldForHim);
+toldForHim = [];
+}
+WANTED
+unread="the launcher's hearsNothing no longer gives the rule every fact of how it stands"
+stands_as 'function hearsNothing(why, what, linked) {' "$launcher" "$unread" '}' << 'WANTED'
+function hearsNothing(why, what, linked) {
+return Reached.heard({ walking, late: walkedLate, why, what, open, opening,
+talk: talkLine.up, linked });
+}
+WANTED
+undone="the launcher's heardBy no longer does only what who hears asks of it"
+stands_as 'function heardBy(hears) {' "$launcher" "$undone" '}' << 'WANTED'
+function heardBy(hears) {
+if (hears.by === "walk" || hears.by === "late") {
+walkRefused(hears.word);
+} else if (hears.by === "unworded") {
+console.warn(`launcher: ${walkAsked}, asked from outside, did nothing and had `
++ "no word to tell its walk, which answers done");
+} else if (hears.by === "stayed") {
+stayUp();
+} else if (hears.by === "opened") {
+intoAgentsToTell();
+prompt.linked();
+}
+return hears.by;
+}
+WANTED
+# His two chords alone take in what waits for an opening of his own, each
+# before it asks the launcher open.
+chords=$(grep -c '^            root\.hisToTell();$' "$launcher") || true
+asked=$(grep -B 1 -A 1 '^            root\.hisToTell();$' "$launcher" | tr -s ' \n' ' ') || true
+his=' function toggle(): void { root.hisToTell(); root.askedToOpen(); --'
+his="$his function collection(name: string): void { root.hisToTell(); root.askedToOpen(); "
+if [ "$chords" != 2 ] || [ "$asked" != "$his" ]; then
+  echo "what waits for Joel's own opening is taken in by other than his two chords: $asked"
+  failed=1
+fi
 # Agents' Go To for a session not heard yet asks toldGone and journals who
-# heard, and asks nothing of what is up itself: the same check put back
-# there threw his word away as surely.
-unheard="Agents' Go To for a session not heard yet no longer asks the launcher's toldGone"
-unheard="$unheard alone and journals who heard"
-stands_as 'if (going.unheard === true) {' "$agents" "$unheard" << 'WANTED'
+# heard, and asks nothing of what is up itself, from the act's first line
+# on: the same check put back there threw his word away as surely.
+unheard="Agents' Go To no longer asks the launcher's toldGone alone for a session not"
+unheard="$unheard heard yet and journals who heard"
+switch='switch: () => act("switch", { later: true, run: () => {'
+stands_as "$switch" "$agents" "$unheard" '} }),' << 'WANTED'
+switch: () => act("switch", { later: true, run: () => {
+const going = current();
 if (going.unheard === true) {
 const heard = provider.launcher?.toldGone?.() ?? "nobody, with no launcher";
 console.info("launcher: Go To found no session at "
@@ -262,6 +333,9 @@ console.info("launcher: Go To found no session at "
 + ` heard by: ${heard}`);
 return;
 }
+provider.heard(session.address);
+Sessions.goTo(going);
+} }),
 WANTED
 shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
 # On the row that offers the act, only his first keys being held stands

@@ -44,6 +44,13 @@ function waiting(kept, told) {
     return kept.filter(one => one.about !== told.about).concat([told]);
 }
 
+// What waits once the tells `more` join `kept`, each as waiting takes one:
+// what waited for an opening of his own, taken in with what waits for any
+// as his chord opens the launcher (Launcher.qml's hisToTell).
+function joined(kept, more) {
+    return more.reduce((all, one) => waiting(all, one), kept);
+}
+
 // A tell's words as the foot draws them, Return's end last: the foot moves
 // the first word it's given to the far end (Launcher.qml's foot.shown), and
 // each tell's words are ordered for that, as a refusal's why comes first

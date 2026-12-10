@@ -9,5 +9,7 @@
   same taking its place and one about another waiting beside it, has the foot take one
   said open or opening, and has one said or told shut while a walk from outside runs an act
   wait for no opening, nor one such an act told on an open launcher be kept as said outright,
-  so shut on, it waits for none
+  so shut on, it waits for none; and what waited for an opening of his own joins what waits
+  for any as each was told, a newer about the same taking the older's place, to lapse as
+  any does
 ''

@@ -5,10 +5,11 @@
   cell link by its address wherever it says the cell runs, a cell's carry step by carryTo,
   whose source in the launcher, with what it asks of Agents, makes no call but those listed for
   reading rows, walking to them and saying why, and holds his first keys once it has walked,
-  its word for a session gone standing whole as written: the launcher's one rule asked who
-  hears before the word is told, and the word told only where that hearer is Joel, as
-  Agents' Go To for a session not heard yet stands whole too, asking that and journalling
-  who heard,
+  its word for a session gone, and each function that word passes through, standing whole
+  as written, comments apart: the launcher's one rule asked who hears before the word is
+  told, the word told only where that hearer is Joel and kept for an opening of his own
+  where it waits, which his two chords alone take in, as Agents' Go To stands whole from
+  its first line, asking that for a session not heard yet and journalling who heard,
   and new work a sprout link offers
   with its words decoded and its cell only as an address, each after a fixed word, on the
   machine it names through newWorkOn, and asks nothing for a link naming none of them, an
