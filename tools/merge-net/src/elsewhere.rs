@@ -144,6 +144,23 @@ pub fn plan(text: &str) -> Result<Plan, String> {
     if let Some(machine) = machines.iter().find(|machine| !plain(machine)) {
         return Err(format!("the machine `{machine}` isn't a plain name"));
     }
+    if pin.is_none() && !machines.is_empty() {
+        return Err("`machines` names machines, where no `pin` pins a run to one".to_owned());
+    }
+    // A run on one machine of the plan is never taken for a run on
+    // another, nor one named twice for two.
+    let taken_for = machines.iter().enumerate().find_map(|(at, machine)| {
+        machines
+            .iter()
+            .enumerate()
+            .find(|(other, pinned)| *other != at && ran_where(machine, pinned))
+            .map(|(_, pinned)| (machine, pinned))
+    });
+    if let Some((machine, pinned)) = taken_for {
+        return Err(format!(
+            "a run on the machine `{machine}` would be taken for one pinned to `{pinned}`"
+        ));
+    }
     let at_once = said["at_once"]
         .as_u64()
         .and_then(|count| usize::try_from(count).ok())
@@ -183,6 +200,16 @@ pub fn plan_in(state: &Path) -> Option<Result<Plan, String>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => Some(Err(error.to_string())),
     }
+}
+
+/// Whether a run that says it ran on `machine` ran where it was
+/// `pinned`: the name is the pinned one whole, or ends with it past a
+/// dash, as a machine named for its kind and then its own word is. A
+/// name that merely ends in the same letters is another machine's.
+fn ran_where(machine: &str, pinned: &str) -> bool {
+    machine
+        .strip_suffix(pinned)
+        .is_some_and(|before| before.is_empty() || before.ends_with('-'))
 }
 
 /// Whether `word` is safe written as it stands into a script and a
@@ -310,7 +337,7 @@ pub fn counted(
         return Err("it names no machine by a plain name".to_owned());
     }
     if let Some(pinned) = pinned
-        && !machine.ends_with(pinned)
+        && !ran_where(machine, pinned)
     {
         return Err(format!(
             "it ran on {machine}, where it was pinned to {pinned}"
