@@ -450,8 +450,9 @@ async fn judged<S: Store>(
 ///
 /// Where it didn't, which this machine and the one that made it
 /// never are; and where that word can't be read, which only the log
-/// says why, as it names this node's files.
-fn given<S>(
+/// says why, as it names this node's files, at a pace no seat
+/// chooses ([`Shared::given_unread`]).
+fn given<S: Store>(
     shared: &Shared<S>,
     places: &Places,
     (to, quest): (&str, &str),
@@ -465,17 +466,7 @@ fn given<S>(
              and a seat carries itself only to a room beside {here} that was, so {address} \
              isn't carried"
         )),
-        Err(error) => {
-            said!(
-                "what the machine that made {here} said {to:?} was given can't be read, so \
-                 {address} isn't carried there: {error}"
-            );
-            Err(format!(
-                "what the machine that made {here} said of the rooms beside it can't be read \
-                 now, as this node's log says why, so {address} isn't carried: asking again \
-                 reads it again"
-            ))
-        }
+        Err(error) => Err(shared.given_unread((address, to), &error)),
     }
 }
 

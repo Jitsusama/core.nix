@@ -31644,6 +31644,8 @@ mod tests {
     mod seat_stopped;
     // And the room beside asked before a seat is told its carry.
     mod weighed;
+    // And what its maker gave that room, unread, said at a pace.
+    mod given_unread;
     // And the sessions held here that a far machine's link says live
     // there.
     mod twice_held;

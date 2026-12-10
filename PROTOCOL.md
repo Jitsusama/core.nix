@@ -10347,7 +10347,11 @@ too, in the same words and `; said once in ten minutes for a seat
 and a cause, N more unsaid since the last` after them: once in ten
 minutes for a seat, whichever carry of it was refused, so a reader
 of the log counts a room that can't read its records and no asker
-fills the log.
+fills the log. A seat's own carry and a program's are refused
+before that where what the machine that made the room said the room
+beside was given can't be read, in words that send their reader to
+the log; the log says why at the same pace, counted apart, with the
+same words after it.
 
 ### A Machine Easing Itself
 

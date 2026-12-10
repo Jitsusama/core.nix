@@ -684,6 +684,10 @@ areas sharing one would hide one from a reader:
   Where the record of its maker is what can't be read, a carry home
   is refused with the rest; where only the rooms' record is, a carry
   home goes as it did.
+- `given_unread.rs`: what a room's maker gave the room beside,
+  unread. A seat's own carry and a program's are each refused at
+  every ask, and the log says so once in a while for a seat,
+  however often either asks.
 - `doubled.rs`: a quest more than one living session works on at
   once. Each of their cells and forages names the others' ids, one
   ended or parked is none of them, and the purpose is served on one

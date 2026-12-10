@@ -111,7 +111,7 @@ const WHY: &str = "tern has more room";
 
 /// The carry of skiff's seat to tern that a program on kestrel,
 /// which made skiff, asks.
-fn asks_tern() -> Request {
+pub(super) fn asks_tern() -> Request {
     let said = json!({"CarryAsked": {
         "quest": QUEST, "to": "tern", "from": "kestrel", "unit": "mover.service", "why": WHY,
     }});
