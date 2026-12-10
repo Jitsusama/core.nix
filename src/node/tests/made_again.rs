@@ -7,7 +7,8 @@
 //! start is refused as it was. The lines are laid as JSON, as a node
 //! of any build keeps them, on the rig of the sessions begun again.
 
-use super::begins_again::{asked, booted, left_by_a_boot};
+use super::begins_again::{asked, begun, booted, left_by_a_boot};
+use super::carry_failed::said_to;
 use super::*;
 
 /// What a line keeps of where a folder lying in `lay_in` stood: the
@@ -88,4 +89,81 @@ async fn a_gone_folder_is_made_by_nothing_where_its_place_is_not_vouched_for() {
         again["why"].is_string() && fs::symlink_metadata(&deep).is_err(),
         "its session ran in a folder within it, which nothing would make: {again}"
     );
+}
+
+// On 10 December 2026 a session whose folder a boot had taken, as
+// one under a machine's temporary folder, stayed ended for a hand
+// at every boot: its start was refused for want of the folder and
+// asked no more. Where its line says the folder it lay in is the
+// place it was, the folder is made again, empty and this account's
+// alone, the session is begun in it, the log says so once, and the
+// session is told by a finding, which starts no turn.
+#[tokio::test]
+async fn a_gone_folder_is_made_again_empty_where_it_stood_and_its_session_begun_and_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path().canonicalize().expect("its whole path");
+    let skiff = booted(&dir);
+    let before = crate::lines::said().len();
+    let gone = dir.join("sunk");
+    let sunk = json!({"ran": "none", "folder": gone, "cwd": gone,
+                      "stood": stood_in(&dir)});
+    left_by_a_boot(&skiff, &dir, "m1", ("s-sunk", "SUNK01"), &sunk);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(&dir, 1).await;
+    assert!(
+        given[0].contains(&gone.display().to_string()),
+        "its session is begun in the folder: {given:?}"
+    );
+    let made = fs::symlink_metadata(&gone).expect("the folder is made again");
+    assert!(
+        made.is_dir() && made.permissions().mode() & 0o777 == 0o700,
+        "a folder of this account's alone: {made:?}"
+    );
+    assert!(
+        fs::read_dir(&gone).expect("it is read").next().is_none(),
+        "and empty"
+    );
+    let again = asked(&dir, "m1").await;
+    assert!(again["why"].is_null(), "its line says it began: {again}");
+    let said = crate::lines::said()[before..].join("\n");
+    let told = format!(
+        "the folder {} of s-sunk, which the boot before this one ended in the hold m1, was \
+         gone, so it is made again, empty, for s-sunk to be begun in",
+        gone.display()
+    );
+    assert_eq!(said.matches(&told).count(), 1, "said once: {said}");
+    let heard = said_to(&skiff, "SUNK01");
+    assert!(
+        heard.len() == 1
+            && heard[0].text.contains(&gone.display().to_string())
+            && heard[0].text.contains("made it again, empty"),
+        "and the session is told once: {heard:?}"
+    );
+}
+
+// A hand that finds a session left for want of its folder must be
+// told why the node, which makes one again where it may, made none.
+#[tokio::test]
+async fn a_gone_folder_left_unmade_is_said_once_with_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path().canonicalize().expect("its whole path");
+    let skiff = booted(&dir);
+    let before = crate::lines::said().len();
+    let gone = dir.join("moved");
+    let mut elsewhere = stood_in(&dir);
+    elsewhere["under"] = json!(elsewhere["under"].as_u64().expect("a device") + 1);
+    let moved = json!({"ran": "none", "folder": gone, "cwd": gone, "stood": elsewhere});
+    assert!(
+        refused_unmade(&skiff, &dir, "u01", &moved).await,
+        "nothing is made where the device is another"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    let told = format!(
+        "the folder {} of s-u01, which the boot before this one ended in the hold u01, is \
+         gone and isn't made again: the folder it lay in is on another device than when \
+         its line was kept",
+        gone.display()
+    );
+    assert_eq!(said.matches(&told).count(), 1, "said once with why: {said}");
 }

@@ -1476,3 +1476,26 @@ async fn a_command_whose_word_is_no_id_tells_no_session_unkept() {
     );
     assert_eq!(told.len(), 1, "words that are no id tell nothing: {told:?}");
 }
+
+// A folder a boot took is made again only where its line says the
+// folder it lay in is the place it was, so a line keeps that from
+// the look that finds the folder there: the device the folder it
+// lies in is on, and the account that owns it.
+#[tokio::test]
+async fn a_line_keeps_where_its_holds_folder_stood() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    fs::create_dir_all(dir.path().join("harbour")).expect("the folder its hold runs in");
+    holds(dir.path(), "k1", &json!({}));
+    stands_in(&store, dir.path(), ("s-k1", "LANE31"), "k1", &json!({}));
+    looks(&skiff);
+
+    let kept = line(dir.path(), "k1").expect("the hold is kept");
+    let found = fs::metadata(dir.path()).expect("the folder it lies in");
+    assert_eq!(
+        kept["stood"],
+        json!({"under": found.dev(), "owner": found.uid()}),
+        "where its folder stood: {kept}"
+    );
+}
