@@ -13,12 +13,12 @@ const DECEMBER_9: f64 = 1_796_774_400.0;
 
 /// What a kernel with a 128 GiB swap file says, 32 GiB of it in use and
 /// 8 GiB of that still compressed in memory, beside 48 GiB of programs'
-/// memory in RAM.
+/// memory in RAM, 1 GiB of which keeps its place in swap.
 const MEMINFO: &str = "MemTotal:       130903140 kB\n\
                        Active(anon):    41943040 kB\n\
                        Inactive(anon):   8388608 kB\n\
                        Active(file):    20971520 kB\n\
-                       SwapCached:       1203392 kB\n\
+                       SwapCached:       1048576 kB\n\
                        SwapTotal:      134217724 kB\n\
                        SwapFree:       100663292 kB\n\
                        Zswap:            2097152 kB\n\
@@ -31,19 +31,31 @@ fn swap_in_use_is_its_total_less_whats_free_and_zswaps_share_isnt_on_the_disk() 
         Some(Reading {
             used: 32 * GIB,
             on_disk: 24 * GIB,
-            to_hibernate: Some(80 * GIB),
+            programs: Some(79 * GIB),
         }),
-        "in bytes, from the kernel's KiB, with programs' memory beside what's swapped"
+        "in bytes, from the kernel's KiB, with programs' memory, each page once"
     );
-    let unsaid = MEMINFO.replace("Inactive(anon):   8388608 kB\n", "");
+    for line in [
+        "Active(anon):    41943040 kB\n",
+        "Inactive(anon):   8388608 kB\n",
+        "SwapCached:       1048576 kB\n",
+    ] {
+        assert!(MEMINFO.contains(line), "the kernel's lines hold no {line}");
+        assert_eq!(
+            reading(&MEMINFO.replace(line, "")),
+            Some(Reading {
+                used: 32 * GIB,
+                on_disk: 24 * GIB,
+                programs: None,
+            }),
+            "a part of programs' memory unsaid leaves no sum, and swap as it reads: {line}"
+        );
+    }
+    let cached = MEMINFO.replace("SwapCached:       1048576", "SwapCached:     999999999");
     assert_eq!(
-        reading(&unsaid),
-        Some(Reading {
-            used: 32 * GIB,
-            on_disk: 24 * GIB,
-            to_hibernate: None,
-        }),
-        "a part of programs' memory unsaid leaves no sum, and swap as it reads"
+        reading(&cached).and_then(|read| read.programs),
+        Some(0),
+        "a swap cache past the sum, which no kernel says, leaves nothing rather than wraps"
     );
     let without = MEMINFO.replace("Zswapped:         8388608 kB\n", "");
     assert_eq!(
@@ -65,25 +77,25 @@ fn read(used: u64, on_disk: u64) -> Reading {
     Reading {
         used,
         on_disk,
-        to_hibernate: None,
+        programs: None,
     }
 }
 
-/// A reading with `held` to hibernate, and little swap in use.
+/// A reading with `held` of programs' memory, and little swap in use.
 fn holding(held: u64) -> Reading {
     Reading {
-        to_hibernate: Some(held),
+        programs: Some(held),
         ..read(GIB, 0)
     }
 }
 
 #[test]
-fn a_day_keeps_the_most_a_hibernation_would_have_held_at_one_moment() {
+fn a_day_keeps_the_most_of_programs_memory_at_one_moment() {
     let mut peaks = Peaks::new();
     let noon = DECEMBER_9 + DAY / 2.0;
     // Kept by a guard from before the sum was read: the day has none.
     assert!(note(&mut peaks, noon, read(GIB, 0)), "a day's first");
-    assert_eq!(peaks["2026-12-09"].to_hibernate, None, "none was read");
+    assert_eq!(peaks["2026-12-09"].programs, None, "none was read");
     assert!(
         note(&mut peaks, noon + 30.0, holding(60 * GIB)),
         "the first read of a day begun without one is kept"
@@ -91,6 +103,10 @@ fn a_day_keeps_the_most_a_hibernation_would_have_held_at_one_moment() {
     assert!(
         !note(&mut peaks, noon + 60.0, holding(60 * GIB + STEP - 1)),
         "a climb under a step isn't written"
+    );
+    assert!(
+        !note(&mut peaks, noon + 75.0, holding(GIB)),
+        "less than the day's most changes nothing"
     );
     assert!(
         !note(&mut peaks, noon + 90.0, read(GIB, 0)),
@@ -101,13 +117,13 @@ fn a_day_keeps_the_most_a_hibernation_would_have_held_at_one_moment() {
         "a whole step past the most is the new most"
     );
     assert_eq!(
-        peaks["2026-12-09"].to_hibernate,
+        peaks["2026-12-09"].programs,
         Some(60 * GIB + STEP),
         "the day's most"
     );
     assert!(note(&mut peaks, noon + DAY, holding(GIB)), "the next day");
     assert_eq!(
-        peaks["2026-12-10"].to_hibernate,
+        peaks["2026-12-10"].programs,
         Some(GIB),
         "a day of its own, though less than the day before"
     );
@@ -137,7 +153,7 @@ fn a_day_keeps_its_first_reading_and_then_only_one_that_passes_its_most_by_a_ste
     let kept = Peak {
         used: 4 * GIB + STEP,
         on_disk: GIB + STEP,
-        to_hibernate: None,
+        programs: None,
     };
     assert_eq!(
         peaks,
@@ -183,7 +199,7 @@ fn a_keeper_writes_a_days_most_and_the_next_guard_goes_on_from_it() {
     let most = Peak {
         used: 32 * GIB,
         on_disk: 24 * GIB,
-        to_hibernate: Some(80 * GIB),
+        programs: Some(79 * GIB),
     };
     assert_eq!(load(&state)["2026-12-09"], most, "kept in the state folder");
     // A guard started again reads less in use, then more the next day.
@@ -247,7 +263,8 @@ mod said {
     use serde_json::Value;
 
     /// A machine swapping to a file on its disk, whose guard kept two
-    /// days' most: 32 GiB in use on the first, 16 GiB on the second.
+    /// days' most: 32 GiB in use on the first, 16 GiB on the second, when
+    /// programs held 24 GiB more in memory, so their most is that day's.
     fn kept() -> Machine {
         let machine = Machine::new();
         let swap = machine.root.join("swap/swapfile");
@@ -261,7 +278,11 @@ mod said {
         write_file(&meminfo, MEMINFO);
         let mut keeper = Keeper::new(machine.env.state.clone(), meminfo.clone());
         keeper.beat(DECEMBER_9);
-        write_file(&meminfo, &MEMINFO.replace("100663292", "117440508"));
+        let second = MEMINFO
+            .replace("SwapFree:       100663292", "SwapFree:       117440508")
+            .replace("Active(anon):    41943040", "Active(anon):    67108864");
+        assert_ne!(second.len(), MEMINFO.len() + 1, "both lines were found");
+        write_file(&meminfo, &second);
         keeper.beat(DECEMBER_9 + DAY);
         machine
     }
@@ -272,9 +293,11 @@ mod said {
         let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
         assert_eq!((code, err.as_str()), (0, ""), "{out}");
         let most = "Over the 2 days kept, the most swap in use was 32.0 GiB (2026-12-09) and the \
-                    most written to the disk was 24.0 GiB (2026-12-09). The most a hibernation \
-                    would have had to hold, programs' memory and what was swapped at one \
-                    moment, was 80.0 GiB (2026-12-09).";
+                    most written to the disk was 24.0 GiB (2026-12-09). Programs' memory at \
+                    one moment, in memory and swapped, was at its most 87.0 GiB (2026-12-10). \
+                    A hibernation has the swap file hold that, and its image's other pages \
+                    beside: up to two fifths of the machine's memory, more only where the \
+                    kernel can't free it.";
         let prose = out.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(prose.contains(most), "{out}");
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
@@ -284,25 +307,76 @@ mod said {
         assert_eq!(peaks[1]["day"], "2026-12-10", "oldest first: {out}");
         assert_eq!(peaks[1]["used_bytes"], 16_u64 << 30, "{out}");
         assert_eq!(peaks[1]["on_disk_bytes"], 8_u64 << 30, "{out}");
-        assert_eq!(peaks[1]["to_hibernate_bytes"], 64_u64 << 30, "{out}");
+        assert_eq!(peaks[0]["programs_bytes"], 79_u64 << 30, "{out}");
+        assert_eq!(peaks[1]["programs_bytes"], 87_u64 << 30, "{out}");
     }
 
     #[test]
-    fn days_kept_before_a_hibernations_sum_was_read_say_swaps_most_alone() {
+    fn days_kept_before_programs_memory_was_read_say_swaps_most_alone() {
         let machine = kept();
         // As a guard from before the sum was read kept them.
         let before = r#"{"2026-12-08": {"used": 1073741824, "on_disk": 0}}"#;
         write_file(&machine.env.state.join("swap.json"), before);
-        let (code, out, _) = machine.run(&format!("account {}", machine.root.display()));
-        assert_eq!(code, 0, "{out}");
+        let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
         assert!(out.contains("On the one day kept"), "{out}");
         assert!(!out.contains("hibernation"), "no day holds one: {out}");
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
         let said: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(
-            said["swap_peaks"][0]["to_hibernate_bytes"],
+            said["swap_peaks"][0]["programs_bytes"],
             Value::Null,
             "{out}"
+        );
+    }
+
+    /// What the account of `machine` says of programs' memory, in one
+    /// line, from the sentence that names it.
+    fn of_programs(machine: &Machine) -> String {
+        let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let prose = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        let from = prose
+            .find("Programs' memory")
+            .unwrap_or_else(|| panic!("{out}"));
+        let to = prose[from..]
+            .find(". A hibernation")
+            .unwrap_or_else(|| panic!("{out}"));
+        prose[from..from + to].to_owned()
+    }
+
+    // Every machine holds this mix for thirty days from its switch.
+    #[test]
+    fn days_that_hold_programs_memory_beside_days_that_dont_say_how_many_do() {
+        let machine = kept();
+        let file = machine.env.state.join("swap.json");
+        let mut days: Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        // The day with the most swap in use, kept before the sum was read.
+        days["2026-12-08"] = serde_json::json!({ "used": 40_u64 << 30, "on_disk": 0 });
+        write_file(&file, &days.to_string());
+        assert_eq!(
+            of_programs(&machine),
+            "Programs' memory at one moment, in memory and swapped, was at its most 87.0 GiB \
+             (2026-12-10), by the 2 of those days that hold it",
+            "the most among the days that say, with how many they are"
+        );
+        let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
+        let said: Value = serde_json::from_str(&out).unwrap();
+        let held: Vec<_> = said["swap_peaks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|day| day["programs_bytes"].as_u64())
+            .collect();
+        assert_eq!(held, [None, Some(79 << 30), Some(87 << 30)], "{out}");
+        days.as_object_mut().unwrap().remove("2026-12-10");
+        write_file(&file, &days.to_string());
+        assert_eq!(
+            of_programs(&machine),
+            "Programs' memory at one moment, in memory and swapped, was at its most 79.0 GiB \
+             (2026-12-09), by the one of those days that holds it",
+            "one day's evidence says it is one day's"
         );
     }
 

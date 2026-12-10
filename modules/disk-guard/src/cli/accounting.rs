@@ -80,7 +80,7 @@ fn peaks_said(peaks: &Peaks) -> Vec<Value> {
         .map(|(day, peak)| {
             json!({
                 "day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk,
-                "to_hibernate_bytes": peak.to_hibernate,
+                "programs_bytes": peak.programs,
             })
         })
         .collect()
@@ -88,7 +88,8 @@ fn peaks_said(peaks: &Peaks) -> Vec<Value> {
 
 /// The most swap in use and the most written to the disk over the days
 /// kept, each with its day, or nothing where no day is kept; and the most
-/// a hibernation would have had to hold, where a day kept says.
+/// of programs' memory, which a hibernation must hold, where a day kept
+/// says, with how many do where not every day does.
 fn peaks_in_words(peaks: &Peaks) -> Option<String> {
     let (used_on, used) = peaks.iter().max_by_key(|(_, peak)| peak.used)?;
     let (disk_on, disk) = peaks.iter().max_by_key(|(_, peak)| peak.on_disk)?;
@@ -96,15 +97,24 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
         1 => "On the one day kept".to_owned(),
         days => format!("Over the {days} days kept"),
     };
-    let held = peaks
+    let said: Vec<_> = peaks
         .iter()
-        .filter_map(|(day, peak)| Some((peak.to_hibernate?, day)))
-        .max();
-    let held = held.map_or_else(String::new, |(held, on)| {
+        .filter_map(|(day, peak)| Some((peak.programs?, day)))
+        .collect();
+    let held = said.iter().max().map_or_else(String::new, |(most, on)| {
+        // A day kept before it was read says none, and a most over a few
+        // days isn't evidence of all of them.
+        let by = match said.len() {
+            all if all == peaks.len() => String::new(),
+            1 => ", by the one of those days that holds it".to_owned(),
+            some => format!(", by the {some} of those days that hold it"),
+        };
         format!(
-            " The most a hibernation would have had to hold, programs' memory and what \
-             was swapped at one moment, was {} ({on}).",
-            size(held)
+            " Programs' memory at one moment, in memory and swapped, was at its most {} \
+             ({on}){by}. A hibernation has the swap file hold that, and its image's other \
+             pages beside: up to two fifths of the machine's memory, more only where the \
+             kernel can't free it.",
+            size(*most)
         )
     });
     Some(format!(
