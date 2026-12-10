@@ -106,8 +106,9 @@ pub enum Maker {
     /// couldn't be looked for ([`Places::maker_said_first`]): a room
     /// beside this one may say that word before its maker does. It
     /// is the maker wherever [`Self::Another`] is, but that an end
-    /// nothing held to its name makes no way heard from it its own
-    /// ([`Passing::hear`]).
+    /// nothing held to its name makes no way heard from it its own,
+    /// and one the key of a way passed on let in passes no way on
+    /// by its word of that end's way ([`Passing::hear`]).
     OnItsWord(String),
     /// None any end has said, or this node keeps no record of one.
     Unknown,
@@ -762,10 +763,26 @@ impl Passing {
     /// Whether the other end's machine has said its own way over its own
     /// link with this machine, and that way stands as of `now`: the
     /// way kept for it was heard from it, or from `maker`, the
-    /// machine that made this one, and is the one it said over this
-    /// link ([`Self::stands_as_its_makers`]). Where the key that
-    /// let the end in was pinned from a way its line names the
-    /// passer of, and nothing else held it to its name
+    /// machine that made this one by a record laid as it was made,
+    /// and is the one it said over this link
+    /// ([`Self::stands_as_its_makers`]). A way heard from a maker
+    /// kept on an end's own first word ([`Maker::OnItsWord`])
+    /// vouches for no end that the key of a way passed on let in
+    /// ([`Self::let_in_by_a_way`]), unless something held it to
+    /// its name before it said a way ([`Self::named_ahead`]): a
+    /// room first to say that word passed a way on under another's
+    /// name, and the end its key let in, by saying that very way,
+    /// passed on ways under any name not held (our council 000054:
+    /// F11; the owner's ruling, bf130797, 10 December 2026). An end
+    /// no such key let in is reached by a hand's key or by this
+    /// machine's own dial, at a place whoever wrote its line chose,
+    /// whatever such a maker says of its way: cut too, it passed
+    /// nothing on for as long as that maker kept saying its way,
+    /// and a room that dials its siblings kept nothing they said
+    /// of others (our council 000062: F1, F8, F14, F19; the gate
+    /// of each wider cut, red by two cases of a dialled room).
+    /// Where the key that let the end in was pinned from a way its
+    /// line names the passer of, and nothing else held it to its name
     /// ([`Self::named_ahead`]), the way kept vouches for it only
     /// while it is the very way that key was pinned from
     /// ([`Self::pin`]): a link the key let in outlives the record,
@@ -786,11 +803,17 @@ impl Passing {
         if !self.named_ahead && !its_keys {
             return false;
         }
+        let by_a_ways_key = !self.named_ahead && !matches!(self.pinned, Pinned::ByNone);
         if held.from == self.other {
             return true;
         }
         let said = (self.told.get(&self.other)).is_some_and(|(way, _)| *way == held.way);
-        said && maker.another().is_some_and(|made| made == held.from)
+        let makers = match maker {
+            Maker::Another(made) => *made == held.from,
+            Maker::OnItsWord(made) => !by_a_ways_key && *made == held.from,
+            Maker::TheOther | Maker::Unknown | Maker::Unread(_) => false,
+        };
+        said && makers
     }
 }
 
@@ -1956,6 +1979,90 @@ mod tests {
             record(dir.path(), now),
             Some(("osprey".to_owned(), way("osprey"), now)),
             "an end held to its name ahead takes the record as its own"
+        );
+    }
+
+    // What such an end passes on stood on one case through the
+    // binary (our council on the cut, 000062: F3, F10, F23). An end
+    // nothing held to its name, let in by the key of a way the
+    // maker passed on, whose very way is held as heard from a
+    // maker kept on an end's first word, passes no way on; held as
+    // heard from a maker laid as this machine was made, it does.
+    #[test]
+    fn an_end_a_ways_key_let_in_passes_ways_on_by_a_laid_makers_word_of_its_way_alone() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let makers = [
+            (Maker::OnItsWord("heron".to_owned()), false),
+            (Maker::Another("heron".to_owned()), true),
+        ];
+        for (maker, passes) in makers {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", "heron", lately);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.let_in_by_a_way("heron");
+            passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+            assert_eq!(
+                dir.path().join("tern").exists(),
+                passes,
+                "a way an end a way's key let in passed on, its own held as heard from {maker:?}"
+            );
+        }
+    }
+
+    // What the cut must spare (our council on it, 000062: F1, F8,
+    // F14, F19): an end something held to its name before it said
+    // one, a hand's key or this machine's own dial of a line that
+    // names it, is that machine by more than a first-word maker's
+    // word of its way. While that maker keeps saying the way the
+    // record stays the maker's, and the end passes ways on all the
+    // same.
+    #[test]
+    fn an_end_held_to_its_name_passes_ways_on_though_a_first_word_maker_says_its_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let maker = Maker::OnItsWord("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", lately);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("heron".to_owned(), way("osprey"), lately)),
+            "the record stays the maker's while it keeps saying the way"
+        );
+        assert!(
+            dir.path().join("tern").exists(),
+            "a way an end held to its name ahead passed on is let go"
+        );
+    }
+
+    // And an end no way's key let in, though nothing held it to
+    // its name ahead: the far end of this machine's own dial of a
+    // line its file names nothing for. The place it is reached at
+    // is the word of whoever wrote the line, not the maker's, so
+    // the room that dials passes on what the room it dialled says
+    // once the maker has said that room's way, however the
+    // maker's record was kept. The cut as narrowed to ends held
+    // ahead took it, and the same two cases of a dialled room
+    // went red at its gate a second time.
+    #[test]
+    fn an_end_no_ways_key_let_in_passes_ways_on_though_a_first_word_maker_says_its_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let maker = Maker::OnItsWord("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", lately);
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("heron".to_owned(), way("osprey"), lately)),
+            "the record stays the maker's: an end nothing held writes none over it"
+        );
+        assert!(
+            dir.path().join("tern").exists(),
+            "a way an end no way's key let in passed on is let go"
         );
     }
 
