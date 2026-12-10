@@ -58,8 +58,9 @@ impl<Out: Write> Window<Out> {
     /// Copies what's selected to his clipboard through the window's
     /// terminal, and leaves the cursor at its start. It says how many
     /// lines were copied only past two, as his editor does. A
-    /// selection that holds no letter, or one the screen lost a moment
-    /// before, copies nothing and says so: his clipboard is left be.
+    /// selection that holds no letter and no line's end, or one the
+    /// screen lost a moment before, copies nothing and says so: his
+    /// clipboard is left be.
     ///
     /// # Errors
     ///
@@ -84,7 +85,7 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Hands his clipboard what was yanked, or says `nothing` where
-    /// that holds no letter.
+    /// that holds no letter and no line's end.
     fn copies_yanked(&mut self, yanked: Option<(String, Picked)>, nothing: &str) -> io::Result<()> {
         let Some((text, picked)) = yanked.filter(|(text, _)| !text.is_empty()) else {
             self.modes.note = Some(vec![nothing.to_owned()]);

@@ -1,4 +1,4 @@
-use disk_guard::commands::{Job, Ran, fed, run, stoppable};
+use disk_guard::commands::{Job, Ran, fed, run, stoppable, streamed};
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -184,6 +184,92 @@ fn output_past_the_limit_is_cut_and_the_rest_drained() {
     assert_eq!(output.status, Some(0));
     assert_eq!(output.stdout.len(), 1000);
     assert!(output.truncated, "cut at its limit, not said to be");
+}
+
+#[test]
+fn output_handed_on_as_it_comes_is_all_of_it_in_order_whatever_the_limit() {
+    // Far past the limit and a pipe's own room, so it comes in pieces.
+    let script = "i=0; while [ $i -lt 20000 ]; do echo line $i; i=$((i+1)); done; echo last >&2";
+    let mut job = job(&["sh", "-c", script]);
+    job.limit = 1000;
+    let mut handed: Vec<u8> = Vec::new();
+    let mut pieces = 0;
+    let mut sink = |piece: &[u8]| {
+        pieces += 1;
+        handed.extend_from_slice(piece);
+        Ok(())
+    };
+    let never = AtomicBool::new(false);
+    let output = finished(streamed(&job, &never, Duration::ZERO, &mut sink).unwrap());
+    assert_eq!(output.status, Some(0));
+    assert_eq!(output.stdout, b"", "none of it is kept");
+    assert!(!output.truncated, "and none is said to be cut");
+    assert_eq!(output.stderr, b"last\n", "its error stream is kept as ever");
+    let lines: Vec<String> = (0..20000).map(|line| format!("line {line}\n")).collect();
+    assert_eq!(
+        String::from_utf8(handed).unwrap(),
+        lines.concat(),
+        "in order"
+    );
+    assert!(pieces > 1, "in more than one piece: {pieces}");
+}
+
+#[test]
+fn a_sink_that_fails_ends_the_command_and_its_failure_is_given() {
+    // It would print for a minute; the sink refuses its first piece.
+    let job = job(&["sh", "-c", "echo one; sleep 60; echo two"]);
+    let mut taken = 0;
+    let mut sink = |_: &[u8]| {
+        taken += 1;
+        Err(std::io::Error::other("not what was asked for"))
+    };
+    let began = test_pace::Timed::start();
+    let never = AtomicBool::new(false);
+    let failed = streamed(&job, &never, Duration::ZERO, &mut sink).unwrap_err();
+    assert_eq!(failed.to_string(), "not what was asked for");
+    let bound = Duration::from_secs(5);
+    assert!(
+        began.within(bound),
+        "the command ran on: {}",
+        began.said(bound)
+    );
+    assert_eq!(taken, 1, "nothing more is handed to a sink that failed");
+}
+
+#[test]
+fn a_command_that_writes_faster_than_its_sink_takes_still_ends_at_a_stop_and_its_deadline() {
+    // Its pipe never runs dry, so only a reader that looks up between
+    // pieces sees the stop, or that its time is over.
+    let mut job = job(&[
+        "sh",
+        "-c",
+        "while :; do echo a line a sink is slow to take; done",
+    ]);
+    let stop = AtomicBool::new(false);
+    let mut taken = 0;
+    let mut slow = |_: &[u8]| {
+        taken += 1;
+        stop.store(taken > 3, Ordering::Relaxed);
+        // Slower than a shell fills a pipe, which is the whole case.
+        std::thread::sleep(Duration::from_millis(2));
+        Ok(())
+    };
+    let began = test_pace::Timed::start();
+    let ran = streamed(&job, &stop, Duration::ZERO, &mut slow).unwrap();
+    let bound = Duration::from_secs(10);
+    assert!(matches!(ran, Ran::Stopped), "{ran:?}");
+    assert!(began.within(bound), "ran on: {}", began.said(bound));
+    job.timeout = Duration::from_millis(300);
+    let never = AtomicBool::new(false);
+    let mut slow = |_: &[u8]| {
+        // As slow as above, with no stop to see: only its time ends it.
+        std::thread::sleep(Duration::from_millis(2));
+        Ok(())
+    };
+    let began = test_pace::Timed::start();
+    let ran = streamed(&job, &never, Duration::ZERO, &mut slow).unwrap();
+    assert!(matches!(ran, Ran::TimedOut), "{ran:?}");
+    assert!(began.within(bound), "ran on: {}", began.said(bound));
 }
 
 /// Whether the process at `pid` that started at `began`, in clock ticks

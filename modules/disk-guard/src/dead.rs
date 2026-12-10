@@ -33,7 +33,7 @@ pub fn dead(nix: &Path, store: &Path, idle: bool) -> Result<Vec<String>, String>
 /// which only its own collector follows; with `keep-derivations`, its
 /// default, the derivation that built a live path. Where Nix can't say,
 /// as though it were on, which keeps the more.
-fn said_off(nix: &Path, setting: &str, idle: bool) -> bool {
+pub(crate) fn said_off(nix: &Path, setting: &str, idle: bool) -> bool {
     let argv: Vec<&OsStr> = std::iter::once(nix.as_os_str())
         .chain(NIX_COMMAND.iter().map(OsStr::new))
         .chain(["config", "show", setting].map(OsStr::new))

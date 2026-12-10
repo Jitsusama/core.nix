@@ -86,6 +86,8 @@ impl App {
                 }
                 if links::markdown(&file) {
                     self.remember(self.heading() / self.px_per_pt());
+                    // A name in a waiting page's words is its writer's to choose.
+                    crate::web::led_to(&self.file, &file);
                     self.open(file, heading.map_or(Landing::Kept, Landing::Heading));
                 } else {
                     desktop_open(&file.to_string_lossy());
@@ -174,23 +176,24 @@ impl App {
         self.list(rows, newest);
     }
 
-    /// :pic: asks for the pictures on the web of the pages in this one's
-    /// folder, where they wait to be asked for (web.rs), and sets the page
-    /// again, so each is fetched and shown as it comes. A page that asks
-    /// for its own, or may ask for none, says so.
+    /// :pic: asks for the pictures on the web this page names, where it
+    /// waits to be asked (web.rs), and sets the page again, so each is
+    /// fetched and shown as it comes. The ask is for what the page names
+    /// at that set: one its writer adds after waits for another. A page
+    /// that asks for its own, or may ask for none, says so.
     fn ask_pictures(&mut self) {
-        let folder = links::folder_of(&self.file);
-        let page = crate::web::Page::in_folder(Some(folder));
+        let page = crate::web::Page::of(&self.file);
         if page.copy {
             return self.say("A copy of another machine's words has no picture fetched");
         }
         if !page.waits {
             return self.say("This page's pictures are fetched as it opens");
         }
-        crate::web::ask_of(folder);
+        crate::web::ask_of(&self.file);
         if let Some(to) = self.reload_to.as_ref() {
             let _ = to.send(Reload::Fetched);
         }
+        self.say("Asking for the pictures this page names now");
     }
 
     /// Runs a command line's words, as Return on it does.
