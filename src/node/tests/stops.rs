@@ -167,12 +167,13 @@ async fn a_stops_record_is_kept_and_dropped_at_the_word_its_makers_link_hands_on
         "each ask is logged with who asked, as the kernel says, and how it ended: {said:?}"
     );
     assert_eq!(
-        (said[4].clone(), said[5].clone()),
+        (said[4].clone(), said[5].clone(), said[7].clone()),
         (
             format!("stop asked of skiff: to drop stop-1, {by}"),
-            format!("stop of skiff ended: stop-1 dropped, asked {by}"),
+            format!("stop of skiff ended: stop-1 dropped, its record taken away, asked {by}"),
+            format!("stop of skiff ended: stop-1 dropped, none stood there, asked {by}"),
         ),
-        "{said:?}"
+        "a drop says whether it took a record away, which frees sessions, or found none: {said:?}"
     );
     assert!(
         !crate::lines::said()
