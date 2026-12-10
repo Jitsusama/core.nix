@@ -3608,6 +3608,67 @@ mod tests {
         );
     }
 
+    // Our council on a room's look putting none to sleep (10 December
+    // 2026) found two of its arms held by no test: the reason joined
+    // to a carry's where the carry is refused, and a look told
+    // otherwise again putting sessions to sleep as before.
+    #[test]
+    fn a_look_that_puts_none_to_sleep_says_so_after_why_no_carry_went() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.by_claims(true);
+        easing.carries_none(Some("agents' starts are stopped".to_owned()));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        let last = lines.last().expect("a line");
+        assert_eq!(
+            (&last["choice"], &last["why"]),
+            (
+                &json!("nothing"),
+                &json!(format!(
+                    "agents' starts are stopped; and skiff puts no session to sleep, {SLEEPS_NONE}"
+                ))
+            ),
+            "the carry's reason first, then the sleep's: {lines:?}"
+        );
+    }
+
+    #[test]
+    fn a_look_told_by_claims_no_more_puts_sessions_to_sleep_again() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut alone = short_realm();
+        alone.truncate(1);
+        let cells = std::slice::from_ref(&waiting);
+        let mut easing = Easing::default();
+        let looks_over = |easing: &mut Easing, minutes: std::ops::RangeInclusive<i64>| {
+            minutes
+                .filter_map(|minute| look_at(&alone, easing, cells, &Ok(0), ago(20 - minute)))
+                .collect::<Vec<Value>>()
+        };
+        easing.by_claims(true);
+        let by_claims = looks_over(&mut easing, 0..=12);
+        assert!(
+            by_claims.iter().any(|line| {
+                let why = line["why"].as_str().unwrap_or_default();
+                line["choice"] == "nothing" && why.contains(SLEEPS_NONE)
+            }) && by_claims.iter().all(|line| line["choice"] != "sleep"),
+            "told by claims, its looks say why they put none to sleep: {by_claims:?}"
+        );
+        easing.by_claims(false);
+        let by_record = looks_over(&mut easing, 13..=20);
+        assert!(
+            by_record
+                .iter()
+                .any(|line| line["choice"] == "sleep" && line["sessions"] == json!(["s1"])),
+            "told otherwise after those looks, it sleeps as before: {by_record:?}"
+        );
+    }
+
     // Our council on a look parking what it only chose (9 December
     // 2026) found that test seeded the choice by hand, where a node
     // that only looks tells its easing of each carry line as it stands,
