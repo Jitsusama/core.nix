@@ -261,10 +261,16 @@ struct Given {
 struct Passed {
     /// The file the line passed to.
     to: String,
-    /// What the file it passed from gave, as the log says it.
+    /// What the file it passed from gave, as the log says it:
+    /// where it passed `between` others, the file before those.
     gave: String,
-    /// Whether a link's log was told of it.
-    told: AtomicBool,
+    /// Whether it came to that file by way of one or more that
+    /// gave what it gives, by the same word, with no link told
+    /// meanwhile ([`Lined::passes`]).
+    between: bool,
+    /// Whether a link's log was told of it: one mark for a passing
+    /// and each it is carried on by, so it is told the once.
+    told: Arc<AtomicBool>,
 }
 
 impl Given {
@@ -429,25 +435,51 @@ impl Lined {
     /// Has the line named from now as `taken` has it, what the
     /// links file `to` gives the machine it reaches, as the line
     /// passes to that file. Where that is the name it had, by the
-    /// same word, nothing passes. Whatever follows the files is the
-    /// one hand that passes a line on, so nothing else has named
-    /// it meanwhile.
+    /// same word, nothing passes, and the line is held as it was;
+    /// but a passing before it that no link was told of is `to`'s
+    /// from then, so the link that is told names the file that has
+    /// the line and never one between that no longer has it (our
+    /// councils on a link's page, 000077 and 000078: F5). It is
+    /// told the once still, by the one mark, and says it came by
+    /// way of others, since what it says the file before gave is
+    /// the word of the file before those (our council on this,
+    /// 000081: F1, F2, F3). Whatever follows the files is the one
+    /// hand that passes a line on, so nothing else has named it
+    /// meanwhile.
     pub fn passes(&self, taken: &Self, to: String) {
         let (had, taken) = (self.last(), taken.last());
         let same_word = had.stood == taken.stood || (had.stood.weighed() && taken.stood.weighed());
-        if had.name == taken.name && same_word {
-            return;
-        }
-        let passed = Passed {
-            to,
-            gave: had.says(false),
-            told: AtomicBool::new(false),
-        };
-        let next = Given {
-            name: taken.name.clone(),
-            stood: taken.stood,
-            passed: Some(Arc::new(passed)),
-            next: OnceLock::new(),
+        let next = if had.name == taken.name && same_word {
+            let untold =
+                (had.passed.as_ref()).filter(|passed| !passed.told.load(Ordering::Relaxed));
+            let Some(untold) = untold else {
+                return;
+            };
+            let passed = Passed {
+                to,
+                gave: untold.gave.clone(),
+                between: true,
+                told: Arc::clone(&untold.told),
+            };
+            Given {
+                name: had.name.clone(),
+                stood: had.stood,
+                passed: Some(Arc::new(passed)),
+                next: OnceLock::new(),
+            }
+        } else {
+            let passed = Passed {
+                to,
+                gave: had.says(false),
+                between: false,
+                told: Arc::new(AtomicBool::new(false)),
+            };
+            Given {
+                name: taken.name.clone(),
+                stood: taken.stood,
+                passed: Some(Arc::new(passed)),
+                next: OnceLock::new(),
+            }
         };
         let _ = had.next.set(Arc::new(next));
     }
@@ -476,7 +508,9 @@ impl Lined {
     /// it gives, and what the file it passed from gave. Told by the
     /// first link opened since alone, so each passing that changes
     /// what holds a far end is on the log the once, at the link it
-    /// first holds.
+    /// first holds. Where the line came to that file by way of
+    /// others that gave the same, it says so, and what the file
+    /// before those gave.
     #[must_use]
     pub fn tells(&self, said: &str) -> Option<String> {
         let last = self.last();
@@ -484,10 +518,18 @@ impl Lined {
         if passed.told.swap(true, Ordering::Relaxed) {
             return None;
         }
+        let (by, from) = if passed.between {
+            (
+                " by way of one or more that gave the same",
+                "the file before those",
+            )
+        } else {
+            ("", "the file it passed from")
+        };
         Some(format!(
             "{said} is reached by a line of this node's SSH file that passed to the links file \
-             {to}, which {gives}, where the file it passed from {gave}: this is the first link \
-             held as that file has it",
+             {to}{by}, which {gives}, where {from} {gave}: this is the first link held as that \
+             file has it",
             to = passed.to,
             gives = last.says(true),
             gave = passed.gave,
@@ -2636,6 +2678,54 @@ mod tests {
             unnamed.opened().tells("gull"),
             None,
             "nor is no name a passing where none was given"
+        );
+    }
+
+    // A line that passed, and passes again by the same word before
+    // any link was told, is the next file's by then: the first link
+    // told named the file between, which no longer has the line
+    // (our councils on a link's page, 000077 and 000078: F5). It is
+    // told once all the same, a link that opened before the second
+    // passing among those it may be told to, and what holds the
+    // far end is as the file between left it (our council on this
+    // fix, 000081: F1, F2, F3).
+    #[test]
+    fn a_line_passed_on_again_by_the_same_word_untold_says_the_file_that_has_it() {
+        let lined = Lined::held("plover".to_owned());
+        lined.passes(&Lined::held("wren".to_owned()), "/a".to_owned());
+        let opened_between = lined.opened();
+
+        lined.passes(&Lined::held("wren".to_owned()), "/b".to_owned());
+
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /b by way of one or more that gave the same, which names its machine \
+                 wren, where the file before those named it plover: this is the first link \
+                 held as that file has it"
+            ),
+            "the file that has the line is the one said, and what it left plover's for"
+        );
+        assert_eq!(
+            opened_between.tells("gull"),
+            None,
+            "one passing that changed the name is told to one link"
+        );
+        lined.passes(&Lined::held("wren".to_owned()), "/c".to_owned());
+        assert_eq!(
+            (held_by(&lined), lined.opened().tells("gull")),
+            ((Some("wren"), None), None),
+            "a passing by the same word, the one before it told, says nothing more"
+        );
+
+        let weighed = Lined::held("plover".to_owned());
+        weighed.passes(&Lined::borne("wren".to_owned()), "/a".to_owned());
+        weighed.passes(&Lined::awaiting("wren".to_owned()), "/b".to_owned());
+        assert_eq!(
+            held_by(&weighed),
+            (Some("wren"), Some("wren")),
+            "a name borne out holds through a passing by the same word, told or not"
         );
     }
 
