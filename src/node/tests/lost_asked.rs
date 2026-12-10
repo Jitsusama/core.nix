@@ -547,6 +547,39 @@ async fn a_lane_a_word_of_here_shuts_out_is_told_to_nobody_on_any_word_but_ended
     );
 }
 
+/// The log's lines of a machine's node that said nothing of how
+/// lanes stand there, of those whose reason names `session`.
+fn said_nothing_of(session: &str) -> Vec<String> {
+    let of_it = |line: &String| line.contains("said nothing of how") && line.contains(session);
+    crate::lines::said().into_iter().filter(of_it).collect()
+}
+
+// The words the log says where a machine's node gave no answer of
+// the lanes asked of, none of them shut out: each is told as before
+// it was asked. No case held them.
+#[tokio::test]
+async fn the_log_says_lanes_a_node_gave_no_answer_of_are_each_told_as_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "v1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0v01", "LANE01"), "v1");
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let busy = json!({"ask": asked["ask"], "reply": {"Err": "tern is busy with 0v01"}});
+    said(&mut writing, &busy).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    assert_eq!(
+        said_nothing_of("0v01"),
+        [
+            "tern's node said nothing of how the sessions of 1 lanes stand there, so each is \
+             told as before it was asked, saying so: tern is busy with 0v01"
+        ],
+        "the log says so once"
+    );
+}
+
 // Our council on that mend (000269, 10 December 2026): a hush made
 // while the word of here stood outlived it. On main the file kept
 // the lane's machine from being asked at all, so once it went the

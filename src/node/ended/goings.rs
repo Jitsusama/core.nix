@@ -261,6 +261,12 @@ mod tests {
         noticed.since[&("tern".to_owned(), id.to_owned())].0
     }
 
+    /// Whether `noticed` keeps tern's going of `id` as passed on
+    /// while hid.
+    fn told(noticed: &Noticed, id: &str) -> bool {
+        noticed.told.contains(&("tern".to_owned(), id.to_owned()))
+    }
+
     #[test]
     fn a_going_told_while_hid_keeps_its_clock_when_shown_again() {
         let gone = || vec![went("0p01"), went("0p02")];
@@ -289,6 +295,10 @@ mod tests {
         let mut noticed = Noticed::default();
         look(&mut noticed, vec![went("0p01")], true, after(0));
         noticed.told_hid("tern", "0p01");
+        assert!(
+            told(&noticed, "0p01"),
+            "passed on while hid, it is kept told"
+        );
         // Its machine says another time of it: another going.
         let mut again = went("0p01");
         again.at = after(30).to_string();
@@ -307,10 +317,50 @@ mod tests {
         let mut noticed = Noticed::default();
         look(&mut noticed, vec![went("0p01")], true, after(0));
         noticed.told_hid("tern", "0p01");
+        assert!(
+            told(&noticed, "0p01"),
+            "passed on while hid, it is kept told"
+        );
         // Its session stands again, so its going is forgotten.
         noticed.shown_again(&|_| true, after(60));
         noticed.since(Vec::new(), &|_| true, after(60));
         noticed.hid_by(&|_| true);
         assert!(noticed.told.is_empty(), "{:?}", noticed.told);
+    }
+    // Our council on these cases (000278, 10 December 2026): each
+    // looked once more under the file after the telling, so none
+    // held that the telling itself takes the going out of those
+    // hid. The file may go by the very next look.
+    #[test]
+    fn a_going_told_while_hid_keeps_its_clock_though_shown_at_the_next_look() {
+        let mut noticed = Noticed::default();
+        look(&mut noticed, vec![went("0p01")], true, after(0));
+        let first = clock(&noticed, "0p01");
+        noticed.told_hid("tern", "0p01");
+        look(&mut noticed, vec![went("0p01")], false, after(60));
+        assert_eq!(
+            clock(&noticed, "0p01"),
+            first,
+            "a going passed on while hid began a clock again"
+        );
+    }
+
+    // Only a going hid is kept as told so: one passed on with no
+    // file going by its id has a telling kept for it as any lane
+    // has, and a file that comes to go by its id later hides it as
+    // any.
+    #[test]
+    fn a_going_passed_on_while_not_hid_is_kept_as_told_by_nothing() {
+        let mut noticed = Noticed::default();
+        look(&mut noticed, vec![went("0p01")], false, after(0));
+        noticed.told_hid("tern", "0p01");
+        assert!(noticed.told.is_empty(), "{:?}", noticed.told);
+        look(&mut noticed, vec![went("0p01")], true, after(60));
+        look(&mut noticed, vec![went("0p01")], false, after(120));
+        assert_eq!(
+            clock(&noticed, "0p01"),
+            after(120),
+            "a going hid after it was passed on kept its clock when shown"
+        );
     }
 }
