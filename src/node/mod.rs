@@ -21010,6 +21010,17 @@ impl<S: Store> Shared<S> {
     /// in here, where its carry's line keeps one
     /// ([`Self::back_folder`]).
     fn back_start(&self, id: &str) -> Start {
+        self.reopening(id, self.back_in(id), self.back_folder(id))
+    }
+
+    /// The start that reopens the session `id` here and does nothing
+    /// more: the agent this machine declares for the realm, `pi`
+    /// where it declares none, given `--session` and the id, as pi's
+    /// bare resume is ([`starts::reopens`]), here alone, declaring at
+    /// least the fence `ran`, in `folder` where that names one
+    /// ([`names_a_folder`]). It is what brings a session back after
+    /// a failed carry ([`Self::back_start`]).
+    fn reopening(&self, id: &str, ran: crate::declared::Kind, folder: Option<PathBuf>) -> Start {
         let agent = crate::declared::read(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
@@ -21022,9 +21033,9 @@ impl<S: Store> Shared<S> {
                 tolerates: Vec::new(),
                 may_wait: false,
                 lasts: None,
-                fence: declaring_at_least(None, Some(self.back_in(id))),
+                fence: declaring_at_least(None, Some(ran)),
             },
-            folder: self.back_folder(id),
+            folder: folder.and_then(names_a_folder),
             strict: false,
             command: vec![agent, "--session".to_owned(), id.to_owned()],
             may_cost: false,
