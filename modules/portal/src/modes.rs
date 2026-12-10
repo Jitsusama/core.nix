@@ -103,14 +103,17 @@ pub enum Step {
 pub enum Move {
     /// By lines, back where it's more than none.
     Lines(i32),
-    /// By half a screen, back or on.
+    /// By half a screen, back or on, or by what a count last made
+    /// of it.
     Half {
         back: bool,
     },
-    /// By a screen, back or on.
-    Screen {
-        back: bool,
-    },
+    /// By lines as half a screen goes, the cursor with the view, back
+    /// where it's more than none: half a screen is as many from then
+    /// on, as Vim's `scroll` is after a count.
+    Along(i32),
+    /// By screens, back where it's more than none.
+    Screens(i32),
     Top,
     Bottom,
     /// To the line a count names, the oldest the screen keeps its
@@ -1524,24 +1527,32 @@ fn moves(letter: char, count: Option<u32>) -> Does {
 /// Where a key that moves normal's view moves it, as Vim's own do,
 /// or takes the cursor to in the view as it stands: to a row a count
 /// names from its first or its last. A count before `G` names a line
-/// of the screen's, as one before `g g` does.
+/// of the screen's, as one before `g g` does, and one before Ctrl+E
+/// or Ctrl+Y is that many lines. One before Ctrl+F or Ctrl+B is
+/// that many screens, and one before Ctrl+D or Ctrl+U the lines half
+/// a screen is, then and after.
 fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
+    let lines = i32::try_from(count.unwrap_or(1)).unwrap_or(i32::MAX);
     let control = key.modifiers == KeyModifiers::CONTROL;
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     match key.code {
         KeyCode::Char('G') if plain => Some(count.map_or(Move::Bottom, Move::Line)),
-        KeyCode::Char('e') if control => Some(Move::Lines(-1)),
-        KeyCode::Char('y') if control => Some(Move::Lines(1)),
-        KeyCode::Char('d') if control => Some(Move::Half { back: false }),
-        KeyCode::Char('u') if control => Some(Move::Half { back: true }),
-        KeyCode::Char('f') if control => Some(Move::Screen { back: false }),
-        KeyCode::Char('b') if control => Some(Move::Screen { back: true }),
-        KeyCode::PageDown => Some(Move::Screen { back: false }),
-        KeyCode::PageUp => Some(Move::Screen { back: true }),
+        KeyCode::Char('e') if control => Some(Move::Lines(-lines)),
+        KeyCode::Char('y') if control => Some(Move::Lines(lines)),
+        KeyCode::Char('d') if control => Some(count.map_or(HALF_ON, |_| Move::Along(-lines))),
+        KeyCode::Char('u') if control => Some(count.map_or(HALF_BACK, |_| Move::Along(lines))),
+        KeyCode::Char('f') if control => Some(Move::Screens(-lines)),
+        KeyCode::Char('b') if control => Some(Move::Screens(lines)),
+        KeyCode::PageDown => Some(Move::Screens(-lines)),
+        KeyCode::PageUp => Some(Move::Screens(lines)),
         KeyCode::Char(row) if plain => Put::of(row).map(|row| Move::Onto(row, count.unwrap_or(1))),
         _ => None,
     }
 }
+
+/// Half a screen on, and back, where no count says how many lines.
+const HALF_ON: Move = Move::Half { back: false };
+const HALF_BACK: Move = Move::Half { back: true };
 
 /// A key by the name a note says it in.
 fn named(code: KeyCode, control: bool, plain: bool) -> String {
@@ -2260,7 +2271,7 @@ mod tests {
             assert!(!modes.still_held(&back, at), "Ctrl+B was taken for b held");
             assert_eq!(
                 modes.take(&back, pi(), at),
-                [Does::Scroll(Move::Screen { back: true })]
+                [Does::Scroll(Move::Screens(1))]
             );
         }
     }
@@ -3170,13 +3181,41 @@ mod tests {
                 Move::Lines(-1),
                 Move::Half { back: true },
                 Move::Half { back: false },
-                Move::Screen { back: true },
-                Move::Screen { back: false },
+                Move::Screens(1),
+                Move::Screens(-1),
                 Move::Top,
                 Move::Bottom,
             ]
             .map(Does::Scroll)
         );
+        // A count before a line on or back is that many lines, and
+        // is spent by it.
+        let held = |with: char| key(KeyCode::Char(with), CONTROL);
+        let twelve = [letter('1'), letter('2'), held('y'), held('y')];
+        let mut counted = pressed(&mut modes, &[letter('3'), held('e')]);
+        counted.extend(pressed(&mut modes, &twelve));
+        let lines = [Move::Lines(-3), Move::Lines(12), Move::Lines(1)];
+        assert_eq!(counted, lines.map(Does::Scroll));
+    }
+
+    #[test]
+    fn a_count_before_a_screen_is_that_many_and_before_half_a_screen_its_lines() {
+        let mut modes = normal();
+        let held = |with: char| key(KeyCode::Char(with), CONTROL);
+        let paged = [letter('2'), held('f'), letter('3'), held('b'), held('b')];
+        let halved = [letter('7'), held('d'), held('d'), letter('4'), held('u')];
+        let mut counted = pressed(&mut modes, &paged);
+        counted.extend(pressed(&mut modes, &halved));
+        let screens = [Move::Screens(-2), Move::Screens(3), Move::Screens(1)];
+        let along = [Move::Along(-7), HALF_ON, Move::Along(4)];
+        assert_eq!(counted[..3], screens.map(Does::Scroll));
+        assert_eq!(counted[3..], along.map(Does::Scroll));
+        // The keys a screen is named by take a count as Ctrl+F and
+        // Ctrl+B do.
+        let [down, up] = [KeyCode::PageDown, KeyCode::PageUp].map(|code| key(code, NONE));
+        let screens = [Move::Screens(-4), Move::Screens(5)];
+        let named = pressed(&mut modes, &[letter('4'), down, letter('5'), up]);
+        assert_eq!(named, screens.map(Does::Scroll));
     }
 
     #[test]

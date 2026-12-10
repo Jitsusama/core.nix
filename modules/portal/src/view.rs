@@ -264,8 +264,10 @@ impl Window {
     /// that line is put first, the rest of the window rows of
     /// nothing; back, a window is left a line short of the last that
     /// fills it at the nearest. Back from the oldest line nothing
-    /// moves.
-    fn pages(self, line: i32, back: bool) -> (i32, i32) {
+    /// moves. A count of pages is that many times what one moves
+    /// this window, back where it's more than none.
+    fn pages(self, line: i32, back: i32) -> (i32, i32) {
+        let (times, back) = (back.saturating_abs(), back > 0);
         let by = (self.rows - 2).max(1);
         // A window too short for both margins keeps its middle.
         let middle = (self.rows - 1) / 2;
@@ -273,14 +275,18 @@ impl Window {
             return (self.end, self.end);
         }
         if !back {
-            let first = self.first + by;
+            let on = by.saturating_mul(times);
+            let first = self.first.saturating_add(on).min(self.end);
             let to = first + MARGIN.min(middle);
             return (first, to.min(self.lines));
         }
         if self.first == 1 {
             return (1, line);
         }
-        let first = (self.first - by).min(self.last() - 1).max(1);
+        let one = self.first - (self.first - by).min(self.last() - 1);
+        let first = (self.first)
+            .saturating_sub(one.saturating_mul(times))
+            .max(1);
         let to = first + (self.rows - 1 - MARGIN).max(middle);
         (first, to.min(self.lines))
     }
@@ -534,10 +540,10 @@ pub fn lines<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: i32) {
     );
 }
 
-/// Turns the view a page on, or back, and takes the window's own
-/// cursor with it, as his editor's Ctrl+F and Ctrl+B do, in the
+/// Turns the view so many pages back, or on, and takes the window's
+/// own cursor with it, as his editor's Ctrl+B and Ctrl+F do, in the
 /// column it was in.
-pub fn page<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: bool) {
+pub fn pages<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: i32) {
     let (window, line) = Window::of(screen, hidden, bare);
     let (first, to) = window.pages(line, back);
     turn(screen, hidden, bare, window.from(first), to);
@@ -550,9 +556,18 @@ pub fn page<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: bool) {
 /// fills the window, and one a key left past that stays where it
 /// is.
 pub fn half<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: bool) {
+    let (window, _) = Window::of(screen, hidden, bare);
+    let by = (window.rows / 2).max(1);
+    along(screen, hidden, bare, if back { by } else { -by });
+}
+
+/// Turns the view so many lines back, or on, and the cursor with it
+/// as half a page does, as his editor's Ctrl+U and Ctrl+D do after
+/// a count: by no more lines than the window has rows.
+pub fn along<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: i32) {
     let (window, line) = Window::of(screen, hidden, bare);
-    let by = (window.rows / 2).max(1) * if back { -1 } else { 1 };
-    let first = if back {
+    let by = -back.clamp(-window.rows, window.rows);
+    let first = if by < 0 {
         (window.first + by).max(1)
     } else {
         (window.first + by).min(window.last()).max(window.first)
@@ -611,6 +626,12 @@ mod tests {
     /// closed.
     fn unfolded(key: fn(&mut Screen, &Hidden, &Bare, bool)) -> impl Fn(&mut Screen, &Bare, bool) {
         move |screen, bare, back| key(screen, &Hidden::default(), bare, back)
+    }
+
+    /// A key that takes a count, as Neovim's answers for one press
+    /// of it are held to.
+    fn once(key: fn(&mut Screen, &Hidden, &Bare, i32)) -> impl Fn(&mut Screen, &Bare, bool) {
+        move |screen, bare, back| key(screen, &Hidden::default(), bare, if back { 1 } else { -1 })
     }
 
     /// Shows the screen from the row of that number: as many as have
@@ -1178,8 +1199,8 @@ mod tests {
             "Y" => lines(screen, &hidden, bare, 1),
             "D" => half(screen, &hidden, bare, false),
             "U" => half(screen, &hidden, bare, true),
-            "F" => page(screen, &hidden, bare, false),
-            "B" => page(screen, &hidden, bare, true),
+            "F" => pages(screen, &hidden, bare, -1),
+            "B" => pages(screen, &hidden, bare, 1),
             _ => panic!("no key here is named {key}"),
         }
     }
@@ -1277,7 +1298,7 @@ mod tests {
         // kept under it, on rows of the screen's own.
         from(&mut screen, &bare, 17);
         stand(&mut screen, 21);
-        page(&mut screen, &Hidden::default(), &bare, false);
+        pages(&mut screen, &Hidden::default(), &bare, -1);
         assert_eq!(
             first_and_cursor(&screen, &bare),
             (23, 27),
@@ -1314,9 +1335,48 @@ mod tests {
 
     #[test]
     fn a_cursor_is_kept_from_the_edges_of_a_view_that_moved_as_neovim_keeps_it() {
-        moves_as(10, &SCROLLED, "a line", |screen, bare, back| {
-            lines(screen, &Hidden::default(), bare, if back { 1 } else { -1 });
-        });
+        moves_as(10, &SCROLLED, "a line", once(lines));
+    }
+
+    /// What the same Neovim's window of ten rows does over the thirty
+    /// lines at Ctrl+E and Ctrl+Y after a count of 2, 3, 5, 12 and
+    /// 40, from each first line and each line its cursor holds
+    /// there: the key, the count, the first line shown and the
+    /// cursor's before, and the two after, lines from 1.
+    const SCROLLED_BY: &str = include_str!("view.neovim.txt");
+
+    /// And at Ctrl+D and Ctrl+U after a count of 1, 3, 7 and 12, and
+    /// at Ctrl+F and Ctrl+B after one of 2, 3 and 9, said the same
+    /// way: from the windows that show from past the last that
+    /// fills too, with the cursor on the lines Ctrl+E and k leave it
+    /// there.
+    const PAGED_BY: &str = include_str!("view.paged.neovim.txt");
+
+    #[test]
+    fn a_view_moved_by_a_count_shows_and_keeps_its_cursor_where_neovim_s_does() {
+        let asks: Vec<&str> = (SCROLLED_BY.split_whitespace())
+            .chain(PAGED_BY.split_whitespace())
+            .collect();
+        let differs = |ask: &str| {
+            let said: Vec<&str> = ask.split(',').collect();
+            let number = |at: usize| said[at].parse::<i32>().expect("a number");
+            let key: fn(&mut Screen, &Hidden, &Bare, i32) = match said[0] {
+                "e" | "y" => lines,
+                "d" | "u" => along,
+                _ => pages,
+            };
+            let back = ["y", "u", "b"].contains(&said[0]);
+            let (mut screen, bare) = (long(10), Bare::default());
+            from(&mut screen, &bare, number(2) - 1);
+            stand(&mut screen, number(3) - 1);
+            let by = if back { number(1) } else { -number(1) };
+            key(&mut screen, &Hidden::default(), &bare, by);
+            let (first, stands) = first_and_cursor(&screen, &bare);
+            (first + 1, stands + 1) != (number(4), number(5))
+        };
+        let differ: Vec<&str> = (asks.iter().copied()).filter(|ask| differs(ask)).collect();
+        assert!(differ.is_empty(), "Neovim's went elsewhere: {differ:?}");
+        assert_eq!(asks.len(), 650 + 980, "asks are missing");
     }
 
     /// The line the same Neovim leaves its cursor on of twenty-four,
@@ -1605,10 +1665,10 @@ mod tests {
             half(screen, hidden, bare, true);
         }),
         ("a page on", |screen, hidden, bare| {
-            page(screen, hidden, bare, false);
+            pages(screen, hidden, bare, -1);
         }),
         ("a page back", |screen, hidden, bare| {
-            page(screen, hidden, bare, true);
+            pages(screen, hidden, bare, 1);
         }),
         ("a jump", bring),
         ("H", |screen, hidden, bare| {
@@ -1753,8 +1813,8 @@ mod tests {
 
     #[test]
     fn a_page_is_turned_as_neovim_turns_one_and_the_cursor_goes_with_it() {
-        moves_as(10, &PAGED, "a page", unfolded(page));
-        moves_as(7, &PAGED_OF_SEVEN, "a page", unfolded(page));
+        moves_as(10, &PAGED, "a page", once(pages));
+        moves_as(7, &PAGED_OF_SEVEN, "a page", once(pages));
     }
 
     #[test]

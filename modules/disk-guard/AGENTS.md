@@ -1482,9 +1482,10 @@ or launchd, and [`home.nix`][2] the account's.
   written at a day's first reading and then only 64 MiB under its
   least, so a disk being cleared writes a few times, and unflushed,
   as swap's most is: the heartbeat's thread never waits on a disk
-  that's filling. A read or a write that fails is said once for as
-  long as it fails the same way, each as its own, and tried again at
-  the next beat. Both guards keep it, each once it has a status of its own,
+  that's filling. A read or a write that fails is said once a day
+  for as long as it fails the same way, each as its own, and tried
+  again at the next beat: one that lasts stands in each day's log.
+  Both guards keep it, each once it has a status of its own,
   since the status names only the disks a guard's own sources lie on
   and a home on a disk of its own is its account's alone; the account
   reads both and takes the lesser of a day both kept. The machine's
@@ -1506,8 +1507,11 @@ or launchd, and [`home.nix`][2] the account's.
   room of one the guard no longer watches, the one whose newest day
   up to today is oldest and of those the first by its path, and with
   sixteen watched at once the rest have no day kept, which is said
-  once with how many. A place whose disk won't say which it is for a
-  beat is watched all the same, and keeps its room. The days kept are the
+  once with how many, and anew once the guard has had room since. A
+  place whose disk won't say which it is for a beat is watched all
+  the same, and keeps its room; one with no day kept that goes unread
+  leaves the guard as crowded as it was only while it would have had
+  no room. The days kept are the
   thirty newest up to today, by their count and not the calendar,
   and the account reads none after today: a clock set far ahead for
   a beat so costs one day, not thirty, and the day it leaves isn't
@@ -1519,22 +1523,35 @@ or launchd, and [`home.nix`][2] the account's.
   first beat with a disk. One that isn't what a guard keeps is said
   and set aside as `least.json.unread`; one that can't be read for
   another reason is left as it is, and nothing is kept or written
-  until a beat reads it, since a write would take its days. What a
+  until a beat reads it, since a write would take its days. Whether
+  such an error passes isn't the guard's to tell, and one may at the
+  next beat, so the day it begins its line says only that it is
+  tried again; from the day after it names the way out, which costs
+  those days: moving the file aside. That reading it fails no longer
+  is said too. What a
   later guard keeps there beside what this one knows is written back
   as it was read, so going back a release loses none of it: beside
   a place's days it goes with them, set by and taken up as they
-  are, and is let go where they are. The release before this one
+  are, and is let go where they are. Days set by in a shape this
+  guard can't read are passed over alone and written back as they
+  were read, ahead of those it sets by itself, where one such entry
+  read with the file would set every place's days aside; a value
+  there that is no list is kept beside the place until the place has
+  days to set by. The release before this one
   knows no days set by, and drops them at its first write.
   Under the table the account says, of each of the disk's two lines
   the use is past, the last day kept that the disk was within it and
   on how many days kept since it was past it, or, where no day kept
   had it within, on how many it was past it and the oldest of them,
   and that days are UTC's; the JSON's row has them as `last_within`
-  and `days_past`, with `oldest_day_kept` beside them, null where
-  they don't hold. `days_past` beside a `last_within` is the days
-  kept since it, which may be none, and beside a null `last_within`
-  it is every day kept: a reader tells a disk within its line on no
-  day kept by the null `last_within`, never by a `days_past`. It
+  with `days_past_since`, the days kept since it, which may be none,
+  or as `days_past` with `past_each_day_since`, the two a disk within
+  its line on no day kept has had from the first, and
+  `oldest_day_kept` beside either, each null where it doesn't hold.
+  A name keeps the one meaning it was first given, as the machine
+  forms ask (`docs/commands.md`): `days_past` is every day kept, and
+  only where none had the disk within, and `past_each_day_since` is
+  the oldest of them, which claims nothing of the days before it. It
   doesn't say "since before": the oldest day was read from when its
   guard started, and a day no guard ran has no
   reading, so the count of days is what tells a standing debt from a
