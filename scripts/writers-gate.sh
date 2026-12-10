@@ -365,7 +365,11 @@ record() {
 }
 # The Rust files of the head's diff that hold tests: each under tests/,
 # each in a tests folder or named tests.rs under src/, and any other
-# under src/ that holds a test module of its own.
+# under src/ that holds a test module of its own. The module's mark
+# is looked for letter for letter: until the change after 10 December
+# 2026's sixth it was a pattern, which a checkout or an account whose
+# settings name another way of reading patterns for git's grep
+# matched to no line, so a src file's own tests were passed over.
 test_files() {
   local base=$1 sha=$2 f changed
   changed=$(git diff --name-only --diff-filter=d "${base}" "${sha}" -- tests src)
@@ -376,7 +380,7 @@ test_files() {
     esac
     case ${f} in
       tests/* | src/tests/* | src/*/tests/* | src/tests.rs | src/*/tests.rs) echo "${f}" ;;
-      src/*) ! git grep -q '#\[cfg(test)\]' "${sha}" -- "${f}" || echo "${f}" ;;
+      src/*) ! git grep -q -F '#[cfg(test)]' "${sha}" -- "${f}" || echo "${f}" ;;
       *) ;;
     esac
   done <<< "${changed}"
