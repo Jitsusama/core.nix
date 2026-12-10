@@ -12816,8 +12816,11 @@ Scope {
             // shut it, opened hours on saying "q does nothing" still; and
             // a tell said by an act that shut it a frame on, which no one
             // read, waits for the next opening instead, to lapse as any
-            // tell does (ToldShut.shutSaid).
-            toldOnOpen = ToldShut.shutSaid(toldOutright, saying, sayingNow, toldOnOpen);
+            // tell does, as do the tells this opening said that no key let
+            // go (ToldShut.shutSaid).
+            toldOnOpen = ToldShut.shutSaid({ outright: toldOutright, state: toldSaid,
+                offered: offerHeld?.foot ?? null }, saying, sayingNow, toldOnOpen);
+            toldSaid = { tells: [], said: null };
             say([]);
             drafts.flush();
             drawerMakingsKeep();
