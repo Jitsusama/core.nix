@@ -11,11 +11,14 @@
 }:
 {
   # A swap file is made the size asked for as the machine starts, grown
-  # or cut down where it stands, and is otherwise left untouched: in use,
-  # holding a hibernation, short of room to grow, asked to be smaller
-  # than the memory, or already that size.
+  # by one made beside it or cut down where it stands, and is otherwise
+  # left untouched: in use, holding a hibernation, short of room to grow,
+  # asked to be smaller than the memory, or already that size by its
+  # length and its header both. mkswap is the real one, since the script
+  # reads the header it writes.
   swap-file-is-sized-only-when-it-may =
-    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may" { }
+    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may"
+      { nativeBuildInputs = [ pkgs.util-linux ]; }
       ''
         ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
         touch $out

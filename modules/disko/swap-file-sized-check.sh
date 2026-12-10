@@ -1,28 +1,30 @@
 # shellcheck shell=bash # The check runs it with bash.
 # Runs swap-file-sized.sh, the script named first, on a swap file in a
 # scratch folder, and holds it to what it does and says in each case: it
-# grows a smaller file, cuts a bigger one down where it stands and leaves
-# every other alone, touching nothing.
+# grows a smaller file by one made beside it, cuts a bigger one down where
+# it stands, writes again a header that says another size than the file's
+# length, and leaves every other alone, touching nothing.
 #
 # btrfs, mkswap, truncate and df are stand-ins, each as strict as its own:
 # btrfs makes the file at the size it's told and refuses a path that's
-# there, as mkswapfile does; mkswap refuses a size past the file's;
-# truncate cuts as its own does unless told to fail; df says the room it's
-# given. Each writes what it was asked to a list, so a case that must
-# touch nothing is held to an empty one. Whether a real Btrfs swaps to a
-# file cut down this way only a machine shows (tests/vm/disks/swap-file.nix).
+# there, as mkswapfile does; mkswap refuses a size past the file's and
+# then writes the header its own does, which the script reads; truncate
+# cuts as its own does unless told to fail; df says the room it's given.
+# Each writes what it was asked to a list, so a case that must touch
+# nothing is held to an empty one. Whether a real Btrfs swaps to a file
+# cut down this way only a machine shows (tests/vm/disks/swap-file.nix).
 set -euo pipefail
 
 sizes=$1
 work=$(mktemp -d)
 mkdir "$work/bin"
 GIB=$((1024 * 1024 * 1024))
-# The real one, which the stand-in for it and for btrfs cut with.
+# The real ones, which the stand-ins for them and for btrfs cut and write
+# a header with.
 cuts=$(command -v truncate)
+heads=$(command -v mkswap)
 
-# Told to fail, it fails for a size given with a unit, not for one in
-# bytes, leaving half a file behind as a make cut short would; told never
-# to make one, it fails for either.
+# Told to fail, it leaves half a file behind, as a make cut short would.
 cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 echo "btrfs \$*" >>"$work/asked"
@@ -30,11 +32,12 @@ if [ -e "\$5" ]; then
   echo "btrfs: \$5 is there already" >&2
   exit 1
 fi
-if [ -e "$work/never" ] || { [ -e "$work/fails" ] && [[ \$4 == *[A-Za-z] ]]; }; then
+if [ -e "$work/fails" ]; then
   "$cuts" -s 4096 "\$5"
   exit 1
 fi
 "$cuts" -s "\$(numfmt --from=iec "\$4")" "\$5"
+"$heads" --quiet "\$5" 2>/dev/null
 EOF
 # Told the end can't be cut, it leaves the file whole.
 cat >"$work/bin/truncate" <<EOF
@@ -45,14 +48,13 @@ if [ -e "$work/uncut" ]; then
 fi
 exec "$cuts" "\$@"
 EOF
-# Writes the size its header would carry beside the file.
 cat >"$work/bin/mkswap" <<EOF
 #!$BASH
 echo "mkswap \$*" >>"$work/asked"
 if [ -e "$work/fails" ] || [ \$((\$3 * 1024)) -gt "\$(stat -c %s "\$2")" ]; then
   exit 1
 fi
-echo \$((\$3 * 1024)) >"$work/header"
+exec "$heads" "\$@" 2>/dev/null
 EOF
 cat >"$work/bin/df" <<EOF
 #!$BASH
@@ -60,15 +62,18 @@ printf 'Avail\n%s\n' "\$FREE"
 EOF
 chmod +x "$work/bin/btrfs" "$work/bin/mkswap" "$work/bin/truncate" "$work/bin/df"
 
-# A swap file of 1 GiB on a machine of 512 MiB, not in use, with nothing
-# hibernated to it and nothing yet asked of any stand-in.
+# A swap file of 1 GiB, its header saying so, on a machine of 512 MiB, not
+# in use, with nothing hibernated to it and nothing yet asked of any
+# stand-in.
 fresh() {
-  rm -rf "$work/fails" "$work/never" "$work/uncut" "$work/efivars" "$work/asked" "$work/header" "$work/swapfile"
+  rm -rf "$work/fails" "$work/uncut" "$work/efivars" "$work/asked" "$work/swaps" \
+    "$work/swapfile" "$work/swapfile.new"
   mkdir "$work/efivars"
   : >"$work/swaps"
   : >"$work/asked"
   echo "MemTotal:         524288 kB" >"$work/meminfo"
-  truncate -s 1G "$work/swapfile"
+  "$cuts" -s 1G "$work/swapfile"
+  "$heads" --quiet "$work/swapfile" 2>/dev/null
 }
 
 # Runs it for a size, keeping what it said and how it ended.
@@ -115,14 +120,23 @@ untouched() {
   fi
 }
 
-# The header was written for these bytes.
+# The file's header says these bytes, read as the kernel reads it: the
+# last page's number, 1028 bytes in, in pages of 4096.
 headed() {
-  local header want asked
-  header=$(cat "$work/header" 2>/dev/null || true)
+  local last want asked
+  last=$(od -An -tu4 -j1028 -N4 "$work/swapfile")
   want=$(numfmt --from=iec "$2")
-  if [ "$header" != "$want" ]; then
+  if [ $(((last + 1) * 4096)) != "$want" ]; then
     asked=$(cat "$work/asked" 2>/dev/null || true)
-    echo "$1, but its header wasn't written for $2: $asked"
+    echo "$1, but its header says $(((last + 1) * 4096)) bytes, not $2: $asked"
+    exit 1
+  fi
+}
+
+# Nothing of a bigger file made beside it is left.
+cleared() {
+  if [ -e "$work/swapfile.new" ]; then
+    echo "$1, but what was made beside it is still there"
     exit 1
   fi
 }
@@ -130,11 +144,48 @@ headed() {
 fresh
 size 2G
 expect "a smaller swap file grows" 2G 0 "grew from $GIB bytes to 2G"
+headed "a smaller swap file grows" 2G
+cleared "a smaller swap file grows"
+if ! grep -q "^btrfs filesystem mkswapfile --size 2G $work/swapfile.new\$" "$work/asked"; then
+  echo "a smaller swap file grows by one made beside it, but it was made where the old one was"
+  exit 1
+fi
+
+# What a start cut short while it made the bigger one left is cleared.
+fresh
+"$cuts" -s 4096 "$work/swapfile.new"
+size 2G
+expect "a smaller one grows past what a start cut short left" 2G 0 "grew from"
+cleared "a smaller one grows past what a start cut short left"
 
 fresh
 size 1G
 expect "one already the size it's asked for stays" 1G 0 ""
 untouched "one already the size it's asked for stays"
+
+# The kernel swaps to what the header says, so a file as long as asked
+# whose header says less, as a cut stopped and then undone leaves it, is
+# not yet the size asked.
+fresh
+"$heads" --quiet "$work/swapfile" $((768 * 1024)) 2>/dev/null
+size 1G
+expect "one as long as asked whose header says less" 1G 0 \
+  "its header said $((768 * 1024 * 1024)) bytes, so it was written again for 1G"
+headed "one as long as asked whose header says less" 1G
+
+fresh
+"$heads" --quiet "$work/swapfile" $((768 * 1024)) 2>/dev/null
+echo "$work/swapfile file 786428 0 -2" >"$work/swaps"
+size 1G
+expect "one in use whose header says less stays" 1G 0 "when it is given a header for 1G"
+untouched "one in use whose header says less stays"
+
+fresh
+"$cuts" -s 0 "$work/swapfile"
+"$cuts" -s 1G "$work/swapfile"
+size 1G
+expect "one as long as asked with no header" 1G 0 "its header said 0 bytes"
+headed "one as long as asked with no header" 1G
 
 fresh
 size 768M
@@ -144,6 +195,16 @@ if grep -q '^btrfs' "$work/asked"; then
   echo "a bigger swap file is cut down where it stands, but it was made again"
   exit 1
 fi
+
+# The kernel puts this mark where the header's was as it writes an image.
+fresh
+printf S1SUSPEND | dd of="$work/swapfile" bs=1 seek=4086 conv=notrunc 2>/dev/null
+size 1G
+expect "one the kernel marked as holding a hibernation stays" 1G 0 "holds a hibernation"
+untouched "one the kernel marked as holding a hibernation stays"
+size 768M
+expect "one marked as holding a hibernation isn't cut down" 1G 0 "holds a hibernation"
+untouched "one marked as holding a hibernation isn't cut down"
 
 # Too little room to grow by a byte, which cutting one down doesn't ask for.
 fresh
@@ -199,6 +260,19 @@ touch "$work/uncut"
 size 768M
 expect "one whose end can't be cut off swaps at the new size" 1G 1 "its end couldn't be cut off"
 headed "one whose end can't be cut off swaps at the new size" 768M
+# The size put back as it was, the header is too.
+rm "$work/uncut"
+size 1G
+expect "one whose cut is undone swaps at its length again" 1G 0 "so it was written again for 1G"
+headed "one whose cut is undone swaps at its length again" 1G
+
+# A list of what's swapped to that can't be read doesn't free the file.
+fresh
+rm "$work/swaps"
+mkdir "$work/swaps"
+size 768M
+expect "one stays where what's swapped to can't be read" 1G 1 "can't be read"
+untouched "one stays where what's swapped to can't be read"
 
 fresh
 echo "$work/swapfile file 1048572 0 -2" >"$work/swaps"
@@ -212,20 +286,25 @@ size 2G
 expect "a smaller one that may hold a hibernation stays as it is" 1G 0 "may hold a hibernation"
 untouched "a smaller one that may hold a hibernation stays as it is"
 
+# The bigger one is made beside the one there, so the disk must hold
+# both: room for the new one less the old one's isn't enough.
 fresh
-FREE=$((10 * GIB)) size 2G
-expect "one the disk hasn't room to grow stays as it is" 1G 0 "too few to grow"
-untouched "one the disk hasn't room to grow stays as it is"
+FREE=$((21 * GIB)) size 2G
+expect "one the disk hasn't room to grow beside stays, failing" 1G 1 "too few to make"
+untouched "one the disk hasn't room to grow beside stays, failing"
 
 fresh
+before=$(stat -c %i "$work/swapfile")
 touch "$work/fails"
 size 2G
-expect "one that couldn't grow is made again at the size it was" 1G 1 "was made again at $GIB bytes"
-
-fresh
-touch "$work/never"
-size 2G
-expect "one that can't be made at either size says there is none" 0 1 "so there is none"
+expect "one that couldn't grow stays the file it was" 1G 1 "so it stays at $GIB bytes"
+headed "one that couldn't grow stays the file it was" 1G
+cleared "one that couldn't grow stays the file it was"
+after=$(stat -c %i "$work/swapfile")
+if [ "$before" != "$after" ]; then
+  echo "one that couldn't grow stays the file it was, but it was made again"
+  exit 1
+fi
 
 fresh
 rm "$work/swapfile"
@@ -237,3 +316,10 @@ rm "$work/swapfile"
 touch "$work/fails"
 size 2G
 expect "one that isn't there and can't be made says so" 0 1 "there was none before"
+cleared "one that isn't there and can't be made says so"
+
+# With no file, too little room is a failure too: the machine has no swap.
+fresh
+rm "$work/swapfile"
+FREE=$((10 * GIB)) size 2G
+expect "one that isn't there and has no room fails" 0 1 "too few to make"
