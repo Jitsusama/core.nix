@@ -49,11 +49,11 @@ fn gone_live(home: &Path, shadowed: u64, live: u64) {
 /// Whether a live reader, over twelve more asks of the gateway with an
 /// alert gone live a minute ago, which is some rounds past the one that
 /// sends, sent Joel's phone once and left two lines kept of it, the one
-/// in shadow unsent and then the live one sent, in its first round, no
-/// search asked between that round's read of a thread and the send;
-/// and what was sent, kept and said. With `unkept`, no line was kept of it in shadow
-/// before, as where no reader was there then, so the reader meets both
-/// untold.
+/// in shadow unsent and then the live one sent in the round that
+/// first read a thread, no search asked between that read and the
+/// send; and what was sent, kept and said. With `unkept`, no line
+/// was kept of it in shadow before, as where no reader was there
+/// then, so the reader meets both untold.
 fn told_the_live_one_alone(unkept: bool) -> (bool, String) {
     let (url, called) = gateway();
     let home = home();

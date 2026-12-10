@@ -339,7 +339,7 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
     // A stop that doesn't say it is live, which nobody resumed, holds
-    // nothing wherever it is read, and gives way to one said live.
+    // no agent back, and gives way to one said live.
     let live = record["shadow"] == false;
     let gives_way = |there: &Value| there["shadow"] != false && !crate::resume::ended(there);
     crate::placed::unless(&path, record, unsynced, |there| !(live && gives_way(there)))

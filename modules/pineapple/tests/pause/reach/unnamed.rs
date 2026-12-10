@@ -128,13 +128,27 @@ fn a_resume_under_a_plan_naming_no_mycelium_says_one_wait_of_starts_and_machines
 #[test]
 fn a_line_cut_where_it_said_the_plan_whole_says_it_whole_of_each_machine() {
     let long = format!("couldn't thaw {}.scope: why", "a".repeat(8_000));
-    let took = [left("s1", &[&long, STARTS]), left("s1", &[THERE])];
-    let line = pause::said("resuming", &took, None);
+    let thaw = "couldn't thaw a.scope: why";
+    let took = [
+        left("s1", &[&long, STARTS]),
+        left("s1", &[THERE]),
+        left("s1", &[thaw]),
+    ];
+    let line = pause::said("resuming", &took[..2], None);
     assert!(
-        !line.contains(SUCH) && line.ends_with(&NAMED[NAMED.len() - 90..]),
+        !line.contains("such a plan") && line.ends_with(&NAMED[NAMED.len() - 90..]),
         "a cut that takes the first machine's saying of the plan leaves no few \
          words pointing back to it: the last machine says the plan whole, as far \
          as the cut keeps a line's end: {line}"
+    );
+    // A machine left for another cause after them, so the line's kept
+    // end opens inside the second machine's saying of the plan.
+    let line = pause::said("resuming", &took, None);
+    let end = format!("{}; here {thaw}{MINUTE}", &NAMED[NAMED.len() - 30..]);
+    assert!(
+        !line.contains("such a plan") && line.ends_with(&end),
+        "and so where the cut's kept end opens part-way into a later machine's \
+         saying of it: {line}"
     );
 }
 

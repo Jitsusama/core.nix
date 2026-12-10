@@ -483,7 +483,7 @@ mod tests {
         assert!(
             kept == [Ok(1), Ok(1), Ok(1), Ok(1)] && refused == [true; 4],
             "a conversation, a writer, a stamp and a thread are each read at the most \
-             characters that name a message, and one past it is no message, so no key \
+             bytes that name a message, and one past it is no message, so no key \
              is made that a file's name can't hold: {kept:?} {refused:?}"
         );
     }

@@ -5,8 +5,9 @@
 //! over one only once it holds nothing: Joel's press of Stop
 //! (src/acts.rs), or, where it doesn't say it is live and nobody
 //! resumed it, the same stop said live (src/record.rs). A record
-//! another machine gives is put in place as given, whatever is there
-//! (src/pause/stop.sh). Resuming a stop writes
+//! another machine gives, where its script writes one, is put in
+//! place as given, whatever record is there (src/pause/stop.sh, and
+//! the carrier's script in src/pause/carry.rs). Resuming a stop writes
 //! when and by whom into its `resumed`, so the record says afterwards
 //! what stood and for how long, and everything acting on stops (the
 //! harness's write guard, parking and holds) takes a record with

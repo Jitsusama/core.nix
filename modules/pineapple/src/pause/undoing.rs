@@ -281,16 +281,6 @@ const UNTIL_SUCH: &str = ", and no try finds one until such a plan is read";
 const BESIDE_SUCH: &str =
     ", tried again each minute, and no try finds a mycelium until such a plan is read";
 
-/// Whether `line` says the plan a try must read by its few words
-/// ([`said_again`]) and nowhere whole, as one does that a cut took
-/// the whole saying out of: those words then point back at nothing.
-pub(super) fn adrift(line: &str) -> bool {
-    [UNTIL_SUCH, BESIDE_SUCH]
-        .iter()
-        .any(|such| line.contains(such))
-        && !line.contains(until_named!(""))
-}
-
 /// `wait`, one [`waits`] answered, as a line that has said the plan a
 /// try must read says it again: the want of a mycelium is one cause
 /// for every machine the plan leaves, and its words said whole after

@@ -146,8 +146,8 @@ fn a_stop_kept_rounds_after_it_was_first_written_down_counts_what_was_said_since
         line("slack:C1:1.0", thread, "stop", 12),
     ];
     let by_record = rows(&kept, 30, &words());
-    // One first written down in the round its own was is said no
-    // sooner than it, so it is a repeat of it.
+    // One first written down in the round its own was counts as a
+    // repeat of it: a tie can't say which of the two was said first.
     kept.decisions = vec![
         line("slack:C1:1.0", thread, "stop", 3),
         line("slack:C1:2.0", thread, "stop", 3),
