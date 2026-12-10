@@ -1277,6 +1277,22 @@ or launchd, and [`home.nix`][2] the account's.
   and `account.json` may then be removed. `src/counting.rs` holds the
   count, `src/places.rs` the climb, `src/runs.rs` the files and the
   tally, `src/tree_search.rs` the searches.
+  A machine holds the account to budgets, said apart from the classes
+  as `account.budgets` so a class another module declares is held to
+  one without being declared again: `used` for all of the disk in use,
+  `classes` and `each` by a class's name for what it and each folder
+  straight in its roots may hold of their own, `shared_between_classes`
+  and `uncounted`. Each is a size or a share of the disk's size. A
+  budget on a class the account doesn't declare, or on each folder of
+  one that counts none apart, fails the build, so a class renamed takes
+  its budget with it or says so. They're judged where the account is
+  read (`src/budgets.rs`), against the count kept and the disk as it is
+  now, so a budget changed holds from the next reading: `disk-guard
+  account` lists what is held, what it holds, what it may and how far
+  past that it is, naming each folder past what one may hold, and its
+  JSON has them as `budgets`. A disk the guard hasn't counted is held
+  to none, and nothing is cleared for being past one: a budget says,
+  and what to delete stays its owner's to judge.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1579,6 +1595,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
+| `src/budgets.rs`          | what the account is held to, and how far past each it is  |
 | `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
 | `src/places.rs`           | the class and item a file's runs are counted in          |
 | `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |

@@ -570,6 +570,55 @@ fn a_machine_declares_the_classes_its_disks_account_is_divided_by() {
     );
 }
 
+#[test]
+fn a_machine_holds_its_disks_account_to_budgets_said_apart_from_its_classes() {
+    use disk_guard::units::Size;
+    let held = with_account(
+        r#"{"classes": {"trees": {"roots": ["/t"], "each": true}, "store": {"roots": ["/nix"]}},
+            "budgets": {"used": "70%", "shared_between_classes": "10GiB", "uncounted": "5%",
+                        "classes": {"trees": "100GiB", "store": "20%"},
+                        "each": {"trees": "8GiB"}}}"#,
+    );
+    let budgets = Config::parse(&held).unwrap().account.budgets;
+    assert_eq!(budgets.used, Some(Size::Percent(70.0)));
+    assert_eq!(budgets.shared_between_classes, Some(Size::Bytes(10 << 30)));
+    assert_eq!(budgets.uncounted, Some(Size::Percent(5.0)));
+    let classes: Vec<(&str, Size)> = budgets
+        .classes
+        .iter()
+        .map(|(name, most)| (name.as_str(), *most))
+        .collect();
+    let all = [
+        ("store", Size::Percent(20.0)),
+        ("trees", Size::Bytes(100 << 30)),
+    ];
+    assert_eq!(classes, all);
+    assert_eq!(budgets.each["trees"], Size::Bytes(8 << 30));
+    let none = Config::parse(&with_account(r#"{"classes": {"a": {"roots": ["/a"]}}}"#));
+    assert_eq!(
+        none.unwrap().account.budgets,
+        disk_guard::config::Budgets::default(),
+        "with none said, nothing is held to one"
+    );
+    for (budgets, why) in [
+        (r#"{"classes": {"caches": "1GiB"}}"#, "a class not declared"),
+        (
+            r#"{"each": {"store": "1GiB"}}"#,
+            "each of a class counted whole",
+        ),
+        (r#"{"each": {"caches": "1GiB"}}"#, "each of no class"),
+        (r#"{"used": "most"}"#, "a size it can't read"),
+        (r#"{"free": "30%"}"#, "a key it doesn't read"),
+    ] {
+        let account = format!(
+            r#"{{"classes": {{"trees": {{"roots": ["/t"], "each": true}},
+                             "store": {{"roots": ["/nix"]}}}}, "budgets": {budgets}}}"#
+        );
+        let refused = Config::parse(&with_account(&account));
+        assert!(refused.is_err(), "{why} was taken: {budgets}");
+    }
+}
+
 /// A machine's config whose account section is `account`.
 fn with_account(account: &str) -> String {
     format!(

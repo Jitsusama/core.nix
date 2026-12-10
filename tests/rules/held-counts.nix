@@ -166,7 +166,13 @@
 # own note of the count it ran to its end, then by 7 on 10 December for
 # a balance of data alone and one of the trees alone, and a file a class
 # declares by two of its names: only the kernel stamps its tree of moves
-# for either balance, and only a mounted disk gives one file two names.
+# for either balance, and only a mounted disk gives one file two names,
+# then by 11 that day for the budgets a machine holds its account to:
+# only a machine built with them shows its guard takes them as the
+# module renders them, and only a real count beside them shows an
+# account that isn't root read which tree is past what each may hold,
+# and duplicated lines lowered that day to the 10762 counted, below the
+# figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -181,12 +187,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10768;
+    duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47045;
+    vm-test-lines = 47056;
   };
   setOn = {
-    duplicated-lines = "2026-12-07";
+    duplicated-lines = "2026-12-10";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-10";
   };
