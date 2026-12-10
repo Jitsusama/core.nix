@@ -1931,6 +1931,7 @@ async fn run_paced(
             other.machine
         );
     }
+    let by_a_ways_line = ByAWaysLine::of(membership.proves(), lined.as_ref(), reached.as_deref());
     if worker {
         let workers = store.clone();
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
@@ -2076,6 +2077,14 @@ async fn run_paced(
         let here = membership.hello().machine;
         said!("{}", membership::said_to_keep_copies(&here, &other.machine));
     }
+    // Which links nothing but a ways line's place proves is read
+    // from the log so, before any is held otherwise: said only
+    // here, of a link let in, since a dial turned away proves
+    // nothing to anything (our council on this line, 000079: F1,
+    // F11, F14).
+    if let Some(placed) = by_a_ways_line.says(dialled, &other.machine) {
+        said!("{placed}");
+    }
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -2085,6 +2094,7 @@ async fn run_paced(
         passer: membership.passed_on_by().map(str::to_owned),
         dialled,
         once_held,
+        by_a_ways_line,
         said_maker: None,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
@@ -4222,6 +4232,65 @@ enum Dialled {
     Named,
 }
 
+/// Whether nothing but the place a line of the file written from
+/// the ways this node holds dials proves the far end of its own
+/// dial ([`dial::Lined::of_ways`]), read as the link opens: that
+/// place is one a way kept gave, the word of whichever machine said
+/// that way and no hand's, and what such an end asks as a room
+/// beside this one is let in by it as by any line
+/// ([`End::proved`]). So the log says each as its dial comes to
+/// prove it, as its link is let in or once no way kept speaks
+/// against it, and how many a way's word alone proves is counted
+/// before any is held otherwise (the owner's seat, 0b4164cc; the
+/// security desk, d8e4024a; our council on the dial of a ways
+/// line, 000072: F20). It says the address the line reached, the
+/// one thing of it the far end didn't say, so the count is of
+/// places. A name borne out while the link stands is said again
+/// then ([`End::bear_out`]), so the last said of a link is how it
+/// stands (our council on this line, 000079: F15, F21).
+#[derive(Clone, PartialEq, Eq)]
+enum ByAWaysLine {
+    /// No: a pinned key proved the far end, or the line that
+    /// reached it is a hand's, or no line did.
+    No,
+    /// That line's place, and no pinned key: the address it
+    /// reached, where the line gives one.
+    Alone(Option<String>),
+}
+
+impl ByAWaysLine {
+    /// What `lined` says of it, the record of the line this node's
+    /// dial reached the far end by at `reached`, where no pinned
+    /// key `proven` it.
+    fn of(proven: bool, lined: Option<&dial::Lined>, reached: Option<&str>) -> Self {
+        if !proven && lined.is_some_and(dial::Lined::of_ways) {
+            Self::Alone(reached.map(str::to_owned))
+        } else {
+            Self::No
+        }
+    }
+
+    /// What the log says of `other` once its dial is `dialled`,
+    /// where that proves it and nothing else does: by the place
+    /// alone, or with the line's name borne out by a way kept
+    /// ([`Dialled::Named`]).
+    fn says(&self, dialled: Dialled, other: &str) -> Option<String> {
+        let Self::Alone(at) = self else {
+            return None;
+        };
+        let by = match dialled {
+            Dialled::Line => " alone",
+            Dialled::Named => ", its name borne out by a way kept",
+            _ => return None,
+        };
+        let at = at.as_deref().unwrap_or("no address");
+        Some(format!(
+            "{other}, which a line of the file written from the ways this node holds reached \
+             at {at}, is proved by no pinned key: what proves it is that line's place{by}"
+        ))
+    }
+}
+
 /// Whether a link has taken a line its worker's own node said under
 /// its name ([`End::said_by_its_node`]), which the log says of the
 /// first alone.
@@ -5217,6 +5286,10 @@ struct End<S: Store> {
     /// it: `dialled` as it stood before one did, which it is again
     /// once none does ([`Self::judge_again`]).
     once_held: Dialled,
+    /// Whether the place of a line of the file written from the
+    /// ways is all that proves the other end, which the log says as
+    /// its dial comes to prove it.
+    by_a_ways_line: ByAWaysLine,
     /// The machine the other end last said made it
     /// ([`Machine::made_by`]), as its node reads that for itself: none
     /// until it says its machine over this link, and none again once
@@ -11579,6 +11652,9 @@ impl<S: Store> End<S> {
              held to that name from now",
             self.other
         );
+        if let Some(placed) = self.by_a_ways_line.says(self.dialled, &self.other) {
+            said!("{placed}");
+        }
     }
 
     /// Judges again the far end of a line of this node's SSH file
@@ -11609,6 +11685,9 @@ impl<S: Store> End<S> {
                      it is held to that name from now",
                     self.other
                 );
+            }
+            if let Some(placed) = self.by_a_ways_line.says(self.dialled, &self.other) {
+                said!("{placed}");
             }
         }
     }
