@@ -2396,6 +2396,17 @@ QtObject {
                 + "already, so that's left",
                 "sessions: s-6 was handed over to open no window, but this walk began it "
                 + "already, so that's left"]);
+        // A start asked of the node: a folder is named only where one is given, since a
+        // machine that hasn't the folder named is to refuse the start, and a room has none.
+        expect("a start elsewhere names a machine, a folder and a quest only where each is given",
+            [SessionStarts.elsewhere("home", "tern", "QEST-1", "/home/anchor/quests/reef"),
+                SessionStarts.elsewhere("home", "room", "QEST-1", ""),
+                SessionStarts.elsewhere("work", "", "", "")].map(words => words.join(" ")),
+            ["mycelium --realm home start --need machine=tern --folder /home/anchor/quests/reef"
+                + " -- env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1 pi",
+                "mycelium --realm home start --need machine=room"
+                + " -- env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1 pi",
+                "mycelium --realm work start -- pi"]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

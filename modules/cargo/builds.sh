@@ -39,6 +39,159 @@ room() {
   echo $((asked < most ? asked : most))
 }
 
+# The number in what it's given, or 0 where it's anything else, so nothing
+# a filesystem says of itself is read as more than a number.
+number() {
+  local value=${1//[[:space:]]/}
+  case $value in
+    '' | *[!0-9]*) echo 0 ;;
+    *) echo $((10#$value)) ;;
+  esac
+}
+
+# How many bytes of its disk IMAGE holds, each run of blocks counted whole,
+# as Btrfs keeps it while any part of it is named. stat's blocks count only
+# the parts named, which is what's left once holes are punched. 0 where
+# compsize can't say.
+held_on_disk() {
+  local listing kind held
+  listing=$(compsize -b "$1" 2>/dev/null) || listing=""
+  while read -r kind _ held _; do
+    if [ "$kind" = TOTAL ]; then
+      number "$held"
+      return
+    fi
+  done <<<"$listing"
+  echo 0
+}
+
+# How many bytes the filesystem in IMAGE uses, its own journal and tables
+# among them, by its count of blocks, which e2fsck has just set right. 0
+# where dumpe2fs can't say.
+used_inside() {
+  local listing name value count=0 free=0 block=0
+  listing=$(dumpe2fs -h "$1" 2>/dev/null) || listing=""
+  while IFS=: read -r name value; do
+    case $name in
+      'Block count') count=$value ;;
+      'Free blocks') free=$value ;;
+      'Block size') block=$value ;;
+      *) ;;
+    esac
+  done <<<"$listing"
+  count=$(number "$count")
+  free=$(number "$free")
+  block=$(number "$block")
+  echo $(((count - free) * block))
+}
+
+# Says IMAGE, holding HELD of the disk for the USED its filesystem uses, is
+# left as it was, and WHY.
+left() {
+  printf 'cargo-builds: %s holds %s of the disk for the %s its filesystem uses, %s\n' \
+    "$1" "$2" "$3" "and is left as it was: $4" >&2
+}
+
+# Copies IMAGE afresh where it holds far more of a Btrfs disk than the
+# filesystem in it uses: over a sixteenth of the image's size more. Btrfs
+# keeps a run of blocks whole while any part of it is named, so a hole
+# punched in a run gives nothing back until the last of it goes, and an
+# image made with every byte reserved and trimmed since keeps nearly all it
+# had: on 10 December one held 1.3 GB by its blocks and 45.3 GiB of its
+# disk. The copy takes only the blocks the filesystem uses, into a file of
+# new runs, and the old runs go whole with the old file.
+#
+# It comes before logins, so it's kept short: only an image whose
+# filesystem uses a quarter of its size or less is copied, within five
+# minutes, and one using more waits for a start that finds its builds
+# collected. Only an image attached nowhere is copied, so no build writes
+# while it is. Whatever fails leaves the image as it was and the start to
+# carry on, and is tried again a week on rather than at each start.
+let_go() {
+  local image=$1 disk kind attached held used size free blocks block
+  local holds uses most recent why status=0
+  disk=$(dirname "$image")
+  kind=$(stat -f -c %T "$disk") || return 0
+  if [ "$kind" != btrfs ]; then
+    return 0
+  fi
+  attached=$(losetup -j "$image" 2>/dev/null) || attached=""
+  if [ -n "$attached" ]; then
+    return 0
+  fi
+  # What a copy cut short left, which holds as much again until it goes.
+  if ! why=$(rm -f -- "$image.new" 2>&1); then
+    touch "$image.left" || true
+    printf 'cargo-builds: %s, left by a copy cut short, %s: %s\n' \
+      "$image.new" "can't be removed, so the image is left as it was" "$why" >&2
+    return 0
+  fi
+  recent=$(find "$image.left" -mtime -7 2>/dev/null) || recent=""
+  if [ -n "$recent" ]; then
+    return 0
+  fi
+  sync -f "$disk" || return 0
+  held=$(held_on_disk "$image")
+  used=$(used_inside "$image")
+  size=$(stat -c %s "$image") || return 0
+  # A filesystem that uses nothing is one that couldn't be read.
+  if [ "$used" -le 0 ] || [ $((held - used)) -le $((size / 16)) ]; then
+    return 0
+  fi
+  holds=$(numfmt --to=iec "$held") || return 0
+  uses=$(numfmt --to=iec "$used") || return 0
+  if [ "$used" -gt $((size / 4)) ]; then
+    most=$(numfmt --to=iec $((size / 4))) || return 0
+    printf 'cargo-builds: %s holds %s of the disk for the %s its filesystem uses, %s %s\n' \
+      "$image" "$holds" "$uses" "and is copied afresh at a start that finds it using under" \
+      "$most"
+    return 0
+  fi
+  blocks=$(stat -f -c %a "$disk") || return 0
+  block=$(stat -f -c %S "$disk") || return 0
+  free=$((blocks * block))
+  # The copy stands beside the image until it's whole, with as much again
+  # left over for the disk.
+  if [ "$free" -le $((used * 2)) ]; then
+    left "$image" "$holds" "$uses" "the disk hasn't twice that free for a copy"
+    return 0
+  fi
+  printf 'cargo-builds: copying %s afresh, which holds %s of the disk for the %s %s\n' \
+    "$image" "$holds" "$uses" "its filesystem uses"
+  # A fault only a whole check sees would fail the copy's check each time,
+  # so the image is checked whole, and repaired where it can be, first.
+  why=$(e2fsck -fp "$image" 2>&1) || status=$?
+  if [ "$status" -gt 1 ]; then
+    touch "$image.left" || true
+    left "$image" "$holds" "$uses" "e2fsck couldn't repair it, ending $status"
+    printf '%s\n' "$why" >&2
+    return 0
+  fi
+  # Raw and with its files' blocks, so the copy is the filesystem itself,
+  # made as the image was: without copy-on-write, its mode and owner the
+  # image's, and never smaller than it, whose size the unit grows only. The
+  # image takes the copy's place only once e2fsck finds no fault in it.
+  if why=$({
+    touch "$image.new" && chattr +C "$image.new" &&
+      chmod --reference="$image" "$image.new" &&
+      chown --reference="$image" "$image.new" &&
+      timeout 300 e2image -ra "$image" "$image.new" &&
+      truncate -s "$size" "$image.new" &&
+      e2fsck -fn "$image.new" &&
+      sync "$image.new" &&
+      mv "$image.new" "$image"
+  } 2>&1); then
+    rm -f -- "$image.left" || true
+    printf 'cargo-builds: %s copied afresh: it held %s of the disk for the %s %s\n' \
+      "$image" "$holds" "$uses" "its filesystem uses"
+  else
+    rm -f -- "$image.new" || true
+    touch "$image.left" || true
+    left "$image" "$holds" "$uses" "copying it afresh failed, and is tried again a week on"
+    printf '%s\n' "$why" >&2
+  fi
+}
+
 attach() {
   local image=$1 size=$2 folder=$3
   shift 3
@@ -47,6 +200,9 @@ attach() {
   # holds is only cache, so one past repairing is made again.
   if [ -e "$image" ] && ! mountpoint -q "$folder" && ! sound "$image"; then
     rm -f "$image"
+  fi
+  if [ -e "$image" ] && ! mountpoint -q "$folder"; then
+    let_go "$image"
   fi
   if [ ! -e "$image" ]; then
     # Copy-on-write is turned off while the file is still empty, the only
@@ -71,7 +227,8 @@ attach() {
     truncate -s "$want" "$image"
   fi
   # Discard hands each block a build deletes back to the system's disk as
-  # the filesystem frees it: the loop device punches it out of the image.
+  # the filesystem frees it: the loop device punches it out of the image,
+  # and the disk lets go of a run once the last block in it is punched.
   if ! mountpoint -q "$folder"; then
     local loop
     # Direct IO, so a block isn't cached twice, once for the image file and
@@ -89,7 +246,10 @@ attach() {
     resize2fs "$loop" >/dev/null 2>&1 || true
   fi
   # One trim hands back what was freed before discard was on, as in an
-  # image made with every byte reserved, which older machines hold.
+  # image made with every byte reserved, which older machines hold. On
+  # Btrfs that punches holes the disk gives nothing back for until a start
+  # copies the image afresh; on other disks, and where a copy was put off
+  # or failed, it's all that hands the blocks back.
   fstrim "$folder" || true
   chmod 0755 "$folder"
   local owner
@@ -115,6 +275,8 @@ cargo-builds  give cargo's builds a filesystem of their own
   attach makes or grows an ext4 image of at most SIZE,
   or half the disk's room, and mounts it at FOLDER with
   a folder for each ACCOUNT:GROUP; detach unmounts it.
+  An image holding far more of a Btrfs disk than its
+  filesystem uses is copied afresh before it's mounted.
   Its unit runs both.
 
 EXAMPLES

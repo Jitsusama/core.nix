@@ -175,6 +175,18 @@ function leftByWalk(walk, more, joined, holds) {
     return left;
 }
 
+// The words that ask `realm`'s node to start a session on another machine
+// (Sessions.qml's startOn): on `on`, or wherever the node places it where
+// that's empty, loading `quest` where one is named, in `folder`. With
+// `folder` empty no folder is named, and the node begins it at the home of
+// the machine it lands on.
+function elsewhere(realm, on, quest, folder) {
+    return ["mycelium", "--realm", realm, "start"]
+        .concat(on === "" ? [] : ["--need", `machine=${on}`])
+        .concat(folder === "" ? [] : ["--folder", folder], ["--"])
+        .concat(quest === "" ? [] : ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`], ["pi"]);
+}
+
 // What starts the session `id` again with `pi`, the word above: where
 // it left off, or under its own id where it was never saved (`fresh`),
 // on `model` where its record says one.

@@ -1,55 +1,84 @@
 //! Each day's least use of each disk: which readings a day keeps, how
 //! many days and places are kept, whose days a place's are, since when
-//! a disk has been past a line by them, and that each guard keeps them
-//! at its heartbeat.
+//! a disk has been past a line by them, and how a keeper reads and
+//! writes its file. That each guard keeps them at its heartbeat is in
+//! `least_beats`.
 
 use disk_guard::least::{
-    Days, FILE, KEPT, Keeper, Least, PLACES, Place, STEP, Since, UNREAD, load, note, of, since,
+    Days, FILE, KEPT, Keeper, Least, PLACES, Place, STEP, Since, UNREAD, Watched, load, note, of,
+    room, since,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-const GIB: u64 = 1 << 30;
-const DAY: f64 = 86_400.0;
+pub(super) const GIB: u64 = 1 << 30;
+pub(super) const DAY: f64 = 86_400.0;
 
 /// Midnight in UTC as 9 December 2026 began.
-const DECEMBER_9: f64 = 1_796_774_400.0;
+pub(super) const DECEMBER_9: f64 = 1_796_774_400.0;
 
 /// Two disks as the guard numbers them: a pool, whose number has its
 /// top bit set, and a device.
-const ONE: u64 = 1 << 63 | 0x5eed;
-const OTHER: u64 = 259 << 8 | 5;
+pub(super) const ONE: u64 = 1 << 63 | 0x5eed;
+pub(super) const OTHER: u64 = 259 << 8 | 5;
 
 /// The places they're watched at.
-const HOME: &str = "/home";
-const DATA: &str = "/data";
+pub(super) const HOME: &str = "/home";
+pub(super) const DATA: &str = "/data";
 
-fn days(kept: &[(&str, u64)]) -> Days {
+pub(super) fn days(kept: &[(&str, u64)]) -> Days {
     kept.iter()
         .map(|(day, least)| ((*day).to_owned(), *least))
         .collect()
 }
 
 /// A place as a case gives it: its path, its disk and its days.
-type Given<'a> = (&'a str, u64, &'a [(&'a str, u64)]);
+pub(super) type Given<'a> = (&'a str, u64, &'a [(&'a str, u64)]);
 
 /// What is kept of the places given.
-fn least(places: &[Given]) -> Least {
+pub(super) fn least(places: &[Given]) -> Least {
     let places = places.iter().map(|(path, disk, kept)| {
         let place = Place {
             disk: *disk,
             days: days(kept),
+            ..Place::default()
         };
         ((*path).to_owned(), place)
     });
     Least {
         places: places.collect(),
+        ..Least::default()
     }
+}
+
+/// A keeper of the state folder `state`, for any account to read where
+/// `shared`, and each line it says from here on.
+pub(super) fn keeping(state: &Path, shared: bool) -> (Keeper, Arc<Mutex<Vec<String>>>) {
+    let mut keeper = Keeper::new(state.to_owned(), shared);
+    let said = Arc::new(Mutex::new(Vec::new()));
+    let into = Arc::clone(&said);
+    keeper.heard_by(Box::new(move |line| {
+        into.lock().unwrap().push(line.to_owned());
+    }));
+    (keeper, said)
+}
+
+/// A place a keeper is handed, read on `disk` with `used` in use.
+pub(super) fn seen(place: impl Into<PathBuf>, disk: u64, used: u64) -> Watched {
+    (place.into(), Some((disk, used)))
+}
+
+/// The file a keeper wrote in `state`, by its inode: a write makes the
+/// file anew, so one not written again is the same file.
+fn written(state: &Path) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    fs::metadata(state.join(FILE)).unwrap().ino()
 }
 
 /// Which disk each place is on now: each on the disk its days were
 /// kept of, as `kept` has them.
-fn as_kept(kept: &Least) -> impl Fn(&Path) -> Option<u64> + '_ {
+pub(super) fn as_kept(kept: &Least) -> impl Fn(&Path) -> Option<u64> + '_ {
     |place| Some(kept.places.get(place.to_str()?)?.disk)
 }
 
@@ -182,74 +211,159 @@ fn a_clock_set_wrong_for_a_beat_costs_a_day_at_most_and_the_day_it_leaves_isnt_r
 }
 
 #[test]
-fn a_place_on_another_disk_than_its_days_were_kept_of_starts_again_and_says_none_of_it() {
+fn a_stray_day_is_read_as_a_day_until_thirty_newer_are_kept_or_the_clock_reaches_it() {
+    // Neither is told from a real day, which the module says: these
+    // pin what each costs.
     let mut kept = Least::default();
-    assert!(note(&mut kept, DECEMBER_9, DATA, OTHER, 5 * GIB), "a day");
-    assert!(
-        note(&mut kept, DECEMBER_9 + DAY, DATA, OTHER, 6 * GIB),
-        "another"
-    );
+    for day in 0..5_u32 {
+        let at = DECEMBER_9 + f64::from(day) * DAY;
+        assert!(note(&mut kept, at, HOME, ONE, 700 * GIB), "day {day}");
+    }
+    // One beat with the clock behind, as a boot before its time is set.
+    assert!(note(&mut kept, DAY, HOME, ONE, 700 * GIB), "a day in 1970");
     let dir = tempfile::tempdir().unwrap();
     let write = |kept: &Least| {
         fs::write(dir.path().join(FILE), serde_json::to_string(kept).unwrap()).unwrap();
     };
     write(&kept);
-    let states = [dir.path()];
-    let both = days(&[("2026-12-09", 5 * GIB), ("2026-12-10", 6 * GIB)]);
-    let today = "2026-12-10";
-    assert_eq!(of(OTHER, &states, today, as_kept(&kept)), both, "its own");
-    // A boot gave the number to the disk at another place.
-    let moved = |place: &Path| (place == Path::new(HOME)).then_some(OTHER);
+    let read = of(ONE, &[dir.path()], "2026-12-13", as_kept(&kept));
+    let each = Since::Each {
+        days: 6,
+        oldest: "1970-01-02".to_owned(),
+    };
     assert_eq!(
-        of(OTHER, &states, today, moved),
-        Days::new(),
-        "a place no longer on the disk its days were kept of says none of them"
+        since(&read, GIB),
+        Some(each),
+        "with fewer than thirty kept, the stray day is the oldest said"
     );
-    let unmounted = |_: &Path| None;
-    assert_eq!(
-        of(OTHER, &states, today, unmounted),
-        Days::new(),
-        "nor one on none"
-    );
-    assert_eq!(
-        of(ONE, &states, today, |_: &Path| Some(ONE)),
-        Days::new(),
-        "nor are they said of the disk the place is on now"
-    );
-    // The keeper, reading the place on another disk, starts its days again.
+    // One beat with the clock a day ahead, then right again: the day
+    // it left is that day's own once the clock reaches it, and stands
+    // unless the disk falls a step under it.
+    let mut ahead = Least::default();
     assert!(
-        !note(&mut kept, DECEMBER_9 + DAY + 60.0, DATA, OTHER, 6 * GIB),
-        "the same disk, the same least: nothing changes"
+        note(&mut ahead, DECEMBER_9 + DAY, HOME, ONE, GIB),
+        "tomorrow"
     );
+    assert!(note(&mut ahead, DECEMBER_9, HOME, ONE, 700 * GIB), "today");
     assert!(
-        note(&mut kept, DECEMBER_9 + DAY + 120.0, DATA, ONE, 6 * GIB),
-        "another disk at the place is a change, though the day has that least"
+        !note(&mut ahead, DECEMBER_9 + DAY + 60.0, HOME, ONE, 700 * GIB),
+        "the day's first real reading changes nothing"
     );
-    let again = least(&[(DATA, ONE, &[("2026-12-10", 6 * GIB)])]);
-    assert_eq!(kept, again, "the other disk's days went");
+    assert_eq!(ahead.places[HOME].days["2026-12-10"], GIB, "{ahead:?}");
+    write(&ahead);
+    assert_eq!(
+        of(ONE, &[dir.path()], "2026-12-10", as_kept(&ahead))["2026-12-10"],
+        GIB,
+        "and is said as that day's"
+    );
 }
 
 #[test]
-fn places_past_those_kept_go_the_one_read_longest_ago_first_and_never_the_one_read() {
+fn a_key_that_isnt_written_as_a_day_is_neither_said_nor_kept_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut odd = least(&[(HOME, ONE, &[("0", 1), ("2026-12-08", 2), ("soon", 3)])]);
+    fs::write(dir.path().join(FILE), serde_json::to_string(&odd).unwrap()).unwrap();
+    let read = of(ONE, &[dir.path()], "2026-12-09", as_kept(&odd));
+    assert_eq!(read, days(&[("2026-12-08", 2)]), "only what is a day");
+    assert!(note(&mut odd, DECEMBER_9, HOME, ONE, 4), "a new day");
+    let only = days(&[("2026-12-08", 2), ("2026-12-09", 4)]);
+    assert_eq!(odd.places[HOME].days, only, "the rest went");
+    // A clock past the year 9999 writes no day: none is kept of it,
+    // so nothing is written at each beat for it.
+    let far = 253_402_300_800.0 + DAY;
+    assert!(!note(&mut odd, far, HOME, ONE, 4), "no day to keep");
+    assert_eq!(odd.places[HOME].days, only, "and those kept stand");
+}
+
+#[test]
+fn days_after_today_are_kept_to_as_many_as_those_up_to_it() {
+    let ahead: Vec<String> = (2027..2067).map(|year| format!("{year}-01-01")).collect();
+    let ahead: Vec<(&str, u64)> = ahead.iter().map(|day| (&**day, GIB)).collect();
+    let mut far = least(&[(HOME, ONE, &ahead)]);
+    assert!(note(&mut far, DECEMBER_9, HOME, ONE, GIB), "today");
+    let after = &far.places[HOME].days;
+    assert_eq!(after.len(), KEPT + 1, "today and thirty after: {after:?}");
+    assert!(after.contains_key("2027-01-01"), "the nearest stay");
+    assert!(!after.contains_key("2057-01-01"), "the farthest went");
+}
+
+#[test]
+fn a_new_place_takes_the_room_of_one_no_longer_watched_and_never_of_one_that_is() {
     let mut kept = Least::default();
     for place in 0..PLACES {
         let at = DECEMBER_9 + DAY * f64::from(u8::try_from(place).unwrap());
         let path = format!("/mnt/{place:02}");
         assert!(note(&mut kept, at, &path, OTHER, GIB), "{path}");
     }
+    // The first kept, read again after every other: its oldest day is
+    // the oldest of all, and its newest the newest.
+    assert!(
+        note(&mut kept, DECEMBER_9 + 20.0 * DAY, "/mnt/00", OTHER, GIB),
+        "a second day"
+    );
     assert_eq!(kept.places.len(), PLACES, "all of them, at the most kept");
-    // A place read for the first time on a day before every other's.
+    // A day a clock left after today, and a key that is no day, keep
+    // no place: its newest day is the newest it was read on.
+    let stray = kept.places.get_mut("/mnt/02").unwrap();
+    stray.days.insert("2099-01-01".to_owned(), GIB);
+    stray.days.insert("soon".to_owned(), GIB);
+    stray.days.insert("2026-12-29x".to_owned(), GIB);
+    let all = kept.clone();
+    let now = DECEMBER_9 + 21.0 * DAY;
     assert!(
-        note(&mut kept, DECEMBER_9 - DAY, HOME, ONE, GIB),
-        "one more"
+        room(&mut kept, now, "/mnt/03", &|_| true),
+        "one kept has its room"
     );
+    assert_eq!(kept, all, "and nothing goes for it");
+    assert!(
+        !room(&mut kept, now, HOME, &|_| true),
+        "with every place kept still watched, a new one has none"
+    );
+    assert_eq!(kept, all, "and no place watched goes for it");
+    let watched = |path: &str| path == "/mnt/01";
+    assert!(
+        room(&mut kept, now, HOME, &watched),
+        "one unwatched makes room"
+    );
+    assert_eq!(kept.places.len(), PLACES - 1, "{:?}", kept.places.keys());
+    assert!(
+        !kept.places.contains_key("/mnt/02"),
+        "the unwatched one whose newest day is oldest went"
+    );
+    assert!(
+        kept.places.contains_key("/mnt/00") && kept.places.contains_key("/mnt/01"),
+        "not the one read since, nor the one watched"
+    );
+}
+
+#[test]
+fn a_guard_watching_more_places_than_are_kept_keeps_the_first_and_writes_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().to_owned();
+    let (mut keeper, said) = keeping(&state, true);
+    let watched = |places: usize| -> Vec<Watched> {
+        let places = (0..places).map(|place| format!("/mnt/{place:02}"));
+        places.map(|path| seen(path, OTHER, GIB)).collect()
+    };
+    keeper.beat(DECEMBER_9, watched(PLACES + 2));
+    let kept = load(&state);
     assert_eq!(kept.places.len(), PLACES, "{:?}", kept.places.keys());
-    assert!(kept.places.contains_key(HOME), "the one read is kept");
-    assert!(
-        !kept.places.contains_key("/mnt/00"),
-        "the one whose newest day is oldest went"
-    );
-    assert!(kept.places.contains_key("/mnt/01"), "and no other");
+    assert!(!kept.places.contains_key("/mnt/16"), "the one past them");
+    let first = written(&state);
+    keeper.beat(DECEMBER_9 + 30.0, watched(PLACES + 2));
+    assert_eq!(load(&state), kept, "the same places at the next beat");
+    assert_eq!(written(&state), first, "and the file isn't written again");
+    let crowded = "more than 16 places are watched at once, so no day's least is kept of \
+                   2 of them, /mnt/16 the first";
+    {
+        let said = said.lock().unwrap();
+        assert_eq!(said.len(), 1, "said once: {said:?}");
+        assert!(said[0].contains(crowded), "{said:?}");
+    }
+    // Watching fewer, then as many again, it says so again.
+    keeper.beat(DECEMBER_9 + 60.0, watched(PLACES));
+    keeper.beat(DECEMBER_9 + 90.0, watched(PLACES + 1));
+    assert_eq!(said.lock().unwrap().len(), 2, "said anew");
 }
 
 #[test]
@@ -264,12 +378,18 @@ fn a_disk_past_a_line_was_last_within_it_on_the_newest_day_whose_least_was() {
     let day = |day: &str| day.to_owned();
     assert_eq!(
         since(&kept, 667 * GIB),
-        Some(Since::Within(day("2026-12-02"))),
+        Some(Since::Within {
+            day: day("2026-12-02"),
+            after: 2
+        }),
         "a least at the line is within it, and a byte past it isn't"
     );
     assert_eq!(
         since(&kept, 704 * GIB),
-        Some(Since::Within(day("2026-12-05"))),
+        Some(Since::Within {
+            day: day("2026-12-05"),
+            after: 0
+        }),
         "within it today, though past it now"
     );
     let each = Since::Each {
@@ -295,77 +415,195 @@ fn a_keeper_writes_a_days_least_for_any_account_and_the_next_guard_goes_on_from_
     let state = dir.path().join("state");
     fs::create_dir_all(&state).unwrap();
     let (home, data) = (PathBuf::from(HOME), PathBuf::from(DATA));
-    let mut keeper = Keeper::new(state.clone());
+    let mut keeper = Keeper::new(state.clone(), true);
     keeper.beat(DECEMBER_9, []);
     assert!(!state.join(FILE).exists(), "with no disk, nothing is kept");
-    let both = [(home.clone(), ONE, 700 * GIB), (data, OTHER, 5 * GIB)];
-    keeper.beat(DECEMBER_9 + 30.0, both);
+    // A place whose path isn't text has no day kept, and the places
+    // beside it in the beat have theirs.
+    let unsaid = {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(b"/mnt/\xff"))
+    };
+    let all = [
+        seen(unsaid, 9, GIB),
+        seen(home.clone(), ONE, 700 * GIB),
+        seen(data, OTHER, 5 * GIB),
+    ];
+    keeper.beat(DECEMBER_9 + 30.0, all);
     let kept = load(&state);
     let all = least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB)]),
         (DATA, OTHER, &[("2026-12-09", 5 * GIB)]),
     ]);
     assert_eq!(kept, all, "each place, its disk and its day");
-    let mode = fs::metadata(state.join(FILE)).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o644, "an account that isn't root reads it");
+    let mode = |state: &Path| fs::metadata(state.join(FILE)).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&state), 0o644, "an account that isn't root reads it");
     // A guard started again reads more in use, then less the next day.
-    let mut keeper = Keeper::new(state.clone());
-    keeper.beat(DECEMBER_9 + 60.0, [(home.clone(), ONE, 720 * GIB)]);
+    let mut keeper = Keeper::new(state.clone(), true);
+    keeper.beat(DECEMBER_9 + 60.0, [seen(home.clone(), ONE, 720 * GIB)]);
     assert_eq!(load(&state), kept, "the day's least stands");
-    keeper.beat(DECEMBER_9 + DAY, [(home, ONE, 650 * GIB)]);
+    keeper.beat(DECEMBER_9 + DAY, [seen(home.clone(), ONE, 650 * GIB)]);
     let kept = load(&state);
     let two = days(&[("2026-12-09", 700 * GIB), ("2026-12-10", 650 * GIB)]);
     assert_eq!(kept.places[HOME].days, two, "a day of its own");
+    // An account's guard keeps its own to its account.
+    let own = dir.path().join("own");
+    fs::create_dir_all(&own).unwrap();
+    let mut keeper = Keeper::new(own.clone(), false);
+    keeper.beat(DECEMBER_9, [seen(home, ONE, GIB)]);
+    assert_eq!(mode(&own), 0o600, "its owner's alone");
 }
 
 #[test]
-fn a_file_a_later_guard_wrote_more_into_still_reads_and_one_that_wont_is_set_aside() {
+fn what_a_later_guard_kept_beside_is_read_past_and_written_back() {
     let dir = tempfile::tempdir().unwrap();
     let state = dir.path().to_owned();
     let later = format!(
         r#"{{"shape": 2, "places": {{"/home": {{"disk": {ONE}, "kind": "btrfs",
+            "before": [{{"disk": 7, "days": {{"2026-12-01": 1}}, "why": "moved"}}],
             "days": {{"2026-12-09": 7}}}}}}}}"#
     );
     fs::write(state.join(FILE), later).unwrap();
-    let kept = least(&[(HOME, ONE, &[("2026-12-09", 7)])]);
-    assert_eq!(load(&state), kept, "what this guard knows of it");
-    let torn = "{ not what a guard kept";
-    fs::write(state.join(FILE), torn).unwrap();
-    assert_eq!(load(&state), Least::default(), "a reader takes it as none");
-    assert!(state.join(FILE).exists(), "and leaves it where it is");
-    let mut keeper = Keeper::new(state.clone());
+    let read = load(&state);
+    assert_eq!(read.places[HOME].disk, ONE, "what this guard knows of it");
     assert_eq!(
-        fs::read_to_string(state.join(UNREAD)).unwrap(),
-        torn,
-        "a keeper sets it aside as it was"
+        read.places[HOME].days,
+        days(&[("2026-12-09", 7)]),
+        "{read:?}"
     );
-    assert!(!state.join(FILE).exists(), "and starts again");
-    keeper.beat(DECEMBER_9, [(PathBuf::from(HOME), ONE, 9)]);
-    let again = least(&[(HOME, ONE, &[("2026-12-09", 9)])]);
-    assert_eq!(load(&state), again, "from the next beat");
+    // The first write, at a new day, keeps what it didn't know.
+    let mut keeper = Keeper::new(state.clone(), true);
+    keeper.beat(DECEMBER_9 + DAY, [seen(HOME, ONE, 9)]);
+    let raw = fs::read_to_string(state.join(FILE)).unwrap();
+    let written: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    let place = &written["places"][HOME];
+    assert_eq!(written["shape"], 2, "beside the places: {raw}");
+    assert_eq!(place["kind"], "btrfs", "beside a place: {raw}");
+    assert_eq!(
+        place["before"][0]["why"], "moved",
+        "beside a disk before: {raw}"
+    );
+    assert_eq!(place["days"]["2026-12-10"], 9, "and the new day: {raw}");
 }
 
 #[test]
-fn a_write_that_fails_is_tried_again_at_the_next_beat_though_nothing_changed_since() {
+fn a_file_that_isnt_what_a_guard_keeps_is_set_aside_at_the_first_beat_with_a_disk() {
     let dir = tempfile::tempdir().unwrap();
     let state = dir.path().to_owned();
-    let mut keeper = Keeper::new(state.clone());
-    // A folder where the file goes: nothing renames a file over one.
-    fs::create_dir(state.join(FILE)).unwrap();
-    let reading = [(PathBuf::from(HOME), ONE, 700 * GIB)];
-    keeper.beat(DECEMBER_9, reading.clone());
-    assert!(state.join(FILE).is_dir(), "the write failed");
-    fs::remove_dir(state.join(FILE)).unwrap();
-    keeper.beat(DECEMBER_9 + 60.0, reading);
-    let kept = least(&[(HOME, ONE, &[("2026-12-09", 700 * GIB)])]);
-    assert_eq!(load(&state), kept, "the same reading, written this time");
-    let written = fs::metadata(state.join(FILE)).unwrap().modified().unwrap();
-    keeper.beat(DECEMBER_9 + 120.0, [(PathBuf::from(HOME), ONE, 700 * GIB)]);
-    let after = fs::metadata(state.join(FILE)).unwrap().modified().unwrap();
+    let torn = "{ not what a guard kept";
+    fs::write(state.join(FILE), torn).unwrap();
+    fs::write(state.join(UNREAD), "set aside before").unwrap();
+    assert_eq!(load(&state), Least::default(), "a reader takes it as none");
+    let (mut keeper, said) = keeping(&state, true);
+    keeper.beat(DECEMBER_9, []);
     assert_eq!(
-        after, written,
+        fs::read_to_string(state.join(FILE)).unwrap(),
+        torn,
+        "a guard that watches no disk leaves it where it is"
+    );
+    keeper.beat(DECEMBER_9, [seen(HOME, ONE, 9)]);
+    assert_eq!(
+        fs::read_to_string(state.join(UNREAD)).unwrap(),
+        torn,
+        "set aside as it was, over what was set aside before"
+    );
+    let again = least(&[(HOME, ONE, &[("2026-12-09", 9)])]);
+    assert_eq!(load(&state), again, "and the days start again");
+    {
+        let said = said.lock().unwrap();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("won't read"), "{said:?}");
+        assert!(said[0].contains("set aside as"), "{said:?}");
+    }
+    // One that can't be set aside is written over, and that is said.
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().to_owned();
+    fs::write(state.join(FILE), torn).unwrap();
+    fs::create_dir(state.join(UNREAD)).unwrap();
+    fs::write(state.join(UNREAD).join("in the way"), "").unwrap();
+    let (mut keeper, said) = keeping(&state, true);
+    keeper.beat(DECEMBER_9, [seen(HOME, ONE, 9)]);
+    assert_eq!(load(&state), again, "the keeper starts all the same");
+    let said = said.lock().unwrap();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("written over, since it can't be set aside"),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_file_that_cant_be_read_is_left_as_it_is_and_nothing_kept_until_it_can() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().to_owned();
+    // A folder where the file is: reading it fails, and not for what
+    // it holds, as a disk's error does.
+    fs::create_dir(state.join(FILE)).unwrap();
+    let (mut keeper, said) = keeping(&state, true);
+    let reading = [seen(HOME, ONE, 700 * GIB)];
+    keeper.beat(DECEMBER_9, reading.clone());
+    keeper.beat(DECEMBER_9 + 30.0, reading.clone());
+    assert!(state.join(FILE).is_dir(), "left where it is");
+    assert!(!state.join(UNREAD).exists(), "and not set aside");
+    {
+        let said = said.lock().unwrap();
+        assert_eq!(said.len(), 1, "said once over two beats: {said:?}");
+        assert!(said[0].contains("so no day is kept yet"), "{said:?}");
+    }
+    // Once it reads, the keeper goes on from what it holds.
+    fs::remove_dir(state.join(FILE)).unwrap();
+    let before = least(&[(HOME, ONE, &[("2026-12-08", 600 * GIB)])]);
+    fs::write(state.join(FILE), serde_json::to_string(&before).unwrap()).unwrap();
+    keeper.beat(DECEMBER_9 + 60.0, reading);
+    let both = days(&[("2026-12-08", 600 * GIB), ("2026-12-09", 700 * GIB)]);
+    assert_eq!(load(&state).places[HOME].days, both, "its days kept");
+}
+
+#[test]
+fn a_write_that_fails_is_said_once_and_tried_again_though_nothing_changed_since() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().to_owned();
+    let (mut keeper, said) = keeping(&state, true);
+    let reading = [seen(HOME, ONE, 700 * GIB)];
+    keeper.beat(DECEMBER_9, reading.clone());
+    // A folder where the file goes, with something in it: nothing
+    // renames a file over one.
+    let blocked = |state: &Path| {
+        fs::remove_file(state.join(FILE)).unwrap();
+        fs::create_dir(state.join(FILE)).unwrap();
+        fs::write(state.join(FILE).join("in the way"), "").unwrap();
+    };
+    blocked(&state);
+    keeper.beat(DECEMBER_9 + DAY, reading.clone());
+    keeper.beat(DECEMBER_9 + DAY + 30.0, reading.clone());
+    assert!(state.join(FILE).is_dir(), "the write failed, twice");
+    {
+        let said = said.lock().unwrap();
+        assert_eq!(said.len(), 1, "said once for as long as it's why: {said:?}");
+        assert!(
+            said[0].contains("keeping each disk's least use"),
+            "{said:?}"
+        );
+    }
+    fs::remove_dir_all(state.join(FILE)).unwrap();
+    keeper.beat(DECEMBER_9 + DAY + 60.0, reading.clone());
+    let two = days(&[("2026-12-09", 700 * GIB), ("2026-12-10", 700 * GIB)]);
+    assert_eq!(
+        load(&state).places[HOME].days,
+        two,
+        "the same reading, written this time"
+    );
+    let second = written(&state);
+    keeper.beat(DECEMBER_9 + DAY + 90.0, reading.clone());
+    assert_eq!(
+        written(&state),
+        second,
         "and once written, not again until it changes"
     );
+    // A write that fails after one that landed is said anew.
+    blocked(&state);
+    keeper.beat(DECEMBER_9 + 2.0 * DAY, reading);
+    assert_eq!(said.lock().unwrap().len(), 2, "said again");
 }
 
 #[test]
@@ -376,16 +614,19 @@ fn a_disks_days_are_read_from_each_guard_that_kept_them_the_lesser_where_both_di
         fs::create_dir_all(state).unwrap();
     }
     let (home, data) = (PathBuf::from(HOME), PathBuf::from(DATA));
-    let mut keeper = Keeper::new(machines.clone());
+    let mut keeper = Keeper::new(machines.clone(), true);
     keeper.beat(
         DECEMBER_9,
-        [(home.clone(), ONE, 700 * GIB), (data, OTHER, GIB)],
+        [seen(home.clone(), ONE, 700 * GIB), seen(data, OTHER, GIB)],
     );
-    keeper.beat(DECEMBER_9 + DAY, [(home.clone(), ONE, 650 * GIB)]);
-    let mut keeper = Keeper::new(accounts.clone());
-    keeper.beat(DECEMBER_9 + 60.0, [(home.clone(), ONE, 690 * GIB)]);
-    keeper.beat(DECEMBER_9 + DAY + 60.0, [(home.clone(), ONE, 660 * GIB)]);
-    keeper.beat(DECEMBER_9 + 2.0 * DAY, [(home, ONE, 710 * GIB)]);
+    keeper.beat(DECEMBER_9 + DAY, [seen(home.clone(), ONE, 650 * GIB)]);
+    let mut keeper = Keeper::new(accounts.clone(), false);
+    keeper.beat(DECEMBER_9 + 60.0, [seen(home.clone(), ONE, 690 * GIB)]);
+    keeper.beat(
+        DECEMBER_9 + DAY + 60.0,
+        [seen(home.clone(), ONE, 660 * GIB)],
+    );
+    keeper.beat(DECEMBER_9 + 2.0 * DAY, [seen(home, ONE, 710 * GIB)]);
     let all = days(&[
         ("2026-12-09", 690 * GIB),
         ("2026-12-10", 650 * GIB),
@@ -414,99 +655,4 @@ fn a_disks_days_are_read_from_each_guard_that_kept_them_the_lesser_where_both_di
         2,
         "a day after today isn't read"
     );
-}
-
-/// How long a guard's own thread has to make its first beat.
-#[cfg(target_os = "linux")]
-const PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// Waits for the guard whose state folder is `state` to have kept a
-/// least, and gives what it kept.
-#[cfg(target_os = "linux")]
-fn kept_by(state: &Path) -> Least {
-    let began = test_pace::Timed::start();
-    while !state.join(FILE).exists() {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        // Asked again shortly: the thread's first beat is its own.
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    load(state)
-}
-
-/// The day it is in UTC, as the guard's clock reads it.
-#[cfg(target_os = "linux")]
-fn today() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    disk_guard::swap::day(now.as_secs_f64())
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn each_guard_keeps_the_least_of_the_disks_it_watches_at_its_heartbeat() {
-    use crate::daemon::{CALM, Home, tick};
-    for scope in [
-        disk_guard::config::Scope::System,
-        disk_guard::config::Scope::User,
-    ] {
-        let home = Home::new();
-        // A source that is there, so the disk it's on is watched.
-        fs::create_dir_all(home.root.join("scratch")).unwrap();
-        let mut config = home.config("0%", "0%");
-        config.scope = scope;
-        let mut guard = home.guard(config);
-        let state = home.root.join("state");
-        // The beat its thread makes, made here so it has ended.
-        guard.beats()();
-        assert!(
-            !state.join(FILE).exists(),
-            "{scope:?}: with no status of its own yet, it names no disk to keep a day of"
-        );
-        // Its status, which a step writes, names the disks it watches.
-        guard.step(&tick(), &CALM).unwrap();
-        let before = today();
-        guard.beats()();
-        let kept = load(&state);
-        let watched = &home.status()["filesystems"][0];
-        let place = watched["path"].as_str().unwrap();
-        let disk = disk_guard::pool::pool(Path::new(place)).unwrap();
-        let used = watched["used"].as_u64().unwrap();
-        let read = kept.places.get(place);
-        assert_eq!(
-            read.map(|place| place.disk),
-            Some(disk),
-            "{scope:?}: {kept:?}"
-        );
-        let read = &read.unwrap().days;
-        // Read as the day it was before the beat or after it.
-        let day = [before, today()].into_iter().find_map(|day| read.get(&day));
-        assert_eq!(
-            day,
-            Some(&used),
-            "{scope:?}: what its status says, today: {kept:?}"
-        );
-        assert_eq!(read.len(), 1, "{scope:?}: and no other day: {kept:?}");
-        // Its own thread makes the same beat, reading the disk afresh
-        // as other cases write to it.
-        fs::remove_file(state.join(FILE)).unwrap();
-        guard.beat_always().unwrap();
-        let again = kept_by(&state);
-        let shape = |kept: &Least| -> Vec<(String, u64, usize)> {
-            let places = kept.places.iter();
-            places
-                .map(|(path, place)| (path.clone(), place.disk, place.days.len()))
-                .collect()
-        };
-        assert_eq!(
-            shape(&again),
-            shape(&kept),
-            "{scope:?}: as its thread keeps it"
-        );
-        let least = again.places[place].days.values().next().unwrap();
-        assert!(
-            least.abs_diff(used) < GIB,
-            "{scope:?}: {again:?} against {used}"
-        );
-    }
 }
