@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # A writer's own run of a head before it lands, on a room lent for
 # builds: the lints, the tests and the checks a merge waits for, so a
-# red among them is the writer's to find and not main's.
+# red among them is the writer's to find and not main's. Long because
+# the hold, the tip's checkout and the steps are one run: the hold is
+# taken before a thing is laid and handed closed to each step, and
+# the tip's checkout is kept by what the hold names; split, each half
+# would name those again.
 #
 #   writers-gate.sh HEAD [TIP]
 #
@@ -45,9 +49,14 @@
 # on `writers-gate.held` in that checkout's git folder, wherever
 # either keeps its targets: taken before the head is laid, kept
 # until the run ends and handed to no program a step starts, so one
-# a test left running holds nothing; the Mac's own asks of nix,
-# which are no step, are handed it and end with the ask. The file is
-# opened without emptying it, and a link of that name is refused. A
+# a test left running holds nothing. What is no step is handed it
+# and ends with the ask: each asking of git, of main's gate, of
+# `nix log` and the Mac's own of nix; a fetch's tidying, which git
+# may leave running, can so hold a checkout past its run's end, and
+# the next run there ends `no-tip` and is laid again. The file is
+# opened without emptying it, and a link or a pipe of that name is
+# refused: a pipe's open would wait without end, and did until the
+# change after 10 December 2026's fifth. A
 # second run with a tip in the same checkout would lay its head and
 # its tip from under the first one's steps, so it ends `no-tip`
 # before it lays either or runs a step, and is laid again; a run
@@ -149,15 +158,33 @@
 # them, so a test holding a bar of time may fail here and nowhere else.
 set -uo pipefail
 # What git reads from the shell that asked this in place of the
-# folder it is asked in is taken from it: with GIT_DIR or one of its
-# kin set, each asking of git here, those that move the tip's
-# checkout among them, would be answered for another repository.
+# folder it is asked in, or of the settings its files hold, is taken
+# from it: with GIT_DIR or one of its kin set, each asking of git
+# here, those that move the tip's checkout among them, would be
+# answered for another repository, and a setting handed as to a
+# hook's child could turn a checkout's work tree elsewhere. Git
+# itself lists the names that are one repository's own, so a name it
+# learns later is set aside as well: until the change after 10
+# December 2026's fifth six were named here by hand, and a shell's
+# grafts, its shallow file, its replaced objects and the settings it
+# hands went through. GIT_NAMESPACE is not on git's list and turns
+# what an address that is a folder answers, so it goes with them,
+# and objects are read as they are, none replaced. The settings file
+# an account signs in by, GIT_CONFIG_GLOBAL, is left: it is the
+# account's own, and a room's seats fetch by it.
 git_named=
-for name in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
-  GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR; do
-  [[ -z ${!name+set} ]] || git_named+=" ${name}"
+git_own=$(git rev-parse --local-env-vars 2> /dev/null) || git_own=
+if [[ -z ${git_own} ]]; then
+  echo "writers-gate.sh: git doesn't list the names it reads a repository by, so none" \
+    "can be set aside and nothing is run" >&2
+  exit 2
+fi
+while IFS= read -r name; do
+  [[ -n ${name} ]] || continue
+  [[ -z ${!name+set} || ${name} == GIT_NO_REPLACE_OBJECTS ]] || git_named+=" ${name}"
   unset "${name}"
-done
+done <<< "${git_own}"$'\n'GIT_NAMESPACE
+export GIT_NO_REPLACE_OBJECTS=1
 
 usage() {
   echo "writers-gate: $1" >&2
@@ -175,6 +202,10 @@ out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
 mkdir -p "${out}" || usage "${out} can't be made"
 out=$(cd "${out}" && pwd) || usage "${out} can't be read"
 L=${out}/gate-${H:0:8}.log
+# When this run began, to say the head's age by: how long a head
+# waits for its gate is counted nowhere else.
+began_at=$(date -u +%s)
+aged=
 {
   date -u +%FT%TZ
   uname -n
@@ -196,7 +227,7 @@ if [[ -n ${RED_FIRST_CARGO:-} ]]; then
 fi
 if [[ -n ${git_named} ]]; then
   echo "set where this was asked, and unset here:${git_named}: git answers for the" \
-    "checkout this is run in" >> "${L}"
+    "checkout this is run in, by the settings its files hold" >> "${L}"
 fi
 # RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's
 # run hands it none: red-first reads main as this run fetches it. A
@@ -215,6 +246,7 @@ end() {
     date -u +%FT%TZ
     uptime
     echo "seconds=${SECONDS}"
+    [[ -z ${aged} ]] || echo "head-age=${aged}"
     echo "rc=$1"
   } >> "${L}" 2>&1
   echo "rc=$1" > "${out}/rc"
@@ -545,18 +577,26 @@ tip_moved() {
 # runs, and each program a step starts is handed it closed. A link
 # of that name is not opened: the run would hold what it names.
 tip_at=
+unheld=
 hold_tip() {
   local named held
+  unheld="sha256sum gave no name for the tip's checkout"
   named=$(printf '%s' "${work}" | sha256sum) || return 1
+  unheld="the targets' folder ${K} can't be entered, where the tip's checkout is kept"
   tip_at=$(cd "${K}" && pwd -P)/tip-${named:0:12} || return 1
+  unheld="git names no git folder for ${work}, where the file it is held by lies"
   held=$(git -C "${work}" rev-parse --absolute-git-dir 2>> "${L}") || return 1
   held+=/writers-gate.held
+  unheld="${held}, which a run with a tip holds this checkout by, is a link"
   [[ ! -L ${held} ]] || return 1
-  exec 9>> "${held}"
+  unheld="${held}, which a run with a tip holds this checkout by, is a pipe"
+  [[ ! -p ${held} ]] || return 1
+  unheld="${held}, which a run with a tip holds this checkout by, can't be opened"
+  { exec 9>> "${held}"; } 2>> "${L}"
 }
 # The tip laid for the tests, in the checkout kept for it or, where
-# that can't be moved to it, in one made anew. The run holds it by
-# then.
+# that can't be moved to it, in one made anew. The run holds its own
+# checkout by then, and so the tip's, which no other checkout names.
 lay_tip() {
   local at=${tip_at} objects left stands
   objects=$(git rev-parse --path-format=absolute --git-path objects 2>> "${L}") || return 1
@@ -591,13 +631,14 @@ rest() {
   step doc "${tests_keep}/rest" nix develop -c cargo test --locked --no-fail-fast --doc || code=1
   return "${code}"
 }
-# A run with a tip holds the tip's checkout before it lays anything:
-# one that finds it held lays nothing and runs no step.
+# A run with a tip holds its own checkout before it lays anything:
+# one that finds it held lays nothing and runs no step. What stopped
+# the hold is said as it was: until the change after 10 December
+# 2026's fifth every way of it was said as the file's.
 if [[ ${TIP} != none ]]; then
   hold_tip || {
-    echo "TIP NOT LAID: the tip ${TIP:0:12} was not laid, since writers-gate.held in the git" \
-      "folder of ${work}, which a run with a tip holds this checkout by, can't be opened" \
-      "or is a link: nothing is laid and no step run" >> "${L}"
+    echo "TIP NOT LAID: the tip ${TIP:0:12} was not laid, since ${unheld}:" \
+      "nothing is laid and no step run" >> "${L}"
     end no-tip
     exit 1
   }
@@ -618,6 +659,25 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
   exit 1
 }
 echo "head ${H} base ${base} tip ${TIP} targets under ${K}" >> "${L}"
+# The head's age as this run began, by its last commit's own date: a
+# date a writer set by hand, or a clock that is wrong, says what it
+# says, and a date git can't read says nothing. A date after the
+# run began is said and gives no `head-age`, which a count would
+# take for an age. A signature is not asked for: an account that
+# shows them would have git say one before the date.
+if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${L}") &&
+  [[ ${made} =~ ^[0-9]+$ ]]; then
+  aged=$((began_at - made))
+  dated=$(TZ=UTC0 git log -1 --no-show-signature --date=format-local:%FT%TZ --format=%cd "${H}" \
+    2>> "${L}")
+  if ((aged < 0)); then
+    echo "the head's last commit is dated ${dated}, $((-aged)) seconds after this run began:" \
+      "its date or this machine's clock is wrong" >> "${L}"
+    aged=
+  else
+    echo "the head's last commit is dated ${dated}, ${aged} seconds before this run began" >> "${L}"
+  fi
+fi
 # A tip is the head as it lands, so it holds the head: the tests run
 # at any other would say nothing of this head, and its checks are
 # another head's.

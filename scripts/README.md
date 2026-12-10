@@ -361,7 +361,9 @@ Programs run beside the repository rather than built into the command:
   clippy and the Mac's type-check, at the head; and the tests in a
   debug build at the head where the merge gate owes them. Its log
   says each step's rc, seconds and end, and its last step counts the
-  test programs that said a result against those cargo lists. With a
+  test programs that said a result against those cargo lists. It
+  says too when the head's last commit was made and, as `head-age`
+  beside the run's seconds, how long before the run began. With a
   tip the tests and that count are run in the tip's tree, the head
   as it lands on main, laid in a checkout of its own kept under
   `CARGO_TARGET_DIR`, so a test main gained since the head was cut

@@ -79,7 +79,7 @@ stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
 left=$(git status --short 2> /dev/null | grep -c .) || left=0
 echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
-# Whether the run handed this program the file it holds the tip's
+# Whether the run handed this program the file it holds its own
 # checkout by, and whether that file is held as this is asked.
 if { true >&9; } 2> /dev/null; then echo "open $*"; else echo "closed $*"; fi >> "${STUB}/cargo-fd"
 if [[ -n ${HELD_ASKED:-} ]]; then
@@ -261,6 +261,18 @@ git checkout -q main
 git checkout -q -b tip
 git merge -q --no-ff -m "the head on main" plain
 tip=$(git rev-parse HEAD)
+# One whose last commit says it was made an hour before these cases.
+cut_at aged "${main}"
+echo 'pub fn aged() {}' >> src/lib.rs
+git add src
+hour_ago=$(($(date +%s) - 3600))
+aged=$(GIT_COMMITTER_DATE="@${hour_ago} +0000" commit "a head an hour old")
+TZ=UTC0 printf -v aged_said '%(%FT%TZ)T' "${hour_ago}"
+# One whose last commit is dated two hours after these cases began.
+cut_at ahead "${main}"
+echo 'pub fn ahead() {}' >> src/lib.rs
+git add src
+ahead=$(GIT_COMMITTER_DATE="@$((hour_ago + 10800)) +0000" commit "a head dated two hours on")
 # One whose gate can't say its list.
 cut_at mute "${main}"
 echo 'echo any check at all' > scripts/merge-gate.sh
@@ -558,6 +570,63 @@ check 0 has "${log}" "the head's own gate is asked what a merge waits for: 4 che
 check 0 lacks "${asked}" "mycelium-type-checks-for-a-mac" "and never for the one its flake doesn't hold"
 check 0 has "${log}" "MAC NOT RUN: the cache lacks the Mac's rustc path" \
   "a Mac's library the cache lacks is said as not run, and is no red"
+# The log says how old the head was as the run began, from its last
+# commit's own date, and again as one figure beside the run's
+# seconds: how long a head waits for its gate is counted nowhere
+# else. The date is this shell's own reading of the second the
+# commit was given, not git's, and the figure is held between this
+# clock's reading before the run and after it.
+orders
+ahead_of=$(date +%s)
+ran "${work}/origin" "${aged}"
+behind=$(date +%s)
+check 0 has "${log}" "the head's last commit is dated ${aged_said}, " \
+  "the log says when the head's last commit was made"
+waited=none
+age_line=$'\n'"head-age=([0-9]+)"$'\n'
+[[ ! ${log} =~ ${age_line} ]] || waited=${BASH_REMATCH[1]}
+if [[ ${waited} == none ]] || ((waited < ahead_of - hour_ago || waited > behind - hour_ago)); then
+  echo "FAIL the log says the head's age as the run began, by the clock around it: ${waited}" >&2
+  failed=1
+fi
+check 0 has "${log}" ", ${waited} seconds before this run began" "the same figure in words"
+# A head dated after the run began is said as that, and no figure
+# is given beside the run's seconds for a count to take as an age.
+orders
+ran "${work}/origin" "${ahead}"
+check 0 has "${log}" " seconds after this run began: its date or this machine's clock is wrong" \
+  "a head dated after the run began is said as dated wrongly"
+check 0 lacks "${log}" "head-age=" "and is given no age beside the run's seconds"
+# A head another commit stands in for in the checkout is read as it
+# is: git's replacing is set aside with the names it reads a
+# repository by, so the gate judges the head asked of and none laid
+# over it.
+git -C "${work}/run" replace "${aged}" "${main}"
+orders
+attempt "${aged}"
+check 0 has "${log}" "the head's last commit is dated ${aged_said}, " \
+  "a head replaced in the checkout is read as it is, by its own date"
+git -C "${work}/run" replace -d "${aged}" > /dev/null
+# A git that doesn't list the names it reads a repository by leaves
+# the gate none to set aside: it ends before it reads a thing.
+real_git=$(command -v git)
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << GIT
+[[ "\$*" != "rev-parse --local-env-vars" ]] || exit 1
+exec "${real_git}" "\$@"
+GIT
+chmod +x "${work}/bin/git"
+orders
+rm -f "${work}/out/gate-${aged:0:8}.log"
+attempt "${aged}"
+rm -f "${work}/bin/git"
+check 2 has "${log}" "git doesn't list the names it reads a repository by, so none" \
+  "a git that lists no names of its own ends the gate, saying so"
+check 2 lacks "${cargos}" "fmt" "with no lint run"
+if [[ -e ${work}/out/gate-${aged:0:8}.log ]]; then
+  echo "FAIL a git that lists no names of its own ends the gate before its log is begun" >&2
+  failed=1
+fi
 # One whose gate can't say its list is asked for main's.
 orders
 ran "${work}/origin" "${mute}"
@@ -671,12 +740,12 @@ tests_at "${more_tip}" "with a tip every test and the count of programs run in t
 first_kept=$(kept_for "${work}/run" "${work}/target")
 built_under "${first_kept}.built" \
   "with a tip the tests are built in folders of the tip's checkout's own"
-# The run holds the tip's checkout for as long as its tests run, and
-# hands the file it holds it by to no program it starts: one a test
-# left running would keep every later run out.
+# The run holds its own checkout for as long as its tests run, and
+# hands the file it holds it by to no program a step starts: one a
+# test left running would keep every later run out.
 handed=$(grep -c '^open ' "${STUB}/cargo-fd") || handed=0
 if [[ ${handed} != 0 ]]; then
-  echo "FAIL the file the tip's checkout is held by is handed to no program: ${handed} had it" >&2
+  echo "FAIL the file the checkout is held by is handed to no step's program: ${handed} had it" >&2
   grep '^open ' "${STUB}/cargo-fd" | cut -c1-120 >&2
   failed=1
 fi
@@ -693,7 +762,7 @@ if ((real_flock)); then
   found_held=$(grep -c '^held test ' "${STUB}/cargo-held") || found_held=0
   found_free=$(grep -c '^free ' "${STUB}/cargo-held") || found_free=0
   if [[ "${found_held} ${found_free}" != "5 0" ]]; then
-    echo "FAIL the run holds the tip's checkout as each test is built and run:" \
+    echo "FAIL the run holds its own checkout as each test is built and run:" \
       "${found_held} of 5 found it held, ${found_free} askings found it free" >&2
     failed=1
   fi
@@ -837,6 +906,23 @@ if [[ ${stands} != "${more_tip}" ]]; then
   echo "FAIL a held checkout is left at the tip its holder laid: ${stands}" >&2
   failed=1
 fi
+# A run with no tip takes no hold: under a run with a tip it lays its
+# head and runs, as it always did. The header says this is what is
+# still not held, and it is held here so that a change to it is one
+# somebody meant.
+orders
+mac_fetched
+shell_says
+attempt "${plain}"
+check 0 lacks "${log}" "is held by another run with a tip" \
+  "a run with no tip in a checkout a run with a tip holds is not turned away"
+check 0 has "${cargos}" "fmt" "and its lints run"
+check 0 has "${cargos}" "--no-run" "and its tests are built"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+if [[ ${stood} != "${plain}" ]]; then
+  echo "FAIL a run with no tip lays its head in a checkout a run with a tip holds: ${stood}" >&2
+  failed=1
+fi
 lets_go
 orders
 mac_fetched
@@ -911,11 +997,29 @@ theirs_as_made "a repository a kept folder's .git linked to is left as it was"
 orders
 mac_fetched
 shell_says
-GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
+GIT_NO_REPLACE_OBJECTS=1 GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
 check 0 has "${log}" "set where this was asked, and unset here: GIT_DIR: git answers" \
   "a run asked with GIT_DIR set says so and runs in its own checkout"
+check 0 lacks "${log}" "GIT_NO_REPLACE_OBJECTS" \
+  "and the one of git's names the run sets itself is not said as unset"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
 theirs_as_made "a repository GIT_DIR named where the run was asked is left as it was"
+# So is a setting the shell hands git, and a namespace it names: with
+# a work tree handed by GIT_CONFIG_COUNT the run would be asked of
+# another repository, and with a namespace named, main as fetched
+# from a folder would not be found. The names are git's own list,
+# not one kept here by hand.
+orders
+mac_fetched
+shell_says
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0="${work}/theirs" \
+  GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
+check 0 has "${log}" " GIT_NAMESPACE: git answers for the checkout this is run in" \
+  "a run asked with a namespace named says so and runs in its own checkout"
+check 0 has "${log}" "and unset here: GIT_CONFIG_COUNT GIT_NAMESPACE: git answers" \
+  "and with a setting handed git says that too"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+theirs_as_made "a repository a handed setting named as the work tree is left as it was"
 # The file a checkout is held by is never a link: one laid under that
 # name is not opened, so what it names is neither emptied nor held,
 # and the run ends before it lays anything.
@@ -928,8 +1032,10 @@ git -C "${work}/run" checkout -q --detach "${main}"
 echo "another's" > "${work}/named"
 ln -s "${work}/named" "${work}/run/.git/writers-gate.held"
 attempt "${plain}" "${more_tip}"
-check 1 has "${log}" "can't be opened or is a link: nothing is laid and no step run" \
+check 1 has "${log}" \
+  "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, is a link:" \
   "a run whose hold's file is a link ends, saying so"
+check 1 has "${log}" "is a link: nothing is laid and no step run" "and that nothing is laid"
 check 1 lacks "${cargos}" "fmt" "with no lint run"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 named=$(< "${work}/named")
@@ -937,6 +1043,65 @@ said_rc=$(< "${work}/out/rc")
 if [[ "${stood} ${named} ${said_rc}" != "${main} another's rc=no-tip" ]]; then
   echo "FAIL a hold's file that is a link leaves the checkout and what it names as they were:" \
     "the checkout at ${stood}, the file reads «${named}», ${said_rc}" >&2
+  failed=1
+fi
+rm -f "${work}/run/.git/writers-gate.held"
+# Nor is one that can't be opened held by guess: with a folder under
+# that name the open itself fails, and the run ends the same way,
+# saying that. Until the change after 10 December 2026's fifth the
+# open that fails was run by no case, the link's alone.
+orders
+mac_fetched
+shell_says
+mkdir "${work}/run/.git/writers-gate.held"
+LC_ALL=C attempt "${plain}" "${more_tip}"
+check 1 has "${log}" \
+  "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, can't be opened:" \
+  "a run whose hold's file can't be opened ends, saying so"
+check 1 has "${log}" "can't be opened: nothing is laid and no step run" "and that nothing is laid"
+filed=
+[[ ! -f ${work}/out/gate-${plain:0:8}.log ]] || filed=$(< "${work}/out/gate-${plain:0:8}.log")
+check 1 has "${filed}" "writers-gate.held: Is a directory" \
+  "with the shell's own word of the open, in the log's own file"
+check 1 lacks "${cargos}" "fmt" "with no lint run"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+said_rc=$(< "${work}/out/rc")
+if [[ "${stood} ${said_rc}" != "${main} rc=no-tip" ]]; then
+  echo "FAIL a hold's file that can't be opened leaves the checkout where it stood:" \
+    "the checkout at ${stood}, ${said_rc}" >&2
+  failed=1
+fi
+rmdir "${work}/run/.git/writers-gate.held"
+# Nor is a pipe under that name opened: its open would wait for a
+# reader that never comes, and the run with it, as it did until the
+# change after 10 December 2026's fifth. Twenty seconds' bound here
+# turns such a wait into a failure.
+orders
+mac_fetched
+shell_says
+mkfifo "${work}/run/.git/writers-gate.held"
+code=0
+cd "${work}/run"
+WRITERS_GATE_OUT="${work}/out" CARGO_TARGET_DIR="${target}" \
+  timeout 20 bash "${gate}" "${plain}" "${more_tip}" > "${work}/said" 2>&1 || code=$?
+cd "${work}"
+log=$(< "${work}/said")
+[[ ! -f ${work}/out/gate-${plain:0:8}.log ]] || log+=$(< "${work}/out/gate-${plain:0:8}.log")
+check 1 has "${log}" \
+  "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, is a pipe:" \
+  "a run whose hold's file is a pipe ends, saying so, and waits for no reader of it"
+rm -f "${work}/run/.git/writers-gate.held"
+# The file is opened without emptying it: what one left there before
+# a run reads the same after it.
+orders
+mac_fetched
+shell_says
+echo "left here" > "${work}/run/.git/writers-gate.held"
+attempt "${plain}" "${more_tip}"
+kept_words=$(< "${work}/run/.git/writers-gate.held")
+if [[ "${code} ${kept_words}" != "0 left here" ]]; then
+  echo "FAIL a run opens the file it holds its checkout by without emptying it:" \
+    "it ended ${code} and the file reads «${kept_words}»" >&2
   failed=1
 fi
 rm -f "${work}/run/.git/writers-gate.held"
