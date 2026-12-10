@@ -5279,6 +5279,9 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // it settled.
     place::settle_named(&state, &realm, &machine)?;
     let (store, membership, shares) = open_node(here, realm, &copies)?;
+    // A file of SSH links beside the file its ways are written to is
+    // the one written from them: its names are weighed by the ways.
+    let discovery = discovery.weighed_by(node.ways.as_deref(), &shares);
     builds.linked = linked_by(&store, &membership.machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
