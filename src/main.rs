@@ -1997,7 +1997,9 @@ impl Node {
                 } else {
                     format!(
                         ", so {name}, where it is another machine than this one, is linked \
-                         as any machine that links and a record of it is kept as ready"
+                         as any machine that links and a record of it is kept as ready; a \
+                         link of {name} let in under that word before this start goes on \
+                         leaving its record out until it ends, so it is to be ended once"
                     )
                 };
                 tell!(
@@ -6985,16 +6987,26 @@ fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
     refusal_kept(state, &line);
 }
 
-/// Adds `line` to `state`'s `refused-keys.jsonl`, saying so where it
-/// can't.
+/// Adds `line` to `state`'s `refused-keys.jsonl`, making that
+/// folder where it isn't there yet, its account's alone, and
+/// saying so where it can't. A key's line may name a folder
+/// nothing has made, and a refusal kept nowhere is one this
+/// machine's person never reads.
 fn refusal_kept(state: &Path, line: &serde_json::Value) {
+    use std::os::unix::fs::DirBuilderExt as _;
     // Whole in one write, so two refusals kept at once tear neither's
     // line (round council-20261206T221624510-000067, F26).
     let line = format!("{line}\n");
-    let kept = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(state.join("refused-keys.jsonl"))
+    let kept = std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(state)
+        .and_then(|()| {
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(state.join("refused-keys.jsonl"))
+        })
         .and_then(|mut file| file.write_all(line.as_bytes()));
     if let Err(error) = kept {
         tell!("mycelium: the refusal wasn't kept: {error}");
@@ -7057,8 +7069,10 @@ fn copies_dialling_in<'told>(
         ),
         Err(error) => tell!(
             "mycelium: the record an earlier link left of {name} can't be taken away \
-             ({error}), so it reads as that link left it, and {name}'s link, let in, \
-             writes it back as ready no more"
+             ({error}), so it reads as that link left it; {name}'s link, as it is let \
+             in, tries again to take it away and writes it back as ready no more, and a \
+             link of {name} that stands from before this start keeps what {name} says of \
+             its machine as ready until that link ends, so it is to be ended once"
         ),
     }
     Some(name)

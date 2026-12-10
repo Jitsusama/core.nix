@@ -1892,12 +1892,13 @@ async fn run_paced(
     // a peer's.
     if let Some(held) = &keeps_copies {
         earlier_record_taken_away(&store, held);
+        copies::sessions_left_let_go(&store, &held.name, copies::Side::Dialled);
     }
     // A record an earlier link left of the machine this node is
     // told keeps copies and dials it goes ahead of its admission.
     if record == copies::Record::LeftOut {
         copies::record_left_taken_away(&store, &other.machine);
-        copies::sessions_left_let_go(&store, &other.machine);
+        copies::sessions_left_let_go(&store, &other.machine, copies::Side::DialledIn);
     }
     let began = let_in(&store, &other.machine, (lent, name_pinned))?;
     if record == copies::Record::LeftOut {
