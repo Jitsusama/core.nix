@@ -47,7 +47,7 @@ if [ "\$*" = "filesystem usage -b /" ]; then
   exit 0
 fi
 if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
-  || ! [[ \$3 =~ ^-[dm]usage=[0-9]+$ ]]; then
+  || ! [[ \$3 =~ ^-[dm]usage=[0-9]+,limit=[0-9]+$ ]]; then
   echo "the stand-in for btrfs was asked: \$*" >&2
   exit 99
 fi
@@ -58,15 +58,48 @@ if [ "\${LC_ALL:-}" != C ]; then
 fi
 # A data step frees room into what's in no chunk, and a metadata step,
 # named m and its fullness, takes it off what the metadata chunks hold.
-step=\${3#-dusage=}
+# The chunks a step may move at the most are noted, and it says, as
+# btrfs does, how many it moved: one, unless its line says another
+# number or "most", for as many as it may, or "unsaid", for none said.
+filter=\${3%,limit=*}
+most=\${3##*,limit=}
+echo "\$most" >>"$work/limits"
+step=\${filter#-dusage=}
 room="$work/free"
 sign=1
-if [[ \$3 == -musage=* ]]; then
-  step=m\${3#-musage=}
+if [[ \$filter == -musage=* ]]; then
+  step=m\${filter#-musage=}
   room="$work/held"
   sign=-1
 fi
 echo "\$step" >>"$work/steps"
+# A script at fault may run a step over and over, where the clock moves
+# only as it waits: past sixty steps the night is ended, and noted.
+if [ "\$(wc -l <"$work/steps")" -gt 60 ]; then
+  echo 06:00:00 >"$work/clock"
+  : >"$work/overrun"
+  exit 99
+fi
+# Where the script keeps the step's words as the step runs is noted
+# when it is wrong: a temporary file fallen on the disk, or none under
+# the runtime folder. Looked at here, since the script takes its file
+# away as it ends.
+if [ -n "\$(ls -A "$work/tmp")" ] || [ -z "\$(ls -A "$work/kept")" ]; then
+  : >"$work/misplaced"
+fi
+# Ends the step as the signal named does one that listens for none, so
+# what ran it sees a step that died of the signal, as btrfs does.
+felled() {
+  trap - TERM
+  kill "-\$1" "\$\$"
+}
+said() {
+  case "\${moves:-1}" in
+  unsaid) ;;
+  most) echo "Done, had to relocate \$most out of 900 chunks" ;;
+  *) echo "Done, had to relocate \$moves out of 900 chunks" ;;
+  esac
+}
 # Runs until a signal ends the step, which it notes, giving the bytes
 # named first; or until a minute nothing ended it in, which it notes as
 # having outlived them. A minute, since the script asks without waiting
@@ -100,10 +133,18 @@ if [ -e "$work/hold" ]; then
   echo "\$stays" >"$work/stays"
   rm "$work/hold"
   lasts "\$gives" comes
-  exit 143
+  felled TERM
 fi
-# A step the file doesn't name gives nothing.
-read -r gives after < <(awk -v step="\$step" '\$1 == step { print \$2, \$3 }' "$work/gives") || true
+# A step the file doesn't name gives nothing. One it names on several
+# lines takes them a run each, and the last from then on.
+runs=\$(grep -cx -- "\$step" "$work/steps")
+read -r gives moves after < <(awk -v step="\$step" -v runs="\$runs" '
+  \$1 == step { line = \$2 " " \$3 " " \$4; seen++; if (seen == runs) exit }
+  END { print line }
+' "$work/gives") || true
+if [ "\${after:-}" = - ]; then
+  after=""
+fi
 if [ -n "\${after:-}" ]; then
   echo "\$after" >"$work/clock"
 fi
@@ -127,12 +168,19 @@ killed)
   exit 137
   ;;
 killed-by-day) exit 137 ;;
+dies)
+  # Killed by something else as it runs, as the kernel kills one for
+  # want of memory: after the script has asked after it.
+  "$real_sleep" 0.2
+  felled KILL
+  ;;
 comes+*)
   # Someone comes as the step finishes, for two of the script's asks:
   # its signal reaches a step with nothing left to end, which
   # finishes well all the same.
   echo 2 >"$work/stays"
   lasts "\${gives#comes+}" comes
+  said
   ;;
 comes-fails)
   # Someone comes as the step fails by itself.
@@ -150,27 +198,58 @@ comes-killed)
 lasts)
   # Runs until it is ended, with nobody at the machine.
   lasts 0 begun
-  exit 143
+  felled TERM
   ;;
-*) echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room" ;;
+stays+*)
+  # Runs half a second, which the script asks after it many times in,
+  # and gives its room unless a signal ended it, which it notes.
+  ended=0
+  trap 'ended=1' TERM
+  "$real_sleep" 0.5 &
+  wait "\$!" || true
+  if [ "\$ended" -eq 1 ]; then
+    echo "\$step" >>"$work/ended"
+    felled TERM
+  fi
+  echo \$((\$(cat "\$room") + sign * \${gives#stays+})) >"\$room"
+  said
+  ;;
+*)
+  echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room"
+  said
+  ;;
 esac
 EOF
 
-# The script's two waits, neither of them kept: two seconds between its
-# asks of a step under way, and half a minute between its asks while
-# someone is at the machine. The half minute moves the clock on, and
-# whoever is there goes once the asks they stay for are spent. Where a
-# case says so, their writes take what was in no chunk meanwhile.
+# The script's three waits, none of them kept: two seconds between its
+# asks of a step under way, half a minute between its asks while
+# someone is at the machine, and the ten seconds it rests after a step
+# run with them there, which are noted. The half minute and the ten
+# seconds move the clock on, and whoever is there goes once the half
+# minutes they stay for are spent, or at the first rest where a case
+# says so. Where a case says so, their writes take what was in no chunk
+# as a half minute passes.
 cat >"$work/bin/sleep" <<EOF
 #!$BASH
 set -euo pipefail
-case "\$*" in
-2) ;;
-30)
+# The clock moved on by the seconds named.
+on() {
   IFS=: read -r h m s <"$work/clock"
-  now=\$((10#\$h * 3600 + 10#\$m * 60 + 10#\$s + 30))
+  now=\$((10#\$h * 3600 + 10#\$m * 60 + 10#\$s + \$1))
   printf '%02d:%02d:%02d\n' \$((now / 3600)) \$((now % 3600 / 60)) \$((now % 60)) \\
     >"$work/clock"
+}
+case "\$*" in
+2) ;;
+10)
+  on 10
+  echo 10 >>"$work/rests"
+  if [ -e "$work/goes" ]; then
+    rm -f "$mark" "$work/goes"
+  fi
+  ;;
+30)
+  on 30
   if [ -e "$work/takes" ]; then
     echo 0 >"$work/free"
   fi
@@ -229,17 +308,24 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # A disk of SIZE GiB with FREE GiB in no chunk, whose steps give what
 # each line of the rest says: a step's fullness, then GiB, "fails",
 # "fails-full" (for want of room), "ends", "killed", "killed-by-day",
+# "dies" (killed by something else as it runs),
 # "comes+" and GiB (given as someone comes to the machine a minute),
 # "comes-fails" (failing by itself as they come), "comes-killed"
-# (killed a minute after the signal) or "lasts" (running until it is
-# ended, with nobody there), and the clock after it, if the step
-# moves it. Its metadata chunks take
+# (killed a minute after the signal), "lasts" (running until it is
+# ended, with nobody there) or "stays+" and GiB (given after half a
+# second, unless a signal ends it), and the clock after it, if the step
+# moves it. GiB may be followed by "x" and the chunks the step says it
+# moved: a number, "most" for as many as it may, or "unsaid" for a
+# step that says none; one, left out. A step named on several lines
+# takes them a run each, and the last from then on. Its metadata
+# chunks take
 # 10 GiB and hold 8, which nothing packs, until metadata says otherwise.
 # Nobody is at the machine, whose one account has no mark up, until
 # someone or hold says otherwise.
 disk() {
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
-  rm -f "$work/real-timeout" "$work/begun" "$work/takes"
+  rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
+  rm -f "$work/overrun" "$work/misplaced"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
@@ -251,15 +337,24 @@ disk() {
   : >"$work/steps"
   : >"$work/gives"
   : >"$work/deadlines"
+  : >"$work/limits"
+  : >"$work/rests"
   for line in "$@"; do
     read -r step gives after <<<"$line"
+    moves=1
+    if [[ $gives == *x* ]]; then
+      moves=${gives#*x}
+      gives=${gives%x*}
+    fi
+    after=${after:--}
     case "$gives" in
-    fails | fails-full | ends | killed | killed-by-day | comes-fails | comes-killed | lasts)
-      echo "$step $gives $after" >>"$work/gives"
+    fails | fails-full | ends | killed | killed-by-day | dies | comes-fails | comes-killed | lasts)
+      echo "$step $gives $moves $after" >>"$work/gives"
       ;;
-    ends+*) echo "$step ends+$((${gives#ends+} * gib)) $after" >>"$work/gives" ;;
-    comes+*) echo "$step comes+$((${gives#comes+} * gib)) $after" >>"$work/gives" ;;
-    *) echo "$step $((gives * gib)) $after" >>"$work/gives" ;;
+    ends+*) echo "$step ends+$((${gives#ends+} * gib)) $moves $after" >>"$work/gives" ;;
+    comes+*) echo "$step comes+$((${gives#comes+} * gib)) $moves $after" >>"$work/gives" ;;
+    stays+*) echo "$step stays+$((${gives#stays+} * gib)) $moves $after" >>"$work/gives" ;;
+    *) echo "$step $((gives * gib)) $moves $after" >>"$work/gives" ;;
     esac
   done
 }
@@ -269,6 +364,12 @@ disk() {
 someone() {
   echo "$1" >"$work/stays"
   : >"$mark"
+}
+
+# Whoever is at the machine goes at the script's first rest of ten
+# seconds.
+goes() {
+  : >"$work/goes"
 }
 
 # The next step run is held: someone comes to the machine as it runs,
@@ -293,14 +394,19 @@ as_given=(
 )
 
 # However the script ended, it leaves none of a step's words behind,
-# and has put none where a machine's disk would have to take them.
+# and as each step ran it kept them under the runtime folder, where
+# memory holds them, and not where a machine's disk would have to.
 expect_nothing_kept() {
   local kept
   kept=$(ls -A "$work/kept" "$work/tmp")
   if [ "$kept" != "$work/kept:
 
 $work/tmp:" ]; then
-    echo "the script left a step's words behind, or kept them on the disk: $kept"
+    echo "the script left a step's words behind: $kept"
+    exit 1
+  fi
+  if [ -e "$work/misplaced" ]; then
+    echo "a step's words weren't kept under the runtime folder as it ran"
     exit 1
   fi
 }
@@ -314,6 +420,11 @@ give() {
   "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
   expect_nothing_kept
+  if [ -e "$work/overrun" ]; then
+    echo "the script ran more than sixty steps in a night"
+    cat "$work/out" "$work/err"
+    exit 1
+  fi
 }
 
 expect() {
@@ -346,12 +457,37 @@ expect_ended() {
   fi
 }
 
-expect_said_once() {
+# The script said WORDS a number of TIMES.
+expect_said_times() {
   local times
-  times=$(cat "$work/out" "$work/err" | grep -cF "$1" || true)
-  if [ "$times" != 1 ]; then
-    echo "$2, but it said '$1' $times times"
+  times=$(cat "$work/out" "$work/err" | grep -cF "$2" || true)
+  if [ "$times" != "$1" ]; then
+    echo "$3, but it said '$2' $times times, not $1"
     cat "$work/out" "$work/err"
+    exit 1
+  fi
+}
+
+expect_said_once() {
+  expect_said_times 1 "$@"
+}
+
+# The chunks each step was let move at the most.
+expect_limits() {
+  local limits
+  limits=$(tr '\n' ' ' <"$work/limits")
+  if [ "$limits" != "$1" ]; then
+    echo "$2, but the steps' most chunks were '$limits', not '$1'"
+    exit 1
+  fi
+}
+
+# The rests of ten seconds the script took.
+expect_rests() {
+  local rests
+  rests=$(wc -l <"$work/rests")
+  if [ "$rests" != "$1" ]; then
+    echo "$2, but it rested $rests times, not $1"
     exit 1
   fi
 }

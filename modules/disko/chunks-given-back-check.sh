@@ -108,6 +108,45 @@ disk 950 0 "0 killed-by-day" "5 50"
 give
 expect "0 5 " 0 "a step killed before 06:00 is passed for the next"
 expect_said "was killed, so the next step is tried" "a step killed before 06:00 says so"
+expect_unsaid "is at the machine" "a night nobody came to says nothing of anybody"
+
+# One that something else kills as it runs dies of the signal, and bash
+# drops a job that did from its table: how it ended is asked by number.
+disk 950 0 "0 dies" "5 50"
+give
+expect "0 5 " 0 "a step something else kills as it runs is passed for the next"
+expect_said "was killed, so the next step is tried" \
+  "a step something else killed as it ran says it was killed"
+
+# A night with nothing to balance asks for nowhere to keep a step's
+# words, and one with a step to run and nowhere says so in its own.
+disk 950 50
+chmod 555 "$work/kept"
+give
+expect "" 0 "a night with nothing to balance needs nowhere to keep a step's words"
+
+# Root writes and looks where the mode says nobody may, so the next two
+# are an account's to run.
+account=$(id -u)
+if [ "$account" -ne 0 ]; then
+  disk 950 0 "0 50"
+  chmod 555 "$work/kept"
+  give
+  expect "" 1 "a night with nowhere to keep a step's words balances nothing and fails"
+  expect_said "what a step says can't be kept under $work/kept, so nothing is balanced" \
+    "a night with nowhere to keep a step's words says so"
+
+  # An account's folder that can't be looked in may hold a mark. It
+  # stays so all night: the stand-in for sleep can take no mark from it.
+  disk 950 20 "0 30"
+  echo 100000 >"$work/stays"
+  chmod 000 "$work/run/1000"
+  CLOCK=05:59:00 give
+  chmod 700 "$work/run/1000"
+  expect "" 0 "a folder that can't be looked in for a mark is taken for someone there"
+  expect_said_once "$work/run/1000/ can't be looked in for a mark, so someone is taken to be" \
+    "a folder that can't be looked in for a mark is said once"
+fi
 
 disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 ends"
 CLOCK=05:30:00 give
@@ -293,9 +332,10 @@ give
 expect "" 65 "usage that says nothing of metadata chunks packs nothing and fails"
 expect_said "gave no metadata chunks' size" "usage with no metadata line says so"
 
-# Nothing is balanced while someone is at the machine, and a step under
-# way as they come is ended.
-disk 950 0 "0 50"
+# Nothing is balanced while someone is at the machine, with a fifth of
+# the room wanted in no chunk at the least, and a step under way as they
+# come is ended.
+disk 950 20 "0 30"
 someone 3
 give
 expect "0 " 0 "a step waits for someone at the machine to go"
@@ -303,12 +343,13 @@ expect_said "someone is at the machine, so balancing waits for them to go" \
   "a night that waits for someone to go says so"
 expect_deadlines "10710 " "a step that waited three half minutes is given what's left until 06:00"
 
-disk 950 0 "0 50"
+disk 950 20 "0 30"
 someone 100000
 CLOCK=05:59:00 give
 expect "" 0 "a night someone is at the machine until 06:00 balances nothing and ends well"
-expect_said "someone was at the machine until 06:00 with 0 GiB in no chunk" \
+expect_said "someone was at the machine until 06:00 with 20 GiB in no chunk" \
   "a night someone is at the machine until 06:00 says so"
+expect_unsaid "balancing goes on" "a wait that 06:00 ended doesn't say balancing goes on"
 expect_said "the rest waits for the next night" \
   "a night someone is at the machine until 06:00 says when the rest runs"
 
@@ -321,7 +362,7 @@ if grep -qF "someone" "$work/out" "$work/err"; then
   exit 1
 fi
 
-disk 950 0 "0 50"
+disk 950 20 "0 30"
 hold 2
 give
 expect "0 0 " 0 "a step under way as someone comes is run again once they have gone"
@@ -330,24 +371,26 @@ expect_said "balancing data chunks up to 0% full was ended as someone came to th
   "a step ended for someone who came says so"
 expect_deadlines "10800 10740 " "a step run again is given what's left until 06:00"
 
-disk 950 0 "0 50"
+disk 950 20 "0 30"
 hold 100000
 CLOCK=05:59:00 give
 expect "0 " 0 "a step ended for someone who stays until 06:00 is the last"
 expect_ended "0 " "a step under way as someone comes to stay is ended"
-expect_said "someone was at the machine until 06:00 with 0 GiB in no chunk" \
+expect_said "someone was at the machine until 06:00 with 20 GiB in no chunk" \
   "a night someone came to and stayed until 06:00 says so"
 
 # Waited for twice, before the first step and after it was ended.
-disk 950 0 "0 1" "5 50"
+disk 950 20 "0 1" "5 30"
 someone 2
 hold 2
 give
 expect "0 0 5 " 0 "a step ended is run again, and the steps after it follow"
-expect_said_once "someone is at the machine, so balancing waits for them to go" \
-  "a night that waits twice says that it waits once"
+expect_said_times 2 "someone is at the machine, so balancing waits for them to go" \
+  "a night that waits twice says as each wait begins that it waits"
+expect_said_times 2 "nobody is at the machine now, so balancing goes on" \
+  "a night that waits twice says as each wait ends that balancing goes on"
 
-disk 950 0 "0 comes+50" "5 50"
+disk 950 20 "0 comes+30" "5 30"
 give
 expect "0 " 0 "a step that finished as someone came finished"
 expect_ended "0 " "a step finishing as someone comes is signalled all the same"
@@ -355,13 +398,13 @@ expect_said "50 GiB is in no chunk now" "a step that freed enough as someone cam
 expect_unsaid "was ended as someone came" "a step that freed enough as someone came finished"
 expect_unsaid "failed" "a step that freed enough as someone came finished"
 
-disk 950 0 "0 comes+1" "5 50"
+disk 950 20 "0 comes+1" "5 30"
 give
 expect "0 5 " 0 "a step that finished short as someone came isn't run again"
 expect_unsaid "was ended as someone came" "a step that finished short as someone came finished"
 expect_unsaid "failed" "a step that finished short as someone came finished"
 
-disk 950 0 "0 comes-fails" "5 50"
+disk 950 20 "0 comes-fails" "5 30"
 give
 expect "0 5 " 0 "a step that failed by itself as someone came isn't run again"
 expect_said "balancing data chunks up to 0% full failed, so the next step is tried" \
@@ -370,23 +413,25 @@ expect_unsaid "was ended as someone came" "a step that failed as someone came fa
 
 # A step that outlives the signal is killed a minute on, and is ended
 # for someone who came all the same.
-disk 950 0 "0 comes-killed"
+disk 950 20 "0 comes-killed"
 CLOCK=05:59:00 give
 expect "0 " 0 "a step killed a minute after someone came is the last of a night they stay"
 expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
   "a step killed a minute after someone came is said as ended for them"
 
 # Ended, a step may have moved chunks enough already.
-disk 950 0 "0 1"
-hold 2 50
+disk 950 20 "0 1"
+hold 2 30
 give
 expect "0 " 0 "a step ended with enough freed isn't run again"
 expect_ended "0 " "a step under way as someone comes is ended though it frees enough"
 expect_said "50 GiB is in no chunk now, after chunks up to 0% full" \
   "a step ended with enough freed says what is in no chunk"
 
-# Under the real timeout, the program the signal passes through.
-disk 950 0 "0 50"
+# Under the real timeout, the program the signal passes through: the
+# step dies of the signal and timeout of the same after it, as on a
+# machine, and bash says nothing of its own of a job that did.
+disk 950 20 "0 30"
 hold 2
 : >"$work/real-timeout"
 give
@@ -394,6 +439,7 @@ expect "0 0 " 0 "a step under the real timeout is ended as someone comes, and ru
 expect_ended "0 " "the script's signal reaches a step through timeout"
 expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
   "a step ended through timeout says so"
+expect_unsaid "Terminated" "a step ended through timeout leaves no line of bash's own"
 
 # The script ended with a step under way, as a hand at its terminal
 # ends it. Both waits ask twenty times a second, a minute at most: the
@@ -412,15 +458,6 @@ until [ -e "$work/begun" ]; do
   fi
   "$real_sleep" 0.05
 done
-# As it runs, the step's words are kept where memory holds them, and
-# not where a temporary file falls on the disk.
-kept=$(ls -A "$work/kept")
-fallen=$(ls -A "$work/tmp")
-if [ -z "$kept" ] || [ -n "$fallen" ]; then
-  echo "a step's words are kept under the runtime folder, but it held '$kept'" \
-    "and a temporary file fell on the disk as '$fallen'"
-  exit 1
-fi
 kill -TERM "$script"
 wait "$script" || true
 tries=0
@@ -431,10 +468,10 @@ done
 expect_ended "0 " "a script ended with a step under way ends the step"
 expect_nothing_kept
 
-disk 950 0 "0 comes+1 05:59:00" "5 50"
+disk 950 20 "0 comes+1 05:59:00" "5 30"
 give
 expect "0 " 0 "a night someone comes to between steps, until 06:00, runs no step more"
-expect_said "someone was at the machine until 06:00 with 1 GiB in no chunk" \
+expect_said "someone was at the machine until 06:00 with 21 GiB in no chunk" \
   "a night someone came to between steps and stayed says so"
 
 disk 950 50 "m10 21"
@@ -452,6 +489,16 @@ expect "m10 m10 " 0 "a metadata step under way as someone comes is run again onc
 expect_ended "m10 " "a metadata step under way as someone comes to the machine is ended"
 expect_said "balancing metadata chunks up to 10% full was ended as someone came to the machine" \
   "a metadata step ended for someone who came says so"
+
+# Ended having packed enough, it isn't waited to be run again.
+disk 950 50 "m10 21"
+metadata 48 22
+hold 100000 21
+give
+expect "m10 " 0 "a metadata step ended having packed enough is the last"
+expect_said "5 GiB is empty in metadata chunks now, after chunks up to 10% full" \
+  "a metadata step ended having packed enough says what is empty"
+expect_unsaid "balancing waits" "a metadata step ended having packed enough waits for nobody"
 
 # A wait is hours of someone's writes: what is in no chunk is read
 # again after it, and short, data chunks are balanced.
@@ -473,8 +520,136 @@ expect_said "someone was at the machine until 06:00 with 26 GiB empty in metadat
   "a night of packing someone is at the machine until 06:00 says so"
 
 # A second account's mark says someone is there as the first's does.
-disk 950 0 "0 50"
+disk 950 20 "0 30"
 mkdir "$work/run/1001"
 : >"$work/run/1001/someone-at-the-machine"
 CLOCK=05:59:30 give
 expect "" 0 "a mark of any account's says someone is at the machine"
+
+# A step moves ten chunks at the most, and a fullness is gone over again
+# while its step moved as many and left more in no chunk.
+disk 950 0 "0 10xmost" "0 10xmost" "0 5x3" "5 50"
+give
+expect "0 0 0 5 " 0 "a fullness is gone over again while its step moves the most it may"
+expect_limits "10 10 10 10 " "a data step moves ten chunks at the most"
+expect_said "balancing data chunks up to 0% full moved 10 of them, leaving 10 GiB in no chunk" \
+  "a step says the chunks it moved and what it left in no chunk"
+expect_said "balancing data chunks up to 0% full moved 3 of them, leaving 25 GiB in no chunk" \
+  "a step that moved fewer than it may says so as any does"
+
+disk 950 0 "0 30xmost"
+give
+expect "0 0 " 0 "balancing stops within a step of enough, though the fullness holds more"
+
+disk 950 0 "0 0xmost" "5 50"
+give
+expect "0 5 " 0 "a step that moved its most and left no more in no chunk is passed for the next"
+
+disk 950 0 "0 10xunsaid" "5 50"
+give
+expect "0 5 " 0 "a step whose words give no count is taken as having moved fewer than it may"
+
+disk 950 50 "m10 8xmost" "m10 8xmost" "m10 2x1" "m25 3"
+metadata 48 22
+give
+expect "m10 m10 m10 m25 " 0 "a metadata fullness is gone over again while its step moves its most"
+expect_limits "4 4 4 4 " "a metadata step moves four chunks at the most"
+expect_said "balancing metadata chunks up to 10% full moved 4 of them, leaving 18 GiB empty" \
+  "a metadata step says the chunks it moved and what it left empty"
+
+disk 950 50 "m10 0xmost" "m25 21"
+metadata 48 22
+give
+expect "m10 m25 " 0 "a metadata step that moved its most and left no less empty is passed"
+
+# Under a fifth of the room wanted, data chunks are balanced with
+# someone there: a chunk a step, a rest after each, until that fifth is
+# in no chunk, and the rest waits for them to go.
+disk 950 5 "0 1xmost"
+someone 100000
+CLOCK=05:50:00 give
+expect "0 0 0 0 0 " 0 "under the floor, data chunks are balanced with someone there, up to it"
+expect_limits "1 1 1 1 1 " "a step with someone there moves one chunk"
+expect_rests 5 "a step with someone there is followed by a rest"
+expect_said_once "someone is at the machine with 5 GiB in no chunk, under the 10 that can't wait" \
+  "a night that balances with someone there says so as it begins"
+expect_said_once "so data chunks are balanced a chunk at a time" \
+  "a night that balances with someone there says so once, not at each step"
+expect_said_once "since under 10 GiB was in no chunk: 5 GiB then, 10 GiB now" \
+  "a night that balanced with someone there says what was in no chunk before and after"
+expect_said "someone was at the machine until 06:00 with 10 GiB in no chunk" \
+  "past the floor, the rest waits for someone to go"
+
+# Such a step isn't ended for whoever is there: they were as it began.
+disk 950 9 "0 stays+1"
+someone 100000
+CLOCK=05:59:00 give
+expect "0 " 0 "a step run with someone there runs to its end"
+expect_ended "" "a step run with someone there isn't ended for them"
+
+disk 950 10 "0 40"
+someone 100000
+CLOCK=05:59:00 give
+expect "" 0 "at the floor, data chunks wait for someone to go"
+
+disk 200 3 "0 1xmost"
+someone 100000
+CLOCK=05:59:00 give
+expect "0 " 0 "a small disk's floor is a fifth of the tenth it wants in no chunk"
+expect_said "since under 4 GiB was in no chunk: 3 GiB then, 4 GiB now" \
+  "a small disk balanced with someone there says its own floor"
+
+# A fullness with no more to give is passed with someone there as with
+# nobody, and a night that ends under the floor says what it gave.
+disk 950 5 "0 2" "0 0"
+someone 100000
+give
+expect "0 0 5 10 20 30 40 50 " 0 "with someone there a fullness that gives no more is passed"
+expect_rests 8 "each step with someone there is followed by a rest"
+expect_said "7 GiB is in no chunk after chunks up to half full, so what's left needs files gone" \
+  "a night left under the floor by full chunks says files must go"
+expect_said_once "since under 10 GiB was in no chunk: 5 GiB then, 7 GiB now" \
+  "a night that ends under the floor says what was in no chunk before and after"
+
+# Someone who goes leaves the rest to whole steps.
+disk 950 5 "0 1xmost" "0 44xmost"
+someone 100000
+goes
+give
+expect "0 0 " 0 "once someone has gone, balancing goes on as with nobody there"
+expect_limits "1 10 " "a step after someone has gone moves ten chunks at the most"
+expect_rests 1 "a step after someone has gone is followed by no rest"
+expect_said_once "since under 10 GiB was in no chunk: 5 GiB then, 6 GiB now" \
+  "what balancing with someone there gave is said as they go"
+
+# Someone's writes as balancing waits for them can take the room under
+# the floor: it is read at each ask.
+disk 950 20 "0 1xmost"
+someone 100000
+: >"$work/takes"
+CLOCK=05:59:00 give
+expect "0 0 0 " 0 "room that falls under the floor as balancing waits is balanced for"
+expect_said_once "since under 10 GiB was in no chunk: 0 GiB then, 3 GiB now" \
+  "a night 06:00 ends under the floor says what was in no chunk before and after"
+
+# What such balancing gave is said as the floor is reached, not kept
+# for the night's end: room taken under the floor again is another
+# stretch, said with its own figures.
+disk 950 5 "0 5xmost"
+someone 100000
+: >"$work/takes"
+CLOCK=05:59:00 give
+expect "0 0 0 " 0 "room taken under the floor again is balanced for again"
+expect_said_once "since under 10 GiB was in no chunk: 5 GiB then, 10 GiB now" \
+  "balancing that reached the floor with someone there says what it gave then"
+expect_said_once "since under 10 GiB was in no chunk: 0 GiB then, 10 GiB now" \
+  "a second stretch under the floor says its own figures"
+
+# Metadata chunks wait for nobody whatever is in no chunk: they are
+# packed only with enough of it, which is over the floor.
+disk 950 50 "m10 21"
+metadata 48 22
+someone 100000
+: >"$work/takes"
+CLOCK=05:59:00 give
+expect "" 0 "metadata chunks are never packed with someone at the machine"
