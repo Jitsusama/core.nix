@@ -387,6 +387,9 @@ async fn the_persons_stop_is_answered_whatever_a_room_answers() {
     }
 }
 
+// The stop's own answer is the first the person reads: it names
+// each room the stop goes on to before any has answered, so none is
+// taken as stopped for being left out.
 #[tokio::test]
 async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -407,6 +410,9 @@ async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_name
     );
 }
 
+// `stopped`: the room said its starts were allowed, was asked to
+// stop them and said they are stopped, so it is this node's to
+// resume.
 #[tokio::test]
 async fn the_list_names_a_room_stopped_with_the_stop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -418,6 +424,9 @@ async fn the_list_names_a_room_stopped_with_the_stop() {
     lists(&person, &wren("stopped")).await;
 }
 
+// `left`: the room stood stopped already by another word, which the
+// person's resume here won't undo, so it is told apart from one
+// this stop stopped.
 #[tokio::test]
 async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -429,6 +438,9 @@ async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
     lists(&person, &wren("left")).await;
 }
 
+// `untold`: an answer that says nothing of the room's starts leaves
+// them not known stopped, and the person is told so, with the word
+// the ask ended in, and never left to read silence as a stop.
 #[tokio::test]
 async fn the_list_names_a_room_whose_answer_told_nothing_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -440,6 +452,9 @@ async fn the_list_names_a_room_whose_answer_told_nothing_as_not_known_stopped() 
     lists(&person, &wren_ended("untold", "unknown")).await;
 }
 
+// A machine the links reach that this one didn't make refuses the
+// ask. It is named all the same, as not known stopped, since agents
+// there may start sessions whatever was said here.
 #[tokio::test]
 async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -461,6 +476,9 @@ async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stop
     lists(&person, &wren_ended("untold", "not-its-maker")).await;
 }
 
+// `by-name`: a word the person said of one room while the stop
+// stood is theirs, and neither the stop nor its resume asks that
+// room again, so the list says whose word it stands by.
 #[tokio::test]
 async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -482,6 +500,9 @@ async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
     lists(&person, &wren("by-name")).await;
 }
 
+// `stopped-still`: once the stop is resumed, a room this node
+// stopped stays named until it says its starts are allowed, so the
+// person sees which rooms their resume hasn't reached.
 #[tokio::test]
 async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -504,6 +525,9 @@ async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
     lists(&person, &wren_ended("stopped-still", "unknown")).await;
 }
 
+// How an ask ended is kept in memory alone, so a node started again
+// names a room the one before stopped as not known stopped until a
+// link reaches it: it never says more than it knows.
 #[tokio::test]
 async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -526,6 +550,9 @@ async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
     lists(&persons(&shared), &wren_ended("untold", "unreached")).await;
 }
 
+// A reader older than the node it asks must not fail the person's
+// answer over a word it doesn't know: the answer is read whole and
+// said again as it was given.
 #[test]
 fn an_answer_naming_a_room_by_a_word_of_tomorrow_is_read_whole_and_said_as_given() {
     // What a later node may answer: a word this build knows none
