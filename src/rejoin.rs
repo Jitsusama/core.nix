@@ -5448,10 +5448,12 @@ mod tests {
 
     /// How long after `began` each time a join told the node at `node`
     /// of its window, within `within`: the node, at `listens`, keeps
-    /// each word and lets its connection go after `stands`.
+    /// each word and lets its connection go after `stands`, the first
+    /// word after the first of them, and so on, every word past them
+    /// after the last.
     async fn told_at(
         listens: &tokio::net::UnixListener,
-        stands: Duration,
+        stands: &[Duration],
         within: Duration,
     ) -> Vec<Duration> {
         let began = Instant::now();
@@ -5470,7 +5472,8 @@ mod tests {
             let mut kept = serde_json::to_vec(&Reply::Ok(Response::Joined)).expect("an answer");
             kept.push(b'\n');
             writing.write_all(&kept).await.expect("the word is kept");
-            tokio::time::sleep(stands).await;
+            let stand = stands.get(asked.len() - 1).or(stands.last());
+            tokio::time::sleep(stand.copied().unwrap_or_default()).await;
         }
         asked
     }
@@ -5489,7 +5492,7 @@ mod tests {
         let target = Target::Held("5e55".to_owned());
         let told = tells(node, "skiff", &target, kitty(), Waits::default());
 
-        let asked = told_at(&listens, Duration::ZERO, Duration::from_secs(60)).await;
+        let asked = told_at(&listens, &[Duration::ZERO], Duration::from_secs(60)).await;
         drop(told);
 
         // 1, 2, 4, 8 and 16 s apart, each a part of a second more:
@@ -5497,6 +5500,30 @@ mod tests {
         assert!(
             (2..=7).contains(&asked.len()),
             "told again ever more slowly, not a second apart: {asked:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_kept_a_window_as_long_as_a_try_holds_is_told_again_a_second_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        // The first word let go at once, so the wait has doubled to
+        // 2 s; the second kept past a try's `held` of 45 s.
+        let stands = [Duration::ZERO, Duration::from_secs(50)];
+        let asked = told_at(&listens, &stands, Duration::from_secs(60)).await;
+        drop(told);
+
+        // So the first wait again, 1 s and a part of one, not the
+        // 2 s and a part the doubling had come to.
+        let again = (asked.get(1).zip(asked.get(2)))
+            .and_then(|(second, third)| third.checked_sub(*second)?.checked_sub(stands[1]));
+        assert!(
+            again.is_some_and(|after| after < Duration::from_secs(2)),
+            "told again a second on: {asked:?}"
         );
     }
 }
