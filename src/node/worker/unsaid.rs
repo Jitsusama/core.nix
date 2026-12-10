@@ -663,7 +663,10 @@ impl<S: Store> Present<'_, S> {
     /// each other connection to this node answers to, and the id of
     /// each other the store read a presence of that reads as a
     /// session's and each address that presence lists, on any
-    /// machine and living or not.
+    /// machine and living or not. A presence that names this machine
+    /// itself as where its session runs is passed over: it is no
+    /// machine's word, whoever wrote it ([`crate::mesh::session`]),
+    /// so no name it lists, nor its id, is one a session answers to.
     fn others(&self, reading: &Reading, session: &str) -> BTreeSet<String> {
         let held = self.holdings.lock();
         let mut sessions: BTreeSet<String> = (held.connections.values())
@@ -673,7 +676,9 @@ impl<S: Store> Present<'_, S> {
             .filter_map(|name| address(name))
             .collect();
         let machine = &self.shared.machine;
-        for other in (reading.presences.iter()).filter(|other| other.session != session) {
+        let its_machines = |other: &&Presence| other.elsewhere.as_ref() != Some(machine);
+        let read = (reading.presences.iter()).filter(|other| other.session != session);
+        for other in read.filter(its_machines) {
             if crate::mesh::session(other, machine).is_some() {
                 sessions.extend(listed(other).chain(address(&other.session)));
             }
