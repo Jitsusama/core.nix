@@ -736,3 +736,28 @@ async fn a_dialled_end_says_on_a_starts_frame_the_wait_its_node_handed_it() {
         "the frame says what is left of the fifteen seconds its node handed it: {said}"
     );
 }
+
+// What was so before the asker's wait was said, and stays: the hold
+// is twenty-five seconds at the most, however long an asker waits.
+#[tokio::test(start_paused = true)]
+async fn a_start_whose_asker_waits_long_is_held_twenty_five_seconds_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_a_start_waited_on(&mut far, 2, true, 90_000).await;
+    // A wait too long to count is read as any long one, and ends no
+    // link.
+    asks_a_start_waited_on(&mut far, 3, true, u64::MAX).await;
+    let answers = answered(&mut lines, asked, 2).await;
+    for (ask, reply, after) in &answers {
+        assert_eq!(
+            reply.as_ref().err(),
+            Some(&no_node_at(&dir.path().join("node.sock"))),
+            "start {ask} is refused in the words it always was"
+        );
+        assert!(
+            (Duration::from_secs(25)..Duration::from_secs(26)).contains(after),
+            "held twenty-five seconds and no longer: {after:?}"
+        );
+    }
+}
