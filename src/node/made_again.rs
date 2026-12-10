@@ -94,6 +94,21 @@ fn kind_of(_opened: &fs::File) -> io::Result<i64> {
     Ok(0)
 }
 
+/// How the folder a folder lies in is opened to be asked where it
+/// stands: looked at and never read, so one this account may pass
+/// through and not list, as another account's often is, is asked
+/// all the same.
+#[cfg(target_os = "linux")]
+const LOOKED: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
+
+/// How the folder a folder lies in is opened to be asked where it
+/// stands, on a system with no way to open one only to look at it:
+/// for reading, so one this account can't list keeps no word.
+#[cfg(not(target_os = "linux"))]
+const LOOKED: OFlags = OFlags::RDONLY
+    .union(OFlags::DIRECTORY)
+    .union(OFlags::CLOEXEC);
+
 /// Where `folder` stands now, for a line to keep: none where it is
 /// no folder, or it or the folder it lies in can't be looked at.
 /// It asks the system, which a mount that stopped answering never
@@ -101,7 +116,9 @@ fn kind_of(_opened: &fs::File) -> io::Result<i64> {
 /// ([`stands`]).
 pub(super) fn stood(folder: &Path) -> Option<Stood> {
     let own = fs::symlink_metadata(folder).ok()?;
-    let lay_in = fs::File::open(folder.parent()?).ok()?;
+    let lay_in = rustix::fs::open(folder.parent()?, LOOKED, Mode::empty())
+        .map(fs::File::from)
+        .ok()?;
     let found = lay_in.metadata().ok()?;
     let kind = kind_of(&lay_in).ok()?;
     let filesystem = rustix::fs::fstatvfs(&lay_in).ok()?.f_fsid;
@@ -200,13 +217,13 @@ const OPEN: &str = "its line, or the folder that is kept in, could be written by
 /// folder `stood` says the one that went lay in; else why it isn't
 /// taken for it. Its number there must be the kept one. Where the
 /// kept kind is one a boot makes anew ([`ANEW`]) the kind must be
-/// that still, and neither id nor device is asked, since both are
-/// another's at every boot. Else the filesystem's id must be the
-/// kept one, or, where the filesystem said none, the device. A
-/// line that keeps the device and the account alone, as a build
-/// before this kept it, is judged by the device alone; one that
-/// keeps some of the rest and not all, or a number of 0, is taken
-/// for no place at all.
+/// that still, and neither id nor device is asked, since the id is
+/// another's at every boot and the device may be. Else the
+/// filesystem's id must be the kept one, or, where the filesystem
+/// said none, the device. A line that keeps the device and the
+/// account alone, as a build before this kept it, is judged by the
+/// device alone; one that keeps some of the rest and not all, or a
+/// number of 0, is taken for no place at all.
 ///
 /// What it gives: a folder is never made under where a disk is yet
 /// to be laid, and a boot that numbers its disks anew, or makes a
