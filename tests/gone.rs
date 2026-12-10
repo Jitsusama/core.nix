@@ -112,6 +112,23 @@ fn holder(home: &Path) -> Running {
     Running(holder)
 }
 
+/// Reads `from` into `buffer` as [`Read::read`] does, and again
+/// where a read was interrupted. A read under a timeout ends so,
+/// nothing read, when the word of a signal wakes its thread, as the
+/// end of another case's child does while the thread that started
+/// it starts one more. Taken for the window's end, it failed a case
+/// whose window, holder and join all stood, well inside its patience
+/// (a gate of 10 December 2026, and 5 of 360 runs of the window
+/// cases twelve at once).
+fn read_through(from: &mut impl Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+    loop {
+        match from.read(buffer) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            read => return read,
+        }
+    }
+}
+
 /// A window joined to the holder, keeping what it has been shown past
 /// each thing looked for, so the next look sees it.
 struct Window {
@@ -190,7 +207,7 @@ impl Window {
                 self.unseen.drain(..end);
                 return;
             }
-            let read = self.stream.read(&mut buffer).unwrap_or(0);
+            let read = read_through(&mut self.stream, &mut buffer).unwrap_or(0);
             assert!(
                 read > 0,
                 "the window never showed {first:?} then {then:?}; it showed {:?}",
@@ -210,7 +227,7 @@ impl Window {
             .set_read_timeout(Some(still))
             .expect("the window's patience is set");
         let mut buffer = [0u8; 4096];
-        while self.stream.read(&mut buffer).is_ok_and(|read| read > 0) {}
+        while read_through(&mut self.stream, &mut buffer).is_ok_and(|read| read > 0) {}
         self.unseen.clear();
     }
 
