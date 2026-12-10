@@ -15339,7 +15339,14 @@ node alone: a node that hears that machine as a worker drops such
 a word, and any other keeps it as a stub. So to every other node
 that lane stands nowhere, and one that knew it where it left tells
 its going from there as a lane lost, with the words to bring it
-back there, while it runs where it landed. The two times are
+back there, while it runs where it landed. A presence under the
+node's own machine that names that machine itself is no such word:
+no session of a machine's own names one, the node lists it with
+none of its body (A Link), and standing or gone it is no machine's
+word of where a lane went. While it stands it only holds the
+telling back, as any presence of the id does; until 10 December
+2026 one look at it standing kept a lane's going from another
+machine as a move on. The two times are
 two machines' clocks, so a move on quicker than they differ is not
 seen as one, and a lane that ends where it landed so is told as
 lost where it left; and a word from before the going, under a clock
