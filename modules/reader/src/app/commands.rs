@@ -179,9 +179,11 @@ impl App {
     /// :pic: asks for the pictures on the web this page names, where it
     /// waits to be asked (web.rs), and sets the page again, so each is
     /// fetched and shown as it comes. The ask is for what is named in the
-    /// words the page was last set from: one its writer adds after waits
-    /// for another. A page that asks for its own, or may ask for none,
-    /// says so, as one set from no words yet does.
+    /// words the page shown was set from: one its writer adds after waits
+    /// for another, and where the file no longer reads as shown he is
+    /// told the ask fetched none (`saved`). A page that asks for its own,
+    /// or may ask for none, says so, and while another file is opening
+    /// in this one's place the next set is that file's, so none is taken.
     fn ask_pictures(&mut self) {
         let page = crate::web::Page::of(&self.file);
         if page.copy {
@@ -190,7 +192,7 @@ impl App {
         if !page.waits {
             return self.say("This page's pictures are fetched as it opens");
         }
-        if !crate::web::ask_of(&self.file) {
+        if self.following.is_some() || !crate::web::ask_of(&self.file) {
             return self.say(super::STILL_READING);
         }
         if let Some(to) = self.reload_to.as_ref() {

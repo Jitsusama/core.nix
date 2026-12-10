@@ -27,6 +27,24 @@ fn the_first_width_is_the_kept_windows_or_else_an_unnamed_ones() {
 }
 
 #[test]
+fn a_set_that_reads_no_words_ends_his_ask_of_the_page() {
+    // A name alone, in the folder that stands for one others write in.
+    let file = crate::web::tests::others().join("QEST-8").join("gone.md");
+    crate::web::shows(&file, "words");
+    assert!(
+        crate::web::ask_of(&file),
+        "his ask of the page as shown was not taken"
+    );
+    let set = Setter::new(file.to_str().expect("a path")).set();
+    assert!(set.is_err(), "a file that isn't there was set");
+    assert_eq!(
+        (crate::web::ask_over(&file), crate::web::lapsed(&file)),
+        (false, true),
+        "whether his ask stood past a set that read none, and whether it is said lapsed"
+    );
+}
+
+#[test]
 fn a_set_says_the_file_was_edited_only_when_its_words_changed() {
     let dir = TestFolder::new("edited");
     let (file, other) = (dir.join("page.md"), dir.join("other.md"));

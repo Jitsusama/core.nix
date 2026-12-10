@@ -28,6 +28,9 @@ impl App {
     /// bands cover the view, where `landing` says.
     pub(crate) fn open(&mut self, file: std::path::PathBuf, landing: Landing) {
         self.let_incoming_go();
+        // An ask for this page's pictures the reloader has yet to take
+        // ends here: its next set is of the other file.
+        crate::web::ask_over(&self.file);
         self.set_on(&file);
         self.following = Some(Following { file, landing });
     }
