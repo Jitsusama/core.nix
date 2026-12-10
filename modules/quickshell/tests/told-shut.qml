@@ -198,22 +198,42 @@ QtObject {
         // Shut while the foot still says a tell said outright (Launcher.qml's
         // closing): an act that shut the launcher a frame on told it, unread.
         const outright = ToldShut.tell(whyGone, true, "Quest A", 0);
-        const shutOn = ToldShut.shutSaid(outright, whyGone, true, cameSince);
-        Expect.same("a tell the launcher shut on waits beside the rest, as it was told",
+        const noneSaid = { tells: [], said: null };
+        const stood = { outright, state: noneSaid, offered: null };
+        const shutOn = ToldShut.shutSaid(stood, whyGone, true, cameSince);
+        Expect.same("a tell the launcher shut on waits before what came since, as it was told",
             [shutOn.map(one => one.about),
-                shutOn.slice(1).map(one => [one.told === whyGone, one.at, one.loose])],
-            [["Quest B", "Quest A"], [[true, 0, true]]]);
-        Expect.same("and takes the place of an older one about the same",
-            ToldShut.shutSaid(outright, whyGone, true,
-                kept([{ told: coming, at: 0 }])).map(one => one.told), [whyGone]);
-        Expect.same("and lapses a quarter hour after it was told, not after the shutting",
+                shutOn.slice(0, 1).map(one => [one.told === whyGone, one.at, one.loose])],
+            [["Quest A", "Quest B"], [[true, 0, true]]]);
+        Expect.same("and gives way to a newer one about the same, come since",
+            ToldShut.shutSaid(stood, whyGone, true,
+                kept([{ told: coming, at: minute }])).map(one => one.told), [coming]);
+        Expect.same("and, kept as it was told, lapses a quarter hour after that",
             ToldShut.due(shutOn, 15 * minute + 1).tells.map(one => one.about), ["Quest B"]);
+        // Shut with no key while the foot still says what the opening said.
+        const openingSaid = { outright: null, state: drawnState, offered: null };
+        Expect.same("the tells an opening said, shut on with no key, wait again, older first",
+            ToldShut.shutSaid(openingSaid, drawnKept.said, true, cameSince)
+                .map(one => one.about),
+            ["Quest A", "Quest B"]);
+        // A page's offer says where its words came from as a tell (Launcher.qml's
+        // toldWhence), which shut, the line holds no words of.
+        const offerTold = ToldShut.tell(offer, true, "from Quest C", 0);
+        Expect.same("but for where a page's words came from, said among them or alone",
+            [ToldShut.shutSaid({ outright: null, state: offered, offered: offer },
+                withOffer.said, true, []).map(one => one.told),
+                ToldShut.shutSaid({ outright: offerTold, state: noneSaid, offered: offer },
+                    offer, true, cameSince) === cameSince],
+            [[asleep], true]);
         Expect.same("one a key let go, or another word took the place of, isn't kept",
-            [ToldShut.shutSaid(outright, whyGone, false, cameSince),
-                ToldShut.shutSaid(outright, [["q", "does nothing"]], true, cameSince),
-                ToldShut.shutSaid(null, whyGone, true, cameSince),
-                ToldShut.shutSaid(undefined, [], true, cameSince)]
-                .map(one => one === cameSince), [true, true, true, true]);
+            [ToldShut.shutSaid(stood, whyGone, false, cameSince),
+                ToldShut.shutSaid(stood, [["q", "does nothing"]], true, cameSince),
+                ToldShut.shutSaid({ outright: null, state: noneSaid, offered: null },
+                    whyGone, true, cameSince),
+                ToldShut.shutSaid({ state: noneSaid, offered: null }, [], true, cameSince),
+                ToldShut.shutSaid(openingSaid, drawnKept.said, false, cameSince),
+                ToldShut.shutSaid(openingSaid, [["q", "does nothing"]], true, cameSince)]
+                .map(one => one === cameSince), [true, true, true, true, true, true]);
         Expect.same("a lapsed tell counts its words",
             opened([{ told: tally(1, 3), at: 0, about: "reopen them all" }],
                 15 * minute + 1).lapsed,

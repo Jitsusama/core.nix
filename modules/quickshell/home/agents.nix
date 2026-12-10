@@ -49,4 +49,6 @@
   "launcher/Cloud.js"
   "launcher/StartsStopped.js"
   "launcher/WrapAhead.js"
+  # An answer's talk is named by it, and the talks pass over what it names.
+  "launcher/AnswerIds.js"
 ]

@@ -1736,7 +1736,9 @@ Provider {
         const chose = { label: answer.label, typed: text, answers };
         answerKept(session.address, fields, chose, (put, why, unheard, refused) => {
             // A second Return to an ask he answered goes nowhere, as it takes his first
-            // (answerKept), so his words go and the foot says why rather than sent.
+            // (answerKept), so his words go and the foot says why rather than sent. So
+            // with one its session took nothing of before the node said it was put: its
+            // Talk reads not delivered, and left in his field they'd answer its next ask.
             if (refused === true) {
                 launcher?.drafts?.settle({ [to]: [{ words: text.trim(), stage: "answered" }] });
                 told = why;
@@ -3005,6 +3007,12 @@ Provider {
     // says the rows changed, so one landing while Joel is inside Start New
     // Work is drawn there and then, not at the next opening.
     property var startPlaces: []
+    // Whether the node's list was as long as any is read, so may be short of a
+    // place (Wheres.heard's cut): the talk line then leaves a zone he names
+    // that isn't listed to the node to judge. It stands with the list it was
+    // heard with, so it's set at each list heard, the same rows or not, and
+    // kept where the node gave none.
+    property bool startPlacesCut: false
     property string startPlacesUnlisted: ""
     property bool startPlacesAsking: false
     // Whether they were asked since the launcher opened, so its rows made
@@ -3036,6 +3044,8 @@ Provider {
                 provider.startPlaces = heard.places;
                 provider.changed();
             }
+            if (heard.places !== null)
+                provider.startPlacesCut = heard.cut;
             provider.startPlacesUnlisted = heard.unlisted;
             if (heard.journal !== null)
                 console.info(`launcher: no places to start in: ${heard.journal}`);
@@ -3646,7 +3656,10 @@ Provider {
     // among its answers (answeredTo) until the node says of it, whichever row gave it, For
     // You's choices too, so its Talk shows it and a second Return there knows it went.
     // `then(put, why, unheard, refused)` hears the node, after it's kept, or `refused` true
-    // where it never went, with why.
+    // where it never went, or where its session said, before the node did, that it took
+    // nothing of it, with why: a sentence for the foot, naming the session, since the
+    // Talk's short why said there alone names nobody. Refused, `put` is true only of one
+    // the node put and its session then refused, so its giver knows it went.
     function answerKept(address, fields, chose, then) {
         const to = String(address).toUpperCase();
         // An answer goes as Joel's, so it goes only from his own Return, whichever row gives it
@@ -3699,12 +3712,16 @@ Provider {
         answerWant(address, named, (put, why, unheard) => {
             // Its session may have said of it before the node did: what it said stands,
             // the node's word laid in its place or not, and where it said it took it,
-            // `then` hears it answered (TalkAnswers.js's laid). A refusal of the node's is
-            // said on the foot by Sessions.steered before this all the same.
+            // `then` hears it answered, and refused where it said it took nothing of it
+            // (TalkAnswers.js's laid). A refusal of the node's is said on the foot by
+            // Sessions.steered before this all the same.
             const nodes = TalkAnswers.laid(answeredTo[to], sent,
-                { put: put, why: why, unheard: unheard });
+                { put: put, why: why, unheard: unheard },
+                TalkAnswers.filled(refusals.answerUntaken ?? "",
+                    { name: sessionAt(address)?.title ?? to }));
             answeredTo = Object.assign({}, answeredTo, { [to]: nodes.kept });
-            then(nodes.told.put, nodes.told.why, nodes.told.unheard);
+            then(nodes.told.put, nodes.told.why, nodes.told.unheard,
+                nodes.told.refused === true);
         });
     }
 

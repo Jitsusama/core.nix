@@ -216,13 +216,18 @@ function kept(list, one) {
 // why and unheard) is laid in its place (`kept`), and what whoever gave it is `told`:
 // that word, or, where its session had said first that it took it, that it's answered:
 // told the node's there, the foot said it may not have arrived under a Talk reading
-// answered (#9277's round). One its session took nothing of is told as the node's still,
-// that it went: told the session's, his words stayed in his field where its ask still
-// read the same, and nothing let them go after (#9285's round).
-function laid(list, sent, node) {
+// answered (#9277's round). Where it had said first that it took nothing of it, that it
+// was `refused`, with `foot`, the foot's sentence of it, or the why its Talk reads where
+// none is given, and whether the node put it: told the node's alone, the foot said sent
+// over a Talk reading not delivered (#9285's round).
+function laid(list, sent, node, foot) {
     const all = kept(list, put(sent, node.put, node.why, node.unheard));
     const now = all.find(other => other.at === sent.at && other.want === sent.want);
-    const took = now !== undefined && now.taken === true && now.untaken !== true;
+    if (now !== undefined && now.untaken === true) {
+        return { kept: all, told: { put: node.put === true, why: foot || now.why,
+            unheard: false, refused: true } };
+    }
+    const took = now !== undefined && now.taken === true;
     return { kept: all, told: took ? { put: true, why: "", unheard: false } : node };
 }
 

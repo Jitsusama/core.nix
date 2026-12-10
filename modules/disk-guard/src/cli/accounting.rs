@@ -210,6 +210,19 @@ fn counted_said(account: &Account) -> Vec<String> {
         .collect()
 }
 
+/// What each swap file on the disk holds now, of what it may.
+fn swapping(account: &Account) -> Vec<String> {
+    let said = |swap: &crate::accounting::Swap| {
+        format!(
+            "{} holds {} of swapped memory now, of the {} it may.",
+            swap.path.display(),
+            size(swap.used),
+            size(swap.bytes)
+        )
+    };
+    account.swap.iter().map(said).collect()
+}
+
 /// The account of the disk `path` is on.
 pub(super) fn account(
     env: &Env,
@@ -230,6 +243,7 @@ pub(super) fn account(
     if context.format().is_json() {
         let mut answer = account.json();
         answer["swap_peaks"] = peaks_said(&peaks).into();
+        super::budgets::json(env, &account, &mut answer);
         return context.answer_to(out, &answer).map_err(failed);
     }
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
@@ -298,19 +312,8 @@ pub(super) fn account(
             &[2],
         ));
     }
-    let swapping: Vec<String> = account
-        .swap
-        .iter()
-        .map(|swap| {
-            format!(
-                "{} holds {} of swapped memory now, of the {} it may.",
-                swap.path.display(),
-                size(swap.used),
-                size(swap.bytes)
-            )
-        })
-        .collect();
-    blocks.push(swapping);
+    blocks.extend(super::budgets::blocks(env, &account, context));
+    blocks.push(swapping(&account));
     if let Some(most) = peaks_in_words(&peaks).filter(|_| !account.swap.is_empty()) {
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }

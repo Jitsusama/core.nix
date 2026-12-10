@@ -170,6 +170,24 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
         assert line in words, words
 
 
+def test_an_account_says_what_is_within_its_budget_and_each_tree_past_what_one_may_hold(
+    laid_out: BaseMachine,
+) -> None:
+    """The machine's budgets are read beside a real count, by an account that isn't root."""
+    counted(laid_out)
+    said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
+    over = {(row["on"], row["item"]): row["over_bytes"] for row in said["budgets"]}
+    # The first is the guard's own line, the use that leaves the disk healthy.
+    assert over == {("healthy", None): 0, ("class", None): 0, ("item", "b"): MIB}, said
+    healthy = said["budgets"][0]
+    assert healthy["on"] == "healthy", said
+    assert healthy["bytes"] == said["used_bytes"], said
+    assert abs(healthy["budget_bytes"] - said["size_bytes"] * 3 // 4) <= 1, said
+    words = as_account(laid_out, f"{GUARD} account /home")
+    for line in ("HELD TO A BUDGET", "work trees: b", "One holds more than its machine says"):
+        assert line in words, words
+
+
 def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(
     laid_out: BaseMachine,
 ) -> None:

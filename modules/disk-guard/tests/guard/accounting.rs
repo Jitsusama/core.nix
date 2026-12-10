@@ -142,11 +142,11 @@ fn what_no_class_counted_is_the_data_stored_less_every_class() {
     );
 }
 
-const GIB: u64 = 1 << 30;
+pub(crate) const GIB: u64 = 1 << 30;
 
 /// A class as the machine's guard counts one that counts each folder
 /// in its root apart: `trees` work trees, the first holding most.
-fn trees(trees: u64) -> Class {
+pub(crate) fn trees(trees: u64) -> Class {
     Class {
         name: "work trees".to_owned(),
         own: 40 * GIB,
@@ -165,7 +165,7 @@ fn trees(trees: u64) -> Class {
 }
 
 /// A count of the disk numbered `disk`, ended at `at`.
-fn counted(disk: u64, at: f64) -> Counted {
+pub(crate) fn counted(disk: u64, at: f64) -> Counted {
     Counted {
         disk,
         at,
