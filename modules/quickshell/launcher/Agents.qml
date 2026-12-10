@@ -3005,6 +3005,12 @@ Provider {
     // says the rows changed, so one landing while Joel is inside Start New
     // Work is drawn there and then, not at the next opening.
     property var startPlaces: []
+    // Whether the node's list was as long as any is read, so may be short of a
+    // place (Wheres.heard's cut): the talk line then leaves a zone he names
+    // that isn't listed to the node to judge. It stands with the list it was
+    // heard with, so it's set at each list heard, the same rows or not, and
+    // kept where the node gave none.
+    property bool startPlacesCut: false
     property string startPlacesUnlisted: ""
     property bool startPlacesAsking: false
     // Whether they were asked since the launcher opened, so its rows made
@@ -3036,6 +3042,8 @@ Provider {
                 provider.startPlaces = heard.places;
                 provider.changed();
             }
+            if (heard.places !== null)
+                provider.startPlacesCut = heard.cut;
             provider.startPlacesUnlisted = heard.unlisted;
             if (heard.journal !== null)
                 console.info(`launcher: no places to start in: ${heard.journal}`);

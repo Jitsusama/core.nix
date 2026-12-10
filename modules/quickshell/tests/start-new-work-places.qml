@@ -169,10 +169,22 @@ QtObject {
         const listing = { places: [harness] };
         Expect.same("a list is listed and clears why the last went unlisted",
             Wheres.heard("no home", listing),
-            { places: [harness], unlisted: "", journal: null });
+            { places: [harness], cut: false, unlisted: "", journal: null });
+        // Counted as the node gave them: a list at its most with a row the shell can't
+        // list is still one that may be cut short of a place, which the talk line
+        // leaves to the node to judge (a council, 2026-12-10).
+        const most = Array.from({ length: 2000 }, (_, at) => at === 7
+            ? { folder: "not/whole", name: "left out" }
+            : { folder: `/home/j/world/zone-${at}`, name: `//zone/${at}` });
+        Expect.same("a list as long as any is read is cut, whatever of it can't be listed",
+            [Wheres.heard("", { places: most }).cut,
+                Wheres.heard("", { places: most }).places.length,
+                Wheres.heard("", { places: most.slice(1) }).cut,
+                Wheres.heard("", { places: most.concat(most) }).cut],
+            [true, 1999, false, true]);
         Expect.same("a new why keeps the last list and is journalled",
             Wheres.heard("", { error: { code: "unlisted", message: "no home" } }),
-            { places: null, unlisted: "no home", journal: "no home" });
+            { places: null, cut: false, unlisted: "no home", journal: "no home" });
         Expect.same("the same why again isn't journalled again",
             Wheres.heard("no home", { error: { message: "no home" } }).journal, null);
         Expect.same("a refusal giving no why still journals one",
@@ -180,7 +192,7 @@ QtObject {
             "the agents daemon gave no reason");
         Expect.same("no answer at all keeps the last list, and says the daemon isn't answering",
             Wheres.heard("", null),
-            { places: null, unlisted: "the agents daemon isn't answering",
+            { places: null, cut: false, unlisted: "the agents daemon isn't answering",
                 journal: "the agents daemon isn't answering" });
         Expect.same("a list the same as the last changes nothing drawn",
             Wheres.differs([harness], Wheres.listable([Object.assign({}, harness)])), false);
