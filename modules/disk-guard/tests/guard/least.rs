@@ -548,24 +548,35 @@ fn a_file_that_cant_be_read_is_left_as_it_is_and_nothing_kept_until_it_can() {
     {
         let said = said.lock().unwrap();
         assert_eq!(said.len(), 1, "said once over two beats: {said:?}");
-        let out = "so no day is kept until it reads, or is moved aside for the days to start again";
-        assert!(said[0].contains(out), "{said:?}");
+        // The day it begins it may pass at the next beat: no way out
+        // that costs the file's days is named yet.
+        let tried = "so no day is kept until it reads, which is tried again at each beat";
+        assert!(said[0].contains(tried), "{said:?}");
+        assert!(!said[0].contains("moved aside"), "{said:?}");
     }
-    // One that lasts stands in each day's log, said once that day.
+    // One that lasts stands in each day's log, said once that day,
+    // and from the day after with the way out.
     keeper.beat(DECEMBER_9 + DAY, reading.clone());
     keeper.beat(DECEMBER_9 + DAY + 30.0, reading.clone());
     {
         let said = said.lock().unwrap();
         assert_eq!(said.len(), 2, "again the day after, once: {said:?}");
-        assert_eq!(said[0], said[1], "the same line");
+        let out = "as since 2026-12-09, so no day is kept until it reads, or is moved aside for \
+                   the days to start again";
+        assert!(said[1].contains(out), "{said:?}");
     }
     // Once it reads, the keeper goes on from what it holds.
     fs::remove_dir(state.join(FILE)).unwrap();
     let before = least(&[(HOME, ONE, &[("2026-12-08", 600 * GIB)])]);
     fs::write(state.join(FILE), serde_json::to_string(&before).unwrap()).unwrap();
-    keeper.beat(DECEMBER_9 + 60.0, reading);
+    keeper.beat(DECEMBER_9 + 60.0, reading.clone());
     let both = days(&[("2026-12-08", 600 * GIB), ("2026-12-09", 700 * GIB)]);
     assert_eq!(load(&state).places[HOME].days, both, "its days kept");
+    // Which it says, the once, so the log shows the failure passed.
+    keeper.beat(DECEMBER_9 + 90.0, reading);
+    let said = said.lock().unwrap();
+    assert_eq!(said.len(), 3, "that it fails no longer, once: {said:?}");
+    assert!(said[2].contains("fails no longer"), "{said:?}");
 }
 
 #[test]
