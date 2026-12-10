@@ -906,6 +906,25 @@ fn a_room_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
     );
 }
 
+// Nothing in the log told a line held to its file's name from one
+// its file names nothing for, so whether a room's lines were named
+// as it dialled them was read from what followed (our council
+// 000032: F6 and F26). It says so as the link opens.
+#[test]
+fn a_room_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    named(home, &there);
+    let (_node, log) = Log::of(home);
+
+    log.says(
+        "wren is reached by a line of this node's SSH file that its file names so: it is held \
+         to that name before its hello",
+    );
+}
+
 // The name a file gives is its writer's word of one machine. A far
 // end that says another name than its line's is not that machine,
 // and two names for one line are no word at all: either is held to

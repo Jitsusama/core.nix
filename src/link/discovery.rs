@@ -1347,4 +1347,24 @@ mod tests {
             "a line the file names none for"
         );
     }
+
+    // A name is read the once, as its line is first dialled, and a
+    // last line no newline ends may be one caught half written: a
+    // name cut short would be read for good (our council 000032: F5,
+    // F12, F17 and F24).
+    #[test]
+    fn a_naming_line_no_newline_ends_names_nothing() {
+        let said = "mycelium@10.0.0.1\n# mycelium@10.0.0.1 is named wr";
+        assert_eq!(
+            named_in(said, "mycelium@10.0.0.1"),
+            BTreeSet::new(),
+            "a last line no newline ends is read as whole"
+        );
+        let whole = format!("{said}en\n");
+        assert_eq!(
+            named_in(&whole, "mycelium@10.0.0.1"),
+            BTreeSet::from(["wren".to_owned()]),
+            "once a newline ends it, it names"
+        );
+    }
 }
