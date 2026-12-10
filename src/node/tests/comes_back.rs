@@ -907,3 +907,65 @@ async fn a_hold_naming_its_session_by_its_logs_path_keeps_the_id_its_presence_sa
     );
     assert!(!kept.to_string().contains(".jsonl"), "no path: {kept}");
 }
+
+/// Stands `session` in `store` as one of skiff's that no hold seats:
+/// its process is none a hold here runs and, as a pi that runs, it
+/// names no wake file.
+fn stands_unseated(store: &Memory, dir: &Path, (session, address): (&str, &str)) {
+    let child = json!({"owner": {"pid": program(session) + 40_000}, "wake": null});
+    stands_in(store, dir, (session, address), "none", &child);
+}
+
+// The command's word seats a session only where nothing else could
+// be meant: a hold another session stands in runs that one, a
+// session two empty holds resume is neither's, a session a hold
+// seats by its process is that hold's, and a hosted one is its
+// host's.
+#[tokio::test]
+async fn a_commands_word_seats_no_session_where_another_could_be_meant() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let resuming = |session: &str| json!({"command": ["pi", "--session", session]});
+
+    // Its pi moved on: the hold seats another session by process.
+    holds(dir.path(), "x1", &resuming("s-x1"));
+    stands_in(
+        &store,
+        dir.path(),
+        ("s-x1-next", "LANE01"),
+        "x1",
+        &json!({}),
+    );
+    stands_unseated(&store, dir.path(), ("s-x1", "LANE02"));
+    // Two empty holds resume one session.
+    holds(dir.path(), "x2", &resuming("s-x2"));
+    holds(dir.path(), "x3", &resuming("s-x2"));
+    stands_unseated(&store, dir.path(), ("s-x2", "LANE03"));
+    // Seated by its process in one hold, named by another's command.
+    holds(dir.path(), "x4", &json!({}));
+    holds(dir.path(), "x5", &resuming("s-x4"));
+    stands_in(&store, dir.path(), ("s-x4", "LANE04"), "x4", &json!({}));
+    // A host runs it, and no window joins it.
+    holds(dir.path(), "x6", &resuming("s-x6"));
+    let hosted = json!({"hosted": {"host": "h-1"}, "owner": {"pid": 1}, "wake": null});
+    stands_in(&store, dir.path(), ("s-x6", "LANE05"), "none", &hosted);
+    looks(&skiff);
+
+    let kept = line(dir.path(), "x1").expect("the hold's line");
+    assert_eq!(
+        kept["session"],
+        json!("s-x1-next"),
+        "the one it runs: {kept}"
+    );
+    let kept = line(dir.path(), "x4").expect("the hold's line");
+    assert_eq!(kept["session"], json!("s-x4"), "{kept}");
+    for (id, why) in [
+        ("x2", "one of two holds that resume one session"),
+        ("x3", "the other of them"),
+        ("x5", "a hold naming a session another hold seats"),
+        ("x6", "a hold naming a session a host runs"),
+    ] {
+        assert_eq!(line(dir.path(), id), None, "{why} keeps no line");
+    }
+}
