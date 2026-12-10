@@ -8,11 +8,17 @@
 //! another cell than it did. Looking a cell over in the list of every
 //! cell (`:Explore`) makes it no buffer; opening it from there does.
 //!
-//! A buffer is a cell's address and nothing of what the node says of
-//! it, so one whose cell the node doesn't hold stays listed here, is
-//! said gone and passed over wherever the cells are asked of, and is
-//! found again where the node holds it once more. A buffer leaves
-//! the list by `:bd` alone, as one of his editor's does.
+//! A buffer is a cell's address and what its cell last said of
+//! itself while the node held it (`Was`): what it was called, its
+//! quest, its session, when a window last saw it held and, where one
+//! watched the node let it go, when that was. So one whose cell the
+//! node doesn't hold stays listed here and says what it was, since
+//! he can't be asked to remember what a bare address stood for
+//! (Joel, 2026-12-10: "have no clue what the session was because
+//! its title is gone"); it's passed over wherever the cells are
+//! asked of, and is found again where the node holds it once more.
+//! A buffer leaves the list by `:bd` alone, as one of his editor's
+//! does.
 //!
 //! The list outlives the window: it's kept in a file of the realm's
 //! under the state folder, written at each cell opened or taken off,
@@ -23,6 +29,17 @@
 //! reboot it holds none of his, and each is found again as it's
 //! started. Of two windows of one realm the one that changed its
 //! list last is the one the next window reads.
+//!
+//! A line of the file is a buffer: its address, then what it was,
+//! parted by tabs, each thing as `key=value`: `name`, `quest`,
+//! `session`, and `seen` and `gone` in seconds since 1970. A line
+//! that is an address alone, as every line was until 10 December
+//! 2026, is a buffer nothing is remembered of, and a key this
+//! portal doesn't know is passed over, so a later one may keep
+//! more. What a buffer was changes the list in nothing, so between
+//! the list's own changes it's written only while the file still
+//! holds this window's list, and the window that changed its list
+//! last stays the one read.
 //!
 //! So does the cell before: beside the list the realm keeps the cell
 //! its window shows and the one it showed before, written at each
@@ -38,18 +55,53 @@ use std::path::{Path, PathBuf};
 use crate::last;
 
 /// The most of the file that is read, in bytes: far past what the
-/// cells he is on at once could fill.
-const LONGEST: u64 = 32 * 1024;
+/// cells he is on at once could fill, each with what it was.
+const LONGEST: u64 = 64 * 1024;
+
+/// The most letters kept of anything a cell says of itself, as a
+/// name cut to fit a row is far under.
+const WORD: usize = 160;
 
 /// The longest an address kept may be, as the node's own are far
 /// under: a line longer names no cell.
 const ADDRESS: usize = 96;
+
+/// How old what the file says of when a buffer was last seen may
+/// grow, in seconds, before it's written again with nothing else
+/// of it changed.
+const STALE: i64 = 600;
+
+/// What a buffer's cell last said of itself while the node held it,
+/// and when that was: what the buffer says it was once the node
+/// holds no cell for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Was {
+    /// What it was called, as the list of cells named it.
+    pub name: String,
+    /// The quest it worked on, by id; empty where it said none.
+    pub quest: String,
+    /// Its session's id, by which the node may yet be asked of its
+    /// end.
+    pub session: String,
+    /// When a window last saw the node hold it, in seconds since
+    /// 1970.
+    pub seen: Option<i64>,
+    /// When a window watched the node let it go; none while it is
+    /// held, and none where no window was watching as it went.
+    pub gone: Option<i64>,
+}
 
 /// One buffer: a cell by its address, under the number it was given.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Buffer {
     pub number: u32,
     pub address: String,
+    /// What its cell last said of itself; none until a window has
+    /// seen the node hold it.
+    pub was: Option<Was>,
+    /// Whether this window has seen the node hold it and not let it
+    /// go since, which no file keeps.
+    held: bool,
 }
 
 /// The buffers, in the order of their numbers.
@@ -61,28 +113,65 @@ pub struct Buffers {
     /// The realm's file the list is kept in, or none where nothing
     /// names one: the list then lasts as long as the window does.
     kept: Option<PathBuf>,
+    /// When what each buffer was last went to the file, or would
+    /// have were the file this window's, in seconds since 1970.
+    written: i64,
+    /// When the node last answered again after a silence, as this
+    /// window heard it; none where it has never fallen silent.
+    back: Option<i64>,
 }
 
-/// The addresses a file of buffers names, a line each, in its order.
-/// One that can't be read names none, and a line that couldn't be an
-/// address is passed over.
-fn read(file: &Path) -> Vec<String> {
+/// Something a cell says of itself as it's kept: on one line, with
+/// nothing that steers a terminal or parts a line of the file, and
+/// no longer than a row could say.
+fn word(said: &str) -> String {
+    let plain = said.chars().map(|c| if c.is_control() { ' ' } else { c });
+    let kept: String = plain.take(WORD).collect();
+    kept.trim().to_owned()
+}
+
+/// The buffer a line of the file names: its address, and what it
+/// was where the line says anything of that. None where the line's
+/// first word couldn't be an address.
+fn buffer(line: &str) -> Option<(String, Option<Was>)> {
+    let mut words = line.split('\t');
+    let address = words.next()?.trim();
+    let blank = |c: char| c.is_whitespace() || c.is_control();
+    if address.is_empty() || address.len() > ADDRESS || address.contains(blank) {
+        return None;
+    }
+    let mut was = None;
+    for (key, value) in words.filter_map(|word| word.split_once('=')) {
+        let was = was.get_or_insert_with(Was::default);
+        match key {
+            "name" => was.name = word(value),
+            "quest" => was.quest = word(value),
+            "session" => was.session = word(value),
+            // A time that is no number is as none kept.
+            "seen" => was.seen = value.trim().parse().ok(),
+            "gone" => was.gone = value.trim().parse().ok(),
+            _ => {}
+        }
+    }
+    Some((address.to_owned(), was))
+}
+
+/// The buffers a file names, a line each, in its order. One that
+/// can't be read names none, and a line that names no cell is
+/// passed over.
+fn read(file: &Path) -> Vec<(String, Option<Was>)> {
     let mut kept = String::new();
     // What can't be read, or isn't text, leaves nothing read.
     let _ = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
-    let word = |line: &&str| {
-        let blank = |c: char| c.is_whitespace() || c.is_control();
-        !line.is_empty() && line.len() <= ADDRESS && !line.contains(blank)
-    };
-    let lines = kept.lines().map(str::trim).filter(word);
-    lines.map(str::to_owned).collect()
+    kept.lines().filter_map(buffer).collect()
 }
 
 /// The cell to go back to from `shown` as a window opens on it, by
 /// what the realm's last window kept in `file`: the cell that one
 /// showed, or where this is that cell, the one it showed before.
 pub fn before(file: Option<&Path>, shown: &str) -> Option<String> {
-    read(file?).into_iter().find(|address| address != shown)
+    let kept = read(file?).into_iter().map(|(address, _)| address);
+    kept.into_iter().find(|address| address != shown)
 }
 
 /// Keeps in `file` the cell a window shows and the one it showed
@@ -102,22 +191,54 @@ impl Buffers {
     pub fn kept(file: Option<PathBuf>) -> Self {
         let mut buffers = Self::default();
         let named = file.as_deref().map(read).unwrap_or_default();
-        for address in &named {
-            buffers.opened(address);
+        for (address, was) in named {
+            let listed = buffers.listed.len();
+            buffers.opened(&address);
+            // An address named twice is the buffer its first line
+            // says.
+            if let Some(buffer) = buffers.listed.get_mut(listed) {
+                buffer.was = was;
+            }
         }
         buffers.kept = file;
         buffers
     }
 
-    /// Writes the list where it's kept, each address on a line.
+    /// Writes the list where it's kept, a buffer on each line: its
+    /// address, and after it what it was, where anything is
+    /// remembered of it.
     fn keep(&self) {
         let Some(file) = &self.kept else { return };
         let mut lines = String::new();
-        for address in self.addresses() {
-            // Writing to a string can't fail.
-            let _ = writeln!(lines, "{address}");
+        for buffer in &self.listed {
+            lines.push_str(&buffer.address);
+            if let Some(was) = &buffer.was {
+                let (name, quest, session) = (&was.name, &was.quest, &was.session);
+                // Writing to a string can't fail.
+                let _ = write!(lines, "\tname={name}\tquest={quest}\tsession={session}");
+                for (key, at) in [("seen", was.seen), ("gone", was.gone)] {
+                    if let Some(at) = at {
+                        let _ = write!(lines, "\t{key}={at}");
+                    }
+                }
+            }
+            lines.push('\n');
         }
         last::write_whole(file, &lines);
+    }
+
+    /// Writes what each buffer was where the file still holds this
+    /// window's list: what a cell says of itself changes the list
+    /// in nothing, so it's never written over the list another
+    /// window of the realm's changed since.
+    fn keep_while_ours(&mut self, now: i64) {
+        self.written = now;
+        let Some(file) = &self.kept else { return };
+        let theirs = read(file);
+        let theirs = theirs.iter().map(|(address, _)| address.as_str());
+        if theirs.eq(self.addresses()) {
+            self.keep();
+        }
     }
 
     /// Lists the cell at `address` as one he opened, under the next
@@ -130,6 +251,8 @@ impl Buffers {
         self.listed.push(Buffer {
             number: self.given,
             address: address.to_owned(),
+            was: None,
+            held: false,
         });
         self.keep();
         self.given
@@ -142,6 +265,67 @@ impl Buffers {
         self.listed.retain(|buffer| buffer.address != address);
         self.keep();
         Some(number)
+    }
+
+    /// What the cell of the buffer at `address` last said of itself
+    /// while the node held it; none where no window has seen it
+    /// held since such things were kept.
+    pub fn was(&self, address: &str) -> Option<&Was> {
+        let mut listed = self.listed.iter();
+        let buffer = listed.find(|buffer| buffer.address == address)?;
+        buffer.was.as_ref()
+    }
+
+    /// Notes what the node says of each buffer's cell as of `now`:
+    /// `says` gives what a cell is called, its quest and its session
+    /// where the node holds it, and none where it doesn't. A cell
+    /// held is seen now and gone no more; one this window saw held
+    /// and the node holds no longer went now; one it never saw held
+    /// went at no time it can say, so when it was last seen stands
+    /// alone. It's kept as any of that changes, and else once what
+    /// the file says of when they were seen has grown old.
+    pub fn heard(&mut self, says: impl Fn(&str) -> Option<Was>, now: i64) {
+        let mut moved = false;
+        for buffer in &mut self.listed {
+            let Some(said) = says(&buffer.address) else {
+                if std::mem::take(&mut buffer.held) {
+                    let was = buffer.was.get_or_insert_with(Was::default);
+                    was.gone = Some(now);
+                    moved = true;
+                }
+                continue;
+            };
+            let said = Was {
+                name: word(&said.name),
+                quest: word(&said.quest),
+                session: word(&said.session),
+                seen: Some(now),
+                gone: None,
+            };
+            let same = buffer.was.as_ref().is_some_and(|was| {
+                let stood = (&was.name, &was.quest, &was.session, was.gone);
+                stood == (&said.name, &said.quest, &said.session, None)
+            });
+            moved |= !same || !buffer.held;
+            buffer.held = true;
+            buffer.was = Some(said);
+        }
+        if moved || now - self.written >= STALE {
+            self.keep_while_ours(now);
+        }
+    }
+
+    /// Notes that the node answers again after a silence, as of
+    /// `now`: for a while from then a cell it doesn't hold may only
+    /// be one it has yet to hear of again.
+    pub fn came_back(&mut self, now: i64) {
+        self.back = Some(now);
+    }
+
+    /// When the node last answered again after a silence, as this
+    /// window heard it.
+    pub fn back(&self) -> Option<i64> {
+        self.back
     }
 
     /// The number the cell at `address` is listed under.
@@ -306,6 +490,160 @@ mod tests {
         assert_eq!(before(file, "ROOMS1"), mirror, "written to another");
         let other = state.last("work").beside("alternate");
         assert_eq!(before(other.as_deref(), "ROOMS1"), None, "another realm's");
+    }
+
+    /// What a cell says of itself while the node holds it.
+    fn says(name: &str, quest: &str, session: &str) -> Was {
+        Was {
+            name: name.to_owned(),
+            quest: quest.to_owned(),
+            session: session.to_owned(),
+            ..Was::default()
+        }
+    }
+
+    #[test]
+    fn a_buffer_keeps_what_its_cell_was_for_the_realm_s_next_window_to_say_of_it() {
+        let state = State::of("buffers-was");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut buffers = Buffers::kept(file());
+        buffers.opened("GATE01");
+        buffers.opened("MIRROR");
+        assert_eq!(buffers.was("GATE01"), None, "nothing is said of it yet");
+        // The node holds both: what each says of itself is kept.
+        let gate = says("Gate on a Room", "QEST-GATE", "s1");
+        let mirror = says("The Mirror\tBuilds\n", "", "s2");
+        let both = |address: &str| match address {
+            "GATE01" => Some(gate.clone()),
+            _ => Some(mirror.clone()),
+        };
+        buffers.heard(both, 1_000);
+        let was = buffers.was("GATE01").expect("what the gate was");
+        assert_eq!(was.name, "Gate on a Room", "what it was called");
+        assert_eq!((was.seen, was.gone), (Some(1_000), None), "it is held");
+        assert_eq!(
+            read(),
+            "GATE01\tname=Gate on a Room\tquest=QEST-GATE\tsession=s1\tseen=1000\n\
+             MIRROR\tname=The Mirror Builds\tquest=\tsession=s2\tseen=1000\n",
+            "a line a buffer, its address first and what it was after"
+        );
+        // The node lets the gate go while the window watches: when
+        // is kept, and what it was called stands.
+        let mirror_alone = |address: &str| (address == "MIRROR").then(|| mirror.clone());
+        buffers.heard(mirror_alone, 1_090);
+        let next = Buffers::kept(file());
+        let was = next.was("GATE01").expect("what the gate was");
+        assert_eq!(was.name, "Gate on a Room", "its name outlives its cell");
+        assert_eq!(was.quest, "QEST-GATE", "and its quest");
+        assert_eq!(was.session, "s1", "and its session");
+        assert_eq!(
+            (was.seen, was.gone),
+            (Some(1_000), Some(1_090)),
+            "when it went"
+        );
+        // One a window finds not held, having watched nothing, went
+        // at no time it can say: when it was last seen stands alone.
+        let mut next = next;
+        next.heard(|_| None, 5_000);
+        let was = next.was("MIRROR").expect("what the mirror was");
+        assert_eq!(
+            (was.seen, was.gone),
+            (Some(1_090), None),
+            "nothing was watched"
+        );
+        // Held again, it is gone no more, under the name it has now.
+        let renamed = says("Gate on Two Rooms", "QEST-GATE", "s1");
+        next.heard(
+            |address| (address == "GATE01").then(|| renamed.clone()),
+            6_000,
+        );
+        let was = next.was("GATE01").expect("what the gate is");
+        assert_eq!(was.name, "Gate on Two Rooms", "as it is called now");
+        assert_eq!((was.seen, was.gone), (Some(6_000), None), "held again");
+        assert!(
+            read().starts_with("GATE01\tname=Gate on Two Rooms\t"),
+            "kept"
+        );
+    }
+
+    #[test]
+    fn a_file_of_addresses_alone_still_reads_and_a_word_not_known_is_passed_over() {
+        let state = State::of("buffers-old");
+        let file = state.last("home").beside("buffers").expect("a file");
+        fs::create_dir_all(file.parent().expect("its folder")).expect("it's made");
+        // As every line was until what a buffer was came to be kept.
+        fs::write(&file, "GATE01\nMIRROR\n").expect("it's written");
+        let buffers = Buffers::kept(Some(file.clone()));
+        let listed: Vec<&str> = buffers.addresses().collect();
+        assert_eq!(listed, ["GATE01", "MIRROR"], "each a buffer still");
+        assert_eq!(buffers.was("GATE01"), None, "with nothing remembered");
+        // A word a later portal keeps is passed over, one with no
+        // key too, and a time that is none is as none kept.
+        let lines = "GATE01\tname=Gate on a Room\tended=closed\tloose\tseen=soon\tgone=7\n";
+        fs::write(&file, lines).expect("it's written");
+        let buffers = Buffers::kept(Some(file));
+        let was = buffers.was("GATE01").expect("what the gate was");
+        assert_eq!(was.name, "Gate on a Room", "the words known are read");
+        assert_eq!((was.seen, was.gone), (None, Some(7)), "each time by itself");
+    }
+
+    #[test]
+    fn what_a_buffer_was_is_kept_only_while_the_file_holds_this_window_s_own_list() {
+        let state = State::of("buffers-two");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut first = Buffers::kept(file());
+        first.opened("GATE01");
+        // Another window of the realm changes its list last: the
+        // file is its list from then.
+        let mut second = Buffers::kept(file());
+        second.opened("MIRROR");
+        let theirs = read();
+        assert_eq!(theirs, "GATE01\nMIRROR\n", "the second window's list");
+        // What the first window's buffer says of itself is no change
+        // to its list, so the second's list stands for the next.
+        let gate = says("Gate on a Room", "", "s1");
+        first.heard(|_| Some(gate.clone()), 1_000);
+        assert_eq!(read(), theirs, "the list last changed was written over");
+        assert_eq!(
+            first.was("GATE01").map(|was| was.name.as_str()),
+            Some("Gate on a Room")
+        );
+        // Its own next change writes its list, and what each was.
+        first.opened("ROOMS1");
+        assert_eq!(
+            read(),
+            "GATE01\tname=Gate on a Room\tquest=\tsession=s1\tseen=1000\nROOMS1\n"
+        );
+        // A cell that says the same again is written again only once
+        // what's kept of when it was seen is ten minutes old.
+        first.heard(
+            |address| (address == "GATE01").then(|| gate.clone()),
+            1_000 + STALE - 1,
+        );
+        assert!(
+            read().contains("seen=1000\n"),
+            "written at each thing heard"
+        );
+        first.heard(
+            |address| (address == "GATE01").then(|| gate.clone()),
+            1_000 + STALE,
+        );
+        assert!(
+            read().contains(&format!("seen={}\n", 1_000 + STALE)),
+            "never written"
+        );
+    }
+
+    #[test]
+    fn a_node_just_back_from_silence_is_told_from_one_that_never_left() {
+        let mut buffers = of(&["GATE01"]);
+        assert_eq!(buffers.back(), None, "it never left");
+        buffers.came_back(2_000);
+        assert_eq!(buffers.back(), Some(2_000), "when it came back");
     }
 
     fn of(addresses: &[&str]) -> Buffers {
