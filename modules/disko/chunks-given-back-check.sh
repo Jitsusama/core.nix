@@ -108,6 +108,45 @@ disk 950 0 "0 killed-by-day" "5 50"
 give
 expect "0 5 " 0 "a step killed before 06:00 is passed for the next"
 expect_said "was killed, so the next step is tried" "a step killed before 06:00 says so"
+expect_unsaid "is at the machine" "a night nobody came to says nothing of anybody"
+
+# One that something else kills as it runs dies of the signal, and bash
+# drops a job that did from its table: how it ended is asked by number.
+disk 950 0 "0 dies" "5 50"
+give
+expect "0 5 " 0 "a step something else kills as it runs is passed for the next"
+expect_said "was killed, so the next step is tried" \
+  "a step something else killed as it ran says it was killed"
+
+# A night with nothing to balance asks for nowhere to keep a step's
+# words, and one with a step to run and nowhere says so in its own.
+disk 950 50
+chmod 555 "$work/kept"
+give
+expect "" 0 "a night with nothing to balance needs nowhere to keep a step's words"
+
+# Root writes and looks where the mode says nobody may, so the next two
+# are an account's to run.
+account=$(id -u)
+if [ "$account" -ne 0 ]; then
+  disk 950 0 "0 50"
+  chmod 555 "$work/kept"
+  give
+  expect "" 1 "a night with nowhere to keep a step's words balances nothing and fails"
+  expect_said "what a step says can't be kept under $work/kept, so nothing is balanced" \
+    "a night with nowhere to keep a step's words says so"
+
+  # An account's folder that can't be looked in may hold a mark. It
+  # stays so all night: the stand-in for sleep can take no mark from it.
+  disk 950 20 "0 30"
+  echo 100000 >"$work/stays"
+  chmod 000 "$work/run/1000"
+  CLOCK=05:59:00 give
+  chmod 700 "$work/run/1000"
+  expect "" 0 "a folder that can't be looked in for a mark is taken for someone there"
+  expect_said_once "$work/run/1000/ can't be looked in for a mark, so someone is taken to be" \
+    "a folder that can't be looked in for a mark is said once"
+fi
 
 disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 ends"
 CLOCK=05:30:00 give
@@ -310,6 +349,7 @@ CLOCK=05:59:00 give
 expect "" 0 "a night someone is at the machine until 06:00 balances nothing and ends well"
 expect_said "someone was at the machine until 06:00 with 20 GiB in no chunk" \
   "a night someone is at the machine until 06:00 says so"
+expect_unsaid "balancing goes on" "a wait that 06:00 ended doesn't say balancing goes on"
 expect_said "the rest waits for the next night" \
   "a night someone is at the machine until 06:00 says when the rest runs"
 
@@ -345,8 +385,10 @@ someone 2
 hold 2
 give
 expect "0 0 5 " 0 "a step ended is run again, and the steps after it follow"
-expect_said_once "someone is at the machine, so balancing waits for them to go" \
-  "a night that waits twice says that it waits once"
+expect_said_times 2 "someone is at the machine, so balancing waits for them to go" \
+  "a night that waits twice says as each wait begins that it waits"
+expect_said_times 2 "nobody is at the machine now, so balancing goes on" \
+  "a night that waits twice says as each wait ends that balancing goes on"
 
 disk 950 20 "0 comes+30" "5 30"
 give
@@ -386,7 +428,9 @@ expect_ended "0 " "a step under way as someone comes is ended though it frees en
 expect_said "50 GiB is in no chunk now, after chunks up to 0% full" \
   "a step ended with enough freed says what is in no chunk"
 
-# Under the real timeout, the program the signal passes through.
+# Under the real timeout, the program the signal passes through: the
+# step dies of the signal and timeout of the same after it, as on a
+# machine, and bash says nothing of its own of a job that did.
 disk 950 20 "0 30"
 hold 2
 : >"$work/real-timeout"
@@ -395,6 +439,7 @@ expect "0 0 " 0 "a step under the real timeout is ended as someone comes, and ru
 expect_ended "0 " "the script's signal reaches a step through timeout"
 expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
   "a step ended through timeout says so"
+expect_unsaid "Terminated" "a step ended through timeout leaves no line of bash's own"
 
 # The script ended with a step under way, as a hand at its terminal
 # ends it. Both waits ask twenty times a second, a minute at most: the
@@ -413,15 +458,6 @@ until [ -e "$work/begun" ]; do
   fi
   "$real_sleep" 0.05
 done
-# As it runs, the step's words are kept where memory holds them, and
-# not where a temporary file falls on the disk.
-kept=$(ls -A "$work/kept")
-fallen=$(ls -A "$work/tmp")
-if [ -z "$kept" ] || [ -n "$fallen" ]; then
-  echo "a step's words are kept under the runtime folder, but it held '$kept'" \
-    "and a temporary file fell on the disk as '$fallen'"
-  exit 1
-fi
 kill -TERM "$script"
 wait "$script" || true
 tries=0
@@ -453,6 +489,16 @@ expect "m10 m10 " 0 "a metadata step under way as someone comes is run again onc
 expect_ended "m10 " "a metadata step under way as someone comes to the machine is ended"
 expect_said "balancing metadata chunks up to 10% full was ended as someone came to the machine" \
   "a metadata step ended for someone who came says so"
+
+# Ended having packed enough, it isn't waited to be run again.
+disk 950 50 "m10 21"
+metadata 48 22
+hold 100000 21
+give
+expect "m10 " 0 "a metadata step ended having packed enough is the last"
+expect_said "5 GiB is empty in metadata chunks now, after chunks up to 10% full" \
+  "a metadata step ended having packed enough says what is empty"
+expect_unsaid "balancing waits" "a metadata step ended having packed enough waits for nobody"
 
 # A wait is hours of someone's writes: what is in no chunk is read
 # again after it, and short, data chunks are balanced.

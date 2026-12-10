@@ -125,9 +125,31 @@
       service = machine.config.systemd.services.chunks-given-back.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
       inherit (timer) timerConfig;
+      # What would keep the unit from seeing an account's mark: a setting
+      # that hides the accounts' runtime folders or puts others in their
+      # place, and one that runs it as an account that may not look in
+      # them. One set to false hides nothing.
+      hides =
+        name:
+        (service.${name} or false) != false
+        && (service.${name} or false) != "no"
+        && (service.${name} or false) != "off";
+      unseen = lib.filter hides [
+        "PrivateUsers"
+        "ProtectHome"
+        "DynamicUser"
+        "User"
+        "InaccessiblePaths"
+        "TemporaryFileSystem"
+        "RootDirectory"
+        "RootImage"
+      ];
     in
     holds "chunks-are-given-back-each-night"
-      "The root's empty data chunks aren't given back by night, bounded and behind other work."
+      (
+        "The root's empty chunks aren't given back each night by a bounded unit behind other"
+        + " work, which keeps a step's words in its runtime folder and can see each account's mark."
+      )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
         && service.Type == "oneshot"
@@ -138,10 +160,8 @@
         && service.TimeoutStartSec == "6h 5min"
         && service.IOWeight == 1
         && service.CPUWeight == 1
-        && service.RuntimeDirectory == "chunks-given-back"
-        && !(service.PrivateUsers or false)
-        && !(service ? ProtectHome)
-        && !(service ? InaccessiblePaths)
+        && (service.RuntimeDirectory or "") == "chunks-given-back"
+        && unseen == [ ]
       );
 }
 # What follows builds Linux's disk unlocking, which a Mac has none of.

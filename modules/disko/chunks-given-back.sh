@@ -56,7 +56,7 @@
 # until two minutes without one, and for as long as a video or a call
 # keeps the screen by Wayland's inhibitor (../swayidle/away.sh). So it
 # starts no step while a mark is up, asking again each half minute and
-# saying once that it waits, and a step under way is ended, as 06:00
+# saying as each wait begins and ends, and a step under way is ended, as 06:00
 # ends one, within two seconds of the mark coming up, and run again
 # once it is gone. A night someone is there until 06:00 says so and
 # ends well. A machine with no watcher has no mark, and nobody at it.
@@ -129,11 +129,12 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 
 # What a step's btrfs says, kept in a file since the step runs beside
 # the asking that may end it: in memory, under /run, since a disk this
-# is run to mend may take no new file. A script that ends with a step
-# under way ends the step with it, by the signal 06:00 ends one with:
-# left to run, it would yield to nobody. Only a step bash still holds
-# as running is signalled, never a number it has let go.
-heard=$(mktemp -p "${RUNTIME_DIRECTORY:-/run}" chunks-given-back.XXXXXX)
+# is run to mend may take no new file, and made as the first step
+# begins, so a run that balances nothing makes none. A script that ends
+# with a step under way ends the step with it, by the signal 06:00 ends
+# one with: left to run, it would yield to nobody. Only a step bash
+# still holds as running is signalled, never a number it has let go.
+heard=""
 trap 'kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
   say_under' EXIT
@@ -209,12 +210,27 @@ read_clock() {
 
 # Reads into there whether someone is at the machine: 1 while any
 # account's mark is up, and 0 with none. Root reads no file an account
-# wrote but the mark's name.
+# wrote but the mark's name. An account's folder it can't look in, as
+# a unit made another account's couldn't, is taken for someone there
+# and said once: taken for nobody, it would balance under them.
+unseen=0
 read_someone() {
-  local mark
+  local folder
   there=0
-  for mark in "$runtime"/*/someone-at-the-machine; do
-    if [ -e "$mark" ]; then
+  for folder in "$runtime"/*/; do
+    if [ ! -d "$folder" ]; then
+      continue
+    fi
+    if [ ! -x "$folder" ]; then
+      there=1
+      if [ "$unseen" -eq 0 ]; then
+        echo "$folder can't be looked in for a mark, so someone is taken to be" \
+          "at the machine" >&2
+        unseen=1
+      fi
+      return
+    fi
+    if [ -e "${folder}someone-at-the-machine" ]; then
       there=1
       return
     fi
@@ -225,11 +241,13 @@ read_someone() {
 # reads the clock into left as read_clock does: it comes back with
 # nobody there, or with left 0 once 06:00 came. It reads into waited
 # whether it waited at all, and into came what ended the night at
-# 06:00, that alone or someone there until it. That it waits is said
-# once a night. With under UNDER bytes in no chunk, read into free at
+# 06:00, that alone or someone there until it. Each wait says as it
+# begins that it waits and as it ends that balancing goes on, so the
+# journal's times say which steps ran beside whose stay: a line each
+# two minutes at the most, the mark's own pace. With under UNDER bytes
+# in no chunk, read into free at
 # each ask since someone's writes take room as it waits, it comes back
 # with someone there, and paced 1; an UNDER of 0 waits whatever is there.
-waits=0
 await_turn() {
   local under=$1
   waited=0
@@ -245,6 +263,9 @@ await_turn() {
       return
     fi
     if [ "$there" -eq 0 ]; then
+      if [ "$waited" -eq 1 ]; then
+        echo "nobody is at the machine now, so balancing goes on"
+      fi
       return
     fi
     if [ "$under" -gt 0 ]; then
@@ -254,9 +275,8 @@ await_turn() {
         return
       fi
     fi
-    if [ "$waits" -eq 0 ]; then
+    if [ "$waited" -eq 0 ]; then
       echo "someone is at the machine, so balancing waits for them to go"
-      waits=1
     fi
     waited=1
     sleep 30
@@ -273,23 +293,35 @@ await_turn() {
 # comes ends, and 0 for one run with them there.
 balance_step() {
   local kind=$1 full=$2 onward=$3 most=$4 yields=$5
-  local filter=-dusage said status=0 running yielded=0
+  local filter=-dusage said status=0 running step yielded=0
   if [ "$kind" = metadata ]; then
     filter=-musage
   fi
   moved=0
+  if [ -z "$heard" ]; then
+    if ! heard=$(mktemp -p "${RUNTIME_DIRECTORY:-/run}" chunks-given-back.XXXXXX); then
+      echo "what a step says can't be kept under ${RUNTIME_DIRECTORY:-/run}," \
+        "so nothing is balanced" >&2
+      exit 1
+    fi
+  fi
   # What btrfs says is kept to tell a step that failed for want of room,
   # the one failure that shows the chunks are full, and said after it. In
   # the C locale, so the error reads the same whatever the machine's.
   LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start \
     "$filter=$full,limit=$most" "$mount" >"$heard" 2>&1 &
+  step=$!
   # Someone who comes to the machine ends the step under way, by the
   # signal timeout itself sends at 06:00: timeout passes it on, and
   # kills a minute later a step that outlives it. Asked every two
   # seconds, which a key is answered within. The step is asked after
   # and signalled as the job bash holds it as, since bash lets go of
   # a step's number as the step ends, and the number may be another
-  # program's by the next ask.
+  # program's by the next ask. How it ended is asked by its number,
+  # though, which bash answers from its own record of its children and
+  # never from the kernel: a job a signal killed is dropped from bash's
+  # table as bash notes it, and asked for as a job is no job at all,
+  # which read as a failure where the step was killed.
   while :; do
     running=$(jobs -pr)
     if [ -z "$running" ]; then
@@ -305,7 +337,7 @@ balance_step() {
     fi
     sleep 2
   done
-  wait %% || status=$?
+  wait "$step" || status=$?
   said=$(<"$heard")
   if [ -n "$said" ]; then
     printf '%s\n' "$said"
