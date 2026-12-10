@@ -2502,28 +2502,72 @@ def ebb_listed(shell: Shell) -> str:
     return row_listed(shell, "Ebb Tide")
 
 
-def ebb_reopened_gone(shell: Shell) -> None:
-    """Reopen Ebb Tide from outside, its folder gone since it was listed, which tells on."""
+def ebb_reopened_gone(shell: Shell, *, terminal: bool = False) -> None:
+    """Reopen Ebb Tide from outside, its folder gone since it was listed, which tells on.
+
+    By its id, as the catalogue's run walks it, or, `terminal`, by the steady ids its id is
+    made of, as a terminal's `launcher do` walks one it is sure of.
+    """
     ebb = ebb_listed(shell)
     EBB_FOLDER.rmdir()
-    did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
+    if terminal:
+        asked = json.dumps({"path": ebb.split("\u203a"), "sure": True})
+        did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+    else:
+        did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
     assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
 
 
-def told_shut(shell: Shell) -> None:
+def told_shut(shell: Shell, *, terminal: bool = False) -> None:
     """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
 
     Agents says the folder is gone the next time the launcher opens, a word told while shut:
     one more than waited before, so a word an earlier case left isn't taken for it. The
-    reopen waits for the launcher to be gone, its walk over by then, and runs as walked all
-    the same, once: what it starts reads that it was none of his Return's.
+    reopen waits for the launcher to be gone, its walk over by then, and is run by the road
+    a walked act is run by, once, whichever asked it (`terminal`, ebb_reopened_gone): the
+    count says which road ran it, not what the act read as it ran.
     """
     stood = shell.showing()
     before = stood["toldWaiting"]
-    ebb_reopened_gone(shell)
+    ebb_reopened_gone(shell, terminal=terminal)
     shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1)
     ran = shell.showing()["laterWalked"] - stood["laterWalked"]
     assert ran == 1, f"a reopen walked from outside ran as walked {ran} times, not once"
+
+
+@contextlib.contextmanager
+def ebb_to_reopen(shell: Shell) -> Iterator[None]:
+    """Keep Ebb Tide among the sessions to reopen, its folder there, and take both back."""
+    kept = RESTORE.read_text()
+    restore = json.loads(kept)
+    restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
+    EBB_FOLDER.mkdir(parents=True, exist_ok=True)
+    RESTORE.write_text(json.dumps(restore))
+    try:
+        yield
+    finally:
+        RESTORE.write_text(kept)
+        with contextlib.suppress(FileNotFoundError):
+            EBB_FOLDER.rmdir()
+        shell.close_launcher()
+
+
+def test_a_later_act_a_terminal_does_runs_as_walked_as_the_catalogues_does(shell: Shell) -> None:
+    """A reopen a terminal's `launcher do` asks runs as walked once the launcher is gone.
+
+    Both roads from outside put such an act off until the launcher is gone, their walks
+    answered by then. The catalogue's run named its walk to that wait and the terminal's
+    did not, so its act ran as his own Return, and what it started read so (a council,
+    2026-12-10). The word it tells is let go by a key after, so no later case counts it.
+    """
+    gone = "~/trees/ebb-tide is gone"
+    with ebb_to_reopen(shell):
+        told_shut(shell, terminal=True)
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+        shell.send_chars("x")
+        shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
 
 
 # What the foot says of a look a link names before For You has heard its looks (on:waiting).
@@ -6503,6 +6547,28 @@ def stepped_into_its_acts(shell: Shell, name: str) -> None:
     shell.launcher_until(lambda shown: "Go To" in shown["rows"])
 
 
+def walked_go_to_unheard_stays_shut(shell: Shell, name: str) -> None:
+    """Walk the Go To of a session not heard yet from outside, the launcher shut: it stays so.
+
+    The act waits for the launcher to be gone and runs as walked, so its why is told to its
+    walk, answered by then, and the journal alone says it was refused. Opened to say it, as
+    his own Go To is, the launcher came up over what he typed in, its first keys held back
+    and its foot empty, the why dropped as a walk's is (a council, 2026-12-10).
+    """
+    since = shell.mark()
+    asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
+    did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+    assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
+    refused = "run once the launcher was gone, was refused as it ran"
+    deadline = time.monotonic() + 30
+    while refused not in launcher_on_niri.logged_since(shell, since):
+        assert time.monotonic() < deadline, f"the journal never said it refused: {shell.tail()}"
+        time.sleep(0.2)
+    shown = shell.showing()
+    up = shown["open"] or shown["opening"]
+    assert not up, f"a walked Go To's refusal opened the launcher, saying {shown['saying']}"
+
+
 def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_session(
     shell: Shell,
 ) -> None:
@@ -6549,6 +6615,7 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
             )
             assert "ended" not in early, f"it was said ended on no evidence: {early}"
             shell.close_launcher()
+            walked_go_to_unheard_stays_shut(shell, "Early Quest")
             # A link's Go To and its carry, asked meanwhile of a session nothing names, say the
             # same: whichever key asks, nothing has said it ended.
             for verb in ("goTo", "carryTo"):

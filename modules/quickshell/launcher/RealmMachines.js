@@ -140,15 +140,30 @@ function startNote(placed, record, place) {
     return record ? side(record, place) : "";
 }
 
-// The folder a start on a machine names: `folder` on one of his own, and
-// none on a room, which holds none of his folders, so its node begins the
-// session at its home on purpose. Naming his folder there began it at
-// home too, by a fall the node is dropping for a refusal (KP0L6A,
-// 2026-12-10). A room is a machine whose record says `worker`, the word
-// of the node that reached it and never the machine's own; one with no
-// record names none either, nothing saying it holds his.
+// Whether a machine's record says it is lent or paid for and none of his
+// own: the node reached it as a worker, which it marks `worker` and never
+// takes from the machine's own word, or the machine declares a cost or a
+// time it leaves. The three signs cadence reads the same records by
+// (modules/cadence's carried.rs), so the two say one thing of a machine:
+// read by `worker` alone, a room another of his nodes made, declaring its
+// cost, was his own here and a worker there (a council, 2026-12-10).
+function lent(record) {
+    const declared = record?.declared ?? null;
+    return record?.worker === true || declared?.costs_money === true
+        || (declared?.leaves_at ?? null) !== null;
+}
+
+// The folder a start on a machine names: none on one that's lent, which
+// holds none of his folders, so its node begins the session at its home
+// on purpose, and `folder` on any other. Naming his folder there began it
+// at home too, by a fall the node is dropping for a refusal (KP0L6A,
+// 2026-12-10). A machine with no record is named the folder: named none,
+// a start on one of his own began at its home with nothing said, where a
+// folder a machine lacks is refused in words he can read (a council,
+// 2026-12-10). And this machine is named it whatever it is, since the
+// folder is its own and a start here opens its window in it.
 function startsIn(record, folder) {
-    return record?.worker === true || (record ?? null) === null ? "" : folder;
+    return lent(record) && record?.here !== true ? "" : folder;
 }
 
 // The machines in the order they're listed: this one first, then those

@@ -101,7 +101,8 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 2M /dev/urandom > trees/plain/file"
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
-        " && head -c 1M /dev/urandom > lone && ln lone lone-again"
+        " && mkdir -p .local/state/kept && head -c 1M /dev/urandom > .local/state/kept/file"
+        " && head -c 1M /dev/urandom > lone && ln lone lone-again && ln lone lone-too"
         " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
         " && ln -s linked-to linked && mkdir scratch/quest-2"
         f" && for n in $(seq {SMALL_FILES}); do"
@@ -157,8 +158,11 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "swap files")["own_bytes"] == 64 * MIB, said
     assert held(said, "swap files")["roots"] == ["/home/swap/swapfile"], said
     assert held(said, "A lone file")["own_bytes"] == MIB, said
-    # The account's notes, what the link leads to, and what its guard and manager keep there.
+    # The account's notes and what the link leads to: what its guard and manager keep is their
+    # programs' state, a class of its own.
     assert 2 * MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
+    # A class a home is given without declaring it is counted on a real disk, folder by folder.
+    assert item(said, "programs' state", "kept") == (MIB, 0), said
     assert said["shared_between_classes_bytes"] == 0, said
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said
@@ -166,6 +170,7 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "through a link")["own_bytes"] == 0, said
     linked = "/home/joel/linked is reached through a link"
     assert any(linked in note for note in said["count_notes"]), said
+    # Two classes reach the file, each by a name of its own, which only a look at it shows.
     assert held(said, "A file twice")["own_bytes"] == 0, said
     twice = "/home/joel/lone is the root of more than one class"
     assert any(twice in note for note in said["count_notes"]), said
@@ -267,7 +272,8 @@ def test_a_file_root_its_writer_holds_a_lease_on_is_counted_all_the_same(
         said_why = f"test -e {leased} || {{ journalctl -u lease-holder -n 20; false; }}"
         granted, why = laid_out.execute(said_why)
         assert granted == 0, why
-        # Named alone from its own folder, which is the folder asked: the one a shell is in.
+        # Named alone from its own folder: the command makes it a whole path before the count,
+        # so this holds that a bare name is counted, not what a count does with one.
         alone = f"cd /home/joel && {GUARD} account --count --json lone"
         said = json.loads(laid_out.succeed(alone))
         assert said["counted_at"] > before, said
@@ -302,18 +308,23 @@ def test_a_root_never_made_lies_where_it_was_declared_and_not_where_a_link_above
     lost, state = "/run/lost.json", "/run/lost-state"
     # The one class left declares a path through a link to a disk no count reads: the root
     # lies on /home, where the link does, so a night that counted nothing isn't a silent one.
+    # A look that followed the link would take the root as lying off Btrfs, and say nothing;
+    # that one refuses a link above the folder a root would be in is held by a cargo case.
     never = '.roots = ["/home/joel/aimed/never-made"]'
     only = f'.account.classes |= {{"work trees": (.["work trees"] | {never})}}'
-    laid_out.succeed(
-        "ln -s /run /home/joel/aimed",
-        f"jq '{only}' /etc/disk-guard/config.json > {lost}",
-        "systemctl stop disk-guard.service",
-        f"systemd-run --unit=lost-root {GUARD} system --config {lost} --state {state}",
-    )
+    stood_in = f"systemd-run --collect --unit=lost-root {GUARD} system --config {lost}"
+    laid_out.succeed(f"jq '{only}' /etc/disk-guard/config.json > {lost}")
     try:
+        laid_out.succeed(
+            "ln -s /run /home/joel/aimed",
+            "systemctl stop disk-guard.service",
+            f"{stood_in} --state {state}",
+        )
         nothing = "journalctl -u lost-root --grep 'no disk was counted for the account'"
         laid_out.wait_until_succeeds(nothing, timeout=SOON)
     finally:
+        # What the guard standing in said, for a red to be read by.
+        laid_out.log(laid_out.execute("journalctl -u lost-root -n 40")[1])
         laid_out.execute(f"systemctl stop lost-root; rm -rf /home/joel/aimed {lost} {state}")
         laid_out.succeed("systemctl start disk-guard.service")
 

@@ -265,9 +265,12 @@ chord = "^"
 does = "To the line's first letter"
 group = "moving"
 
+# A count before it is of lines, as his editor's: 3 $ is the end of
+# the line two below, a line the screen wrapped and a closed fold one
+# each. After it j and k keep to each line's end.
 [[key]]
 chord = "$"
-does = "To the line's end"
+does = "To the line's end; after a count, to that many lines' end"
 act = "line-end"
 group = "moving"
 

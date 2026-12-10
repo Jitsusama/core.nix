@@ -87,12 +87,13 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       classes = {
         # First by its name of every class, and a file: the guard
         # searches the disk through the folder it lies in. The class
-        # after it by name declares the same file, and is the one that
-        # counts it.
+        # after it by name declares the same file by another of its
+        # names, and is the one that counts it: by one name in both,
+        # the guard's check of its config refuses to build the pair.
         "A file twice" = {
-          roots = [ "/home/joel/lone" ];
+          roots = [ "/home/joel/lone-too" ];
           made_by = "the test";
-          for = "a root another class declares too, which counts nothing";
+          for = "a root another class reaches too, which counts nothing";
         };
         "A lone file" = {
           # The second is another name of the first, the same file.

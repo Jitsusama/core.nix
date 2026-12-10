@@ -106,18 +106,39 @@ fn tick(wall: f64, step: u32) -> Tick {
 
 /// Steps `guard` at `wall` until `done`, failing when it never is.
 pub(crate) fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
-    until_sensing(guard, wall, &CALM, done);
+    until_sensing(guard, wall, &CALM, done, &String::new);
 }
 
-/// As `until`, with the machine as `senses` say it is.
-fn until_sensing(guard: &mut Guard, wall: f64, senses: &Senses, done: &dyn Fn() -> bool) {
+/// As `until`, failing with what `unmet` says was still missing: a
+/// wait run out reads otherwise as a slow host's does, a time alone.
+pub(crate) fn until_or(
+    guard: &mut Guard,
+    wall: f64,
+    done: &dyn Fn() -> bool,
+    unmet: &dyn Fn() -> String,
+) {
+    until_sensing(guard, wall, &CALM, done, unmet);
+}
+
+/// As `until_or`, with the machine as `senses` say it is.
+fn until_sensing(
+    guard: &mut Guard,
+    wall: f64,
+    senses: &Senses,
+    done: &dyn Fn() -> bool,
+    unmet: &dyn Fn() -> String,
+) {
     let began = test_pace::Timed::start();
     let mut step = 0;
     while !done() {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+        let late = || format!("{} {}", began.said(PATIENCE), unmet());
+        assert!(began.within(PATIENCE), "{}", late());
         step += 1;
         guard.step(&tick(wall, step), senses).unwrap();
-        std::thread::yield_now();
+        // Lets go of the core between looks: what is waited for is
+        // often a thread at idle priority, which a wait that spins
+        // starves on a host with more to run than cores.
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -377,7 +398,7 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
         ..CALM
     };
     let ended = || !walks(&home, "account").is_empty();
-    until_sensing(&mut guard, NIGHT, &saving, &ended);
+    until_sensing(&mut guard, NIGHT, &saving, &ended, &String::new);
     heard_only(&heard, &["stands down for low power, keeping what it read"]);
     let walk = &walks(&home, "account")[0];
     assert_eq!(

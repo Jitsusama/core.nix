@@ -3073,6 +3073,11 @@ mod tests {
             [Does::Go(Motion::ParagraphOn, 3)],
             "a count before the key is so many paragraphs"
         );
+        assert_eq!(
+            pressed(&mut modes, &[letter('3'), letter('$')]),
+            [Does::Go(Motion::LineEnd, 3)],
+            "a count before a line's end is lost"
+        );
         // One before % makes it another key: to that percent of the
         // way down, where alone it's to a bracket's other end.
         assert_eq!(

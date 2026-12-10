@@ -1,8 +1,10 @@
 //! A stop given to a machine whose own node keeps its stops: asked of the
 //! node first, as a keep of the record as it is, standing or resumed,
 //! and a drop once it is kept here no longer, and run there only where
-//! the node says the act isn't for its machine. Joel's own stop on
-//! everything takes the same road to each machine it reaches.
+//! the node says the act isn't for its machine, or at once where the
+//! machine is known to take a run (`takers.rs`). Joel's own stop on
+//! everything asks each machine's node first too, at every ask, and
+//! knows none.
 
 use std::fs;
 use std::path::Path;
@@ -18,6 +20,7 @@ use super::{Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
 mod refused;
+mod takers;
 
 /// The name the stop of these cases is kept under here.
 const NAME: &str = "slack-C1-1.000000";
