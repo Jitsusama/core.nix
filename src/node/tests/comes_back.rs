@@ -369,3 +369,87 @@ async fn a_hold_that_is_no_one_sessions_seat_and_a_hosted_session_keep_no_line()
         assert!(line(dir.path(), id).is_none(), "{why} keeps no line");
     }
 }
+
+// A session carried from here and back within the hour stands in a
+// newer hold, and the carry that took it away still reads as on its
+// way once that hold ends. A machine going down ends that hold by a
+// signal nobody asked: the carry was ordered before the hold began,
+// so it takes no line of it, and the session is one the machine
+// held as it went down.
+#[tokio::test]
+async fn a_carry_ordered_before_a_hold_began_takes_no_line_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let now = jiff::Timestamp::now();
+    let at = now - jiff::SignedDuration::from_mins(5);
+    let carry = json!({"at": at.to_string(), "by": "WCJQSG", "session": "s-f1",
+                       "address": "LANE01", "quest": "QEST-20261115-HARBOR",
+                       "from": "skiff", "to": "tern", "fence": "none"});
+    ordered::keep(&skiff.carries, &carry).expect("its carry is kept");
+    let since = now - jiff::SignedDuration::from_mins(2);
+    holds(dir.path(), "f1", &json!({"since": since.to_string()}));
+    stands_in(&store, dir.path(), ("s-f1", "LANE01"), "f1", &json!({}));
+    looks(&skiff);
+    assert!(
+        line(dir.path(), "f1").is_some(),
+        "back here, it is kept in the hold it came back in"
+    );
+
+    goes(dir.path(), "f1");
+    ended_here(dir.path(), "f1", 0, &json!({"signal": 15}));
+    let gone = json!({"state": "ended"});
+    stands_in(&store, dir.path(), ("s-f1", "LANE01"), "f1", &gone);
+    looks(&skiff);
+    let kept = line(dir.path(), "f1").expect("the older carry takes no line of a newer hold");
+    assert!(
+        kept["ended"].is_string(),
+        "it is kept as one that ended with no end asked: {kept}"
+    );
+
+    // A carry ordered since the hold began takes its line, as before.
+    let again = json!({"at": jiff::Timestamp::now().to_string(), "by": "WCJQSG",
+                       "session": "s-f1", "address": "LANE01",
+                       "quest": "QEST-20261115-HARBOR", "from": "skiff", "to": "tern",
+                       "fence": "none"});
+    ordered::keep(&skiff.carries, &again).expect("a later carry is kept");
+    looks(&skiff);
+    assert!(
+        line(dir.path(), "f1").is_none(),
+        "one ordered after the hold began takes it"
+    );
+}
+
+// A line's session is its seat's own word. A seat in another hold
+// that says a session's id takes nothing of that session's: the line
+// of a hold that still lies here stays, both are kept, and the older
+// goes only once its own hold is gone.
+#[tokio::test]
+async fn a_line_whose_hold_still_lies_is_not_taken_by_another_hold_saying_its_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "g1", &json!({}));
+    holds(dir.path(), "g2", &json!({}));
+    stands_in(&store, dir.path(), ("s-g1", "LANE01"), "g1", &json!({}));
+    looks(&skiff);
+    let first = line(dir.path(), "g1").expect("its own hold's line");
+
+    stands_in(&store, dir.path(), ("s-g1", "LANE01"), "g2", &json!({}));
+    looks(&skiff);
+    assert_eq!(
+        line(dir.path(), "g1"),
+        Some(first),
+        "the line of the hold that still lies here stays as it was"
+    );
+    let second = line(dir.path(), "g2").expect("the hold it now stands in is kept too");
+    assert_eq!(second["session"], json!("s-g1"), "{second}");
+
+    goes(dir.path(), "g1");
+    looks(&skiff);
+    assert!(
+        line(dir.path(), "g1").is_none(),
+        "once its own hold is gone the older line goes, its session standing in a newer"
+    );
+    assert!(line(dir.path(), "g2").is_some(), "and the newer stays");
+}
