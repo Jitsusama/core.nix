@@ -7,8 +7,10 @@
 //! reader keeps here is given to the other machines in carry.rs, and how
 //! a machine that couldn't take one is tried again in again.rs, how
 //! one that went no further than here is held in held.rs, and what each
-//! look of the carrier journals and keeps in look.rs. What the machine's
-//! mycelium answers in each realm is in realms.rs, and how agents' starts
+//! look of the carrier journals and keeps in look.rs, and how a machine
+//! whose own node keeps its stops is given one in node.rs. What the
+//! machine's mycelium answers in each realm, and each machine's node of
+//! an act on its stops, is in realms.rs, and how agents' starts
 //! are held while a stop stands in standing.rs; what its systemctl says
 //! of a name it doesn't know is in systemd.rs, and what is told of work
 //! it shows as other than running or says nothing of in frozen.rs. What
@@ -26,6 +28,7 @@ mod locked;
 mod look;
 mod missed;
 mod named;
+mod node;
 mod parted;
 mod parts;
 mod reach;
@@ -65,17 +68,17 @@ struct Unit {
 /// writes down each program it's asked to run, stops, starts, freezes and
 /// thaws what it's asked to, refuses whatever `refusing` names, saying
 /// `refusal` or "refused here", and answers as mycelium does a command it
-/// never ran for what `unreached` names, and one whose link dropped once
-/// it began for what `dropped` names. Its clock reads `clock`, moved on
-/// by `tick` at each run, or the caller's time where none is set. When `peek` names a
-/// file, what it holds as the Mac is asked is kept in `peeked`, and when
-/// `block` names one, a folder is made there as the Mac is asked, so no
-/// file can be written in its place. How many
-/// programs each batch run together held is kept in `batches`. The realms
-/// whose starts its mycelium holds refused are kept in `held`, its own
-/// realm as the empty name, whether the realm `late` takes a stop of its
-/// starts yet in `late_takes`, and what the realm `reads` answers each
-/// act on its starts, where a case says, in `says`.
+/// never ran for what `unreached` names, or with the room's link down where it
+/// names that (realms.rs), and one whose link dropped once it began for what
+/// `dropped` names. Its clock reads `clock`, moved on by `tick` at each run,
+/// or the caller's time where none is set. When `peek` names a file, what it
+/// holds as the Mac is asked is kept in `peeked`, and when `block` names one,
+/// a folder is made there as the Mac is asked, so no file can be written in
+/// its place. How many programs each batch run together held is kept in
+/// `batches`. The realms whose starts its mycelium holds refused are kept in
+/// `held`, its own realm as the empty name, whether the realm `late` takes a
+/// stop of its starts yet in `late_takes`, and what the realm `reads` answers
+/// each act on its starts, where a case says, in `says`.
 #[derive(Default)]
 struct Machine {
     asked: Vec<String>,
@@ -105,6 +108,8 @@ struct Machine {
     held: BTreeSet<String>,
     late_takes: bool,
     says: BTreeMap<&'static str, Vec<String>>,
+    /// The copies of stops the nodes of other machines keep, by machine and id.
+    kept: BTreeMap<(String, String), Value>,
 }
 
 /// What a run says when mycelium couldn't run the command there at all.
@@ -194,6 +199,7 @@ impl Runs for Machine {
             ["--user", verb @ ("freeze" | "thaw"), "--", names @ ..] => {
                 systemd::settle(self, verb, names)?
             }
+            ["stops", act, asked @ ..] => realms::stops(self, act, asked)?,
             words => realms::answers(self, words),
         };
         Ok(answer)

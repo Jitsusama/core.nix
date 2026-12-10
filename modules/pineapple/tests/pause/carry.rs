@@ -227,8 +227,8 @@ fn a_stop_goes_to_every_machine_lacking_it_at_once_so_one_out_of_reach_holds_non
     );
     assert_eq!(
         here.batches,
-        vec![3],
-        "all three are asked in one batch, run together: {:?}",
+        vec![3, 3],
+        "all three are asked the act in one batch, run together, and then the run: {:?}",
         here.asked
     );
 }

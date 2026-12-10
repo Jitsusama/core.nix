@@ -51,6 +51,8 @@
       "WORDS=${(import ../launcher/words.nix).file}"
       "CLIPBOARD=${lib.getExe (pkgs.callPackage ../clipboard/package.nix { })}"
       "CLIPBOARD_WORDS=${(import ../launcher/words.nix).file}"
+      # A virtual pointer, to click a row.
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
     ];
   };
 
@@ -609,6 +611,7 @@
       cp ${../tests/talk-over.qml} talk-over.qml
       ${copied [
         "SessionTalks.js"
+        "TalkAsks.js"
         "TalkLine.js"
         "TalkOver.js"
         "TalkPuts.js"

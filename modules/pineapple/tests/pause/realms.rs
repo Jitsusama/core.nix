@@ -1,8 +1,73 @@
 //! What the fake machine's mycelium answers, by the realm it is asked
 //! in: most as a node that takes each act, and a few named for how
 //! theirs doesn't, which the cases join to see what a stop makes of it.
+//! An act on the stops another machine's node keeps is answered by the
+//! machine it names.
+
+use serde_json::Value;
 
 use super::Machine;
+
+/// What a case sets as `unreached` to have the link to `room` down.
+pub(super) const LINK_DOWN: &str = "the room's link";
+
+/// What mycelium answers an act on the stops another machine's node
+/// keeps, `asked` after `stops keep` or `stops drop`, by the machine
+/// named, as its client ends and what it says (mycelium's design of
+/// the act): `room` keeps a stops folder of its node's, which keeps
+/// each copy under its id and names where it came from, while its link
+/// is up, and refuses one sent before the copy it holds of that id;
+/// `full` holds as many as it may; `slow` didn't answer in time, so
+/// whether it kept the copy isn't known; `away` has no link up; `bare` was
+/// told no folder; and any other, as the Mac, is one of Joel's own that
+/// this machine never made. Words set any other way than a realm, a
+/// `--`, the machine and one word more fail as nothing here reads, so
+/// no case passes on them.
+pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<String, String> {
+    let ended = |said: &str, status: u8| Err(format!("mycelium: {said} (exit status: {status})"));
+    let (["--", at, last] | ["--realm", _, "--", at, last]) = asked else {
+        return ended(&format!("the fake can't read {asked:?}"), 1);
+    };
+    match *at {
+        "room" if machine.unreached == Some(LINK_DOWN) => {
+            ended("unreached: no link reaches room now", 69)
+        }
+        "room" if act == "keep" => {
+            let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
+            let id = copy["id"].as_str().expect("a copy names its id").to_owned();
+            let key = ("room".to_owned(), id);
+            let held = machine
+                .kept
+                .get(&key)
+                .and_then(|held| held["sent"].as_u64());
+            if let (Some(held), Some(sent)) = (held, copy["sent"].as_u64())
+                && held > sent
+            {
+                let later = format!("sent at {held}, later than this one's {sent}");
+                return ended(
+                    &format!("refused: the record of that id there was {later}"),
+                    65,
+                );
+            }
+            copy["carried_from"] = Value::from("here");
+            machine.kept.insert(key, copy);
+            Ok("kept\n".to_owned())
+        }
+        "room" => {
+            let key = ("room".to_owned(), (*last).to_owned());
+            machine.kept.remove(&key);
+            Ok("dropped\n".to_owned())
+        }
+        "full" => ended("refused: full holds 256 stops already", 65),
+        "slow" => ended("unknown: slow didn't answer within 30 s", 75),
+        "away" => ended("unreached: no link reaches away now", 69),
+        "bare" => ended("no-folder: bare's node keeps no stops folder", 78),
+        own => ended(
+            &format!("not-its-maker: {own} takes no machine's word as its maker's"),
+            77,
+        ),
+    }
+}
 
 /// What the realm `wordy` answers a stop of its starts and a list of its
 /// sessions: a refusal whose words run past what is told of an answer,

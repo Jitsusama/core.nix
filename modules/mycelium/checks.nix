@@ -12679,6 +12679,23 @@ onLinux {
         # d5644838, the lock core took after 7b286a57,
         # neither file changes, and no more was read.
         "frame Stays"
+        # Another machine's node asking whether the arrival of a
+        # session its carry asked of this one began no session here,
+        # so it may run the session again where it left. The link's
+        # end hands the ask to this node only where something proved
+        # which machine the other end is: the key its link came in
+        # by, or this node's own dial. The node answers only the end
+        # of its link with the machine that asks, and yes only by
+        # its own reading: no hold here is the arrival's or names
+        # the session, it neither stands nor waits its turn here,
+        # and none of it was ever present. A refusal names nothing
+        # the asker chose but its machine. It came in at mycelium
+        # 22998f2d; read at cef8b39f, the lock that brings it and
+        # names it in one change, in src/link/unbegun.rs whole and
+        # in src/node/unbegun.rs's `unbegun` and `began_none`. What
+        # proves an end (`proved`, `relays_as_end_of`) was not read
+        # again.
+        "frame Unbegun"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
         "frame Take"
