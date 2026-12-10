@@ -16242,7 +16242,7 @@ impl<S: Store> Shared<S> {
         // Read before its line is kept, so a failure kept beside that
         // line is this carry's.
         let began = jiff::Timestamp::now();
-        let beside = self.carries_beside(&steer, &sessions).await;
+        let beside = self.carries_beside(&steer, &sessions).await?;
         // Its seat would end here with nothing to start it there, so
         // the person is told now, with the seat told nothing.
         if let Some(beside) = &beside {
@@ -16294,18 +16294,46 @@ impl<S: Store> Shared<S> {
     /// log says why, once in a while for a seat and a cause
     /// ([`Self::beside_left_said`]), and its steps run where it was
     /// asked, as before.
-    async fn carries_beside(&self, steer: &Steer, sessions: &[Session]) -> Option<CarriedBeside> {
+    ///
+    /// # Errors
+    ///
+    /// Where whether it goes to a room beside this one can't be read
+    /// ([`Self::is_a_room_beside`]), saying what couldn't be: its
+    /// steps ran where it was asked then, held to nothing the room
+    /// declares, so the seat is told nothing.
+    async fn carries_beside(
+        &self,
+        steer: &Steer,
+        sessions: &[Session],
+    ) -> Result<Option<CarriedBeside>, String> {
         let said = serde_json::Value::Object(steer.body.clone());
         let act = steer.body.get("act").and_then(serde_json::Value::as_str);
         if !steer.checked || act != Some("carry") || !steer::claims_the_person(&said) {
-            return None;
+            return Ok(None);
         }
-        let to = steer.body.get("to").and_then(serde_json::Value::as_str)?;
+        let Some(to) = steer.body.get("to").and_then(serde_json::Value::as_str) else {
+            return Ok(None);
+        };
+        let beside = self.is_a_room_beside(to).map_err(|unread| {
+            let (address, to_said) = (steer.address.escape_debug(), to.escape_debug());
+            let opening = format!("{address} isn't carried to {to_said}: ");
+            Self::beside_unread(&opening, to, &unread)
+        })?;
+        if !beside {
+            return Ok(None);
+        }
+        Ok(self.carried_on_beside(steer, sessions, to).await)
+    }
+
+    /// [`Self::carries_beside`], of a carry that goes to `to`, a
+    /// room beside this one.
+    async fn carried_on_beside(
+        &self,
+        steer: &Steer,
+        sessions: &[Session],
+        to: &str,
+    ) -> Option<CarriedBeside> {
         let shares = self.shares.clone()?;
-        let maker = shares.maker().ok().flatten()?;
-        if to == self.machine || to == maker || !matches!(shares.sibling_named(to), Ok(true)) {
-            return None;
-        }
         let address = &steer.address;
         let left = |cause: &'static str, why: &str| {
             if let Some(unsaid) = self.beside_left_said(address, cause) {
@@ -18540,24 +18568,20 @@ impl<S: Store> Shared<S> {
         let mut kept = ease::KeptFrom::new();
         // Read once a look: which machine is a room beside is this
         // machine's record of its maker, the same for every session.
-        let unsaid: Vec<&String> = machines
-            .iter()
-            .filter(|(to, arrives)| !arrives && self.is_a_room_beside(to))
-            .map(|(to, _)| to)
-            .collect();
+        let beside = machines.iter().map(|(to, _)| self.is_a_room_beside(to));
+        let beside: Vec<Result<bool, String>> = beside.collect();
         for (id, address, quest) in here {
             // On a room, whatever the seat says, none too: what is
             // no quest's id is refused as that, and goes into no
             // reason.
             let given = room.then(|| quest.as_deref().unwrap_or_default());
-            for (to, _) in machines {
+            for ((to, arrives), beside) in machines.iter().zip(&beside) {
                 let taken = quest
                     .as_deref()
                     .and_then(|quest| self.taken_back_from(quest, to))
                     .or_else(|| self.never_given(given?, to));
-                let unsaid = unsaid.contains(&to);
                 let why = taken
-                    .or_else(|| unsaid.then(|| self.arrives_beside(to, address).err())?)
+                    .or_else(|| self.unasked_beside((to, *arrives), address, beside))
                     .or_else(|| self.carry_floor(to, address).err())
                     .or_else(|| Some(full_for_a_carry(to, *full.get(to)?, address)));
                 if let Some(why) = why {
