@@ -200,10 +200,10 @@ async fn a_holder_that_moved_on_holds_back_no_start_of_the_session_its_command_n
     let (stays, beside) = ("s-stays", "s-beside");
     held_here(dir.path(), ("d5", 4245), &json!(["pi", "--session", stays]));
     for (session, address) in [(stays, "STAYS1"), (beside, "BESID1")] {
-        let says = json!({"session": session, "addresses": [address], "groups": [],
+        let presence = json!({"session": session, "addresses": [address], "groups": [],
                           "busy": false, "state": "listening", "owner": {"pid": 4245},
                           "at": jiff::Timestamp::now().to_string()});
-        skiff.store.start_here(session, says, true);
+        skiff.store.start_here(session, presence, true);
     }
     skiff.read_sessions();
     assert_eq!(
