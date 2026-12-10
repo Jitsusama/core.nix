@@ -444,11 +444,18 @@ if ((after_landing)); then
   # a twelfth check wait no main before it could be taken by main's
   # own gate. A landing whose tree holds no gate, or a gate from before
   # one answered --asks, or one that answers with anything but checks
-  # named whole, is judged by the lists here, whole. A tip is never
+  # named whole, is judged by the lists here, whole. Its gate is run
+  # only here, once the landing is found on main's own line above, and
+  # only where its words ask whether it was asked for its lists: one
+  # from before that reads `--asks` as the commit to judge and fetches
+  # for it. Where a landing's own lists lack a name the lists here
+  # hold, the yes names it, so a check taken out of a gate's lists
+  # reads as one in every yes from then on. A tip is never
   # judged so: what merges is held to main's lists, further on.
   held_to=("${checks[@]}" "${after[@]}")
   every="every Linux check"
   if its_gate=$(git show "${sha}:scripts/merge-gate.sh" 2> /dev/null) &&
+    grep -qF -- '== --asks' <<< "${its_gate}" &&
     its_waits=$(bash -s -- --asks <<< "${its_gate}" 2> /dev/null) &&
     its_left=$(bash -s -- --asks --after <<< "${its_gate}" 2> /dev/null) &&
     [[ -n ${its_waits} && -n ${its_left} ]]; then
@@ -462,8 +469,15 @@ if ((after_landing)); then
       fi
     done <<< "${its_waits}"$'\n'"${its_left}"
     if ((named_whole)) && [[ ${named_there[*]} != "${held_to[*]}" ]]; then
+      unheld=()
+      for check in "${held_to[@]}"; do
+        [[ " ${named_there[*]} " == *" ${check} "* ]] || unheld+=("${check}")
+      done
       held_to=("${named_there[@]}")
       every="each of the ${#named_there[@]} Linux checks its own gate names"
+      if ((${#unheld[@]} > 0)); then
+        every+=" (not held to ${unheld[*]}, which that gate doesn't name)"
+      fi
     fi
   fi
   lacking "${held_to[@]}"

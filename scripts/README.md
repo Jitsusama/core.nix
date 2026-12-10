@@ -272,6 +272,9 @@ Programs run beside the repository rather than built into the command:
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
   whatever asked reads the end as its answer, run beside them
+- `merge-gate-lists-test.sh`: the gate's cases for the lists a landing
+  is judged by, its own gate's where that gate can say them, run
+  beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share`, or to either file named with it, waits for
   before it merges, run beside them
