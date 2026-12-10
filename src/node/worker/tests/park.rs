@@ -339,6 +339,92 @@ fn of_no_asker() -> Value {
     }}})
 }
 
+/// Seats `session` in `room`'s hold 5e551011, `hosted` or not, as a
+/// look does that finds it there while the hold's command names it;
+/// its seats are kept in no file from here on, where the fixture's
+/// names one that can't be written.
+fn seated(room: &mut Shared<Memory>, session: &str, hosted: bool) {
+    room.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    let command = ["pi", "--session", session].map(str::to_owned);
+    let found = seats::Found {
+        session,
+        hold: "5e551011",
+        hosted,
+        left: false,
+        spoke: None,
+    };
+    let hold = seats::Hold {
+        id: "5e551011",
+        command: &command,
+        since: "2026-12-09T00:00:00Z",
+    };
+    room.seats
+        .look(&[found], &[hold], &[], jiff::Timestamp::now())
+        .expect("a look");
+    assert!(
+        room.seats.sits(session, "5e551011"),
+        "{session} sits in the hold"
+    );
+}
+
+// The owner's ruling of 9 December 2026: only a naming of the hold's
+// own session again, said in pi's bare words and nothing more,
+// leaves a hold told who asked its first start. Every other the
+// node writes still takes that from it: another seat's session,
+// which the room's one account may open; the hold's own session
+// with a flag said twice; a conversation a host runs there, which
+// is no session the hold was started for; and a session the hold's
+// presence says but the node never seated there, since a held
+// program says any id it likes. And one it refuses as no command of
+// pi's takes it too, though its third word is the hold's own
+// session.
+#[tokio::test]
+async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker() {
+    let twice = json!(["pi", "--session", "01a1", "--model", "a", "--model", "b"]);
+    let own = json!(["pi", "--session", "01a1"]);
+    let no_pi = json!(["sh", "-c", "01a1"]);
+    let named = json!({"Ok": {"Named": {"held": "5e551011"}}});
+    for (seat_of, command, answered, which) in [
+        (
+            Some(("01a1", false)),
+            json!(["pi", "--session", "01b2"]),
+            &named,
+            "another seat's",
+        ),
+        (Some(("01a1", false)), twice, &named, "a flag twice"),
+        (
+            Some(("01a1", true)),
+            own.clone(),
+            &named,
+            "a host's conversation",
+        ),
+        (None, own, &named, "one never seated here"),
+        (
+            Some(("01a1", false)),
+            no_pi,
+            &Value::Null,
+            "no command of pi's",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut seat = room(dir.path(), Some("\"fence\""));
+        booked(&seat, vouched(), "skiff", "5e551011");
+        if let Some((session, hosted)) = seat_of {
+            seated(&mut seat, session, hosted);
+        }
+        let naming = json!({"AgainOwn": {"command": command}});
+        let (_, answer) = asked(client_with(&seat, &Holdings::default()), naming).await;
+        let no_pis = answer["Err"]
+            .as_str()
+            .is_some_and(|why| why.starts_with("a command named for a hold is pi"));
+        assert!(
+            &answer == answered || (answered.is_null() && no_pis),
+            "{which}: named, or refused as no command of pi's: {answer}"
+        );
+        assert_eq!(told(&seat).await, of_no_asker(), "{which}");
+    }
+}
+
 // The council on this change, twice: the seats mark a hold once it
 // and its agent fence are found for a naming, before the command is
 // judged as pi's or anything is written, and no ask unmarks it. So
