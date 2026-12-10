@@ -249,13 +249,17 @@ aged=
 #   mark or hash. Where an `@` stands past that and before the
 #   first slash, git and curl read two hosts, and a key that holds
 #   a question mark or a hash can't be told from none: not said.
-# - `ssh://`, `git+ssh://` and `ssh+git://`: git hands ssh all that
+# - `ssh://`, `git+ssh://` and `ssh+git://`: git hands ssh what
 #   stands before the first slash, and ssh reads its host after the
-#   last `@` there. Git reads a percent sign and the two letters
-#   after it as one letter before it looks for that slash, so
-#   where one stands before it the host may be another: not said.
-#   Git asks the host that stands in brackets before an `@`, and
-#   not the one after it: not said where a bracket stands so.
+#   last `@` there, but for two things. Git reads a percent sign
+#   and the two letters after it as one letter before it looks for
+#   anything, so where one stands anywhere the host may be
+#   another: not said. And git looks for the first `@` with a
+#   bracket after it, or a bracket that opens the address, over
+#   the whole of it, and asks the host in those brackets, whatever
+#   follows their close: not said where a bracket stands before
+#   an `@` in the host, where one opens there and closes past the
+#   first slash, or where an `@` and then a bracket stand past it.
 # - any other `scheme://` names nobody before its host, or is a
 #   helper's: not said where an `@` or a percent sign stands
 #   before its first slash.
@@ -263,15 +267,17 @@ aged=
 #   colon stands and no slash before it: the host after the last
 #   `@` before the first colon. Where no `@` stands before that
 #   colon and one stands past it, git asks the host before the
-#   colon, and what follows may be a key: not said. A bracket
-#   before an `@` is read as in ssh's schemes: not said.
+#   colon, and what follows may be a key: not said. Brackets are
+#   read as in ssh's schemes, but that the host runs on to the
+#   close of a bracket that opens it, a colon in it or none, so
+#   that an address of numbers in brackets is said from its host.
 # - anything else, a folder or a name, is said as handed.
 # A key in a path or after a question mark is still said as handed.
 # Until the change after 10 December 2026's sixth an address with a
 # key was said as handed; until the one after its seventh only
 # `scheme://` was read, by curl's reading whatever the scheme.
 apart() {
-  local whole=$1 kind rest host
+  local whole=$1 kind rest host at
   bare=${whole}
   key=
   plain=
@@ -312,6 +318,18 @@ apart() {
           unsaid=${whole}
         elif [[ ${host} == *[][]*@* ]]; then
           bare="an address not said: a bracket stands before an @ in its host"
+          more=${host%%\[*}
+          unsaid=${whole}
+        elif [[ ${host##*@} == \[* && ${host##*@} != *\]* ]]; then
+          bare="an address not said: a bracket is open at its host's end"
+          unsaid=${whole}
+        elif [[ ${rest} == *@\[* ]]; then
+          bare="an address not said: an @ stands before a bracket past its host's end"
+          at=${whole#*://}
+          key=${at%%@\[*}@
+          unsaid=${whole}
+        elif [[ ${rest} == *%* ]]; then
+          bare="an address not said: a percent sign stands past its host's end"
           unsaid=${whole}
         fi
         ;;
@@ -325,6 +343,11 @@ apart() {
   elif [[ ${whole} == *:* && ${whole%%:*} != */* ]]; then
     host=${whole%%:*}
     rest=${whole#*:}
+    if [[ ${host##*@} == \[* && ${host##*@} != *\]* && ${rest} == *\]*:* ]]; then
+      at=${rest#*\]}
+      host+=:${rest%%\]*}\]${at%%:*}
+      rest=${at#*:}
+    fi
     if [[ ${host} != *@* && ${rest} == *@* ]]; then
       bare="an address not said: an @ stands past its host's end"
       key=${whole%@*}@
@@ -333,18 +356,25 @@ apart() {
     elif [[ ${host} == *[][]*@* ]]; then
       bare="an address not said: a bracket stands before an @ in its host"
       key=${host%@*}@
+      more=${host%%\[*}
+      unsaid=${whole}
+    elif [[ ${rest} == *@\[* ]]; then
+      bare="an address not said: an @ stands before a bracket past its host's end"
+      key=${whole%%@\[*}@
       unsaid=${whole}
     else
       [[ ${host} != *@* ]] || key=${host%@*}@
       bare=${host##*@}:${rest}
     fi
   fi
-  [[ ${key} != @ ]] || key=
-  [[ ${more} != @ ]] || more=
   if [[ ${key} == *%* ]]; then
     plain=$(printf '%b' "${key//%/\\x}" 2> /dev/null) || plain=
     [[ ${plain} != */* ]] || past=${plain#*/}
   fi
+  [[ ${key} != @ ]] || key=
+  [[ ${plain} != @ ]] || plain=
+  [[ ${more} != @ ]] || more=
+  [[ ${past} != @ ]] || past=
 }
 apart "${from}"
 named=${bare:0:200}
