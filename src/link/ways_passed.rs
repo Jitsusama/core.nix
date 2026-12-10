@@ -453,7 +453,7 @@ impl Passing {
         let its_own = held.from == self.other;
         let aged = now.duration_since(held.at) >= MAKERS_WORD_STANDS;
         let from = self.other.clone();
-        (at > held.at && (its_own || aged)).then(|| Heard { from, at, ..held })
+        (at > held.at && (its_own || aged)).then_some(Heard { from, at, ..held })
     }
 
     /// Keeps `way`, the other end's machine's own word of its own
