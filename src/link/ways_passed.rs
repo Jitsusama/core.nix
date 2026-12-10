@@ -1218,4 +1218,42 @@ mod tests {
             "once it has, a way it passes on is kept as heard from it"
         );
     }
+
+    // Pinned beside them: a maker's word three hours old takes no
+    // record back, since its name would stand on no word it still
+    // says; and no end's but the maker's does, whatever it passes
+    // on.
+    #[test]
+    fn no_word_but_the_makers_within_three_hours_takes_a_machines_own_record_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let own = now - SignedDuration::from_mins(10);
+        holds(dir.path(), "osprey", "osprey", own);
+        let mut passing = linked_with(dir.path(), "heron");
+        let stale = now - SignedDuration::from_hours(3);
+        passing.hear(vec![says("osprey", stale)], now, &Maker::TheOther);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("osprey".to_owned(), own),
+            "the maker's word three hours old leaves the record its machine's"
+        );
+        // Tern has said its own way over its own link, so it passes
+        // ways on, and heron made this machine.
+        holds(dir.path(), "tern", "tern", own);
+        let mut passing = linked_with(dir.path(), "tern");
+        let later = now - SignedDuration::from_mins(5);
+        let maker = Maker::Another("heron".to_owned());
+        passing.hear(vec![says("osprey", later)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("osprey".to_owned(), later),
+            "another end's word moves its time and leaves it its machine's"
+        );
+    }
 }
