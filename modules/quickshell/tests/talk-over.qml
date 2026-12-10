@@ -60,6 +60,34 @@ QtObject {
                     === `${"a".repeat(119)}\u2026`,
                 Over.named({ address: "REEF01", title: " \n " }).name],
             ["mend start a cell in reef", 120, true, "REEF01"]);
+        // What parts words without being a space parts them still, and what's never
+        // seen is left out: the next line character and Unicode's line ends, an escape,
+        // what turns text around or hides in it, and a tag character, a pair of halves.
+        const titled = title => Over.named({ address: "REEF01", title }).name;
+        Expect.same("a name parts its words at any line end and leaves out what's never seen",
+            [titled("mend\u0085the\u2028reef\u2029today\u000bnow"),
+                titled("mend\u001b[31m the\u0007 reef\u009b"),
+                titled("re\u200bef \u202eis\u2066 up"), titled("reef \u200b \ufeff up"),
+                titled("reef\udb40\udc41 up"), titled("\u202e\u200b\u0007")],
+            ["mend the reef today now", "mend[31m the reef", "reef is up", "reef up", "reef up",
+                "REEF01"]);
+        // The cut never leaves half of a character written as a pair: a pair across
+        // the cut goes whole, one before it stays whole.
+        const crab = "\ud83e\udd80";
+        Expect.same("a name cut where it runs long is never cut through a pair of halves",
+            [titled(`${"a".repeat(118)}${crab}bb`), titled(`${"a".repeat(117)}${crab}bb`),
+                titled(`${"a".repeat(117)} ${crab}bb`)],
+            [`${"a".repeat(118)}\u2026`, `${"a".repeat(117)}${crab}\u2026`,
+                `${"a".repeat(117)}\u2026`]);
+        // The daemon passes a session's title as written, so whom it names is held to
+        // the same line, and to its address where nothing of the title is seen.
+        Expect.same("whom the daemon names is named on one line of what's seen too",
+            [Over.heldTo({ to: "REEF01", name: "mend\n the\u202e reef\u001b[0m" }),
+                Over.heldTo({ to: "REEF01", name: "\u200b\n" }),
+                Over.heldTo({ to: "REEF01", name: "b".repeat(200) }).name.length,
+                Over.heldTo(null), Over.heldTo(undefined), Over.heldTo({ to: "", name: "reef" })],
+            [{ to: "REEF01", name: "mend the reef[0m" }, { to: "REEF01", name: "REEF01" }, 120,
+                null, null, null]);
         // Read again as the sessions move, the line keeps whom it was said over where
         // nothing of them moved, so the rows over it aren't made again.
         const was = { to: "REEF01", name: "REEF01's work" };

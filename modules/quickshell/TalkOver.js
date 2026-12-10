@@ -12,6 +12,7 @@
 // instead. Never a guess: one session and one window it could be, or nobody.
 // tests/talk-over.qml holds it to its cases in Qt's own engine.
 .pragma library
+.import "launcher/Sprouting.js" as Sprouting
 
 // The shape of a mesh address, as TalkStarts.js holds one the void is told,
 // in either case: tested before it's put in capitals, since some letters
@@ -22,9 +23,38 @@ const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
 
 // The longest name said of a session, and what parts its words: its title
 // is its own to write, and goes on the row over the line and into a
-// start's seed, so it's held to one line of that length.
+// start's seed, so it's held to one line of that length. The next line
+// character parts words too, though JavaScript's \s doesn't count it.
 const LONGEST_NAME = 120;
-const BLANKS = /\s+/gu;
+const BLANKS = /[\s\u0085]+/gu;
+
+// The first half of a character written as a pair of UTF-16 halves.
+const FIRST_HALF = /[\uD800-\uDBFF]$/u;
+
+// A session's `title` as the name said of it: on one line, its control,
+// format and blank characters left out as a start's seed leaves them
+// (launcher/Sprouting.js), and cut at LONGEST_NAME, never through a pair of
+// halves. Held to JavaScript's \s alone, a title kept its escapes and the
+// characters that turn text around, and the cut could leave half a
+// character at its end (a council, 2026-12-10).
+function oneLine(title) {
+    const parted = String(title ?? "").replace(BLANKS, " ");
+    const seen = Sprouting.uncontrolled(Sprouting.unformatted(parted))
+        .replace(BLANKS, " ").trim();
+    if (seen.length <= LONGEST_NAME) {
+        return seen;
+    }
+    const cut = seen.slice(0, LONGEST_NAME - 1).replace(FIRST_HALF, "").trim();
+    return `${cut}\u2026`;
+}
+
+// Whom the daemon names for a window, `{ to, name }`, with the name held as
+// the shell's own reading holds one, or null for none: what the daemon
+// names a session by is the session's to write as well.
+function heldTo(found) {
+    const to = String(found?.to ?? "");
+    return to === "" ? null : { to, name: oneLine(found.name) || to };
+}
 
 // The one of `own`, the sessions saying a window is theirs, that it is, or
 // null: where any is held on this machine, the only one of those, since a
@@ -107,10 +137,7 @@ function named(session) {
         return null;
     }
     const to = said.toUpperCase();
-    const title = String(session.title ?? "").replace(BLANKS, " ").trim();
-    const name = title.length <= LONGEST_NAME ? title
-        : `${title.slice(0, LONGEST_NAME - 1).trim()}\u2026`;
-    return { to, name: name || to };
+    return { to, name: oneLine(session.title) || to };
 }
 
 // Whom the line is said over once it's read again as `now`, `was` being

@@ -220,7 +220,7 @@ Scope {
             if (!root.up || (root.window?.id ?? null) !== (focused?.id ?? null))
                 return;
             root.unnamedOver = (found ?? null) === null;
-            root.session = found ?? root.shownIn(focused);
+            root.session = Over.heldTo(found) ?? root.shownIn(focused);
         });
     }
     // The session `window` shows where the daemon names none for it, as it names none
