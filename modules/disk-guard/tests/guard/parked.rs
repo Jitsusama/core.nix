@@ -7,7 +7,6 @@
 #[cfg(target_os = "linux")]
 use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at, touch};
 use crate::discover::{dir, file};
-use crate::quest_temp::left_lately;
 use crate::survey::{DAY, config, now, offers, real, written_ago};
 #[cfg(target_os = "linux")]
 use disk_guard::config::Config;
@@ -34,6 +33,19 @@ fn going(quests: &Path, id: &str) {
         &quests.join(format!("{id}/README.md")),
         &format!("---\nid: {id}\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n"),
     );
+}
+
+/// What a quest left in its `workspace`: a script in `tmp/` written a
+/// day and a half ago, and a lab beside `tmp/` written eight days ago.
+pub(crate) fn left_lately(workspace: &Path) -> [PathBuf; 2] {
+    let script = workspace.join("tmp/splice.sh");
+    file(&script, "x");
+    written_ago(&script, 1.5 * DAY);
+    let lab = dir(&workspace.join("lab"));
+    file(&lab.join("run.log"), "x");
+    written_ago(&lab.join("run.log"), 8.0 * DAY);
+    written_ago(&lab, 8.0 * DAY);
+    [script, lab]
 }
 
 fn set(names: &[&str]) -> HashSet<String> {

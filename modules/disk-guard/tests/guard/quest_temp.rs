@@ -2,6 +2,7 @@
 //! survey offers it.
 
 use crate::discover::{dir, file};
+use crate::parked::left_lately;
 use crate::survey::{DAY, config, find, now, offers, offers_sized, real, surveyed, written_ago};
 use disk_guard::activity::Process;
 use disk_guard::plan::Class;
@@ -560,19 +561,6 @@ fn a_live_quests_tmp_gives_up_what_it_left_two_days_unwritten() {
          goes: {:?}",
         offer.action
     );
-}
-
-/// What a quest left in its `workspace`: a script in `tmp/` written a
-/// day and a half ago, and a lab beside `tmp/` written eight days ago.
-pub(crate) fn left_lately(workspace: &Path) -> [PathBuf; 2] {
-    let script = workspace.join("tmp/splice.sh");
-    file(&script, "x");
-    written_ago(&script, 1.5 * DAY);
-    let lab = dir(&workspace.join("lab"));
-    file(&lab.join("run.log"), "x");
-    written_ago(&lab.join("run.log"), 8.0 * DAY);
-    written_ago(&lab, 8.0 * DAY);
-    [script, lab]
 }
 
 /// A quest a live session works on, its config and its workspace.
