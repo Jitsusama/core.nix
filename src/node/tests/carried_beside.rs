@@ -6,7 +6,7 @@
 //! and its seat runs again here; a carry bound anywhere else, or
 //! asked on a room where no person works, goes as it did.
 
-use super::carries_itself::told_its_seat;
+use super::carries_itself::{listed, told_its_seat};
 use super::seated::QUEST;
 use super::weighed::skiff_seated;
 use super::*;
@@ -404,6 +404,14 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
     let mark = state.join("siblings").join("gull").join(QUEST);
     fs::create_dir_all(&mark).expect("the mark's folder");
     fs::write(mark.join("given"), "").expect("the mark");
+    // And it declares what tern does, so nothing it says of itself
+    // refuses the carry before why it isn't carried on is read.
+    let mut gull = (store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("skiff holds tern's facts");
+    gull.name = "gull".to_owned();
+    store.put_machine(&gull).expect("what it said is kept");
+    store.mark_worker("gull", true);
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
@@ -515,4 +523,136 @@ async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cau
     );
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Why `told` was refused, where it was.
+fn refused(told: &Answer) -> &str {
+    match told {
+        Answer::Err(why) => why,
+        Answer::Refused(refused) => &refused.why,
+        Answer::Ok(_) => "",
+    }
+}
+
+// The person's carry of a seat to a room beside that its node leaves
+// to the steps that asked it, another session of its quest standing
+// here, was held to nothing that room declares: only a carry the
+// node carries on was. Its seat was told to leave for a room whose
+// launcher makes no arrival a session, as the seat of 10 December
+// was. It is asked of what that room declares, whoever carries it
+// on, and refused with its seat told nothing.
+#[tokio::test]
+async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room_declares() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
+                       "busy": false, "state": "listening", "quest": QUEST,
+                       "at": jiff::Timestamp::now().to_string()});
+    store.start_here("01b3", other, true);
+    room.read_sessions();
+    // Tern says nothing of what its launcher makes of an arrival, as
+    // a room of an image from before the word says nothing.
+    let machines = store.machines();
+    let mut tern = (machines.into_iter())
+        .find(|one| one.name == "tern")
+        .expect("skiff holds tern's facts");
+    let mut said = serde_json::to_value(tern.declared.take()).expect("written");
+    said.as_object_mut()
+        .expect("what it declares is an object")
+        .remove("arrives_fenced");
+    tern.declared = Some(serde_json::from_value(said).expect("read again"));
+    store.put_machine(&tern).expect("what it said is kept");
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        refused(&told).contains(
+            "7WRKR1 isn't carried to tern: tern, a room beside this one, doesn't say that \
+             its launcher makes an arrival a session"
+        ),
+        "refused by what tern declares, though its steps would run elsewhere: {told:?}"
+    );
+    assert!(
+        told_its_seat(dir.path()).is_empty(),
+        "so its seat is told nothing"
+    );
+}
+
+// A carry refused because the room can't read whether the machine it
+// goes to is a room beside it answered whoever asked and said
+// nothing in the log, so nobody reading the log could count a room
+// that can't read its own records. It is said there once for a seat
+// and that cause, as why a carry isn't carried on is, whichever
+// carry was refused: the person's, one this node would keep, or a
+// look's.
+#[tokio::test]
+async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_seat_and_a_cause() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let state = dir.path().join("places").join("state");
+    fs::write(state.join("siblings-unkept"), "").expect("the fault's mark");
+    let asked = as_its_links_end(dir.path(), &room);
+    // Wren is asked of in no other line this test's thread says.
+    let unread = "7WRKR1 isn't carried to wren: whether wren is a room beside this one \
+                  couldn't be read";
+    let first = tells_its_seat(&asked, "wren").await;
+    let said = crate::lines::said();
+    let lines: Vec<&String> = said.iter().filter(|line| line.contains(unread)).collect();
+    assert!(refused(&first).contains(unread), "refused: {first:?}");
+    assert_eq!(lines.len(), 1, "and said in the log as it comes: {said:?}");
+    assert!(
+        lines[0].contains("siblings-unkept")
+            && lines[0].ends_with(
+                "; said once in ten minutes for a seat and a cause, 0 more unsaid since the last"
+            ),
+        "naming what couldn't be read, and that it is paced: {lines:?}"
+    );
+    let again = tells_its_seat(&asked, "wren").await;
+    let seat = listed(&room, "01b2");
+    let kept = room
+        .weighed_there(
+            &seat,
+            "7WRKR1",
+            (QUEST, "wren"),
+            ("7WRKR1", "wren has room"),
+        )
+        .await;
+    let bound = (
+        vec![(
+            "01b2".to_owned(),
+            "7WRKR1".to_owned(),
+            Some(QUEST.to_owned()),
+        )],
+        vec![("wren".to_owned(), true)],
+    );
+    let look = room.eased_to_no_more(&bound, &BTreeMap::new(), false);
+    assert!(
+        refused(&again).contains(unread)
+            && kept.is_err_and(|why| why.contains("couldn't be read"))
+            && look
+                .get("01b2")
+                .is_some_and(|from| from.contains_key("wren")),
+        "each of the three after it is refused the same: {again:?}, {look:?}"
+    );
+    let said = crate::lines::said();
+    let lines: Vec<&String> = said
+        .iter()
+        .filter(|line| line.contains("whether wren is a room beside this one couldn't be read"))
+        .collect();
+    assert_eq!(lines.len(), 1, "with no line more in the log: {lines:?}");
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(601)).await;
+    tokio::time::resume();
+    drop(tells_its_seat(&asked, "wren").await);
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let said = crate::lines::said();
+    let last = said.iter().rev().find(|line| line.contains(unread));
+    assert!(
+        last.is_some_and(|line| line.ends_with("3 more unsaid since the last")),
+        "ten minutes on it is said again, with how many went unsaid: {last:?}"
+    );
 }
