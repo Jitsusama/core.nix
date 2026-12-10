@@ -1472,11 +1472,20 @@ fn ran_in(session: &Session) -> Option<PathBuf> {
         Some(under) => Some(PathBuf::from(under)).filter(|under| under.is_relative()),
         None => Some(PathBuf::from(cwd)).filter(|cwd| cwd.is_absolute()),
     }
-    .filter(|cwd| cwd.components().next().is_some())
-    .filter(|cwd| {
-        cwd.components()
-            .all(|part| part != std::path::Component::ParentDir)
-    })
+    .and_then(names_a_folder)
+}
+
+/// `folder` where it names one a start may begin in: some folder, and
+/// none climbing with `..`, so one said under home stays within it.
+/// Whether it is there is for the machine that starts in it to say.
+fn names_a_folder(folder: PathBuf) -> Option<PathBuf> {
+    Some(folder)
+        .filter(|folder| folder.components().next().is_some())
+        .filter(|folder| {
+            folder
+                .components()
+                .all(|part| part != std::path::Component::ParentDir)
+        })
 }
 
 /// How long a fork waits for its new session to be present once it has
@@ -20649,13 +20658,23 @@ impl<S: Store> Shared<S> {
             return Err(WORD_GONE.to_owned());
         }
         let start = self.back_start(id);
-        let mut asking = self.asking_in(start.work.fence);
-        asking.brings_back = Some(Arc::new(self.failed_left(id, &start.command)));
-        let started = match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => started,
-            Answer::Ok(other) => return Err(format!("its start was answered {other:?}")),
-            Answer::Err(why) => return Err(why),
-            Answer::Refused(refused) => return Err(refused.why),
+        let kept = start.folder.clone();
+        let started = match (self.back_asked(id, start.clone()).await, kept) {
+            (Err(why), Some(kept)) if start::lacks_folder(&why, &self.machine, &kept) => {
+                said!(
+                    "{} has no folder {kept:?}, which the carry's line of the session \
+                     \"{}\" keeps as where it ran, so it is brought back at home, where its \
+                     agent may ask of nobody whether to fork it",
+                    self.machine,
+                    id.escape_debug()
+                );
+                let at_home = Start {
+                    folder: None,
+                    ..start
+                };
+                self.back_asked(id, at_home).await?
+            }
+            (started, _) => started?,
         };
         // Before the hold goes: its done file rests as one nothing has
         // started from, which a carry of all that rests would start
@@ -20663,6 +20682,20 @@ impl<S: Store> Shared<S> {
         self.marked_back(handover, id);
         drop(held);
         Ok(Some(started))
+    }
+
+    /// Asks this node for `start`, the one that brings the session
+    /// `id` back ([`Self::back_start`]), booked as its own bringing
+    /// back, and answers what it started or why nothing was.
+    async fn back_asked(&self, id: &str, start: Start) -> Result<Started, String> {
+        let mut asking = self.asking_in(start.work.fence);
+        asking.brings_back = Some(Arc::new(self.failed_left(id, &start.command)));
+        match answered(&asking, Ok(Request::Start(start))).await {
+            Answer::Ok(Response::Started(started)) => Ok(started),
+            Answer::Ok(other) => Err(format!("its start was answered {other:?}")),
+            Answer::Err(why) => Err(why),
+            Answer::Refused(refused) => Err(refused.why),
+        }
     }
 
     /// Takes back the word [`Self::say_failed`] left in `handover` for
@@ -20698,7 +20731,9 @@ impl<S: Store> Shared<S> {
     /// start: it declares at least the fence the session ran in here
     /// ([`Self::back_in`]), strict where none can be read. A machine
     /// that can't run that fence starts nothing, never one looser
-    /// ([`Self::asking_in`]).
+    /// ([`Self::asking_in`]). It begins in the folder the session ran
+    /// in here, where its carry's line keeps one
+    /// ([`Self::back_folder`]).
     fn back_start(&self, id: &str) -> Start {
         let agent = crate::declared::read(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
@@ -20714,7 +20749,7 @@ impl<S: Store> Shared<S> {
                 lasts: None,
                 fence: declaring_at_least(None, Some(self.back_in(id))),
             },
-            folder: None,
+            folder: self.back_folder(id),
             strict: false,
             command: vec![agent, "--session".to_owned(), id.to_owned()],
             may_cost: false,
@@ -20726,6 +20761,35 @@ impl<S: Store> Shared<S> {
             asked: None,
             starter: None,
         }
+    }
+
+    /// The folder `session` ran in here as its newest carry from
+    /// here was told, which the start that brings it back begins in:
+    /// what that carry's line keeps as `folder`, a full path as it is
+    /// and one under home as one within it, as a presence's is read
+    /// ([`ran_in`]). A start that reopens a session ended here is
+    /// pinned to the folder its presence says
+    /// ([`Self::reopen_there`]), but one that left by a carry is
+    /// kept as no such session, so its start named none and began at
+    /// home. pi runs a session in the folder it was made in, and of
+    /// one opened from another it asks whether to fork it: on 10
+    /// December 2026 a cell its node brought back stood at that
+    /// question for six minutes, seen by nobody and hearing nothing,
+    /// until a hand started it in its own folder. None where the
+    /// line keeps none, as one kept before that day, or keeps no
+    /// folder's name ([`names_a_folder`]); the start then begins at
+    /// home, as before. One whose folder is gone by the return is
+    /// refused, since a start that resumes a session in a folder it
+    /// names is held to that folder ([`resumes_where_it_names`]), so
+    /// [`Self::back_here`] asks it once more naming none and says so
+    /// in the log. What it gives: a session brought back opens
+    /// where it left, hears what its node asks it, and goes on.
+    fn back_folder(&self, session: &str) -> Option<PathBuf> {
+        let newest = self
+            .carries_looked_at()
+            .into_iter()
+            .find(|kept| kept.said("session") == session && kept.said("from") == self.machine)?;
+        names_a_folder(PathBuf::from(newest.line.get("folder")?.as_str()?))
     }
 
     /// The fence `session` ran in here as its newest carry from here
@@ -21042,6 +21106,12 @@ impl<S: Store> Shared<S> {
             // back here declares at least, should the carry fail with
             // nothing started ([`Self::back_in`]).
             "ran": ran,
+            // The folder it runs in here, as its presence says now:
+            // where the start that brings it back begins it
+            // ([`Self::back_folder`]). Its presence is gone by then,
+            // and pi asks of a session opened from another folder
+            // than its own whether to fork it.
+            "folder": ran_in(target).and_then(|folder| folder.to_str().map(str::to_owned)),
             // The steps of a failed carry's word its harness believes,
             // as its presence says them now: one hosted is forgotten
             // as it closes, before its start is asked
