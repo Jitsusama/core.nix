@@ -529,3 +529,55 @@ fn an_answer_naming_a_room_by_a_word_of_tomorrow_is_read_whole_and_said_as_given
         "each word is said as it was given"
     );
 }
+
+/// Holds that the node's list comes to name no room: asked until
+/// it does, since a room's answer is taken on a task of its own.
+async fn lists_none(person: &Shared<Memory>, stopped: bool) {
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = answered(person, "list").await;
+        if answer == stand(stopped) {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < until,
+            "the list names no room: {answer}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+#[tokio::test]
+async fn the_list_names_no_room_where_no_stop_was_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let _link = carried(&shared, &carries()).await;
+    // Letter for letter what a node from before the list named any
+    // room answers.
+    assert_eq!(answered(&person, "list").await, stand(false));
+    assert_eq!(answered(&person, "resume").await, stand(false));
+}
+
+#[tokio::test]
+async fn the_list_names_no_room_once_each_is_let_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_and_answers(&mut link, (2, "resume"), "allowed").await;
+    lists_none(&person, false).await;
+}
+
+#[test]
+fn an_answer_that_names_no_room_is_read_as_one_from_before_any_was_named() {
+    let answer = json!({"Starts": {"stopped": true, "newest": []}});
+    let read: Response = serde_json::from_value(answer.clone()).expect("the answer is read");
+    assert_eq!(
+        serde_json::to_value(&read).expect("it is said again"),
+        answer
+    );
+}
