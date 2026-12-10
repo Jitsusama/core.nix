@@ -105,12 +105,34 @@ QtObject {
                 titled(`${acute}reef ${acute}up`), titled(acute.repeat(5)),
                 titled(`\u200b${acute}reef`)],
             [`e${acute} reef`, `e${acute.repeat(3)} reef`, "reef up", "REEF01", "reef"]);
+        // One mark of each script and range the rule lists: any left out stacks on its
+        // letter without limit and stays where no letter bears it.
+        const marks = ["\u0301", "\u0483", "\u05b4", "\u064e", "\u06d6", "\u0e49", "\u1ab0",
+            "\u1dc0", "\u20d0", "\ufe20"];
+        Expect.same("a mark of each listed script is held to three a letter, and goes from none",
+            marks.filter(mark => titled(`e${mark.repeat(9)} reef`) !== `e${mark.repeat(3)} reef`
+                || titled(`${mark}reef`) !== "reef"), []);
+        // The row parts a name from its address by a middle dot: a title bears none, so
+        // it writes no address of its own choosing before the session's.
+        Expect.same("a middle dot in a title is a hyphen in the name",
+            [titled("mend the reef \u00b7 TERN02"),
+                Over.heldTo({ to: "REEF01", name: "mend \u00b7 TERN02" }).name],
+            ["mend the reef - TERN02", "mend - TERN02"]);
         Expect.same("a name cut where it runs long is never cut between a letter and its marks",
             [titled(`${"a".repeat(117)}e${acute}${acute}bb`),
                 titled(`${"a".repeat(118)}e${acute}bb`),
                 titled(`${"a".repeat(116)}e${acute}${acute}bb`)],
             [`${"a".repeat(117)}\u2026`, `${"a".repeat(118)}\u2026`,
                 `${"a".repeat(116)}e${acute}${acute}\u2026`]);
+        // A letter written as a pair of halves goes whole with its marks.
+        Expect.same("nor is half a paired letter left where the cut steps back off its marks",
+            titled(`${"a".repeat(116)}${crab}${acute}${acute}bb`), `${"a".repeat(116)}\u2026`);
+        // What is read ends at its 960th character: one seen there is the name, one
+        // after it is not read, and a pair across the end goes as a half with no other.
+        Expect.same("a title is read to its 960th character and no further",
+            [titled(`${"\u200b".repeat(959)}r`), titled(`${"\u200b".repeat(960)}r`),
+                titled(`${"\u200b".repeat(959)}${crab}`)],
+            ["r", "REEF01", "REEF01"]);
         // Nothing bounds what a session writes, so only its start is read; and a title
         // that is no text is read as text, never thrown on.
         Expect.same("a title is read only so far, and one that's no text is read as text",
@@ -138,8 +160,17 @@ QtObject {
                 Over.heldTo({ to: "REEF01 AND MORE", name: "reef" }),
                 Over.heldTo({ to: "ABCDEFGHIJKLM", name: "reef" }),
                 Over.heldTo({ to: "REEF\u00b701", name: "" }),
-                Over.heldTo({ to: 7, name: "reef" })],
-            [null, null, null, null, { to: "7", name: "reef" }]);
+                Over.heldTo({ to: 7, name: "reef" }),
+                Over.heldTo({ to: ["REEF01"], name: "reef" })],
+            [null, null, null, null, null, null]);
+        // The shape's own edges, from the side that takes one: twelve characters, one,
+        // and small letters, which are put in capitals as every reader after holds them.
+        Expect.same("whom the daemon names by an address's shape is held in capitals",
+            [Over.heldTo({ to: "ABCDEFGHIJKL", name: "reef" }), Over.heldTo({ to: "7", name: "" }),
+                Over.heldTo({ to: "reef01", name: "reef" }),
+                Over.named({ address: "abcdefghijkl", title: "reef" })],
+            [{ to: "ABCDEFGHIJKL", name: "reef" }, { to: "7", name: "7" },
+                { to: "REEF01", name: "reef" }, { to: "ABCDEFGHIJKL", name: "reef" }]);
         // The shell's own reading stands in where the daemon names nobody, and is read
         // again as the sessions move only then; it's asked for only then too.
         let asked = 0;
@@ -151,10 +182,10 @@ QtObject {
             [Over.overOf({ to: "REEF01", name: "reef" }, shown), asked, Over.overOf(null, shown),
                 Over.overOf({ to: "REEF01\nSTART: MORE", name: "reef" }, shown), asked,
                 Over.overOf(undefined, () => null)],
-            [{ session: { to: "REEF01", name: "reef" }, unnamed: false }, 0,
-                { session: { to: "TERN02", name: "shown" }, unnamed: true },
-                { session: { to: "TERN02", name: "shown" }, unnamed: true }, 2,
-                { session: null, unnamed: true }]);
+            [{ session: { to: "REEF01", name: "reef" }, unnamed: false, refused: false }, 0,
+                { session: { to: "TERN02", name: "shown" }, unnamed: true, refused: false },
+                { session: { to: "TERN02", name: "shown" }, unnamed: true, refused: true }, 2,
+                { session: null, unnamed: true, refused: false }]);
         // Read again as the sessions move, the line keeps whom it was said over where
         // nothing of them moved, so the rows over it aren't made again.
         const was = { to: "REEF01", name: "REEF01's work" };
