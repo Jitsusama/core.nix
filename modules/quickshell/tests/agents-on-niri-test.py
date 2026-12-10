@@ -5335,6 +5335,48 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
+ASKS_VOID = "asks the void, and starts nothing: a colon after cell starts it"
+
+
+def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
+    shell: Shell,
+) -> None:
+    """Over a line that names a cell yet asks, the foot says it's the void's and how to start it.
+
+    A line that begins a start but bears a mark that asks goes to the void, since a paid
+    cell started by a question costs more than a task the void is asked to start. The foot
+    said over it what it says over any line, so a task that only bore the mark, as one
+    naming `a ?? b` does, read as a start until none came (a council, 2026-12-10). It says
+    which it is before his Return, and the colon it names makes a start of the same words.
+    """
+    line = shell.ipc("line")
+    task = "mend the a ?? b fallback"
+    shell.as_account(line)
+    shell.launcher_until(
+        lambda shown: shown["line"]["keys"] and shown["line"]["about"] == "to the void"
+    )
+    try:
+        shell.send_chars(f"start a cell to {task}")
+        shell.launcher_until(lambda shown: shown["line"]["about"] == ASKS_VOID)
+        asked = shell.showing()["line"]
+        # Said whole, the keys giving way to it, as a start's own words are.
+        assert not asked["footCut"], f"the foot's telling was cut: {asked}"
+        assert 0 < asked["footEnds"] <= asked["footKeysAt"], (
+            f"the foot's telling gave way to the keys, or ran under them: {asked}"
+        )
+        shell.send_key("ctrl-u")
+        shell.launcher_until(
+            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
+        )
+        shell.send_chars(f"start a cell: {task}")
+        shell.launcher_until(lambda shown: shown["line"]["about"] == STARTS_UNLISTED)
+    finally:
+        shell.send_key("ctrl-u")
+        shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
+        shell.as_account(line)
+        shell.launcher_until(lambda shown: not shown["line"]["up"])
+
+
 # The carries the node ordered, as it keeps them (mycelium's carry::ordered), in its state.
 CARRIES = STATE / "mycelium/carries.jsonl"
 

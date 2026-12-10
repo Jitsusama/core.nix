@@ -73,5 +73,9 @@
   which the next such start goes by while it's listed, the only place listed begun at
   unasked, his pick for the words typed standing over what they name, a Return that names
   no place waiting while the places are still on their way, and the keys going back after
-  the ask to the mode his Return came from
+  the ask to the mode his Return came from; and a line that names a thing to start yet
+  asks is the void's, the foot saying so and that a colon after the thing starts it, a
+  mark asking wherever it stands but in a link, a colon setting the task off only where
+  three words stand past it up to the one that asks and no word that turns the line
+  stands before or right after it, a dash, a face or a picture counted as no word
 ''
