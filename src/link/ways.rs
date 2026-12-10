@@ -213,8 +213,10 @@ pub(super) fn fits(said: &str) -> bool {
 /// Keeps `heard` in `file`, the account's alone, written beside it and
 /// then put in its place, in a folder made the account's alone where
 /// there is none. One longer than a way's file is read within is
-/// refused and nothing written: it would stand unread, hold its name
-/// against every word but its machine's own and never lapse.
+/// refused and nothing written: it would stand unread and hold its
+/// name against every word but its machine's own for a day. Its bytes
+/// reach the disk before it takes its place, since a machine stopped
+/// between the two would keep a file of no bytes under the name.
 pub(super) fn keep_one(file: &Path, heard: &Heard) -> io::Result<()> {
     let said = heard.to_string();
     if !fits(&said) {
@@ -241,7 +243,10 @@ pub(super) fn keep_one(file: &Path, heard: &Heard) -> io::Result<()> {
         .truncate(true)
         .mode(0o600)
         .open(&staged)
-        .and_then(|mut staged| staged.write_all(said.as_bytes()))
+        .and_then(|mut staged| {
+            staged.write_all(said.as_bytes())?;
+            staged.sync_all()
+        })
         .and_then(|()| fs::rename(&staged, file));
     if written.is_err() {
         let _ = fs::remove_file(&staged);
@@ -399,8 +404,10 @@ fn own(file: &Path, machine: &str) -> Result<Way, String> {
 /// The ways kept in `folder` that stand as of `now`, but `own`'s where
 /// one is named: one fewer than a node may hold, the first by name
 /// where more are kept, so a node's own always has a place. A way a
-/// day unsaid has its file removed; what the log is to say of any
-/// other that isn't held is put in `refused` under its file. A file
+/// day unsaid has its file removed, and so has a file of no bytes and
+/// one whose bytes are no way a day after it was written, which the
+/// log is told as each goes; what the log is to say of any other
+/// that isn't held is put in `refused` under its file. A file
 /// whose name is no machine's is passed over unsaid. `own` is this
 /// machine, as its node names it: the way its node writes out for it
 /// is the one it is told, and the file kept under its name is for its
@@ -438,7 +445,29 @@ pub(super) fn held_in(
             }
             // Taken away since it was listed.
             Err(Unkept::None) => {}
-            Err(Unkept::Refused(why)) => {
+            // What a machine stopped as a way was written leaves:
+            // no record, which would hold its name with no time to
+            // lapse by.
+            Err(Unkept::Empty) => {
+                if fs::remove_file(&file).is_ok() {
+                    said!(
+                        "the way kept in {} holds no bytes, as one a stop caught half \
+                         written, and is let go",
+                        file.display()
+                    );
+                }
+            }
+            // It says no time to lapse by, so it does by its file's.
+            Err(Unkept::NoWay(why)) if written_a_day_before(&file, now) => {
+                if fs::remove_file(&file).is_ok() {
+                    said!(
+                        "the way kept in {} is no way and was written more than a day \
+                         ago, so it is let go: {why}",
+                        file.display()
+                    );
+                }
+            }
+            Err(Unkept::NoWay(why) | Unkept::Refused(why)) => {
                 let said = format!("the way kept in {} is passed over: {why}", file.display());
                 refused.insert(file, said);
             }
@@ -447,10 +476,27 @@ pub(super) fn held_in(
     Ok(held)
 }
 
+/// Whether the file at `file` was written more than the day before
+/// `now` that a way lapses after: never where its time can't be told.
+fn written_a_day_before(file: &Path, now: Timestamp) -> bool {
+    let written = fs::metadata(file)
+        .and_then(|about| about.modified())
+        .ok()
+        .and_then(|written| Timestamp::try_from(written).ok());
+    written.is_some_and(|written| now.duration_since(written) > LAPSES_AFTER)
+}
+
 /// Why a file keeps no way that can be read.
 pub(super) enum Unkept {
     /// There is no such file.
     None,
+    /// It is there, read as a way's file is, and holds no bytes: no
+    /// record, and to whatever weighs a word against what is held
+    /// the same as no file.
+    Empty,
+    /// It is there, read as a way's file is, and its bytes are no
+    /// way, for this reason.
+    NoWay(String),
     /// It is there and isn't taken, for this reason.
     Refused(String),
 }
@@ -462,7 +508,10 @@ pub(super) fn kept(file: &Path, name: &str, now: Timestamp) -> Result<Option<Hea
         Untaken::Unread(error) if error.kind() == io::ErrorKind::NotFound => Unkept::None,
         why => Unkept::Refused(why.to_string()),
     })?;
-    let heard: Heard = text.parse().map_err(Unkept::Refused)?;
+    if text.is_empty() {
+        return Err(Unkept::Empty);
+    }
+    let heard: Heard = text.parse().map_err(Unkept::NoWay)?;
     if heard.way.machine != name {
         return Err(Unkept::Refused(format!("it names {}", heard.way.machine)));
     }

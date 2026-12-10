@@ -5364,7 +5364,10 @@ Three seams shape a link:
   said, that name's machine, and any machine no way is kept for that
   a line reaches at the address it said. Being judged again gives it
   no more than a way kept does (Discovery). A way a day unsaid is
-  none kept, and another name's way
+  none kept, and so is a file of no bytes, which a machine stopped
+  as a way was written leaves: its node removes it as it reads its
+  ways, saying so, and one whose bytes are no way a day after it
+  was written. Another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
   way's address: one to a machine that says a way of its own names
