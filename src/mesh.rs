@@ -456,6 +456,9 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 }
 
 /// The session a presence describes, on `here` unless it runs elsewhere.
+/// What a link writes into one it carried, the hold, the starter and
+/// the holder's count ([`HELD_AS`], [`STARTED_BY_AS`], [`JOINED_AS`]),
+/// is read only of one that names another machine than `here`.
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.
@@ -492,10 +495,16 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         .filter(|id| !crate::networks::woven::fed_by(id));
     let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
     let address = named.or(by_id)?;
+    // A link carries what another machine says of its sessions, so a
+    // presence that names this machine is this machine's own, and
+    // what its body says in a link's words is its own word: read as
+    // one a link wrote, a session could name another's holder as its
+    // own. Only another machine's is read for them.
+    let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
     // What a link last carried is the count now only while the session
     // lives within reach: of one ended, or on a machine out of reach, it
     // is not known, and the way that dropped is what closes a window.
-    let there = (presence.elsewhere.as_ref())
+    let there = far
         .filter(|_| presence.lives && presence.unreachable_since.is_none())
         .and_then(|_| joined_as(&presence.body));
     Some(Session {
@@ -535,17 +544,13 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
             }),
         // Its own machine's holders are read where they run; a link writes
         // the id one keeps a session elsewhere by into its presence.
-        held: presence
-            .elsewhere
-            .as_ref()
+        held: far
             .and_then(|_| presence.body.get(HELD_AS)?.as_str())
             .map(str::to_owned),
         // Its own machine's starts are read from the node's book; a link
         // writes the starter another machine's book names into its
         // presence.
-        started_by: presence
-            .elsewhere
-            .as_ref()
+        started_by: far
             .and_then(|_| presence.body.get(STARTED_BY_AS)?.as_str())
             .map(str::to_owned),
         owner: None,
@@ -1564,6 +1569,49 @@ mod tests {
             own.get("joined"),
             None,
             "its own machine's holders are read where they run, never from a presence"
+        );
+    }
+
+    // Our council on the look's read of a holder's count (000248, 10
+    // December 2026): a presence file that names this machine as its
+    // `machine` was read as one a link carried, so the hold, the
+    // count and the starter its own body said were taken as another
+    // machine's word of it. A session could name another session's
+    // parked holder as its own that way. A link carries only what
+    // another machine says, so one that names this machine is this
+    // machine's own, and those words of its body are read as nothing.
+    #[test]
+    fn a_presence_naming_this_machine_says_no_hold_count_or_starter_of_its_own() {
+        let named = |machine: &str| {
+            let body = json!({
+                "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+                "machine": machine, "heldAs": "5e551011", "startedByAs": "HARBOR",
+                "joinedAs": {"joined": 0},
+            });
+            let read = Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: Some(machine.to_owned()),
+                lives: true,
+                unreachable_since: None,
+            };
+            let said = session(&read, "skiff").expect("a presence reads");
+            (said.machine, said.held, said.started_by, said.joined)
+        };
+        assert_eq!(
+            named("kestrel"),
+            (
+                "kestrel".to_owned(),
+                Some("5e551011".to_owned()),
+                Some("HARBOR".to_owned()),
+                Some(0)
+            ),
+            "another machine's, as a link wrote it"
+        );
+        assert_eq!(
+            named("skiff"),
+            ("skiff".to_owned(), None, None, None),
+            "this machine's own, whose holders and starts are read where they are kept"
         );
     }
 

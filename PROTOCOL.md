@@ -1967,7 +1967,11 @@ The lines are:
    presence names a `held` id, and the sending end is no worker, whose
    node is whoever runs on the machine lent. Either field a presence
    says of itself is dropped first, by the sender and again by the
-   other end, so neither is ever the session's own word. The end asks
+   other end, so neither is ever the session's own word. Nor is
+   either, or a `joinedAs`, read from a presence that names as its
+   `machine` the machine reading it: a link carries what another
+   machine says, so such a presence is the reader's own, and its
+   holds and starts are read where they are kept. The end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
    work, sending each presence with the starters known
    so far and again once one more is named; a hold named none is asked
