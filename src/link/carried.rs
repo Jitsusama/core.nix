@@ -2234,6 +2234,42 @@ mod tests {
         );
     }
 
+    // A test lead's row of 10 December 2026: a line shaped as no word
+    // the link says, though it names those held twice, answers nothing
+    // and moves nothing of what the link said of them before.
+    #[tokio::test]
+    async fn a_twice_line_out_of_shape_leaves_the_word_as_it_was() {
+        use tokio::io::AsyncWriteExt;
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let mut moved = asks.twice_moved();
+        let twice = vec!["LANE7".to_owned()];
+        link.say(&FromLink::Twice { twice }).await;
+        tokio::time::timeout(PATIENCE, moved.changed())
+            .await
+            .expect("the word moves in time")
+            .expect("the word is held");
+
+        for bad in [
+            r#"{"twice":"LANE8"}"#,
+            r#"{"twice":[8]}"#,
+            r#"{"twice":null}"#,
+        ] {
+            let said = format!("{bad}\n");
+            (link.writing.write_all(said.as_bytes()).await).expect("the link says it");
+        }
+        // A lend that crosses after them shows the node read past each.
+        let _lent = borrowed(&asks, &mut link).await;
+
+        let held =
+            std::collections::BTreeMap::from([("LANE7".to_owned(), vec!["tern".to_owned()])]);
+        assert_eq!(asks.twice(), held, "the word stands as it was said");
+        assert!(
+            !moved.has_changed().expect("the word is held"),
+            "and nothing woke on the lines out of shape"
+        );
+    }
+
     #[tokio::test]
     async fn a_lend_whose_reader_hangs_up_is_let_go_there() {
         let asks = Asks::default();
