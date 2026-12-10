@@ -4929,7 +4929,9 @@ Three seams shape a link:
   Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
-  which gives that quest alone and none above it, and nothing it says
+  which gives that quest alone and none above it, but to one given
+  it to write or as a seat the README of each quest above it, as the
+  sharing of quests says below, and nothing it says
   of a quest is taken unless that quest was given to it to write, as
   one it began is once taken up: what it writes to one it was given
   to read stays on it, but its own journal of a day, taken as the
@@ -6444,20 +6446,72 @@ on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
 of its attachments, journey, other documents or scratch, and no
 `Shares` names its scratch or clones; it carries its whole record once
-either end shares it on its own. Nothing above is carried to a worker,
+either end shares it on its own. Nothing above is carried to a worker
+as a quest above, one given a quest to write or as a seat being
+served the READMEs above it as the paragraph after this says,
 and an end is taken for one until its `Machine` frame declares it is
 not, so an end that takes no facts, saying no `Machine` frame, is sent
 none, and the node withholding logs so unless it links that end as a
 worker. A hold lifted takes up what the other end said of its scratch
 while withheld. One shared only so stops being shared, at both ends,
-once no quest either end shares names it above and the other end
-doesn't share it on its own; one shared on its own as well stays. Only
+once no quest either end shares names it above, no gift that stands
+keeps it above the quest given (the paragraph after this), and the
+other end doesn't share it on its own; one shared on its own as well
+stays. Only
 a quest shared in its own right keeps a quest above it, so parents
 naming each other can't keep each other. A parent shared before ends
 said `above` carries no mark, so it never stops.
 
-A worker is served only the quests given to it, and nothing it writes
-of one is taken but its own journal of a day (below), unless it was
+A worker given a quest to write or as a seat is served, with it, the
+README alone of each quest above it, so a session there reads what
+orchestrates its quest as this machine holds it. Which quests those
+are is this machine's own word, kept as the gift is made in
+`siblings/<worker>/<QUEST>/above` of its state, one id a line, the
+nearest first, 16 at most: the READMEs here are walked up their
+`parent` then, and not again while the gift stands. From the gift on
+the worker writes the quest's README, so a walk made later would serve
+it the README of whatever quest it named there. The walk made then
+ends, for the same reason, at the first quest above that a worker is
+given to write or as a seat, or began: that quest is kept, and past it
+only what was kept above it as its writer was given it, nothing where
+nothing was kept, where a worker began it, or where who began a quest
+can't be read. So a seat under a quest a worker writes whose own gift
+kept nothing is served that quest's README and none above it. For the
+same reason, where another worker is given the quest to write or as a
+seat as this one is given it, as the room a seat is moved from is,
+what was kept for one of them is kept for this one, the first by name
+that kept any, and nothing where none kept any; and of a quest a
+worker began, nothing is kept. A README a worker wrote under a gift
+taken back since is walked as it stands at the next gift. Each quest
+kept so is said to the worker in `Shares` among `quests`, never among
+`above`, which a worker takes up nothing of, and is served as a quest
+given it only to read is, its README alone, whoever else shares that
+quest by name: no other file of it is said or sent, nothing the worker
+says of it is asked for or taken, its own journal there not either,
+nor a gate's file or an outbox file, and the worker is named no
+machine given that quest or reaching it. What it says it changed of
+that quest, a journal of its own among it, is said once a link to the
+log and told to that quest's sessions as a reader's change is, in
+words of its own that name no gift. One given to the worker itself is
+served as that gift says. A wait counts those of them this machine
+shares still, where its node holds the worker as one by its way in.
+They are found again at each look, so a gift is served them within a
+look of being made, and one taken back, by `--read` or by `unshare`
+with `--from`, is served them no longer, nor is one of a quest this
+machine shares no longer, whatever mark stands, the copy on the worker
+staying as old as that. A quest given a new parent here while the gift
+stands is served the line it had: `mycelium share QEST-... --to
+MACHINE --read`, or `mycelium unshare QEST-... --from MACHINE`, and
+then the gift again, with `--seat` or `--write`, walk the READMEs anew
+once no other worker is given the quest to write or as a seat: while
+one is, what was kept for it is kept again. A mark made by a build
+from before this rule kept nothing, and is served a quest above only
+where that quest is shared with it by name. A worker given a quest
+only to read is served nothing above it.
+
+A worker is served only the quests given to it, with the READMEs
+kept above one as said just above, and nothing it writes of a quest
+given it is taken but its own journal of a day (below), unless it was
 given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
 again to that machine without `--write` leaves it marked so, since a
@@ -7116,7 +7170,9 @@ having never said what it declares, is served as a worker is, though
 its way in makes it none: only the quests given to it, and of what it
 says of one
 only what it was given to write is taken, and of one that declares
-itself a worker its own journal of a day (below). So a room that
+itself a worker its own journal of a day (below); one that declares
+itself a worker is served too the README of each quest kept above
+one it writes (above). So a room that
 dials the
 machine it works for takes no more through that link than it was
 given. Only what is shared is narrowed so: what a worker may not ask
@@ -8187,7 +8243,9 @@ says nothing new of it then.
 machine's node holds the quest, so a session started there after finds
 all it needs. It counts every file of the record and of the named
 scratch this end holds, but those a wait for a worker leaves out as
-said below, and the README of each quest above it, named by
+said below, and the README of each quest above it that the machine
+is served, which for a worker are those kept as it was given the
+quest to write or as a seat and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't
@@ -8578,8 +8636,9 @@ in order and says each step:
    the one the start's mark names, where that is another. Then the
    quest is shared with `handover`, as `mycelium share
    --scratch handover` does; to a worker, as `--to` with `--write`
-   does, giving it the quest alone, none above it, to write as well
-   as read, since the session arriving there writes the quest it came
+   does, giving it that quest to write as well as read, and to read
+   the README alone of each quest above it as any gift to write
+   does, since the session arriving there writes the quest it came
    with: its journal, what it attaches. Where the worker was given
    nothing of the quest before, the gift is the carry's own until the
    step is done. Its mark under `given` is the one a gift to write

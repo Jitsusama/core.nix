@@ -2659,8 +2659,8 @@ struct Sharing {
     #[arg(long, requires = "wait")]
     to: Option<String>,
     /// Waits until `--to` holds what it is sent of the quest's record
-    /// and named scratch, and the READMEs above it, at this machine's
-    /// versions, failing past `--within`.
+    /// and named scratch, and each README above it that it is served,
+    /// at this machine's versions, failing past `--within`.
     #[arg(long, requires = "to")]
     wait: bool,
     /// How many seconds to wait at most. Past 120, a linked

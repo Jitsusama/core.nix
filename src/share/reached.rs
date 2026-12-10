@@ -148,7 +148,9 @@ pub trait Watching {
     fn linked(&mut self, machine: &str) -> Option<bool>;
     /// Whether the link withholds the quests above a shared one from
     /// `machine`, as it does from a worker, or from a machine that
-    /// declares nothing of itself, so a wait counts none of their READMEs.
+    /// declares nothing of itself, so a wait counts none of their READMEs
+    /// but those kept as a worker by its way in was given the quest to
+    /// write or as a seat ([`reach`]).
     /// Where this machine's own node couldn't be asked, what it last
     /// said, and before it has said anything, that it withholds none.
     fn withholds_above(&mut self, machine: &str) -> bool;
@@ -219,14 +221,34 @@ fn here(
 /// Every file a wait for `quest` counts, by key: its own, as
 /// [`holds_here`], and the README of each quest above it, by that quest's
 /// id and its key, as `QEST-.../record/README.md`.
-pub fn awaited(places: &Places, quest: &str, machine: &str) -> io::Result<BTreeMap<String, State>> {
+pub fn awaited(
+    places: &Places,
+    quest: &str,
+    (machine, to): (&str, &str),
+) -> io::Result<BTreeMap<String, State>> {
     let mut files = holds_here(places, quest, machine)?;
-    for parent in places.above(quest) {
+    for parent in above_for(places, quest, to) {
         if let Some(readme) = holds_here(places, &parent, machine)?.remove(README) {
             files.insert(format!("{parent}/{README}"), readme);
         }
     }
     Ok(files)
+}
+
+/// The quests above `quest` whose READMEs a wait for `to` may count:
+/// those kept as `to` was given the quest to write or as a seat
+/// ([`Places::above_given`]) that this machine shares still, since
+/// the link serves no other, and where none is kept those the
+/// READMEs here name ([`Places::above`]). [`reach`] counts either
+/// only while the link serves them.
+fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
+    let kept = places.above_given(to, quest);
+    if kept.is_empty() {
+        return places.above(quest);
+    }
+    let ledgers = places.ledgers();
+    let shared = kept.into_iter().filter(|above| ledgers.shares(above));
+    shared.collect()
 }
 
 /// A quest's README, by its key.
@@ -252,7 +274,7 @@ fn held_there(
     if !above {
         return Ok(Some(files));
     }
-    for parent in places.above(quest) {
+    for parent in above_for(places, quest, to) {
         if let Some(readme) = theirs(&parent)?.and_then(|mut held| held.remove(README)) {
             files.insert(format!("{parent}/{README}"), readme);
         }
@@ -286,7 +308,11 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// as no link. A quest this machine shares no longer is said at once,
 /// as ended where it did, as stopped where it didn't. The READMEs of
 /// the quests above it
-/// are waited for only while the link serves them to `to`, so a worker,
+/// are waited for only while the link serves them to `to`: a worker
+/// given the quest to write or as a seat is served those kept as it
+/// was given it ([`Places::above_given`]) and waited for them where
+/// this machine's node holds it as a worker by its way in
+/// ([`Watching::worker`]), and any other worker,
 /// served the quest alone, holds it once it holds the quest's own files,
 /// but for the scratch files it is never sent for their size, which are
 /// named as withheld and not waited for. One given the quest only to
@@ -309,9 +335,13 @@ pub fn reach(
         .into_iter()
         .collect();
     let mut seen = Seen::unlooked();
+    let kept = !places.above_given(to, quest).is_empty();
     loop {
         let waited = watching.waited();
-        let above = !watching.withholds_above(to);
+        // Those kept at its gift are served a worker alone, so of an
+        // end this machine's node holds as none a wait counts none.
+        let kept = kept && watching.worker(to);
+        let above = kept || !watching.withholds_above(to);
         // The link sends a worker no large scratch file no carry names,
         // and of a quest it only reads neither a large attachment nor
         // its scratch, so a wait that counted one would read behind for
@@ -574,7 +604,7 @@ impl Counted {
     /// What a wait for `quest`, shared from `machine`, to reach `to`
     /// may count, `large` being what `to` is never sent if a worker.
     fn of(places: &Places, quest: &str, (machine, to): (&str, &str)) -> io::Result<Self> {
-        let whole = awaited(places, quest, machine)?;
+        let whole = awaited(places, quest, (machine, to))?;
         let (own, large) = here(places, quest, machine, Some(to))?;
         let home = home_from(places, quest, to, &own)?;
         // Left home for what it is, whatever its size, so not named as
@@ -850,7 +880,7 @@ mod tests {
         places.offer(QUEST, &[]).expect("shared");
         let above = format!("{parent}/record/README.md");
         assert_eq!(
-            awaited(&places, QUEST, "kestrel")
+            awaited(&places, QUEST, ("kestrel", "skiff"))
                 .expect("read")
                 .keys()
                 .collect::<Vec<_>>(),
@@ -934,6 +964,154 @@ mod tests {
             (reached.files, reached.holding),
             (1, 1),
             "only the quest's own file is counted"
+        );
+    }
+
+    // A seat is served the README of each quest kept above its own as
+    // it was given it, so a wait counts those, and none a README
+    // written since names.
+    #[test]
+    fn a_wait_for_a_seat_counts_the_readmes_kept_above_as_it_was_given() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places(dir.path());
+        let (parent, other) = ("QEST-20261013-4UHC5Q", "QEST-20261026-IZH11J");
+        let top = "---\nparent: null\n---\n# Above\n";
+        put(places.record(parent).join("README.md"), top);
+        put(places.record(other).join("README.md"), top);
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {parent}\n---\n# Child\n"),
+        );
+        places.offer(QUEST, &[]).expect("shared");
+        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {other}\n---\n# Child\n"),
+        );
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let waits = |places: &Places| {
+            let mut worker = Clock {
+                worker: true,
+                ..clock(true)
+            };
+            let within = Duration::from_secs(3);
+            reach(places, QUEST, ("kestrel", "skiff"), within, &mut worker).expect("waited")
+        };
+        let reached = waits(&places);
+        assert_eq!(
+            reached.lacking,
+            [format!("{parent}/record/README.md")],
+            "the README kept above is waited for, and no other: {reached:?}"
+        );
+
+        skiff_holds_of(
+            &places,
+            parent,
+            holds_here(&places, parent, "kestrel").expect("read"),
+        );
+        let reached = waits(&places);
+        assert!(reached.held, "held once that README is: {reached:?}");
+    }
+
+    /// An end this machine's node holds as no worker, having heard
+    /// nothing it declares of itself: withheld the quests above, and
+    /// served none kept at a gift.
+    struct Undeclared<W: Watching>(W);
+
+    impl<W: Watching> Watching for Undeclared<W> {
+        fn linked(&mut self, machine: &str) -> Option<bool> {
+            self.0.linked(machine)
+        }
+
+        fn withholds_above(&mut self, _machine: &str) -> bool {
+            true
+        }
+
+        fn worker(&mut self, _machine: &str) -> bool {
+            false
+        }
+
+        fn waited(&self) -> Duration {
+            self.0.waited()
+        }
+
+        fn pause(&mut self) {
+            self.0.pause();
+        }
+    }
+
+    // The link serves a kept quest only while this machine shares
+    // it, so a wait counts the README of none it shares no longer.
+    #[test]
+    fn a_wait_for_a_seat_counts_no_readme_of_a_quest_above_shared_here_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places(dir.path());
+        let parent = "QEST-20261013-4UHC5Q";
+        put(
+            places.record(parent).join("README.md"),
+            "---\nparent: null\n---\n# Above\n",
+        );
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {parent}\n---\n# Child\n"),
+        );
+        places.offer(QUEST, &[]).expect("shared");
+        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        places.ledgers().stop(parent).expect("shared no longer");
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let mut worker = Clock {
+            worker: true,
+            ..clock(true)
+        };
+        let within = Duration::from_secs(3);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut worker).expect("waited");
+        assert!(
+            reached.held,
+            "held by the quest's own files, the README above served no longer: {reached:?}"
+        );
+    }
+
+    // The link serves the READMEs kept at a gift to a worker alone, so
+    // a wait for an end it holds as none counts none of them.
+    #[test]
+    fn a_wait_for_a_seat_no_link_holds_as_a_worker_counts_no_readme_above() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places(dir.path());
+        let parent = "QEST-20261013-4UHC5Q";
+        put(
+            places.record(parent).join("README.md"),
+            "---\nparent: null\n---\n# Above\n",
+        );
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {parent}\n---\n# Child\n"),
+        );
+        places.offer(QUEST, &[]).expect("shared");
+        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let mut undeclared = Undeclared(clock(true));
+        let within = Duration::from_secs(3);
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            within,
+            &mut undeclared,
+        )
+        .expect("waited");
+        assert!(
+            reached.held,
+            "held by the quest's own files, no README above waited for: {reached:?}"
         );
     }
 
