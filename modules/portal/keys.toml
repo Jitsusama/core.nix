@@ -1273,44 +1273,44 @@ group = "copying/quotes"
 [[key]]
 chord = "\" + y y"
 does = "Copy the cursor's line, the clipboard named as a register"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" * y y"
 does = "Copy the cursor's line, the clipboard named as a register"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" \" y y"
 does = "Copy the cursor's line, the clipboard named as a register"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" + Y"
 does = "Copy to the line's end, the clipboard named as a register"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" * Y"
 does = "Copy to the line's end, the clipboard named as a register"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" \" Y"
 does = "Copy to the line's end, the clipboard named as a register"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" + y"
 does = "Copy what's selected, the clipboard named as a register"
 when = "while selecting"
-group = "copying/registers"
+group = "copying/lines"
 
 [[key]]
 chord = "\" * y"
 does = "Copy what's selected, the clipboard named as a register"
 when = "while selecting"
-group = "copying/registers"
+group = "copying/lines"
 
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.
