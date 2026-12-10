@@ -655,6 +655,18 @@ fn the_check_of_the_callers_rows_is_on_the_list() {
 }
 
 #[test]
+fn the_check_of_a_stops_endings_is_on_the_list() {
+    // A lock's move and a change to pineapple's constants touch no file
+    // of each other's, and the check that holds them together passes
+    // each alone.
+    let checks = checks();
+    assert!(
+        checks.contains(&"pineapple-reads-an-ending-as-its-node-gives-it"),
+        "the check of how pineapple reads a stop's ending isn't built at the merge: {checks:?}"
+    );
+}
+
+#[test]
 fn a_build_is_allowed_what_its_count_of_checks_needs() {
     // 7 December: 387 checks named by a change to the terminal kit
     // weren't built in the fifteen minutes six are given.
