@@ -310,6 +310,41 @@ async fn of_a_double_the_one_this_nodes_book_started_keeps_the_purpose() {
     );
 }
 
+// A test lead's row of 10 December 2026: the one the book started may
+// be held here, on skiff itself, where the hold's record says which
+// session is its own. Skiff's OAR001 declares nothing and kestrel's
+// says a subject, so by the order before the book kestrel's would
+// hold; the book started skiff's hold, so OAR001 keeps the purpose.
+// Kestrel's says the same hold's id, from its own machine, and the
+// book names nothing of that.
+#[tokio::test]
+async fn of_a_double_the_one_this_nodes_book_started_here_keeps_the_purpose() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    said_held::holds(dir.path(), "w1", 7001, &["pi"]);
+    let here = [("s-oar1", "OAR001", json!({"owner": {"pid": 7001}}), true)];
+    let (mut shared, store) = skiff_rowing(dir.path(), &here, &[]);
+    shared.held = dir.path().join("held");
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "w1"),
+        &json!({"subjects": ["harbour:oars"]}),
+    );
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (None, Some(json!("OAR002")), json!(["s-oar2"])),
+        "with nothing booked, kestrel's declarer holds"
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("skiff", "w1"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (Some(json!(PURPOSE)), None, json!(["s-oar2"])),
+        "skiff's hold is the one the book started"
+    );
+}
+
 /// `store` told of `session` at `address`, living on `machine` and
 /// working on [`QUEST`], held there as `held`, with `more` of its
 /// presence, as a link carries one.
