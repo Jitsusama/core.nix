@@ -1456,8 +1456,9 @@ fn a_name_refused_by_the_key_for_copies_is_kept_with_its_controls_escaped() {
 // since what keeps the line writes why as it is handed. And our
 // council's rows on the case above (000093): it said a name with
 // one control, once. Here a name that turns the way the line reads
-// is refused, then another, then the first again, and each line
-// kept is read beside what its link said as it ended.
+// is refused, then another, then the first again; what each link
+// said as it ended is held to hold the escaped name, the why of
+// each line kept to open with it, and neither to the other.
 #[test]
 fn each_word_kept_of_a_name_refused_twice_is_escaped_and_kept_once() {
     let home = tempfile::tempdir().expect("the node's home");
