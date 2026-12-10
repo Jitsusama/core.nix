@@ -51,6 +51,9 @@
 //! cell opened, and the next window's Ctrl+^ goes back to the first
 //! of the two that isn't the cell it opened on, where that is a
 //! buffer still, as his editor's session keeps its alternate file.
+//!
+//! Long because what the file keeps of a buffer is tested here
+//! beside it, a file written and read back for each test.
 
 use std::fmt::Write as _;
 use std::fs::File;
@@ -780,9 +783,9 @@ mod tests {
         assert!(buffers.asks(asked + STALE, false), "never asked again");
         // One ended, one's machine isn't reached, one lives yet.
         let states = |session: &str| match session {
-            "s1" => Some((Some(Became::Ended(900)), "optimus".to_owned())),
+            "s1" => Some((Some(Became::Ended(900)), "kestrel".to_owned())),
             "s2" => Some((Some(Became::Unreached(1_050)), "room\t7".to_owned())),
-            "s3" => Some((None, "optimus".to_owned())),
+            "s3" => Some((None, "kestrel".to_owned())),
             _ => None,
         };
         buffers.told(states, 1_095);
@@ -790,7 +793,7 @@ mod tests {
             let was = buffers.was(address).expect("what it was");
             (was.became, was.machine.clone())
         };
-        let ended = (Some(Became::Ended(900)), "optimus".to_owned());
+        let ended = (Some(Became::Ended(900)), "kestrel".to_owned());
         let unreached = (Some(Became::Unreached(1_050)), "room 7".to_owned());
         assert_eq!(became(&buffers, "GATE01"), ended, "it ended");
         assert_eq!(became(&buffers, "MIRROR"), unreached, "not reached");
@@ -798,11 +801,11 @@ mod tests {
         assert_eq!(
             read(),
             "GATE01\tname=Gate on a Room\tquest=\tsession=s1\tseen=1000\tgone=1090\
-             \tmachine=optimus\tended=900\n\
+             \tmachine=kestrel\tended=900\n\
              MIRROR\tname=The Mirror Builds\tquest=\tsession=s2\tseen=1000\tgone=1090\
              \tmachine=room 7\tunreached=1050\n\
              ROOMS1\tname=Rooms Are Shared\tquest=\tsession=s3\tseen=1000\tgone=1090\
-             \tmachine=optimus\n",
+             \tmachine=kestrel\n",
             "kept with what each was"
         );
         // The realm's next window says the same before it asks, and
@@ -822,7 +825,7 @@ mod tests {
             |address| cell(address).filter(|_| address == "GATE01"),
             2_020,
         );
-        assert_eq!(became(&next, "GATE01"), (None, "optimus".to_owned()));
+        assert_eq!(became(&next, "GATE01"), (None, "kestrel".to_owned()));
         assert!(!read().contains("ended="), "an end is kept of a cell held");
     }
 

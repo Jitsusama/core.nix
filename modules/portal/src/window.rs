@@ -4702,7 +4702,7 @@ mod tests {
         };
         let states = json!([
             {"key": "session:NEARBY", "kind": "session", "state": "ended",
-                "machine": "optimus", "at": "2026-12-08T11:48:00.000Z"},
+                "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"},
             {"key": "session:ROOMS1", "kind": "session", "state": "unreachable",
                 "machine": "room-7", "at": "2026-12-08T11:00:00.000Z",
                 "presence": {"unreachableSince": since}},
