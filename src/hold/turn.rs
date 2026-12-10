@@ -11,6 +11,9 @@
 //! told while its turn waits, so silence longer than [`SILENT_MOST`]
 //! after it was told so, or than [`UNHEARD_MOST`] before any word,
 //! starts the program, and the node's log says it did.
+//!
+//! Long because the reading of a shell's script, which says the
+//! session a command resumes, lies beside the wait it is read for.
 
 use std::iter::Peekable;
 use std::path::Path;
@@ -111,10 +114,12 @@ pub fn words_named(command: &[String]) -> Vec<String> {
     words
 }
 
-/// Each word naming a session `command` resumes, first to last, as
-/// [`resumed`] finds the first, before it is read as a log's path.
-fn named(command: &[String]) -> Vec<String> {
-    let words: Vec<String> = command
+/// Each word of `command` as what it runs reads them: the script a
+/// shell runs given as the words that shell makes of it
+/// ([`script_words`]), every other word whole.
+#[must_use]
+pub fn words(command: &[String]) -> Vec<String> {
+    command
         .iter()
         .enumerate()
         .flat_map(|(at, word)| {
@@ -124,8 +129,14 @@ fn named(command: &[String]) -> Vec<String> {
                 vec![word.clone()]
             }
         })
-        .collect();
-    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        .collect()
+}
+
+/// Each word naming a session `command` resumes, first to last, as
+/// [`resumed`] finds the first, before it is read as a log's path.
+fn named(command: &[String]) -> Vec<String> {
+    let read = words(command);
+    let words: Vec<&str> = read.iter().map(String::as_str).collect();
     words
         .iter()
         .enumerate()

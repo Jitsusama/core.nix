@@ -15,7 +15,11 @@
 //! parked, the session that stands in it with its address and its
 //! quest, the strictest fence that session said, was seen in or was
 //! started in, and the words of its command that choose its model
-//! ([`flags`]). A session a host runs has no line: its host brings
+//! ([`flags`]). A hold nobody stands in keeps the line of the one
+//! session its command resumes that no hold seats
+//! ([`Shared::resumed_alone`]): a pi a shell runs is that shell's
+//! child, so its process is not its hold's, and a pi that runs names
+//! no wake file. A session a host runs has no line: its host brings
 //! it back itself, and a pi begun beside that would be a second
 //! program writing the one log.
 //!
@@ -167,8 +171,9 @@ pub(super) struct Again {
 /// name is letters, digits and `. _ - / : ,`, at most [`WORD_MOST`]
 /// of them, opening with none of `- / .` and climbing nowhere, so it
 /// is a model's, a provider's or a level's name and no path, flag or
-/// sentence. A flag written with `=`, or within a script a shell
-/// runs, is not read.
+/// sentence. A flag written with `=` is not read; the caller gives
+/// the script a shell runs as that shell's words
+/// ([`hold::turn::words`]).
 pub(super) fn flags(command: &[String]) -> Vec<String> {
     let plain = |word: &str| {
         (1..=WORD_MOST).contains(&word.len())
@@ -506,13 +511,15 @@ impl<S: Store> Shared<S> {
                 .filter(|one| one.held.as_deref() == Some(hold.id.as_str()));
             in_it.next().filter(|_| in_it.next().is_none())
         };
+        let lying = hold::held(&self.held);
         let mut seated = HashSet::new();
-        for hold in hold::held(&self.held) {
-            let Some(seat) = here(&hold) else {
+        for hold in &lying {
+            let seat = here(hold).or_else(|| self.resumed_alone(hold, &lying, sessions));
+            let Some(seat) = seat else {
                 continue;
             };
             seated.insert(hold.id.clone());
-            let line = self.line_of(boot, &hold, seat, kept.get(&hold.id));
+            let line = self.line_of(boot, hold, seat, kept.get(&hold.id));
             if kept.get(&hold.id) == Some(&line) {
                 continue;
             }
@@ -520,6 +527,43 @@ impl<S: Store> Shared<S> {
             kept.insert(hold.id.clone(), line);
         }
         seated
+    }
+
+    /// The session `hold` runs though nothing seats it there, among
+    /// the holds `lying` here and `sessions`: nobody of this machine stands in
+    /// that hold, its command resumes exactly one session of this
+    /// machine that stands in no hold and no host runs, read as a
+    /// start relayed here reads a command ([`hold::turn::resumes`]),
+    /// and no other hold nobody stands in resumes that session too.
+    /// A hold another session stands in runs that one, whatever its
+    /// command says, and a session two empty holds resume is
+    /// neither's, since two lines of one session begin it by neither.
+    ///
+    /// What it gives: a session a shell runs, which the node can
+    /// seat by neither its process nor a wake file, still comes
+    /// back after a boot.
+    fn resumed_alone<'a>(
+        &self,
+        hold: &hold::Held,
+        lying: &[hold::Held],
+        sessions: &'a [Session],
+    ) -> Option<&'a Session> {
+        let stands_here = |one: &&Session| one.machine == self.machine && stands(one);
+        let empty = |hold: &hold::Held| {
+            !(sessions.iter().filter(stands_here))
+                .any(|one| one.held.as_deref() == Some(hold.id.as_str()))
+        };
+        let resumes =
+            |hold: &hold::Held, one: &Session| hold::turn::resumes(&hold.command, easing::id(one));
+        if !empty(hold) {
+            return None;
+        }
+        let mut named = (sessions.iter().filter(stands_here))
+            .filter(|one| one.held.is_none() && !hosted(one) && resumes(hold, one));
+        let one = named.next().filter(|_| named.next().is_none())?;
+        let twice =
+            (lying.iter()).any(|other| other.id != hold.id && empty(other) && resumes(other, one));
+        (!twice).then_some(one)
     }
 
     /// The line of `hold`, seen in `boot` with `seat` standing in it,
@@ -547,7 +591,7 @@ impl<S: Store> Shared<S> {
             Ok(seen) => Some(known.into_iter().flatten().fold(seen, Kind::max)),
             Err(_) => known.into_iter().flatten().max(),
         };
-        let named = flags(&hold.command);
+        let named = flags(&hold::turn::words(&hold.command));
         let flags = match before {
             Some(line) if named.is_empty() => line.flags.clone(),
             _ => named,
