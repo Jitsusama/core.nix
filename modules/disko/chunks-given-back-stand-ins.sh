@@ -34,6 +34,9 @@ cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 set -euo pipefail
 if [ "\$*" = "filesystem usage -b /" ]; then
+  if [ -s "$work/garbled" ]; then
+    exit 1
+  fi
   if [ -e "$work/garbled" ]; then
     printf 'Overall:\n    Device size:\t\t952.85GiB\n'
     exit 0
@@ -76,6 +79,9 @@ if [[ \$filter == -musage=* ]]; then
   sign=-1
 fi
 echo "\$step" >>"$work/steps"
+if [ -e "$work/step-garbles" ]; then
+  : >"$work/garbled"
+fi
 # A script at fault may run a step over and over, where the clock moves
 # only as it waits: past sixty steps the night is ended, and noted.
 if [ "\$(wc -l <"$work/steps")" -gt 60 ]; then
@@ -236,7 +242,11 @@ EOF
 # seconds move the clock on, and whoever is there goes once the half
 # minutes they stay for are spent, or at the first rest where a case
 # says so. Where a case says so, their writes take what was in no chunk
-# as a half minute passes, or btrfs's usage can't be read from then on.
+# as a half minute passes, all of it or down to the bytes the case
+# names; a rest finds the bytes it names in no chunk; or btrfs's usage
+# can't be read from then on, garbled or, where the case says a word of
+# it, failing with nothing said: for that half minute alone where the
+# word is once.
 cat >"$work/bin/sleep" <<EOF
 #!$BASH
 set -euo pipefail
@@ -255,14 +265,23 @@ case "\$*" in
   if [ -e "$work/goes" ]; then
     rm -f "$mark" "$work/goes"
   fi
+  if [ -e "$work/frees" ]; then
+    mv "$work/frees" "$work/free"
+  fi
   ;;
 30)
   on 30
-  if [ -e "$work/takes" ]; then
+  if [ -s "$work/takes" ]; then
+    cp "$work/takes" "$work/free"
+  elif [ -e "$work/takes" ]; then
     echo 0 >"$work/free"
   fi
   if [ -e "$work/garbles" ]; then
-    : >"$work/garbled"
+    if [ -e "$work/garbled" ] && grep -qx once "$work/garbles"; then
+      rm "$work/garbles" "$work/garbled"
+    else
+      cp "$work/garbles" "$work/garbled"
+    fi
   fi
   stays=\$(cat "$work/stays")
   if [ "\$stays" -le 1 ]; then
@@ -337,6 +356,7 @@ disk() {
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
+  rm -f "$work/step-garbles" "$work/frees"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"

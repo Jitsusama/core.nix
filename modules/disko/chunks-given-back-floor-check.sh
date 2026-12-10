@@ -5,8 +5,9 @@
 # the room wanted in no chunk: data chunks are balanced with someone at
 # the machine, a chunk a step and a rest after each, until a GiB past
 # that fifth is in no chunk, and what that gave is said; a wait whose
-# room falls under the fifth ends for them, packing's too; and an ask
-# btrfs doesn't answer within a wait is said and waited through. It
+# room falls under the fifth ends for them, packing's too; an ask
+# btrfs doesn't answer within a wait is said and waited through; and
+# what the night says of the room is what it last read. It
 # ends with who is taken to be at the machine where no account has a
 # folder, and where a mark is a link.
 set -euo pipefail
@@ -34,6 +35,7 @@ expect_said_once "since under 10.0 GiB was in no chunk: 5.0 GiB then, 11.0 GiB n
   "a night that balanced with someone there says what was in no chunk before and after"
 expect_said "someone was at the machine until 06:00 with 11 GiB in no chunk" \
   "a GiB past the floor, the rest waits for someone to go"
+expect_unsaid "when btrfs last said" "a wait whose asks btrfs answered says the room as it is"
 
 # Such a step isn't ended for whoever is there: they were as it began.
 disk 950 9 "0 stays+2"
@@ -150,17 +152,55 @@ expect_said_once "since under 10.0 GiB was in no chunk: 5.0 GiB then, 11.0 GiB n
 expect_said_once "since under 10.0 GiB was in no chunk: 0.0 GiB then, 12.0 GiB now" \
   "a second stretch under the floor says its own figures"
 
+# A stretch is over at any reading a GiB past the floor, an ask's in a
+# wait as a step's: it is said then, and room that falls back short of
+# that GiB, and not under the floor, waits for them to go.
+disk 950 5 "0 5"
+someone 100000
+echo $((gib * 23 / 2)) >"$work/frees"
+echo $((gib * 21 / 2)) >"$work/takes"
+CLOCK=05:58:00 give
+expect "0 " 0 "room a wait finds a GiB past the floor, then short of it, isn't balanced for"
+expect_said_once "since under 10.0 GiB was in no chunk: 5.0 GiB then, 11.5 GiB now" \
+  "a stretch a wait finds a GiB past the floor is said as it is found"
+expect_said "someone was at the machine until 06:00 with 10 GiB in no chunk" \
+  "a wait after a stretch reads the room as any does"
+
 # An ask btrfs doesn't answer as balancing waits is said once, and the
-# room is taken as it was: the night goes on waiting, and ends well.
+# room is taken as it was: the night goes on waiting, and ends well,
+# saying the room as last read. So where btrfs fails with nothing said.
+for garbles in "" fails; do
+  disk 950 20 "0 30"
+  someone 100000
+  printf '%s' "$garbles" >"$work/garbles"
+  CLOCK=05:58:30 give
+  expect "" 0 "usage that can't be read as balancing waits doesn't end the night"
+  expect_said_once "gave no Device unallocated in bytes as balancing waited" \
+    "usage that can't be read as balancing waits is said once"
+  expect_said "until 06:00 with 20 GiB in no chunk when btrfs last said, so the rest waits" \
+    "a wait whose asks btrfs didn't answer says the room as it was last read"
+done
+
+# One ask unanswered and the next answered leaves the room as it is.
 disk 950 20 "0 30"
 someone 100000
-: >"$work/garbles"
-CLOCK=05:58:30 give
-expect "" 0 "usage that can't be read as balancing waits doesn't end the night"
+echo once >"$work/garbles"
+CLOCK=05:58:00 give
+expect "" 0 "one ask btrfs doesn't answer as balancing waits doesn't end the night"
 expect_said_once "gave no Device unallocated in bytes as balancing waited" \
-  "usage that can't be read as balancing waits is said once"
-expect_said "someone was at the machine until 06:00 with 20 GiB in no chunk" \
-  "a wait whose asks btrfs didn't answer takes the room as it was"
+  "one ask btrfs doesn't answer as balancing waits is said"
+expect_said "someone was at the machine until 06:00 with 20 GiB in no chunk, so the rest waits" \
+  "a wait whose last ask btrfs answered says the room as it is"
+
+# A reading btrfs doesn't give after a step ends the night as any such
+# reading does, and what the stretch gave is said as it was last read.
+disk 950 5 "0 1"
+someone 100000
+: >"$work/step-garbles"
+give
+expect "0 " 65 "usage that can't be read after a step with someone there ends the night"
+expect_said_once "since under 10.0 GiB was in no chunk: 5.0 GiB then, 5.0 GiB now" \
+  "a stretch ended by usage that can't be read says the room as it was last read"
 
 # Metadata chunks wait for nobody whatever is in no chunk: with room
 # that falls under the floor as they wait, data chunks are balanced.

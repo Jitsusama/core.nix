@@ -249,8 +249,8 @@ read_clock() {
 # a unit made another account's couldn't, is taken for someone there
 # and said once: taken for nobody, it would balance under them. A mark
 # that is a link is a mark whatever it points at: its target is never
-# asked after, so a wait tells an account nothing of a path only root
-# may see.
+# asked after, the link being looked for first, so a wait tells an
+# account nothing of a path only root may see.
 read_someone() {
   local folder
   there=0
@@ -259,6 +259,10 @@ read_someone() {
       continue
     fi
     if [ ! -x "$folder" ]; then
+      # One gone since, as an account's is when it logs out, has no mark.
+      if [ ! -d "$folder" ]; then
+        continue
+      fi
       there=1
       if [ "$unseen" -eq 0 ]; then
         echo "$folder can't be looked in for a mark, so someone is taken to be" \
@@ -267,7 +271,7 @@ read_someone() {
       fi
       return
     fi
-    if [ -e "${folder}someone-at-the-machine" ] || [ -L "${folder}someone-at-the-machine" ]; then
+    if [ -L "${folder}someone-at-the-machine" ] || [ -e "${folder}someone-at-the-machine" ]; then
       there=1
       return
     fi
@@ -288,12 +292,18 @@ read_someone() {
 # there, and paced 1; an UNDER of 0 waits whatever is there. An ask
 # btrfs doesn't answer is said, once a night, and what is in no chunk
 # taken as it was: a wait asks hundreds of times, and only the night's
-# own readings, which a step follows, end it for one.
+# own readings, which a step follows, end it for one. It reads into
+# stale whether its last ask went unanswered, so what is said of the
+# room after it says so. Balancing with someone there that an ask
+# finds a GiB past the floor is over, and said, as after a step: the
+# wait goes on to the floor itself.
 deaf=0
+stale=0
 await_turn() {
   local under=$1 bytes
   waited=0
   paced=0
+  stale=0
   came="it's past 06:00"
   while :; do
     read_clock
@@ -301,6 +311,9 @@ await_turn() {
     if [ "$left" -eq 0 ]; then
       if [ "$waited" -eq 1 ]; then
         came="someone was at the machine until 06:00"
+        if [ "$unseen" -eq 1 ]; then
+          came="someone was taken to be at the machine until 06:00"
+        fi
       fi
       return
     fi
@@ -314,14 +327,22 @@ await_turn() {
       ask_usage "Device unallocated"
       if [ -n "$bytes" ]; then
         free=$bytes
+        stale=0
         if [ "$free" -lt "$under" ]; then
           paced=1
           return
         fi
-      elif [ "$deaf" -eq 0 ]; then
-        echo "btrfs filesystem usage -b $mount gave no Device unallocated in bytes as" \
-          "balancing waited, so what is in no chunk is taken as it was" >&2
-        deaf=1
+        if [ -n "$began" ]; then
+          say_under
+          under=$floor
+        fi
+      else
+        stale=1
+        if [ "$deaf" -eq 0 ]; then
+          echo "btrfs filesystem usage -b $mount gave no Device unallocated in bytes as" \
+            "balancing waited, so what is in no chunk is taken as it was" >&2
+          deaf=1
+        fi
       fi
     fi
     if [ "$waited" -eq 0 ]; then
@@ -342,6 +363,8 @@ await_turn() {
 # whose words give no count ran out of none that can be told, which is
 # said once a night: btrfs may word it another way some day, and taken
 # as fewer, a count unread would end every fullness at its first step.
+# Into most_said it reads what a finished step that ran out of none is
+# said to have done: moved as many as it might, or given no count.
 # ONWARD is said after a step that didn't finish and that another
 # follows. YIELDS is 1 for a step someone who comes ends, and 0 for one
 # run with them there.
@@ -403,7 +426,9 @@ balance_step() {
     # A metadata step may say more than its most: btrfs balances the
     # system chunks under the metadata's filter, each kind to the limit.
     went=finished
+    most_said="gave no count of the chunks it moved"
     if [[ $said =~ had\ to\ relocate\ ([0-9]+)\ out\ of ]]; then
+      most_said="moved as many as it might"
       did="moved ${BASH_REMATCH[1]} of them"
       if [ "${BASH_REMATCH[1]}" -lt "$most" ]; then
         spent=1
@@ -538,7 +563,7 @@ pack_metadata() {
   if [ "$spent" -eq 0 ]; then
     # The last step ran out of no chunks that can be told.
     echo "$((empty / gib)) GiB is empty in metadata chunks after a step of chunks up to" \
-      "70% full that moved as many as it might and left no less, so chunks as full" \
+      "70% full that $most_said and left no less, so chunks as full" \
       "may be left for the next night"
     exit 0
   fi
@@ -596,7 +621,11 @@ for full in 0 5 10 20 30 40 50; do
     fi
     await_turn "$reach"
     if [ "$left" -eq 0 ]; then
-      echo "$came with $((free / gib)) GiB in no chunk," \
+      last=""
+      if [ "$stale" -eq 1 ]; then
+        last=" when btrfs last said"
+      fi
+      echo "$came with $((free / gib)) GiB in no chunk$last," \
         "so the rest waits for the next night"
       exit 0
     fi
@@ -614,7 +643,10 @@ for full in 0 5 10 20 30 40 50; do
     fi
     before=$free
     balance_step data "$full" "$onward" "$most" $((1 - paced))
-    free=$(usage "Device unallocated")
+    # Read apart from what is in no chunk, so a reading btrfs doesn't
+    # give leaves that as it was last read for what the night says.
+    now=$(usage "Device unallocated")
+    free=$now
     if [ "$went" = finished ]; then
       ran=$((ran + 1))
       echo "balancing data chunks up to $full% full $did," \
@@ -672,7 +704,7 @@ elif [ "$went" = finished ] && [ "$spent" -eq 0 ]; then
   # someone's writes beside a step of one chunk. Files gone would be
   # guessing here too.
   echo "$((free / gib)) GiB is in no chunk after a step of chunks up to half full that" \
-    "moved as many as it might and left no more, so chunks as full may be left for" \
+    "$most_said and left no more, so chunks as full may be left for" \
     "the next night"
   exit 0
 fi

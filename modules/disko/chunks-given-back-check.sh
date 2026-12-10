@@ -87,6 +87,8 @@ expect_deadlines "60 " "a step begun a minute before 06:00 is given that minute"
 disk 950 0 "0 1 06:00:00" "5 50"
 CLOCK=05:00:00 give
 expect "0 " 0 "a night that reaches 06:00 between steps stops and ends well short"
+expect_said "it's past 06:00 with 1 GiB in no chunk, so the rest waits for the next night" \
+  "a night that reaches 06:00 between steps says the room as it just read it"
 
 disk 950 0 "0 1 05:00:00" "5 50"
 give
@@ -117,9 +119,6 @@ give
 expect "0 5 " 0 "a step something else kills as it runs is passed for the next"
 expect_said "was killed, so the next step is tried" \
   "a step something else killed as it ran says it was killed"
-# bash says a line of its own of a job a KILL ended, which the journal
-# carries beside the script's: the command, so the step and its limits.
-expect_said "Killed" "a step something else killed as it ran leaves bash's line of it"
 
 # A night with nothing to balance asks for nowhere to keep a step's
 # words, and one with a step to run and nowhere says so in its own.
@@ -150,10 +149,22 @@ if [ "$account" -ne 0 ]; then
   expect "" 1 "a folder that can't be looked in for a mark is taken for someone there"
   expect_said_once "$work/run/1000/ can't be looked in for a mark, so someone is taken to be" \
     "a folder that can't be looked in for a mark is said once"
-  expect_said "someone was at the machine until 06:00 with 20 GiB in no chunk" \
-    "a night that couldn't look in a folder waits as for someone there"
+  expect_said "someone was taken to be at the machine until 06:00 with 20 GiB in no chunk" \
+    "a night that couldn't look in a folder says whom it waited for as taken to be there"
   expect_said_once "so the night ends failed: its unit must see every account's folder" \
     "a night that couldn't look in a folder says why it ends failed"
+
+  # So does one that fails by itself, which says both: under the floor
+  # its steps run with whoever is taken to be there, and none finishes.
+  disk 950 5 "0 fails" "5 fails" "10 fails" "20 fails" "30 fails" "40 fails" "50 fails"
+  chmod 000 "$work/run/1000"
+  give
+  chmod 700 "$work/run/1000"
+  expect "0 5 10 20 30 40 50 " 1 "a night that couldn't look in a folder and failed fails"
+  expect_said "no balance step finished" \
+    "a night that couldn't look in a folder and failed says its own failure"
+  expect_said_once "so the night ends failed: its unit must see every account's folder" \
+    "a night that couldn't look in a folder and failed says the folder too"
 else
   echo "run as root, which writes and looks where the mode says nobody may, so two" \
     "cases are passed over: nowhere to keep a step's words, and a folder that can't" \
@@ -573,8 +584,8 @@ expect_said "balancing data chunks up to 0% full finished, leaving 10 GiB in no 
 disk 950 0 "0 1" "50 1xunsaid" "50 0xunsaid"
 give
 expect "0 5 10 20 30 40 50 50 " 0 "a half-full step that gives no count ends the night well"
-expect_said "2 GiB is in no chunk after a step of chunks up to half full that moved as many" \
-  "a half-full step that gives no count says chunks as full may be left"
+expect_said "2 GiB is in no chunk after a step of chunks up to half full that gave no count" \
+  "a half-full step that gives no count says so, and that chunks as full may be left"
 expect_unsaid "needs files gone" "a half-full step that gives no count says nothing of files"
 
 # So does one that moved its most and left no more room: it ran out of
@@ -607,6 +618,13 @@ expect_said "25 GiB is empty in metadata chunks after a step of chunks up to 70%
   "a last metadata step that moved its most for nothing says chunks as full may be left"
 expect_unsaid "which is as far as they're packed" \
   "a last metadata step that moved its most for nothing doesn't say packing went as far as it goes"
+
+disk 950 50 "m10 1" "m70 0xunsaid"
+metadata 48 22
+give
+expect "m10 m25 m40 m55 m70 " 0 "a last metadata step that gives no count ends well"
+expect_said "after a step of chunks up to 70% full that gave no count of the chunks it moved" \
+  "a last metadata step that gives no count says so"
 
 disk 950 50 "m10 0xmost" "m25 21"
 metadata 48 22

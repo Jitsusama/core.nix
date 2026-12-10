@@ -4,5 +4,5 @@
   as the clocks go back, and weighted behind other work in the background slice, with a runtime
   folder for what a step says and nothing set that would hide an account's mark from it, run
   it as an account that may not look for one or have it look for marks elsewhere, each such
-  setting shown to be refused when set and passed when set off
+  setting shown to be refused when set and passed when set off or, for elsewhere, not set
 ''

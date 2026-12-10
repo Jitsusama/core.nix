@@ -163,22 +163,27 @@
       ];
       unseen = settings: lib.filter (hides settings) names;
       # The refusal itself, tried here since the unit sets none of them:
-      # each name set is refused, as a word or as a list, and set off in
-      # any of systemd's ways it isn't.
+      # each name set is refused, as a word or as a list, and set off as
+      # false, no or off it isn't. So is a unit sent to look elsewhere,
+      # in its environment or its settings, and one sent nowhere isn't.
+      refused = name: value: unseen { ${name} = value; } == [ name ];
       refuses =
-        lib.all (
-          name: unseen { ${name} = true; } == [ name ] && unseen { ${name} = [ "/run/user" ]; } == [ name ]
-        ) names
+        lib.all (name: refused name true && refused name [ "/run/user" ]) names
         && lib.all (off: unseen (lib.genAttrs names (_: off)) == [ ]) [
           false
           "no"
           "off"
-        ];
+        ]
+        && elsewhere { CHUNKS_GIVEN_BACK_RUNTIME = "/tmp"; } { }
+        && elsewhere { } { Environment = [ "CHUNKS_GIVEN_BACK_RUNTIME=/tmp" ]; }
+        && !elsewhere { PATH = "/bin"; } { Environment = [ "LANG=C" ]; };
       # The script's own name for another folder of runtime folders is
-      # its check's alone: a unit given one would look for marks there.
+      # its check's alone: a unit given one, among its environment or in
+      # its settings, would look for marks there.
       elsewhere =
-        unit.environment ? CHUNKS_GIVEN_BACK_RUNTIME
-        || lib.hasInfix "CHUNKS_GIVEN_BACK_RUNTIME" (builtins.toJSON (service.Environment or ""));
+        environment: settings:
+        environment ? CHUNKS_GIVEN_BACK_RUNTIME
+        || lib.hasInfix "CHUNKS_GIVEN_BACK_RUNTIME" (builtins.toJSON (settings.Environment or ""));
     in
     holds "chunks-are-given-back-each-night"
       (
@@ -198,7 +203,7 @@
         && (service.RuntimeDirectory or "") == "chunks-given-back"
         && unseen service == [ ]
         && refuses
-        && !elsewhere
+        && !elsewhere unit.environment service
       );
 }
 # What follows builds Linux's disk unlocking, which a Mac has none of.
