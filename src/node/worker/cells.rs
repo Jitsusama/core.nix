@@ -11,25 +11,24 @@ use super::super::Shared;
 use super::reads::{self, Asker};
 use super::{Reply, Said, own};
 use crate::daemon::Holds as _;
-use crate::mesh::HELD_AS;
 use crate::store::Store;
 
 /// What a lane reads of another lane's record: who and where it is.
 const ANOTHERS: [&str; 4] = ["address", "machine", "state", "title"];
 
-/// `record`, a session's, whole where it is the reading lane's own, the
-/// one whose presence says it runs in hold `held`: as a link stamps it on
-/// another machine's, or by the wake `wake` the worker stamps on every
-/// presence a lane in that hold says here. Else it is cut to [`ANOTHERS`],
+/// `record`, a session's of this machine, whole where it is the reading
+/// lane's own: the one whose presence says `wake`, the wake of the
+/// reader's hold, which the worker stamps on every presence a lane in
+/// that hold says here and takes from no lane's own word. Nothing else
+/// a presence says makes it the reader's: the hold a presence names
+/// (`heldAs`) is a link's word of another machine's session, taken out of
+/// what a lane says here, so one that says it here was written past the
+/// worker and proves nothing. Else the record is cut to [`ANOTHERS`],
 /// the folder its presence says it works in, kept where a cell's is read,
 /// and when it began, read from its id as a cell's is, never the id.
-fn as_read_by(record: Value, (held, wake): (&str, Option<&str>)) -> Value {
-    let says = |field: &str| {
-        record
-            .pointer(&format!("/presence/{field}"))
-            .and_then(Value::as_str)
-    };
-    if says(HELD_AS) == Some(held) || (wake.is_some() && says("wake") == wake) {
+fn as_read_by(record: Value, wake: Option<&str>) -> Value {
+    let says = record.pointer("/presence/wake").and_then(Value::as_str);
+    if wake.is_some() && says == wake {
         return record;
     }
     let mut kept: serde_json::Map<String, Value> = ANOTHERS
@@ -72,7 +71,7 @@ pub(super) fn here<S: Store>(
     };
     let sessions: Vec<Value> = records("session", "machine")
         .into_iter()
-        .map(|record| as_read_by(record, (&held, wake)))
+        .map(|record| as_read_by(record, wake))
         .collect();
     let machines = records("machine", "name");
     reads::told(format!(
