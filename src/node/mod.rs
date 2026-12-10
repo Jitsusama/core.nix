@@ -30567,6 +30567,8 @@ mod tests {
     mod lost_moved;
     // And the order two goings of a lane are known in, by its looks.
     mod lost_clock;
+    // And a finding that says what to read, and starts nothing.
+    mod lost_read_first;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
     // And a hold elsewhere two sessions claim, ended for no starter.
