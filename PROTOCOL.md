@@ -25735,6 +25735,17 @@ so a boot's first look is such a look. The node watches nothing for
 it: the minute's look that reads the room's record saying nothing
 is lacked begins them.
 
+A record that doesn't say is no word that nothing is lacked. A boot
+empties the folder a room's record is kept in, and nothing orders
+its keeper's first write ahead of the node's first look. So where
+the node is told of a record and it isn't there, can't be read as
+one, or wasn't kept within two minutes of now, the node begins none
+and marks no line, as for a lack, and WHY says which of the three
+it is: `its room's record doesn't say what a session there would
+lack, since FAULT`. A room whose keeper never writes begins no
+return until it does, and that one line in the node's log is where
+a hand reads why. A node told of no record asks nothing of one.
+
 What a start came to is kept on its line as `"again"`, `{"boot",
 "at", "waits"}`, with `"why"` where nothing began, which is the
 first 240 characters of a refusal and a count of the rest, and with

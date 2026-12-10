@@ -28,7 +28,12 @@
 //! itself ([`marks`]). What says the machine could run no session
 //! now, as a feed its room still lacks, holds every return back at
 //! that look and marks no line ([`held_now`]), so the look that
-//! finds it gone begins them.
+//! finds it gone begins them. So does a record of its room's that
+//! this node is told of and that doesn't say what a session there
+//! would lack ([`Shared::unsaid`]): a boot empties the folder it is
+//! kept in and nothing orders its first write ahead of the node's
+//! first look, so a record that isn't there is no word that the
+//! room lacks nothing.
 //!
 //! What a start came to is kept on its line with the boot it was
 //! asked in ([`Again`]). One that began, or was refused for a cause
@@ -301,7 +306,7 @@ impl<S: Store> Shared<S> {
             }
             self.begun_again.short.store(false, Ordering::Release);
             let here = self.measure();
-            if self.holds_back(held_now(&here)) {
+            if self.holds_back(self.unsaid(&here).or_else(|| held_now(&here))) {
                 break;
             }
             begun += 1;
@@ -336,8 +341,42 @@ impl<S: Store> Shared<S> {
         now.as_second().saturating_sub(at.as_second()) >= wait
     }
 
+    /// Why this machine's room doesn't say what a session started
+    /// there would lack, where this node is told of the record its
+    /// room's queue keeps and that record doesn't say: it isn't
+    /// there, as after a boot until its keeper first writes it; it
+    /// can't be read as one; or nobody kept it within two minutes,
+    /// as where its keeper stopped. Each reads elsewhere as a room
+    /// that lacks nothing ([`facts::Sources::told_fault`]), which a
+    /// session begun there would find untrue. The record is read
+    /// here after `here`, this machine as just measured, so one
+    /// first written between the two that says another lack than
+    /// `here` holds doesn't say it to this look either. A node told
+    /// of no record asks nothing here: its room is its own login's
+    /// to say.
+    fn unsaid(&self, here: &facts::Machine) -> Option<String> {
+        let told = self.queue_record.as_ref()?;
+        let at = told.file.display();
+        let now = jiff::Timestamp::now().as_second();
+        let fault = match crate::room::told(&told.file, now) {
+            Ok(Some(said)) => {
+                let measured = here.room.as_ref().and_then(|room| room.lacks.as_ref());
+                if said.lacks.as_ref() == measured {
+                    return None;
+                }
+                format!("{at} says otherwise of it than this look measured a moment before")
+            }
+            Ok(None) => format!("{at} wasn't kept within two minutes of now"),
+            Err(fault) => fault,
+        };
+        Some(cut(&format!(
+            "its room's record doesn't say what a session there would lack, since {fault}"
+        )))
+    }
+
     /// Whether this look begins no more, since `held` says why this
-    /// machine could run no session now ([`held_now`]). The log is
+    /// machine could run no session now ([`held_now`]), or why its
+    /// room doesn't say whether it could ([`Self::unsaid`]). The log is
     /// told once for each cause, and no line is marked, so each
     /// waits for the look that finds the cause gone.
     fn holds_back(&self, held: Option<String>) -> bool {
