@@ -29,14 +29,36 @@ fn harbours_arrival_weighed(skiff: &Shared<Memory>) -> (Start, WeighedBy) {
     (start, by)
 }
 
+/// What `skiff` reads of the carry it kept of HARBOR's session: the
+/// session and the address its line names.
+fn harbours_line() -> (String, String) {
+    ("s-harbour".to_owned(), "HARBOR".to_owned())
+}
+
+/// Books tern anew for `asker`, as a make of skiff's would once the
+/// room was let go.
+fn tern_booked_anew_for(skiff: &Shared<Memory>, asker: &str) {
+    let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+    let mut made = made_by("/usr/bin/lend", "tern", stays);
+    made.asker = Some(asker.to_owned());
+    skiff.book_for(&made);
+}
+
+/// Whether the log says anything of a carry's line, lent or
+/// withheld.
+fn says_of_the_line(said: &[String]) -> bool {
+    said.iter()
+        .any(|line| line.contains("is lent no booking") || line.contains("may be placed as"))
+}
+
 // Our council's round on the looks ahead (9 December 2026) found
 // that what a carry's line lent was a plain asker's bookings, which
 // take every room made for agents to share; the look that lent them
 // had just asked with no room counted, so the two agreed only while
-// nothing was awaited between them, and a start is weighed again
-// after it was asked of its folder's machine. What is lent takes a
-// machine booked for the line's address, a room or not, and no
-// other booked one.
+// nothing was awaited between them. No start that names its one
+// machine is weighed again later today, so this holds what is lent
+// whatever is put between the two after: it takes a machine booked
+// for the line's address, a room or not, and no other booked one.
 #[tokio::test]
 async fn what_a_carrys_line_lends_takes_no_room_another_booked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -94,7 +116,8 @@ async fn the_log_says_a_line_read_ahead_lends_nothing_at_the_placing() {
     );
     let said = crate::lines::said();
     let withheld = "the arrival of \"s-harbour\" on tern is lent no booking: tern is booked for \
-                    another than HARBOR, which the carry this node kept of it names";
+                    another than HARBOR, which the carry this node kept of it names, and for \
+                    no start of who asks it, so it is placed as who asks it alone";
     assert_eq!(
         said.iter().filter(|line| line.contains(withheld)).count(),
         1,
@@ -116,6 +139,11 @@ async fn a_line_to_a_machine_nobody_booked_is_neither_lent_nor_said() {
     keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
     let (start, by) = harbours_arrival_weighed(&shared);
     assert_eq!(
+        by.carried,
+        Some(harbours_line()),
+        "the line is read all the same"
+    );
+    assert_eq!(
         shared.admits_arriving(&start, &by, the_persons()),
         the_persons(),
         "the person's own bookings stand"
@@ -127,4 +155,112 @@ async fn a_line_to_a_machine_nobody_booked_is_neither_lent_nor_said() {
             .any(|line| line.contains("is lent no booking") || line.contains("may be placed as")),
         "and the log says nothing of the line: {said:?}"
     );
+}
+
+// Our council's round on what a line lends (9 December 2026) found
+// nothing held a look ahead to the kind its placing is lent: a
+// look lent a plain asker's bookings would wait on a room for
+// agents that the placing then refuses. Each look is lent what the
+// placing is, and only the placing says so.
+#[tokio::test]
+async fn a_look_ahead_is_lent_what_the_placing_is_and_says_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let (start, by) = harbours_arrival_weighed(&shared);
+    assert_eq!(by.carried, Some(harbours_line()), "the line is read");
+    let lent = Admits::Lent("HARBOR".to_owned());
+    assert_eq!(
+        shared.admits_ahead(&start, &by, the_persons()),
+        lent,
+        "a look is lent HARBOR's bookings alone"
+    );
+    let said = crate::lines::said();
+    assert!(!says_of_the_line(&said), "and says nothing: {said:?}");
+    assert_eq!(
+        shared.admits_arriving(&start, &by, the_persons()),
+        lent,
+        "as the placing is"
+    );
+    let said = crate::lines::said();
+    let placed = "the arrival of \"s-harbour\" on tern may be placed as HARBOR, which the carry \
+                  this node kept of it names, since tern is booked for no start of who asks it";
+    assert_eq!(
+        said.iter().filter(|line| line.contains(placed)).count(),
+        1,
+        "which says it once: {said:?}"
+    );
+}
+
+// The same round: nothing held the line to a machine its asker's
+// own bookings don't take. A room booked anew for who asks, the
+// line read ahead of that, is that asker's own: neither lent nor
+// said withheld, at a look or at the placing.
+#[tokio::test]
+async fn a_machine_its_asker_takes_is_neither_lent_nor_said_withheld() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let (start, by) = harbours_arrival_weighed(&shared);
+    assert_eq!(by.carried, Some(harbours_line()), "the line is read");
+    tern_booked_anew_for(&shared, made::PERSON);
+    for admits in [
+        shared.admits_ahead(&start, &by, the_persons()),
+        shared.admits_arriving(&start, &by, the_persons()),
+    ] {
+        assert_eq!(admits, the_persons(), "tern is the person's own by then");
+    }
+    let said = crate::lines::said();
+    assert!(!says_of_the_line(&said), "so nothing is said: {said:?}");
+}
+
+// And a room made for agents to share is every agent's start's,
+// whoever booked it: an agent's arrival there is its asker's to
+// place, the line lending and withholding nothing, where the
+// person's is still held from it.
+#[tokio::test]
+async fn a_room_for_agents_is_an_agent_askers_own_whatever_the_line_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let (start, by) = harbours_arrival_weighed(&shared);
+    assert_eq!(by.carried, Some(harbours_line()), "the line is read");
+    tern_booked_anew_for(&shared, "QUAY");
+    let socket = dir.path().join("skiff").join("work.sock");
+    fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+    let an_agents = Admits::Asker("DOCK".to_owned());
+    for admits in [
+        shared.admits_ahead(&start, &by, an_agents.clone()),
+        shared.admits_arriving(&start, &by, an_agents.clone()),
+    ] {
+        assert_eq!(admits, an_agents, "a room for agents is DOCK's to take");
+    }
+    let said = crate::lines::said();
+    assert!(!says_of_the_line(&said), "so nothing is said: {said:?}");
+    assert_eq!(
+        shared.admits_arriving(&start, &by, the_persons()),
+        the_persons(),
+        "and the person's start is lent nothing there"
+    );
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| line.contains("is lent no booking")),
+        "which the log says: {said:?}"
+    );
+}
+
+// What is lent names an address a make told, as an asker's own
+// bookings do: a booking for nobody known is nobody's to be lent.
+#[test]
+fn nothing_is_lent_of_a_booking_for_nobody_known() {
+    let lent = Admits::Lent(made::UNKNOWN.to_owned());
+    for room in [false, true] {
+        assert!(
+            !lent.takes(Some(made::UNKNOWN), room, true) && !lent.takes(None, room, true),
+            "a booking for nobody known lends nothing (a room: {room})"
+        );
+    }
 }

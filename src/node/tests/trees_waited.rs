@@ -258,4 +258,12 @@ async fn a_room_another_booked_as_a_start_waited_takes_none_by_the_carrys_line()
         !said.iter().any(|line| line.contains("may be placed as")),
         "and the log says none placed by it: {said:?}"
     );
+    // Each look ahead of the start reads the line and says nothing.
+    assert_eq!(
+        said.iter()
+            .filter(|line| line.contains("is lent no booking"))
+            .count(),
+        1,
+        "but once, as it is placed, that the line lends nothing: {said:?}"
+    );
 }
