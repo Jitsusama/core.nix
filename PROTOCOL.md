@@ -26031,25 +26031,37 @@ is followed for nothing.
 
 `mycelium holds kept` asks the node which sessions it keeps a line of
 (`"HoldsKept"`) and prints a line of JSON for each, in the order their
-holds began: `{"session", "address", "quest"?, "hold"?, "was"?,
-"folder", "parked"?, "boot", "again"?, "state"}`. The node answers it,
+holds began: `{"session", "address"?, "quest"?, "hold"?, "was"?,
+"folder", "parked"?, "boot"?, "again"?, "state"}`. The node answers it,
 since the folder may be its account's alone, and asking begins, keeps
-and takes away nothing. `state` is one of four words. `stands`: the
+and takes away nothing. `state` is one of five words. `stands`: the
 session stands in its hold in this boot, and `hold` is that hold's id,
 as `mycelium holds ID attach` takes it. The other three are of a line
 an earlier boot left, whose hold's id is `was`. `asked`: the node
-began the session again in this boot, and `hold` names the hold here
-whose command resumes it, where one lies here. `waits`: it is not
+began the session again in this boot, and `hold` names the hold it
+was begun in, said only where exactly one hold here names the session
+by the very word, or by a log's path ending in it, and is no view of
+a host's session. `waits`: it is not
 begun yet, being not asked in this boot, or refused for a cause that
 may pass and asked again while the boot lasts. `failed`: its start
 was refused for good in this boot, so nothing begins it again before
 the machine next boots. `again` is what the line keeps of the node's
-last ask, whole, with `why` where it began nothing. A reader leaves
+last ask, whole, with `why` where it began nothing. After those come
+the sessions a boot would not bring back, each `unkept`: a hold here
+holds it and the node keeps no line of that hold, as where two
+sessions stand in one hold or a host runs the session. It is told by
+`hold`, `folder` and the session that stands in the hold, or, where
+none does, the one its command resumes, with no `boot`; a session a
+line already tells, and a hold that holds no session, are not told
+so, and a hold begun within the minute is until the next look keeps
+its line. A reader leaves
 alone a line whose `state` is a word it doesn't know. A line of this
 boot whose hold lies here no more is not told, since a look takes it
 away or marks it ended. Where the node can't read this boot's id or
-the folder, it refuses in words, so that no empty answer is read as
-nothing being kept; where the folder isn't there yet it answers none.
+the folder, or the folder it was told to keep its lines in isn't
+there, it refuses in words, so that no empty answer is read as
+nothing being kept; where the folder beside its carries isn't there
+yet it tells only what is `unkept`.
 A session on a room reaches only its worker socket, which doesn't
 answer the ask, and is told so.
 
