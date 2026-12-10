@@ -76,6 +76,7 @@ pub(super) fn asks_as(
         after,
         ask: 0,
         opened: 0,
+        fences: BTreeMap::new(),
     })
 }
 

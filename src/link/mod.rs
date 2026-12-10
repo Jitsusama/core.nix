@@ -2176,6 +2176,11 @@ async fn run_paced(
             membership.hello().senses && other.senses,
             lent || releases,
             name_pinned,
+            if releases && name_booked {
+                Fences::HandedOn
+            } else {
+                Fences::Dropped
+            },
         ),
         ways: ways_of(
             starting.as_ref(),
@@ -3889,6 +3894,12 @@ pub struct Senses {
     /// The count the room has read up to, or none for all.
     #[serde(default)]
     pub after: u64,
+    /// The fence the cell that senses each unit runs in on the room,
+    /// by the unit as `units` says it, which this end hands its node
+    /// only where [`Fences::HandedOn`]; none from an end built
+    /// before the word, and none from any end yet.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fences: BTreeMap<String, crate::declared::Kind>,
 }
 
 /// The most units one ask of what a room senses names.
@@ -3925,6 +3936,9 @@ struct Sensing {
     made: bool,
     /// Whether the other end's way in pinned its name.
     pinned: bool,
+    /// Whether the fence the other end says each unit's cell runs in
+    /// is handed to this machine's node.
+    fences: Fences,
     /// The ask held of each source, and what ends its wait as it is
     /// dropped.
     held: HashMap<String, (u64, oneshot::Sender<()>)>,
@@ -3939,13 +3953,30 @@ struct Sensing {
     unheard: Option<Vec<oneshot::Sender<Reply>>>,
 }
 
+/// Whether the fence a room says each unit's cell runs in is handed
+/// to this machine's node ([`Senses::fences`]): only where this end
+/// dialled it by a way of its node's own program, which releases it,
+/// and a make of this node's booked that very name before its hello.
+/// Whoever asked the make, an agent or the person, the machine's node
+/// is the same, and it says the fence. A worker no make here booked,
+/// a room beside, an end a key let in and one a hand dialled by its
+/// own way says none this node takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fences {
+    /// Handed on as the room says them.
+    HandedOn,
+    /// Dropped, so the node judges every unit at the strictest.
+    Dropped,
+}
+
 impl Sensing {
     /// A link that holds no ask yet.
-    fn new(said: bool, made: bool, pinned: bool) -> Self {
+    fn new(said: bool, made: bool, pinned: bool, fences: Fences) -> Self {
         Self {
             said,
             made,
             pinned,
+            fences,
             held: HashMap::new(),
             within: SENSES_WITHIN,
             told: HashSet::new(),
@@ -9242,6 +9273,7 @@ impl<S: Store> End<S> {
                 source,
                 units,
                 after,
+                fences: BTreeMap::new(),
             }),
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
@@ -9394,8 +9426,9 @@ impl<S: Store> End<S> {
     /// else asked of this machine's node under the name the other
     /// end's way in pinned, never one the frame says, with the ask's
     /// number and when this link opened, which tell the node a later
-    /// ask from an earlier one, and held until the node answers
-    /// ([`sensed_by_node`]). A later ask of a source
+    /// ask from an earlier one, with the fence each unit's cell runs
+    /// in only where [`Fences::HandedOn`], and held until the node
+    /// answers ([`sensed_by_node`]). A later ask of a source
     /// takes the place of the one held of it, which is answered that
     /// it was let go. An end that never said it carries senses is
     /// answered nothing: it couldn't have asked, and an answer whose
@@ -9407,6 +9440,7 @@ impl<S: Store> End<S> {
             source,
             units,
             after,
+            fences,
         } = asked;
         let (here, other) = (self.here.clone(), self.other.clone());
         if !self.sensing.said {
@@ -9439,6 +9473,10 @@ impl<S: Store> End<S> {
             after,
             ask,
             opened: self.opened,
+            fences: match self.sensing.fences {
+                Fences::HandedOn => fences,
+                Fences::Dropped => BTreeMap::new(),
+            },
         };
         tokio::spawn(sensed_by_node(
             (node, here),
@@ -52598,6 +52636,7 @@ mod tests {
             source: source.to_owned(),
             units: units.iter().map(|unit| (*unit).to_owned()).collect(),
             after: 7,
+            fences: BTreeMap::new(),
         })
     }
 
@@ -52751,7 +52790,7 @@ mod tests {
                 units,
                 after,
                 ask,
-                opened: _,
+                ..
             } = told(&mut sensing.asks).await
             else {
                 panic!("{room:?}: skiff's node hears an ask of what a room senses");
@@ -53003,6 +53042,7 @@ mod tests {
             after: 0,
             ask: 4,
             opened: 0,
+            fences: BTreeMap::new(),
         };
         let within = Duration::from_millis(50);
         let node = (socket, "skiff".to_owned());
@@ -53063,6 +53103,7 @@ mod tests {
                 after: 0,
                 ask: 4,
                 opened: 0,
+                fences: BTreeMap::new(),
             };
             let node = (socket, "skiff".to_owned());
             tokio::spawn(sensed_by_node(node, asked, (4, back), PATIENCE, stopped));
@@ -55004,6 +55045,7 @@ mod tests {
                 source: named,
                 units: of,
                 after,
+                ..
             })) = asked.last()
             else {
                 panic!("the ask crosses as a room's senses: {asked:?}");

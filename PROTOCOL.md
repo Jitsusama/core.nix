@@ -3685,13 +3685,17 @@ The lines are:
     for: whatever lets keys in by these ways lets in the key it said,
     under the name it said, so a way is as true as the machines that
     pass it on.
-24. `{"Senses": {"ask", "source", "units", "after"}}`: tell the
+24. `{"Senses": {"ask", "source", "units", "after", "fences"?}}`:
+    tell the
     sending end's machine, a room, what the units it names hold of an
     outside source the other end's machine reads (Sensing, below).
     `units` is the room's whole cover of that `source`, the units its
     own cells sense, and nothing of which cell wants one, of a term
     or of a field; `after` is the count it has read up to, none where
-    left out. An end sends it only to one saying `senses`, and one
+    left out. `fences` is the fence the cell that senses each unit
+    runs in on the room, by the unit, `"none"`, `"fence"` or
+    `"strict"`, none where left out; no end says it yet, and an end
+    built before the word reads past it. An end sends it only to one saying `senses`, and one
     heard from an end that didn't say it is dropped unanswered, which
     the log says once a link. An end sends it as its own node asks,
     a room's of the machine that made it. Where the other end didn't
@@ -3730,10 +3734,21 @@ The lines are:
     saying which and never a unit back, and the log says each reason
     once a link. One taken is handed to the
     answering end's node as `{"RoomSenses": {"room", "source",
-    "units", "after", "ask", "opened"}}`: `room` is the name the way
+    "units", "after", "ask", "opened", "fences"?}}`: `room` is the
+    name the way
     in pinned and never a word of the frame, `ask` the frame's own
     number, and `opened` when this link opened, in milliseconds of
-    the answering machine's wall clock. A link's numbers start over
+    the answering machine's wall clock. `fences` is the frame's,
+    handed on only where the answering end dialled the asking one by
+    a way of its node's own program, which releases it, and a make of
+    that node's booked the asking end's very name before its hello;
+    every other ask is handed on with none. Who asked the make, an
+    agent or the person, doesn't enter it: the room's node says the
+    fence, and that node is the same whoever asked. A machine made
+    before its maker's node last started is booked again from that
+    node's book as it starts, so it is handed fences after; a machine
+    a hand dialled by its own way is booked by no make, so it never
+    is. A link's numbers start over
     as it opens again, so `opened` tells one link's asks from the
     next's, unless that clock was set back between the two or both
     opened within one millisecond; and an
@@ -3785,8 +3800,12 @@ The lines are:
     process carries, or one the node keeps that opens then, which
     nothing here brings about while the kept link stands. The node
     tells a room only of a unit
-    its table opens to every cell, however fenced, and names each
-    other unit asked in `shut`, each once. A line is `{"unit",
+    its table opens at the fence `fences` says that unit's cell runs
+    in, and at the strictest where it says none, so where `fences` is
+    left out only of a unit the table opens to every cell, however
+    fenced; and it names each other unit asked in `shut`, each once.
+    An older node reads past `fences` and judges every unit at the
+    strictest. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
@@ -11268,7 +11287,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, open at the fence `fences` says its cell runs in, the strictest where it says none; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |

@@ -15335,8 +15335,9 @@ impl<S: Store> Shared<S> {
                 source,
                 units,
                 after,
+                fences,
                 ..
-            } => self.room_senses((&room, &source), &units, after),
+            } => self.room_senses((&room, &source), &units, after, &fences),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
@@ -31743,13 +31744,14 @@ async fn hold_room_senses<S: Store>(
         source,
         units,
         after,
+        fences,
         ..
     } = asked
     else {
         return;
     };
     tokio::select! {
-        told = shared.room_senses_held((&room, &source), &units, after) => {
+        told = shared.room_senses_held((&room, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
         }
         _ = lines.next_line() => {}

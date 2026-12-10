@@ -43,11 +43,16 @@
 //! how near the others are to the rooms' bound, once they hold
 //! three quarters of it.
 //!
-//! A room's cells run in fences this node can't see, so a room is
-//! told only of a unit the table opens to every cell, however fenced
+//! A room's cells run in fences this node can't see, so a unit is
+//! judged at the fence the ask says its cell runs in, and at the
+//! strictest where it says none
 //! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]),
-//! and each other it asks of is answered as shut, for the room to
-//! tell its cell so. What is told is each held unit beneath one
+//! and each unit not open at that fence is answered as shut, for
+//! the room to tell its cell so. Only the end of a link this node
+//! dialled by its own program, to a machine a make of its booked
+//! under that very name, hands a fence on; any other end's ask, and
+//! an older one's, says none, so its room is told only what the
+//! table opens to every cell. What is told is each held unit beneath one
 //! asked that moved after the count the room read to, lowest first,
 //! cut to what one answer holds, with the count to ask after next:
 //! the last line's where the answer was cut, and the node's own
@@ -437,6 +442,16 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
     line
 }
 
+/// The fence `unit` is judged at for a room: the one `fences` says
+/// its cell runs in there, by the unit written as a unit writes
+/// itself, and the strictest where it says none.
+fn fenced(fences: &BTreeMap<String, Kind>, unit: &Unit) -> Kind {
+    fences
+        .get(&unit.to_string())
+        .copied()
+        .unwrap_or(Kind::Strict)
+}
+
 /// The answer that tells a room each of `moved`, the units to tell
 /// it by the count each moved at, lowest first, and `shut`: cut to
 /// [`MOST_LINES`] and to [`LONGEST`], with the count to ask after
@@ -514,6 +529,7 @@ impl Tray {
         (room, source): (&str, &str),
         units: &[String],
         after: u64,
+        fences: &BTreeMap<String, Kind>,
     ) -> Reply {
         let Some(open) = self.open.get() else {
             return Err(
@@ -525,7 +541,7 @@ impl Tray {
         let ends = matches!(Reads::of(source, Some(open))?, Reads::Changes);
         let (open, shut): (Vec<Unit>, Vec<Unit>) = asked(source, units)?
             .into_iter()
-            .partition(|unit| open.opens(unit, Kind::Strict));
+            .partition(|unit| open.opens(unit, fenced(fences, unit)));
         let shut: Vec<String> = shut.iter().map(Unit::to_string).collect();
         let mut held = self.lock();
         if held.lanes {
@@ -647,6 +663,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         (room, source): (&str, &str),
         units: &[String],
         after: u64,
+        fences: &BTreeMap<String, Kind>,
     ) -> Reply {
         let own = self
             .client
@@ -683,7 +700,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     .to_owned(),
             );
         }
-        self.sensing.tray.told_a_room((room, source), units, after)
+        self.sensing
+            .tray
+            .told_a_room((room, source), units, after, fences)
     }
 
     /// What `room` asking of `units` of `source` after the count
@@ -699,11 +718,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         (room, source): (&str, &str),
         units: &[String],
         after: u64,
+        fences: &BTreeMap<String, Kind>,
     ) -> Reply {
         let mut moved = self.sensing.tray.lock().rooms.moved.subscribe();
         let until = Instant::now() + HELD_AT_MOST;
         loop {
-            let answer = self.room_senses((room, source), units, after);
+            let answer = self.room_senses((room, source), units, after, fences);
             let quiet = matches!(
                 &answer,
                 Ok(Response::RoomSensed { lines, count, shut })
