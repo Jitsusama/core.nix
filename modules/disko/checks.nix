@@ -52,7 +52,7 @@
   # are balanced a chunk at a time with someone there, a GiB past that
   # fifth. A night that ends with under that fifth in no chunk ends as
   # it otherwise would, says the room and the fifth, and keeps them in
-  # its state folder with when it ended, which a night that ends with
+  # the folder its unit names with when it ended, which a night that ends with
   # the fifth or more removes and a start that read no room leaves.
   # The chunks a step moved are read from btrfs's own sentence,
   # which the stand-in only repeats: the btrfs a machine is given must
@@ -118,9 +118,11 @@
   # The root's empty chunks are given back each night, from a bounded unit
   # that waits behind other work, keeps what a step says in memory and can
   # read the mark each account keeps while someone is at the machine.
-  # It has a state folder for the word of a night that ended short, and
-  # sends what it says where the journal reads a line's priority from
-  # its opening, as systemd does for a unit that says nothing else.
+  # It names the folder the word of a night that ended short is kept
+  # in and asks systemd for no state folder, which a disk with no room
+  # for one would fail the unit over before it balanced, and sends what
+  # it says where the journal reads a line's priority from its opening,
+  # as systemd does for a unit that says nothing else.
   chunks-are-given-back-each-night =
     let
       machine = bareNixos [
@@ -188,7 +190,8 @@
       (
         "The root's empty chunks aren't given back each night by a bounded unit behind other"
         + " work, which keeps a step's words in its runtime folder and can see each account's mark,"
-        + " or the word of a night that ended short has no state folder or no priority."
+        + " or the word of a night that ended short has no folder named, a state folder systemd"
+        + " must make before the night runs, or no priority."
       )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
@@ -201,7 +204,8 @@
         && service.IOWeight == 1
         && service.CPUWeight == 1
         && (service.RuntimeDirectory or "") == "chunks-given-back"
-        && (service.StateDirectory or "") == "chunks-given-back"
+        && (unit.environment.CHUNKS_GIVEN_BACK_STATE or "") == "/var/lib/chunks-given-back"
+        && !(service ? StateDirectory)
         && !(service ? SyslogLevelPrefix)
         && !(service ? StandardError)
         && !(service ? StandardOutput)

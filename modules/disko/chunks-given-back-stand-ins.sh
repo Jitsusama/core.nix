@@ -20,6 +20,21 @@
 # each case's disk holds (disk, metadata, someone, hold), runs the
 # script (give) and says what it expects of the run.
 
+# Root writes and looks where the mode says nobody may, so a night
+# with nowhere to keep a step's words, one whose word of a short night
+# the disk won't take and one with a folder it can't look in for a
+# mark can't be tried as root, and those cases are all that hold what
+# such a night does: the check fails there and says why, where passing
+# them over left a green nothing had earned.
+account=$(id -u)
+if [ "$account" -eq 0 ]; then
+  echo "this check is an account's to run: root writes and looks where the mode says" \
+    "nobody may, so a night with nowhere to keep a step's words or the word of a" \
+    "short night, and one with a folder it can't look in for a mark, can't be tried" \
+    "as root" >&2
+  exit 1
+fi
+
 given=$1
 work=$(mktemp -d)
 mkdir "$work/bin"
@@ -321,6 +336,9 @@ case "\$*" in
   ;;
 "-d 06:00 +%s") echo \$((day + 21600 + \$(cat "$work/shift"))) ;;
 "+%s")
+  if [ -e "$work/clockless" ]; then
+    exit 1
+  fi
   IFS=: read -r h m s <"$work/clock"
   echo "\$((day + 10#\$h * 3600 + 10#\$m * 60 + 10#\$s))"
   ;;
@@ -366,14 +384,15 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # says otherwise, and its system chunks take 8 MiB and hold 16 KiB,
 # until system says otherwise.
 # Nobody is at the machine, whose one account has no mark up, until
-# someone or hold says otherwise. The unit's state folder is emptied,
-# unless KEPT says the word of the night before stays in it.
+# someone or hold says otherwise. The folder its unit names for the
+# word of a short night is gone, for the night to make, unless KEPT
+# says the word of the night before stays in it.
 disk() {
   if [ -z "${KEPT:-}" ]; then
     chmod -R u+w "$work/state" 2>/dev/null || true
     rm -rf "$work/state"
-    mkdir -p "$work/state"
   fi
+  rm -f "$work/clockless"
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
@@ -476,18 +495,28 @@ $work/tmp:" ]; then
 
 # Runs the script at CLOCK (03:00:00 unless given), on a night whose
 # 06:00 is SHIFT seconds off the clock face's, and notes how it ended.
-# It runs with the state folder its unit gives it, or by hand with
-# none where STATELESS says so, and with what it says going to a
-# journal only where JOURNAL names one, as systemd names a unit's.
+# It runs with the folder its unit names for the word of a short
+# night, or by hand with none named where STATELESS says so. What it
+# says goes to no journal, and it is told of none, unless JOURNAL says
+# otherwise: "own" names its standard error as the journal's stream,
+# by device and inode as systemd does, and anything else is given as
+# the name of a stream that isn't its own, as a night run by hand from
+# a unit's terminal inherits one.
 give() {
-  local status=0 state="$work/state"
-  if [ -n "${STATELESS:-}" ]; then
-    state=""
+  local status=0 journal=(-u JOURNAL_STREAM) folder=(-u CHUNKS_GIVEN_BACK_STATE) stream
+  : >"$work/err"
+  if [ "${JOURNAL:-}" = own ]; then
+    stream=$(stat -c %d:%i "$work/err")
+    journal=("JOURNAL_STREAM=$stream")
+  elif [ -n "${JOURNAL:-}" ]; then
+    journal=("JOURNAL_STREAM=$JOURNAL")
+  fi
+  if [ -z "${STATELESS:-}" ]; then
+    folder=("CHUNKS_GIVEN_BACK_STATE=$work/state")
   fi
   echo "${CLOCK:-03:00:00}" >"$work/clock"
   echo "${SHIFT:-0}" >"$work/shift"
-  JOURNAL_STREAM="${JOURNAL:-}" STATE_DIRECTORY="$state" "${as_given[@]}" \
-    >"$work/out" 2>"$work/err" || status=$?
+  env "${journal[@]}" "${folder[@]}" "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
   expect_nothing_kept
   if [ -e "$work/overrun" ]; then
@@ -508,16 +537,18 @@ expect() {
   fi
 }
 
-# The word a night that ended short keeps in its unit's state folder,
-# or nothing where none is kept, and no other file beside it.
+# The word a night that ended short keeps in the folder its unit
+# names, or nothing where none is kept, and no other file beside it.
 expect_kept() {
-  local kept="" beside
-  if [ -e "$work/state/short" ]; then
+  local kept="" beside=""
+  if [ -f "$work/state/short" ]; then
     kept=$(cat "$work/state/short")
   fi
-  beside=$(ls -A "$work/state")
+  if [ -d "$work/state" ]; then
+    beside=$(ls -A "$work/state")
+  fi
   if [ "$kept" != "$1" ] || [ "${beside:-short}" != short ]; then
-    echo "$2, but the state folder held '$beside' and its word was '$kept', not '$1'"
+    echo "$2, but the folder held '$beside' and its word was '$kept', not '$1'"
     cat "$work/err"
     exit 1
   fi

@@ -127,17 +127,9 @@ chmod 555 "$work/kept"
 give
 expect "" 0 "a night with nothing to balance needs nowhere to keep a step's words"
 
-# Root writes and looks where the mode says nobody may, so the next two
-# cases can't be tried as root, and one of them is all that holds the
-# exit of a night that couldn't look in a folder: the check fails there
-# and says why, where passing them over left a green nothing had earned.
-account=$(id -u)
-if [ "$account" -eq 0 ]; then
-  echo "this check is an account's to run: root writes and looks where the mode says" \
-    "nobody may, so a night with nowhere to keep a step's words and one with a" \
-    "folder it can't look in for a mark can't be tried as root" >&2
-  exit 1
-fi
+# The next two cases are an account's to try and not root's, which
+# writes and looks where the mode says nobody may: the stand-ins refuse
+# root for them.
 disk 950 0 "0 50"
 chmod 555 "$work/kept"
 give
@@ -172,6 +164,22 @@ expect_said "no balance step finished" \
   "a night that couldn't look in a folder and failed says its own failure"
 expect_said_once "so the night ends failed: its unit must see every account's folder" \
   "a night that couldn't look in a folder and failed says the folder too"
+
+# One left under the floor that would have ended well ends failed for
+# the folder alone, by the trap's own exit, having said and kept the
+# room it last read all the same.
+disk 950 9 "0 0xmost"
+echo 100000 >"$work/stays"
+chmod 000 "$work/run/1000"
+give
+chmod 700 "$work/run/1000"
+expect "0 5 10 20 30 40 50 " 1 "a night that couldn't look in a folder, left under the floor, fails"
+expect_unsaid "no balance step finished" \
+  "a night that couldn't look in a folder, left under the floor, failed for the folder alone"
+expect_said_once "9.0 GiB was in no chunk when the night last read it, under the 10.0 GiB" \
+  "a night that couldn't look in a folder, left under the floor, says the room it last read"
+expect_kept '{"ended":864010870,"free":9663676416,"floor":10737418240}' \
+  "a night that couldn't look in a folder, left under the floor, keeps the room it last read"
 
 disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 ends"
 CLOCK=05:30:00 give
@@ -471,7 +479,8 @@ expect_said "balancing data chunks up to 0% full was ended as someone came to th
 disk 950 0 "0 lasts"
 echo 03:00:00 >"$work/clock"
 echo 0 >"$work/shift"
-JOURNAL_STREAM="" STATE_DIRECTORY="$work/state" "${as_given[@]}" >"$work/out" 2>"$work/err" &
+env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
+  >"$work/out" 2>"$work/err" &
 script=$!
 tries=0
 until [ -e "$work/begun" ]; do

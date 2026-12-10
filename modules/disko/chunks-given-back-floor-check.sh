@@ -9,8 +9,8 @@
 # btrfs doesn't answer within a wait is said and waited through; and
 # what the night says of the room is what it last read. A night that
 # ends under that fifth ends as it otherwise would, says the room and
-# the fifth, and keeps them with when it ended in its unit's state
-# folder, which a night that ends with the fifth or more removes and
+# the fifth, and keeps them with when it ended in the folder its unit
+# names, which a night that ends with the fifth or more removes and
 # a start that read no room leaves. It ends with who is taken to be at
 # the machine where no account has a folder, and where a mark is a
 # link.
@@ -244,7 +244,8 @@ expect_limits "4 1 1 1 1 1 1 " "the data steps after such a metadata step move a
 # otherwise, with nobody at the machine as with someone: by full
 # chunks, by steps that gave no more, or by 06:00. It says the room it
 # last read and the floor, on standard error and once, and keeps them
-# in its unit's state folder with the second it ended.
+# in the folder its unit names, which it makes, with the second it
+# ended.
 disk 950 7 "0 1" "50 1x0"
 give
 expect "0 5 10 20 30 40 50 " 0 "a night left under the floor by full chunks ends well"
@@ -256,7 +257,7 @@ if ! grep -qF "$under" "$work/err" || grep -qF "$under" "$work/out"; then
   echo "a night left under the floor didn't say so on standard error, or said so beside it"
   exit 1
 fi
-expect_unsaid "<3>" "a night run by hand opens no line with a priority"
+expect_unsaid "<3>" "a night no journal hears opens no line with a priority"
 short='{"ended":864010800,"free":9663676416,"floor":10737418240}'
 expect_kept "$short" "a night left under the floor keeps when it ended, the room and the floor"
 
@@ -283,6 +284,23 @@ expect_said_once "5.0 $under 10.0 GiB that can't wait" \
 expect_kept '{"ended":864021600,"free":5368709120,"floor":10737418240}' \
   "a later night left under the floor keeps its own word in the earlier one's place"
 
+# A word that may not be written over is replaced all the same: the
+# night's own is written beside it and takes its name.
+chmod 444 "$work/state/short"
+KEPT=1 disk 950 9 "0 0xmost"
+give
+expect_kept '{"ended":864010800,"free":9663676416,"floor":10737418240}' \
+  "a later night's word takes the place of one that may not be written over"
+
+# A night that can't read the second it ended keeps the room all the
+# same, with no second.
+disk 950 9 "0 0xmost"
+: >"$work/clockless"
+give
+expect "0 5 10 20 30 40 50 " 0 "a night that can't read the second it ended ends as it would"
+expect_kept '{"ended":0,"free":9663676416,"floor":10737418240}' \
+  "a night that can't read the second it ended keeps the room with no second"
+
 # And one that ends with the floor or more removes it: having begun
 # under the floor, or with enough in no chunk from the start.
 KEPT=1 disk 950 8 "0 1" "50 1x0"
@@ -299,6 +317,19 @@ KEPT=1 disk 950 50
 give
 expect "" 0 "a disk with enough in no chunk is left alone"
 expect_kept "" "a night with enough in no chunk removes the word of the night before"
+
+# So does one that last read enough and then couldn't read: packing's
+# reading after a wait, which btrfs didn't give, ends the night with the
+# room as it was last read, and not with none read.
+disk 950 0 "0 0xmost"
+give
+KEPT=1 disk 950 50 "m10 21"
+metadata 48 22
+someone 2
+printf fails >"$work/garbles"
+give
+expect "" 65 "packing whose reading after a wait btrfs didn't give ends the night"
+expect_kept "" "a night that last read enough, and then couldn't read, removes the earlier word"
 
 disk 950 9 "0 0xmost"
 give
@@ -335,42 +366,105 @@ expect_said_once "0.0 $under 10.0 GiB that can't wait" \
 expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
   "a night that failed under the floor keeps the room and the floor too"
 
-# Where a journal hears it, the line opens with the priority of an
-# error, which systemd takes off as it files the line.
+# Where its standard error is the journal's own stream, the line opens
+# with the priority of an error, which systemd takes off as it files
+# the line; where it is told of a journal's stream that isn't its own,
+# as by hand from a unit's terminal, it opens with none.
+whole="9.0 $under 10.0 GiB that can't wait: the disk is short of room in no chunk"
 disk 950 9 "0 0xmost"
-JOURNAL=8:1 give
-expect_said_once "<3>9.0 $under 10.0 GiB that can't wait" \
-  "a night left under the floor says so at error priority where a journal hears it"
+JOURNAL=own give
+if ! grep -qxF "<3>$whole" "$work/err"; then
+  echo "a night left under the floor didn't open the line with an error's priority" \
+    "where its standard error is the journal's"
+  cat "$work/err"
+  exit 1
+fi
 expect_said_times 1 "<3>" "a night left under the floor gives a priority to that line alone"
 
-# Run by hand it has no state folder, and says the room all the same.
+disk 950 9 "0 0xmost"
+JOURNAL=8:1 give
+expect_said_once "$whole" "a night told of a stream that isn't its own says the room"
+expect_unsaid "<3>" "a night told of a stream that isn't its own opens no line with a priority"
+
+# Run by hand it is named no folder, and says the room all the same.
 disk 950 9 "0 0xmost"
 STATELESS=1 give
 expect "0 5 10 20 30 40 50 " 0 "a night by hand left under the floor ends well"
-expect_said_once "9.0 $under 10.0 GiB that can't wait" \
-  "a night by hand left under the floor says the room and the floor"
+expect_said_once "$whole" "a night by hand left under the floor says the room and the floor"
 expect_kept "" "a night by hand keeps no word"
 expect_unsaid "kept in" "a night by hand looks for no folder to keep its word in"
 
-# A state folder that takes no file is said, and changes nothing else.
+# A folder that takes no file is said, at the priority the word has,
+# and changes nothing else. So is one that can't be made, and a word
+# that can't take its name, which leaves nothing half written beside.
+lost="that couldn't be kept in $work/state/short, so only these words hold it"
 disk 950 9 "0 0xmost"
+mkdir "$work/state"
 chmod 555 "$work/state"
-give
+JOURNAL=own give
 chmod 755 "$work/state"
 expect "0 5 10 20 30 40 50 " 0 "a night whose word can't be kept ends as it otherwise would"
-expect_said_once "that couldn't be kept in $work/state/short, so only these words hold it" \
-  "a night whose word can't be kept says so"
+if ! grep -qxF "<3>$lost" "$work/err"; then
+  echo "a night whose word can't be kept didn't say so at an error's priority"
+  cat "$work/err"
+  exit 1
+fi
+expect_said_once "$whole" "a night whose word can't be kept says the room all the same"
 expect_kept "" "a night whose word can't be kept leaves nothing half written"
+
+disk 950 9 "0 0xmost"
+: >"$work/state"
+give
+expect "0 5 10 20 30 40 50 " 0 "a night whose folder can't be made ends as it otherwise would"
+expect_said_once "$lost" "a night whose folder can't be made says its word couldn't be kept"
+rm "$work/state"
+
+disk 950 9 "0 0xmost"
+mkdir -p "$work/state/short"
+give
+expect "0 5 10 20 30 40 50 " 0 "a night whose word can't take its name ends as it otherwise would"
+expect_said_once "$lost" "a night whose word can't take its name says it couldn't be kept"
+beside=$(ls -A "$work/state" "$work/state/short")
+if [ "$beside" != "$work/state:
+short
+
+$work/state/short:" ]; then
+  echo "a night whose word can't take its name left it half written: $beside"
+  exit 1
+fi
+rmdir "$work/state/short"
 
 disk 950 9 "0 0xmost"
 give
 chmod 555 "$work/state"
 KEPT=1 disk 950 50
-give
+JOURNAL=own give
 chmod 755 "$work/state"
 expect "" 0 "a night whose earlier word can't be removed ends as it otherwise would"
-expect_said_once "the word of an earlier night couldn't be removed from $work/state/short" \
-  "a night whose earlier word can't be removed says so"
+if ! grep -qxF "<3>the word of an earlier night couldn't be removed from $work/state/short" \
+  "$work/err"; then
+  echo "a night whose earlier word can't be removed didn't say so at an error's priority"
+  cat "$work/err"
+  exit 1
+fi
+
+# A night whose words nothing takes keeps its word and ends as it
+# otherwise would: the word is kept before it is said, and nothing the
+# night says as it ends can fail it.
+disk 950 9 "0 0xmost"
+echo 03:00:00 >"$work/clock"
+echo 0 >"$work/shift"
+status=0
+env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
+  >"$work/out" 2>&- || status=$?
+: >"$work/err"
+if [ "$status" -ne 0 ]; then
+  echo "a night left under the floor whose words nothing takes ended $status, not well"
+  cat "$work/out"
+  exit 1
+fi
+expect_kept '{"ended":864010800,"free":9663676416,"floor":10737418240}' \
+  "a night left under the floor whose words nothing takes keeps its word"
 
 # A machine with no account's folder has nobody at it, and a mark that
 # is a link is a mark, whatever it points at.

@@ -25,7 +25,9 @@
   runs, a night with a step to run and nowhere to keep them failing in its own words; a step
   something else kills as it runs is said as killed; a step moves ten data chunks or four of
   metadata at the most, says what it moved and left, and is gone over again only while it
-  moved that many, or more as a metadata step may say, and left more room, one whose words
+  moved that many, one of a metadata step's count taken as the system chunks' where those
+  are emptier than its fullness and none where they are as full or unsaid, and left more
+  room, one whose words
   give no count being said once and taken as having moved that many, in words the btrfs a
   Linux machine is given still holds; and with under a fifth of the room wanted in no chunk,
   read again at each ask, data chunks are balanced with someone there, a chunk a step that
@@ -38,7 +40,9 @@
   that ends with under that fifth in no chunk, as it last read it, ends as it otherwise
   would, by itself or by a signal, saying the room and the fifth once on standard error, to
   a tenth of a GiB, at error priority where a journal hears it, and keeping them in bytes
-  with the second it ended in its unit's state folder, whole, which a later short night
+  with the second it ended in the folder its unit names, which the night makes, whole and
+  before it says them, which a later short night
   writes over, a night that ends with the fifth or more removes and a start that read no
-  room leaves, a folder that takes or gives up no file said, and nothing kept by hand
+  room leaves, a folder that takes or gives up no file said, and nothing kept by hand; run
+  as root, which looks where a mode says nobody may, the check fails and says why
 ''

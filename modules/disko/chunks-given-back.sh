@@ -63,17 +63,18 @@
 # as it last read it, ends as it otherwise would and says the room and
 # the fifth, at error priority where a journal hears it, since a disk
 # that short fails writes as full while df shows room. It keeps them,
-# with the second the night ended, in the file short of its unit's
-# state folder, whole or not at all, for whoever reads the machine's
-# disk: a night that ends with the fifth or more removes it, and a
-# start that read no room, as one outside the hours, leaves it. On the
-# disk, since the word must outlast a restart: where the disk takes no
-# new file the night says so. It doesn't end failed for it. A switch
-# that finds any unit failed as it ends exits 4, which an update takes
-# for its own switch failing and goes back from, so a failed night
-# would undo every switch until a better one; and the failed mark is
-# gone at the unit's next start, by day as by night, with the disk as
-# short.
+# with the second the night ended, in the file short of the folder its
+# unit names, whole or not at all and before it says them, for whoever
+# reads the machine's disk: a night that ends with the fifth or more
+# removes it, and a start that read no room, as one outside the hours,
+# leaves it. On the disk, since the word must outlast a restart: the
+# night makes the folder as it first keeps a word (nixos.nix says why
+# systemd isn't asked to), and where the disk takes no new file it
+# says so. It doesn't end failed for being short: a switch that finds
+# any unit failed as it ends exits 4, which an update takes for its
+# own switch failing and goes back from, so a failed night would undo
+# every switch until a better one; and the failed mark is gone at the
+# unit's next start, by day as by night, with the disk as short.
 #
 # It balances only while nobody is at the machine: on 10 December a
 # night's packing, thirteen minutes of it, held a browser's drawing up
@@ -112,10 +113,14 @@
 # CHUNKS_GIVEN_BACK_RUNTIME names the folder of the accounts' runtime
 # folders, /run/user unless its check says another, and
 # RUNTIME_DIRECTORY the folder a step's words are kept in, as its unit
-# sets it, /run by hand, and STATE_DIRECTORY the folder the word of a
-# night that ended short is kept in, as its unit sets it, and none by
-# hand. Its help and failures take the shape every command of ours
-# does (docs/commands.md), by hand.
+# sets it, /run by hand, and CHUNKS_GIVEN_BACK_STATE the folder the
+# word of a night that ended short is kept in, as its unit names it,
+# and none by hand. Its help and failures take the shape every command
+# of ours does (docs/commands.md), by hand.
+#
+# Long because it is one script, which its unit runs whole, and a third
+# of its lines are the reasons for what it does, said beside the lines
+# they explain.
 set -euo pipefail
 
 case "${1:-}" in
@@ -171,12 +176,14 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # still holds as running is signalled, never a number it has let go.
 # A night that met a folder it couldn't look in ends failed and says
 # so, however it ended otherwise. One that ends with under the floor
-# in no chunk, by its last reading, says so and keeps the word, and
-# one that ends with the floor or more forgets it; neither changes how
-# the night ends, and one that read no room does neither. A journal
-# reads a line's priority from its opening, which a terminal would
-# only show. All in the trap's own words, since shellcheck takes a
-# function a trap names for one never called.
+# in no chunk, by its last reading, keeps the word and then says so,
+# and one that ends with the floor or more forgets it; neither changes
+# how the night ends, nor can what the trap says, and one that read no
+# room does neither. A line opens with a priority only where standard
+# error is the journal's own stream, as JOURNAL_STREAM names it by
+# device and inode: a night run by hand from a unit's terminal inherits
+# the name and not the stream. All in the trap's own words, since a
+# function a trap names is taken by shellcheck for one never called.
 gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
@@ -185,33 +192,40 @@ unseen_said+=" ends failed: its unit must see every account's folder"
 floor=""
 free=""
 ended=0
-state=${STATE_DIRECTORY:-}
+lost=""
+state=${CHUNKS_GIVEN_BACK_STATE:-}
 priority=""
-if [ -n "${JOURNAL_STREAM:-}" ]; then
+stream=$(stat -Lc %d:%i "/proc/$$/fd/2" 2>/dev/null || true)
+if [ -n "$stream" ] && [ "$stream" = "${JOURNAL_STREAM:-}" ]; then
   priority="<3>"
 fi
 trap 'kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
-  say_under
+  say_under || true
   if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
-    echo "$priority$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk" \
-      "when the night last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB" \
-      "that can'\''t wait: the disk is short of room in no chunk" >&2
     if [ -n "$state" ]; then
       ended=$(date +%s) || ended=0
+      [[ $ended =~ ^[0-9]+$ ]] || ended=0
       if ! {
-        printf "{\"ended\":%s,\"free\":%s,\"floor\":%s}\n" "$ended" "$free" "$floor" \
-          >"$state/short.new" && mv "$state/short.new" "$state/short"
+        mkdir -p "$state" &&
+          printf "{\"ended\":%s,\"free\":%s,\"floor\":%s}\n" "$ended" "$free" "$floor" \
+            >"$state/short.new" && mv -fT "$state/short.new" "$state/short"
       } 2>/dev/null; then
-        echo "that couldn'\''t be kept in $state/short, so only these words hold it" >&2
+        rm -f "$state/short.new" 2>/dev/null || true
+        lost="${priority}that couldn'\''t be kept in $state/short, so only these words hold it"
       fi
     fi
+    echo "$priority$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk" \
+      "when the night last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB" \
+      "that can'\''t wait: the disk is short of room in no chunk" >&2 || true
+    [ -z "$lost" ] || echo "$lost" >&2 || true
   elif [ -n "$floor" ] && [ -n "$free" ] && [ -n "$state" ]; then
     rm -f "$state/short" 2>/dev/null ||
-      echo "the word of an earlier night couldn'\''t be removed from $state/short" >&2
+      echo "${priority}the word of an earlier night couldn'\''t be removed from" \
+        "$state/short" >&2 || true
   fi
   if [ "$unseen" -eq 1 ]; then
-    echo "$unseen_said" >&2
+    echo "$unseen_said" >&2 || true
     exit 1
   fi' EXIT
 
@@ -559,7 +573,7 @@ balance_step() {
 # than is wanted once they have gone, or under the floor with them
 # still there, which data chunks don't wait under.
 pack_metadata() {
-  local empty spare keep full onward again before ran=0 last=finished
+  local empty spare keep full onward again before reread ran=0 last=finished
   read_metadata
   empty=$((held - filled))
   spare=$((filled / 2))
@@ -597,8 +611,10 @@ pack_metadata() {
       fi
       # A wait may be hours of someone's writes: packing goes on only
       # with enough still in no chunk, and else data chunks are balanced.
+      # Read apart: a reading btrfs doesn't give leaves the room as last read.
       if [ "$waited" -eq 1 ]; then
-        free=$(usage "Device unallocated")
+        reread=$(usage "Device unallocated")
+        free=$reread
         if [ "$free" -lt "$want" ]; then
           return
         fi
