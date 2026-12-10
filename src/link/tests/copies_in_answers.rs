@@ -235,3 +235,140 @@ async fn a_view_named_in_other_letters_or_another_view_is_answered_here_and_cros
         "and none of them crossed: {kinds:?}"
     );
 }
+
+/// The most of that machine's words that are said on, as the page
+/// says it: held here as the number itself, so a bound moved in the
+/// program is a test red.
+const MOST: usize = 200;
+
+/// That machine's words as `said` holds them, between this end's.
+fn its_words(said: &str) -> &str {
+    let opens = said.find('(').expect("its words open") + 1;
+    let ends = said.rfind("): it is the machine").expect("its words end");
+    &said[opens..ends]
+}
+
+// The keeper of the tests' rows on the change that said a refusal
+// on as that machine's own words: its test held the bound as fewer
+// than 500 characters in all, so neither the 200, its edge, nor
+// that an escape counts as the characters it is written in was
+// held by anything.
+#[test]
+fn a_refusal_is_said_whole_at_two_hundred_characters_and_cut_at_the_next() {
+    let whole = "w".repeat(MOST);
+    let at = copies::refusal_said("tern", &whole);
+    assert_eq!(
+        (its_words(&at), at.contains(", cut short here")),
+        (whole.as_str(), false),
+        "two hundred characters are said whole"
+    );
+    let past = copies::refusal_said("tern", &format!("{whole}x"));
+    assert_eq!(
+        (its_words(&past), past.contains(", cut short here")),
+        (whole.as_str(), true),
+        "and one more is cut to the two hundred, and said cut"
+    );
+    let none = copies::refusal_said("tern", "");
+    assert_eq!(
+        (its_words(&none), none.contains(", cut short here")),
+        ("", false),
+        "a refusal of no words is said as none, whole"
+    );
+}
+
+#[test]
+fn a_refusals_escapes_count_as_the_characters_they_are_written_in() {
+    let breaks = |many: usize| copies::refusal_said("tern", &"\n".repeat(many));
+    let half = MOST / 2;
+    let at = breaks(half);
+    assert_eq!(
+        (its_words(&at), at.contains(", cut short here")),
+        ("\\n".repeat(half).as_str(), false),
+        "a hundred line breaks are two hundred characters as escaped, said whole"
+    );
+    let past = breaks(half + 1);
+    assert_eq!(
+        (its_words(&past), past.contains(", cut short here")),
+        ("\\n".repeat(half).as_str(), true),
+        "and one more is cut"
+    );
+    // An escape that would pass the bound is left out whole, never
+    // said in part.
+    let nearly = "w".repeat(MOST - 1);
+    let turned = copies::refusal_said("tern", &format!("{nearly}\u{202e}"));
+    assert_eq!(
+        (its_words(&turned), turned.contains(", cut short here")),
+        (nearly.as_str(), true),
+        "a mark whose escape is longer than what is left goes whole"
+    );
+    let parted = copies::refusal_said("tern", "a line\u{2028}parted");
+    assert_eq!(
+        its_words(&parted),
+        "a line\\u{2028}parted",
+        "a separator of lines is escaped as a control character is"
+    );
+}
+
+/// Skiff's end of a link tern dialled plainly, by its own key and
+/// with no word of copies, at a node told no name, with a node's
+/// asks behind it, once both have said hello and their machines.
+async fn skiff_asking_plainly(
+    dir: &std::path::Path,
+) -> (starts::Asks, FarLines, WriteHalf<DuplexStream>) {
+    let asks = starts::Asks::default();
+    let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+    let starting = Starting {
+        asking: Some(Asking::Kept(asks.clone(), there)),
+        ..steering(dir)
+    };
+    let (near, far_end) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let proven = Proven {
+        by: member("skiff"),
+        far: "tern".to_owned(),
+    };
+    tokio::spawn(async move {
+        let end = connection(reading, writing);
+        run(Memory::default(), &proven, end, None, Some(starting)).await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far_end);
+    let hello = Frame::Hello(realm("tern").hello());
+    says(&mut far_writing, &[hello, machine_of("tern")]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    (asks, lines, far_writing)
+}
+
+// A hand mutant of that change lived: the wrap laid on any end's
+// refusal, where it is the dialled-in end of the machine that
+// keeps copies alone that says one on as that machine's words. A
+// machine linked plainly is this node's peer, and what it refuses
+// an ask with is read by the node as it was said.
+#[tokio::test]
+async fn a_refusal_a_machine_linked_plainly_answers_is_handed_on_as_it_was_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (asks, mut lines, mut far_writing) = skiff_asking_plainly(dir.path()).await;
+    let view = asks.hypha_within("tern", (QUEST, Some("open"), "WALGIT"), PATIENCE);
+    let mut view = std::pin::pin!(view);
+    let crossed = tokio::select! {
+        biased;
+        heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Hypha { .. })) => heard,
+        answer = &mut view => panic!("the open view was answered before it crossed: {answer:?}"),
+    };
+    let Some(Frame::Hypha { ask, .. }) = crossed.last() else {
+        panic!("a quest's open view crosses: {crossed:?}");
+    };
+    let refusal = Frame::Started {
+        ask: *ask,
+        reply: Err("tern holds no such quest; ask again".to_owned()),
+    };
+    says(&mut far_writing, &[refusal]).await;
+    let refused = match within_patience(&mut view).await {
+        Some(Ok(Err(why))) => why,
+        other => panic!("the asker is answered: {other:?}"),
+    };
+    assert_eq!(
+        refused, "tern holds no such quest; ask again",
+        "a peer's refusal is its own, with no word of this end's about it"
+    );
+}
