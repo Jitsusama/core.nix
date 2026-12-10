@@ -19,14 +19,14 @@ use super::{LATER, NAME, kept_on, look, naming, sent_to};
 
 /// Whether the copy the room's node keeps stands, and when it says it
 /// was sent.
-fn stands_as_sent(here: &Machine) -> Option<(bool, u64)> {
+pub(super) fn stands_as_sent(here: &Machine) -> Option<(bool, u64)> {
     let kept = kept_on(here, "room")?;
     Some((kept["resumed"].is_null(), kept["sent"].as_u64()?))
 }
 
 /// The fake machine, keeping the note of the stop under `state` as
 /// each thing is asked of it.
-fn peeking(state: &Path) -> Peeking {
+pub(super) fn peeking(state: &Path) -> Peeking {
     Peeking {
         machine: machine(),
         record: state.join(format!("carried/{NAME}.json")),
