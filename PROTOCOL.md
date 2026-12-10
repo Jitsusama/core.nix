@@ -1097,7 +1097,7 @@ The lines are:
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes", "lists"}}`,
+   "brakes", "homes", "lists", "unbegun"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1194,7 +1194,11 @@ The lines are:
    would let each word go and never say which machines it reaches;
    an end older than it says in its log each such word it lets go,
    and a room says one again as its session's state moves, so a
-   room tells neither.
+   room tells neither. `unbegun` says it hands its node an ask
+   whether an arrival began no session there (`Unbegun`, below), or
+   refuses it saying why; an end older than it would skip the frame,
+   and its asker would wait on an answer that never comes, so it is
+   asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3555,6 +3559,33 @@ The lines are:
     it that word (The Socket, below). Either end may ask it; a link
     the other machine dialled carries one where it said `stays` as
     it connected. The answer is waited on as a steer's is.
+27. `{"Unbegun": {"ask", "session", "held"?}}`: say whether the
+    arrival of `session` that a carry of this end's machine asked of
+    the other end's began no session there, `held` being the hold
+    that start was answered with where the asking machine kept it,
+    as an `"Unbegun"` request says it, answered by `Started` with
+    what the other end's node answered: `"Noted"` where none began,
+    and otherwise an error saying why that can't be said. An end
+    sends it only to one saying `unbegun`; where the other end
+    didn't say it, the ask is answered at the asking end that its
+    mycelium is too old to say whether an arrival began no session
+    there, and nothing crosses. The other end hands it to its own
+    node's socket only where something proved which machine asks,
+    the key its link came in by or its own node's dial of a line of
+    its SSH file; any other is refused in the answering end's own
+    words, `HERE says whether an arrival began no session only over
+    a link something proved the other end of, which this one isn't`,
+    with its node asked nothing, and its log says `OTHER asked
+    whether an arrival began no session here, refused: WHY`. A room
+    beside is handed on as any proved end is, since a session is
+    carried between rooms beside each other. The end hands its node
+    the name of the machine that asks as `from`, and the node judges
+    for itself who hands it the ask (The Socket, below). Either end
+    may ask it; a link the other machine dialled carries one where
+    it said `unbegun` as it connected. The answer is waited on as a
+    steer's is, and an ask whose link dropped before it answered is
+    asked once more of a link that took over, since it changes
+    nothing however often it is asked.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -8296,6 +8327,50 @@ nothing is started, and whoever ordered the carry, the quest's
 orchestrator and the session's starter are told that nothing
 started where it went, that it doesn't run again here, and why.
 
+A carry that fails at its `answer` step had its session's start
+answered as begun where it went, and never saw the session run
+there. The arrival may have begun none: its program may have
+refused what it was handed and ended. The node that carried it on
+starts nothing on a guess, and asks. As each start of a carry's
+session is answered, it keeps beside the carry's line a line of its
+own, `{"started": "<session>:<at>", "there", "said"}`, `there`
+being the hold the start was answered with; it holds no `session`,
+so a reader of any age takes it for no carry. At each look at the
+carries it ordered, it asks the node of the machine a carry went to
+whether the arrival began no session there (`"Unbegun"`, The
+Socket), by the session and that hold where it kept one: of the
+newest carry of each session, ordered from here within a day, that
+stands failed at `answer`, whose session neither stands nor is held
+here nor is seen held where it went. It asks one carry of a machine
+at a look and four at the most, and a carry not answered yes waits
+a minute before it is asked after again, doubled each time to a
+quarter hour, for as long as the node runs. A refusal, a node too
+old for the ask, no link and no answer are each no yes: the session
+rests closed as it did, and the log says once an ask what came
+back. On that node's yes alone, this node marks beside the
+session's done file that the start marked there began nothing:
+`<session>.unbegun`, the session's id and that machine on a line
+each, written only where `<session>.started` names that machine,
+since the yes is of that one start. A carry reads a done file whose
+`.started` is no younger than that mark as not started from; the
+`.started` stays, so a carry taken later names its start otherwise
+than the one that began nothing, and one written after the mark
+says the session left again. Then the node keeps a second `failed`
+line of the carry, its step `start-unsent` and its `asked` the
+first's, and does of it what it does of a start that began nowhere,
+above: the word, the session started again here as who asked the
+carry, and whoever ordered it told, in a finding that opens
+`MACHINE's node answered that the arrival of ADDRESS began no
+session there, after its carry was kept as failed at its answer
+step.` Then it keeps a `told` line. Where the mark or the line
+can't be kept, nothing is started and the carry is asked after
+again. A node stopped between that `failed` line and the start does
+it at its next look: a `failed` line kept after the `told` line of
+an earlier one is untold. What it doesn't cure: a session that was
+present where it went, however briefly, is never run again here by
+it, and a carry failed at its `start` step with an ask unanswered
+is asked after by none.
+
 A failed step's own words, and why a session doesn't run again, end
 in a full stop as a finding says them: where they end in none, one
 is added, so what the node says after them is a sentence of its own.
@@ -9857,6 +9932,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one seat of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
+| `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
@@ -9874,7 +9950,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -10137,8 +10213,9 @@ machine to tell it of a source, `{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
-asked to lay or lift, or `"Update"`, and the link writes back `{"ask",
-"reply"}` with the other end's reply.
+asked to lay or lift, `{"Unbegun": {"session", "held"?}}` for an
+arrival that machine is asked after, or `"Update"`, and the link
+writes back `{"ask", "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
 the node takes as `Hands` from that machine (Borrowing a Lend); a
@@ -10191,6 +10268,10 @@ link here is too old to be asked how a take went`. A link says
 `stays` as it connects too, since one older can't
 read a `Stays`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a brake's word`.
+A link says `unbegun` as it connects too, since one older can't read
+an `Unbegun`, and to one that doesn't the node answers that ask
+itself as `<machine>'s link here is too old to carry an ask whether
+an arrival began`.
 A link says `beside` as it connects too: its end holds a take its
 node says was asked by name (`named`, which the node says of a take
 of `mycelium` it let by only for naming the machine asked among the
@@ -14502,6 +14583,32 @@ kept beside its line, and the cell that line names as having
 started the seat is told of one that left it closed, as a carry
 `ordered by MACHINE's node`. No run between two rooms has shown
 it end to end.
+
+`"Unbegun"` asks whether the arrival of `session`, which a carry of
+the machine `from` asked of this one, began no session here. The
+node answers `"Noted"` only where each of its own readings says so.
+No hold whose holder runs, parked ones among them, is the hold
+`held` or names the session by its arrival or by pi's resume of it:
+one that does may run it yet, whichever ask of its start began it.
+Its record holds the session neither running nor parked to wake,
+no presence here does, and no pi host here woke it. No start of it
+waits its turn. And no session of that id was ever present here, by
+the presences it keeps, its record of sessions and its record of
+those that ended for good or left: one that ran here a while and
+ended has its later work here. Anything else fails saying which,
+`MACHINE can't say that arrival began no session: WHY`, and is no
+yes; a node that can't read what it keeps says no. It answers only
+the end of its link with `from`, by the proof a start that end
+relays is counted beside that machine's alone by (frame 8): a
+session's process can say a link's words at the socket, and what
+stands here of another session is not its to read. An ask with no
+`from` is refused, `MACHINE says whether an arrival began no session
+only to the end of its link with the machine whose carry asked it`,
+and any other asker, `MACHINE says whether an arrival began no
+session only to the end of its link with the machine that asks, and
+this asker isn't proved that end`: each one fixed line that names
+nothing the asker chose. The node's log says each ask it answered
+and how, the asking machine and the session escaped.
 
 `"Stays"` asks that the mark that keeps `machine` on the build it
 runs be laid, or lifted where `lift` is `true`: the file
