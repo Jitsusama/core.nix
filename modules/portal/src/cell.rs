@@ -137,6 +137,21 @@ pub struct Joined {
     /// The rows of nothing a key of his left under the screen's last
     /// line.
     bare: Bare,
+    /// What `g v` goes by.
+    selected: Mutex<Selected>,
+}
+
+/// What `g v` goes by, as his editor's does by its last Visual area.
+#[derive(Debug, Default)]
+struct Selected {
+    /// Whether the selection the screen holds is one he's making:
+    /// what a copy leaves lit a moment is held there too, and is
+    /// none to make again.
+    live: bool,
+    /// The last he made, as it ended, with the column a run of j and
+    /// k kept then (`wanted`), which his editor keeps with its area
+    /// and gives back with it.
+    past: Option<(select::Past, usize)>,
 }
 
 /// Where the window's own cursor and what's shown stand among the
@@ -320,6 +335,7 @@ impl Joined {
             stood: Mutex::new(None),
             folds: Mutex::new(Folds::default()),
             bare: Bare::default(),
+            selected: Mutex::new(Selected::default()),
         })
     }
 
@@ -341,6 +357,8 @@ impl Joined {
         }
         self.size = size;
         self.screen.lock().resize(size);
+        // And no row reads as it did, so none is found again by it.
+        self.selected().past = None;
         // Lines wrap anew at another width, and the screen itself
         // keeps the view by them: where he stood is read afresh, on
         // a window that's filled.
@@ -378,6 +396,7 @@ impl Joined {
             // A selection is made with this cursor and goes with it,
             // and so do the rows of nothing it left under the screen's
             // last line: the cell's keys are typed at its newest.
+            self.keeps(&screen);
             screen.selection = None;
             self.bare.set(0);
         }
@@ -680,6 +699,25 @@ impl Joined {
         self.stood.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// What `g v` goes by.
+    fn selected(&self) -> MutexGuard<'_, Selected> {
+        self.selected.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps the selection he was making for `g v` to make again, as
+    /// it ends: asked before anything ends one or lights another.
+    /// One the screen holds no more leaves the last kept as it was.
+    /// The column a run of j and k kept ends with it, as Vim's does
+    /// at Escape.
+    fn keeps(&self, screen: &Term<Listener>) {
+        let mut selected = self.selected();
+        if std::mem::take(&mut selected.live) {
+            let wanted = self.wanted.swap(NOWHERE, Ordering::Relaxed);
+            let ended = select::past(screen).map(|past| (past, wanted));
+            selected.past = ended.or(selected.past.take());
+        }
+    }
+
     /// Keeps what's shown and the window's own cursor on the lines a
     /// key of his left them on, whatever the cell has drawn since:
     /// asked whenever the screen may have changed. The screen itself
@@ -873,7 +911,36 @@ impl Joined {
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         select::begin(&mut screen, span);
+        self.selected().live = true;
         self.left(&mut screen, owed);
+    }
+
+    /// Selects again what he last selected here, as `g v` does in his
+    /// editor: the kind it was, from where it began to where the
+    /// cursor stood as it ended, which the cursor goes back to, the
+    /// view after it. Over a selection he's making the two change
+    /// places, as they do there. It's found by what its rows read,
+    /// wherever the cell's talk has since taken them (`select::Past`);
+    /// the kind it is, or why nothing is selected again.
+    pub fn again(&self) -> Result<Span, &'static str> {
+        let mut made = Err("nothing selected here yet");
+        let kept = self.wanted.load(Ordering::Relaxed);
+        self.reselects(|screen| {
+            let mut selected = self.selected();
+            let Some((past, wanted)) = selected.past.clone() else {
+                return;
+            };
+            let making = selected.live.then(|| select::past(screen)).flatten();
+            let Some(span) = select::again(screen, &past) else {
+                made = Err("what was selected is no longer on the screen");
+                return;
+            };
+            selected.live = true;
+            selected.past = making.map(|now| (now, kept)).or(Some((past, wanted)));
+            self.wanted.store(wanted, Ordering::Relaxed);
+            made = Ok(span);
+        });
+        made
     }
 
     /// Takes the window's own cursor to the selection's other end, as
@@ -916,6 +983,7 @@ impl Joined {
     /// Puts out the selection, where the screen holds one.
     pub fn unselect(&self) {
         let mut screen = self.screen.lock();
+        self.keeps(&screen);
         screen.selection = None;
         // From the last line the cell is followed again.
         self.lets_go(&screen);
@@ -974,6 +1042,7 @@ impl Joined {
     pub fn yanked(&self) -> Option<(String, Picked)> {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
+        self.keeps(&screen);
         let (picked, text, start) = self.taking(&mut screen, |screen| {
             let text = screen.selection_to_string();
             (select::picked(screen), text, select::start(screen))
@@ -1007,6 +1076,7 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
+        self.keeps(&screen);
         let took = select::operated(&mut screen, taken, times);
         let (picked, text) = self.taking(&mut screen, |screen| {
             (select::picked(screen), screen.selection_to_string())
@@ -2037,6 +2107,17 @@ mod tests {
     /// `k`, `h`, `l` and `$` about some.
     const COLUMNS: &str = include_str!("cell.columns.neovim.txt");
 
+    /// What it had selected on them after `gv`, typed from every
+    /// square after a selection made there by `v` or `V` had ended by
+    /// Escape or by `y`, and over one being made, with `j` or `k`
+    /// after some for the column it keeps: an ask's `x` is
+    /// Escape and its `g` is `gv`, and its answer the mode Neovim
+    /// was then in, where the area began and where the cursor was.
+    /// Its Visual cursor may stand on a line's break, a square past
+    /// the last letter, where the one here can't yet: an ask that
+    /// had either end of the area there after any key is left out.
+    const AGAINS: &str = include_str!("cell.again.neovim.txt");
+
     /// Goes as the keys of an ask go, a count before a key being
     /// how many times over.
     fn typed(joined: &Joined, keys: &str) {
@@ -2056,6 +2137,10 @@ mod tests {
                 'k' => Motion::Up,
                 'h' => Motion::Left,
                 'l' => Motion::Right,
+                'v' | 'V' | 'o' | 'x' | 'y' | 'g' => {
+                    selecting(joined, key);
+                    continue;
+                }
                 other => panic!("an ask types {other}"),
             };
             joined.go(motion, times.max(1));
@@ -2063,9 +2148,56 @@ mod tests {
         }
     }
 
+    /// Does what the window does at a key of an ask that selects:
+    /// `x` is Escape and `g` is `g v`. What `y` leaves lit is put
+    /// out, as it is once its moment has passed.
+    fn selecting(joined: &Joined, key: char) {
+        match key {
+            'v' => joined.select(Span::Letters),
+            'V' => joined.select(Span::Lines),
+            'o' => joined.other_end(),
+            'x' => joined.unselect(),
+            'y' => {
+                joined.yanked().expect("a selection to yank");
+                joined.unselect();
+            }
+            _ => drop(joined.again()),
+        }
+    }
+
+    /// Where the window's own cursor stands, as an answer says it.
+    fn went(joined: &Joined) -> String {
+        let went = joined.screen.lock().vi_mode_cursor.point;
+        format!("{},{}", went.line.0 + 1, went.column.0)
+    }
+
+    /// What's selected, as an answer says it: Vim's letter for the
+    /// mode, `n` with nothing selected, then where it began and where
+    /// the cursor stands. It's ended, for the next ask to begin.
+    fn reselected(joined: &Joined) -> String {
+        let kind = joined.screen.lock().selection.as_ref().map(|held| held.ty);
+        let mode = match kind {
+            None => 'n',
+            Some(alacritty_terminal::selection::SelectionType::Lines) => 'V',
+            Some(_) => 'v',
+        };
+        let stands = went(joined);
+        joined.other_end();
+        let began = went(joined);
+        joined.other_end();
+        joined.unselect();
+        format!("{mode};{began};{stands}")
+    }
+
     /// How many asks each of those screens answered, the cursor
     /// having gone on every one where Neovim's went.
     fn gone_as_neovim_s(answers: &str) -> Vec<usize> {
+        answered_as_neovim_s(answers, went)
+    }
+
+    /// How many asks each of those screens answered, what `says`
+    /// says of the screen after each being what Neovim answered.
+    fn answered_as_neovim_s(answers: &str, says: fn(&Joined) -> String) -> Vec<usize> {
         let mut read = Vec::new();
         for (lines, asks) in ENDS.iter().zip(answers.split("\n\n")) {
             let last = lines.rsplit("\\n").next().unwrap_or_default();
@@ -2083,8 +2215,7 @@ mod tests {
                 let line: u16 = line.parse().expect("a line");
                 joined.point(column.parse().expect("a column"), line - 1);
                 typed(&joined, keys);
-                let went = joined.screen.lock().vi_mode_cursor.point;
-                let went = format!("{},{}", went.line.0 + 1, went.column.0);
+                let went = says(&joined);
                 if went != to {
                     differ.push(format!("{ask} went to {went}"));
                 }
@@ -2108,6 +2239,98 @@ mod tests {
     #[test]
     fn a_bar_goes_to_the_column_neovim_s_goes_to_and_j_and_k_keep_it_after() {
         assert_eq!(gone_as_neovim_s(COLUMNS), [900, 396, 378]);
+    }
+
+    #[test]
+    fn g_v_selects_again_what_neovim_s_selects_again_from_every_square() {
+        assert_eq!(answered_as_neovim_s(AGAINS, reselected), [847, 304, 531]);
+    }
+
+    /// A cell that says sixty lines and `end`, and told to go on
+    /// says twenty more and `more`.
+    const GOES_ON: &str = "stty -echo; lines() { i=$1; while [ $i -le $2 ]; do echo line $i; \
+                           i=$((i+1)); done; }; lines 1 60; printf end; read -r go; \
+                           lines 61 80; printf more; sleep 30";
+
+    #[test]
+    fn g_v_finds_what_was_selected_on_the_lines_a_cell_that_went_on_took_up_the_screen() {
+        let (joined, _, _) = shown_in(GOES_ON, "end", TALL);
+        joined.stand(true);
+        assert_eq!(joined.again(), Err("nothing selected here yet"));
+        joined.go(Motion::Up, 4);
+        joined.select(Span::Lines);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined).1, "line 55");
+        // The keys go to the cell, the selection ending with them,
+        // and come back once the cell has gone on.
+        joined.stand(false);
+        told_until(&joined, "more");
+        joined.stand(true);
+        assert_eq!(stood(&joined).1, "more");
+        let held = |joined: &Joined| (stood(joined).1, joined.picked());
+        let three = ("line 55".to_owned(), Some(Picked::Lines(3)));
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), three, "from the cell's newest");
+        // Over one he's making, that one and the last change places.
+        joined.go(Motion::Down, 1);
+        let two = ("line 56".to_owned(), Some(Picked::Lines(2)));
+        assert_eq!(held(&joined), two, "after j");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), three, "over the one being made");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), two, "and over that one");
+        let (text, _) = joined.yanked().expect("a selection to yank");
+        assert_eq!(text, "line 56\nline 57\n");
+        // What a copy leaves lit is none to select again, and neither
+        // is what `y` takes with nothing selected, lit still or not.
+        joined.unselect();
+        joined.go(Motion::Down, 9);
+        joined.operated(Taken::Lines, 1).expect("a line to yank");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), two, "after y y");
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        assert_eq!(held(&joined), two, "over the one it made again");
+    }
+
+    #[test]
+    fn g_v_says_why_where_what_was_selected_isn_t_there_to_select_again() {
+        let script = "stty -echo; printf 'one\\ntwo\\nend'; read -r go; \
+                      printf '\\033[1;1Hnew\\033[3;1Hdone'; sleep 30";
+        let (mut joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        joined.select(Span::Letters);
+        joined.go(Motion::Down, 1);
+        joined.unselect();
+        // The cell draws over a row of it.
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell never drew again", |joined| {
+            row(joined, 2) == "done"
+        });
+        let gone = Err("what was selected is no longer on the screen");
+        assert_eq!(joined.again(), gone);
+        assert!(!joined.selects(), "it selected something all the same");
+        // One he's making stays as it is.
+        joined.select(Span::Lines);
+        assert_eq!(joined.again(), gone);
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)));
+        // One the screen itself took away is none to keep in place
+        // of the last, whatever is lit after it.
+        joined.screen.lock().selection = None;
+        joined.operated(Taken::Lines, 1).expect("a line to yank");
+        joined.unselect();
+        assert_eq!(joined.again(), gone, "the yank's lines were kept");
+        // And a window of another size wraps its lines anew: no row
+        // reads as it did, and nothing is kept to look for.
+        joined.select(Span::Lines);
+        joined.unselect();
+        assert_eq!(joined.again(), Ok(Span::Lines));
+        joined.unselect();
+        joined.resize(Size {
+            columns: 30,
+            ..SIZE
+        });
+        assert_eq!(joined.again(), Err("nothing selected here yet"));
     }
 
     // A column is counted along the whole line, over the rows the

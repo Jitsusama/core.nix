@@ -337,6 +337,9 @@ pub enum Does {
     /// The selection takes an object in, that many of it: the word
     /// under Normal's cursor, as his editor's `iw` and `aw` take it.
     Object(Object, u32),
+    /// What was last selected on the cell's screen is selected again,
+    /// as his editor's `gv` selects its last area again.
+    Reselect,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1164,6 +1167,9 @@ impl Modes {
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
             // And its four for the cursor's word and the word before.
             (Some('g'), KeyCode::Char(to @ ('*' | '#' | 'e' | 'E'))) if plain => after_g(to, count),
+            // And its pair for the last selection again, which takes
+            // no count there either: one typed is spent.
+            (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
