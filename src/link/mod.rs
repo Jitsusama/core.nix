@@ -14184,11 +14184,17 @@ impl<S: Store> End<S> {
     /// own, 2,895 of one room's day, and its home refused them in
     /// bursts. The sender's own machine sends such a line itself.
     /// One that names no sender goes, and one whose sender nothing
-    /// in `elsewhere` names. A line a node said under its name is
-    /// no session's, and its home takes none from a worker: three
-    /// of the 66 a room read back that day were its own node's, and
-    /// its home waited two minutes on each for a presence no node
-    /// holds. Those are left out and counted among none.
+    /// in `elsewhere` names. A line this machine's own node said
+    /// under its name goes with them and is counted with them: its
+    /// home takes that word where its link held this machine to
+    /// its name ([`Self::said_by_its_node`]), and one said while no link
+    /// stood, as how a carry was refused may be, is said by no
+    /// other reading. Three of the 66 a room read back on 8
+    /// December were its own node's, and a home of a build before
+    /// that waits two minutes on each for a presence no node holds,
+    /// as it did then. A line another machine's node said, which an
+    /// end of an older build kept here, is that machine's to send:
+    /// it is left out and counted among none.
     fn its_own_between(
         &self,
         from: i64,
@@ -14209,7 +14215,7 @@ impl<S: Store> End<S> {
                 None => unread += 1,
                 Some(body) if heard_over_a_link(&body) => {}
                 Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
-                Some(body) if said_by_a_node(&body) => {}
+                Some(body) if said_by_a_node(&body) && !said_by_the_node_of(&body, &self.here) => {}
                 Some(body) if said_elsewhere(&body) => left += 1,
                 Some(_) => own.push(id),
             }
@@ -16142,6 +16148,12 @@ fn said_by_a_node(body: &Value) -> bool {
     (body.get("from").and_then(Value::as_str))
         .and_then(|from| Some((from, from.split_once('@')?.1)))
         .is_some_and(|(from, machine)| stimuli::speaks_as_node(from, machine))
+}
+
+/// Whether the node of `machine` said `body` under its name.
+fn said_by_the_node_of(body: &Value, machine: &str) -> bool {
+    (body.get("from").and_then(Value::as_str))
+        .is_some_and(|from| stimuli::speaks_as_node(from, machine))
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.

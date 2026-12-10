@@ -1553,9 +1553,14 @@ The lines are:
    was heard, and on 8 December 2026 a day's reading said each
    to its home as the room's own. One whose sender a session
    here answers to as well goes, and one no presence held
-   answers to. A line a node said under its name
-   (`mycelium@MACHINE`) is no session's and is left out, counted
-   among none. The log says `; N more of that time were said by
+   answers to. A line this machine's own node said under its
+   name (`mycelium@MACHINE`) goes with them and is counted with
+   them, since its maker takes that word over a link that held
+   this machine to its name, and one said while no link stood is
+   said by no other reading; a maker of a build before that
+   waits two minutes on each and takes none. A line another
+   machine's node said is that machine's to send and is left
+   out, counted among none. The log says `; N more of that time were said by
    sessions of other machines, as the presences held here say,
    and are left to those machines`, or, where a reading of the
    presences came up short or left a file out, so that it tells
