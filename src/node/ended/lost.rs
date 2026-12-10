@@ -326,7 +326,9 @@ impl Telling {
     /// time it says. One listed with its presence emptied
     /// ([`names_its_reader`]) is no session standing: while it
     /// counted as one, a going was known gone only once that file
-    /// went too, which nothing makes it do.
+    /// went too, which no link makes it do. A going such a file
+    /// hid is known anew at the look that finds the file gone
+    /// ([`Noticed::shown_again`]), as it was then.
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
@@ -360,10 +362,16 @@ impl Telling {
                 .iter()
                 .any(|one| one.id == id && !names_its_reader(one))
         };
-        self.noticed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .since(gone, &stands, now)
+        let hides = |id: &str| {
+            sessions
+                .iter()
+                .any(|one| one.id == id && names_its_reader(one))
+        };
+        let mut noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
+        noticed.shown_again(&hides, now);
+        let known = noticed.since(gone, &stands, now);
+        noticed.hid_by(&hides);
+        known
     }
 
     /// The goings it knows, `gone` taken in as one more look

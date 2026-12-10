@@ -2,7 +2,7 @@
 //! lanes ([`super::lost`]): the order it knew them in, and when it
 //! first knew each session gone.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::node::ended::lost::stub;
 use crate::record::Session;
@@ -122,9 +122,42 @@ pub(super) struct Noticed {
     /// gone, the time its machine then said of it, as it was written,
     /// and the last look whose list held it.
     since: HashMap<(String, String), (jiff::Timestamp, String, u64)>,
+    /// Those of them whose id a session listed with its presence
+    /// emptied went by at the last look ([`Self::shown_again`]).
+    hid: HashSet<(String, String)>,
 }
 
 impl Noticed {
+    /// Knows anew, from `now`, each going whose id `hides` answers
+    /// for no longer though it did at the last look: one a session
+    /// listed with its presence emptied went by, and goes by no
+    /// more. While such a file stands the store takes no other
+    /// machine's word of the id, so a word that the session stands
+    /// elsewhere can land only once the file went: the going
+    /// settles again from there, and is told within a day of it, as
+    /// it was while such a file counted as the session standing.
+    /// A look asks this before [`Self::since`], and says after it
+    /// which goings are hid now ([`Self::hid_by`]).
+    pub(super) fn shown_again(&mut self, hides: &dyn Fn(&str) -> bool, now: jiff::Timestamp) {
+        let Self { since, hid, .. } = self;
+        hid.retain(|key| {
+            if hides(&key.1) {
+                return true;
+            }
+            if let Some((since, _, _)) = since.get_mut(key) {
+                *since = now;
+            }
+            false
+        });
+    }
+
+    /// Keeps which of the goings known are hid at this look: each
+    /// whose id `hides` answers for ([`Self::shown_again`]).
+    pub(super) fn hid_by(&mut self, hides: &dyn Fn(&str) -> bool) {
+        let hid = self.since.keys().filter(|(_, id)| hides(id));
+        self.hid = hid.cloned().collect();
+    }
+
     /// Each of `gone` with when this node first knew it gone: `now`
     /// for one new to it, or one whose machine says another time of
     /// it than it did, which is another going; and for one gone
