@@ -192,8 +192,8 @@ impl Fold {
 
 /// How Normal's cursor moves, each as Vim's key of the same work
 /// moves one: by a square or a line, to a word's start or end, by
-/// Vim's small word or its big one, to an end of its line, by
-/// paragraphs, to the next line that holds nothing or the one before,
+/// Vim's small word or its big one, to an end of its line or its
+/// first letter, by paragraphs, to the next line that holds nothing or the one before,
 /// to a letter of its line, or to the other end of a bracket on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -208,6 +208,7 @@ pub enum Motion {
     BigWordBack,
     BigWordEnd,
     LineStart,
+    LineFirst,
     LineEnd,
     ParagraphOn,
     ParagraphBack,
@@ -243,6 +244,7 @@ impl Motion {
             'B' => Self::BigWordBack,
             'E' => Self::BigWordEnd,
             '0' => Self::LineStart,
+            '^' => Self::LineFirst,
             '}' => Self::ParagraphOn,
             '{' => Self::ParagraphBack,
             '%' => Self::Match,
@@ -277,7 +279,7 @@ pub enum Seek {
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
-const MOVES: &str = "hjklwbeWBE0$}{%";
+const MOVES: &str = "hjklwbeWBE0^$}{%";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -3015,7 +3017,7 @@ mod tests {
 
     /// Each letter that moves Normal's cursor, with where Vim's own
     /// key goes.
-    pub(super) const GOES: [(char, Motion); 15] = [
+    pub(super) const GOES: [(char, Motion); 16] = [
         ('h', Motion::Left),
         ('j', Motion::Down),
         ('k', Motion::Up),
@@ -3027,6 +3029,7 @@ mod tests {
         ('B', Motion::BigWordBack),
         ('E', Motion::BigWordEnd),
         ('0', Motion::LineStart),
+        ('^', Motion::LineFirst),
         ('$', Motion::LineEnd),
         ('}', Motion::ParagraphOn),
         ('{', Motion::ParagraphBack),

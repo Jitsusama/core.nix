@@ -112,6 +112,28 @@ fn empty_line<T>(screen: &Term<T>, point: Point) -> bool {
             .all(|column| Word::Big.kind(row[column].c) == Kind::Blank)
 }
 
+/// Where Vim's `^` takes a cursor: the first square of its line that
+/// holds a letter, over every row the screen wrapped the line across,
+/// or the line's first square where it holds none.
+pub fn first_letter<T>(screen: &Term<T>, from: Point) -> Point {
+    let mut line = from.line;
+    while line > screen.topmost_line() && wraps(screen, line - 1) {
+        line -= 1;
+    }
+    let first = Point::new(line, Column(0));
+    loop {
+        let row = &screen.grid()[line];
+        let held = (0..screen.columns())
+            .map(Column)
+            .find(|column| Word::Big.kind(row[*column].c) != Kind::Blank);
+        match held {
+            Some(column) => return Point::new(line, column),
+            None if line < screen.bottommost_line() && wraps(screen, line) => line += 1,
+            None => return first,
+        }
+    }
+}
+
 /// Where Vim's `w` takes a cursor: the start of the next word, or the
 /// next empty line; with neither left on the screen, the last square
 /// of the word it's on.
@@ -423,6 +445,24 @@ mod tests {
             back(screen, point, Word::Small)
         });
         assert_eq!(backs, [(3, 0), (2, 0), (0, 11), (0, 0)]);
+    }
+
+    #[test]
+    fn a_line_s_first_letter_is_past_its_indent_over_the_rows_it_wraps_across() {
+        // Twenty-five blanks wrap, so the first line's first row
+        // holds nothing and its first letter is on its second.
+        let blanks = " ".repeat(25);
+        let screen = screen(&format!("{blanks}x yz\r\n  two\r\n\r\n{blanks}"));
+        let first = |row, column| {
+            let at = first_letter(&screen, Point::new(Line(row), Column(column)));
+            (at.line.0, at.column.0)
+        };
+        assert_eq!([first(0, 0), first(0, 19), first(1, 8)], [(1, 5); 3]);
+        assert_eq!([first(2, 0), first(2, 2), first(2, 4)], [(2, 2); 3]);
+        // A line that holds nothing has no letter: its first square.
+        assert_eq!([first(3, 0), first(3, 7)], [(3, 0); 2]);
+        // Nor has one of blanks alone, on whichever row of it.
+        assert_eq!([first(4, 9), first(5, 3)], [(4, 0); 2]);
     }
 
     #[test]
