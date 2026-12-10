@@ -672,3 +672,58 @@ fn a_room_hears_the_node_of_a_sibling_whose_way_its_maker_passed_on() {
         "a line a sibling's node said, its way passed on by the maker, waits for a presence"
     );
 }
+
+// What stays as it was, each a door our council on a node's own
+// voice closed (000015, F50): a way's key whose line names no
+// machine, another than the maker, or the maker in other letters
+// holds its far end to no more than its own hello.
+#[test]
+fn a_way_none_or_another_than_the_maker_passed_on_holds_no_node_to_its_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    made_by(home, "osprey");
+    let _node = kestrel(home);
+    for (machine, word) in [
+        ("tern", "1"),
+        ("wren", ""),
+        ("heron", "gull"),
+        ("egret", "Osprey"),
+        ("plover", "osprey "),
+        ("dunlin", "plover"),
+    ] {
+        assert!(
+            !hears_its_node(home, machine, word),
+            "{machine}'s node, its line saying a way in {word:?}, is heard under its name"
+        );
+    }
+}
+
+// Nor does the word stand alone: where no record of which machine
+// made this one is laid, the line's word names a maker to nothing.
+#[test]
+fn a_way_said_passed_on_where_no_maker_is_kept_holds_no_node_to_its_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    assert!(
+        !hears_its_node(home, "tern", "osprey"),
+        "with no record of its maker, a line's word made a sibling's node heard"
+    );
+}
+
+// Nor where the record was kept on an end's first word, which a room
+// beside this one may say before its maker does: its mark stands
+// beside it, and such a record is as good as none for what the word
+// buys.
+#[test]
+fn a_way_said_passed_on_by_a_maker_kept_on_a_first_word_holds_no_node_to_its_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let state = made_by(home, "osprey");
+    fs::write(state.join("said-made-by"), "osprey").expect("its mark is laid");
+    let _node = kestrel(home);
+    assert!(
+        !hears_its_node(home, "tern", "osprey"),
+        "a record kept on a first word made a sibling's node heard"
+    );
+}
