@@ -246,13 +246,14 @@ function heldUnjoined(session) {
 // The words a hold's command names a session by, as pi takes them.
 const SESSION_WORDS = ["--session", "--session-id"];
 // The shells whose `-c` takes a script, by their program's file name;
-// the flags that hold a `-c`; and, in a script, what parts two words, a
-// quote, and a positional parameter. As the node has them.
+// the flags that hold a `-c`; and, in a script, a word, which what's in
+// quotes or after a backslash stays within, and its pieces: what single
+// quotes hold as it stands, a letter a backslash keeps, a double quote,
+// and a positional parameter. As the node has them.
 const SHELLS = ["sh", "bash", "zsh", "dash", "ksh", "mksh"];
 const SCRIPT_FLAGS = /^-[A-Za-z]*c[A-Za-z]*$/u;
-const BETWEEN_WORDS = /[\s;&|()<>]+/u;
-const QUOTES = /["']/gu;
-const PARAMETER = /\$\{?(?<at>\d+)\}?/gu;
+const SCRIPT_WORD = /(?:[^\s;&|()<>"'\\]|\\.|"(?:[^"\\]|\\.)*"|'[^']*')+/gu;
+const SCRIPT_PIECE = /'(?<single>[^']*)'|\\(?<escaped>.)|"|\$\{?(?<at>\d+)\}?/gu;
 
 // The hold among `listed` (what holdsAsked prints) whose command resumes
 // the session `id`: its own `id`, "" where none does, and `windowed`,
@@ -266,13 +267,16 @@ const PARAMETER = /\$\{?(?<at>\d+)\}?/gu;
 // session on 10 December 2026, 22 named it by that path, and a read of
 // the id alone would have passed each unseen. A line that's no record is
 // passed over, and so is a hold where `here` says the session doesn't sit
-// (sits).
+// (sits). One whose own id is no plain word (holdNamed) is a hold all
+// the same, said `unnamed` with no id: nothing is begun beside it, and
+// nothing may join it.
 function holdResuming(listed, id, here) {
     for (const line of String(listed ?? "").split("\n")) {
         const held = recordOf(line);
-        const named = holdNamed(held?.id) && resumes(held.command, id);
-        if (named && sits(held, id, here)) {
-            return { id: held.id, windowed: Number(held.joined) > 0 };
+        const its = typeof held?.id === "string" && held.id !== "" && resumes(held.command, id);
+        if (its && sits(held, id, here)) {
+            return holdNamed(held.id) ? { id: held.id, windowed: Number(held.joined) > 0 }
+                : { id: "", windowed: false, unnamed: true };
         }
     }
     return { id: "", windowed: false };
@@ -299,16 +303,28 @@ function sits(held, id, here) {
 }
 
 // Whether `command`, a hold's words, is a viewer's: the node's own join
-// of a session by its host.
+// of a session by its host. The harness's waiting join (host-join.ts
+// with `--view`) is none: with no host holding the conversation it runs
+// the plain pi its words end in, so its hold is read as a pi's.
 function views(command) {
     return Array.isArray(command) && command.includes("attach") && command.includes("--host");
 }
 
 // The sessions a host on this machine runs, by id, as `sessions`, the
-// node's own, say them.
-function hostedIn(sessions) {
-    return sessions.filter(one => one?.here === true && one.presence?.hosted)
+// node's own, say them, less each whose host's own list says it's gone
+// (`listed(owner)`, as Places.hostSays reads it): a presence can outlive
+// its session while its host runs on, which the walk calls stale and
+// begins as any other (Places.foundHere), so a viewer's hold of it
+// mustn't keep that shut. A list unread is believed, as there.
+function hostedIn(sessions, listed) {
+    return sessions.filter(one => one?.here === true && one.presence?.hosted
+        && !hostGone(one.presence, listed))
         .map(one => String(one.presence.session ?? ""));
+}
+function hostGone(presence, listed) {
+    const owner = presence.owner;
+    return Boolean(owner?.host)
+        && listed(Object.assign({ session: presence.session }, owner)) === "gone";
 }
 
 // Which session sits in each hold here, by the hold's id, as `sessions`,
@@ -346,12 +362,18 @@ function isScript(command, at) {
     return SHELLS.includes(runs.slice(runs.lastIndexOf("/") + 1));
 }
 
-// The words of `script`, its quotes off, each positional parameter as
-// `given` holds it, `$0` first. Coarser than the node's reading: a space
-// within quotes parts a word here, which can only name one session more.
+// The words of `script`, its quotes off, as the node reads them: what's
+// within quotes or after a backslash stays within its word, and each
+// positional parameter outside single quotes is what `given` holds
+// there, `$0` first, whole. A reading coarser than the node's could
+// miss a session it sees, as a log's path with a space would be, and a
+// miss, with the node down, is a second pi on that log.
 function scriptWords(script, given) {
-    return script.split(BETWEEN_WORDS).map(word => word.replace(QUOTES, "")
-        .replace(PARAMETER, (_whole, at) => given[Number(at)] ?? ""));
+    return (script.match(SCRIPT_WORD) ?? []).map(word => word.replace(SCRIPT_PIECE,
+        (_whole, single, escaped, at) => single ?? escaped ?? positional(given, at)));
+}
+function positional(given, at) {
+    return at === undefined ? "" : given[Number(at)] ?? "";
 }
 
 // Whether `word`, what a command resumes, is the session `id`: the id
@@ -407,5 +429,9 @@ function begunSaid(text, id) {
     if (why.startsWith(`${id} `) && STANDS.test(why)) {
         return { stands: why, racing: RACING.test(why) };
     }
-    return { failed: why === "" ? "its node didn't answer" : why };
+    if (why !== "") {
+        return { failed: why };
+    }
+    return String(text ?? "").trim() === "" ? { failed: "its node didn't answer" }
+        : { failed: "its node didn't answer", unread: true };
 }

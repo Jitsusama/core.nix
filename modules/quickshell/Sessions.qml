@@ -606,7 +606,8 @@ Singleton {
             for (const ask of standing.filter(one => one.looked)) {
                 console.warn("sessions: an ask of the node had no answer in two looks, "
                     + `${askPatience.interval / 1000} s apart, so it is ended and taken as `
-                    + `unanswered: ${SessionStarts.askSaid(ask.command)}`);
+                    + `unanswered: ${Viewers.wordsSaid(SessionStarts.askSaid(ask.command),
+                        folderShown)}`);
                 // Told null, not the nothing a mycelium that can't run
                 // gives: the node may have taken it (begunSaid). Its
                 // process is ended whatever follows the telling.
@@ -640,8 +641,8 @@ Singleton {
     function begunAgain(one, opens) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
-            if (holding.id !== "") {
-                console.info(`sessions: ${one.id} not begun, since the hold ${holding.id} `
+            if (root.holdResumes(holding)) {
+                console.info(`sessions: ${one.id} not begun, since ${root.holdSaid(holding)} `
                     + `here resumes it already${root.untold(one.id, opens)}`);
                 root.joinsHeld(one.id, holding, opens);
                 return;
@@ -651,16 +652,29 @@ Singleton {
             // Here as the node names this machine, which the kernel's
             // name needn't be; a name it doesn't know begins none, said.
             const here = PiSource.machineByNode() || machine;
+            opens.asked = Date.now();
             root.nodeAsked(SessionStarts.throughNode(realm, here, opens.cwd,
                 env.concat(words, telling ? ["--", opens.told] : [])),
                 text => root.begunSaid(one, opens, SessionStarts.begunSaid(text, one.id)));
         });
     }
+    // Whether `holding`, as SessionStarts.holdResuming gives it, is a
+    // hold that resumes its session, and how a journal's line says it:
+    // one whose id is no plain word is a hold all the same, so nothing is
+    // begun beside it, though no window may join it.
+    function holdResumes(holding) {
+        return holding.id !== "" || holding.unnamed === true;
+    }
+    function holdSaid(holding) {
+        return holding.unnamed === true ? "a hold whose id is no plain word"
+            : `the hold ${holding.id}`;
+    }
     // What the node's sessions say of this machine: which session sits in
     // each hold here, and which a host here runs (SessionStarts.sits).
     function seatedHere() {
         const here = root.running.concat(root.parked);
-        return { seated: SessionStarts.seatedIn(here), hosted: SessionStarts.hostedIn(here) };
+        return { seated: SessionStarts.seatedIn(here), hosted: SessionStarts.hostedIn(here,
+            owner => Places.hostSays(owner, root.hostList(owner))) };
     }
     // One a Reopen would have told `opens.told` that is begun by nobody
     // is told nothing, since it runs already and spends nothing until
@@ -691,33 +705,45 @@ Singleton {
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
-        root.ownedUnless(one, opens, said, said.late === true ? lateTries : 0);
+        root.ownedUnless(one, opens, said);
     }
     // Begins `one` by a holder of its own, its node having begun none
     // (`said.failed`), unless a hold here resumes it now: a start the
     // node took and answered in words the shell couldn't read, or in
     // none, is a pi begun, and a second would share its log. That pi was
-    // told what this ask carried, so it stays counted as told. Where the
-    // start's ask was ended unanswered (`said.late`) the node may begin
-    // it yet, as one that waits up to a minute for room does (WT3NC4,
-    // 2026-12-10 [a019d27a]), so the holds are listed up to `again`
-    // times more at the walk's pace, while the node answers a listing:
-    // forty seconds past the ask's own thirty. One that answers no
-    // listing either begins nothing, and the holder starts at once.
-    readonly property int lateTries: 20
-    function ownedUnless(one, opens, said, again) {
+    // told what this ask carried, so it stays counted as told; where the
+    // node refused in words it began none, so a hold found was begun by
+    // another and told nothing (untold). Where the start's ask was ended
+    // unanswered (`said.late`) the node may begin it yet, as one that
+    // waits up to a minute for room does (WT3NC4, 2026-12-10 [a019d27a]),
+    // so the holds are listed again at the walk's pace until `lateSpan`
+    // has passed since the start was asked (`opens.asked`): the node's
+    // minute and its holder's start. It is counted from the asking, an
+    // ask being ended fifteen to thirty seconds after it, and a listing
+    // ended unanswered is one more look within the span, not its end.
+    // Its cases set it, so none of them waits on a clock.
+    property int lateSpan: 75000
+    function ownedUnless(one, opens, said) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
-            if (holding.id !== "") {
+            if (root.holdResumes(holding)) {
+                const told = said.late === true || said.unread === true ? ""
+                    : root.untold(one.id, opens);
                 console.info(`sessions: ${one.id} not begun by a holder of its own, though `
                     + `its node's answer wasn't a start (${Viewers.wordsSaid(said.failed,
-                        folderShown)}), since the hold ${holding.id} here resumes it now`);
+                        folderShown)}), since ${root.holdSaid(holding)} here resumes it `
+                    + `now${told}`);
                 root.joinsHeld(one.id, holding, opens);
                 return;
             }
-            if (listed !== null && again > 0) {
+            if (said.late === true && Date.now() - (opens.asked ?? 0) < lateSpan) {
+                if (opens.lateSaid !== true)
+                    console.info(`sessions: ${one.id}'s start had no answer, so the holds `
+                        + `here are listed until ${lateSpan / 1000} s after it was asked, in `
+                        + "case its node begins it yet, before a holder of its own");
+                opens.lateSaid = true;
                 root.relisting = root.relisting.concat([
-                    () => root.ownedUnless(one, opens, said, again - 1)]);
+                    () => root.ownedUnless(one, opens, said)]);
                 relists.start();
                 return;
             }
@@ -738,7 +764,7 @@ Singleton {
     function listedAgain(one, opens, again) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
-            if (holding.id === "" && again > 0 && opens.window) {
+            if (!root.holdResumes(holding) && again > 0 && opens.window) {
                 root.relisting = root.relisting.concat([
                     () => root.listedAgain(one, opens, again - 1)]);
                 relists.start();
@@ -772,6 +798,12 @@ Singleton {
     function joinsHeld(id, holding, opens) {
         if (!opens.window)
             return;
+        if (holding.unnamed === true) {
+            console.warn(`sessions: ${id} opens no window, since the hold that resumes it has `
+                + "an id that is no plain word, which nothing may join");
+            root.noWindowComes(id);
+            return;
+        }
         if (holding.id === "" || holding.windowed || root.joiningNow(holding.id)) {
             console.info(`sessions: ${id} opens no window, since `
                 + (holding.id === "" ? "no hold here is found to resume it"
@@ -5394,15 +5426,21 @@ Singleton {
     // `into` a place kept for it (viewKept, as a sleeper wakes), which
     // opens without the focus, or where niri opens one. The node names the
     // window within moments of its joining; until it does, asking again
-    // opens nothing more.
+    // opens nothing more. An id that is no plain word joins nothing, said:
+    // it comes from a session's record, and one led by a dash would pass
+    // to mycelium as a flag.
     readonly property int attachPatience: 5000
     property var attaching: ({})
     function attach(id, into) {
+        if (!SessionStarts.holdNamed(id)) {
+            console.warn("sessions: no window joins a hold whose id is no plain word: "
+                + Viewers.wordsSaid(String(id), folderShown));
+            return;
+        }
         if (!holds || Date.now() - (attaching[id] ?? 0) < attachPatience)
             return;
         attaching = Object.assign({}, attaching, { [id]: Date.now() });
-        root.inSessions("pi-session", ["zsh", "-lic", 'exec mycelium --realm "$0" attach "$1"',
-            realm, id], into ?? null);
+        root.inSessions("pi-session", SessionStarts.joining(realm, id), into ?? null);
         Report.say(`attached session ${id}`);
     }
 

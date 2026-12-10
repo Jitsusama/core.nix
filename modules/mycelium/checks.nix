@@ -1219,14 +1219,19 @@ onLinux {
 
   # A Reopen reads three things of mycelium's as text
   # (modules/quickshell/SessionStarts.js): the two phrases its node
-  # refuses a start in where the session stands already, and how many
-  # windows a hold says are joined to it. A lock moving to a mycelium
-  # that words either refusal another way would have the shell take it
-  # for a node that began none, and begin a second pi on the session's
-  # log; one naming `joined` another way would have each Reopen open
-  # another window. So each is held to the lock's own source and to the
-  # shell's, and a source holding none of them is shown lacking all, so
-  # the reading can't pass by reading nothing.
+  # refuses a start in where the session stands already, each refusal
+  # led by the session as it was asked, and how many windows a hold says
+  # are joined to it. A lock moving to a mycelium that words or leads a
+  # refusal another way would have the shell take it for a node that
+  # began none, and begin a second pi on the session's log; one naming
+  # `joined` another way would have each Reopen open another window. So
+  # the lock's own source is held to the two phrases as it defines them,
+  # to the lines that make the refusals a Reopen meets, led by the
+  # session, and to the field; and the shell's to its reading. A source
+  # with neither file, and one with both reworded and the phrases only in
+  # comments, are each shown lacking every line. What it doesn't hold:
+  # the name `joined` is written under in a listing, should it be renamed
+  # as it is written, and the listing's `id` and `command`.
   a-reopen-reads-its-lock-s-words =
     let
       lacking = lib.filter (one: !(lib.hasInfix one.holds one.text));
@@ -1242,12 +1247,32 @@ onLinux {
           {
             said = "src/node/mod.rs has no \", so it isn't reopened\"";
             text = read "src/node/mod.rs";
-            holds = "\", so it isn't reopened\"";
+            holds = "const NOT_REOPENED: &str = \", so it isn't reopened\";";
           }
           {
             said = "src/node/mod.rs has no \" is being reopened on \"";
             text = read "src/node/mod.rs";
-            holds = "\" is being reopened on \"";
+            holds = "const BEING_REOPENED: &str = \" is being reopened on \";";
+          }
+          {
+            said = "src/node/mod.rs no longer leads its held refusal with the session";
+            text = read "src/node/mod.rs";
+            holds = "format!(\"{shown} is held on {machine} already{NOT_REOPENED}\")";
+          }
+          {
+            said = "src/node/mod.rs no longer leads its still-live refusal with the session";
+            text = read "src/node/mod.rs";
+            holds = "\"{shown} is still live on {machine}{NOT_REOPENED}\"";
+          }
+          {
+            said = "src/node/mod.rs no longer leads its being-reopened refusal with the session";
+            text = read "src/node/mod.rs";
+            holds = "\"{}{BEING_REOPENED}{} already\",";
+          }
+          {
+            said = "src/node/mod.rs no longer says a refused session as it was asked";
+            text = read "src/node/mod.rs";
+            holds = "let shown = asked.escape_debug();";
           }
           {
             said = "src/hold/mod.rs's hold has no `joined`";
@@ -1268,9 +1293,10 @@ onLinux {
         }
       ];
     in
-    assert lib.assertMsg (
-      lib.length (lacking (locked ./tests/stale-mycelium/without)) == 3
-    ) "a-reopen-reads-its-lock-s-words: a source with none of the three was read as holding one";
+    assert lib.assertMsg (lib.all (source: lib.length (lacking (locked source)) == 7) [
+      ./tests/stale-mycelium/without
+      ./tests/stale-mycelium/reworded-reopen
+    ]) "a-reopen-reads-its-lock-s-words: a source with none of the seven was read as holding one";
     holds "a-reopen-reads-its-lock-s-words"
       "A Reopen reads words core's locked mycelium no longer says, so it would begin a second pi on a session's log or open a window at each press: ${lib.concatStringsSep "; " said}. Change SessionStarts.js and this check to the lock's words together."
       (said == [ ]);
