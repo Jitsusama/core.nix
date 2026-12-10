@@ -134,7 +134,21 @@ Programs run beside the repository rather than built into the command:
   the checks at main were the first to say it didn't build. Cargo's
   words are asked in no colour, since its no is read off them, and
   `land` says that it asks before cargo, which says nothing until it
-  ends. One landing at a time lays and checks there: `held` in that
+  ends. While cargo checks, `land` reads the remote's main every
+  five seconds, by one reader that lives no longer than the landing
+  and leaves nothing standing, and where main is another commit than
+  the tip holds it stops cargo at once, with all cargo started, and
+  lays the heads once more. Until the change after 10 December
+  2026's sixth the check ran to its end and its push was lost, a
+  minute to three a round: with a merge every three or four minutes
+  one landing lost four rounds in ten minutes and ended with nothing
+  landed. A read that fails, or never answers, stops nothing: cargo
+  runs to its end and the push says whether main moved. The tip is
+  laid afresh each time, and a file that is byte for byte what the
+  tree laid last held keeps the date it had there, so cargo checks
+  again what main gained and what it had not ended when stopped,
+  and no more; before that change every file was dated as laid.
+  One landing at a time lays and checks there: `held` in that
   folder links to the process holding it, named by its number and,
   after a `.`, by when it began, since a number is given again once
   its process is gone. A second landing waits for one that lives,
@@ -170,9 +184,19 @@ Programs run beside the repository rather than built into the command:
   ends neither well nor as a refusal of its own, 1 or 3, judged
   nothing, since git failed under it or it was stopped: `land` says
   so, and to land the tip again. Where main
-  moves once more while that tip is judged or pushed, or under a tip
-  that held main as `land` read it, it lays the heads again, three
-  times more at most; landed again, it says main holds them. A push
+  moves once more while that tip is judged, type-checked or pushed,
+  or under a tip that held main as `land` read it, it lays the heads
+  again, for as long as a pass carries: thirty minutes from the
+  landing's start, which `MERGE_TRAIN_LASTS`, a number of seconds
+  below that, shortens and never lengthens. Only a push main
+  refused is counted against a landing, each having cost a whole
+  check: the fourth ends it with nothing landed, told to land again.
+  Until the change after 10 December 2026's sixth every round was
+  counted, though it never reached a push. Landed again, it says
+  main holds them. This does not land a checkout whose type-check
+  outlasts every gap between two merges: no push of its is reached,
+  and after thirty minutes `land` says nothing landed. Its writer
+  says so to who keeps the merge rules, raw. A push
   that fails with main unreadable after it leaves the landing unknown,
   and `land` says so: land the tip again once the remote answers. Run
   main's copy, as the gate is run. No train waits to fill and nobody's
