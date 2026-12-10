@@ -21698,17 +21698,21 @@ impl<S: Store> Shared<S> {
     }
 
     /// The start that reopens the session `id` here and does nothing
-    /// more: the agent this machine declares for the realm, `pi`
-    /// where it declares none, given `--session` and the id, as pi's
-    /// bare resume is ([`starts::reopens`]), here alone, declaring at
+    /// more: `pi`, by that plain word on every machine, given
+    /// `--session` and the id, as pi's bare resume is
+    /// ([`starts::reopens`]), so each judge of a start reads it as it
+    /// reads a room's; its holder is given the program this machine
+    /// declares for the realm in that word's place
+    /// ([`Self::as_declared`]). Until 10 December 2026 it was asked by
+    /// the declared program, which those judges read as no pi of the
+    /// person's where it is a path in the store or another name, as
+    /// on the person's laptop: no session there was begun again after
+    /// a boot. It is here alone, declaring at
     /// least the fence `ran`, in `folder` where that names one
     /// ([`names_a_folder`]). It is what brings a session back after
     /// a failed carry ([`Self::back_start`]) and what begins one
     /// again after a boot ([`Self::begin_kept_again`]).
     fn reopening(&self, id: &str, ran: crate::declared::Kind, folder: Option<PathBuf>) -> Start {
-        let agent = crate::declared::read(&self.declared)
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned());
         Start {
             title: None,
             owner: None,
@@ -21722,7 +21726,7 @@ impl<S: Store> Shared<S> {
             },
             folder: folder.and_then(names_a_folder),
             strict: false,
-            command: vec![agent, "--session".to_owned(), id.to_owned()],
+            command: vec!["pi".to_owned(), "--session".to_owned(), id.to_owned()],
             may_cost: false,
             carries: false,
             none_joined: false.into(),
@@ -21731,6 +21735,30 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+        }
+    }
+
+    /// The words a holder is given for `command`: as they are, but
+    /// where this is the node's own return of a session, the very
+    /// command it asked itself ([`Self::brought_back`]), opening
+    /// with the plain word `pi`. There that word gives way to the
+    /// program this machine declares for the realm, read from the
+    /// declaration the node was started with, which no asker and
+    /// no session writes.
+    ///
+    /// What it gives: a session comes back by the program its
+    /// machine starts sessions with, judged on the way as `pi`.
+    fn as_declared(&self, command: &[String]) -> Vec<String> {
+        let own = (self.brings_back.as_deref()).is_some_and(|back| back.command == command);
+        let agent = (own && command.first().is_some_and(|program| program == "pi"))
+            .then(|| crate::declared::read(&self.declared))
+            .flatten()
+            .and_then(|declared| declared.agents.get(&self.realm).cloned());
+        match (agent, command) {
+            (Some(agent), [_, rest @ ..]) => {
+                std::iter::once(agent).chain(rest.iter().cloned()).collect()
+            }
+            _ => command.to_vec(),
         }
     }
 
@@ -28746,6 +28774,7 @@ impl<S: Store> Shared<S> {
             no_echo: resumes,
         };
         let (processes, kept) = (self.processes.clone(), self.kept_holds());
+        let command = self.as_declared(&command);
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let (unkept, begun) = tokio::task::spawn_blocking(move || {

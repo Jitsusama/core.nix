@@ -16,12 +16,14 @@
 //! ([`Shared::lives_or_left`]). A carry ordered
 //! before its hold began is one it came back from, and one ordered
 //! since counts however long ago, for as long as the record of
-//! carries shows it ([`Shared::left_since`]). Of the rest a look
-//! begins at most [`BEGUN_EACH`], one after another, those that ran before those
+//! carries shows it ([`Shared::left_since`]). A look begins every
+//! one of the rest, one after another, those that ran before those
 //! that were parked and the longest held first, and none while the
 //! machine is short of memory ([`Shared::short_of_memory`]), which is
-//! read before each. A parked one is begun as the others are: the
-//! holder that would have woken it went with the boot.
+//! read before each. Until 10 December 2026 a look began three, a
+//! refusal counting as one, and a laptop that held twenty-eight was
+//! reopened by hand first. A parked one is begun as the others are:
+//! the holder that would have woken it went with the boot.
 //!
 //! A session's return is no new seat: the start that begins it
 //! tolerates every mark this machine declares to keep new work off
@@ -70,12 +72,6 @@ use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{Answer, By, Request, Response};
 
-/// The most sessions a look begins again. A look comes each minute,
-/// so a machine that held eighteen has asked each of them within six
-/// minutes of its node's first look, and no session is begun beside
-/// more than two others.
-const BEGUN_EACH: usize = 3;
-
 /// What the log says where a look begins none for want of memory,
 /// once until a look finds enough.
 const SHORT: &str = "this machine has under a fifth of its memory free, so no session the boot \
@@ -96,9 +92,14 @@ const OPEN: &str = "its line says it ran looser than strictly fenced, and the li
                     folder could be written by another account than this node's, so it is \
                     believed in nothing";
 
-/// Why a line whose session or model is no plain name begins nothing.
+/// Why a line whose session is no plain id begins nothing.
 const UNNAMED: &str = "its line names no session by an id's letters alone, so no start of it \
                        would be pi's bare resume";
+
+/// Why a line whose model is no one model's plain name begins
+/// nothing, after that model.
+const UNMODELLED: &str = "which is no one model's plain name, so no start of it would be pi's \
+                          bare resume";
 
 /// The seconds a line refused for a cause that may pass waits to be
 /// asked again after its first such refusal, where nothing this
@@ -220,15 +221,15 @@ pub(super) struct Pace {
     pub(super) unkept: Mutex<HashMap<String, Again>>,
     /// Whether the log was told the person's stop holds the returns
     /// of fenced sessions since a look last found it didn't.
-    stopped: AtomicBool,
+    pub(super) stopped: AtomicBool,
     /// Whether the log was told the machine is short of memory since
     /// a look last found it wasn't.
-    short: AtomicBool,
+    pub(super) short: AtomicBool,
     /// Why the log was last told this machine could run no session,
     /// none since a look found it could.
-    held: Mutex<Option<String>>,
+    pub(super) held: Mutex<Option<String>>,
     /// The sessions the log was told two lines keep.
-    twice: Mutex<HashSet<String>>,
+    pub(super) twice: Mutex<HashSet<String>>,
 }
 
 /// Lets the next look begin sessions once this one is over, however
@@ -321,7 +322,6 @@ impl<S: Store> Shared<S> {
                 &other.id,
             ))
         });
-        let mut begun = 0;
         for line in due {
             let sessions = self.lock().state.sessions();
             let left = Self::left(&line, &left_since);
@@ -331,9 +331,6 @@ impl<S: Store> Shared<S> {
             }
             if self.kept_twice(&line, &ended) || self.stop_holds(&line) {
                 continue;
-            }
-            if begun == BEGUN_EACH {
-                break;
             }
             if self.short_of_memory() {
                 if !self.begun_again.short.swap(true, Ordering::AcqRel) {
@@ -346,7 +343,6 @@ impl<S: Store> Shared<S> {
             if self.holds_back(self.unsaid(&here).or_else(|| held_now(&here))) {
                 break;
             }
-            begun += 1;
             let came = self.begin(&kept, &line, &here).await;
             self.keep_asked(&kept, line, (&boot, state_of(&here)), came);
         }
@@ -600,8 +596,8 @@ impl<S: Store> Shared<S> {
     /// Whether this machine has under a fifth of its memory free, as
     /// its kernel's `meminfo` says, the share under which the node
     /// judges a machine short of it (`room::felt`). One whose kernel
-    /// says neither, as a Mac's, is never judged short, so there the
-    /// number a look begins is the only pace.
+    /// says neither, as a Mac's, is never judged short, so there a
+    /// look is paced only by each start's answer coming before the next.
     fn short_of_memory(&self) -> bool {
         let Processes::Folder(procs) = self.processes.kernel() else {
             return false;
@@ -651,10 +647,14 @@ impl<S: Store> Shared<S> {
         };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
         start.zone = tree.as_ref().map(|tree| tree.zone.clone());
-        start.command.extend(model.into_iter().flatten().cloned());
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
             return Came::Ended(UNNAMED.to_owned());
+        }
+        start.command.extend(model.into_iter().flatten().cloned());
+        if let (Some(model), None) = (model, starts::reopens(&start.command)) {
+            let model = model[1].escape_debug();
+            return Came::Ended(format!("its line keeps the model {model}, {UNMODELLED}"));
         }
         super::made_again::made(kept, line, &folder);
         let (by, charged) = match ran {
