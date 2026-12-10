@@ -17839,26 +17839,72 @@ where it names none; a model it doesn't name, or one priced below
 nothing, is refused 403. Its `spend_watch` names the budget in
 spend-watch whose money it spends; one naming none is refused 403.
 
-A model's request must name its `model` and its `max_tokens`, at most
-the model's `most_output`, or it is refused 400. Before it is sent,
-under the lock its count is kept by, it reserves the most it can
-cost, its body's every byte as a token asked at the dearest of the
-three input prices and `max_tokens` answered, and is refused 429 where
-that with the day's spend would pass `usd_a_day`. So requests asked
-at once can't all pass a cap none alone would. The day's spend, kept
-in millionths of a dollar in `spent-DAY.json` beside the counts, holds
-every reservation until it settles. A lend given back gives back its
-reservation. One asked whole is charged what its answer says it used,
-read only from `usage` at the top of the upstream's JSON or of its
-`message`, in the body whole or in a stream's `data:` lines, counting
-the most each count said, once the answer said it was done; never
-clamped to its reservation, so a cap is passed only by what was truly
-spent. One whose upstream refused it, 400 or more with no usage, is
-charged nothing. One not answered whole, as a stream cut partway, whose
-upstream stated its tokens asked, as a stream's `message_start` does
-before any text, is charged those at their own prices and `max_tokens`
-answered, never under what it can have cost, since it may have been
-made whole upstream but never answers past its most. One asking
+A model's request must name its `model` and the most tokens it may be
+answered with, at most the model's `most_output`, or it is refused
+400. It names that most as `max_tokens`, as a messages request does,
+as `max_completion_tokens`, as a chat completion's does, or as
+`max_output_tokens`, as a responses request does: one alone is taken
+whichever it is, two that agree are taken as one, and two that differ
+are refused 400, since the lender can't tell which its upstream holds
+the answer to. One naming a `service_tier` other than `auto`,
+`default`, `flex` or `standard_only` is refused 400, as the prices
+are no dearer tier's, and so is one asking as `n` any count of
+answers but one, each of which may run to that most. So is one
+naming a `previous_response_id`, a `conversation` or a `prompt` that
+is no string: its upstream would ask with what it keeps, an earlier
+answer's whole conversation or a prompt stored there, up to the
+model's window and none of it in the body's bytes its reservation
+counts.
+
+Before it is sent, under the lock its count is kept by, it reserves
+the most it can cost, its body's every byte as a token asked at the
+dearest of the three input prices and its most tokens answered, and is
+refused 429 where that with the day's spend would pass `usd_a_day`. So
+requests asked at once can't all pass a cap none alone would. The
+day's spend, kept in millionths of a dollar in `spent-DAY.json` beside
+the counts, holds every reservation until it settles. A lend given
+back gives back its reservation.
+
+One asked whole is charged what its answer says it used, read only
+from `usage` at the top of the upstream's JSON or of its `message` or
+its `response`, in the body whole or in a stream's `data:` lines,
+counting the most each count said, once the answer said it was done;
+never clamped to its reservation, so a cap is passed only by what was
+truly spent. A stream says it is done by a `message_stop`, a
+`response.completed` or a `response.incomplete` event, or by a
+`[DONE]` line; a `response.failed` event says no such thing. A
+stream's line is read up to 8 MiB, as an answer that isn't streamed
+is, since a responses stream says what it used on its last event,
+which says its whole answer again: the lender may so hold 8 MiB in
+memory for each stream it carries, and a line longer is passed over,
+saying nothing. A usage
+counts its tokens asked as `input_tokens` or `prompt_tokens` and
+those answered as `output_tokens` or `completion_tokens`, its
+reasoning's among them and never counted again. Its cache's tokens
+are charged at the cache's prices and once: where it counts them
+beside those asked, as `cache_creation_input_tokens` and
+`cache_read_input_tokens`, they are added; where it counts them within
+those asked, as `cache_write_tokens` and `cached_tokens` in its
+`input_tokens_details` or `prompt_tokens_details`, they are taken
+from those asked first, unless they come to more than it asked in
+all, which none within could, and then they are added; and where it
+tells none apart, every token asked is charged at `input`. So a chat
+completion's stream is charged what it used only where its request
+asks `stream_options.include_usage`, and without it is charged its
+reservation, as any answer that never says what it used.
+
+One whose answer says, as `service_tier` at its top or in its
+`response`, a tier other than `auto`, `default` or `flex`, as an
+account set to a dearer one has every answer say, is charged its
+reservation however it ended, or what it says it used at the model's
+prices where that is more: it cost more than those prices say, and
+the lender holds no price to say by how much. One whose upstream
+refused it, 400 or more with no usage, is charged nothing. One not
+answered whole, as a stream cut partway, whose upstream stated its
+tokens asked, as a stream's `message_start` does before any text, is
+charged those at their own prices and its most tokens answered, never
+under what it can have cost, since it may have been made whole
+upstream but never answers past its most. One asking
 `stream: true` whose upstream never answered, as one let go or cut
 while the relay stalled, is charged its body's every byte as a token
 read from the cache, and none answered: a stream heads its answer
