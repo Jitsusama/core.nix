@@ -594,14 +594,31 @@ def glimpsed(desk: Desk, pictures: Path, name: str, words: str) -> None:
         print(f"{name}: not pictured, since {words!r} was gone by the time the picture was")
 
 
+def widened(pictures: Path) -> None:
+    """Picture the window as it opened, half the screen wide, then at the screen's whole width.
+
+    niri is told to open a window at half the screen, so the portal's line is
+    pictured under the cell's own at that width while the keys are the cell's,
+    and at the whole width from here on.
+    """
+    shot(pictures, "0-opened-at-half-the-screen")
+    niri("action", "maximize-column")
+    shot(pictures, "1-opened")
+
+
+def narrowed(pictures: Path) -> None:
+    """Picture the window at half the screen once more, the keys the window's by now."""
+    niri("action", "set-column-width", "50%")
+    shot(pictures, "29f-normal-at-half-the-screen")
+
+
 def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Type into the portal's window, holding it to each step and picturing each."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
-    niri("action", "maximize-column")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
-    shot(pictures, "1-opened")
+    widened(pictures)
     by_the_wheel(desk, pictures)
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
@@ -643,6 +660,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
     among_buffers(desk, pictures, title, left)
+    narrowed(pictures)
     desk.closed()
 
 
