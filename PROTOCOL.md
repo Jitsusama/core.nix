@@ -11189,7 +11189,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
@@ -16066,6 +16066,40 @@ sees it, and <why it can't be read>; the person can start it`.
 `mycelium sprout` judges the sprout on its own disk first, so it
 refuses what the node would without asking it, printing the same
 `"Refused"` with `-o json`.
+
+A `"Sprout"` is answered `"Started"` once a session of its start is
+present, busy or idle and in the hold that start began, as the
+presences of its machine say: within 120 seconds, and 180 more
+where its start carries a zone, which a room cuts a tree for first.
+One not present by then, or whose program ended first where it
+started here, is answered an error saying which and what came of
+it. That `"Started"` says `address`, the address the session was
+present as, read off the watch that proved it and never one the
+start's own answer came with, so what opens a cell is said only
+once the cell can be opened. This build says `address` on a
+sprout's answer alone: a `"Start"`'s, a lend's and a link's own
+say none, and a `"Started"` handed on from another machine's node
+is handed on as that node said it. Until 10 December 2026 no
+answer said it: the node held the address as it proved the session
+present and answered without it. A node from before then says no
+`address`. An end of a link from before then, and a `mycelium
+sprout` from before then, read an answer that says one by the keys
+they know, as each reads any key added since it was built, and say
+nothing of it.
+
+`mycelium sprout` says on its error stream, before it asks, that
+the node answers once a session of it is present. Once answered it
+says the machine, the folder and the words that join the hold, and
+last, before a `--join` takes the terminal, `it is present as
+ADDRESS; open it with: portal ADDRESS (inside the portal: :e
+ADDRESS)`. Where the answer says no address it says last that
+the node that answered is from before a sprout's answer says one.
+Where the address isn't letters and digits alone, at most 32, it
+says the address as it is and no words to type, since a session's
+presence is its own word and the line tells the person what to
+run. With `-o json` it prints the answer as the node said it,
+`address` among its keys where one was said. The worker socket's
+`Sprouted` says no address yet.
 
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
