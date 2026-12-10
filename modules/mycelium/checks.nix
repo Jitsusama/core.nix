@@ -7203,30 +7203,41 @@ onLinux {
           # src/link/dial.rs changes, read in each line
           # above its tests: a provider's program that
           # has named no machine has fifteen minutes to
-          # say hello, where it had no bound, and one
-          # that has named one five, as it had
-          # (`program_hello_within`); nothing a dial is
-          # held by, books or pins is among the lines.
+          # say hello, where the link's own wait for it
+          # had no end, and one that has named one five,
+          # as it had (`program_hello_within`, which sets
+          # the `hello_within` of a link; it is not the
+          # bound the node counts a dial as out and
+          # unheard by, said at 7b286a57, which is
+          # src/link/refused.rs's and changes in a
+          # comment alone). What a link does as that
+          # wait runs out is src/link/mod.rs's, unchanged
+          # and not read again; by the comment over the
+          # fifteen minutes its program is ended and the
+          # machine stands. Nothing a dial is held by,
+          # books or pins is among the lines.
           # What changes of the name of the machine that
           # keeps copies was read whole, in
           # src/link/copies.rs, in src/main.rs and in the
           # three files of src/store above their tests.
-          # The name is written nowhere now. A node's
-          # store holds, for its process alone, the name
-          # its start line gave (`open_node`,
+          # No file of the store keeps the name now. A
+          # node's store holds, for its process alone,
+          # the name its start line gave (`open_node`,
           # `told_copies`); the store's
           # `keep_copies_named`, the file `.copies-named`
           # and `copies_name_kept` and `bound_told` of
-          # src/main.rs are gone. So what is said above
-          # at 7b286a57 of a name taken away, written
-          # over or left where it can't be taken away
-          # holds at that lock alone. A link that comes
+          # src/main.rs are gone. So what is said above,
+          # at 4ca59574 and at 7b286a57, of a name kept
+          # in the store, taken away, written over or
+          # left where it can't be taken away holds at
+          # the locks before this one alone. A link that comes
           # in learns the name from its node, in the
           # answer that says where the node keeps its
           # folders (`copies` of `Keeps` in src/wire.rs,
           # laid by `folders_said` of src/node/mod.rs;
-          # `run_link`, read in the lines it changes),
-          # and its store holds it the same way. A node
+          # `run_link` of src/main.rs, read in the lines
+          # it changes), and its store holds it the same
+          # way. A node
           # of a build before this one says no name
           # there, which the link reads as none, by the
           # comment over that field: so while a machine
@@ -7237,16 +7248,23 @@ onLinux {
           # again. No line of src at this lock says
           # `copies-named`, searched as text, so a file
           # of that name a node at 7b286a57 left is read
-          # and taken away by nothing at this one.
-          # `its_own_dial_alone` changes, read whole: it
-          # asks the store, which has no read to fail,
-          # so the arm that let a far end in where the
-          # name could not be read is gone; a far end it
-          # refuses is kept for the process and, as the
-          # link ends refused, written as a line of the
-          # machine's `refused-keys.jsonl` (`refused_as`;
-          # `keep_refused` of src/main.rs, the same line
-          # for line). `copies_name`, `copies`,
+          # and taken away by nothing at this one. Where
+          # the lock is taken back to 7b286a57, a link
+          # of that lock reads such a file as it did,
+          # and a node of that lock started without the
+          # word takes it away as it starts, as said
+          # there. `its_own_dial_alone` changes, read
+          # whole: it asks the store, which has no read
+          # to fail, so no far end is let in for a read
+          # that failed; a store told no name refuses
+          # none, as ever. The name a far end said as it
+          # was refused is kept for the process and, as
+          # the link ends refused, written with why as a
+          # line of the machine's `refused-keys.jsonl`,
+          # the one write this lock adds that holds such
+          # a name (`refused_as`; `keep_refused` of
+          # src/main.rs, the same line for line).
+          # `copies_name`, `copies`,
           # `in_a_folder_of_its_own`, `kept_by_node`,
           # `held`, `dials`, `given` and `keeper_held`
           # are the same line for line. A join now tells
@@ -12047,23 +12065,38 @@ onLinux {
         # src/node/asker.rs, not read), 256 stand at
         # most, and by its comment no link carries one.
         # The one line of src outside its tests that
-        # sends it is of src/rejoin.rs, not read.
-        # `Recall`: the end of a link asks, for the
-        # machine at its other end, what this machine's
-        # sessions wrote. `recall_for`, read whole,
-        # refuses ahead of reading the ask unless this
+        # sends it is of src/rejoin.rs, not read: so
+        # while a machine moves to this lock, a join of
+        # it asks a node still at the lock before,
+        # which knows no such ask, and what the join
+        # makes of that node's refusal was not read.
+        # `Recall`, written so on the wire among what a
+        # client asks the node, is not the `recall` of
+        # the daemon's interface that core's portal
+        # asks, by the comment over `RecallFor` of
+        # src/wire.rs; the run that answers the
+        # portal's, `recall` of src/node/mod.rs, is the
+        # same line for line. By the new ask the end of
+        # a link asks, for the machine at its other
+        # end, what this machine's sessions wrote.
+        # `recall_for`, read whole, refuses ahead of
+        # reading the ask unless `keeps_a_maker` and
+        # `is_its_makers` both answer yes, on what
+        # `judged_noting` says of the asker: all three
+        # are the same line for line and none was
+        # read, so what they hold it to is the word of
+        # the comment over `recall_for`: that this
         # machine keeps which machine made it and the
-        # asker may say that machine asks
-        # (`keeps_a_maker`, `is_its_makers` and
-        # `judged_noting`, the same line for line, not
-        # read); it reads four at once and refuses the
-        # next, answers by this machine's own reader
-        # and asks no machine on. No line of src
-        # outside its tests sends that ask, searched as
-        # text, so at this lock a node answers an ask
-        # no program of mycelium makes; who else could
-        # make it at the socket was not read for this
-        # record. A carry's line now lends its arrival
+        # asker may say that machine asks. It reads four at once and
+        # refuses the next, answers by this machine's
+        # own reader and asks no machine on. No line
+        # of src outside its tests sends that ask,
+        # searched as text, and no file of core says
+        # `"Recall"` or `Request::Recall`, searched the
+        # same way: at this lock a node answers an ask
+        # no program of mycelium makes, and who else
+        # could make it at the socket was not read for
+        # this record. A carry's line now lends its arrival
         # only the bookings made for the address it
         # names, and no room another booked for agents
         # (`Lent` of `Admits`, `lent`,
@@ -12079,9 +12112,17 @@ onLinux {
         # src/declared.rs, both read above their tests:
         # one line of 400 bytes at most, over which a
         # file named `takes` beside the machine's
-        # configuration stands). Whether a machine core
-        # builds writes that file, and what a harness
-        # makes of the word, was not read. `serve` and
+        # configuration stands). The word is the other
+        # machine's: the node that orders takes it from
+        # the declaration it holds of that machine, and
+        # it is held to one plain line of that length
+        # wherever a declaration is read, that
+        # machine's own file or one that came as JSON
+        # (`carry_takes_read`); how the declaration
+        # reaches the ordering node was not read.
+        # Whether a machine core builds writes that
+        # file, and what a harness makes of the word,
+        # was not read either. `serve` and
         # `answer` change by the arms for the two asks
         # alone. `carried_as`, `start_went`,
         # `taking_a_turn`, `none_joined_carried`,
@@ -12096,14 +12137,23 @@ onLinux {
         # is said in the record of rests above. Run
         # whole on that lock's own head ahead of its
         # merge, vm-desktop-moves-keep-their-window and
-        # mycelium-lends-from-the-store pass. The text
-        # search of core for the three start words
-        # finds this file alone once more. No Mac built
-        # that lock ahead of its merge. Not read at it:
-        # the tests; PROTOCOL.md and RETRIES.md, which
-        # it changes; src/rejoin.rs; src/hold/holder.rs
-        # and src/hold/joins.rs; what the runs named
-        # here call; what a program of the lock before
+        # mycelium-lends-from-the-store pass.
+        # vm-the-locked-node-recalls-by-pi-s-reader,
+        # run at the lock before, was not run at this
+        # one ahead of its merge, though this lock
+        # changes src/node/recall.rs: it is left to the
+        # runs main gets after. The text search of core
+        # for the three start words finds this file
+        # alone once more. This check builds for Linux
+        # alone and no Mac built that lock ahead of its
+        # merge, so a Mac that takes it may fail to
+        # build mycelium. Not read at it: the tests;
+        # PROTOCOL.md and RETRIES.md, which it changes;
+        # src/rejoin.rs; src/hold/holder.rs and
+        # src/hold/joins.rs; every other file that lock
+        # changes that the records of this list do not
+        # say was read at it; what the runs named here
+        # call; what a program of the lock before
         # makes of a window that says `joined_at`, of a
         # steer that says `takes` or of either new ask;
         # and what a node at an older lock makes of
@@ -12634,8 +12684,10 @@ onLinux {
         # same, and src/link/membership.rs is unchanged;
         # nothing else said here was read again. At
         # d5644838, the lock core took after 7b286a57,
-        # the ten lines are found again, each the same,
-        # in files unchanged whole, as
+        # the ten lines are found again, each the same:
+        # the three files that hold them,
+        # src/link/brake.rs, src/link/mod.rs and
+        # src/link/stood.rs, are unchanged, as
         # src/link/membership.rs is; no more was read.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
