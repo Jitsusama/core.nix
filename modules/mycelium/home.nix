@@ -184,17 +184,32 @@ let
       ) cfg.lend.budgets;
     }
   );
-  lendArgs = lib.optionals (isLinux && cfg.lend != null) [
-    "--lend"
-    "${lendWritten}"
-    # A stop waits this long for the calls in flight, and ends sooner once
-    # none is. The default minute cut 174 of 201 at a restart on
-    # 2026-11-29, each charged and asked again, since an opus call runs
-    # past 150 s. No switch stops the node (units.nix), which sizes the
-    # stop timeout past this.
-    "--lends-drain-within"
-    "240"
-  ];
+  lendArgs =
+    lib.optionals (isLinux && cfg.lend != null) [
+      "--lend"
+      "${lendWritten}"
+      # A stop waits this long for the calls in flight, and ends sooner once
+      # none is. The default minute cut 174 of 201 at a restart on
+      # 2026-11-29, each charged and asked again, since an opus call runs
+      # past 150 s. No switch stops the node (units.nix), which sizes the
+      # stop timeout past this.
+      "--lends-drain-within"
+      "240"
+    ]
+    # The tokens fed beside the lend go in a store file of their own, as
+    # the lend does: the node runs each command it names, so it takes the
+    # file only where root alone could have written it.
+    ++ lib.optionals (isLinux && cfg.lend != null && cfg.lend.feeds != { }) [
+      "--feeds"
+      "${feedsWritten}"
+    ];
+  feedsWritten = pkgs.writeText "mycelium-feeds.json" (
+    builtins.toJSON (
+      lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) (
+        if cfg.lend == null then { } else cfg.lend.feeds
+      )
+    )
+  );
   # The person's table of which receptors' climbs the node says, from the
   # store as the declaration is: the node refuses one any other account
   # could write, and a table naming nothing is no table, so every source is
@@ -385,6 +400,9 @@ let
   # What the home realm's node runs to answer a search of what this
   # machine's sessions wrote (recalls.nix).
   recalls = import ./recalls.nix { inherit config lib mycelium; };
+  # What the home realm's node runs for a secret a session on another
+  # machine asks of this one (secret-asks.nix).
+  secretAsks = import ./secret-asks.nix { inherit config lib; };
   # Where the machine's nodes read whether the person is at it (here.nix).
   here = import ./here.nix { inherit config lib mycelium; };
   # The file the home realm's node reads taints from (taints.nix).
@@ -434,6 +452,7 @@ let
     ++ agentsSocket.args
     ++ gates.args
     ++ recalls.args
+    ++ secretAsks.args
     ++ taints.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
@@ -822,6 +841,7 @@ in
   // agentsSocket.options
   // gates.options
   // recalls.options
+  // secretAsks.options
   // here.options
   // taints.options
   // pace.options
@@ -834,6 +854,7 @@ in
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     { inherit (recalls) assertions warnings; }
+    { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
     { inherit (senses) assertions; }
