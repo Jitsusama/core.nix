@@ -940,6 +940,40 @@ if [[ "${stood} ${named} ${said_rc}" != "${main} another's rc=no-tip" ]]; then
   failed=1
 fi
 rm -f "${work}/run/.git/writers-gate.held"
+# Nor is one that can't be opened held by guess: with a folder under
+# that name the open itself fails, and the run ends the same way.
+# Until the change after 10 December 2026's fifth the open that
+# fails was run by no case, the link's alone.
+orders
+mac_fetched
+shell_says
+mkdir "${work}/run/.git/writers-gate.held"
+attempt "${plain}" "${more_tip}"
+check 1 has "${log}" "can't be opened or is a link: nothing is laid and no step run" \
+  "a run whose hold's file can't be opened ends, saying so"
+check 1 lacks "${cargos}" "fmt" "with no lint run"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+said_rc=$(< "${work}/out/rc")
+if [[ "${stood} ${said_rc}" != "${main} rc=no-tip" ]]; then
+  echo "FAIL a hold's file that can't be opened leaves the checkout where it stood:" \
+    "the checkout at ${stood}, ${said_rc}" >&2
+  failed=1
+fi
+rmdir "${work}/run/.git/writers-gate.held"
+# The file is opened without emptying it: what one left there before
+# a run reads the same after it.
+orders
+mac_fetched
+shell_says
+echo "left here" > "${work}/run/.git/writers-gate.held"
+attempt "${plain}" "${more_tip}"
+kept_words=$(< "${work}/run/.git/writers-gate.held")
+if [[ "${code} ${kept_words}" != "0 left here" ]]; then
+  echo "FAIL a run opens the file it holds its checkout by without emptying it:" \
+    "it ended ${code} and the file reads «${kept_words}»" >&2
+  failed=1
+fi
+rm -f "${work}/run/.git/writers-gate.held"
 # A tip that can't be laid ends the run with no test run, said so: the
 # folder its checkout is kept under can't be written. The run holds
 # its checkout, the quick lints run, and it ends as the tip's
