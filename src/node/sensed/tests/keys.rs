@@ -1,13 +1,47 @@
 //! That a cell whose senses come to be kept under another key from one
-//! gathering to the next is newly taken only where it must be: a second
-//! key of the cell while the first still stands, or another sense under
-//! the same want's id.
+//! gathering to the next keeps each record at its count. A row of 10
+//! December 2026: a seat going from idle to busy had its six senses
+//! lowered and taken again in one gathering, each at a new count and
+//! as word to its wait, of nothing that moved.
 
 use super::*;
 
 /// What the cell at AAAAAA kept by `session` reads after `after`.
 fn read_by(tray: &Tray, session: &str, after: u64) -> Vec<Value> {
     tray.of(session, "AAAAAA", after, Proof::Alone)
+}
+
+#[test]
+fn a_cell_kept_under_another_key_keeps_each_record_at_its_count() {
+    let tray = tray();
+    let mut sensing = cell("AAAAAA", &[TERN]);
+    sensing.refused.push(Refused {
+        id: "sense@9".to_owned(),
+        why: "not a sense".to_owned(),
+        named: None,
+    });
+    tray.stand(&cells(&[("aaaaaa", sensing.clone())]), 1_000);
+    let (seq, before) = (tray.seq(), read_by(&tray, "aaaaaa", 0));
+    assert_eq!(before.len(), 2, "a sense taken and one refused: {before:?}");
+
+    tray.stand(&cells(&[("aaaaaa#2", sensing)]), 3_000);
+
+    assert_eq!(tray.seq(), seq, "the node counts on not at all");
+    assert_eq!(
+        read_by(&tray, "aaaaaa#2", seq),
+        [json!(null); 0],
+        "so a wait past the count it was told at hears no word"
+    );
+    assert_eq!(
+        read_by(&tray, "aaaaaa#2", 0),
+        before,
+        "and its records read as they stood, the refusal too"
+    );
+    assert_eq!(
+        read_by(&tray, "aaaaaa", 0),
+        [json!(null); 0],
+        "nothing stays kept by the key it left"
+    );
 }
 
 #[test]
