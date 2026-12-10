@@ -1248,8 +1248,15 @@ Provider {
     // How a refusal of `session` is told (SessionRow.refusalTold).
     function refusalTold(session) {
         return SessionRow.refusalTold(session.address, { waking: Sessions.waking,
-            goneTo: Sessions.goneTo, opened: provider.refusalOpened }, Date.now());
+            goneTo: Sessions.goneTo, opened: provider.refusalOpened,
+            walked: provider.goneWalked }, Date.now());
     }
+    // The Go To an act asked from outside stamped, by when (Launcher.qml's
+    // walking, read as Sessions stamps each): a program's walk, or the run
+    // it left for the launcher to be gone, is no press of Joel's, so a
+    // refusal of it waits in the foot and never opens the launcher over
+    // what he types in (SessionRow.refusalTold).
+    property real goneWalked: 0
     // Opens the launcher on what the foot was just told, where `told` says a
     // Go To Joel pressed moments ago asked for it, once for that press.
     function openedForPress(told) {
@@ -1296,6 +1303,13 @@ Provider {
         // New work Joel started opens as soon as its session is up.
         function onRunningChanged() {
             provider.openSprouted();
+        }
+
+        // A Go To stamped while an act asked from outside runs is that
+        // walk's, and no press (goneWalked).
+        function onGoneToChanged() {
+            if (provider.launcher?.walking === true)
+                provider.goneWalked = Sessions.goneTo.at;
         }
 
         function onUnjoined(session) {
