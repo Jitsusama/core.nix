@@ -15,7 +15,8 @@ reader.
   says a failure with what to try, each line marked where stderr is
   the journal's and none where it isn't, words mycelium itself
   refuses 64 with their line, a misnamed host `--on` another machine
-  among them before any dial, a group with none of its commands
+  among them before any dial and a realm that opens with a dash
+  however it is said, a group with none of its commands
   showing its help and ending 64, help, the version and bare
   `mycelium` 0, and a run's own failure still 1 with its line, marked
   where stderr is the journal's
@@ -59,6 +60,9 @@ reader.
   the file can't be trusted
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
+- `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
+  opens with a dash ending 64 with the line that says why, before it
+  serves, and serving where the dash is further in
 - `followed.rs`: `mycelium follow` asking a node's socket to take the
   builds its records name, by the name the node says the machine has,
   keeping a refusal in mycelium's own folder and ending badly for it;

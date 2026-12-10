@@ -302,6 +302,41 @@ fn a_realm_that_opens_with_a_dash_is_asked_wrongly_however_it_is_said() {
     );
 }
 
+// A keeper's row on the case above: the flag with a space after it.
+// What follows `--realm` and opens with a dash is read as a flag by
+// the reading of the words itself, which refuses it in its own words,
+// as it did before a realm's refusal; a lone dash alone is taken as
+// the realm, and that the realm's line refuses.
+#[test]
+fn a_dash_after_the_realms_flag_and_a_space_is_asked_wrongly_too() {
+    for (words, holds) in [
+        (
+            &["--realm", "-x", "sessions"][..],
+            "unexpected argument '-x' found",
+        ),
+        (
+            &["--realm", "--socket", "sessions"],
+            "a value is required for '--realm <REALM>' but none was supplied",
+        ),
+        (
+            &["--realm", "-", "sessions"],
+            "mycelium: \"-\" is not a realm: one can't open with -, since a line that names \
+             it after --realm would read it as a flag\n",
+        ),
+    ] {
+        for realm in REALMS {
+            let ran = mycelium(words, realm);
+            let stderr = said(&ran.stderr);
+            assert_eq!(ran.status.code(), Some(64), "{words:?} {realm:?}: {stderr}");
+            assert!(stderr.contains(holds), "{words:?} {realm:?}: {stderr}");
+            assert!(
+                ran.stdout.is_empty(),
+                "{words:?} {realm:?}: nothing is asked"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_misnamed_host_on_another_machine_is_refused_before_any_dial() {
     // An ssh first on the path that keeps a mark and fails, so a dial ends
