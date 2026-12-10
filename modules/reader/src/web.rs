@@ -22,9 +22,14 @@
 //! writes pages there that come home by a share, and one fenced from the
 //! net writes there too. Its files are his to read, so a picture beside
 //! it is shown, but an address its words name is fetched only once he
-//! asks (:pictures), for every page of that folder until the reader
-//! ends: fetched unasked, it told the writer the page was read, and was a
-//! way out of a fence that has no net. Its box says how to ask.
+//! asks (:pictures): fetched unasked, it told the writer the page was
+//! read, and was a way out of a fence that has no net. Its box says how
+//! to ask. His ask is for the addresses that page names as it is next
+//! set, and no more: kept for the folder until the reader ended, it had
+//! every later save fetch whatever its writer added, no key pressed. A
+//! page is judged by where its file leads as well as by the folder its
+//! name lies in, and one a waiting page's words led to waits too: a link
+//! out of the folder was a way round the wait.
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -41,7 +46,7 @@ const TAKES_AT_MOST: Duration = Duration::from_secs(15);
 struct Fetcher {
     wanted: mpsc::Sender<String>,
     /// Every picture asked for, so one that failed isn't asked again each
-    /// time the page sets.
+    /// time the page sets, only when he asks (:pictures).
     asked: Mutex<HashSet<String>>,
 }
 
@@ -116,7 +121,6 @@ fn folder_named(named: Option<std::ffi::OsString>) -> Option<PathBuf> {
 /// Whether a page in `folder` is one written under `above`: there, or
 /// anywhere beneath it, by either folder's name or by where it leads.
 fn beneath(folder: &Path, above: &Path) -> bool {
-    let leads = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     folder.starts_with(above) || leads(folder).starts_with(leads(above))
 }
 
@@ -128,46 +132,91 @@ pub const COPY: &str = "not shown: this page lies in the runtime folder, where c
 pub const WAITS: &str = "not fetched: others write in this page's folder; :pictures fetches \
                          its pictures";
 
-/// What a page's pictures may do, by the folder it lies in: worked out
-/// once as the page is set, since it follows each folder to where it
-/// leads, and the one door a picture is asked for by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a page's pictures may do, by where it lies: worked out once as
+/// the page is set, since it follows each name to where it leads, and
+/// the one door a picture is asked for by.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
     /// A copy of another machine's words: no picture is fetched for it
     /// and no file its words name is read.
     pub copy: bool,
-    /// One others write, whose pictures he hasn't asked for: none is
-    /// fetched for it yet.
+    /// One others write, or one such a page's words led to: a picture is
+    /// fetched for it only where he asked for it.
     pub waits: bool,
+    /// Set for his ask (:pictures): each picture it names now is one he
+    /// asked for.
+    asking: bool,
+    /// Where its file leads, which his asks are kept by; none for a page
+    /// known by its folder alone.
+    file: Option<PathBuf>,
 }
 
 impl Page {
-    /// The page in `folder`; one in no folder is read from no file, and
-    /// is his own.
+    /// A page known only by its `folder`; one in no folder is read from
+    /// no file, and is his own.
     pub fn in_folder(folder: Option<&Path>) -> Self {
         Self {
             copy: is_copy(folder),
-            waits: waits(folder),
+            waits: folder.is_some_and(others_write),
+            asking: false,
+            file: None,
         }
     }
 
-    /// Asks for a picture on the web to be fetched, once, where this page
-    /// may ask.
-    pub fn want(self, src: &str) {
-        if !self.copy && !self.waits {
-            want(src);
+    /// The page `file` is, judged by the folder its name lies in and by
+    /// the one it leads to: a link to a page others write is theirs,
+    /// wherever the link is kept.
+    pub fn of(file: &Path) -> Self {
+        let named = crate::links::folder_of(file);
+        let led = leads(file);
+        let lies = led.parent().unwrap_or(named);
+        Self {
+            copy: is_copy(Some(named)) || is_copy(Some(lies)),
+            waits: others_write(named) || others_write(lies) || was_led_to(&led),
+            asking: false,
+            file: Some(led),
         }
     }
 
-    /// Why a picture on the web this page names isn't asked for, for its
-    /// box to say; none where it is, and comes.
-    pub fn unasked(self) -> Option<&'static str> {
-        match (self.copy, self.waits) {
-            (true, _) => Some(COPY),
-            (false, true) => Some(WAITS),
-            (false, false) => None,
+    /// The page `file` is as it is set, which takes his ask for its
+    /// pictures where he made one.
+    pub fn set(file: &Path) -> Self {
+        let page = Self::of(file);
+        let asking = (page.file.as_deref()).is_some_and(takes_ask);
+        Self { asking, ..page }
+    }
+
+    /// Asks for a picture on the web to be fetched where this page may
+    /// ask, or says why it isn't, for its box to say.
+    pub fn want(&self, src: &str) -> Option<&'static str> {
+        if self.copy {
+            return Some(COPY);
+        }
+        if !self.waits {
+            want(src, false);
+            return None;
+        }
+        let Some(file) = self.file.clone() else {
+            return Some(WAITS);
+        };
+        let named = (file, src.to_string());
+        if self.asking {
+            keep(&ASKED_FOR, named.clone());
+        }
+        let asked = ASKED_FOR.lock().is_ok_and(|asked| asked.contains(&named));
+        if asked {
+            // His ask tries one that failed again; a save doesn't.
+            want(src, self.asking);
+            None
+        } else {
+            Some(WAITS)
         }
     }
+}
+
+/// Where a name leads, or the name itself where it leads nowhere.
+fn leads(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Whether a page in `folder` is a copy in the runtime folder. A page in
@@ -191,23 +240,33 @@ fn others_file() -> Option<PathBuf> {
 
 /// The folders a settings file's words name as ones others write in: its
 /// `folders`, each a path from the root. Words that aren't the file's
-/// shape name none.
-fn folders_named_in(said: &str) -> Vec<PathBuf> {
-    let Ok(serde_json::Value::Object(file)) = serde_json::from_str::<serde_json::Value>(said)
-    else {
-        return Vec::new();
+/// shape name none, and with the folders comes what is wrong with the
+/// words, a line a fault: a folder left unnamed is one whose pages wait
+/// for no ask, so each is said (`others`) and none is passed over.
+fn folders_named_in(said: &str) -> (Vec<PathBuf>, Vec<String>) {
+    let folders = serde_json::from_str::<serde_json::Value>(said)
+        .ok()
+        .and_then(|file| {
+            file.get("folders")
+                .and_then(|named| named.as_array().cloned())
+        });
+    let Some(folders) = folders else {
+        return (
+            Vec::new(),
+            vec!["it is no {\"folders\": [...]}, so it names none".into()],
+        );
     };
-    file.get("folders")
-        .and_then(serde_json::Value::as_array)
-        .map(|folders| {
-            folders
-                .iter()
-                .filter_map(serde_json::Value::as_str)
-                .map(PathBuf::from)
-                .filter(|folder| folder.is_absolute())
-                .collect()
-        })
-        .unwrap_or_default()
+    let mut named = Vec::new();
+    let mut wrong = Vec::new();
+    for folder in folders {
+        match folder.as_str().map(PathBuf::from) {
+            Some(folder) if folder.is_absolute() => named.push(folder),
+            _ => wrong.push(format!(
+                "{folder} is no path from the root, so it names none"
+            )),
+        }
+    }
+    (named, wrong)
 }
 
 /// The folders others write in, read once. Names of the tests' own stand
@@ -228,38 +287,76 @@ fn others() -> &'static [PathBuf] {
                 None
             }
         });
-        said.map(|said| folders_named_in(&said)).unwrap_or_default()
+        let (folders, wrong) = said.map(|said| folders_named_in(&said)).unwrap_or_default();
+        for fault in wrong {
+            eprintln!("reader: the folders others write in: {fault}");
+        }
+        folders
     })
 }
 
-/// The folders whose pages he asked the pictures of (:pictures).
-static ASKED_OF: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// Whether a page in `folder` is one others write.
+fn others_write(folder: &Path) -> bool {
+    others().iter().any(|above| beneath(folder, above))
+}
 
-/// Takes his ask for the pictures of the pages in `folder`, kept until
-/// the reader ends.
-pub fn ask_of(folder: &Path) {
-    if let Ok(mut asked) = ASKED_OF.lock()
-        && !asked.iter().any(|one| one == folder)
+/// The pages he asked the pictures of (:pictures), each by where its file
+/// leads, until it is next set.
+static ASKS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// The pictures he asked for, each with the page that named it as it was
+/// set for his ask.
+static ASKED_FOR: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
+/// The pages a waiting page's words led to.
+static LED_TO: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Keeps `one` in `kept`, once.
+fn keep<T: PartialEq>(kept: &Mutex<Vec<T>>, one: T) {
+    if let Ok(mut kept) = kept.lock()
+        && !kept.contains(&one)
     {
-        asked.push(folder.to_path_buf());
+        kept.push(one);
     }
 }
 
-/// Whether a page in `folder` is one others write whose pictures he
-/// hasn't asked for, so none is fetched for it yet.
-fn waits(folder: Option<&Path>) -> bool {
-    let Some(folder) = folder else {
-        return false;
-    };
-    let asked = ASKED_OF
-        .lock()
-        .is_ok_and(|asked| asked.iter().any(|one| one == folder));
-    !asked && others().iter().any(|above| beneath(folder, above))
+/// Takes his ask for the pictures the page `file` names as it is next
+/// set.
+pub fn ask_of(file: &Path) {
+    keep(&ASKS, leads(file));
 }
 
-/// Asks for a picture to be fetched, once. Reached through `Page::want`
-/// alone, which asks for none of a copy's, nor of a page that waits.
-fn want(src: &str) {
+/// Whether he asked for the pictures of the page that leads to `led`, an
+/// ask one set of it takes.
+fn takes_ask(led: &Path) -> bool {
+    ASKS.lock().is_ok_and(|mut asks| {
+        let before = asks.len();
+        asks.retain(|one| one != led);
+        asks.len() < before
+    })
+}
+
+/// Says the page `from` led to `file`, by a link or a name in its words:
+/// where `from` waits, `file` waits too, whose ever folder it lies in.
+pub fn led_to(from: &Path, file: &Path) {
+    if Page::of(from).waits {
+        keep(&LED_TO, leads(file));
+    }
+}
+
+/// Whether a waiting page's words led to the page that leads to `led`.
+fn was_led_to(led: &Path) -> bool {
+    LED_TO
+        .lock()
+        .is_ok_and(|kept| kept.iter().any(|one| one == led))
+}
+
+/// Each picture sent to be fetched, as the tests count them.
+#[cfg(test)]
+static SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Asks for a picture to be fetched, once, or `again` though it was asked
+/// for before. Reached through `Page::want` alone, which asks for none of
+/// a copy's, nor of a page that waits.
+fn want(src: &str, again: bool) {
     let fetcher = FETCHER.get_or_init(|| {
         let (wanted, asked_for) = mpsc::channel();
         let _ = std::thread::Builder::new()
@@ -283,7 +380,14 @@ fn want(src: &str) {
         .asked
         .lock()
         .is_ok_and(|mut asked| asked.insert(src.to_string()));
-    if fresh {
+    if fresh || again {
+        if crate::keys_logged() {
+            eprintln!("fetching: {src}");
+        }
+        #[cfg(test)]
+        if let Ok(mut sent) = SENT.lock() {
+            sent.push(src.to_string());
+        }
         let _ = fetcher.wanted.send(src.to_string());
     }
 }
@@ -344,204 +448,5 @@ pub fn asked(src: &str) -> bool {
 }
 
 #[cfg(test)]
-pub mod tests {
-    use std::path::{Path, PathBuf};
-
-    use super::{
-        COPY, Page, WAITS, ask_of, asked, beneath, folder_named, folders_named_in, is_copy, waits,
-        want,
-    };
-    use crate::test_folder::TestFolder;
-
-    /// The name that stands for the runtime folder while the tests run.
-    /// No folder is made: a name that leads nowhere is judged as written.
-    pub fn runtime() -> PathBuf {
-        PathBuf::from("/reader-tests/runtime")
-    }
-
-    /// The folder that stands for one others write in while the tests run:
-    /// a name alone, under the temporary folder, so the one case that needs
-    /// a file beside a page can make a folder of its own beneath it.
-    pub fn others() -> PathBuf {
-        std::env::temp_dir().join(format!("reader-others-{}", std::process::id()))
-    }
-
-    /// The settings file's words while the tests run, naming that folder.
-    pub fn others_said() -> String {
-        serde_json::json!({ "folders": [others()] }).to_string()
-    }
-
-    #[test]
-    fn the_settings_name_the_folders_others_write_in_and_any_other_words_name_none() {
-        assert_eq!(
-            folders_named_in(r#"{"folders": ["/home/someone/quests", "notes", 3, "/shared"]}"#),
-            [
-                PathBuf::from("/home/someone/quests"),
-                PathBuf::from("/shared")
-            ],
-            "the folders named, but one named from no root and one that is no words"
-        );
-        for said in [
-            "",
-            "[]",
-            "{}",
-            r#"{"folders": "/shared"}"#,
-            "{\"folders\": [",
-        ] {
-            assert_eq!(
-                folders_named_in(said),
-                Vec::<PathBuf>::new(),
-                "the folders {said:?} names"
-            );
-        }
-    }
-
-    #[test]
-    fn a_page_others_write_waits_until_he_asks_and_no_other_page_waits() {
-        let own = TestFolder::new("web-waits-own");
-        let theirs = others().join("QEST-1");
-        assert!(waits(Some(&theirs)), "a page others write waits for no ask");
-        assert!(
-            waits(Some(&others())),
-            "a page in the folder itself waits for no ask"
-        );
-        assert!(!waits(Some(&own)), "a page of his own waits to be asked");
-        assert!(!waits(None), "a page read from no file waits to be asked");
-        ask_of(&theirs);
-        assert!(!waits(Some(&theirs)), "a page he asked of still waits");
-        assert!(
-            waits(Some(&others().join("QEST-2"))),
-            "an ask of one folder's pages was taken for another's"
-        );
-    }
-
-    #[test]
-    fn an_environment_naming_no_runtime_folder_names_none() {
-        assert_eq!(folder_named(None), None, "no runtime folder named");
-        assert_eq!(
-            folder_named(Some("".into())),
-            None,
-            "a runtime folder named in no words"
-        );
-        assert_eq!(
-            folder_named(Some("/run/user/1000".into())),
-            Some(PathBuf::from("/run/user/1000")),
-            "a runtime folder named"
-        );
-    }
-
-    #[test]
-    fn a_page_is_a_copy_in_the_runtime_folder_or_beneath_it_and_nowhere_else() {
-        let runtime = Path::new("/run/user/1000");
-        for (folder, copy) in [
-            ("/run/user/1000", true),
-            ("/run/user/1000/looks", true),
-            ("/run/user/1000/../elsewhere", true),
-            ("/run/user/10000", false),
-            ("/run/user", false),
-            ("/home/someone/notes", false),
-            ("notes", false),
-        ] {
-            assert_eq!(
-                beneath(Path::new(folder), runtime),
-                copy,
-                "a page in {folder}, with the runtime folder at /run/user/1000"
-            );
-        }
-    }
-
-    #[test]
-    fn a_folder_that_leads_into_the_runtime_folder_is_one_of_its_copies() {
-        let dir = TestFolder::new("web-leads");
-        let runtime = dir.join("runtime");
-        std::fs::create_dir_all(runtime.join("looks")).expect("the runtime folder");
-        std::os::unix::fs::symlink(runtime.join("looks"), dir.join("alias")).expect("a link");
-        std::os::unix::fs::symlink(&runtime, dir.join("named")).expect("a link to it");
-        assert!(
-            beneath(&dir.join("alias"), &runtime),
-            "a link into the runtime folder is read as where it leads"
-        );
-        assert!(
-            beneath(&runtime.join("looks"), &dir.join("named")),
-            "a runtime folder named by a link is read as where it leads"
-        );
-        std::fs::create_dir_all(dir.join("elsewhere")).expect("a folder elsewhere");
-        let out = runtime.join("out");
-        std::os::unix::fs::symlink(dir.join("elsewhere"), &out).expect("a link out");
-        assert!(
-            beneath(&out, &runtime),
-            "a folder named beneath the runtime folder is its copy wherever it leads"
-        );
-        assert!(
-            !beneath(&dir, &runtime),
-            "the folder the runtime folder is in holds none of its copies"
-        );
-    }
-
-    #[test]
-    fn a_page_in_the_runtime_folder_is_a_copy_and_one_of_his_own_or_in_no_file_is_not() {
-        let own = TestFolder::new("web-own");
-        assert!(
-            is_copy(Some(&runtime())),
-            "a page in the runtime folder is no copy"
-        );
-        assert!(
-            is_copy(Some(&runtime().join("beneath"))),
-            "a page beneath the runtime folder is no copy"
-        );
-        assert!(
-            !is_copy(Some(&own)),
-            "a page in a folder of his own is a copy"
-        );
-        assert!(!is_copy(None), "a page read from no file is a copy");
-    }
-
-    #[test]
-    fn a_page_asks_for_a_picture_only_where_it_is_his_own_or_he_asked_of_it() {
-        let own = TestFolder::new("web-page-own");
-        let his = Page::in_folder(Some(&own));
-        let (copy, theirs) = (runtime(), others().join("QEST-3"));
-        let named = |by: &str| format!("https://reader.invalid/a-page-by-{by}.png");
-        his.want(&named("him"));
-        assert!(
-            asked(&named("him")) && his.unasked().is_none(),
-            "a page of his own never asked for its picture, or says why not: {his:?}"
-        );
-        for (folder, by, why) in [(&copy, "a-copy", COPY), (&theirs, "others", WAITS)] {
-            let page = Page::in_folder(Some(folder));
-            page.want(&named(by));
-            assert!(
-                !asked(&named(by)),
-                "a page by {by} had its picture asked for: {page:?}"
-            );
-            assert_eq!(
-                page.unasked(),
-                Some(why),
-                "why a page by {by} asks for none"
-            );
-        }
-        ask_of(&theirs);
-        let now = Page::in_folder(Some(&theirs));
-        now.want(&named("others"));
-        assert!(
-            asked(&named("others")) && now.unasked().is_none(),
-            "a page others write, once he asked of it, never asked for its picture: {now:?}"
-        );
-        ask_of(&copy);
-        assert!(
-            Page::in_folder(Some(&copy)).copy,
-            "an ask made a copy his own"
-        );
-    }
-
-    #[test]
-    fn a_picture_wanted_is_asked_for_and_one_never_wanted_is_not() {
-        let wanted = "https://reader.invalid/wanted.png";
-        want(wanted);
-        assert!(asked(wanted), "a picture wanted was never asked for");
-        assert!(
-            !asked("https://reader.invalid/never-wanted.png"),
-            "a picture nothing wanted was asked for"
-        );
-    }
-}
+#[path = "web_tests.rs"]
+pub mod tests;

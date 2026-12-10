@@ -832,17 +832,19 @@ pub fn set_first(file: &str, reach: Option<usize>, width: Width) -> Result<First
     let mut world = timed(&mut parts, "world", new_world);
     let pieces = timed(&mut parts, "pieces", Pieces::new);
     let mut costs = Costs::default();
-    let base = std::path::Path::new(file).parent().map(|dir| {
-        if dir.as_os_str().is_empty() {
-            std::path::Path::new(".")
-        } else {
-            dir
-        }
-    });
-    let about = about(std::path::Path::new(file), &markdown);
+    let path = std::path::Path::new(file);
+    let about = about(path, &markdown);
     let title = crate::title::of(std::path::Path::new(file), &markdown);
     let program = timed(&mut parts, "walk", || {
-        walk::program(&markdown, &about, base, &pieces, &world, width, &mut costs)
+        walk::program(
+            &markdown,
+            &about,
+            Some(path),
+            &pieces,
+            &world,
+            width,
+            &mut costs,
+        )
     });
     let (head, blocks) = walk::blocks(&program, &world, width);
     let mut first = head;
@@ -958,18 +960,11 @@ impl Setter {
         self.words = Some(words);
         let path = std::path::Path::new(&self.file);
         self.title = crate::title::of(path, &markdown);
-        let base = path.parent().map(|dir| {
-            if dir.as_os_str().is_empty() {
-                std::path::Path::new(".")
-            } else {
-                dir
-            }
-        });
         let mut costs = Costs::default();
         let program = walk::program(
             &markdown,
             &about(path, &markdown),
-            base,
+            Some(path),
             &self.pieces,
             &self.world,
             self.width,

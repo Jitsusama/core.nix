@@ -62,7 +62,8 @@
 # of a page others write, as sessions write the quests' (othersWrite
 # below, written as reader/others.json in the configuration home): such a
 # page shows a picture beside it, and one its words name on the web only
-# once asked, its box saying how (src/web.rs says why). The same table, as
+# once asked, its box saying how, and one added after that asking waits
+# for the next (src/web.rs says why). The same table, as
 # the launcher lists it over
 # the reader's window, is below, and a check holds the two alike
 # (reader-says-the-keys-it-takes).
@@ -441,9 +442,11 @@ in
   };
 
   options.jitsusama.reader.othersWrite = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
+    # Each a path from the root: the reader takes no other for a folder,
+    # and a folder it doesn't take is one whose pages wait for no ask.
+    type = lib.types.listOf (lib.types.strMatching "/.*");
     default = [ "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests" ];
-    description = "The folders others write pages in, as sessions write the quests': a page in one has a picture its words name on the web fetched only once asked.";
+    description = "The folders others write pages in, each a path from the root, as sessions write the quests': a page in one has a picture its words name on the web fetched only once asked, and then only those it names as he asks.";
   };
 
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
