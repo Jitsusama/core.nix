@@ -15,10 +15,11 @@
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
 # dated, for three days by its name's stamp, then removed, since it holds
-# the data a second time once the two part ways: a little each hour, by
-# a run of its own with --kept, and by no move, since a move runs as the
-# account's manager starts, where removing a folder of many small files
-# whole holds up a login or a switch (home.nix says what one cost).
+# the data a second time once the two part ways: for a few seconds each
+# hour, by a run of its own with --kept, and by no move, since a move
+# runs as the account's manager starts, where removing a folder of many
+# small files whole holds up a login or a switch (home.nix says what one
+# cost).
 #
 # A folder left because a process held it is moved once that process
 # quits: the run starts its folder's waiter, named with --waiter, which
@@ -48,9 +49,9 @@ EXAMPLES
   own-subvolumes --after-quit move.service ~/.config/Slack
       wait until nothing holds the folder and no writer
       named runs, then start move.service again
-  own-subvolumes --kept 20000 ~/.config/Slack ~/.mozilla
-      remove what each folder's copies kept past three days
-      hold, at most 20000 files and folders, moving none
+  own-subvolumes --kept 2 ~/.config/Slack ~/.mozilla
+      spend 2 seconds at most removing each folder's copies
+      kept past three days, and move nothing
 
 EXIT
   0   each folder moved, or left as it was, saying why
@@ -75,8 +76,10 @@ writers=()
 waiter=''
 move=''
 kept_only=''
-# What a run with --kept may still remove, counted down as it does.
-left=0
+# The seconds a run with --kept may spend removing, and the copies it
+# found past their days.
+most=0
+overdue=()
 while :; do
   case ${1:-} in
   --kept)
@@ -109,16 +112,15 @@ if [ -n "$move" ]; then
     exit 64
   fi
 elif [ -n "$kept_only" ]; then
-  # Removing takes the most it may remove, then folders, and no seconds,
-  # since it copies nothing.
-  left=${1:-}
-  case $left in
-  '' | *[!0-9]*) left=0 ;;
+  # Removing takes the seconds it may spend, then folders.
+  most=${1:-}
+  case $most in
+  '' | *[!0-9]*) most=0 ;;
   # In tens, whatever zeros lead it.
-  *) left=$((10#$left)) ;;
+  *) most=$((10#$most)) ;;
   esac
-  if [ "$left" -le 0 ] || [ $# -lt 2 ]; then
-    echo "✕ own-subvolumes --kept needs the most to remove, then folders" >&2
+  if [ "$most" -le 0 ] || [ $# -lt 2 ]; then
+    echo "✕ own-subvolumes --kept needs seconds to spend, then folders" >&2
     echo "  try  own-subvolumes --help" >&2
     exit 64
   fi
@@ -245,67 +247,69 @@ kept() {
   echo "$1.before-subvolume-$stamp"
 }
 
-# Removes what the copy `$1` holds, deepest first and the copy itself
-# last, but no more files and folders than `left`, which it counts down,
-# and returns 1 where one couldn't be removed. What it tried counts
-# whether or not it went, so a copy that can't be removed never takes
-# run after run whole.
-shed() {
-  local old=$1 list count status=0
-  list=$(mktemp) || return 1
-  # head ends find at the bound, which is no failure of either.
-  find "$old" -depth -print0 2> /dev/null | head -z -n "$left" > "$list" || true
-  count=$(tr -cd '\0' < "$list" | wc -c) || count=$left
-  xargs -0 -r rm -d -- < "$list" 2> /dev/null || status=1
-  rm -f -- "$list"
-  left=$((left - count))
-  return "$status"
-}
-
-# Removes the copies of the folder `$1` kept three days or more, oldest
-# first, saying each, until the run has removed the most it may, and
-# returns 1 where one couldn't be removed. A copy's age is read from the
-# stamp its move named it with, to the second: a removal cut short sets
-# the folder's change time to that moment, which would keep what's left
-# three days more, and a name bearing no such stamp is no copy a move
-# kept, so it stays.
+# Adds the copies of the folder `$1` kept three days or more to `overdue`,
+# oldest first, as their names sort, and returns 1 where the day couldn't
+# be read. A copy's age is read from the stamp its move named it with, to
+# the second: a removal cut short sets the folder's change time to that
+# moment, which would keep what's left three days more, and a name
+# bearing no such stamp is no copy a move kept, so it stays.
 spent() {
-  local folder=$1 beside name cutoff olds old stamp status failed=0
-  beside=$(dirname -- "$folder")
-  name=$(basename -- "$folder")
-  [ -d "$beside" ] || return 0
+  local folder=$1 cutoff old stamp
   cutoff=$(date -d '3 days ago' +%Y%m%d%H%M%S) || return 1
-  olds=$(mktemp) || return 1
-  find "$beside" -maxdepth 1 -name "$name.before-subvolume-*" -print0 2> /dev/null |
-    sort -z > "$olds" || true
-  while IFS= read -r -d '' old; do
+  for old in "$folder".before-subvolume-*; do
+    # A link so named is no folder a move kept, and with none so named
+    # the pattern stands for itself.
+    if [ ! -d "$old" ] || [ -L "$old" ]; then
+      continue
+    fi
     stamp=${old##*.before-subvolume-}
     [[ $stamp =~ ^([0-9]{14})-[0-9]+$ ]] || continue
     [[ ${BASH_REMATCH[1]} < $cutoff ]] || continue
-    if [ "$left" -le 0 ]; then
+    overdue+=("$old")
+  done
+}
+
+# Removes the copies found, saying each, for `most` seconds in all, and
+# returns 1 where one couldn't be removed. Each has an even share of the
+# time left when its turn comes, so one that can't be removed, tried
+# again at every run, never takes the time of the rest; rm ended at its
+# share has removed a part, and a later run goes on from there. What rm
+# says of a file it can't remove is left for the journal.
+shed() {
+  local old ends now rest limit status failed=0 turn=0 count=${#overdue[@]}
+  # In millionths of a second, as the shell's clock reads once its mark
+  # is taken out, whichever mark the place writes.
+  ends=$((${EPOCHREALTIME//[!0-9]/} + most * 1000000))
+  for old in "${overdue[@]}"; do
+    now=${EPOCHREALTIME//[!0-9]/}
+    rest=$(((ends - now) / (count - turn)))
+    turn=$((turn + 1))
+    if [ "$rest" -le 0 ]; then
       echo "$old, kept three days since the move, waits for a later run," \
-        "as this one has removed all it may"
+        "as this one has spent the $most s it may"
       continue
     fi
+    printf -v limit '%d.%06d' $((rest / 1000000)) $((rest % 1000000))
     status=0
-    shed "$old" || status=1
-    if [ "$status" != 0 ]; then
+    timeout "$limit" rm -rf -- "$old" || status=$?
+    case $status in
+    0) echo "removed $old, kept three days since the move" ;;
+    124)
+      echo "removed what of $old, kept three days since the move, this run had" \
+        "time for, and a later run removes the rest"
+      ;;
+    *)
       echo "✕ couldn't remove $old, kept three days since the move" >&2
       failed=1
-    elif [ -e "$old" ]; then
-      echo "removed a part of $old, kept three days since the move, and a later" \
-        "run removes the rest"
-    else
-      echo "removed $old, kept three days since the move"
-    fi
-  done < "$olds"
-  rm -f -- "$olds"
+      ;;
+    esac
+  done
   return "$failed"
 }
 
 # Clears what a run stopped partway left. An account removes a
 # subvolume's root by emptying it, as rm does. The copies kept past three
-# days stay for the run that removes them, a little each hour.
+# days stay for the run that removes them, a few seconds each hour.
 tidy() {
   local folder=$1 new old root
   new=$(making "$folder")
@@ -722,6 +726,7 @@ if [ -n "$kept_only" ]; then
     fi
     spent "$real" || status=1
   done
+  shed || status=1
   exit "$status"
 fi
 status=0

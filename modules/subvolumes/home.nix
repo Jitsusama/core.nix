@@ -99,12 +99,13 @@ let
   # of many small files makes the disk write many times what it frees. On
   # 10 December a switch's moves removed four copies, one of 8 GiB, and
   # the drive wrote 14.8 GiB in that minute, with the shell's restart 21 s
-  # wide where it took 3; a removal measured alone that day wrote about
-  # 27 kB for each file removed. So a run removes 20,000 files and folders
-  # at most, about half a gigabyte written, and the rest waits an hour.
-  # Each folder is quoted, so a name with a space in it is one folder to
-  # systemd and stops no other's.
-  most = 20000;
+  # wide where it took 3; a removal measured alone that day took 47 s
+  # over 563,000 files and wrote 15 GiB. So a run removes for two seconds
+  # at most, which there is about 24,000 files and 0.6 GiB written, fewer
+  # on a busy machine, and the rest waits an hour. Each folder is quoted,
+  # so a name with a space in it is one folder to systemd and stops no
+  # other's.
+  seconds = 2;
   kept = lib.concatMapStringsSep " " (folder: ''"%h/${folder}"'') (lib.attrNames cfg.folders);
 in
 {
@@ -151,7 +152,7 @@ in
         Unit.Description = "Removes the folders kept beside their subvolumes past three days";
         Service = {
           Type = "oneshot";
-          ExecStart = "${lib.getExe ownSubvolumes} --kept ${toString most} ${kept}";
+          ExecStart = "${lib.getExe ownSubvolumes} --kept ${toString seconds} ${kept}";
           # It removes from the home's tree, whose root's lock this module
           # spares the folders Joel waits on, so it yields to everything
           # else that runs or reads, and runs in the background's slice:
@@ -164,9 +165,10 @@ in
       };
     };
     # Each hour, so a machine up an hour of any day has a run, and a copy
-    # of half a million files is gone in a day and a bit. An hour missed
-    # is never caught up, since the next comes; a laptop that wakes past
-    # the hour runs one as it wakes, which is why a run is small.
+    # of half a million files is gone in about a day. An hour missed is
+    # never caught up, since the next comes; a laptop that wakes past the
+    # hour runs one as it wakes, which is why a run is short. The service
+    # is wanted by nothing, so only the timer starts it.
     systemd.user.timers.own-subvolumes-kept = lib.mkIf (cfg.folders != { }) {
       Unit.Description = "Removes kept folders past three days, a little each hour";
       Timer.OnCalendar = "hourly";

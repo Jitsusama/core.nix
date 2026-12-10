@@ -4,9 +4,9 @@
 # move stamped three days ago or more goes, a younger one and a name no
 # move gave stay, a link is passed by, a folder that's gone still has its
 # copies removed, one that can't be removed ends the run 1 after the
-# rest have gone, and a run removes no more files and folders than it's
-# told, oldest copy and deepest first, a later run taking the rest. It
-# needs no Btrfs, since removing one needs none; that a
+# rest have gone, and a run spends no longer than it's told over every
+# copy of every folder, each with a share, a later run taking the rest,
+# oldest first. It needs no Btrfs, since removing one needs none; that a
 # move keeps a copy under such a name is the VM test's to show
 # (tests/vm/disks/subvolumes.nix).
 set -euo pipefail
@@ -29,12 +29,14 @@ stamped() {
   echo "$1.before-subvolume-$stamp-000000001"
 }
 
-# Runs the script, keeping what it said and how it ended. It may remove
-# `most` files and folders, more than any case but the paced one holds.
-most=1000
+# Runs the script, keeping what it said and how it ended. It may spend
+# `most` seconds, far longer than any case but the paced one takes, with
+# the folder `ahead` names, if any, searched for its programs first.
+most=60
+ahead=''
 kept() {
   status=0
-  said=$(bash "$script" --kept "$most" "$@" 2>&1) || status=$?
+  said=$(PATH="$ahead$PATH" bash "$script" --kept "$most" "$@" 2>&1) || status=$?
 }
 
 # Three days is the line: an hour past it goes, an hour short of it stays.
@@ -79,7 +81,7 @@ kept "$work/gone" "$work/two words"
 [ ! -e "$spaced" ] || fail "the copy of a folder with a space in its name stands"
 
 # One that can't be removed fails the run, said by name, after the others
-# have gone, so the day's unit is red while it stands.
+# have gone, so the hour's unit is red while it stands.
 stuck=$(stamped stuck 100)
 after=$(stamped zed 100)
 mkdir -p stuck zed "$stuck/held" "$after"
@@ -91,39 +93,54 @@ chmod 700 "$stuck/held"
 [[ $said == *"couldn't remove $work/$stuck"* ]] || fail "it didn't name the copy left: $said"
 [ ! -e "$after" ] || fail "the copies after one that couldn't be removed stand"
 
-# A run removes no more than it's told: four of the older copy's six go,
-# deepest first, the younger copy waits, and the next run takes the rest
-# of the one and all of the other.
-older=$(stamped paced 200)
+# A run spends no longer than it's told, over every copy of every folder
+# together. A removal that never ends stands in for rm, so only the
+# run's own bound ends it: each of four copies in two folders has its
+# share of one second, none is left to wait behind another, and the run
+# ends well, two seconds over at most where four seconds would be a
+# second for each.
+mkdir -p paced later slow
+printf '%s\n' '#!/bin/sh' 'exec sleep 60' >slow/rm
+chmod +x slow/rm
 younger=$(stamped paced 100)
-mkdir -p paced "$older/a/b" "$younger"
-touch "$older/a/b/1" "$older/a/b/2" "$older/a/3" "$younger/4"
-most=4
-kept "$work/paced"
-[ "$status" = 0 ] || fail "a run that removed a part ended $status: $said"
-[ -d "$older/a" ] || fail "a run told four removed a fifth of the older copy"
-[ ! -e "$older/a/b" ] || fail "a run told four left the deepest folder standing"
-[ ! -e "$older/a/3" ] || fail "a run told four left a file it could remove"
-[ -e "$younger/4" ] || fail "a run that had removed all it may went on to the next copy"
-[[ $said == *"removed a part of $work/$older"* ]] || fail "it didn't say a part went: $said"
-[[ $said == *"$work/$younger, kept three days since the move, waits"* ]] ||
-  fail "it didn't say the younger copy waits: $said"
-kept "$work/paced"
+older=$(stamped paced 200)
+first=$(stamped later 100)
+last=$(stamped later 200)
+mkdir "$younger" "$older" "$first" "$last"
+most=1
+ahead="$work/slow:"
+began=$SECONDS
+kept "$work/paced" "$work/later"
+took=$((SECONDS - began))
+ahead=''
+[ "$status" = 0 ] || fail "a run that ran out of time ended $status: $said"
+[ "$took" -le 3 ] || fail "a run told one second took $took over four copies"
+for copy in "$older" "$younger" "$last" "$first"; do
+  [ -d "$copy" ] || fail "$copy went, though its removal never ended"
+  [[ $said == *"of $work/$copy, kept three days since the move, this run had time for"* ]] ||
+    fail "it didn't say $copy had its share and a later run goes on: $said"
+done
+# The next run, with time enough, removes them all, each folder's oldest
+# first, though the younger was made first.
+most=60
+kept "$work/paced" "$work/later"
 [ "$status" = 0 ] || fail "the run that took the rest ended $status: $said"
-[ ! -e "$older" ] || fail "the rest of the older copy stands"
-[ ! -e "$younger" ] || fail "the younger copy stands after a run with room for it"
+for copy in "$older" "$younger" "$last" "$first"; do
+  [ ! -e "$copy" ] || fail "$copy stands after a run with time for it"
+done
 [[ $said == *"removed $work/$older, kept"*"removed $work/$younger, kept"* ]] ||
   fail "it didn't say both went, the older first: $said"
-most=1000
 
-# Asked with no folder, or with no most to remove, it removes nothing and
-# says how it's asked.
+# Asked with no folder, or with no seconds to spend, it removes nothing
+# and says how it's asked.
+wrongly=$(stamped moved 100)
+mkdir "$wrongly"
 kept
 [ "$status" = 64 ] || fail "asked with no folder, it ended $status: $said"
 most=0
 kept "$work/moved"
-[ "$status" = 64 ] || fail "told to remove none, it ended $status: $said"
+[ "$status" = 64 ] || fail "told to spend no time, it ended $status: $said"
 most=$work/moved
 kept "$work/moved"
-[ "$status" = 64 ] || fail "asked with a folder where the most goes, it ended $status: $said"
-[ -d "$short" ] || fail "a run asked wrongly removed something"
+[ "$status" = 64 ] || fail "asked with a folder where the seconds go, it ended $status: $said"
+[ -d "$wrongly" ] || fail "a run asked wrongly removed a copy past its days"

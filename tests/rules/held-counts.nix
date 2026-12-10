@@ -211,7 +211,7 @@
 # shows the disk still storing every byte of an image whose holes were
 # punched, which the file's own blocks never say, and letting go of them
 # once the image is another file,
-# then by 1 that day for a kept copy no move removes: only on a real
+# then by 4 that day for a kept copy no move removes: only on a real
 # Btrfs is a moved folder a subvolume's root, which a second move must
 # find before it leaves a copy past its days where it stands,
 # and duplicated lines lowered that day to the 10762 counted, below the
@@ -232,7 +232,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47442;
+    vm-test-lines = 47445;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
