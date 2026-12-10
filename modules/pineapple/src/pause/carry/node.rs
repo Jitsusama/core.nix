@@ -36,8 +36,10 @@
 //! past the bound all the same is never cut down to another stop: by
 //! the act's owners' word on 10 Dec the client here won't ask it of a
 //! node and says so, and the run is asked, which carries the record
-//! whole and is told with what the client said where it fails. The
-//! copy's id is the name the
+//! whole and is told with what the client said where it fails. A
+//! copy too long for this machine to start the client with is asked
+//! of nothing, the run's script being longer still: its stop is held
+//! back alone (src/pause/carry.rs). The copy's id is the name the
 //! stop is kept under here, which the node names its file by: two
 //! records of one message, kept apart here by name, stay apart there.
 //! What this machine notes the other holds is the record whole, so a
@@ -201,7 +203,8 @@ pub(in crate::pause) enum Answer {
     /// The act isn't for this machine, so the run is asked of it: with
     /// what was said of why, by its node of no folder, by whichever
     /// was from before the act, or by the client here where it read
-    /// no act, as a failed run is told with it. A machine that takes no
+    /// no act or didn't ask, as a failed run is told with it. A machine
+    /// that takes no
     /// word of this one's as its maker's leaves nothing to tell: each
     /// of Joel's own answers so, as it was made, at every ask.
     Unkept(Option<String>),
@@ -324,7 +327,7 @@ fn ended(why: &str) -> Option<i32> {
 /// the same there; answers each in the order named. A run that fails
 /// is told with what was said of the act before it, where a node said
 /// it kept no folder, something on the way was from before the act, or
-/// the client here read no act: a
+/// the client here read no act or didn't ask: a
 /// machine made for agents fails every run, and what was said of the
 /// act is then what there is to mend.
 pub(super) fn give(

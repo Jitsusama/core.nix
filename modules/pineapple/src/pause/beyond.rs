@@ -157,8 +157,10 @@ fn refuse(
 /// can't write its stops; and where the answer says the act isn't for
 /// the machine, as a run there, which writes the record and refuses
 /// agents' starts or lets them go. A run that fails is told with what
-/// the node said of the act, or the client here that read no act in
-/// what it was asked, where either said it. A machine whose node
+/// was said of the act, where anything was: by the machine's node of
+/// no folder, by whichever on the way was from before the act, or by
+/// the client here where it read no act or didn't ask. A machine
+/// whose node
 /// kept the copy parks each session that reads it, and one started
 /// there after reads it as it starts; its starts aren't refused by
 /// this, as a run's are.
