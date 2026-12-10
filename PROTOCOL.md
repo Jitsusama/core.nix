@@ -4619,7 +4619,8 @@ Three seams shape a link:
   `refused-keys.jsonl` in mycelium's folder: the name said as
   `said`, and of the key that let the link in the machine its
   line names as `from`, each to its first 200 characters and
-  then with each control character among them escaped as
+  then with each control character, line or paragraph
+  separator and format character among them escaped as
   the refusal says it, and
   how the line came by that name as
   `pinned` (`hand`, `way` for a way passed on, or `copies`),
@@ -4627,9 +4628,10 @@ Three seams shape a link:
   kept in an hour for a name and a key so pinned, while the
   earlier line lies in the file's last 64 kilobytes and is not
   dated ahead of now; two links that refuse at one moment may
-  each keep one, and a line a build before this one kept holds
-  each name as it came, so a name with such a character in it
-  is kept once more in that line's hour. Beside a node of
+  each keep one, and a line a build before this one kept may
+  hold either name as it came, so a name with such a character
+  in it may be kept once more in that line's hour. Beside a
+  node of
   a build before this one, which says no name there, such a
   link goes by none, so the word is given only where the node
   is of this build or later. A link that came in under that
