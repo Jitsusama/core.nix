@@ -6,8 +6,9 @@
 //! and its seat runs again here; a carry bound anywhere else, or
 //! asked on a room where no person works, goes as it did.
 
-use super::carries_itself::{skiff_seated, told_its_seat};
+use super::carries_itself::told_its_seat;
 use super::seated::QUEST;
+use super::weighed::skiff_seated;
 use super::*;
 
 /// The person's carry of a session to the machine `to`, as a carry's

@@ -38,6 +38,11 @@ grow no further:
 - `other_words_narrowed.rs`: which of them are counted, the kept word
   bare of its label alone, and the count said by the clock while the
   link stands.
+- `weighed.rs`: an arrival weighed before its carry. A room's end
+  answers the room beside whether it would let a carried session's
+  arrival, by the judging the arrival itself meets, makes no mark,
+  hands its node nothing and starts nothing, refuses any other start
+  unweighed, and says a few refusals a link in its log.
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.

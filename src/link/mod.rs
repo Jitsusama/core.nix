@@ -17171,6 +17171,7 @@ mod tests {
     mod stops_kept;
     mod twice_kept;
     mod twice_said;
+    mod weighed;
 
     use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
@@ -57197,6 +57198,15 @@ mod tests {
         Spoilt,
     }
 
+    /// How tern asks each arrival of skiff.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Bids {
+        /// It asks it started, as a carry does once its session left.
+        Started,
+        /// It asks it weighed before its carry, and not started.
+        Weighed,
+    }
+
     /// Whether skiff took [`CARRIED`] back from tern.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Took {
@@ -57363,6 +57373,8 @@ mod tests {
         /// The ask until whose answer another holds skiff's gifts, as
         /// a person's word holds them, where any does.
         gifts_held_until: Option<u64>,
+        /// How tern asks each arrival.
+        bids: Bids,
     }
 
     impl Seats<'_> {
@@ -57376,6 +57388,7 @@ mod tests {
             own: Own::Reaches,
             took: Took::Never,
             gifts_held_until: None,
+            bids: Bids::Started,
         };
         /// Tern's end says it carries a seat's own arrival, and skiff
         /// keeps its maker's word that tern was given [`CARRIED`],
@@ -57665,18 +57678,30 @@ mod tests {
         }
         says(&mut far_writing, &opening).await;
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
-        let frames: Vec<Frame> = (1..)
+        // One weighed is asked by its words, as a build that knows
+        // nothing of the ask would hear them.
+        let frames: Vec<Value> = (1..)
             .zip(starts)
-            .map(|(ask, start)| Frame::Start {
-                ask,
-                start: Box::new(start),
-                within: None,
+            .map(|(ask, start): (u64, Start)| {
+                if seats.bids == Bids::Weighed {
+                    json!({"Weigh": {"ask": ask, "start": start}})
+                } else {
+                    let start = Frame::Start {
+                        ask,
+                        start: Box::new(start),
+                        within: None,
+                    };
+                    serde_json::to_value(start).expect("a start is said")
+                }
             })
             .collect();
         let mut gifts = seats
             .gifts_held_until
             .map(|until| (until, gifts_held(&marks)));
-        says(&mut far_writing, &frames).await;
+        for frame in &frames {
+            let line = format!("{frame}\n");
+            (far_writing.write_all(line.as_bytes()).await).expect("the far end speaks");
+        }
         let mut answers = BTreeMap::new();
         while answers.len() < frames.len() {
             let answered = |frame: &Frame| matches!(frame, Frame::Started { .. });

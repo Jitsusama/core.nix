@@ -34,8 +34,8 @@ impl std::ops::Deref for Seated {
 
 /// [`skiff_room`], with one session present through its worker
 /// socket from this process, which runs below the hold its node
-/// started in the agent fence.
-pub(super) async fn skiff_seated(dir: &Path, store: &Memory) -> Seated {
+/// started in the agent fence. No room beside it has a link here.
+pub(super) async fn skiff_seated_alone(dir: &Path, store: &Memory) -> Seated {
     let room = skiff_room(dir, store);
     let holdings = Holdings::default();
     let (seat, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
@@ -181,7 +181,7 @@ fn found(store: &Memory) -> Vec<Message> {
 async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let before = crate::lines::said().len();
     let said = asks(&room, carry_to("tern")).await;
     assert_eq!(
@@ -251,7 +251,7 @@ async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
 async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let mut tern = room
         .others()
         .into_iter()
@@ -303,7 +303,7 @@ async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
 async fn a_seat_its_node_keeps_the_presence_of_is_carried_in_its_holds_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let kept = (store.presences().into_iter())
         .find(|one| one.session == "01b2")
         .expect("the seat's presence is kept");
@@ -509,7 +509,7 @@ async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_re
     use crate::declared::Kind;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let seat = ("5e551011", "01b2");
     let fenced = seated(&room.room, &room.holdings, seat);
     hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
@@ -619,7 +619,7 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
 async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let ask = |quest: &str, to: &str, why: &str| {
         asks(
             &room,
@@ -694,7 +694,7 @@ async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_q
 async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let made_by = dir.path().join("places").join("state").join("made-by");
     fs::remove_file(&made_by).expect("skiff keeps no maker");
     let said = asks(&room, carry_to("tern")).await;
@@ -729,7 +729,7 @@ async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
 async fn a_seats_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = weighed::skiff_seated(dir.path(), &store).await;
     let said = asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its node carries it on: {said}");
     let again = asks(&room, carry_to("tern")).await;

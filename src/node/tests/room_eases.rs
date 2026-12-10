@@ -11,8 +11,9 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
-use super::carries_itself::{listed, skiff_room, skiff_seated, told_its_seat};
+use super::carries_itself::{listed, skiff_room, told_its_seat};
 use super::seated::QUEST;
+use super::weighed::skiff_seated;
 use super::*;
 
 /// What a room's look says it told who orchestrates by.

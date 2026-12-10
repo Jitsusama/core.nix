@@ -2525,6 +2525,76 @@ mod tests {
         linking.abort();
     }
 
+    // Of two rooms only one dials, so the room that didn't dial asks
+    // the other whether it would let an arrival through the link that
+    // room dialled: the ask crosses its node's socket, and the answer
+    // comes back by it.
+    #[tokio::test]
+    async fn a_dialled_link_asks_the_other_machine_to_weigh_the_arrival_its_node_hands_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                ("tern", false),
+                &asks,
+                &mut (Some(taken), watch::channel(Node::default()).0),
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
+            )
+            .await
+        });
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, mut writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = node.next_line().await.expect("it asks").expect("a line");
+        let said: Value = serde_json::from_str(&first).expect("what it asks reads");
+        assert_eq!(
+            said["Carry"]["weighs"],
+            json!(true),
+            "the link says it carries an arrival to weigh: {first}"
+        );
+        write(&mut writing, &Reply::Ok(Response::Carrying))
+            .await
+            .expect("the node answers");
+        let start = serde_json::to_value(reopening()).expect("a start is said");
+        let handed = json!({"ask": 0, "asked": {"Weigh": {"start": start}}});
+        write(&mut writing, &handed)
+            .await
+            .expect("the node hands it");
+        let Some(Ask {
+            asked, answer: to, ..
+        }) = tokio::time::timeout(PATIENCE, asked.recv())
+            .await
+            .expect("the link is asked in time")
+        else {
+            panic!("the link couldn't read an arrival to weigh");
+        };
+        assert_eq!(
+            crossing(asked),
+            Some(handed["asked"].clone()),
+            "the link is asked what its node handed it, field for field"
+        );
+        let answer: Reply = serde_json::from_value(json!({"Ok": "Weighed"})).expect("a yes reads");
+        to.send(answer).expect("the link answers");
+        let line = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says it in time")
+            .expect("its connection holds")
+            .expect("a line");
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).ok(),
+            Some(json!({"ask": 0, "reply": {"Ok": "Weighed"}})),
+            "the node hears what the other machine answered"
+        );
+        linking.abort();
+    }
+
     /// What a room asks to be told of a source as a node hands it to a
     /// link, and its answer.
     fn senses_handed() -> (Value, Reply) {

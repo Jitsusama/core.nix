@@ -30880,6 +30880,8 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And the room beside asked before a seat is told its carry.
+    mod weighed;
     // And the sessions held here that a far machine's link says live
     // there.
     mod twice_held;

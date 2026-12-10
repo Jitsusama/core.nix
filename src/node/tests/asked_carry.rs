@@ -6,8 +6,9 @@
 //! it refuses before the seat is told.
 
 use super::carried_beside::as_its_links_end;
-use super::carries_itself::{skiff_seated, told_its_seat};
+use super::carries_itself::told_its_seat;
 use super::seated::QUEST;
+use super::weighed::skiff_seated;
 use super::*;
 
 /// The unit the program that asks runs in, on kestrel.
