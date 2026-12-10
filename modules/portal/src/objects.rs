@@ -1,7 +1,8 @@
 //! Vim's objects on a cell's screen: what `iw`, `aw`, `iW` and `aW`
 //! take while it selects (Joel, 2026-12-06: "our UIs' keys must
 //! feel exactly like Neovim"), here; what `i(` and its kin take, in
-//! `blocks`; and what `i"` and its kin take, in `quotes`.
+//! `blocks`; what `i"` and its kin take, in `quotes`; and what `ip`
+//! and `ap` take, in `paragraphs`.
 //!
 //! Over a selection of one square an object takes the word under the
 //! cursor, or the blanks there, and `aw` the blanks after the word
@@ -19,10 +20,11 @@ use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
 
-use crate::modes::{Object, Of};
+use crate::modes::{Object, Of, Span};
 use crate::words::{Kind, Word, spilt, wraps};
 
 mod blocks;
+mod paragraphs;
 mod quotes;
 
 /// How a step along the screen went: within its line, onto the place
@@ -378,21 +380,26 @@ impl<'a, T> Place<'a, T> {
 
 /// The two ends of a selection once an object is taken `times` over,
 /// from where it began and where the cursor stood: where it now
-/// begins and where the cursor goes. None where his editor would
-/// take nothing and leave the selection as it stood, as it does with
-/// no bracket round the cursor or after it.
+/// begins and where the cursor goes, and the kind it then is, which
+/// is by letters but for a paragraph: `span` is the kind it was.
+/// None where his editor would take nothing and leave the selection
+/// as it stood, as it does with no bracket round the cursor or after
+/// it.
 pub fn taken<T>(
     screen: &Term<T>,
     ends: (Point, Point),
+    span: Span,
     object: Object,
     times: u32,
-) -> Option<(Point, Point)> {
+) -> Option<((Point, Point), Span)> {
     let around = object.around;
-    match object.of {
+    let ends = match object.of {
         Of::Word(of) => Some(word(screen, ends, (around, of), times)),
         Of::Block(opens, closes) => blocks::taken(screen, ends, (around, opens, closes), times),
         Of::Quote(quote) => quotes::taken(screen, ends, (around, quote), times),
-    }
+        Of::Paragraph => return paragraphs::taken(screen, ends, span, around, times),
+    };
+    ends.map(|ends| (ends, Span::Letters))
 }
 
 /// The two ends of a selection once a word object is taken `times`
@@ -495,7 +502,11 @@ mod tests {
             of: of.expect("an object's key"),
         };
         let ends = (square(ends.0), square(ends.1));
-        super::taken(screen, ends, object, times).unwrap_or(ends)
+        let took = super::taken(screen, ends, Span::Lines, object, times);
+        took.map_or(ends, |(ends, span)| {
+            assert_eq!(span, Span::Letters, "{object:?} is by letters once taken");
+            ends
+        })
     }
 
     /// How many asks were read, and each whose answer isn't what

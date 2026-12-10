@@ -7837,12 +7837,13 @@ mod tests {
     fn a_macs_memory_is_read_over_a_minute_it_kept_or_ten_seconds_it_waits() {
         let mac = MacStandIn::new();
         let memory = |said: &str| Memory::parse(said.trim());
-        for shell in ["dash", "zsh"] {
-            let now = std::time::SystemTime::now()
+        let clock = || {
+            std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_secs();
-
+                .as_secs()
+        };
+        for shell in ["dash", "zsh"] {
             let said = mac.read(shell, memory_read(), ["41", "100", "100"], "");
             assert_eq!(
                 memory(&said),
@@ -7861,7 +7862,10 @@ mod tests {
             );
 
             // Kept as each ask appends them: past ten minutes, two in the
-            // span, the newer last, and one too new.
+            // span, the newer last, and one too new. The clock is read
+            // here and again once the Mac is read, so the window is held
+            // to what the read took, however loaded the machine.
+            let now = clock();
             let minutes_ago = format!(
                 "{} 40\n{} 80\n{} 90\n{} 95\n",
                 now - 900,
@@ -7870,12 +7874,13 @@ mod tests {
                 now - 10
             );
             let said = mac.read(shell, memory_read(), ["41", "100", "200"], &minutes_ago);
+            let took = clock() - now;
             let read_over = memory(&said);
             assert!(
-                read_over.is_some_and(
-                    |memory| memory.swapped == 10 && (119..=125).contains(&memory.window)
-                ),
-                "{shell}: a Mac wasn't read from its newest reading a minute old: {said:?}"
+                read_over.is_some_and(|memory| memory.swapped == 10
+                    && (119..=121 + took).contains(&u64::from(memory.window))),
+                "{shell}: a Mac wasn't read from its newest reading a minute old, \
+                 {took} s after the clock was read: {said:?}"
             );
             assert!(
                 read_over.is_some_and(Memory::short),
