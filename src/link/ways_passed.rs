@@ -1051,4 +1051,57 @@ mod tests {
             "and its day runs from its machine's own word of it"
         );
     }
+
+    // Pinned beside it: a machine that says another way than the
+    // one the maker passed on is its own passer, since no maker
+    // said that way; and the maker's word is the only one that
+    // stands so, another machine's is written over as before.
+    #[test]
+    fn a_way_its_machine_says_otherwise_or_no_maker_passed_on_is_its_machines_own_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says_another("osprey", now)], now, &maker);
+        let (from, kept_way) = passer(dir.path(), "osprey", now);
+        assert_eq!(
+            from, "osprey",
+            "another way than the maker's is its own word"
+        );
+        assert_ne!(kept_way, way("osprey"), "and it is the way kept");
+        holds(dir.path(), "osprey", "gull", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            passer(dir.path(), "osprey", now).0,
+            "osprey",
+            "a way another machine than the maker passed on is written over"
+        );
+    }
+
+    // And a machine whose way the maker passed on passes ways on
+    // once it has said its own over this link, as before, and not
+    // until then.
+    #[test]
+    fn a_machine_whose_way_the_maker_passed_on_passes_ways_on_once_it_says_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("tern", now)], now, &maker);
+        assert!(
+            !dir.path().join("tern").exists(),
+            "one that has not said its own way passes none on"
+        );
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert_eq!(
+            passer(dir.path(), "tern", now).0,
+            "osprey",
+            "once it has, a way it passes on is kept as heard from it"
+        );
+    }
 }
