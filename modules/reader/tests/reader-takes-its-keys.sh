@@ -885,6 +885,28 @@ press k
 press -k Return
 logged '^command: "bnext" is File' 3
 
+# :pic on a page of his own says its pictures come as it opens. On a page
+# in a folder others write, the first takes his ask and says nothing, so
+# the second says what his own page's did: the ask was kept.
+fetched="^said: This page's pictures are fetched as it opens"
+press ':pic'
+press -k Return
+logged '^command: "pic" is Pictures' 1
+logged "$fetched" 1
+press ':e theirs/words.md'
+press -k Return
+logged '^opened: (.*/)?theirs/words.md, ' 1
+press ':pic'
+press -k Return
+logged '^command: "pic" is Pictures' 2
+said_fetched=$(how_many "$fetched")
+((said_fetched == 1)) \
+  || fail "the first :pic on a page others write said its pictures were fetched already"
+press ':pic'
+press -k Return
+logged '^command: "pic" is Pictures' 3
+logged "$fetched" 2
+
 # :q closes it.
 press ':q'
 press -k Return
