@@ -17,6 +17,7 @@ use super::weighed::{
     weighs_when_told,
 };
 use super::*;
+use crate::node::asked_carry::OnWay;
 
 /// How a carry refused for one on its way ends.
 const NO_OTHER: &str = "so it is told no other yet";
@@ -119,6 +120,31 @@ async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
         "the program's carry is made once the seat's own was refused: {told:?}"
     );
     assert_eq!(carries_kept(dir.path()), 2, "each carry is kept");
+}
+
+// The same refusal read on the seat's own road. Its own asking again
+// is paced by its hold's count first, whatever its carries read, so
+// what is held here is the reading that lets it once that count has:
+// its own carry to tern, told, reads on its way, and once its session
+// refused it no carry of the seat does.
+#[tokio::test]
+async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let _stops = Stops(room.stopped.clone());
+    heron_given(dir.path());
+    let said = seat_asks(&room, carry_to("tern")).await;
+    assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
+    assert!(
+        matches!(room.none_on_way("01b2", "7WRKR1"), Err(OnWay::Told(_))),
+        "told and neither gone nor refused, it is on its way"
+    );
+    its_session_refuses(dir.path());
+    assert!(
+        room.none_on_way("01b2", "7WRKR1").is_ok(),
+        "refused by its session, it is on its way no more"
+    );
 }
 
 // Where the carries kept here can't be read, which of the seat's are
