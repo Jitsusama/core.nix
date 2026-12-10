@@ -157,9 +157,12 @@ impl Maker {
 /// ([`Passing::let_in_by_a_way`]).
 #[derive(Debug)]
 enum Pinned {
-    /// Nothing the line that let it in names a machine for: a hand,
-    /// a dial, or a way whose line names none.
+    /// No way: a hand's key, or this machine's own dial.
     ByNone,
+    /// A way passed on by a machine the line that let it in doesn't
+    /// name ([`Passing::let_in_by_a_way_naming_none`]): no way kept
+    /// is known to be the key's, and none is looked for.
+    ByAWay,
     /// A way this machine passed on, which is yet to be found among
     /// the ways kept.
     PassedOn(String),
@@ -189,8 +192,9 @@ pub struct Passing {
     /// way write a record anew or change the way held.
     named_ahead: bool,
     /// What the key that let the other end in was pinned from,
-    /// where the line that let it in names the machine that passed
-    /// a way on ([`Self::let_in_by_a_way`]).
+    /// where the line that let it in says a way passed on, naming
+    /// the machine that passed it ([`Self::let_in_by_a_way`]) or
+    /// none ([`Self::let_in_by_a_way_naming_none`]).
     pinned: Pinned,
     /// Whether the link's log was told that ways are let go over it.
     let_go: bool,
@@ -257,13 +261,28 @@ impl Passing {
     /// machine's own takes it past its maker's silence, and the
     /// way does not. Told once, as the link begins: a key lets a
     /// link in the once, and the way is looked for then
-    /// ([`Self::pin`]). A line that names no machine tells nothing
-    /// here, and its end is vouched for as any other, by whatever
-    /// record stands: what writes such lines from before they
-    /// named one still links its rooms.
+    /// ([`Self::pin`]). A line that names no machine tells of none
+    /// ([`Self::let_in_by_a_way_naming_none`]).
     pub fn let_in_by_a_way(&mut self, passer: &str) {
         self.pinned = Pinned::PassedOn(passer.to_owned());
         self.pin(now(), None);
+    }
+
+    /// Tells that the key which let the other end in was pinned
+    /// from a way passed on to this machine, by a line that names
+    /// no machine as having passed it: what wrote such lines before
+    /// they named one says the word `1`. No way kept is known to be
+    /// that key's, so its end is vouched for by whatever record
+    /// stands, as one a hand's key let in is: rooms whose keys were
+    /// written so still pass ways on among themselves. It is a
+    /// way's key all the same, some machine's word and no hand's,
+    /// so a maker kept on an end's own first word vouches for it no
+    /// more than for one whose line names its passer
+    /// ([`Self::vouched`]): read as no way's key, it was the one
+    /// such key that maker's saying of a way still bore out (our
+    /// council on the cut, 000067: F56, F67, F71).
+    pub fn let_in_by_a_way_naming_none(&mut self) {
+        self.pinned = Pinned::ByAWay;
     }
 
     /// Finds the way the other end's key was pinned from, where a
@@ -796,7 +815,7 @@ impl Passing {
             return false;
         };
         let its_keys = match &self.pinned {
-            Pinned::ByNone => true,
+            Pinned::ByNone | Pinned::ByAWay => true,
             Pinned::To(way) => *way == held.way,
             Pinned::PassedOn(_) | Pinned::Gone => false,
         };

@@ -3963,7 +3963,9 @@ enum Lending {
 /// the ways kept speak against it ([`reached::Unheld`]), over which
 /// the end neither says nor keeps any. It is told which machine
 /// passed on the way that pinned the key the other end came in by,
-/// where its line names one ([`ways::Passing::let_in_by_a_way`]).
+/// where its line names one ([`ways::Passing::let_in_by_a_way`]),
+/// and that a way's key let it in where the line names none
+/// ([`ways::Passing::let_in_by_a_way_naming_none`]).
 fn ways_of(
     starting: Option<&Starting>,
     membership: &impl Membership,
@@ -3983,8 +3985,14 @@ fn ways_of(
     // that passed it on: where the line that let it in names that
     // machine, the passing finds the way by it, and holds what
     // vouches for the end to that very way.
-    if let Some(passer) = membership.passed_on_by() {
-        passing.let_in_by_a_way(passer);
+    // One whose line names none is a way's key all the same, and
+    // no hand's.
+    match membership.passed_on_by() {
+        Some(passer) => passing.let_in_by_a_way(passer),
+        None if membership.pinned() == membership::Pinned::FromAWay => {
+            passing.let_in_by_a_way_naming_none();
+        }
+        None => {}
     }
     Some(Box::new(passing))
 }
@@ -9867,9 +9875,17 @@ impl<S: Store> End<S> {
         else {
             return false;
         };
+        // The record is read before its mark is looked for, as
+        // whatever weighs a name by it reads the two: the mark is
+        // laid first, so a record a first word lays between the
+        // reads is never taken as laid with the machine. Read the
+        // other way about, one such frame's end was held to its
+        // name ahead on a first word (the owner's seat, 2d347783,
+        // 10 December 2026).
         let places = exchange.places();
+        let made = places.maker().ok().flatten();
         let laid = matches!(places.maker_said_first(), Ok(false));
-        laid && (places.maker().ok().flatten()).is_some_and(|made| made == passer)
+        laid && made.is_some_and(|made| made == passer)
     }
 
     /// Whether the other end is a sibling a pinned key proved: both
