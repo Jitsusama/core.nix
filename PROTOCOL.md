@@ -9347,17 +9347,25 @@ unanswered, and that was refused then: the link that dropped had
 taken the first and may have handed it on, so it is told as an
 ask that went and has no answer, with the refusal's words in it,
 and never as that refusal, whatever those words are. A name an
-ask went out by unanswered stays so: the node keeps in its record
-of carries that a start under it went to a link and was never
-answered (`unanswered`), so a start a later carrying asks under
-that name counts as gone to a link for a week from then, by a node
-started since too, whatever it is answered and wherever it is
-refused. Where that record can't be read, a carry's start counts
-so as well. Until 10 December 2026 only the node's memory held the
-name, for an hour and while it ran, so a later carry this node
-refused or placed nowhere read as never sent, though the first ask
-may run where it went. A node stopped while its first ask is out
-keeps no such line. A harness
+ask went out by unanswered stays so: a node keeps in its record of
+carries that a start of a carry it carries on went to a link under
+that name and was never answered (`unanswered`), so a start asked
+under it by a carry that began before the line was said counts as
+gone to a link, past the hour the node's memory holds the name,
+whatever it is answered and wherever it is refused. That is a
+carry told beside the one that asked, before the session left. A
+carry that began after the line was said reads nothing in it: a
+carry takes only a done file written since it began, so the line
+speaks of a leaving before it, since which the session ran here
+again. Where that record can't be read, a carry's start counts as
+gone to a link as well. Until 10 December 2026 only the node's
+memory held the name, for an hour, so a carry beside the first
+that this node refused or placed nowhere past that hour read as
+never sent, though the first ask may run where it went. For some
+hours of that day a line counted for a week whatever carry read
+it, which kept a session that had run here again from being
+brought back. A node stopped while its first ask is out keeps no
+such line. A harness
 that doesn't know the step
 refuses the session's log as carried away, so the node starts such a
 session only where its carry's line keeps `start-unsent` among
@@ -10891,9 +10899,9 @@ it placed it anywhere: for the person's stop of agents' starts
 here, made once the carry was kept, or where whether that stop
 stands can't be told, or by the limits pacing agents. Not so one
 asked again under a name an earlier ask went out by unanswered, or
-under one the record of carries keeps as left unanswered: the
-first ask may have begun it there, so this node's refusal of a
-later one proves nothing. Until 10
+under one the record of carries keeps as left unanswered since
+this carry began: the first ask may have begun it there, so this
+node's refusal of a later one proves nothing. Until 10
 December 2026 such a start was counted among no starts that began
 nowhere, so a stop made while a session left closed it for good. A
 whole carry asks a

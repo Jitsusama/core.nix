@@ -6080,8 +6080,13 @@ const HELD_HERE_WITHIN: Duration = through::HELD_ASKED;
 struct CarryStarts(Mutex<StartsCame>);
 
 /// What [`CarryStarts`] counts.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct StartsCame {
+    /// When the carry began, before any session of it was told: a
+    /// name the record of carries keeps as left unanswered counts
+    /// for this carry only where it was said since
+    /// ([`Shared::named_before`]).
+    since: jiff::Timestamp,
     /// The starts asked and answered.
     asked: u32,
     /// Those of them that didn't start and began nowhere: this node
@@ -6110,7 +6115,36 @@ struct StartsCame {
     unkept: Option<String>,
 }
 
+impl Default for StartsCame {
+    /// Those of a carry that begins now.
+    fn default() -> Self {
+        Self {
+            since: jiff::Timestamp::now(),
+            asked: 0,
+            nowhere: 0,
+            nowhere_yet: false,
+            sent: false,
+            started: false,
+            unkept: None,
+        }
+    }
+}
+
 impl CarryStarts {
+    /// Those of a carry that began at `began`.
+    fn of_one_begun(began: jiff::Timestamp) -> Self {
+        let came = StartsCame {
+            since: began,
+            ..StartsCame::default()
+        };
+        Self(Mutex::new(came))
+    }
+
+    /// When the carry began.
+    fn since(&self) -> jiff::Timestamp {
+        self.came().since
+    }
+
     fn came(&self) -> MutexGuard<'_, StartsCame> {
         self.0
             .lock()
@@ -20166,7 +20200,7 @@ impl<S: Store> Shared<S> {
         node.client = None;
         node.client_started = None;
         node.vouched = Some(Arc::new(vouched));
-        node.carry_starts = Some(Arc::default());
+        node.carry_starts = Some(Arc::new(CarryStarts::of_one_begun(began)));
         let (socket, here, stopped) = (
             self.node.clone(),
             self.machine.clone(),
@@ -22955,20 +22989,32 @@ impl<S: Store> Shared<S> {
     /// it, as gone to a link ([`CarryStarts::sent`]) where this
     /// node's record of carries keeps that a start under that name
     /// went to a link and was never answered
-    /// ([`kept::went_unanswered`]), within the week a failed carry
-    /// is looked for: that ask may have begun it where it went,
-    /// whatever this one comes to. The node's memory holds such a
-    /// name for an hour and while it runs ([`once`]); the record
-    /// holds it past both. Where the record can't be read the start
-    /// counts so too, and the log says so: a guess there could start
-    /// a session twice.
+    /// ([`kept::went_unanswered`]), said since this carry began:
+    /// that ask may have begun it where it went, whatever this one
+    /// comes to. The node's memory holds such a name for an hour
+    /// ([`once`]); the record holds it past that, for a carry told
+    /// beside the one that asked, before the session left. Where
+    /// the record can't be read the start counts so too, and the
+    /// log says so: a guess there could start a session twice.
+    ///
+    /// A line said before this carry began counts for nothing. A
+    /// carry takes only a done file written since it began
+    /// ([`through::Through::since`]), so such a line speaks of an
+    /// older leaving, since which the session ran here again, and
+    /// bringing it back puts back only what stood before this
+    /// carry. Until 10 December 2026 any line of the week counted,
+    /// by a node started again too, so one start left unanswered
+    /// kept every later carry of that session to that machine from
+    /// bringing it back, and a line under a quest's own trees'
+    /// start did so to each session of a later whole carry. A node
+    /// started again carries on no carry it began before, each
+    /// being carried on as its ask is answered ([`Self::carry_on`]),
+    /// so no carry meets a line of an earlier run that is its own.
     fn named_before(&self, starts: &CarryStarts, name: Option<&str>) {
         let Some(name) = name else {
             return;
         };
-        let now = jiff::Timestamp::now();
-        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
-        match kept::went_unanswered(&self.carries, name, since) {
+        match kept::went_unanswered(&self.carries, name, starts.since()) {
             Ok(false) => starts.goes_by(name),
             Ok(true) => starts.sent(),
             Err(error) => {
@@ -22995,8 +23041,8 @@ impl<S: Store> Shared<S> {
         let line = kept::unanswered(&name, jiff::Timestamp::now());
         if let Err(error) = ordered::keep(&self.carries, &line) {
             said!(
-                "that a carry's start went to a link unanswered couldn't be kept, so a \
-                 node started again counts a later ask of it as a first: {error}"
+                "that a carry's start went to a link unanswered couldn't be kept, so its \
+                 name is held by this node's memory alone, for an hour: {error}"
             );
         }
     }

@@ -390,10 +390,11 @@ const UNANSWERED: &str = "unanswered";
 /// a start a carry asked under `name` went to a link that took it
 /// and answered nothing, or was asked again where one had, said at
 /// `at`: it may have begun where it went, whatever a later ask
-/// under that name is answered, so a later carrying counts a start
-/// under it as gone to a link ([`went_unanswered`]), by a node
-/// started again too. It holds no `session`, so a reader of the
-/// carries, of any age, takes it for no carry.
+/// under that name is answered, so a carry that began before then
+/// counts a start under it as gone to a link ([`went_unanswered`]),
+/// past the hour the node's memory holds the name. It holds no
+/// `session`, so a reader of the carries, of any age, takes it for
+/// no carry.
 #[must_use]
 pub fn unanswered(name: &str, at: jiff::Timestamp) -> Value {
     serde_json::json!({ UNANSWERED: name, "said": at.to_string() })
