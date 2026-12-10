@@ -1,0 +1,151 @@
+//! A start whose asker hung up before anything began it.
+//!
+//! A lead's row of 10 December 2026: the shell ends a start's asker
+//! after half a minute and then starts a holder of its own, so a
+//! node that still began that start, as a slow node did in the first
+//! minute after a boot, left two programs on one session's log. The
+//! node looks at the asker's end of the connection once more, last
+//! of all before a holder is begun here or the start is asked of
+//! another machine, and begins nothing for one that hung up. One
+//! that only ended its own saying still reads, so it is begun and
+//! answered; and one asked under a name is begun all the same, since
+//! its asker may ask again under that name and is answered the one
+//! that landed.
+//!
+//! Each asker here writes its ask whole and hangs up before this
+//! thread, the node's too, runs anything else, so the node reads an
+//! ask whose asker is gone already, however the room is loaded.
+
+use super::*;
+use tokio::io::AsyncWriteExt;
+use tokio::net::UnixStream;
+
+/// Skiff's node on `socket`, run until what is answered first is
+/// dropped, holding each start by a holder that lands it at once and
+/// writes a line for each it began in the file answered second. Its
+/// asker is this process, read as the person's shell.
+fn skiff_holding(dir: &Path, socket: &Path) -> (impl Sized, PathBuf) {
+    let (holder, began_in, gate) = gated_holder(dir);
+    fs::write(&gate, "").expect("each start may land at once");
+    let holds = Starter {
+        program: holder,
+        scope: start::Scope::None,
+        kit: None,
+        worker_socket: None,
+    };
+    let running = node(
+        &Memory::default(),
+        "skiff",
+        Vec::<Piped>::new(),
+        Some(holds),
+        socket,
+    );
+    asks_as_person(socket);
+    (running, began_in)
+}
+
+/// Asks the node at `socket` for `request` on a connection of its
+/// own, a line as a client writes it, and answers that connection
+/// with nothing read from it.
+async fn said_to(socket: &Path, request: &Request) -> UnixStream {
+    let mut asking = UnixStream::connect(socket)
+        .await
+        .expect("the node's socket is open");
+    let mut line = serde_json::to_vec(request).expect("a request is JSON");
+    line.push(b'\n');
+    asking
+        .write_all(&line)
+        .await
+        .expect("the ask is written whole");
+    asking
+}
+
+/// The newest line of the book of starts beside `socket`, once it
+/// keeps one: how the one start asked there ended, which the node
+/// writes as it ends and not before.
+async fn booked(socket: &Path) -> Value {
+    let book = socket.with_file_name("starts.jsonl");
+    let kept = async {
+        loop {
+            let lines = fs::read_to_string(&book).unwrap_or_default();
+            let last = lines.lines().last().map(serde_json::from_str::<Value>);
+            if let Some(Ok(line)) = last {
+                break line;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, kept)
+        .await
+        .expect("the start is booked as it ended")
+}
+
+/// Whether the node's log on this thread says a start began nothing
+/// for an asker that hung up.
+fn said_its_asker_hung_up() -> bool {
+    crate::lines::said()
+        .iter()
+        .any(|line| line.contains("its asker hung up before anything began it"))
+}
+
+// The row itself: the asker is gone before the node reads its ask,
+// so no holder is begun, the book keeps why, and the log says it.
+#[tokio::test]
+async fn a_start_whose_asker_hung_up_before_it_began_begins_no_holder() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_running, began_in) = skiff_holding(dir.path(), &socket);
+
+    drop(said_to(&socket, &once_here(None)).await);
+
+    let line = booked(&socket).await;
+    assert_eq!(began(&began_in), 0, "no holder is begun: {line}");
+    assert_eq!(line["held"], Value::Null, "nor is one booked: {line}");
+    let why = line["refused"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("its asker hung up before anything began it"),
+        "the book keeps why nothing began: {line}"
+    );
+    assert!(
+        said_its_asker_hung_up(),
+        "and the log says it: {:?}",
+        crate::lines::said()
+    );
+}
+
+// A start that would go to another machine is not asked of it: the
+// book keeps the same why, where a start sent would be kept as
+// tern's silence, or as begun there. Kept as refused each time, as
+// a start that began nothing is, so it spends none of the limits.
+#[tokio::test]
+async fn a_start_whose_asker_hung_up_is_asked_of_no_other_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+    let Request::Start(mut asked) = once_here(None) else {
+        panic!("a start is asked");
+    };
+    asked.work.needs.push(Need::Machine("tern".to_owned()));
+
+    drop(said_to(&socket, &Request::Start(asked)).await);
+
+    let line = booked(&socket).await;
+    let why = line["refused"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("its asker hung up before anything began it"),
+        "the book keeps why nothing was asked of tern: {line}"
+    );
+    // Whatever skiff said to tern before the book was written is
+    // read by now, and none of it is the start.
+    let sent = async {
+        loop {
+            let line = tern.lines.next_line().await.expect("skiff is read");
+            let line = line.expect("skiff's link stands");
+            if let Ok(link::Frame::Start { start, .. }) = serde_json::from_str(&line) {
+                break start;
+            }
+        }
+    };
+    let sent = tokio::time::timeout(Duration::from_millis(200), sent).await;
+    assert!(sent.is_err(), "tern is asked for no start: {sent:?}");
+}
