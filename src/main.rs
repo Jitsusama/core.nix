@@ -5741,9 +5741,8 @@ const REFUSED_TAIL: u64 = 64 * 1024;
 /// refusal is answered, so it reads the end of one file and writes
 /// one line, and waits on nothing else.
 fn refused_names_kept(state: PathBuf, keyed: &Keyed) {
-    let key = keyed
-        .kept_as()
-        .map(|(far, pinned)| (far.to_owned(), pinned));
+    let first = |far: &str| far.chars().take(REFUSED_FROM_MOST).collect::<String>();
+    let key = keyed.kept_as().map(|(far, pinned)| (first(far), pinned));
     link::copies::keep_refusals_by(move |said, why| {
         let now = jiff::Timestamp::now();
         let key = key.as_ref().map(|(far, pinned)| (far.as_str(), *pinned));
@@ -6130,7 +6129,8 @@ enum Unopened {
         /// nor of what is held where.
         said: String,
         /// What is kept of it among the keys refused, for the person
-        /// of this machine: the whole of why.
+        /// of this machine: all of why, cut as any kept refusal's is
+        /// ([`keep_refused`]).
         kept: String,
     },
     /// The maker's key asked for what isn't there to open now.
@@ -6568,26 +6568,53 @@ impl Raw {
 }
 
 /// The most of what a key asked that a kept refusal holds, in
-/// characters, and the most of why, which may say what was asked
-/// again: a key asks whatever it likes, and a line longer than the
-/// end of the file a refused name's pacing reads would leave it
-/// nothing whole to read ([`refused_lately`]).
+/// characters, the most of why, which may say what was asked
+/// again, and the most of the name the key's line gives: a key
+/// asks whatever it likes, a line a way passed on names whatever
+/// that way said, and a line longer than the end of the file a
+/// refused name's pacing reads would leave it nothing whole to
+/// read ([`refused_lately`]).
 const REFUSED_ASK_MOST: usize = 512;
 const REFUSED_WHY_MOST: usize = 2048;
+const REFUSED_FROM_MOST: usize = 200;
+
+/// What stands between the two ends kept of words cut in their
+/// middle ([`both_ends`]).
+const CUT: &str = " [cut] ";
+
+/// `words` whole where they are no longer than `most` characters,
+/// and else what opens them and what ends them, `most` characters
+/// in all with [`CUT`] between. A refusal says what was asked at
+/// one end of why and the reason at the other, in whichever order
+/// its sentence has them, so neither end is the one to lose.
+fn both_ends(words: &str, most: usize) -> String {
+    let all = words.chars().count();
+    if all <= most {
+        return words.to_owned();
+    }
+    let kept = most.saturating_sub(CUT.chars().count());
+    let (opens, ends) = (kept - kept / 2, kept / 2);
+    let head: String = words.chars().take(opens).collect();
+    let tail: String = words.chars().skip(all - ends).collect();
+    format!("{head}{CUT}{tail}")
+}
 
 /// Keeps, in `state`'s `refused-keys.jsonl`, that `from`'s key asked
-/// `original` and was refused for `why`, a JSON line each: what was
-/// asked to its first [`REFUSED_ASK_MOST`] characters beside its
-/// whole length (`asked_chars`), and why to its first
-/// [`REFUSED_WHY_MOST`].
+/// `original` and was refused for `why`, a JSON line each: the name
+/// to its first [`REFUSED_FROM_MOST`] characters, what was asked to
+/// its first [`REFUSED_ASK_MOST`] beside its whole length
+/// (`asked_chars`), and why whole or by its two ends
+/// ([`both_ends`]), [`REFUSED_WHY_MOST`] at most, beside its whole
+/// length (`why_chars`).
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
     let first = |words: &str, most| words.chars().take(most).collect::<String>();
     let line = serde_json::json!({
         "at": jiff::Timestamp::now().to_string(),
-        "from": from,
+        "from": first(from, REFUSED_FROM_MOST),
         "asked": original.map(|asked| first(asked, REFUSED_ASK_MOST)),
         "asked_chars": original.map(|asked| asked.chars().count()),
-        "why": first(why, REFUSED_WHY_MOST),
+        "why": both_ends(why, REFUSED_WHY_MOST),
+        "why_chars": why.chars().count(),
     });
     refusal_kept(state, &line);
 }
@@ -11667,6 +11694,140 @@ mod tests {
             (chars("asked"), &line["asked_chars"], chars("why")),
             (Some(512), &serde_json::json!(100_000), Some(2048)),
             "its first 512 characters, its whole length, and why's first 2048"
+        );
+    }
+
+    /// The one line `state` keeps of a refusal.
+    fn one_refusal(state: &tempfile::TempDir) -> serde_json::Value {
+        let kept = std::fs::read_to_string(state.path().join("refused-keys.jsonl"))
+            .expect("the refusal is kept");
+        serde_json::from_str(kept.trim_end()).expect("one JSON line")
+    }
+
+    // Our council on the change that cut a kept refusal short
+    // (000066, four findings) and the lead: why was cut from its
+    // front, and a refusal's why opens with what was asked, so for
+    // a long ask the line held the ask twice and lost the reason.
+    #[test]
+    fn a_long_asks_refusal_keeps_the_reason_whichever_end_of_why_says_it() {
+        let asked = "a".repeat(100_000);
+        for (why, opens, ends) in [
+            (
+                format!("{asked:?} isn't plain words, which a node asks in"),
+                "\"aaaa",
+                "isn't plain words, which a node asks in",
+            ),
+            (
+                format!("a node asks in plain words, which this isn't: {asked:?}"),
+                "a node asks in plain words, which this isn't: ",
+                "aaaa\"",
+            ),
+        ] {
+            let state = refusals_of(&[]);
+            super::keep_refused(state.path(), "osprey", Some(&asked), &why);
+            let line = one_refusal(&state);
+            let kept = line["why"].as_str().expect("why is kept");
+            assert!(
+                kept.starts_with(opens) && kept.ends_with(ends),
+                "what opens why and what ends it are both kept: {}…{}",
+                &kept[..60],
+                &kept[kept.len() - 60..]
+            );
+            assert!(
+                kept.contains(" [cut] ") && kept.chars().count() == 2048,
+                "with what was cut marked between, 2048 characters in all"
+            );
+            assert_eq!(
+                line["why_chars"],
+                serde_json::json!(why.chars().count()),
+                "beside its whole length"
+            );
+        }
+        let state = refusals_of(&[]);
+        super::keep_refused(state.path(), "osprey", None, "a short why");
+        let line = one_refusal(&state);
+        assert_eq!(
+            (&line["why"], &line["why_chars"]),
+            (&serde_json::json!("a short why"), &serde_json::json!(11)),
+            "a why no longer than that is kept whole"
+        );
+    }
+
+    // The same council: the name a key's line gives was kept whole,
+    // and for a line a way passed on that name is another machine's
+    // word, as long as it likes.
+    #[test]
+    fn the_name_a_keys_line_gives_is_kept_cut_short_too() {
+        let state = refusals_of(&[]);
+        super::keep_refused(state.path(), &"o".repeat(5000), None, "why");
+        let from = one_refusal(&state)["from"].as_str().map(str::len);
+        assert_eq!(from, Some(200), "its first 200 characters");
+    }
+
+    // The tests' keeper's rows and our council's (000066) on the
+    // change that cut a kept refusal short, each held before the
+    // change beside it: nothing told a way's key from a hand's in
+    // what is kept; the cut was tried with letters of one byte
+    // alone; no line was dated at now itself; nothing held a kept
+    // line under what the pacing reads.
+    #[test]
+    fn a_key_is_kept_as_a_hands_a_ways_or_the_copies_machines_by_its_line() {
+        use super::Keyed;
+        let far = || "osprey".to_owned();
+        assert_eq!(
+            [
+                Keyed::ByNone.kept_as(),
+                Keyed::ByAHand(far()).kept_as(),
+                Keyed::FromAWay(far()).kept_as(),
+                Keyed::KeepsCopies(far()).kept_as(),
+            ],
+            [
+                None,
+                Some(("osprey", "hand")),
+                Some(("osprey", "way")),
+                Some(("osprey", "copies")),
+            ],
+            "each kind of line says its own word"
+        );
+    }
+
+    #[test]
+    fn what_a_key_asked_is_cut_by_its_letters_however_many_bytes_each_is() {
+        let state = refusals_of(&[]);
+        let (asked, why) = ("\u{e9}".repeat(600), "\u{1}".repeat(100_000));
+        super::keep_refused(state.path(), "osprey", Some(&asked), &why);
+        let line = one_refusal(&state);
+        let asked = line["asked"].as_str().map(|kept| kept.chars().count());
+        assert_eq!(
+            (asked, &line["asked_chars"]),
+            (Some(512), &serde_json::json!(600)),
+            "512 letters of two bytes each, beside how many there were"
+        );
+        let kept = std::fs::metadata(state.path().join("refused-keys.jsonl"))
+            .expect("the file of refusals")
+            .len();
+        assert!(
+            kept < super::REFUSED_TAIL / 2,
+            "a line of nothing but letters written six bytes each stays well within what \
+             the pacing reads: {kept}"
+        );
+        let nothing = refusals_of(&[]);
+        super::keep_refused(nothing.path(), "osprey", None, "why");
+        let line = one_refusal(&nothing);
+        assert_eq!(
+            (&line["asked"], &line["asked_chars"]),
+            (&serde_json::Value::Null, &serde_json::Value::Null),
+            "a key that asked nothing has no ask and no length kept"
+        );
+    }
+
+    #[test]
+    fn a_refusal_dated_at_now_itself_hushes_its_name() {
+        let now = jiff::Timestamp::now();
+        let state = refusals_of(&[refused_name(None, "tern", (0, now))]);
+        assert!(
+            lately(&state, None, "tern", now),
+            "a line of this very moment is one of the hour past"
         );
     }
 
