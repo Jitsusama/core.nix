@@ -2,6 +2,7 @@
 
 use crate::activity::Process;
 use crate::clock::{Awake, local};
+use crate::parks::Parks;
 use crate::plan::{Candidate, Class};
 use crate::snapshots::Boot;
 use regex_lite::Regex;
@@ -29,7 +30,7 @@ pub struct Workspace {
 // README has to say the quest is over before its workspace is taken whole,
 // and while it's open only what its tmp/ left unwritten goes (survey's
 // offer_workspaces).
-static QUEST_ID: LazyLock<Regex> =
+pub(crate) static QUEST_ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:QEST-\d{8}-)?[0-9A-Z]{6}$").unwrap());
 static FIELD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^(status|updated|priority):[ \t]*(\S+)[ \t]*$").unwrap());
@@ -354,8 +355,22 @@ impl Record {
 /// process as the kernel started it.
 #[derive(Deserialize)]
 struct Session {
+    /// The session's own name, which its record's file carries too.
+    #[serde(rename = "sessionId")]
+    id: Option<String>,
     quest: Option<String>,
     process: Option<Started>,
+}
+
+impl Session {
+    /// Whether `parks` says the session is parked: its record goes on
+    /// naming the quest it had loaded, so a marker that says less of its
+    /// quest than it should still holds it, by its session's record.
+    fn rests(&self, parks: &Parks) -> bool {
+        self.id
+            .as_ref()
+            .is_some_and(|session| parks.sessions.contains(session))
+    }
 }
 
 /// A pi host's roster: the conversations it holds, each naming the quest
@@ -415,96 +430,6 @@ fn resting(rosters: Option<&Path>, parks: &Parks) -> HashSet<String> {
     let mut resting = rosters.map_or_default(hosted_sessions);
     resting.extend(parks.sessions.iter().cloned());
     resting
-}
-
-/// How long a park holds what its session worked on, in wall seconds: a
-/// session parked and never woken ages out, and its quest's scratch
-/// with it.
-const PARK_HOLDS: f64 = 7.0 * 86_400.0;
-
-/// What a session leaves as it parks: the harness ends an idle session's
-/// process, to start it again when something needs it, and until then a
-/// marker names the session and the quest it had loaded.
-#[derive(Deserialize)]
-struct Marker {
-    session: Option<String>,
-    quest: Option<String>,
-}
-
-/// The sessions parked now and the quests they had loaded, as the
-/// harness's markers say.
-#[derive(Debug, Default, PartialEq)]
-pub struct Parks {
-    pub sessions: HashSet<String>,
-    pub quests: HashSet<String>,
-    /// The markers that told less than one should: those that couldn't be
-    /// read, the folder of them where that can't be, and those naming a
-    /// quest there's no README of. Each keeps no less than a guard that
-    /// read no marker kept, and a survey's line counts them.
-    pub untold: Vec<PathBuf>,
-}
-
-/// What the markers in `parked` say is parked now, each a JSON file
-/// named for its session. On 10 December a guard took 2,511 entries a
-/// quest had left beside its `tmp/` while its session was parked: a
-/// parked session runs no process, and no host's roster need hold it, so
-/// its quest read as nobody's. A marker holds from the boot it was
-/// written in, as the harness reads one, since what would wake its
-/// session goes with the machine; and for a week from its writing, so a
-/// session parked and forgotten still ages out. A Mac's boot is its
-/// clock's zero, so there the week alone ends one, as for the harness,
-/// which a Mac tells of no boot either. A link is no marker.
-/// `quests` is where each quest's README is; `booted` and `now` are wall
-/// seconds.
-pub fn parks(parked: &Path, quests: &Path, booted: f64, now: f64) -> Parks {
-    let mut found = Parks::default();
-    let entries = match fs::read_dir(parked) {
-        Ok(entries) => entries,
-        // No folder holds no marker, as on a machine whose sessions never
-        // park.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
-        Err(_) => {
-            found.untold.push(parked.to_path_buf());
-            return found;
-        }
-    };
-    for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
-        if path.extension().is_none_or(|extension| extension != "json") {
-            continue;
-        }
-        // One gone since it was listed is a session woken, which its
-        // record or its host's roster now says.
-        let Ok(metadata) = fs::symlink_metadata(&path) else {
-            continue;
-        };
-        let written = metadata
-            .modified()
-            .ok()
-            .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
-            .map(|since| since.as_secs_f64());
-        let holds = written.is_some_and(|written| written >= booted && now - written <= PARK_HOLDS);
-        if !metadata.is_file() || !holds {
-            continue;
-        }
-        // A marker that can't be read names nobody, so keeps what a guard
-        // that read none kept, and is counted.
-        let marker = fs::read(&path)
-            .ok()
-            .and_then(|text| serde_json::from_slice::<Marker>(&text).ok());
-        let Some(marker) = marker else {
-            found.untold.push(path);
-            continue;
-        };
-        found.sessions.extend(marker.session);
-        if let Some(quest) = marker.quest {
-            if !QUEST_ID.is_match(&quest) || !quests.join(&quest).join("README.md").is_file() {
-                found.untold.push(path);
-            }
-            found.quests.insert(quest);
-        }
-    }
-    found.untold.sort();
-    found
 }
 
 /// A session's process: its pid, the boot it ran in, and when it started,
@@ -577,7 +502,8 @@ fn lstart(token: &str) -> Option<f64> {
 
 /// The quests a live session works on now, read from the harness's
 /// session records in `sessions` and the hosts' rosters in `rosters`, with
-/// those `parks` says a parked session had loaded, or
+/// those `parks` says a parked session had loaded and those the record
+/// of a session parked names, or
 /// none when the records are there but can't be read, since then any quest
 /// may be. On 16 November a laptop's guard took 188 entries of a quest's
 /// tmp/ while its session worked in it, a script written that evening among
@@ -602,10 +528,11 @@ pub fn worked_on(
         .filter_map(Result::ok)
         .filter_map(|entry| serde_json::from_slice::<Session>(&fs::read(entry.path()).ok()?).ok())
         .filter(|session| {
-            session
-                .process
-                .as_ref()
-                .is_some_and(|process| process.runs(processes, boot))
+            session.rests(parks)
+                || session
+                    .process
+                    .as_ref()
+                    .is_some_and(|process| process.runs(processes, boot))
         })
         .filter_map(|session| session.quest);
     live.extend(working);
@@ -625,8 +552,9 @@ pub fn worked_on(
 /// not: its record names the host's process, which a crash or a restart
 /// ends for a moment, and the host resumes everything its roster holds
 /// when it starts. So does a session `parks` says is parked, which is
-/// started again when something needs it. With no records to read, every quest may be worked on,
-/// so none is idle.
+/// started again when something needs it, by the quest its marker names
+/// and the one its record does. With no records to read, every quest may
+/// be worked on, so none is idle.
 pub fn idle_trees(
     quests: &Path,
     sessions: &Path,
@@ -641,10 +569,11 @@ pub fn idle_trees(
         .filter_map(Result::ok)
         .filter_map(|entry| serde_json::from_slice::<Session>(&fs::read(entry.path()).ok()?).ok())
         .filter(|session| {
-            session.process.as_ref().is_some_and(|process| {
-                process.boot.as_deref() == Some(boot)
-                    && process.ticks.is_none_or(|ticks| alive(process.pid, ticks))
-            })
+            session.rests(parks)
+                || session.process.as_ref().is_some_and(|process| {
+                    process.boot.as_deref() == Some(boot)
+                        && process.ticks.is_none_or(|ticks| alive(process.pid, ticks))
+                })
         })
         .filter_map(|session| session.quest)
         .collect();

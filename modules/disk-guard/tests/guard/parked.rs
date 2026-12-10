@@ -8,9 +8,11 @@
 use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at, touch};
 use crate::discover::{dir, file};
 use crate::survey::{DAY, config, now, offers, real, written_ago};
+use disk_guard::clock::{Awake, Tick};
 #[cfg(target_os = "linux")]
 use disk_guard::config::Config;
-use disk_guard::workspaces::{Parks, held_trees, idle_trees, parks, unheld_trees};
+use disk_guard::parks::{Lingering, Parks, read, read_each};
+use disk_guard::workspaces::{held_trees, idle_trees, unheld_trees};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -55,7 +57,10 @@ fn set(names: &[&str]) -> HashSet<String> {
 // A quest whose session is parked keeps what a quest a live session works
 // on keeps: all it left beside tmp/, and in tmp/ what it wrote within two
 // days. One parked over a week ago, or whose session ended with no marker,
-// gives both up, as a quest nobody works on does.
+// gives both up, as a quest nobody works on does. So it is with no folder
+// of sessions' records, and with none named: the markers alone then say
+// who is at work, and take nothing from a quest they don't name. A marker
+// that says nothing of its quest holds it by its session's record.
 #[test]
 fn a_quest_whose_session_is_parked_keeps_what_it_left() {
     let home = tempfile::tempdir().unwrap();
@@ -64,52 +69,77 @@ fn a_quest_whose_session_is_parked_keeps_what_it_left() {
     let workspaces = dir(&home.join("workspaces"));
     let sessions = dir(&home.join("sessions"));
     let parked = dir(&home.join("parked"));
-    let left = |id: &str| {
+    let left = |id: &str, session: &str| {
         going(&quests, id);
         // Its record names a process that has ended, as a park leaves it.
-        file(
-            &sessions.join(format!("{id}.json")),
-            &format!(r#"{{"quest":"{id}","process":{{"pid":42,"startTicks":500}}}}"#),
+        let record = format!(
+            r#"{{"sessionId":"{session}","quest":"{id}","process":{{"pid":42,"startTicks":500}}}}"#
         );
+        file(&sessions.join(format!("{session}.json")), &record);
         left_lately(&dir(&workspaces.join(id)))
     };
-    let resting = left("QEST-20200101-PARKED");
+    let resting = left("QEST-20200101-PARKED", "s-parked");
     marker(&parked, "s-parked", "QEST-20200101-PARKED");
-    let forgotten = left("QEST-20200101-FORGOT");
+    let forgotten = left("QEST-20200101-FORGOT", "s-forgot");
     let old = marker(&parked, "s-forgot", "QEST-20200101-FORGOT");
     written_ago(&old, 7.5 * DAY);
-    let ended = left("QEST-20200101-ENDEDA");
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
-            "sessions": "{}", "parked": "{}" }}"#,
-        workspaces.display(),
-        quests.display(),
-        sessions.display(),
-        parked.display()
-    ));
-    let found = offers(&config, &[], &|_| false);
-    let offered: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
-    for path in &resting {
-        assert!(
-            !offered.contains(&path),
-            "a parked session's quest gave up {}: {offered:?}",
-            path.display()
-        );
-    }
-    for path in forgotten.iter().chain(&ended) {
-        assert!(
-            offered.contains(&path),
-            "a quest nobody is parked on, or was within a week, kept {}: {offered:?}",
-            path.display()
-        );
+    let ended = left("QEST-20200101-ENDEDA", "s-ended");
+    let recorded = left("QEST-20200101-RECORD", "s-torn");
+    file(
+        &parked.join("s-torn.json"),
+        r#"{"session":"s-torn","quest":"#,
+    );
+    let source = |records: &str| {
+        config(&format!(
+            r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
+                {records} "parked": "{}" }}"#,
+            workspaces.display(),
+            quests.display(),
+            parked.display()
+        ))
+    };
+    let there = format!(r#""sessions": "{}","#, sessions.display());
+    let absent = format!(r#""sessions": "{}","#, home.join("absent").display());
+    for (records, by_record) in [
+        (there.as_str(), true),
+        (absent.as_str(), false),
+        ("", false),
+    ] {
+        let found = offers(&source(records), &[], &|_| false);
+        let offered: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
+        for path in &resting {
+            assert!(
+                !offered.contains(&path),
+                "a parked session's quest gave up {} with {records:?}: {offered:?}",
+                path.display()
+            );
+        }
+        for path in forgotten.iter().chain(&ended) {
+            assert!(
+                offered.contains(&path),
+                "a quest nobody is parked on kept {} with {records:?}: {offered:?}",
+                path.display()
+            );
+        }
+        for path in &recorded {
+            assert_eq!(
+                !offered.contains(&path),
+                by_record,
+                "a quest whose parked session's record names it, read or not ({by_record}), \
+                 kept or gave up {} wrongly with {records:?}: {offered:?}",
+                path.display()
+            );
+        }
     }
 }
 
-// A marker holds from the boot it was written in and for a week, names
-// its session and its quest, and is counted where it tells less than it
-// should: torn, or naming a quest there's no README of, which is held all
-// the same since holding more loses nothing. A link is no marker, and
-// only a `.json` file is one.
+// A marker holds from the boot it was written in and for a week awake.
+// Its session is the one its file is named for, whatever it holds, and
+// its quest the one it names, where there's a README of it. It's counted
+// where it tells less than it should: torn, too large to read, dated over
+// an hour ahead, or naming a quest there's no README of, which then isn't
+// held, since nothing of it could be. A link is no marker, and only a
+// `.json` file is one.
 #[test]
 fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
     let home = tempfile::tempdir().unwrap();
@@ -120,6 +150,7 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
     for id in ["QEST-20200101-HELDAA", "HELDBB", "QEST-20200101-BEFORE"] {
         going(&quests, id);
     }
+    going(&quests, "QEST-20200101-LARGEA");
     marker(&parked, "s-held", "QEST-20200101-HELDAA");
     marker(&parked, "s-bare", "HELDBB");
     written_ago(
@@ -131,10 +162,26 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
         &parked.join("s-unloaded.json"),
         r#"{"session":"s-unloaded","wake":"/run/wake"}"#,
     );
+    file(&parked.join("s-empty.json"), "{}");
+    file(
+        &parked.join("s-other.json"),
+        r#"{"quest":"QEST-20200101-BEFORE","session":7}"#,
+    );
     let lost = marker(&parked, "s-lost", "QEST-20200101-NOREAD");
     let odd = marker(&parked, "s-odd", "../quests/HELDBB");
     let torn = parked.join("s-torn.json");
     file(&torn, r#"{"session":"s-torn","quest":"#);
+    let listed = parked.join("s-listed.json");
+    file(&listed, r#"{"session":"s-listed","quest":["HELDBB"]}"#);
+    let ahead = marker(&parked, "s-ahead", "QEST-20200101-HELDAA");
+    written_ago(&ahead, -2.0 * 3600.0);
+    written_ago(&marker(&parked, "s-soon", "QEST-20200101-HELDAA"), -1800.0);
+    let large = parked.join("s-large.json");
+    let padding = " ".repeat(64 * 1024);
+    file(
+        &large,
+        &format!(r#"{{"session":"s-large",{padding}"quest":"QEST-20200101-LARGEA"}}"#),
+    );
     file(
         &parked.join("s-held.json.clearing"),
         r#"{"session":"s-aside","quest":"HELDBB"}"#,
@@ -142,34 +189,126 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
     let elsewhere = marker(&home, "s-linked", "QEST-20200101-BEFORE");
     std::os::unix::fs::symlink(&elsewhere, parked.join("s-linked.json")).unwrap();
     // Booted eight days ago, so the week is what ends the oldest.
-    let found = parks(&parked, &quests, at - 8.0 * DAY, at);
+    let found = read(&parked, &quests, (at - 8.0 * DAY, at), &Awake::default());
+    let held = [
+        "s-held",
+        "s-bare",
+        "s-week",
+        "s-unloaded",
+        "s-empty",
+        "s-other",
+        "s-lost",
+        "s-odd",
+        "s-torn",
+        "s-listed",
+        "s-ahead",
+        "s-soon",
+        "s-large",
+    ];
     assert_eq!(
         found,
         Parks {
-            sessions: set(&[
-                "s-held",
-                "s-bare",
-                "s-week",
-                "s-unloaded",
-                "s-lost",
-                "s-odd"
-            ]),
-            quests: set(&[
-                "QEST-20200101-HELDAA",
-                "HELDBB",
-                "QEST-20200101-NOREAD",
-                "../quests/HELDBB"
-            ]),
-            untold: vec![lost, odd, torn],
+            sessions: set(&held),
+            quests: set(&["QEST-20200101-HELDAA", "HELDBB", "QEST-20200101-BEFORE"]),
+            untold: vec![ahead, large, listed, lost, odd, torn],
         },
         "the markers of this boot and week weren't read as they say"
     );
-    let before = parks(&parked, &quests, at + 60.0, at + 120.0);
+    let before = read(&parked, &quests, (at + 3.0 * 3600.0, at), &Awake::default());
     assert_eq!(
         before,
         Parks::default(),
         "a marker from before the machine booted held something"
     );
+}
+
+// The week is counted awake, as every window of the guard's is: a marker
+// nine days old on a machine asleep for eight of them still holds, and
+// one the machine was awake a week past doesn't.
+#[test]
+fn a_marker_ages_only_while_the_machine_is_awake() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
+    let at = now();
+    going(&quests, "QEST-20200101-HELDAA");
+    written_ago(
+        &marker(&parked, "s-slept", "QEST-20200101-HELDAA"),
+        9.0 * DAY,
+    );
+    let moment = |wall: f64, monotonic: f64, suspended: f64| Tick {
+        wall,
+        monotonic,
+        suspended,
+        boot: "b".into(),
+    };
+    // Awake half a day, asleep eight, awake half a day.
+    let mut slept = Awake::default();
+    slept.observe(&moment(at - 9.0 * DAY, 0.0, 0.0));
+    slept.observe(&moment(at - 8.5 * DAY, 0.5 * DAY, 0.0));
+    slept.observe(&moment(at, DAY, 8.0 * DAY));
+    let clock = (at - 10.0 * DAY, at);
+    assert_eq!(
+        read(&parked, &quests, clock, &slept).sessions,
+        set(&["s-slept"]),
+        "a marker lost its hold to a week the machine slept through"
+    );
+    let mut woke = Awake::default();
+    woke.observe(&moment(at - 9.0 * DAY, 0.0, 0.0));
+    woke.observe(&moment(at, 9.0 * DAY, 0.0));
+    assert_eq!(
+        read(&parked, &quests, clock, &woke),
+        Parks::default(),
+        "a marker held past a week the machine was awake"
+    );
+}
+
+// What a marker held stays held five minutes past the marker's going, in
+// a daemon that reads them each minute: a session woken clears its marker
+// before its record says its new process runs.
+#[test]
+fn what_a_marker_held_lingers_five_minutes_past_its_going() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
+    going(&quests, "QEST-20200101-HELDAA");
+    let config = config(&format!(
+        r#""w": {{ "kind": "workspaces", "path": "{0}/w", "quests": "{0}/quests",
+                   "parked": "{0}/parked" }},
+           "bare": {{ "kind": "workspaces", "path": "{0}/w", "quests": "{0}/quests" }}"#,
+        home.display()
+    ));
+    let woken = marker(&parked, "s-woken", "QEST-20200101-HELDAA");
+    let reading = || read_each(&config, (0.0, now()), &Awake::default());
+    let held = Parks {
+        sessions: set(&["s-woken"]),
+        quests: set(&["QEST-20200101-HELDAA"]),
+        untold: Vec::new(),
+    };
+    let mut lingering = Lingering::default();
+    let mut first = reading();
+    lingering.hold(&mut first, 1000.0);
+    assert_eq!(
+        first.iter().collect::<Vec<_>>(),
+        [(&"w".to_owned(), &held)],
+        "the markers weren't read for the one source that names them"
+    );
+    fs::remove_file(woken).unwrap();
+    for (at, lingers) in [
+        (1060.0, true),
+        (1300.0, true),
+        (1301.0, false),
+        (1400.0, false),
+    ] {
+        let mut later = reading();
+        lingering.hold(&mut later, at);
+        assert_eq!(
+            later["w"] == held,
+            lingers,
+            "what a marker held was held wrongly {} seconds after it was last seen: {later:?}",
+            at - 1000.0
+        );
+    }
 }
 
 // No folder of markers is a machine whose sessions never park; one that
@@ -182,7 +321,7 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
     let at = now();
     assert_eq!(
-        parks(&home.join("absent"), &quests, 0.0, at),
+        read(&home.join("absent"), &quests, (0.0, at), &Awake::default()),
         Parks::default(),
         "a folder of markers not there told something"
     );
@@ -191,7 +330,7 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     }
     marker(&parked, "s-held", "QEST-20200101-HELDAA");
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o000)).unwrap();
-    let found = parks(&parked, &quests, 0.0, at);
+    let found = read(&parked, &quests, (0.0, at), &Awake::default());
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     let untold = Parks {
         untold: vec![parked],
@@ -215,13 +354,17 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     for (key, session) in [("resting", "s-parked"), ("ended", "s-gone")] {
         let body = format!(
-            r#"{{"path":"/t/{key}","owners":[{{"pid":200,"startedAt":1000000}}],"sessions":["{session}"]}}"#
+            r#"{{"path":"/t/{key}","owners":[{{"pid":200,"startedAt":1000000}}],
+                "sessions":["{session}"]}}"#
         );
         file(&records.join(format!("{key}.json")), &body);
     }
-    for (id, tree) in [
-        ("QEST-20261115-AAA111", "listed"),
-        ("QEST-20261115-BBB222", "idle"),
+    // The last is named by no marker, only by the record of a session
+    // that is parked.
+    for (id, tree, session) in [
+        ("QEST-20261115-AAA111", "listed", "s-parked"),
+        ("QEST-20261115-BBB222", "idle", "s-gone"),
+        ("QEST-20261115-CCC333", "recorded", "s-parked"),
     ] {
         file(
             &quests.join(format!("{id}/README.md")),
@@ -230,7 +373,8 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
         file(
             &sessions.join(format!("{id}.json")),
             &format!(
-                r#"{{"quest":"{id}","process":{{"pid":200,"bootToken":"this","startTicks":5}}}}"#
+                r#"{{"sessionId":"{session}","quest":"{id}",
+                    "process":{{"pid":200,"bootToken":"this","startTicks":5}}}}"#
             ),
         );
     }
@@ -264,6 +408,35 @@ fn before_boot(marker: &Path) {
     touch(marker, crate::whole_seconds(boot.wall) - 60);
 }
 
+/// `config` with a workspaces source reading the markers in `parked`,
+/// and what `more` names beside them, `{0}` the home's root.
+#[cfg(target_os = "linux")]
+fn marked(home: &Home, mut config: Config, more: &str) -> Config {
+    let source = format!(
+        r#"{{ "kind": "workspaces", "path": "{0}/workspaces", "quests": "{0}/quests",
+              {more} "parked": "{0}/parked" }}"#,
+        home.root.display()
+    )
+    .replace("{0}", &home.root.display().to_string());
+    config.sources.insert(
+        "workspaces".to_owned(),
+        serde_json::from_str(&source).unwrap(),
+    );
+    config
+}
+
+/// The lines a guard of `config` journals of the survey its first step
+/// makes.
+#[cfg(target_os = "linux")]
+fn surveys(home: &Home, config: Config) -> Vec<serde_json::Value> {
+    let mut guard = home.guard(config);
+    guard.step(&tick(), &CALM).unwrap();
+    home.journal()
+        .into_iter()
+        .filter(|line| line["event"] == "survey")
+        .collect()
+}
+
 // A survey's line in the journal counts the quests its markers held and
 // the markers that told less, so a marker nobody could read shows; one
 // from before this boot is neither.
@@ -284,45 +457,65 @@ fn a_survey_counts_in_the_journal_what_the_markers_held_and_which_told_less() {
     going(&quests, "QEST-20200101-BEFORE");
     before_boot(&marker(&parked, "s-before", "QEST-20200101-BEFORE"));
     let (config, _) = home.replaced_build("0%");
-    let mut config = config;
-    let source = format!(
-        r#"{{ "kind": "workspaces", "path": "{0}/workspaces", "quests": "{0}/quests",
-              "sessions": "{0}/sessions", "parked": "{0}/parked" }}"#,
-        home.root.display()
+    let surveys = surveys(
+        &home,
+        marked(&home, config, r#""sessions": "{0}/sessions","#),
     );
-    config.sources.insert(
-        "workspaces".to_owned(),
-        serde_json::from_str(&source).unwrap(),
-    );
-    let mut guard = home.guard(config);
-    guard.step(&tick(), &CALM).unwrap();
-    let surveys: Vec<_> = home
-        .journal()
-        .into_iter()
-        .filter(|line| line["event"] == "survey")
-        .collect();
     assert_eq!(
         (&surveys[0]["parked"], &surveys[0]["parked_untold"]),
         (&serde_json::json!(1), &serde_json::json!(2)),
         "a survey's line didn't count what its markers held and which told less: {surveys:?}"
     );
+    let named: Vec<_> = ["s-cut", "s-torn"]
+        .iter()
+        .map(|torn| format!("{}/{torn}.json", parked.display()))
+        .collect();
+    assert_eq!(
+        surveys[0]["parked_untold_first"],
+        serde_json::json!(named),
+        "a survey's line didn't name the markers that told less: {surveys:?}"
+    );
+}
+
+// A marker that told less is said whatever the survey walked: with no
+// build root to walk and nothing read, a survey's line is still written
+// for it, and none is for markers that told all they should.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_survey_that_walked_nothing_still_says_a_marker_told_less() {
+    for (torn, said) in [(true, 1), (false, 0)] {
+        let home = Home::new();
+        let parked = dir(&home.root.join("parked"));
+        dir(&home.root.join("workspaces"));
+        going(&dir(&home.root.join("quests")), "QEST-20200101-HELDAA");
+        marker(&parked, "s-held", "QEST-20200101-HELDAA");
+        if torn {
+            file(&parked.join("s-torn.json"), r#"{"session":"#);
+        }
+        let (mut config, _) = home.replaced_build("0%");
+        config.sources.clear();
+        let surveys = surveys(&home, marked(&home, config, ""));
+        assert_eq!(
+            surveys.len(),
+            said,
+            "a survey that walked nothing said a line wrongly, a marker torn ({torn}): {surveys:?}"
+        );
+        if torn {
+            assert_eq!(
+                (&surveys[0]["parked"], &surveys[0]["parked_untold"]),
+                (&serde_json::json!(1), &serde_json::json!(1)),
+                "the line didn't count what the markers held and which told less: {surveys:?}"
+            );
+        }
+    }
 }
 
 /// As `owned_trees`, its sessions' records in `sessions` and the markers
 /// of those parked in `parked`.
 #[cfg(target_os = "linux")]
 fn parking(home: &Home) -> Config {
-    let mut config = owned_trees(home);
-    let source = format!(
-        r#"{{ "kind": "workspaces", "path": "{0}/workspaces", "quests": "{0}/quests",
-              "trees": "{0}/cut", "sessions": "{0}/sessions", "parked": "{0}/parked" }}"#,
-        home.root.display()
-    );
-    config.sources.insert(
-        "workspaces".to_owned(),
-        serde_json::from_str(&source).unwrap(),
-    );
-    config
+    let more = r#""trees": "{0}/cut", "sessions": "{0}/sessions","#;
+    marked(home, owned_trees(home), more)
 }
 
 /// The record of the tree `held_tree` builds, cut for session `session`
@@ -337,8 +530,9 @@ fn cut_for(home: &Home, session: &str) {
 }
 
 // The minute's look at who holds each tree reads the markers too: a tree
-// whose session parks keeps its build as its process ends, and gives it
-// up within a minute of the marker going with nothing else holding it.
+// whose session parks keeps its build as its process ends, still keeps
+// it a minute after the marker went, as a session woken needs, and gives
+// it up five minutes after with nothing else holding it.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_tree_keeps_its_build_while_its_session_is_parked() {
@@ -358,32 +552,102 @@ fn a_tree_keeps_its_build_while_its_session_is_parked() {
     fs::remove_file(parked).unwrap();
     guard.step(&tick_at(3722.0), &CALM).unwrap();
     assert!(
+        built.exists(),
+        "a tree lost its build within a minute of its session's marker going"
+    );
+    guard.step(&tick_at(4030.0), &CALM).unwrap();
+    assert!(
         !built.exists(),
-        "a tree nobody holds kept its build once its session's marker went"
+        "a tree nobody holds kept its build five minutes after its session's marker went"
     );
 }
 
+/// A tick `days` after the guard's first, the machine asleep for
+/// `asleep` of them.
+#[cfg(target_os = "linux")]
+fn days_on(first: &Tick, days: f64, asleep: f64) -> Tick {
+    Tick {
+        wall: first.wall + days * DAY,
+        monotonic: first.monotonic + (days - asleep) * DAY,
+        suspended: asleep * DAY,
+        ..first.clone()
+    }
+}
+
+// The guard itself counts a marker's week, by its own clock and awake:
+// eight days on, a tree whose session parked as the guard started has
+// lost its build where the machine was awake throughout, and keeps it
+// where the machine slept seven of them, or where the marker was written
+// again a day before. Its build was used an hour before each time, so
+// only who holds the tree decides it: a build a week unused goes anyway.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_guard_holds_a_parked_sessions_tree_for_a_week_awake_and_no_longer() {
+    for (asleep, rewritten, kept) in [(0.0, false, false), (7.0, false, true), (0.0, true, true)] {
+        let home = Home::new();
+        let built = held_tree(&home, 400);
+        let mut guard = home.guard(parking(&home));
+        let first = tick();
+        cut_for(&home, "s-parked");
+        let parked = marker(
+            &home.root.join("parked"),
+            "s-parked",
+            "QEST-20200101-ABSENT",
+        );
+        fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+        guard.step(&first, &CALM).unwrap();
+        assert!(built.exists(), "a parked session's tree lost its build");
+        if rewritten {
+            touch(&parked, crate::whole_seconds(first.wall + 7.0 * DAY));
+        }
+        let target = built.parent().and_then(Path::parent).unwrap();
+        touch(
+            target,
+            crate::whole_seconds(first.wall + 8.0 * DAY - 3600.0),
+        );
+        guard.step(&days_on(&first, 8.0, asleep), &CALM).unwrap();
+        assert_eq!(
+            built.exists(),
+            kept,
+            "eight days on, asleep {asleep} of them, its marker written again ({rewritten}), \
+             a parked session's tree kept or lost its build wrongly"
+        );
+    }
+}
+
 // What would wake a parked session goes with the machine, so a marker
-// from before this boot holds no tree.
+// from before this boot holds no tree, and one written a minute into it
+// does. The guard's clock is an hour past the boot, so both are within
+// their week however long the machine has been up, and only the boot
+// tells them apart.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_marker_from_before_this_boot_holds_no_tree() {
-    let home = Home::new();
-    let built = held_tree(&home, 400);
-    let mut guard = home.guard(parking(&home));
-    guard.step(&tick(), &CALM).unwrap();
-    cut_for(&home, "s-parked");
-    before_boot(&marker(
-        &home.root.join("parked"),
-        "s-parked",
-        "QEST-20200101-ABSENT",
-    ));
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    guard.step(&tick_at(3661.0), &CALM).unwrap();
-    assert!(
-        !built.exists(),
-        "a marker from before this boot held its session's tree"
-    );
+    let boot = disk_guard::sys::boot(Path::new("/proc/stat")).unwrap();
+    let hour_in = |monotonic: f64| Tick {
+        wall: boot.wall + 3600.0 + (monotonic - 3600.0),
+        ..tick_at(monotonic)
+    };
+    for (written, held) in [(60, true), (-60, false)] {
+        let home = Home::new();
+        let built = held_tree(&home, 400);
+        let mut guard = home.guard(parking(&home));
+        guard.step(&hour_in(3600.0), &CALM).unwrap();
+        cut_for(&home, "s-parked");
+        let parked = marker(
+            &home.root.join("parked"),
+            "s-parked",
+            "QEST-20200101-ABSENT",
+        );
+        touch(&parked, crate::whole_seconds(boot.wall) + written);
+        fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+        guard.step(&hour_in(3661.0), &CALM).unwrap();
+        assert_eq!(
+            built.exists(),
+            held,
+            "a marker written {written} seconds after this boot held its session's tree wrongly"
+        );
+    }
 }
 
 // A survey holds a parked session's tree as it holds one a process runs
