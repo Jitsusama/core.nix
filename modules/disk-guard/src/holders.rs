@@ -345,7 +345,7 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
         let (began, before) = (Instant::now(), (asking.read)());
         let mut counted = Counted::default();
         let bytes = dir.size_until(&mut counted, asking.stop);
-        if matches!(&bytes, Err(error) if error.kind() == io::ErrorKind::Interrupted) {
+        if matches!(&bytes, Err(error) if crate::anchor::told_to_stop(error)) {
             kept.places.extend(sized);
             kept.walks.extend(walks);
             return None;

@@ -1980,7 +1980,13 @@ or launchd, and [`home.nix`][2] the account's.
   begins stands down at the next folder, keeping what it sized, and
   begins again as the hold ends: on 8 December one read 20 GB in nine
   minutes at 70 MB a second, and would have read on through a call
-  begun under it. Its `walk` line says `cut_short`. A call holds as a
+  begun under it. Its `walk` line says `cut_short`. Only the walk's
+  own word cuts a measure short: a call the kernel says a signal
+  interrupted is of the same kind, and leaves its folder out of the
+  size as any fault does. On 10 December a Mac's guard had taken that
+  for a hold 3,153 times, each six seconds into a measure, and
+  finished none, so the fullest disk had nothing said of what held it.
+  A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in

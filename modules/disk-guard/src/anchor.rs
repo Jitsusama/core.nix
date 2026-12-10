@@ -52,6 +52,39 @@ const DEEPEST: usize = 256;
 /// and mapping every small file would cost a call each.
 const SHARED_FROM: u64 = 1 << 20;
 
+/// A walk's own word that it was told to stop, which its error holds.
+#[derive(Debug)]
+struct Stopped;
+
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, said: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        said.write_str("told to stop")
+    }
+}
+
+impl std::error::Error for Stopped {}
+
+/// What a walk told to stop ends with: interrupted, as a call a signal
+/// cut into is, and holding the walk's own word, which the kernel's
+/// never does.
+#[must_use]
+pub fn stopped() -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, Stopped)
+}
+
+/// Whether `error` is a walk's word that it was told to stop, and not
+/// the kernel's that a signal interrupted a call, which is of the same
+/// kind. On 10 December a Mac's guard had begun its measure of what
+/// holds the disk 3,153 times and finished none, each cut short some six
+/// seconds in. No hold stood and nothing told it to stop, so each was a
+/// call beneath the walk answering interrupted, which the measure took
+/// for a hold beginning: the fullest disk had nothing said of what held
+/// it.
+#[must_use]
+pub fn told_to_stop(error: &io::Error) -> bool {
+    matches!(error.get_ref(), Some(said) if said.is::<Stopped>())
+}
+
 /// What a size has counted already: files with several links, by device
 /// and inode, and shared extents, by where they lie on the disk; and
 /// whether a fault had it leave anything out.
@@ -690,7 +723,7 @@ impl Dir {
 
     fn size_into(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> io::Result<u64> {
         if stop() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "told to stop"));
+            return Err(stopped());
         }
         let mut total = 0;
         for name in self.names()? {
@@ -728,7 +761,9 @@ impl Dir {
                 .and_then(|child| child.map_or(Ok(0), |child| child.size_into(counted, stop)));
             match within {
                 Ok(bytes) => total += bytes,
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+                Err(error) if told_to_stop(&error) => return Err(error),
+                // A call the kernel says a signal cut into among them:
+                // the folder is left out, and the walk goes on.
                 Err(error) => counted.miss(&error),
             }
         }
