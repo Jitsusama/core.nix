@@ -1862,6 +1862,15 @@ async fn run_paced(
     if unheld.is_some() {
         dialled = Dialled::Unpinned;
     }
+    if dialled == Dialled::Named {
+        // So a room's log tells a line its file names from one it
+        // names nothing for.
+        said!(
+            "{} is reached by a line of this node's SSH file that its file names so: it is \
+             held to that name before its hello",
+            other.machine
+        );
+    }
     if worker {
         let workers = store.clone();
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));

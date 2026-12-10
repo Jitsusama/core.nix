@@ -887,6 +887,13 @@ fn a_room_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
     for (address, _) in there {
         told(home, address);
     }
+    // Held to a name is no less than reached by a line: it is still
+    // a sibling proven (our council 000032, F9).
+    let first = answered(home, "192.0.2.10");
+    assert!(
+        !first.contains("a worker no pinned key proved to it"),
+        "the far end of a line its file names as it says is no sibling proven: {first}"
+    );
     let own = fs::read_to_string(ways.join("wren")).unwrap_or_default();
     assert!(
         own.starts_with("# heard from wren at ") && own.contains("wren 192.0.2.10 "),
@@ -899,16 +906,37 @@ fn a_room_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
     );
 }
 
+// Nothing in the log told a line held to its file's name from one
+// its file names nothing for, so whether a room's lines were named
+// as it dialled them was read from what followed (our council
+// 000032: F6 and F26). It says so as the link opens.
+#[test]
+fn a_room_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    named(home, &there);
+    let (_node, log) = Log::of(home);
+
+    log.says(
+        "wren is reached by a line of this node's SSH file that its file names so: it is held \
+         to that name before its hello",
+    );
+}
+
 // The name a file gives is its writer's word of one machine. A far
 // end that says another name than its line's is not that machine,
 // and two names for one line are no word at all: either is held to
 // no name before its hello, as a line its file names nothing for,
-// and the log says which.
+// and the log says which. The far end of the line named twice says
+// the name that sorts first of the two, the one a reader that took
+// the first it found would hold it to (our council 000032, F10).
 #[test]
 fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let there = [("192.0.2.12", "gull"), ("192.0.2.13", "plover")];
+    let there = [("192.0.2.12", "gull"), ("192.0.2.13", "dunlin")];
     furnished(home, &[], &there);
     named(
         home,
@@ -933,6 +961,60 @@ fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
             "a way is kept under {name}, which nothing held a far end to"
         );
     }
+}
+
+// A name its file gives a line holds its far end ahead only while
+// the ways kept say nothing against it: one whose way is kept at
+// another address is unheld as any line's is, and its own word of
+// its way is let go. Once that way is gone it is held to the name
+// its file gives, not merely reached by a line, so what it said of
+// its own way while unheld is kept as its own word (our council
+// 000032: F2, F8 and F25).
+#[test]
+fn a_room_holds_a_line_its_file_names_once_its_ways_say_nothing_against_it() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(
+        home,
+        &[("tern", "192.0.2.7"), ("wren", "192.0.2.8")],
+        &there,
+    );
+    named(home, &there);
+    saying_its_own(home, &there);
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.10"), "tern 192.0.2.7 ").expect("what it waits for");
+    let _node = started(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let unproven = "a worker no pinned key proved to it";
+    let first = answered(home, "192.0.2.10");
+    assert!(
+        first.contains(unproven),
+        "a line its file names, whose way is kept at another address, is a sibling proven: \
+         {first}"
+    );
+    let after = told(home, "192.0.2.10");
+    assert!(after.contains(unproven), "it is held unasked: {after}");
+    let stands = fs::read_to_string(ways.join("wren")).expect("the way kept is read");
+    assert!(
+        stands.starts_with("# heard from tern at ") && stands.contains("wren 192.0.2.8 "),
+        "the own word of one its ways speak against changed the way kept: {stands}"
+    );
+
+    fs::remove_file(ways.join("wren")).expect("the wrong way lapses");
+    let held = later(home, "192.0.2.10");
+    assert!(
+        !held.contains(unproven),
+        "it stays unproven over the same link once the wrong way is gone: {held}"
+    );
+    made(home, &ways.join("wren"), PATIENCE);
+    let own = fs::read_to_string(ways.join("wren")).expect("its way is kept");
+    assert!(
+        own.starts_with("# heard from wren at ") && own.contains("wren 192.0.2.10 "),
+        "what it said of its own way while unheld is let go once it is held to the name its \
+         file gives: {own:?}"
+    );
 }
 
 /// Stands in for a provider's program, and for the room it reaches:
