@@ -404,10 +404,14 @@ fn own(file: &Path, machine: &str) -> Result<Way, String> {
 /// The ways kept in `folder` that stand as of `now`, but `own`'s where
 /// one is named: one fewer than a node may hold, the first by name
 /// where more are kept, so a node's own always has a place. A way a
-/// day unsaid has its file removed, and so has a file of no bytes and
-/// one whose bytes are no way a day after it was written, which the
-/// log is told as each goes; what the log is to say of any other
-/// that isn't held is put in `refused` under its file. A file
+/// day unsaid has its file removed. A file of no bytes, and one whose
+/// bytes are no way a day after it was written, is the node's to
+/// remove, which names `own`, and the log is told as each goes; a
+/// link's read, which names none, passes each over unsaid and
+/// leaves it where it is, since its lines may go to the log of
+/// another machine, the one that dialled it. What the log is to say
+/// of any other that isn't held, and of one the node couldn't
+/// remove, is put in `refused` under its file. A file
 /// whose name is no machine's is passed over unsaid. `own` is this
 /// machine, as its node names it: the way its node writes out for it
 /// is the one it is told, and the file kept under its name is for its
@@ -443,30 +447,30 @@ pub(super) fn held_in(
                 // again at the next read.
                 let _ = fs::remove_file(&file);
             }
-            // Taken away since it was listed.
-            Err(Unkept::None) => {}
-            // What a machine stopped as a way was written leaves:
-            // no record, which would hold its name with no time to
-            // lapse by.
-            Err(Unkept::Empty) => {
-                if fs::remove_file(&file).is_ok() {
-                    said!(
-                        "the way kept in {} holds no bytes, as one a stop caught half \
-                         written, and is let go",
-                        file.display()
-                    );
+            // No record, which would hold its name with no time to
+            // lapse by. It is asked after again, since a link may
+            // have kept a way under the name since it was read.
+            Err(Unkept::Empty) if own.is_some() => {
+                if fs::metadata(&file).is_ok_and(|about| about.len() == 0) {
+                    let gone = "holds no bytes, as one a stop caught half written, and is let go";
+                    let_go(file, gone, "holds no bytes and can't be let go", refused);
                 }
             }
             // It says no time to lapse by, so it does by its file's.
-            Err(Unkept::NoWay(why)) if written_a_day_before(&file, now) => {
-                if fs::remove_file(&file).is_ok() {
-                    said!(
-                        "the way kept in {} is no way and was written more than a day \
-                         ago, so it is let go: {why}",
-                        file.display()
+            Err(Unkept::Lapsed(why)) if own.is_some() => {
+                if written_a_day_before(&file, now) {
+                    let gone = format!(
+                        "is no way and was written more than a day ago, so it is let go: {why}"
                     );
+                    let stuck = format!(
+                        "is no way, was written more than a day ago and can't be let go ({why})"
+                    );
+                    let_go(file, &gone, &stuck, refused);
                 }
             }
+            // Taken away since it was listed, or a link's read of
+            // one that is the node's to let go and to say.
+            Err(Unkept::None | Unkept::Empty | Unkept::Lapsed(_)) => {}
             Err(Unkept::NoWay(why) | Unkept::Refused(why)) => {
                 let said = format!("the way kept in {} is passed over: {why}", file.display());
                 refused.insert(file, said);
@@ -474,6 +478,22 @@ pub(super) fn held_in(
         }
     }
     Ok(held)
+}
+
+/// Removes `file`, which keeps no way and never will, telling the log
+/// that the way kept in it `gone`. Where it can't be removed,
+/// `refused` is given that it `stuck` and why, under the file, so it
+/// is said for as long as it stands. One taken away since it was
+/// read is as well gone.
+fn let_go(file: PathBuf, gone: &str, stuck: &str, refused: &mut BTreeMap<PathBuf, String>) {
+    match fs::remove_file(&file) {
+        Ok(()) => said!("the way kept in {} {gone}", file.display()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => {
+            let said = format!("the way kept in {} {stuck}: {error}", file.display());
+            refused.insert(file, said);
+        }
+    }
 }
 
 /// Whether the file at `file` was written more than the day before
@@ -497,6 +517,11 @@ pub(super) enum Unkept {
     /// It is there, read as a way's file is, and its bytes are no
     /// way, for this reason.
     NoWay(String),
+    /// It is there, its bytes are no way for this reason, and it was
+    /// written more than a day ago: lapsed as a way a day unsaid is,
+    /// and to whatever weighs a word against what is held the same
+    /// as no file.
+    Lapsed(String),
     /// It is there and isn't taken, for this reason.
     Refused(String),
 }
@@ -506,12 +531,18 @@ pub(super) enum Unkept {
 pub(super) fn kept(file: &Path, name: &str, now: Timestamp) -> Result<Option<Heard>, Unkept> {
     let text = read_within(file, MOST_SAID).map_err(|why| match why {
         Untaken::Unread(error) if error.kind() == io::ErrorKind::NotFound => Unkept::None,
+        // Bytes of the account's own all the same, and no way: more
+        // than a way's file holds, or no text.
+        Untaken::TooLong(most) => no_way(file, now, Untaken::TooLong(most).to_string()),
+        Untaken::Unread(error) if error.kind() == io::ErrorKind::InvalidData => {
+            no_way(file, now, error.to_string())
+        }
         why => Unkept::Refused(why.to_string()),
     })?;
     if text.is_empty() {
         return Err(Unkept::Empty);
     }
-    let heard: Heard = text.parse().map_err(Unkept::NoWay)?;
+    let heard: Heard = text.parse().map_err(|why| no_way(file, now, why))?;
     if heard.way.machine != name {
         return Err(Unkept::Refused(format!("it names {}", heard.way.machine)));
     }
@@ -520,6 +551,16 @@ pub(super) fn kept(file: &Path, name: &str, now: Timestamp) -> Result<Option<Hea
         return Err(Unkept::Refused(why.to_owned()));
     }
     Ok((now.duration_since(heard.at) <= LAPSES_AFTER).then_some(heard))
+}
+
+/// Why the file at `file`, whose bytes are no way because `why`, keeps
+/// none as of `now`: lapsed where it was written more than a day ago.
+fn no_way(file: &Path, now: Timestamp, why: String) -> Unkept {
+    if written_a_day_before(file, now) {
+        Unkept::Lapsed(why)
+    } else {
+        Unkept::NoWay(why)
+    }
 }
 
 /// Writes `held` to `file` whole, beside it and then in its place, so
