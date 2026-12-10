@@ -30,6 +30,7 @@ use rustix::fs::FlockOperation;
 use serde::{Deserialize, Serialize};
 
 use super::clones::Clone;
+use super::landed::Landed;
 use super::settle::State;
 use super::tree::{Met, Quest, Shared};
 use super::version::Version;
@@ -176,6 +177,14 @@ pub struct Ledger {
     /// swept at its word.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_by: Option<String>,
+    /// What each file of the record landed as here that names a place
+    /// under this account's home folder by name ([`Landed`]), by its
+    /// path in the record: read by it, the file crosses as it came
+    /// for as long as its bytes stand as they landed. One whose bytes
+    /// have changed since is read as any text, and is kept all the
+    /// same, so the same bytes put back read as they crossed again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub landed: BTreeMap<String, Landed>,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.
@@ -616,6 +625,21 @@ impl Ledger {
         if self.journey.is_none() {
             self.journey = kept.journey;
         }
+        for (path, landed) in kept.landed {
+            self.landed.entry(path).or_insert(landed);
+        }
+    }
+
+    /// Keeps what the file at `path` in the record just landed as
+    /// ([`Landed`]), or that it landed as any text does, answering
+    /// whether it landed naming a place under this home folder by
+    /// name with nothing kept for its path before.
+    pub fn lands(&mut self, path: &str, landed: Option<Landed>) -> bool {
+        let Some(landed) = landed else {
+            self.landed.remove(path);
+            return false;
+        };
+        self.landed.insert(path.to_owned(), landed).is_none()
     }
 
     /// Enters what `machine` said it holds of `files`, answering whether

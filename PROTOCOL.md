@@ -8159,8 +8159,23 @@ deleted while the folder was there stays deleted,
 and a folder that can't be told to be there or not keeps its files
 as held. Record text crosses with the home folder
 marked, so a path under `/home/jitsusama` reads `/Users/jsama` on a
-Mac. Each write takes the quest's lock as the harness does and lands by
-rename, so a session never reads half a file.
+Mac. A text that names a place under its taker's own home folder as
+another machine wrote it lands there beside the places that crossed
+marked, and the two read alike. Where no more than 256 places of such
+a file landed by name, and marking its bytes again save at those
+places gives back what crossed, the taker keeps in the quest's ledger
+which places they are, with the hash of the file's bytes as they
+landed, and for as long as those bytes stand it reads the file as it
+crossed, to hash it, to send it on and to merge it, saying so in its
+log once while the file stays such. A text of more such places, one
+that would not read back so, and one whose ledger was not kept after
+it landed are marked again whole: each reads as a change made there
+with nothing written, and crosses on as a text nobody wrote. Once such
+a file's bytes are changed there, every place under that home folder
+crosses marked, those written by name among them, and is written under
+the home folder of whichever machine takes it. Each write takes the
+quest's lock as the harness does and lands by rename, so a session
+never reads half a file.
 
 Each end keeps, in the quest's ledger as `theirs`, what the other said
 it holds in its `Holds`, and what it sent and was seen to take: an end

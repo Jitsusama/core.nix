@@ -30,7 +30,7 @@ use super::tree::{Content, Place, Quest, Shared, content};
 
 /// What stands for the account's home folder in a record's text as it
 /// crosses: a mark no person writes.
-const HOME: &[u8] = b"\x01home\x01";
+pub(super) const HOME: &[u8] = b"\x01home\x01";
 
 /// The harness's lock on a quest, in the quest's folder.
 const LOCK: &str = ".quest.lock";
@@ -138,7 +138,7 @@ impl Quest {
             return Ok(None);
         };
         match fs::read(path) {
-            Ok(bytes) if translates(shared) => Ok(Some(portable(&bytes, &self.home))),
+            Ok(bytes) if translates(shared) => Ok(Some(self.as_it_crosses(shared, &bytes))),
             Ok(bytes) => Ok(Some(bytes)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
@@ -411,7 +411,7 @@ fn stands_against(path: &Path, body: &[u8]) -> io::Result<Option<Stands>> {
 
 /// Whether a file's text names places, and so crosses with its home
 /// folder marked: the record's own text, not what it attaches.
-fn translates(shared: &Shared) -> bool {
+pub(super) fn translates(shared: &Shared) -> bool {
     shared.place == Place::Record
         && !shared.path.starts_with("attachments/")
         && matches!(
@@ -429,21 +429,8 @@ pub fn portable(bytes: &[u8], home: &Path) -> Vec<u8> {
     if home.is_empty() {
         return bytes.to_vec();
     }
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut rest = bytes;
-    while let Some(at) = find(rest, home) {
-        let after = rest.get(at + home.len()).copied();
-        out.extend_from_slice(&rest[..at]);
-        // Only the whole folder: `/home/jit` is no place under `/home/j`.
-        if after.is_none_or(|byte| !is_name_byte(byte)) {
-            out.extend_from_slice(HOME);
-        } else {
-            out.extend_from_slice(home);
-        }
-        rest = &rest[at + home.len()..];
-    }
-    out.extend_from_slice(rest);
-    out
+    // Only the whole folder: `/home/jit` is no place under `/home/j`.
+    super::landed::marking(bytes, home, |_| true)
 }
 
 /// `bytes` as they crossed, with the mark written back as `home`.
@@ -461,13 +448,13 @@ pub fn local(bytes: &[u8], home: &Path) -> Vec<u8> {
     out
 }
 
-fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+pub(super) fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
         .position(|window| window == needle)
 }
 
-fn is_name_byte(byte: u8) -> bool {
+pub(super) fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
 }
 

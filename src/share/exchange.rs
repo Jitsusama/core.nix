@@ -80,7 +80,7 @@ impl Places {
     /// ([`Self::ended`]), so its README isn't read for that again.
     #[must_use]
     pub fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
-        let quest = Quest::new(self.record(id), self.home.clone());
+        let quest = Quest::new(self.record(id), self.home.clone()).landing(ledger.landed.clone());
         // An ended quest's record still crosses, so the other end learns it
         // ended, but its scratch is let be: concluding takes it away here.
         if ended {
@@ -12951,6 +12951,48 @@ impl Exchange {
         }
     }
 
+    /// Keeps in `ledger` what file `key` of quest `id` just landed as
+    /// here from `body`, what crossed or a merge made of it
+    /// ([`Ledger::lands`]): which of its places under this account's
+    /// home folder landed by name, where it holds any, so the file
+    /// is read as it crossed for as long as its bytes stand as they
+    /// landed ([`Quest::as_it_crosses`]) and no look, send or merge
+    /// of it marks a place another machine wrote by name. The log
+    /// says so as a file first lands so, and not again while it
+    /// stays such a file. A change made to its bytes here crosses
+    /// with every place under this home folder marked, those named
+    /// among them, which the line says too. What a worker wrote
+    /// of it is counted then, as it now stands ([`Self::counts`]).
+    fn lands(
+        &self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        held: &mut Held,
+        body: Option<&[u8]>,
+    ) {
+        self.counts(&mut held.ledger, quest, &shared.path);
+        // The scratch's files are kept by the same paths, and none of
+        // them crosses marked.
+        if shared.place != Place::Record {
+            return;
+        }
+        let landed = body.and_then(|body| quest.lands_as(shared, body));
+        if held.ledger.lands(&shared.path, landed) {
+            said!(
+                "{} of {}, as it landed here in a talk with {}, names a place under this \
+                 machine's home folder that another machine wrote by name: which places \
+                 those are is kept with the quest's ledger, and the file crosses on as it \
+                 came for as long as its bytes stand as they landed. Once they are changed \
+                 here, every place in it under this home folder crosses as one under the \
+                 home folder of whichever machine takes it; said once while the file stays \
+                 so",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+                self.other
+            );
+        }
+    }
+
     /// Writes what was sent whole of file `key` of quest `id`, as
     /// [`Quest::write_over`] does. One sent as deleted that is here, or
     /// sent empty where it holds bytes here, goes at the other end's
@@ -13035,7 +13077,7 @@ impl Exchange {
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
                 let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
-                self.counts(&mut held.ledger, &quest, &shared.path);
+                self.lands((id, key), (&quest, &shared), &mut held, body);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
                     self.journey_taken(id, &mut held.ledger, theirs, text);
@@ -13050,9 +13092,10 @@ impl Exchange {
             }
             Whole::Merged(merge, merged) => {
                 // Both ends' entries are kept, and so is this end's mode.
-                self.ends_by_worker((id, key), &mut held, Some(merged.as_bytes()))?;
-                let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
-                self.counts(&mut held.ledger, &quest, &shared.path);
+                let body = Some(merged.as_bytes());
+                self.ends_by_worker((id, key), &mut held, body)?;
+                let written = quest.write(&shared, body, None)?;
+                self.lands((id, key), (&quest, &shared), &mut held, body);
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
                 if merge == Merge::Journey && !self.worker {
