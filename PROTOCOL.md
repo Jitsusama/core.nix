@@ -1170,7 +1170,7 @@ The lines are:
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
-   "weighs", "stands"}}`,
+   "weighs", "stands", "starts_of"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1286,6 +1286,12 @@ The lines are:
    stand on its machine (`Stands`, below), or refuses it saying why;
    an end older than it would skip the frame, and its asker would
    wait on an answer that never comes, so it is asked none.
+   `starts_of` says it hands its node an ask that the starts agents
+   ask of its machine be stopped, resumed or listed (`StartsOf`,
+   below), or answers it that its machine takes the asker for no
+   maker of its own; an end older than it would skip the frame, and
+   its asker would wait on an answer that never comes, so it is
+   asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3899,6 +3905,41 @@ The lines are:
     is waited on as a steer's is, thirty seconds, and an ask whose
     link dropped before it answered is not asked again: its asker
     tells a silence as one (RETRIES.md).
+32. `{"StartsOf": {"ask", "act"}}`: stop the starts agents ask of
+    the other end's machine, let them again, or only say how they
+    stand, as a `"StartsOf"` request says it: `act` is `"stop"`,
+    `"resume"` or `"list"`. It is answered by `Started` with
+    `{"StartsOf": {"machine", "ended"}}`, how it ended there. An end
+    sends it only to one saying `starts_of`; where the other end
+    didn't say it, the ask is answered at the asking end that its
+    mycelium is too old to stop, resume or list a room's starts, and
+    nothing crosses. The other end hands it to its own node's socket
+    only where a brake's three hold (frame 26), as it hands on a
+    stop's record (frame 29): its membership proved which machine
+    asked, a hand pinned the key that proved it, and its record of
+    the machine that made it names that machine. Any other end is
+    answered `{"StartsOf": {"machine", "ended": {"not-its-maker":
+    {"why"}}}}` in the answering end's own words, with its node
+    asked nothing, and so is an end weighed as a worker: `HERE
+    stops, resumes and lists agents' starts for another machine only
+    when asked over a link its key proved, which this one isn't`,
+    `only at the word of the machine that made it, which its record
+    doesn't name OTHER as`, the same of a key `pinned from a way
+    passed on to HERE`, and `HERE stops, resumes and lists no
+    agents' starts for` a worker. What that gives: a resume lifts
+    the person's stop and a list names the folders of the sessions
+    begun there, so a room beside, a key proved or not, has neither.
+    The end hands its node the name of the machine that asked as
+    `from`, and the node judges for itself who hands it that word
+    (The Socket, below). Its log says `OTHER asked HERE to stop
+    agents' starts`, or `to resume` or `to list`, with `, refused:
+    WHY` where it handed nothing on. A node the end couldn't reach
+    did nothing, answered `unreached`; one that was asked and went
+    before it answered may have acted, answered `unknown`. Either
+    end may ask it; a link the other machine dialled carries one
+    where it said `starts_of` as it connected. The answer is waited
+    on as a steer's is, thirty seconds, and never asked again by the
+    link: whatever asked sees how it ended, and asks again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -10631,6 +10672,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
+| `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
@@ -10657,7 +10699,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -10925,7 +10967,8 @@ arrival that machine is asked after, `{"Stops": act}` for a stop's
 record that machine is asked to keep or drop, `{"Weigh": {"start"}}`
 for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
-they stand there, or `"Update"`, and the
+they stand there, `{"StartsOf": act}` for the starts agents ask of
+that machine, to stop, resume or list, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -10998,6 +11041,10 @@ A link says `stands` as it connects too, since one older can't read
 a `Stands`, and to one that doesn't the node answers that ask itself
 as `<machine>'s link here is too old to carry an ask how sessions
 stand`.
+A link says `starts_of` as it connects too, since one older can't
+read a `StartsOf`, and to one that doesn't the node answers that ask
+itself, `too-old` with `<machine>'s link here is too old to carry an
+ask of a room's starts`.
 A link says `beside` as it connects too: its end holds a take its
 node says was asked by name (`named`, which the node says of a take
 of `mycelium` it let by only for naming the machine asked among the
@@ -15981,6 +16028,67 @@ the input, of which it reads no more than twice the most a room
 keeps; `mycelium stops drop MACHINE ID` drops one. What no room
 keeps it refuses itself, in the words a room's node would, before
 any node is asked.
+
+`"StartsOf"` asks that the starts agents ask of `machine`'s node be
+stopped, `act` `"stop"`, let again, `"resume"`, or only said,
+`"list"`. The person stops agents' starts by a word their own login
+says to the node of the machine they work at (`"Starts"`, above),
+and a room has no such login: until 10 December 2026 agents on a
+room went on starting sessions there whatever the person had said
+at home. It is a request of its own and no field of `"Starts"`: a
+node from before a field reads past it, and would stop its own
+starts for an ask that named another machine's. It is asked and
+judged as a stop's record is (`"Stops"`, above).
+
+It is the person's alone to ask, a list too, since a list names the
+folders of the sessions begun there. A node asked for another
+machine hands the ask to the link that reaches that machine only
+where the asker is judged the person; any other is ended `unasked`,
+`only the person has a room's starts stopped, resumed or listed, and
+this asks as` what it was judged, with nothing handed on.
+
+It dials nothing and is asked once: it goes to the link that is up
+as it is asked, or ends `unreached`, `no link reaches MACHINE now`.
+A machine whose link the node lets rest runs no agent to start
+anything, and a room that links after a stop was said at home is
+stopped only when it is asked again, so whatever stops every room
+asks each again as it links.
+
+The node of the machine named does it only at the word of the
+machine that made it, which the end of its link with that machine
+hands it as `from` (frame 32) and the node judges again, as for a
+brake. Asked at its own socket with no `from`, or by any other
+machine, it ends `not-its-maker` and changes nothing: on the
+person's own machine their own login stops starts by `"Starts"`,
+and this road is none around it. An ask a link's end hands on that
+names another machine than its own ends `refused`. What it stops is
+what `"Starts"` stops, the same mark in the node's state folder, so
+it holds through a restart till resumed, by this ask or by a login
+of the person's on the room.
+
+Every way it ends is told apart. `ended` is one of eight, each a
+word that `mycelium starts ACT MACHINE` prints alone on the first
+line of its standard output, ending with a status of its own, why
+on one line of its standard error, `mycelium: WORD: WHY`:
+
+| `ended` | Status | What it says |
+|---------|--------|--------------|
+| `stopped` | 0 | the room's node refuses every agent's start, after what was asked: stopped by this ask or before it. `newest` is the sessions its node started lately, newest last, which the command prints a line each after the word |
+| `allowed` | 0 | the room's node lets agents start sessions within their limits, after what was asked, with `newest` as above |
+| `unreached` | 69 | the ask was put nowhere that could act on it: no link reaches the room now, the link dropped as the ask was put to it, or the room's end couldn't reach its node. Its starts are as they were |
+| `unknown` | 75 | the ask was put to the room's link, or to a node, and went unanswered, or was answered by what is no ending of it. Its starts may be stopped or allowed or as they were, and the ask is safe made again: starts stopped twice are stopped, and a list changes nothing |
+| `refused` | 65 | the ask reached the machine it names and was judged there and not done, for what asking again wouldn't mend: its mark couldn't be written or taken away, or a link's end named another machine than its own. That machine answered, so it is in reach |
+| `unasked` | 64 | the ask was refused on the asker's own machine before any link was tried: the asker isn't the person, or the node there takes no such ask from it. It says nothing of whether the room is in reach |
+| `not-its-maker` | 77 | the machine asked takes the asking machine's word as no maker's of its own: its link's key isn't proved or was pinned by no hand, or its record names no maker or another |
+| `too-old` | 76 | a node on the way, or either end of the room's link, is from before this ask, and why opens with whose: `this machine's node is from before the ask (`what it said`)`, `MACHINE's link here is too old to carry an ask of a room's starts`, `MACHINE's mycelium is too old to stop, resume or list a room's starts`, or `MACHINE's node is from before the ask (`what it said`)` |
+
+Where this machine's own node can't be asked the command says none
+of these: it prints no word and fails as every command of the client
+does, status 1. Each node says the ask in its log, `starts asked of
+MACHINE: to ACT, by ASKER`, the asker as the kernel names it with
+`for MACHINE` after it where an end handed it on, and how it ended,
+`starts of MACHINE ended: WORD, asked by ASKER`, with `: WHY` after
+the word where the room didn't say how its starts stand.
 
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
 is `mycelium`, the node itself, `harness`, what its sessions start
