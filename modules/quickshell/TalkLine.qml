@@ -219,8 +219,9 @@ Scope {
         agents()?.sessionIn(focused?.id ?? null, found => {
             if (!root.up || (root.window?.id ?? null) !== (focused?.id ?? null))
                 return;
-            root.unnamedOver = (found ?? null) === null;
-            root.session = Over.heldTo(found) ?? root.shownIn(focused);
+            const over = Over.overOf(found, () => root.shownIn(focused));
+            root.unnamedOver = over.unnamed;
+            root.session = over.session;
         });
     }
     // The session `window` shows where the daemon names none for it, as it names none
