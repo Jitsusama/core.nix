@@ -224,7 +224,18 @@ Scope {
             const over = Over.overOf(found, () => root.shownIn(focused));
             root.unnamedOver = over.unnamed;
             root.session = over.session;
+            if (over.refused)
+                root.shapeRefused();
         });
+    }
+    // The daemon named the window's session by what is no address's shape, which the
+    // journal couldn't tell from a window that's nobody's (a council, 2026-12-10): said
+    // by count and never by the address, which is a session's writing.
+    property int shapesRefused: 0
+    function shapeRefused() {
+        shapesRefused += 1;
+        console.warn("talk line: the daemon named a window's session by no address's shape, "
+            + `${shapesRefused} so far while this shell ran; the shell's own reading stands in`);
     }
     // The session `window` shows where the daemon names none for it, as it names none
     // for a cell on another machine or for the portal's once he has moved to another

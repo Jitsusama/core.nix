@@ -85,11 +85,14 @@ impl<'a> Session<'a> {
 
     /// The address its presence says orchestrates it, wherever it
     /// stands, or none: none too where that has no address's shape, as
-    /// it's the session's own word and is shown and matched as one.
+    /// it's the session's own word and is shown and matched as one. What
+    /// stands there that's no string is said as a name out of the shape
+    /// is, so a list isn't passed over as a field left out.
     pub fn led_by(self) -> &'a str {
-        self.said("orchestratedBy")
-            .and_then(|name| kept(self.id(), "orchestratedBy", name))
-            .unwrap_or("")
+        let named = self
+            .presence()
+            .and_then(|presence| presence.get("orchestratedBy"));
+        kept(self.id(), "orchestratedBy", named).unwrap_or("")
     }
 
     /// What it stands at Agents' top as, if its presence says it does
@@ -469,6 +472,12 @@ mod tests {
             (Session(&first).address(), Session(&first).under()),
             ("skiff7", ""),
             "a first of the shape is its own, and it's under no name out of it"
+        );
+        let listed = json!({"presence": {"addresses": ["skiff7"], "orchestratedBy": ["REEF"]}});
+        assert_eq!(
+            Session(&listed).under(),
+            "",
+            "nor under what's no string, a list of one address too"
         );
         // Its own is the first of the list it goes by, and of nothing
         // else that reads as a first: an object's key "0" is none.
