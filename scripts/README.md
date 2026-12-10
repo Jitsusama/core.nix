@@ -137,13 +137,21 @@ Programs run beside the repository rather than built into the command:
   never names. It reads only tests added whole, not tests changed;
   a test whose function's line alone is new, under a test attribute
   that stands, is one added whole, as git lays a new test over one
-  cut beside it, unless the file's patch cuts a function of its
-  name. So a test given a new name is a test added, and where it
+  cut beside it, unless the file's patch cuts a test of its name,
+  a function under a test attribute that stands or is cut with it.
+  So a test given a new name is a test added, and where it
   passes on main's code it goes in a commit that says it pins.
   A head that only takes main back owes it nothing and ends 0: each
   of its commits git's own `git revert -m 1` of one merge on main's
   line, named by its full sha, that merge no taking back itself, and
   nothing else in the head. A change laid down again is judged.
+  Main's line is the first parents of `refs/remotes/origin/main`,
+  which the writers' gate fetches, or of what `RED_FIRST_MAIN`
+  names, and never BASE's own, which for a head cut inside
+  another's branch are that branch's; the merge stands under BASE.
+  Where neither names a commit, or the repository is cut short of
+  its history, the head is judged as any is, and a head with a
+  commit that says it reverts is told what it fell short by first.
   Tests added by a `test` commit whose subject says it pins
   (`test(scope): pin that ...`) and which touches tests alone are
   pins: each is run on main's code with the rest and must pass there,
@@ -206,13 +214,16 @@ Programs run beside the repository rather than built into the command:
   and the last line says nothing was judged and why. A change that
   touches any line a node runs is never one of these, and one that
   adds a Rust file, an `#[ignore` or a `#[cfg` other than
-  `#[cfg(test)]` is built as before, the check saying why. Not said
+  `#[cfg(test)]`, or lays a pin over a cut test's line under such
+  an attribute of that test's own, is built as before, the check
+  saying why. Not said
   of a change passed so: that a pin fails, which the suite at HEAD
   alone says, so its writer owes that run, rc 0, before the change
   merges and names its rc and the minute it ended in the landing
   line beside the `Nothing judged` line; that a pin never ran, in a
   file the build already left out or under an attribute that stood
-  before; and that tests of its name elsewhere disagree.
+  before over more than the pin; and that tests of its name
+  elsewhere disagree.
   A writer may run it beside the suite rather than after it where a
   third build slot is free, asking the cores through the door
   (`pick-room --cores N`): its own gate's order, and no rule.
