@@ -128,9 +128,10 @@ let
   # after, the function's own close, must each hold that brace and
   # nothing more, so nothing is made of what the match gave before
   # the function gives it, at either end. Those two lines are said
-  # too, since an arm whose value sits in braces, or whose fields
-  # are folded, closes a brace before the match does and is refused
-  # here, by this reason, where it is not the last arm.
+  # too, since an arm whose fields are folded closes a brace before
+  # the match does and is refused here, by this reason, wherever it
+  # stands, as is one whose value sits in braces where it is not the
+  # last arm.
   matched =
     name: type: lines:
     let
@@ -190,8 +191,9 @@ let
       ) lines
     );
 
-  # What `lines` give each way their arms of one kind name: every value
-  # given it, in the order of the lines, so a way given two shows as two.
+  # What `lines` give each way their arms of one kind name: each value
+  # given it, once, in the order of the lines, so a way given two shows
+  # as two and one given the same twice as one.
   given =
     gives: lines:
     let
@@ -208,7 +210,9 @@ let
         }) (named groups)
       ) (matching (arm gives) lines);
     in
-    lib.mapAttrs (_: map (each: each.value)) (lib.groupBy (each: each.way) arms);
+    lib.mapAttrs (_: said: lib.unique (map (each: each.value) said)) (
+      lib.groupBy (each: each.way) arms
+    );
 
   # The one thing `values` holds, or why they give none: `what` names what
   # was looked for, `kind` what it would have held.
@@ -232,7 +236,12 @@ let
   # failed where it may have landed, which is what unknown means. The
   # drop is named so it can be left unweighed. The cases read their
   # stand-ins by names of their own (stop-endings-cases.nix), so a name
-  # changed here changes no case.
+  # changed here changes no case, and nothing but the node holds these
+  # to what they name: an ending given two places here is said, and a
+  # drop the node no longer has, but a `drop` moved to another ending
+  # the node has reads as a rename and leaves that ending unweighed.
+  # Whoever reviews a change here holds it against mycelium's
+  # src/stop_kept.rs.
   real = {
     decided = {
       UNREACHED = "Unreached";
@@ -276,6 +285,14 @@ let
     names: files:
     let
       inherit (names) decided;
+      # Each ending the names give more than one place.
+      places = [
+        names.keep
+        names.unknown
+        names.drop
+      ]
+      ++ lib.attrValues decided;
+      twice = lib.unique (lib.filter (way: lib.count (other: other == way) places > 1) places);
       missing = lib.filter (why: why != null) [
         (if files.node == null then "${node} is missing" else null)
         (if files.reader == null then "${reader} is missing" else null)
@@ -403,6 +420,14 @@ let
           );
       unknown = ends names.unknown;
       unsure = if unknown ? why then "${node} ${unknown.why}" else null;
+      # A drop is left unweighed by its name, so a node that has none
+      # of that name has one under another, weighed as any gained
+      # ending is, or none.
+      dropped =
+        if statuses ? ${names.drop} then
+          null
+        else
+          "${node} gives no status for ${names.drop}, the ending left unweighed as a drop";
       # Each way, by each status it ends with that a constant paired with
       # another way holds: all but a drop, which pineapple never asks. A
       # way's own constant is `short`'s to hold, and two ways pineapple
@@ -421,13 +446,17 @@ let
             lib.optional (as != [ ]) (
               # A keep that ends 0 stays a keep: it is the other ending,
               # brought to 0 with its constant, that is seen no longer.
+              # No status of 0 is read by a constant, whatever ends so.
               if way == names.keep && value == "0" then
                 "${node} ends ${way} with 0, which pineapple holds as ${lib.concatStringsSep ", " as} too,"
                 + " an ending it then never sees: a run that ended 0 is a keep to it or no answer"
+              else if value == "0" then
+                "${node} ends ${way} with 0, which pineapple holds as ${lib.concatStringsSep ", " as} and"
+                + " never reads so: a run that ended 0 is a keep to it or no answer"
               else
-                "${node} ends ${way} with ${value}, which pineapple reads as ${lib.concatStringsSep ", " as}"
+                "${node} ends ${way} with ${value}, which pineapple holds as ${lib.concatStringsSep ", " as}"
             )
-          ) (lib.unique values)
+          ) values
         ) (removeAttrs statuses [ names.drop ])
       );
       # Each way pineapple names, by each status it ends with that the
@@ -438,12 +467,19 @@ let
           map (
             value:
             "${node} ends ${way} with ${value}, which mycelium ends with however else it fails,"
-            + " so pineapple would read each such failure as ${name}"
-          ) (lib.filter (value: lib.elem value beyond) (lib.unique (statuses.${way} or [ ])))
+            + " so pineapple, where ${name} holds that status, reads each such failure as ${name}"
+          ) (lib.filter (value: lib.elem value beyond) (statuses.${way} or [ ]))
         ) decided
       );
     in
-    if missing != [ ] then
+    if twice != [ ] then
+      [
+        (
+          "the names the two files are read by give ${lib.concatStringsSep ", " twice} more than"
+          + " one place among the keep, the unknown, the drop and the endings paired with a status"
+        )
+      ]
+    else if missing != [ ] then
       missing
     else if body == null then
       [ "${node} opens no one `impl Ended` block" ]
@@ -458,6 +494,7 @@ let
           keep
           word
           unsure
+          dropped
         ]
         ++ echoed
         ++ taken

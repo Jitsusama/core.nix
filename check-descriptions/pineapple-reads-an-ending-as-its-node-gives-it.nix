@@ -1,43 +1,45 @@
 ''
   the statuses pineapple decides what became of a stop by, and the word it takes a keep by,
   are those the mycelium core locks ends an ask to keep a stop with, each read from the line
-  of code that declares it, a failure naming the file that fell short and how, so a lock
-  moving to a mycelium that renumbered an ending or reworded a keep fails here rather than a
-  stop on everything being read as given where it wasn't; an ending mycelium gains fails only
-  where it ends with a status pineapple reads as another's, or ends 0 in a keep's word; two
-  endings pineapple names that come to one status fail, whether the node or the reader brought
-  them there, as does one that came to a status mycelium ends any failure with; a line of
-  either match that no arm can be read from fails rather than passing unseen, a word that is
-  no one plain word and a status led by a nought among them, since pineapple takes a keep by
-  the first word printed and a status by its number, as does a constant of the reader's that
-  no status is read from; and the same reading, over stand-ins for both that end in statuses
-  of their own, gives exactly the lines each of seventy-seven cases names and no other: none
-  where they agree, where the node is read by other names with its drop ending as a refusal,
-  with a third function in the node's block whose arms are not the status's or the word's,
-  where the node gains an ending on a status of its own or on one it ends any failure with,
-  where a drop ends as a refusal, where a refusal is said in a keep's word, where the node's
-  word gives a string typed another way or where the reader names a status it declares a
-  second way; the reader for a node that renumbered an ending or reworded a keep, and for a
-  reader that alone parted, declared a status twice, or again as another's name, named a
-  status or its word only in a comment, gained a status paired with no ending, holds a status
-  written another way, behind a visibility not known, in a static by number or by name or in
-  one that can be written to, among a list's names, by or as a name it doesn't declare or in a
-  list folded after its bracket or its equals sign, holds two endings by one status, takes a
-  keep by another word or by more than one, or has no such file; and the node where it names
-  an ending, its unknown or a keep's word only in a comment, gives an ending two statuses, in
-  two arms of its own or by naming it in another's, renames an ending pineapple names, its
-  keep or its unknown, names two endings with no bar between, ends its unknown, a gained
-  ending or another named one with a status pineapple names, a constant following it or not,
-  ends a named ending as a keep with its constant following, as it ends any failure or as a
-  panic ends, ends its unknown 0 in a keep's word, says a drop in a keep's word, in words that
-  open with it, with an escape, with a blank only Unicode knows, in one that opens with a
-  capital or a digit or in no word, ends a keep other than 0 or with no status, leads a status
-  with a nought, splits an ending by a guard, binds one to a name, gives one a name for its
-  status, stands an arm for every ending left, folds an arm over two lines, holds a second arm
-  on a line, says an ending by a tuple's fields, gives its status in no function of the block
-  or in two, as more than a byte, opens it with more than its match, makes it of more than its
-  match gives or goes on after the match, holds an arm in braces before its last or a comment
-  before its status's match, gives its word by no match on itself, holds its endings in a
-  block named otherwise or in two, or has no such file; and a case whose change changes
-  nothing says so
+  of code that declares it, a failure opening each line with the file it reads the fault in,
+  so a lock moving to a mycelium that renumbered an ending or reworded a keep fails here
+  rather than a stop on everything being read as given where it wasn't; an ending mycelium
+  gains fails only where it ends with a status pineapple reads as another's, or ends 0 in a
+  keep's word; two endings pineapple names that come to one status fail, whether the node or
+  the reader brought them there, as does one that came to a status mycelium ends any failure
+  with; a line of either match that no arm can be read from fails rather than passing unseen,
+  a word that is no one plain word and a status led by a nought among them, since pineapple
+  takes a keep by the first word printed and a status by its number, as does a constant of the
+  reader's that no status is read from; and the same reading, over stand-ins for both that end
+  in statuses of their own, gives exactly the lines each of eighty-four cases names and no
+  other: none where they agree, where the node is read by other names with its drop ending as
+  a refusal, with a third function in the node's block whose arms are not the status's or the
+  word's, where the node gains an ending on a status of its own or on one it ends any failure
+  with, where a drop ends as a refusal, where a refusal is said in a keep's word, where the
+  node's word gives a string typed another way, where it names an ending in two arms alike or
+  where the reader names a status it declares a second way or declares one twice alike; the
+  reader for a node that renumbered an ending or reworded a keep, and for a reader that alone
+  parted, declared a status twice with two values, or again as another's name, named a status
+  or its word only in a comment, gained a status paired with no ending, holds a status written
+  another way, behind a visibility not known, in a static by number or by name or in one that
+  can be written to, among a list's names, by or as a name it doesn't declare or in a list
+  folded after its bracket or its equals sign, holds two endings by one status, takes a keep
+  by another word or by two, or has no such file; and the node where it names an ending, its
+  unknown or a keep's word only in a comment, gives an ending two statuses, in two arms of its
+  own or by naming it in another's, renames an ending pineapple names, its keep, its unknown
+  or its drop, the drop ending as a refusal or not, names two endings with no bar between,
+  ends its unknown, a gained ending, in one arm or in two alike, or another named one with a
+  status pineapple names, a constant following it or not, ends a named ending or two as a keep
+  with their constants following, as it ends any failure or as a panic ends, ends its unknown
+  0 in a keep's word, says a drop in a keep's word, in words that open with it, with an
+  escape, with a blank only Unicode knows, in one that opens with a capital or a digit or in
+  no word, ends a keep other than 0 or with no status, leads a status with a nought, splits an
+  ending by a guard, binds one to a name, gives one a name for its status, stands an arm for
+  every ending left, folds an arm over two lines, holds a second arm on a line, says an ending
+  by a tuple's fields, gives its status in no function of the block or in two, as more than a
+  byte, opens it with more than its match, makes it of more than its match gives or goes on
+  after the match, holds an arm in braces before its last or a comment before its status's
+  match, gives its word by no match on itself, holds its endings in a block named otherwise or
+  in two, or has no such file; names that give an ending two places are said as that; and a
+  case whose change changes nothing says so
 ''

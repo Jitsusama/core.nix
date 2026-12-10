@@ -3,8 +3,10 @@
 # name, as what the reading gave and every line it must give. The
 # stand-ins end in statuses and a word of their own, are read by names
 # given here and only against each other, so no real move of the
-# node's or the reader's, and no name changed in stop-endings.nix,
-# changes a case; an empty set is the reading doing as it must.
+# node's or the reader's, and no name changed in stop-endings.nix's
+# `real`, changes a case; the block's name, its functions' and the
+# word's constant's are the reading's own, and the stand-ins share
+# them. An empty set is the reading doing as it must.
 { lib, reading }:
 let
   # The stand-ins' own names, as stop-endings.nix's `real` gives the
@@ -197,7 +199,7 @@ let
     };
     "a node whose unknown ends as a refusal" = {
       gave = stood "node" unknown "Self::Unknown { .. } => 13,";
-      must = [ "${node} ends Unknown with 13, which pineapple reads as REFUSED" ];
+      must = [ "${node} ends Unknown with 13, which pineapple holds as REFUSED" ];
     };
     "a node naming its unknown only in a comment" = {
       gave = stood "node" unknown "// ${unknown}";
@@ -205,7 +207,7 @@ let
     };
     "a node that gained an ending on a status pineapple names" = {
       gave = gaining "node" "Self::NoFolder => 16," "Self::Http2Down { .. } => 16,";
-      must = [ "${node} ends Http2Down with 16, which pineapple reads as NO_FOLDER" ];
+      must = [ "${node} ends Http2Down with 16, which pineapple holds as NO_FOLDER" ];
     };
     "a node whose refusal is split by a guard" = {
       gave = gaining "node" refused "Self::Refused { .. } if late => 23,";
@@ -269,13 +271,84 @@ let
         )
       ];
     };
+    "a node ending two named endings as a keep, their constants with them" = {
+      gave = shorts {
+        node =
+          builtins.replaceStrings
+            [ "Self::NoFolder => 16," "Self::TooOld { .. } => 17," ]
+            [ "Self::NoFolder => 0," "Self::TooOld { .. } => 0," ]
+            agreeing.node;
+        reader =
+          builtins.replaceStrings
+            [ "const NO_FOLDER: i32 = 16;" "const TOO_OLD: i32 = 17;" ]
+            [ "const NO_FOLDER: i32 = 0;" "const TOO_OLD: i32 = 0;" ]
+            agreeing.reader;
+      };
+      must = [
+        (
+          "${node} ends Kept with 0, which pineapple holds as NO_FOLDER, TOO_OLD too, an ending"
+          + " it then never sees: a run that ended 0 is a keep to it or no answer"
+        )
+        (
+          "${node} ends NoFolder with 0, which pineapple holds as TOO_OLD and never reads so: a"
+          + " run that ended 0 is a keep to it or no answer"
+        )
+        (
+          "${node} ends TooOld with 0, which pineapple holds as NO_FOLDER and never reads so: a"
+          + " run that ended 0 is a keep to it or no answer"
+        )
+      ];
+    };
+    "a node that renamed its drop" = {
+      gave = shorts (
+        agreeing
+        // {
+          node = builtins.replaceStrings [ "Self::Dropped" ] [ "Self::Released" ] agreeing.node;
+        }
+      );
+      must = [ "${node} gives no status for Dropped, the ending left unweighed as a drop" ];
+    };
+    "a node that renamed its drop, ending as a refusal" = {
+      gave = stood "node" keeps "Self::Kept => 0,\nSelf::Released => 13,";
+      must = [
+        "${node} gives no status for Dropped, the ending left unweighed as a drop"
+        "${node} ends Released with 13, which pineapple holds as REFUSED"
+      ];
+    };
+    "a node naming an ending in two arms alike" = {
+      gave = gaining "node" "Self::NoFolder => 16," "Self::NoFolder => 16,";
+      must = [ ];
+    };
+    "a node naming a gained ending in two arms alike, on a status pineapple names" = {
+      gave = gaining "node" "Self::NoFolder => 16," "Self::Http2Down => 16,\nSelf::Http2Down => 16,";
+      must = [ "${node} ends Http2Down with 16, which pineapple holds as NO_FOLDER" ];
+    };
+    "a reader declaring a status twice alike" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const UNREACHED: i32 = 11;";
+      must = [ ];
+    };
+    "names that give two endings two places" = {
+      gave = reading (
+        named
+        // {
+          keep = "Refused";
+          drop = "Unknown";
+        }
+      ) agreeing;
+      must = [
+        (
+          "the names the two files are read by give Refused, Unknown more than one place among the"
+          + " keep, the unknown, the drop and the endings paired with a status"
+        )
+      ];
+    };
     "a node ending a named ending as it ends any failure" = {
       gave = stood "node" "Self::NoFolder => 16," "Self::NoFolder => 1,";
       must = [
         "${reader} holds NO_FOLDER as 16 where the node ends NoFolder with 1"
         (
           "${node} ends NoFolder with 1, which mycelium ends with however else it fails, so"
-          + " pineapple would read each such failure as NO_FOLDER"
+          + " pineapple, where NO_FOLDER holds that status, reads each such failure as NO_FOLDER"
         )
       ];
     };
@@ -285,7 +358,7 @@ let
         "${reader} holds NO_FOLDER as 16 where the node ends NoFolder with 101"
         (
           "${node} ends NoFolder with 101, which mycelium ends with however else it fails, so"
-          + " pineapple would read each such failure as NO_FOLDER"
+          + " pineapple, where NO_FOLDER holds that status, reads each such failure as NO_FOLDER"
         )
       ];
     };
@@ -297,13 +370,14 @@ let
       gave = stood "node" refused "Self::Denied { .. } => 13,";
       must = [
         "${node} gives no status for Refused"
-        "${node} ends Denied with 13, which pineapple reads as REFUSED"
+        "${node} ends Denied with 13, which pineapple holds as REFUSED"
       ];
     };
     "a node naming two endings with no bar between" = {
       gave = stood "node" keeps "Self::KeptSelf::Dropped => 0,";
       must = [
         "${node} gives no status for Kept"
+        "${node} gives no status for Dropped, the ending left unweighed as a drop"
         (unreadable "status" "Self::KeptSelf::Dropped => 0,")
       ];
     };
@@ -415,7 +489,7 @@ let
       gave = stood "node" "Self::Unasked { .. } => 14," "Self::Unasked { .. } => 13,";
       must = [
         "${reader} holds UNREAD_HERE as 14 where the node ends Unasked with 13"
-        "${node} ends Unasked with 13, which pineapple reads as REFUSED"
+        "${node} ends Unasked with 13, which pineapple holds as REFUSED"
       ];
     };
     "a node ending two endings pineapple names with one status, a constant with it" = {
@@ -428,18 +502,18 @@ let
             agreeing.reader;
       };
       must = [
-        "${node} ends Refused with 13, which pineapple reads as UNREAD_HERE"
-        "${node} ends Unasked with 13, which pineapple reads as REFUSED"
+        "${node} ends Refused with 13, which pineapple holds as UNREAD_HERE"
+        "${node} ends Unasked with 13, which pineapple holds as REFUSED"
       ];
     };
     "a reader holding two endings by one status" = {
       gave = stood "reader" "const UNREAD_HERE: i32 = 14;" "const UNREAD_HERE: i32 = 13;";
       must = [
         "${reader} holds UNREAD_HERE as 13 where the node ends Unasked with 14"
-        "${node} ends Refused with 13, which pineapple reads as UNREAD_HERE"
+        "${node} ends Refused with 13, which pineapple holds as UNREAD_HERE"
       ];
     };
-    "a reader whose word is more than one" = {
+    "a reader whose word is two words" = {
       gave = stood "reader" "const KEPT: &str = \"held\";" "const KEPT: &str = \"held ok\";";
       must = [ "${reader} gives no value for KEPT" ];
     };
@@ -461,7 +535,7 @@ let
           "pub const fn word(&self) -> &str {";
       must = [ ];
     };
-    "a node whose word opens with no match" = {
+    "a node whose word is given by no match on itself" = {
       gave =
         stood "node" "match self {\n            Self::Kept => \"held\""
           "match ended {\n            Self::Kept => \"held\"";

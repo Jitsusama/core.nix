@@ -56,7 +56,7 @@ onLinux {
   # reading is shown on stand-ins for both places, which end in
   # statuses and a word of their own and are read by names of their
   # own and only against each other, so a real move, or a name changed
-  # in the reading, changes none of them: each case
+  # in the reading's `real`, changes none of them: each case
   # (stop-endings-cases.nix) names every line the reading must give and
   # no more, and a case that reads wrongly is said by name with what it
   # gave, before anything is said of the lock. It holds core's own
@@ -91,14 +91,14 @@ onLinux {
           (
             "Pineapple and the mycelium core locks no longer agree on how an ask to keep a"
             + " stop ends, or can no longer be read as agreeing, so a stop on everything"
-            + " could be read wrongly on a machine whose node keeps it. Each line names the"
-            + " file that fell short, which is not always the one that moved: "
+            + " could be read wrongly on a machine whose node keeps it. Each line opens with"
+            + " the file it reads the fault in, which is not always the one that moved: "
             + lib.concatStringsSep "; " locked
             + "."
           )
           (
-            "Read mycelium's change to src/stop_kept.rs before mending anything: a line"
-            + " says what parted, not what the node meant by it."
+            "Read what changed in mycelium's src/stop_kept.rs, where anything did, before"
+            + " mending: a line says what parted, not what the node meant by it."
           )
           (
             "Where node.rs holds a constant as one status and the node ends its ending with"
@@ -110,11 +110,14 @@ onLinux {
             "Where the node gives no status for an ending, find what became of it there. If"
             + " it stands under another name and means what it meant, change its name in"
             + " `real` of modules/pineapple/stop-endings.nix, its pair in `decided` or `keep`"
-            + " or `unknown`, and bring its constant to its status where that moved too; a"
-            + " renamed keep shows as no status and no word for it, beside another ending"
-            + " that ends 0 in the keep's word. If the node has it no longer, take its"
-            + " constant and what reads it from node.rs, and its pair from `decided`; a keep"
-            + " or an unknown that is gone has no constant to take, and what"
+            + " or `unknown` or `drop`, and bring its constant to its status where that"
+            + " moved too; a renamed keep shows as no status and no word for it, beside"
+            + " another ending that ends 0 in the keep's word. If the node has it no longer,"
+            + " take its constant and what reads it from node.rs, and its pair from"
+            + " `decided`, unless it is `Unasked`: a mycelium here from before the act ends"
+            + " 64 as well, on words it can't read, so `UNREAD_HERE` and what reads it stay,"
+            + " and what stop-endings.nix asks of that constant has to change. A keep, an"
+            + " unknown or a drop that is gone has no constant to take, and what"
             + " stop-endings.nix asks of it has to change. If it was split in two, or its"
             + " status went to an ending that means something else, node.rs's reading of an"
             + " answer has to change first, or the lock not be taken."
@@ -122,7 +125,9 @@ onLinux {
           (
             "Otherwise, where a keep ends other than 0, an ending came to share a status or"
             + " a keep's word, or one ending is given two statuses or a keep two words,"
-            + " node.rs's reading of an answer has to change, or the lock not be taken."
+            + " node.rs's reading of an answer has to change, or the lock not be taken; but"
+            + " where the ending said to share a status is the drop under a new name, change"
+            + " `drop` in `real`, since a drop's status is not held."
           )
           "Where an ending came to a status mycelium ends any failure with, don't take the lock."
           (
@@ -133,28 +138,44 @@ onLinux {
             "Where node.rs is said to give a status's constant no value or more than one, or"
             + " to declare an `i32` in a line no status is read from, write each status"
             + " there once as `const NAME: i32 = N;`, N a plain number, or as a constant,"
-            + " under a name of its own, of such names alone, and none in a static; where it"
-            + " is `KEPT` that has no value or two, write the word once as"
-            + " `const KEPT: &str = \"WORD\";`, WORD small letters, digits and hyphens after"
-            + " a letter. Change what stop-endings.nix reads, and add its case to"
-            + " stop-endings-cases.nix, only where rustfmt laid out anew a declaration that"
-            + " says what it said."
+            + " under a name of its own, of such names alone, and none in a static, and keep"
+            + " an `i32` that is no status out of that file; where it is `KEPT` that has no"
+            + " value or two, write the word once as `const KEPT: &str = \"WORD\";`, WORD"
+            + " small letters, digits and hyphens after a letter. Change what"
+            + " stop-endings.nix reads, and add its case to stop-endings-cases.nix, only"
+            + " where rustfmt laid out anew a declaration that says what it said."
           )
           (
             "Where the node is said to open no one `impl Ended` block, to hold a line no arm"
-            + " can be read from, to give a keep a status and no word, or a line says its"
-            + " `fn status` or `fn word` is not read, and the text was renamed, moved or"
-            + " reshaped with nothing changed in how an ask ends, change what"
-            + " stop-endings.nix reads, and the path where the block went to another file,"
-            + " and add its case; where it ends an ask in a way no reading should pass,"
-            + " leave the lock untaken. A `fn status` that came to give other than a `u8` is"
-            + " such a way: the program may then end with another number than its arm"
-            + " gives, so what a status is read from has to change first."
+            + " can be read from, to give a keep a status and no word, to hold no"
+            + " `fn status` or `fn word` there or name one on more lines than one or on a"
+            + " line no function is read from, not to follow one's opening with"
+            + " `match self {`, or to hold one whose match is not read as closed, and the"
+            + " text was renamed, moved or reshaped with nothing changed in how an ask ends,"
+            + " change what stop-endings.nix reads, and the path where the block went to"
+            + " another file, and add its case; where it ends an ask in a way no reading"
+            + " should pass, leave the lock untaken. A `fn status` that came to give other"
+            + " than a `u8` is such a way: the program may then end with another number than"
+            + " its arm gives, so what a status is read from has to change first."
           )
           (
-            "Where a file is missing, it moved: change the path"
-            + " modules/pineapple/checks.nix reads it by and the name stop-endings.nix and"
-            + " its cases say it by."
+            "The block's name, its two functions' and `KEPT` are the reading's own and the"
+            + " stand-ins share them: where one of those was renamed and stop-endings.nix"
+            + " is changed to read it, rename it in stop-endings-cases.nix's stand-ins and"
+            + " lines as well, or every case reads wrongly."
+          )
+          (
+            "Where a file is missing, it moved, or the lock went back to a mycelium from"
+            + " before the act, which has no src/stop_kept.rs. Where it moved, change the"
+            + " path modules/pineapple/checks.nix reads it by and the name stop-endings.nix"
+            + " and its cases say it by. Where the lock went back, nothing is misread, since"
+            + " a mycelium from before the act ends an ask of the act 64, which pineapple"
+            + " reads as nothing asked: this check has nothing to hold there, and comes off"
+            + " with that move and back with the act."
+          )
+          (
+            "Where the names are said to give an ending more than one place, `real` is"
+            + " wrong and neither file: each ending has one place there."
           )
           "A name changed in `real` changes no case: the stand-ins go by names of their own."
         ]
