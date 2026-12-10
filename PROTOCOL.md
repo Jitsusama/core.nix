@@ -78,6 +78,19 @@ them between machines:
 Every file is written whole, through a dot-file renamed into place, as the
 mesh writes its own.
 
+A presence names its session in its own words, so two files may claim
+one id, as where one is laid under another session's name. The node
+holds one session of each id, by rule and never by the order the files
+are read: a living one (busy or idle, its presence not saying it
+parked) over one that isn't; of two living, this machine's own; else
+the least by machine; else the one whose presence says the later `at`;
+and of two alike in all of that, the later as the store lists them.
+A judgement of the same claimants so tells a watch nothing, where each
+was once written over the other at every judgement, and a parked
+leaving record never stands over the living one. A far machine's word
+of an id held here is refused as it comes and held by its link, so it
+never stands beside the one held.
+
 The mesh's folder may be shared with another account, as a worker
 machine's is with the account its sessions run as, which can then put a
 link anywhere inside it. So only the folder itself is reached by its

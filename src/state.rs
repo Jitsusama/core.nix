@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use crate::group::{Group, Pattern};
-use crate::record::{Message, Session};
+use crate::record::{Message, Session, State as Standing};
 use crate::unanswered::{Open, Unanswered};
 use crate::wire::Event;
 
@@ -71,8 +71,24 @@ impl State {
     }
 
     /// Takes `sessions` as every session there is, returning an event for
-    /// each that changed, came or went.
+    /// each that changed, came or went. Of two that claim one id, one is
+    /// held by rule ([`one_each`]), as on no machine of theirs.
     pub fn set_sessions(&mut self, sessions: Vec<Session>) -> Vec<Event> {
+        self.set_sessions_on(None, sessions)
+    }
+
+    /// Takes `sessions` as every session there is, as
+    /// [`Self::set_sessions`] does, on `here`, the machine the node runs
+    /// on: of two living claimants of one id, the one here is held.
+    pub fn set_sessions_here(&mut self, here: &str, sessions: Vec<Session>) -> Vec<Event> {
+        self.set_sessions_on(Some(here), sessions)
+    }
+
+    /// Takes `sessions` as every session there is, each id's claimants
+    /// taken apart first, so the one held is always the one the rule
+    /// holds and a judgement of the same claimants moves nothing.
+    fn set_sessions_on(&mut self, here: Option<&str>, sessions: Vec<Session>) -> Vec<Event> {
+        let sessions = one_each(here, sessions);
         let ids: HashSet<&str> = sessions.iter().map(|one| one.id.as_str()).collect();
         let gone = self.gone(|id| ids.contains(id));
         self.settle(gone, sessions)
@@ -242,6 +258,47 @@ fn in_one_form(mut message: Message, heard: jiff::Timestamp) -> Message {
 /// Whether `held` was sent before `message`, by time and then by id.
 fn sent_first(held: &Message, message: &Message) -> bool {
     (&held.at, &held.id) < (&message.at, &message.id)
+}
+
+/// Whether `session` runs, busy or idle, and its presence doesn't say
+/// it parked: what makes it one of a quest's double, and what holds it
+/// over another claimant of its id that doesn't.
+#[must_use]
+pub fn lives(session: &Session) -> bool {
+    matches!(session.state, Standing::Busy | Standing::Idle)
+        && session.presence["state"] != "parked"
+}
+
+/// `sessions` with one of each id, where the first of it was in their
+/// order, each the claimant the rule holds: a living one over one that
+/// isn't; of two living, the one on `here`; else the least by machine;
+/// else the one whose presence says it was written last, one whose `at`
+/// reads as no time after any that does; and of two alike in all of
+/// that, the later given, as the store lists them, whichever moved. A
+/// lead's word of 9 December 2026: a parked leaving record must never
+/// stand over the living one elsewhere.
+fn one_each(here: Option<&str>, sessions: Vec<Session>) -> Vec<Session> {
+    let rank = |session: &Session| {
+        (
+            !lives(session),
+            here != Some(session.machine.as_str()),
+            session.machine.clone(),
+            std::cmp::Reverse(session.at.parse::<jiff::Timestamp>().ok()),
+        )
+    };
+    let mut each: Vec<Session> = Vec::with_capacity(sessions.len());
+    let mut at: HashMap<String, usize> = HashMap::with_capacity(sessions.len());
+    for session in sessions {
+        match at.get(&session.id) {
+            Some(&kept) if rank(&session) <= rank(&each[kept]) => each[kept] = session,
+            Some(_) => {}
+            None => {
+                at.insert(session.id.clone(), each.len());
+                each.push(session);
+            }
+        }
+    }
+    each
 }
 
 #[cfg(test)]
@@ -512,5 +569,119 @@ mod tests {
         );
         let stood = moved.set_moved(|_| true, Vec::new());
         assert!(stood.is_empty(), "and nothing is told where none moved");
+    }
+
+    /// A session of `id` on `machine` as `state` says it stands.
+    fn claimant(id: &str, machine: &str, state: Standing) -> Session {
+        Session {
+            machine: machine.to_owned(),
+            ..session(id, state)
+        }
+    }
+
+    /// Which machine's claimant of `id` `state` holds.
+    fn held_on(state: &State, id: &str) -> Option<String> {
+        (state.each_session())
+            .find(|session| session.id == id)
+            .map(|session| session.machine.clone())
+    }
+
+    #[test]
+    fn two_sessions_of_one_id_judged_again_as_they_were_say_nothing() {
+        // A lead's word of 9 December 2026: each judgement while both
+        // stood wrote each over the other, so a watch was told of the
+        // session twice every judgement though nothing had moved.
+        let mut state = State::default();
+        let both = || {
+            vec![
+                claimant("a", "kestrel", Standing::Busy),
+                claimant("a", "skiff", Standing::Idle),
+            ]
+        };
+        state.set_sessions(both());
+        assert_eq!(
+            state.set_sessions(both()),
+            Vec::new(),
+            "the same two judged again move nothing"
+        );
+    }
+
+    #[test]
+    fn of_two_sessions_of_one_id_the_living_one_is_held_whichever_comes_first() {
+        let parked = Session {
+            presence: serde_json::json!({"state": "parked"}).into(),
+            ..claimant("a", "kestrel", Standing::Idle)
+        };
+        for (gone, how) in [
+            (claimant("a", "kestrel", Standing::Ended), "ended"),
+            (parked, "parked"),
+        ] {
+            let living = claimant("a", "skiff", Standing::Busy);
+            for given in [
+                vec![living.clone(), gone.clone()],
+                vec![gone.clone(), living.clone()],
+            ] {
+                let mut state = State::default();
+                state.set_sessions(given);
+                assert_eq!(
+                    held_on(&state, "a").as_deref(),
+                    Some("skiff"),
+                    "the living one stands over one {how} on kestrel"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn of_two_living_sessions_of_one_id_on_one_machine_the_later_said_is_held() {
+        let stamped = |at: &str| Session {
+            at: at.to_owned(),
+            ..claimant("a", "kestrel", Standing::Idle)
+        };
+        let (earlier, later, unread) = (
+            stamped("2026-12-09T17:00:00Z"),
+            stamped("2026-12-09T17:00:05Z"),
+            stamped("not a time"),
+        );
+        for (one, other, held) in [
+            (&earlier, &later, &later.at),
+            (&unread, &earlier, &earlier.at),
+        ] {
+            for given in [
+                vec![one.clone(), other.clone()],
+                vec![other.clone(), one.clone()],
+            ] {
+                let mut state = State::default();
+                state.set_sessions(given);
+                let at = (state.each_session())
+                    .find(|session| session.id == "a")
+                    .map(|session| session.at.clone());
+                assert_eq!(
+                    at.as_ref(),
+                    Some(held),
+                    "the one said last stands, and one whose stamp reads as no time stands under any"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn of_two_living_sessions_of_one_id_the_least_by_machine_is_held_whichever_comes_first() {
+        let (kestrel, skiff) = (
+            claimant("a", "kestrel", Standing::Idle),
+            claimant("a", "skiff", Standing::Busy),
+        );
+        for given in [
+            vec![kestrel.clone(), skiff.clone()],
+            vec![skiff.clone(), kestrel.clone()],
+        ] {
+            let mut state = State::default();
+            state.set_sessions(given);
+            assert_eq!(
+                held_on(&state, "a").as_deref(),
+                Some("kestrel"),
+                "the least by machine, by rule and not by order"
+            );
+        }
     }
 }

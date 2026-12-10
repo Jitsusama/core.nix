@@ -8107,7 +8107,9 @@ impl Judgements {
     /// now. Anywhere else every session is given it, as each judgement
     /// gave them before any was kept: where another judgement set them
     /// since, this one may have read before it did, and of two
-    /// presences that say one session the later stands.
+    /// presences that say one session the one the rule holds stands
+    /// (`State::set_sessions_here`), this machine's own over another
+    /// living one.
     fn set(
         &self,
         (state, joins, here): (&mut State, &joins::Standing, &str),
@@ -8137,7 +8139,7 @@ impl Judgements {
             let all: Vec<Session> = sessions().map(placed).collect();
             #[cfg(test)]
             judged_tally::compared(all.len());
-            state.set_sessions(all)
+            state.set_sessions_here(here, all)
         };
         let by_presence: HashMap<String, Arc<KeptSession>> = (presences.iter().zip(judged))
             .map(|(presence, (one, _))| (presence.session.clone(), one))
