@@ -3535,16 +3535,22 @@ def steers(address: str) -> set[Path]:
     return set(inbox.glob("*.json"))
 
 
-def showings_laid(words: str, shown: dict[str, str] | None = None) -> tuple[Path, Path]:
-    """Lay two sessions that each want a look at a room's file of `words`.
+def showings_laid(
+    shell: Shell, words: str, shown: dict[str, str] | None = None
+) -> tuple[Path, Path]:
+    """Lay two sessions that each want a look at a room's file of `words`, heard by the shell.
 
     Gives where the first's copy and the second's go, in the shell's runtime folder. A
     case after another's gives `shown` of its own, each session's address and its look's
-    title: a row it waits for is then one it laid, and no answer kept for an earlier
-    case's session, which To Read still lists, stands where its own want's row should
-    (seen once in a gate, the wait for its rows running out).
+    title, so a row it waits for is one it laid. It returns once the shell has sorted its
+    sessions again: the node tells a watch no more than once a second, so these came in
+    the one telling that took the case before's two, To Read's count stood as it was, and
+    For You, stepped into before that telling, listed that case's looks for as long as
+    nothing else moved (four gates and a round of the net's on 10 December, the wait for
+    its rows running out).
     """
     shown = shown or {"SHOWER": "First Showing", "SHOWN2": "Second Showing"}
+    taken = sortings_taken(shell)
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     for address, title in shown.items():
         look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
@@ -3561,6 +3567,10 @@ def showings_laid(words: str, shown: dict[str, str] | None = None) -> tuple[Path
     first, second = (
         runtime / f"quickshell-look-want-{address}-approval-{stamp}.txt" for address in shown
     )
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while sortings_taken(shell) == taken:
+        assert time.monotonic() < deadline, f"the shell never heard the sessions of {shown}"
+        time.sleep(launcher_on_niri.POLL)
     return first, second
 
 
@@ -3598,7 +3608,7 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     for words it had just written, whatever the file's name.
     """
     words = "The same words, twice.\n"
-    first, second = showings_laid(words)
+    first, second = showings_laid(shell, words)
     # A folder where its copy goes is a file that can't be written.
     first.mkdir()
     steered = steers("SHOWER")
@@ -3728,7 +3738,7 @@ def a_selections_stay_holds(
     go, and the stay is that Return's alone: with the copy writable, the next closes.
     """
     titles = list(shown.values())
-    copies = showings_laid("The same words, twice.\n", shown)
+    copies = showings_laid(shell, "The same words, twice.\n", shown)
     blocked = next(copy for copy in copies if shower_of(copy) == unwritten)
     blocked.mkdir()
     look = plain_look_laid(plain) if plain else None
