@@ -3,11 +3,11 @@
 //! there only where the node says the act isn't for its machine.
 
 use std::fs;
-use std::path::{Path, PathBuf};
 
-use pineapple::pause::{self, Runs, Took};
+use pineapple::pause::{self, Took};
 use serde_json::{Value, json};
 
+use super::super::ahead::Peeking;
 use super::super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::{OLDER_HERE, naming, runs_on};
 
@@ -47,22 +47,6 @@ fn rooms(record: &Value) -> Vec<(String, bool)> {
 
 /// How a client here that couldn't start says so.
 const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
-
-/// A machine that reads `file` as a node is first asked anything.
-struct Peeking {
-    machine: Machine,
-    file: PathBuf,
-    read: Option<String>,
-}
-
-impl Runs for Peeking {
-    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
-        if self.read.is_none() && args.first().is_some_and(|word| word == "stops") {
-            self.read = Some(fs::read_to_string(&self.file).unwrap_or_default());
-        }
-        self.machine.run(program, args)
-    }
-}
 
 #[test]
 fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resume() {
@@ -268,6 +252,63 @@ fn a_room_that_kept_a_stop_on_everything_and_refuses_its_resume_is_asked_until_i
         held["resumed"].is_null(),
         "the room holds the stop standing still, as Joel is told: {held}"
     );
+
+    // The clock here passes what the room holds, so its node takes the
+    // next copy.
+    here.clock = Some(200);
+    let undone = pause::settle(&named, &state, "here", 8, &mut here).expect("settles");
+    let record = json(&paused);
+    let held = &here.kept[&("room".to_owned(), "stop-all-1".to_owned())];
+    assert_eq!(
+        (
+            took_by(&undone),
+            held["resumed"].is_null(),
+            &record["undone"],
+        ),
+        (vec![("room", true, true, &[][..])], false, &json!(8)),
+        "once its node takes the resume the room holds the stop as resumed and \
+         the undo is whole, with nothing left to ask: {held}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_on_everything_whose_run_the_client_here_couldnt_start_is_owed_no_resume() {
+    let state = scratch("node-all-run-unstarted");
+    let named = naming(&["mac"]);
+    let mut here = Machine {
+        refusing: Some("run --need machine=mac"),
+        refusal: Some(UNSTARTED),
+        ..machine()
+    };
+
+    let took = pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+
+    let unsent = [format!("couldn't stop there: {UNSTARTED}")];
+    let paused = state.join("paused/stop-all-1.json");
+    assert_eq!(
+        (
+            took_by(&took)[..1].to_vec(),
+            &json(&paused)["machines"][0]["asked"],
+        ),
+        (vec![("mac", false, false, &unsent[..])], &json!(false)),
+        "a run the client here couldn't start sent nothing, as an act it couldn't \
+         start, so the stop can't have landed on the Mac, which is noted so"
+    );
+
+    resumed(&state, 5);
+    let undone = pause::settle(&named, &state, "here", 6, &mut here).expect("settles");
+
+    assert_eq!(
+        (
+            took_by(&undone).len(),
+            runs_on(&here, "mac"),
+            &json(&paused)["undone"],
+        ),
+        (0, 2, &json!(6)),
+        "its resume is tried once and let go where that couldn't start either, \
+         the undo whole"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -317,30 +358,33 @@ fn a_stop_on_everything_the_client_here_couldnt_start_is_owed_no_resume() {
 }
 
 #[test]
-fn each_room_is_kept_as_asked_before_its_node_is_asked() {
+fn each_machine_is_kept_as_asked_before_any_node_is_asked() {
     let state = scratch("node-all-asked-first");
     let mut here = Peeking {
         machine: machine(),
-        file: state.join("paused/stop-all-1.json"),
-        read: None,
+        record: state.join("paused/stop-all-1.json"),
+        held: Vec::new(),
+        blocked_at: None,
+        cleared_at: None,
     };
+    let named = naming(&["room", "mac"]);
 
-    pause::stop(
-        &naming(&["room"]),
-        &state,
-        "stop-all-1",
-        "here",
-        1,
-        &mut here,
-    )
-    .expect("stops");
+    pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
 
-    let peeked: Value =
-        serde_json::from_str(here.read.as_deref().unwrap_or_default()).unwrap_or_default();
+    // The record as it stood when the first machine's node was asked,
+    // ahead of any run.
+    let asks = &here.machine.asked;
+    let first = asks
+        .iter()
+        .position(|ask| ask.starts_with("mycelium stops "));
+    let peeked = first.map(|at| &here.held[at]);
+    let noted = |one: &Value| one["asked"] == true;
+    let asked = peeked.and_then(|record| record["machines"].as_array());
     assert_eq!(
-        rooms(&peeked),
-        [("room".to_owned(), true)],
-        "a stop cut off as it asks the room's node still owes the room its resume: {peeked}"
+        asked.map(|machines| machines.iter().map(noted).collect()),
+        Some(vec![true, true]),
+        "a stop cut off as it asks the first machine's node still owes each \
+         machine its resume, a room as the Mac: {peeked:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
