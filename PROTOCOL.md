@@ -10217,10 +10217,11 @@ stands or whether it stands can't be told: the stop would refuse the
 start that carries it on, so the session is told nothing and runs on
 where it is. The stop is read each time the carry is judged, so one
 made while a room beside is asked is seen before the session is told.
-An orchestrator's order that this node would carry on itself is
-refused the same way, in the same words; one it leaves to the
-command that ordered it is not, since that command asks its starts
-itself and looked ahead at them.
+An orchestrator's order is refused the same way, in the same words,
+whether this node would carry it on itself or leave the rest to the
+command that ordered it: the start is an agent's either way, and the
+first of several a command orders is carried on by this node with
+the last.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](#the-worker-socket)).
