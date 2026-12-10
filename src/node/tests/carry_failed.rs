@@ -4163,3 +4163,32 @@ async fn a_session_whose_kept_folder_is_gone_is_brought_back_at_home_and_the_log
         "and it is asked once, as any brought back"
     );
 }
+
+// A session brought back names this machine alone, as a boot's
+// return does, so no machine a provider offers would take it. Its
+// start, where this machine didn't take it, ran every provider's
+// program for its offers all the same. The node asks no provider of
+// a session it brings back, and says why it runs nowhere.
+#[tokio::test]
+async fn a_session_brought_back_that_no_machine_takes_asks_no_provider_for_an_offer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    let run = begun_later::asks_a_provider(&mut skiff, dir.path());
+    runs_commands(&mut skiff, dir.path());
+    begun_later::declares(&skiff, |said| said.sessions_at_most = Some(0));
+    let before = crate::lines::said().len();
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends with nothing started");
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    let logged = crate::lines::said()[before..].join("\n");
+    assert!(
+        logged.contains("nowhere"),
+        "no machine takes it, by placement's word: {logged}"
+    );
+    assert!(!run.exists(), "and no provider's program was run for it");
+}

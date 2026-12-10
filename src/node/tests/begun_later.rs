@@ -76,8 +76,21 @@ fn unsaid_by(told: &Path) -> String {
     )
 }
 
+/// Has skiff ask one provider, a stand-in in `dir` that offers
+/// nothing; answers the file that program writes each time it is run.
+pub(super) fn asks_a_provider(skiff: &mut Shared<Memory>, dir: &Path) -> PathBuf {
+    let (provider, run) = (dir.join("provider"), dir.join("provider.run"));
+    let program = format!("#!/bin/sh\n: > '{}'\n", run.display());
+    crate::stand_in::program(&provider, &program);
+    skiff.providers = Arc::from(vec![provider.display().to_string()]);
+    run
+}
+
 /// Has skiff declare what `declaring` makes of its declaration.
-fn declares(skiff: &Shared<Memory>, declaring: impl FnOnce(&mut crate::declared::Declared)) {
+pub(super) fn declares(
+    skiff: &Shared<Memory>,
+    declaring: impl FnOnce(&mut crate::declared::Declared),
+) {
     let mut said = crate::declared::read(&skiff.declared).expect("it declares");
     declaring(&mut said);
     fs::write(
@@ -554,5 +567,32 @@ async fn a_waiting_return_whose_line_cannot_be_kept_is_paced_from_memory() {
         given_after(&given[0], "--session"),
         "s-unmarked",
         "the look that finds what the machine declares changed begins it"
+    );
+}
+
+// A return names this machine alone, so no machine a provider
+// offers would ever take it. Each ask of one this machine didn't
+// take ran every provider's program for its offers all the same,
+// ninety times a day for a line refused a day, each for up to half
+// a minute. The node asks no provider of a session it brings back.
+#[tokio::test]
+async fn a_return_no_machine_takes_now_asks_no_provider_for_an_offer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let run = asks_a_provider(&mut skiff, dir.path());
+    declares(&skiff, |said| said.sessions_at_most = Some(0));
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "p1", ("s-full", "FULL01"), &none);
+
+    skiff.settle_carries();
+    let again = waits(dir.path(), "p1", 1).await;
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    assert!(
+        why.starts_with("nowhere"),
+        "no machine takes it now, by placement's word: {why}"
+    );
+    assert!(
+        !run.exists(),
+        "and no provider's program was run for it: {why}"
     );
 }
