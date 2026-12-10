@@ -738,6 +738,18 @@ was counted from. With no file, nothing is sent, and a file that names
 machines with no line pinning a run to one, or two machines a run on one of
 which would be taken for the other's, is refused whole.
 
+A pass counted so says the other machine was asked for the net's own build,
+not that the two build alike. So the net builds one counted pass in ten on
+its own machine too, and the first from a machine it hasn't held against its
+own yet, each known by its name and its own id, so a machine made anew is
+another. The run is made beside the rounds and holds none. One that fails
+there is made once more: a pass then is said as a pass on a second run, and
+a second failure says the machines build apart, with the three logs' hashes,
+and takes `elsewhere.json` away, kept as `elsewhere.differs.json`, so nothing
+more is sent until its keeper lays it again. Each run's note under
+`elsewhere/` keeps what became of its pass, and `again/` keeps the count, the
+machines held against each other and the logs of the runs made again.
+
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it

@@ -189,6 +189,10 @@ fn watching(
         settler.start(scope);
         if !once {
             scope.spawn(|| watch::quick(&world, &state, &settler, &done));
+            // Beside the rounds, which never wait on it (`elsewhere/again.rs`).
+            scope.spawn(|| {
+                world.makes_again(&|| !done.load(Ordering::Relaxed) && !settler.leaving());
+            });
             // Never joined: it ends with the net, which it aborts if hung.
             let guarded = State::at(state.root.clone());
             std::thread::spawn(move || stall::guard(&guarded));

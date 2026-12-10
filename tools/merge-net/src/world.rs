@@ -1646,7 +1646,51 @@ pub fn sha256_of(file: &Path) -> Option<String> {
     said.split_whitespace().next().map(str::to_owned)
 }
 
+/// How long the net rests between two looks for a pass counted from
+/// another machine: a run sent takes ten minutes or more to come back.
+const AGAIN_EVERY: Duration = Duration::from_secs(60);
+
+/// This machine, by its name and its own id: one made anew under its
+/// old name is another.
+fn here() -> String {
+    // What doesn't read is said as nothing, and a machine whose two
+    // words both read as nothing is still held against each other one.
+    let said = |file: &str| fs::read_to_string(file).unwrap_or_default();
+    format!(
+        "{}/{}",
+        said("/proc/sys/kernel/hostname").trim(),
+        said("/etc/machine-id").trim()
+    )
+}
+
 impl Real {
+    /// Make again here, one in ten, the passes counted from other
+    /// machines (`elsewhere/again.rs`), looking for them for as long as
+    /// the net `goes_on`. A run under way when it doesn't is stopped.
+    pub fn makes_again(&self, goes_on: &dyn Fn() -> bool) {
+        use crate::elsewhere::again::{With, look};
+        let here = here();
+        let mut known = BTreeSet::new();
+        while goes_on() {
+            let with = With {
+                here: &here,
+                run: &|commit, check, log| self.built(commit, check, &[], log, &|| !goes_on()),
+                hash: &sha256_of,
+                say: &|what| crate::state::say_in(&self.state, what),
+            };
+            look(&self.state, &mut known, &with);
+            let rested = Instant::now();
+            // Rested in short steps, so the net's end isn't kept waiting
+            // for the rest of the minute; and parked, not asleep, since a
+            // thread asleep is one the net's guard reads as at work, and
+            // this one would then keep a hung net from ever reading as hung
+            // (`stall.rs`).
+            while rested.elapsed() < AGAIN_EVERY && goes_on() {
+                std::thread::park_timeout(Duration::from_secs(5));
+            }
+        }
+    }
+
     /// Build the whole of `check` at `commit` on another machine, where
     /// the state folder's plan sends it (`elsewhere.rs`), its log kept in
     /// `log`: that it passed there, or that nothing needs it now, or that

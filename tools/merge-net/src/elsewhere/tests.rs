@@ -56,6 +56,7 @@ fn said_with(change: Option<(&str, &str)>) -> String {
         ("commit", COMMIT),
         ("check", CHECK),
         ("machine", "machine-one"),
+        ("id", "id-of-one"),
         ("drv", DRV),
         ("log", HASH),
         ("code", "0"),
@@ -321,6 +322,7 @@ fn run_of(state: &Scratch, script: &str, drv: &str, code: i32) -> (Option<i32>, 
   build) echo "building $4"; return "$STUB_CODE" ;;
 esac; }
 hostname() { echo machine-one; }
+cat() { echo id-of-one; }
 . ./run.sh"#;
     let ran = Command::new("bash")
         .args(["-c", stubs])
@@ -347,6 +349,10 @@ fn the_script_as_run_says_what_the_net_counts() {
         counted(PASSED, &said, Some(&hash), &asked(), pinned),
         Ok("machine-one".to_owned()),
         "a pass as the script says it wasn't counted: {said}"
+    );
+    assert!(
+        said.contains("id id-of-one\n"),
+        "the script didn't say the machine's own id: {said}"
     );
 
     let (exit, said, hash) = run_of(&state, &script, DRV, 1);
@@ -516,6 +522,11 @@ fn a_pass_that_comes_back_is_counted_and_its_machine_kept() {
         [(CHECK.to_owned(), "machine-one".to_owned())],
         "the machine the round's line names"
     );
+    let note = fs::read_to_string(note(&state.root, COMMIT, CHECK)).expect("the run's note");
+    assert!(
+        note.ends_with(&format!("log {HASH}\nid id-of-one\nmachine machine-one\n")),
+        "the note doesn't keep the log's hash and the machine's id for a run made again: {note}"
+    );
     assert!(
         says(&lines, "pinned to one") && lines.len() == 2,
         "what was said of the send and its return: {lines:?}"
@@ -527,6 +538,20 @@ fn a_pass_that_comes_back_is_counted_and_its_machine_kept() {
     assert!(
         !plan.carried.join(laid(&plan)).exists(),
         "what was carried of a run counted was left behind"
+    );
+}
+
+#[test]
+fn a_machines_id_that_isnt_one_plain_word_is_kept_as_none() {
+    let state = Scratch::named("elsewhere-id");
+    let plan = plan_under(&state, 24);
+    let said = said_with(Some(("id", "two words")));
+    let back = Some((said.as_str(), "4 passed\n", PASSED));
+    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+    let note = fs::read_to_string(note(&state.root, COMMIT, CHECK)).expect("the run's note");
+    assert!(
+        sent == Sent::Passed && note.contains("\nid -\n"),
+        "an id of two words wasn't kept as none, or its pass wasn't counted: {note} {lines:?}"
     );
 }
 
