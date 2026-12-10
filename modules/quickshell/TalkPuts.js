@@ -32,9 +32,16 @@ const ENDING_SLASHES = /\/+$/u;
 // zone's name is, so none spaced or marked reaches the foot or the void.
 const PLAIN_PATH = /^\/\/[\x21-\x7e]+$/u;
 
-// What isn't plain in a word, and the most of one that's said.
+// What isn't plain in a word, and the most of one that's said: two of that
+// length and the words round them fit the one line the void is told a why
+// in (TalkStarts.js's LONGEST_WHY), which cut the zone near his off the end
+// of it (a council, 2026-12-10).
 const UNPLAIN = /[^\x21-\x7e]/gu;
-const MOST_SAID = 120;
+const MOST_SAID = 60;
+
+// A colon he typed after a word, whatever closes round it: it sets what
+// follows off as the task.
+const SETS_OFF = /:[)\]>"'`.,;!?]*$/u;
 
 // A word of his as a zone's //path, its ending slashes gone, "" for a word
 // that's none: one that doesn't open with //, or is nothing after it.
@@ -57,46 +64,105 @@ function plain(zone) {
 // A word of his as it's said back to him and told the void: what isn't
 // plain in it a question mark each, and no more than MOST_SAID of it, so a
 // path he pasted with a mark unseen or a line's length in it stays a word.
+// Of one too long its end is kept behind a mark, since a path's end is what
+// tells it from its neighbours.
 function told(word) {
-    return String(word ?? "").replace(UNPLAIN, "?").slice(0, MOST_SAID);
+    const said = String(word ?? "").replace(UNPLAIN, "?");
+    return said.length <= MOST_SAID ? said : `\u2026${said.slice(1 - MOST_SAID)}`;
 }
 
-// Where the first of `words` from `from` on that's none of LEADS stands.
-function pastLeads(words, from) {
+// Where the place his words put right after the thing at `thing` of `typed`
+// ends: at the first word from the thing on that he typed a colon after,
+// `typed.length` where he typed none. What follows a colon is the task, so
+// "start a cell in core.nix: //areas/reef/main.rs won't build" puts the
+// repository and never the file (a council, 2026-12-10).
+function endsAt(typed, thing) {
+    for (let at = Math.max(thing, 0); at < typed.length; at += 1) {
+        if (SETS_OFF.test(String(typed[at]))) {
+            return at;
+        }
+    }
+    return typed.length;
+}
+
+// Where the first of `words` from `from` on that's none of LEADS stands, no
+// further than `most`.
+function pastLeads(words, from, most) {
     let at = from;
-    while (at < words.length && LEADS.includes(String(words[at]).toLowerCase())) {
+    while (at < most && LEADS.includes(String(words[at]).toLowerCase())) {
         at += 1;
     }
     return at;
+}
+
+// Whether `word` is one of `repos`, the listed repositories' names in small
+// letters.
+function repoIn(word, repos) {
+    return repos.includes(String(word ?? "").toLowerCase());
+}
+
+// The word of `words` put as the place at `at`, short of `most`: the word
+// there, "" for none; the //path a listed repository there leads to past
+// what he calls it, as "in the world zone //areas/reef", since only a
+// repository's name leads to its zone and any other word before a path is
+// the task's; and, where the word there is no place, the repository passed
+// over as what he calls one, as one named "checkout" is.
+function placeAt(words, at, most, repos) {
+    const word = at < most ? String(words[at]) : "";
+    if (zoneIn(word) !== "") {
+        return word;
+    }
+    if (repoIn(word, repos)) {
+        const next = pastLeads(words, at + 1, most);
+        const on = next < most ? String(words[next]) : "";
+        return zoneIn(on) === "" ? word : on;
+    }
+    const before = String(words[at - 1] ?? "");
+    return LEADS.includes(before.toLowerCase()) && repoIn(before, repos) ? before : word;
 }
 
 // Where his words put a place right after the thing they start, at `thing`
 // of `words`: `{ word, by }`, the word standing there and the word that put
 // it, "" for none. With none it's the very next word. Past a word that puts
 // one it's the first that isn't whose it is or what he calls it (LEADS),
-// or the //path that word leads to the same way: "in the world zone
-// //areas/reef" puts the zone, not the repository it's in.
-function putAfter(words, thing) {
+// or what placeAt reads there of `repos`. Nothing past `ends` (endsAt) is
+// read, and a colon on the thing or on the word that puts sets all of it
+// off as the task.
+function putAfter(words, thing, ends, repos) {
     const lead = String(words[thing + 1] ?? "").toLowerCase();
-    const by = PUTS.includes(lead) ? lead : "";
-    if (by === "") {
-        return { word: String(words[thing + 1] ?? ""), by };
+    const puts = PUTS.includes(lead);
+    if (ends === thing || (puts && ends === thing + 1)) {
+        return { word: "", by: "" };
     }
-    const at = pastLeads(words, thing + 2);
-    const word = String(words[at] ?? "");
-    const next = String(words[pastLeads(words, at + 1)] ?? "");
-    return { word: zoneIn(word) === "" && zoneIn(next) !== "" ? next : word, by };
+    if (!puts) {
+        return { word: String(words[thing + 1] ?? ""), by: "" };
+    }
+    const most = Math.min(ends + 1, words.length);
+    return { word: placeAt(words, pastLeads(words, thing + 2, most), most, repos), by: lead };
+}
+
+// Where the last of `words` before `at` that's none of LEADS stands, no
+// further back than the word before `from`.
+function beforeLeads(words, at, from) {
+    let back = at - 1;
+    while (back >= from && LEADS.includes(String(words[back]).toLowerCase())) {
+        back -= 1;
+    }
+    return back;
 }
 
 // The listed zone of `known` his `words` put a place at further on than
 // `from`, in the task: the first that stands right after "in" or "inside",
-// a "the" between them or not, "" for none.
-function putLater(words, from, known) {
+// whose it is or what he calls it between them or not (LEADS), "" for none.
+// A colon at `ends` between the two sets the path off from the word, so
+// it's the task's.
+function putLater(words, from, known, ends) {
     for (let at = from; at < words.length; at += 1) {
         const zone = zoneIn(words[at]);
-        const before = String(words[at - 1] ?? "").toLowerCase();
-        const by = before === "the" ? String(words[at - 2] ?? "").toLowerCase() : before;
-        if (zone !== "" && known.includes(zone) && PUTS_LATER.includes(by)) {
+        const back = beforeLeads(words, at, from);
+        const by = String(words[back] ?? "").toLowerCase();
+        const apart = back <= ends && ends < at;
+        if (zone !== "" && known.includes(zone) && PUTS_LATER.includes(by) && !apart) {
             return zone;
         }
     }
@@ -110,12 +176,15 @@ function lastStep(zone) {
 
 // The one zone of `known` that ends as `zone` does, "" for none or several:
 // what he may have meant by one that's none listed. A zone listed twice,
-// by a checkout here and by the node, is one.
+// by a checkout here and by the node, is one. Only a zone of plain
+// characters is offered, whichever list it came by: the foot and the void
+// are told it, and a name with a space in it read there as more words than
+// it is.
 // Those that end alike are found first and only they are told apart, since
 // telling each of 4000 names from every other at each letter of a path he
 // types held the line (a council, 2026-12-10).
 function nearOf(zone, known) {
     const end = lastStep(zone);
-    const alike = known.filter(one => lastStep(one) === end);
+    const alike = known.filter(one => lastStep(one) === end && plain(one));
     return alike.every(one => one === alike[0]) ? alike[0] ?? "" : "";
 }
