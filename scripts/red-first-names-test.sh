@@ -499,6 +499,23 @@ commit 'test(src): pin that it is spare'
 expect 0 guards pin-whole-free "Nothing judged" \
   "a pin alone, added whole under no attribute that stood, isn't built"
 
+# A pin either reading says is barred is built: one under an
+# `#[ignore` written inside a comment is barred by the plain reading
+# alone, and so is one under a real `#[ignore` below a line the
+# reader of comments misread. Until the change after 10 December
+# 2026's sixth what the plain reading alone barred was dropped with
+# nothing said, and the pin passed unbuilt.
+git checkout -q -b written-out guards
+printf '%s\n' '/*' '#[ignore]' '*/' '// tail' >> src/tests.rs
+commit 'test(src): an attribute written out'
+git checkout -q -b pin-written-out written-out
+relaid src/tests.rs '// tail' $'#[test]\nfn spare() {}\n// tail'
+commit 'test(src): pin that it is spare'
+laid_under pin-written-out ' */' '+#[test]' written-out
+expect 0 written-out pin-written-out "${barred}" \
+  "a pin alone, added whole under an ignore the plain reading alone sees, is built"
+expect 0 written-out pin-written-out "0 red first, 1 pin that passed before." "and run as a pin"
+
 # A comment of many lines is one whatever its lines open with, and
 # what is written inside it is no code: until the change after 10
 # December 2026's fourth a line inside one that opened no `*` let
@@ -702,6 +719,25 @@ commit 'fix(src): make it hold'
 expect 0 worded raw-named "red: holds" "a test below a raw name of r before a string is named"
 unsaid worded raw-named "no place kept" "and by the reader, which kept its place"
 
+# An `r#` straight after a letter outside ASCII opens no raw name:
+# its `r` ends the suffix of the string, the number or the character
+# before it, and the `#r` after that opens a raw string. Until the
+# change after 10 December 2026's sixth it was read as a raw name's
+# opening and the raw string after it as a plain one, whose close
+# seemed to open a comment: each test down to the next `*/`, a line
+# comment's as here, was hidden, and the file's end showed nothing.
+# An `r#r` that opens its line is a raw name all the same.
+git checkout -q -b suffix-hashed worded
+printf '%s\n' 'const P: &str = stringify!(' 'r#r"\"/*"' ');' $'const L: &str = stringify!("a"\303\251r#r"\\", "/*");' \
+  $'const M: &str = stringify!(1\303\251r#r"\\", "/*");' \
+  $'const N: &str = stringify!(\'a\'\303\251r#r"\\", "/*");' \
+  '#[test]' 'fn holds() {}' '// */' '// */' '// */' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded suffix-hashed \
+  "a test below a raw string whose r# follows a suffix ending outside ASCII is named"
+
 # A `'`, a letter outside ASCII, a space outside ASCII and a `'` are
 # a lifetime and the opening of a character, not one character; a
 # `'`, a letter outside ASCII and a `'` are one, and the `'` that
@@ -718,11 +754,13 @@ held_placed worded lifetimed \
 # Each of Rust's spaces parts an `r` from what came before, the
 # five outside ASCII and the form feed, the vertical tab and a
 # carriage return inside a line as any other: the string after it
-# is raw.
+# is raw, and an `r#r` after it is a raw name, the string after
+# that plain.
 git checkout -q -b wide-spaced worded
 for space in $'\302\205' $'\342\200\216' $'\342\200\217' $'\342\200\250' $'\342\200\251' \
   $'\f' $'\v' $'\r'; do
-  printf '%s\n' "const G: &str = stringify!(${space}r\"\\\", \"/*\");" >> src/tests.rs
+  printf '%s\n' "const G: &str = stringify!(${space}r\"\\\", \"/*\");" \
+    "const G: &str = stringify!(${space}r#r\"\\\"/*\");" >> src/tests.rs
 done
 printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
 commit 'test(src): hold it'
@@ -763,6 +801,45 @@ echo 'plain weak calm still spare holds' > src/lib.rs
 commit 'fix(src): make it hold'
 held_placed worded marked \
   "a test below such a first line that the mark of bytes' order stands before is named"
+
+# Each of Rust's spaces is a space after the `#!` too, and after a
+# comment there: the `[` behind them makes the line an attribute's,
+# read as code, and the comment it opens ends where the next line
+# closes it. Until the change after 10 December 2026's sixth the
+# five outside ASCII were no spaces there where awk counts bytes:
+# the line was dropped, the next line's string read as code, and the
+# comment it seemed to open hid the test below, the file's end
+# showing nothing.
+git checkout -q -b bang-spaced worded
+printf '%s\n' \
+  $'#! \t\f\v\r\302\205\342\200\216\342\200\217\342\200\250\342\200\251[allow(unused)] /*' \
+  '" */ // "; /*' '#[test]' 'fn holds() {}' '// */' > src/spaced.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded bang-spaced \
+  "a test below a first line whose attribute follows each of Rust's spaces is named"
+
+git checkout -q -b bang-noted worded
+printf '%s\n' $'#!/* */\302\205/* */\342\200\251[allow(unused)] /*' \
+  '" */ // "; /*' '#[test]' 'fn holds() {}' '// */' > src/noted.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded bang-noted \
+  "a test below a first line whose attribute follows comments and Rust's spaces is named"
+
+# A space that is none of Rust's is no space there, whatever the
+# locale calls it: Rust drops the line, and the comment it seems to
+# open is none. Until the same change an awk that counts characters
+# took such a one for a space and the line for an attribute's.
+git checkout -q -b bang-wide worded
+printf '%s\n' $'#!\343\200\200[allow(unused)] /*' '#[test]' 'fn holds() {}' '// */' > src/wide.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded bang-wide \
+  "a test below a first line Rust drops, a space of no kind of Rust's after its #!, is named"
 
 git checkout -q -b attributed worded
 printf '%s\n' '#![allow(unused)] /*' '#[test]' 'fn draft() {}' '*/' '#[test]' 'fn holds() {}' \
