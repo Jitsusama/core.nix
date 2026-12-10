@@ -104,3 +104,50 @@ impl Leads {
             || (self.names.iter()).any(|names| goes_by(names, from) && goes_by(names, leader))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::Seat;
+    use crate::store::Presence;
+
+    /// Session 05f6 of skiff as a seat, saying `leader` leads it.
+    fn led_by(leader: &str) -> Seat {
+        let mut said = crate::node::worker::tests::presence("05f6", "3WRKR5");
+        said["orchestratedBy"] = json!(leader);
+        let presence = Presence {
+            session: "05f6".to_owned(),
+            body: Arc::new(said),
+            elsewhere: None,
+            lives: true,
+            unreachable_since: None,
+        };
+        Seat::of(&crate::mesh::session(&presence, "skiff").expect("a session"))
+    }
+
+    // Our council on the change that put a seat's leader in its key
+    // (000118, 10 December 2026): who leads a seat is the seat's
+    // own word, which nothing cuts or shapes, and each line still
+    // to be judged keeps the key of each seat it was judged
+    // against. A word too long to be a name, or broken by a space,
+    // names no session: it is kept in no key.
+    #[test]
+    fn a_word_too_long_or_broken_to_name_a_session_is_kept_in_no_seats_key() {
+        let longest = "o".repeat(64);
+        for name in ["7WRKR1", longest.as_str()] {
+            let key = led_by(name).key;
+            assert!(key.ends_with(name), "a name is part of its key: {key}");
+        }
+        for word in ["o".repeat(65), "7WRKR1 and more".to_owned()] {
+            let key = led_by(&word).key;
+            assert!(
+                !key.contains(&word),
+                "a word of {} letters is kept in its key",
+                word.len()
+            );
+        }
+    }
+}
