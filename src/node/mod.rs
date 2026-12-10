@@ -1596,12 +1596,23 @@ const SPROUT_PRESENT_WITHIN: Duration = FORK_PRESENT_WITHIN;
 /// `seen` in here, strict where that can't be told. A presence saying no
 /// fence, as one before fences were said does, leaves it to what was
 /// seen; one saying a fence this build doesn't know is taken as strict.
+/// So is one that names no session, where every body listed whole
+/// names its own: a presence that names the machine reading it is
+/// listed with none of its body, whatever that said
+/// ([`crate::mesh::session`]), and a fork of it ran unfenced where
+/// its body said strict and it was seen in no fence here. A fork is
+/// handed such a one empty today. It is read by the session it lacks
+/// all the same, as a look for lost lanes reads it, so a copy with
+/// the name it arrived by put among what it lists, or a record with
+/// no presence at all, reads as strict should a fork ever be handed
+/// one.
 fn source_fence(
     source: &Session,
     seen: Result<crate::declared::Kind, String>,
 ) -> crate::declared::Kind {
     use crate::declared::Kind;
     let says = match source.presence.get("fence") {
+        _ if source.presence.get("session").is_none() => Kind::Strict,
         None | Some(serde_json::Value::Null) => Kind::None,
         Some(said) => match said.as_str() {
             Some("none") => Kind::None,
