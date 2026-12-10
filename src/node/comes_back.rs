@@ -71,7 +71,7 @@ use rustix::io::Errno;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Shared, ran_in, shown_since, stands};
+use super::{Shared, ran_in, record_own, shown_since, stands};
 use crate::carry::{easing, kept};
 use crate::declared::Kind;
 use crate::hold;
@@ -297,6 +297,15 @@ impl Kept {
             }
         }
         Ok(lines)
+    }
+
+    /// Whether the line kept of the hold `id`, and the folder it is
+    /// kept in, are this node's account's alone to write
+    /// ([`record_own`]): what a line says is believed as the record
+    /// of carries is, only where no other account could have said
+    /// it.
+    pub(super) fn own(&self, id: &str) -> bool {
+        record_own(&self.0.join(format!("{id}.json")))
     }
 
     /// The line kept in `folder` of the hold `id`, where one reads:
