@@ -1490,12 +1490,19 @@ impl Drop for Keeping {
 /// made for it here, and as relayed, since `from`'s node already judged,
 /// counted and booked it; `proven` says this end's key proved `from`,
 /// and `made` that `from` is the machine kept as having made this one.
+///
+/// Where no node was there to be asked it, so that nothing of the
+/// start left this link, it answers that apart ([`NoNode`]), in the
+/// words such a start is refused in: its caller may hold the start
+/// for the node ([`super::node_away::Away`]). A node that was asked
+/// and went before it answered may have started it, so that is an
+/// answer like any other.
 pub(super) async fn answer(
     node: PathBuf,
     (here, from): (String, String),
     mut start: Start,
     (proven, made): (bool, bool),
-) -> Reply {
+) -> Result<Reply, NoNode> {
     start.work.needs.push(Need::Machine(here));
     start.may_cost = false;
     let relayed = Request::Relayed {
@@ -1504,12 +1511,32 @@ pub(super) async fn answer(
         proven,
         made,
     };
-    let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&relayed)).await;
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut node = Client::connect(&node).map_err(|error| (false, error))?;
+        node.ask(&relayed).map_err(|error| (true, error))
+    })
+    .await;
+    let unanswered = |error: &std::io::Error| format!("its node didn't answer: {error}");
     match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!("its node didn't answer: {error}")),
-        Err(error) => Err(format!("its start stopped: {error}")),
+        Ok(Ok(reply)) => Ok(reply),
+        Ok(Err((false, error))) if no_node_there(&error) => Err(NoNode(unanswered(&error))),
+        Ok(Err((_, error))) => Ok(Err(unanswered(&error))),
+        Err(error) => Ok(Err(format!("its start stopped: {error}"))),
     }
+}
+
+/// That no node was at its socket to be asked a start, and the words
+/// the start is refused in for it.
+pub(super) struct NoNode(pub(super) String);
+
+/// Whether `error`, which connecting to this machine's node ended
+/// in, says that no node is there: its socket is gone, or nothing
+/// listens at it, as while a node restarts. Any other end of a
+/// connect, a socket this account may not open among them, is a
+/// refusal no wait mends.
+fn no_node_there(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{ConnectionRefused, NotFound};
+    matches!(error.kind(), NotFound | ConnectionRefused)
 }
 
 /// Hands the end the other end, the machine `from`, asks of the session

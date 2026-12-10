@@ -73,6 +73,7 @@ mod left_out;
 mod line;
 pub mod membership;
 pub mod moved;
+mod node_away;
 mod other_words;
 mod outbox;
 mod paced;
@@ -1802,7 +1803,7 @@ async fn run_paced(
     // The word of the line that let this link in, held to the machine
     // it admitted and said of this link alone.
     let asking = (other.machine.as_str(), membership.keeps_copies());
-    let (mut asked, _reaching) = asked_of(starting.as_ref(), asking, handed).await;
+    let (mut asked, _reaching, took) = asked_of(starting.as_ref(), asking, handed).await;
     // Only once that wait is over, with nothing awaited from here to
     // the end's making: a word it drops is owed a line by that end
     // alone, so a run dropped while it waited on its node, as for a
@@ -1986,6 +1987,7 @@ async fn run_paced(
         answering,
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
+        away: node_away::Away::new(took),
         stood: stood::Turns::default(),
         unread: beside::Unread::default(),
         asks: HashMap::new(),
@@ -3241,13 +3243,22 @@ const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// dialled says to its node as it asks to carry; a link the node
 /// keeps in its own process never says it, since no line of this
 /// machine's let that one in.
+///
+/// The last it answers counts each time the node takes the asks, for
+/// a link `machine` dialled alone: such a link outlives its node's
+/// restart, and holds a start asked meanwhile until the count moves
+/// ([`node_away::Away`]).
 async fn asked_of(
     starting: Option<&Starting>,
     (machine, copies): (&str, bool),
     handed: watch::Receiver<Option<Hands>>,
-) -> (Option<mpsc::UnboundedReceiver<Ask>>, Option<Box<dyn Send>>) {
+) -> (
+    Option<mpsc::UnboundedReceiver<Ask>>,
+    Option<Box<dyn Send>>,
+    Option<watch::Receiver<u64>>,
+) {
     let Some(starting) = starting else {
-        return (None, None);
+        return (None, None, None);
     };
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
@@ -3255,7 +3266,7 @@ async fn asked_of(
             // no moment reached and uncounted.
             let (asked, reaching, kept) = asks.keep(machine, there.clone());
             let handing = hands::to_node(starting.node.clone(), machine, handed);
-            (Some(asked), Some(Box::new((reaching, kept, handing))))
+            (Some(asked), Some(Box::new((reaching, kept, handing))), None)
         }
         Some(Asking::Dialled) => {
             let (asked, carrying, taken) =
@@ -3271,9 +3282,10 @@ async fn asked_of(
                      yet; its facts go on, and a start there may find no link until it does"
                 ),
             }
-            (Some(asked), Some(Box::new(carrying)))
+            let took = carrying.took();
+            (Some(asked), Some(Box::new(carrying)), Some(took))
         }
-        None => (None, None),
+        None => (None, None, None),
     }
 }
 
@@ -4960,6 +4972,9 @@ struct End<S: Store> {
     /// The places of the arrivals this end keeps in hand
     /// ([`MARKS_IN_HAND`]).
     marks_in_hand: Arc<tokio::sync::Semaphore>,
+    /// What holds a start the other end asks while this machine's
+    /// node is away, until it is back ([`node_away::Away`]).
+    away: node_away::Away,
     /// The asks of how this machine's take went it has with its node
     /// at once, and whether it said that it refused one.
     stood: stood::Turns,
@@ -6022,12 +6037,18 @@ struct Handing {
     said: (bool, bool),
     /// Where the link's loop takes the answer from, to write it.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
+    /// What holds the start while this machine's node is away.
+    away: node_away::Away,
 }
 
 impl Handing {
     /// Hands `start` to the node and answers `ask` with what came of
     /// it, or that this link starts nothing where it hands its node
-    /// none.
+    /// none. A start no node was there to take is held until the
+    /// node is back and handed on then, once
+    /// ([`node_away::Away::back`]): nothing of it left this link, so
+    /// nothing can have started. One the node was asked is never
+    /// held, whatever came of it, and neither is one held already.
     async fn hand(self, ask: u64, start: Start) {
         let Some(node) = self.node else {
             let refused = Err(format!("{} starts nothing over this link", self.named.0));
@@ -6035,7 +6056,34 @@ impl Handing {
             let _ = self.answering.send((ask, refused));
             return;
         };
-        let reply = starts::answer(node, self.named, start, self.said).await;
+        // Read before the node is tried, so one that came back just
+        // after is seen as back.
+        let (seen, named) = (self.away.seen(), start.once.is_some());
+        let (to, from) = (node.clone(), self.named.clone());
+        let reply = match starts::answer(to, from, start.clone(), self.said).await {
+            Ok(reply) => reply,
+            Err(starts::NoNode(why)) => {
+                let held = tokio::time::Instant::now();
+                let back = self.away.back(seen, named).await;
+                let held = held.elapsed().as_millis();
+                let asker = &self.named.1;
+                if back {
+                    said!(
+                        "mycelium: a start {asker} asked was held {held} ms while this \
+                         machine's node was away, and is handed on now that it is back"
+                    );
+                    starts::answer(node, self.named, start, self.said)
+                        .await
+                        .unwrap_or_else(|starts::NoNode(why)| Err(why))
+                } else {
+                    said!(
+                        "mycelium: a start {asker} asked is refused after {held} ms, since \
+                         this machine's node is away: {why}"
+                    );
+                    Err(why)
+                }
+            }
+        };
         // Only this end's own refusal says that nothing started
         // ([`End::answer_arrival`]): whatever its node answers
         // of a start handed on, the start may have begun. So
@@ -11106,6 +11154,7 @@ impl<S: Store> End<S> {
             named: (self.here.clone(), self.other.clone()),
             said: (self.proven || sibling, self.vouches_for_its_maker()),
             answering: self.answering.clone(),
+            away: self.away.clone(),
         }
     }
 
@@ -27803,7 +27852,7 @@ mod tests {
             .write_all(format!("{carrying}\n").as_bytes())
             .await
             .expect("the node answers");
-        let (asked, carrying) = tokio::time::timeout(PATIENCE, &mut asking)
+        let (asked, carrying, _) = tokio::time::timeout(PATIENCE, &mut asking)
             .await
             .expect("the asks are taken in time");
         assert!(
@@ -27830,7 +27879,7 @@ mod tests {
         let starting = dialled_starting(dir.path(), dir.path().join("node.sock"));
         let began = tokio::time::Instant::now();
         let asking = asked_of(Some(&starting), ("skiff", false), watch::channel(None).1);
-        let (asked, carrying) = tokio::time::timeout(PATIENCE, asking)
+        let (asked, carrying, _) = tokio::time::timeout(PATIENCE, asking)
             .await
             .expect("the link goes on in time");
         assert!(
