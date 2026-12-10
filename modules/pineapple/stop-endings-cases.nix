@@ -114,6 +114,25 @@ let
   gaining =
     place: line: more:
     stood place line "${line}\n${more}";
+  # The names that pair the unknown with a constant of its own.
+  sure = named // {
+    decided = named.decided // {
+      UNSURE = "Unknown";
+    };
+  };
+  # A node that renumbered its unasked, by names and a reader that
+  # read it by a constant of its own and leave the old one to `client`.
+  apart = named // {
+    decided = removeAttrs named.decided [ "UNREAD_HERE" ] // {
+      UNASKED = "Unasked";
+    };
+  };
+  moved = {
+    node =
+      builtins.replaceStrings [ "Self::Unasked { .. } => 14," ] [ "Self::Unasked { .. } => 24," ]
+        agreeing.node;
+    reader = agreeing.reader + "const UNASKED: i32 = 24;\n";
+  };
   node = "mycelium's src/stop_kept.rs";
   reader = "modules/pineapple/src/pause/carry/node.rs";
   nought = "a run that ended 0 is a keep to it or a give that failed";
@@ -348,23 +367,15 @@ let
       must = [ (shared "Unknown") ];
     };
     "names that pair the unknown with a constant of its own" = {
-      gave =
-        reading
-          (
-            named
-            // {
-              decided = named.decided // {
-                UNSURE = "Unknown";
-              };
-            }
-          )
-          (
-            agreeing
-            // {
-              reader = agreeing.reader + "const UNSURE: i32 = 12;\n";
-            }
-          );
+      gave = reading sure (agreeing // { reader = agreeing.reader + "const UNSURE: i32 = 12;\n"; });
       must = [ ];
+    };
+    "a node with no unknown, by names that pair it with a constant" = {
+      gave = reading sure {
+        node = builtins.replaceStrings [ unknown ] [ "// ${unknown}" ] agreeing.node;
+        reader = agreeing.reader + "const UNSURE: i32 = 12;\n";
+      };
+      must = [ "${node} gives no status for Unknown" ];
     };
     "a node that renumbered its unasked, the constant following" = {
       gave = shorts {
@@ -383,23 +394,33 @@ let
       ];
     };
     "a node that renumbered its unasked, read by a constant of its own" = {
-      gave =
-        reading
-          (
-            named
-            // {
-              decided = removeAttrs named.decided [ "UNREAD_HERE" ] // {
-                UNASKED = "Unasked";
-              };
-            }
-          )
-          {
-            node =
-              builtins.replaceStrings [ "Self::Unasked { .. } => 14," ] [ "Self::Unasked { .. } => 24," ]
-                agreeing.node;
-            reader = agreeing.reader + "const UNASKED: i32 = 24;\n";
-          };
+      gave = reading apart moved;
       must = [ ];
+    };
+    "a node whose other endings came to the status its unasked left" = {
+      gave = reading apart (
+        moved
+        // {
+          node =
+            builtins.replaceStrings [ unknown ] [ "Self::Unknown { .. } => 14,\nSelf::Busy { .. } => 14," ]
+              moved.node;
+        }
+      );
+      must = [
+        "${node} ends Busy with 14, which pineapple holds as UNREAD_HERE"
+        "${node} ends Unknown with 14, which pineapple holds as UNREAD_HERE"
+      ];
+    };
+    "a reader naming the client's constant only in a comment" = {
+      gave = stood "reader" "const UNREAD_HERE: i32 = 14;" "// const UNREAD_HERE: i32 = 14;";
+      must = [
+        "${reader} gives no value for UNREAD_HERE"
+        (unseen "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER];")
+      ];
+    };
+    "a reader declaring a status after a comment that opens its line" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was 65 */ const E2BIG: i32 = 66;";
+      must = [ (unseen "/* was 65 */ const E2BIG: i32 = 66;") ];
     };
     "names whose constant for the client's ending the reader doesn't declare" = {
       gave = reading (named // { client.UNREAD = "14"; }) agreeing;

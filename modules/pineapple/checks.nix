@@ -41,9 +41,10 @@ onLinux {
   # here, each line opening with the file the fault is read in, rather than a stop on
   # everything being read on a machine as given where it wasn't, or owed
   # where it was refused. An ending mycelium gains fails here only where
-  # it ends with a status pineapple reads as another's, or ends 0 in the
-  # word of a keep; with a status of its own it is read as any status
-  # unnamed is, a give that failed where it may have landed. Two endings
+  # it ends with a status pineapple reads as another's or as the
+  # client's own on words it can't read, or ends 0 in the word of a
+  # keep; with a status of its own it is read as any status unnamed
+  # is, a give that failed where it may have landed. Two endings
   # pineapple names that come to one status fail, whether or not its
   # constants followed them. A line of either match that no arm can be
   # read from fails too, a word that is no one plain word and a status
@@ -84,8 +85,8 @@ onLinux {
           ) misread
         )
         + ". The stand-ins end in statuses and by names of their own, so the reading or a"
-        + " case changed, not an ending, and what the reading says of the lock and the tree"
-        + " is withheld until they agree."
+        + " case changed, or the Nix or nixpkgs that evaluates them, not an ending, and what"
+        + " the reading says of the lock and the tree is withheld until they agree."
       else
         lib.concatStringsSep " " [
           (
@@ -113,7 +114,11 @@ onLinux {
             + " another status. Where it is said to hold other than such a mycelium ends, put"
             + " it back. Where its ending left that status, give the ending a constant of its"
             + " own in node.rs, read as the old one is, and pair that in `decided` in the old"
-            + " one's place."
+            + " one's place. An ending said to end with a status held by a constant `client`"
+            + " names and `decided` pairs with no ending, or with another, is read as nothing"
+            + " asked here: where the node means that by it, pair it with that constant in"
+            + " `decided`, and otherwise node.rs's reading of an answer has to change, or the"
+            + " lock not be taken."
           )
           (
             "Where the node gives no status for an ending, find what became of it there. If"
@@ -143,7 +148,9 @@ onLinux {
           "Where an ending came to a status mycelium ends any failure with, don't take the lock."
           (
             "Where node.rs gained an i32 constant paired with no ending, pair a status with"
-            + " its ending in `decided`, and keep one that is no status out of that file."
+            + " its ending in `decided`, name in `client`, with its number, one that reads"
+            + " only how a mycelium here that reads no act in what it is asked ends, and keep"
+            + " one that is no status out of that file."
           )
           (
             "Where node.rs is said to give a status's constant no value or more than one,"

@@ -197,8 +197,9 @@ let
     );
 
   # What `lines` give each way their arms of one kind name: each value
-  # given it, once, in the order of the lines, so a way given two shows
-  # as two and one given the same twice as one.
+  # given it, in the order of the lines, so a way given two shows
+  # as two. One given the same twice holds it twice, which `one` and
+  # the reading's last step take as one.
   given =
     gives: lines:
     let
@@ -215,9 +216,7 @@ let
         }) (named groups)
       ) (matching (arm gives) lines);
     in
-    lib.mapAttrs (_: said: lib.unique (map (each: each.value) said)) (
-      lib.groupBy (each: each.way) arms
-    );
+    lib.mapAttrs (_: said: map (each: each.value) said) (lib.groupBy (each: each.way) arms);
 
   # The one thing `values` holds, or why they give none: `what` names what
   # was looked for, `kind` what it would have held.
@@ -289,7 +288,8 @@ let
   # the unknown, one pineapple names or one it has no name for, that
   # ends with a status a constant paired with another way holds, since
   # it would be read as that other, which also says two constants
-  # holding one status; a way pineapple names that ends with a status
+  # holding one status, or with one a constant only `client` names
+  # holds, since it would be read as nothing asked; a way pineapple names that ends with a status
   # the program ends with outside the match; and each line of either
   # match that no arm can be read from. None where they agree. A way
   # pineapple has no name for that ends with a status of its own is
@@ -360,22 +360,22 @@ let
           "${reader} holds ${name} as ${held.value} where the node ends ${way} with ${status.value}"
         else
           null;
-      declared = lib.unique (
-        map (groups: lib.elemAt groups 2) (matching (constant "i32" number "([A-Z][A-Z0-9_]*)") lines)
+      declared = map (groups: lib.elemAt groups 2) (
+        matching (constant "i32" number "([A-Z][A-Z0-9_]*)") lines
       );
       unpaired = map (name: "${reader} holds ${name}, a status stop-endings.nix pairs with no ending") (
         lib.filter (name: !(decided ? ${name}) && !(names.client ? ${name})) declared
       );
       # Each constant that also reads how the client here ends on words
       # it can't read, where it holds another status than that. One
-      # with no value is said here only where `short` doesn't say it.
+      # with no value is said as `short` says it, so once.
       client = lib.mapAttrsToList (
         name: status:
         let
           held = holds name;
         in
         if held ? why then
-          if decided ? ${name} then null else "${reader} ${held.why}"
+          "${reader} ${held.why}"
         else if held.value != status then
           "${reader} holds ${name} as ${held.value}, where a mycelium here that reads no act in"
           + " what it is asked ends ${status}, which ${name} reads too"
@@ -392,11 +392,12 @@ let
       # which may be written to as the program runs, as a number
       # among a list's names, under a name brought in from another
       # file, as a name declared again for one the file declares as a
-      # number, which would then hold two, or in a list folded, after
-      # its bracket as rustfmt folds a long list or after its equals
-      # sign as it folds a long value, would be decided by and never
-      # weighed. A line comment is none.
-      typed = "[^/]*(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
+      # number, which would then hold two, after a comment that opens
+      # its line, or in a list folded, after its bracket as rustfmt
+      # folds a long list or after its equals sign as it folds a long
+      # value, would be decided by and never weighed. A line comment
+      # is none.
+      typed = "([^/]|/[^/])*(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
       alone =
         line:
         let
@@ -467,16 +468,19 @@ let
       # another way holds: all but a drop, which pineapple never asks. A
       # way's own constant is `short`'s to hold, and two ways pineapple
       # names that come to one status are said here, each as the other,
-      # whether or not their constants followed them there.
+      # whether or not their constants followed them there. A constant
+      # `client` names is weighed so too, against every way where it
+      # is paired with none: what ends with its status is read as
+      # nothing asked here, whatever the node meant.
+      weighed = lib.mapAttrs (_name: _status: null) names.client // decided;
+      has = lib.mapAttrs (name: _paired: (holds name).value or null) weighed;
       taken = lib.concatLists (
         lib.mapAttrsToList (
           way: values:
           lib.concatMap (
             value:
             let
-              as = lib.attrNames (
-                lib.filterAttrs (name: paired: paired != way && ((holds name).value or null) == value) decided
-              );
+              as = lib.attrNames (lib.filterAttrs (name: paired: paired != way && has.${name} == value) weighed);
               held =
                 "${node} ends ${way} with ${value}," + " which pineapple holds as ${lib.concatStringsSep ", " as}";
               nought = "a run that ended 0 is a keep to it or a give that failed";
@@ -523,21 +527,25 @@ let
     else if absent != [ ] then
       absent
     else
-      lib.filter (why: why != null) (
-        lib.mapAttrsToList short decided
-        ++ client
-        ++ unpaired
-        ++ unseen
-        ++ [
-          keep
-          word
-          unsure
-          dropped
-        ]
-        ++ echoed
-        ++ taken
-        ++ outside
-        ++ strange
+      # A fault two readings come to in one line is said once, as is
+      # one read from a value or a declaration given twice alike.
+      lib.unique (
+        lib.filter (why: why != null) (
+          lib.mapAttrsToList short decided
+          ++ client
+          ++ unpaired
+          ++ unseen
+          ++ [
+            keep
+            word
+            unsure
+            dropped
+          ]
+          ++ echoed
+          ++ taken
+          ++ outside
+          ++ strange
+        )
       );
 in
 {
