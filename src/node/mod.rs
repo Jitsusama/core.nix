@@ -6076,7 +6076,8 @@ const HELD_HERE_WITHIN: Duration = through::HELD_ASKED;
 /// one whose start may have begun where it went
 /// ([`Self::none_left`]). A carry asks its starts one after another,
 /// on the one task it runs on.
-#[derive(Debug, Default)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(Default))]
 struct CarryStarts(Mutex<StartsCame>);
 
 /// What [`CarryStarts`] counts.
@@ -6115,11 +6116,22 @@ struct StartsCame {
     unkept: Option<String>,
 }
 
+/// Those of a carry that begins now, as a test's carry does. A
+/// carry this node carries on says when it began
+/// ([`CarryStarts::of_one_begun`]): one counted from now would read
+/// no line said since its sessions were told.
+#[cfg(test)]
 impl Default for StartsCame {
-    /// Those of a carry that begins now.
     fn default() -> Self {
+        Self::begun(jiff::Timestamp::now())
+    }
+}
+
+impl StartsCame {
+    /// Those of a carry that began at `began`, none asked yet.
+    fn begun(began: jiff::Timestamp) -> Self {
         Self {
-            since: jiff::Timestamp::now(),
+            since: began,
             asked: 0,
             nowhere: 0,
             nowhere_yet: false,
@@ -6133,11 +6145,7 @@ impl Default for StartsCame {
 impl CarryStarts {
     /// Those of a carry that began at `began`.
     fn of_one_begun(began: jiff::Timestamp) -> Self {
-        let came = StartsCame {
-            since: began,
-            ..StartsCame::default()
-        };
-        Self(Mutex::new(came))
+        Self(Mutex::new(StartsCame::begun(began)))
     }
 
     /// When the carry began.
