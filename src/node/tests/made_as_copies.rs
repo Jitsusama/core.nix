@@ -682,3 +682,30 @@ async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
         "which the log says, with who asked and why: {said:?}"
     );
 }
+
+// Only naming is refused: taking a name out sends work back to the
+// machines it would go to anyway, so that name is taken out as any.
+#[tokio::test]
+async fn that_name_is_taken_out_of_the_rooms_as_any_is() {
+    use crate::wire::RoomsAct;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = made_for(dir.path(), &[]);
+    shared.store.tell_copies(Some("tern"));
+    for name in ["tern", "wren"] {
+        shared.book.name_room(name).expect("it is named a room");
+    }
+
+    let left = shared
+        .rooms_asked_by(RoomsAct::Remove, Some("tern".to_owned()), "ASKER1")
+        .await;
+
+    assert!(
+        matches!(left, Ok(Response::Rooms { ref rooms }) if rooms == &["wren"]),
+        "it is a room no longer, as asked: {left:?}"
+    );
+    assert_eq!(
+        shared.book.agent_rooms(),
+        std::collections::BTreeSet::from(["wren".to_owned()]),
+        "and the file says so"
+    );
+}
