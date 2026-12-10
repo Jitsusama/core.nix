@@ -1,0 +1,188 @@
+//! The sessions held here that another machine's link says live
+//! there, as the node's record of each says them.
+//!
+//! A lead's word of 9 December 2026: a session parked or living here
+//! that a far machine's word keeps saying lives there is one session
+//! held twice, and nothing said so. Each link's end says the sessions
+//! it holds so ([`crate::link::carried`]), and the node's record of
+//! each names the far machines, least first. What a link said goes
+//! with it, as where another link takes its place. Time stands still
+//! in each but for what the test waits on.
+
+use super::carried::{carried, node, said};
+use super::*;
+
+/// The machines the node's record of each session here says hold it
+/// twice, by session, of those that say any, after a judgement begun
+/// now.
+async fn held_twice(shared: &Shared<Memory>) -> BTreeMap<String, Value> {
+    loop {
+        if let Some(judging) = shared.judge_sessions_apart() {
+            judging.await.expect("the judgement ends");
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let sessions = shared.lock().state.sessions();
+    (sessions.iter())
+        .map(|session| serde_json::to_value(session).expect("a session is written"))
+        .filter_map(|record| {
+            let twice = record.get("twice")?.clone();
+            Some((record["id"].as_str()?.to_owned(), twice))
+        })
+        .collect()
+}
+
+/// Waits, judging again each tenth of a second, until the node's
+/// record says `wanted` held twice, for as long as `within`: what it
+/// said last.
+async fn held_twice_comes_to(
+    shared: &Shared<Memory>,
+    wanted: &BTreeMap<String, Value>,
+    within: Duration,
+) -> BTreeMap<String, Value> {
+    let until = tokio::time::Instant::now() + within;
+    loop {
+        let held = held_twice(shared).await;
+        if held == *wanted || tokio::time::Instant::now() >= until {
+            return held;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Skiff's node, on realm `work`, holding two sessions living here,
+/// `lane-7` and `lane-8`.
+fn skiff_holding(dir: &Path) -> Shared<Memory> {
+    let shared = node(dir);
+    for (id, address) in [("lane-7", "LANE7"), ("lane-8", "LANE8")] {
+        let body = json!({"session": id, "addresses": [address], "groups": [],
+                          "busy": false, "state": "listening",
+                          "at": jiff::Timestamp::now().to_string()});
+        shared.store.start_here(id, body, true);
+    }
+    shared
+}
+
+/// Each of `ids` held twice by the machines `machines` names.
+fn twice_by(ids: &[&str], machines: &[&str]) -> BTreeMap<String, Value> {
+    (ids.iter())
+        .map(|id| ((*id).to_owned(), json!(machines)))
+        .collect()
+}
+
+/// A link skiff's node keeps in its own process to kestrel, whose far
+/// end, played here, says `lane` lives there. Dropped, it ends.
+fn kept_link_saying(
+    shared: &Shared<Memory>,
+    dir: &Path,
+    lane: &str,
+) -> tokio::task::JoinHandle<()> {
+    let there: link::starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+    let starting = Starting {
+        asking: Some(Asking::Kept(shared.asks.clone(), there)),
+        ..starting_in(dir)
+    };
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let store = shared.store.clone();
+    let near_end = tokio::spawn(async move {
+        let skiff = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let _ = link::run(store, &skiff, piped(near), None, Some(starting)).await;
+    });
+    let lane = lane.to_owned();
+    tokio::spawn(async move {
+        let _near_end = AbortOnDrop(near_end);
+        let (reading, mut writing) = tokio::io::split(far);
+        let kestrel = Realm {
+            name: "work".to_owned(),
+            machine: "kestrel".to_owned(),
+        };
+        let words = [
+            link::Frame::Hello(kestrel.hello()),
+            link::Frame::Have {
+                messages: Vec::new(),
+                living: None,
+            },
+            link::Frame::Presence {
+                session: lane.clone(),
+                body: json!({"session": lane}),
+                leases: None,
+                held: None,
+                started_by: None,
+            },
+        ];
+        for word in words {
+            let mut framed = serde_json::to_vec(&word).expect("a frame is written");
+            framed.push(b'\n');
+            writing
+                .write_all(&framed)
+                .await
+                .expect("skiff's end reads it");
+        }
+        // Kestrel's end takes all it is sent and says nothing more.
+        let mut lines = BufReader::new(reading).lines();
+        while let Ok(Some(_)) = lines.next_line().await {}
+    })
+}
+
+/// Ends the task it holds as it is dropped.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_a_dialled_link_says_held_twice_the_record_says_until_the_link_goes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7", "lane-8"]})).await;
+
+    let both = twice_by(&["lane-7", "lane-8"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &both, PATIENCE).await;
+    assert_eq!(
+        held, both,
+        "each session the link said, held twice by kestrel"
+    );
+
+    said(&mut writing, &json!({"twice": ["lane-8"]})).await;
+    let one = twice_by(&["lane-8"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &one, PATIENCE).await;
+    assert_eq!(
+        held, one,
+        "the set said last stands in place of the one before"
+    );
+
+    drop((lines, writing));
+    let none = BTreeMap::new();
+    let held = held_twice_comes_to(&shared, &none, PATIENCE).await;
+    assert_eq!(held, none, "what the link said goes with it");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_that_takes_the_place_of_another_to_its_machine_takes_its_word_with_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let first = kept_link_saying(&shared, dir.path(), "lane-7");
+
+    // Past the while a far word may take to move between machines.
+    let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &seven, Duration::from_secs(120)).await;
+    assert_eq!(held, seven, "the first link's word, once its while is past");
+
+    let second = kept_link_saying(&shared, dir.path(), "lane-8");
+    let eight = twice_by(&["lane-8"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &eight, Duration::from_secs(120)).await;
+    assert_eq!(
+        held, eight,
+        "the link that took the first's place says its own word, and the first's went"
+    );
+    drop((first, second));
+}

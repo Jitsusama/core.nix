@@ -30474,6 +30474,9 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And the sessions held here that a far machine's link says live
+    // there.
+    mod twice_held;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

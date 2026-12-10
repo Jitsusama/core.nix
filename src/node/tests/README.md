@@ -591,3 +591,7 @@ areas sharing one would hide one from a reader:
   forage alone, the one that declares a subject or else the least by
   machine and id, the others naming whose they borrow; it moves as
   presence does.
+- `twice_held.rs`: the sessions held here that another machine's
+  link says live there. The node's record of each names those
+  machines, least first, and what a link said goes with it, as where
+  another link takes its place.
