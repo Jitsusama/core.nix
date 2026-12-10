@@ -624,14 +624,15 @@ mod tests {
     }
 
     /// What an act to a letter of the line comes to, for the letter
-    /// the tests type after its key or the one Normal went to before;
-    /// none for any other act.
+    /// the tests type after its key or the one Normal went to before,
+    /// or the act to a bracket's other end; none for any other act.
     fn meant_on_the_line(act: &str) -> Option<Outcome> {
         let went = match act {
             "to-letter" => to_the_letter(false, false),
             "to-letter-backward" => to_the_letter(true, false),
             "letter-again" => to_the_letter(false, true),
             "letter-again-backward" => to_the_letter(true, true),
+            "bracket" => Does::Go(Motion::Match, 1),
             _ => return None,
         };
         Some((vec![went], Mode::Normal))
