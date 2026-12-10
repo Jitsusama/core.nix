@@ -7031,6 +7031,16 @@ stands, which reads a copy cut short as one not yet appended to. A
 merge that would make a file larger than 16 MiB isn't made. Where the
 worker's copy adds nothing, this machine's stands, said in the node's
 log, and is said again, newer than the worker's.
+A worker's copy of a record's file that holds nothing is never taken
+over one here that holds something, whatever it was built on, as its
+deletion never is: a file cut to nothing loses what a deleted one
+does. It is put beside, this machine's stands and is said newer, and
+the worker takes it back. On 10 December 2026 a room's 62 empty
+copies, cut to nothing there after it had said it held this machine's,
+were taken so once the room was given the quest to write, and each
+machine sharing the quest cut its own. What a worker hands over for a
+carry is taken as it differs, as before, and so is an empty file where
+this machine holds none or an empty one.
 Anything else is put beside this machine's copy and said, never merged
 in, though a copy already beside as it came, its places read as this
 machine names them, is neither written nor said again. Whichever way

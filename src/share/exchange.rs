@@ -12862,6 +12862,11 @@ impl Exchange {
     /// stands where the other's only begins it ([`Whole::Stands`]), and
     /// the other's is taken where it is the longer. Anything else
     /// settles as it did.
+    ///
+    /// A worker's copy of a record's file that holds nothing is never
+    /// taken over one here that holds something
+    /// ([`Self::cut_to_nothing`]): it goes beside, as one written
+    /// apart does.
     fn read_settled(
         &self,
         settled: Settled,
@@ -12869,6 +12874,9 @@ impl Exchange {
         body: Option<&[u8]>,
         base: Option<&str>,
     ) -> io::Result<Whole> {
+        if matches!(settled, Settled::Take) && self.cut_to_nothing(quest, shared, body)? {
+            return Ok(Whole::As(Settled::Beside));
+        }
         let merge = match settled {
             Settled::Merge(merge) if self.settles() => merge,
             Settled::Beside if self.settles() => return Ok(appended(quest, shared, body)),
@@ -12905,6 +12913,30 @@ impl Exchange {
         } else {
             Whole::Merged(merge, merged)
         })
+    }
+
+    /// Whether `body`, a worker's copy of the record's file `shared`
+    /// that would be taken whole, holds nothing where this end's
+    /// holds something. A file cut to nothing loses what a deleted
+    /// one does, and a worker's deletion is never taken
+    /// ([`Self::may_write`]): on 10 December 2026 a room's 62 empty
+    /// copies, cut to nothing there after it had said it held this
+    /// end's, came home as its writing once it was given the quest
+    /// to write. It
+    /// goes beside, so this end's stands and is said newer, the
+    /// worker takes it back, and the quest's sessions are told of
+    /// the copy. One a worker hands over for a carry is its own to
+    /// write as it likes, and a file this end holds empty or not at
+    /// all loses nothing to an empty one.
+    fn cut_to_nothing(
+        &self,
+        quest: &Quest,
+        shared: &Shared,
+        body: Option<&[u8]>,
+    ) -> io::Result<bool> {
+        let empty =
+            self.worker && shared.place == Place::Record && body.is_some_and(<[u8]>::is_empty);
+        Ok(empty && quest.seen_of(shared)?.is_some_and(|seen| seen.len > 0))
     }
 
     /// Keeps the journey of quest `id` taken whole from the other end,
