@@ -674,6 +674,11 @@ struct Node {
     /// What it answers a list of its `carry` records with: none of
     /// them at first ([`listing`]).
     carries: Arc<Mutex<String>>,
+    /// What it answers a list of its carries with from the ask
+    /// after the next, where any: taken as that next one is
+    /// answered, so a case changes the answer on an ask and races
+    /// no clock of the join's.
+    then: Arc<Mutex<Option<String>>>,
     /// How many times its carries were asked for.
     asked: Arc<AtomicUsize>,
     /// What it lists as each watch begins, every session at once as
@@ -702,6 +707,7 @@ fn node_saying(socket: &Path) -> Node {
     let (watched, watching) = mpsc::channel::<()>();
     let clients = Arc::new(Mutex::new(Vec::<UnixStream>::new()));
     let carries = Arc::new(Mutex::new(listing(&serde_json::json!([]))));
+    let then = Arc::new(Mutex::new(None::<String>));
     let asked = Arc::new(AtomicUsize::new(0));
     let one: serde_json::Value = serde_json::from_str(&listed()).expect("a change");
     let all = serde_json::json!({"SessionsChanged": {
@@ -710,9 +716,10 @@ fn node_saying(socket: &Path) -> Node {
     let lists = Arc::new(Mutex::new(all.to_string()));
     let begins = Arc::clone(&lists);
     let streams = Arc::clone(&clients);
-    let (open, kept, count) = (
+    let (open, kept, next, count) = (
         Arc::clone(&clients),
         Arc::clone(&carries),
+        Arc::clone(&then),
         Arc::clone(&asked),
     );
     std::thread::spawn(move || {
@@ -735,6 +742,9 @@ fn node_saying(socket: &Path) -> Node {
                 // Counted before it is answered, so a count read
                 // once the answer was acted on is never behind.
                 count.fetch_add(1, Ordering::SeqCst);
+                if let Some(next) = next.lock().expect("no thread panicked").take() {
+                    *kept.lock().expect("no thread panicked") = next;
+                }
                 let _ = (&client).write_all(format!("{answer}\n").as_bytes());
                 continue;
             }
@@ -766,6 +776,7 @@ fn node_saying(socket: &Path) -> Node {
         says,
         watching,
         carries,
+        then,
         asked,
         lists,
         watches: streams,
@@ -1912,20 +1923,19 @@ fn a_join_that_waits_on_a_carry_that_never_lists_its_session_says_so_and_stays_f
 // closed, though a node starts such a session again where it was.
 // The node's carries are asked sooner now, from the join's wait and
 // doubling, and once none takes the session the window says so and
-// stays until a key closes it. Thirty first waits of 40 ms are the
-// join's wait here, so the carry fails well before it is asked of
-// again.
+// stays until a key closes it. The stand-in node says the carry
+// failed from the ask after the first, so the case races no clock.
 #[test]
 fn a_join_that_waits_on_a_carry_that_failed_says_so_and_stays_for_a_key() {
     let home = short_home();
-    let words = join_words(home.path(), true).replace("--first-wait 5 ", "--first-wait 40 ");
-    assert!(words.contains("--first-wait 40 "), "the wait is given");
+    let words = join_words(home.path(), true);
     let (node, mut holder, mut first) = open_on_skiff(home.path(), "failed2", &words);
     let taking = |state: &str| {
         let carry = carry_of("2026-11-16T10:04:00Z", "0e50", "skiff", "kestrel", state);
         listing(&serde_json::json!([carry]))
     };
     *node.carries.lock().expect("no thread panicked") = taking("carrying");
+    *node.then.lock().expect("no thread panicked") = Some(taking("failed"));
     let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
     *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
     ends_far(home.path());
@@ -1934,13 +1944,22 @@ fn a_join_that_waits_on_a_carry_that_failed_says_so_and_stays_for_a_key() {
     until("the join says it waits for where its session went", || {
         (lines_of(&said, "Harbour work is being carried from skiff.") == 1).then_some(())
     });
-    *node.carries.lock().expect("no thread panicked") = taking("failed");
 
     let over = "No carry takes Harbour work from skiff any more, so this window waits for it \
                 no more.";
     until("the join says no carry takes it", || {
         (lines_of(&said, over) == 1).then_some(())
     });
+    assert_eq!(
+        lines_of(&said, "is still listed nowhere"),
+        0,
+        "and not that it is listed nowhere"
+    );
+    assert_eq!(
+        node.asked.load(Ordering::SeqCst),
+        2,
+        "told at the first ask after the one that began the wait"
+    );
     assert!(
         holder.0.try_wait().ok().flatten().is_none(),
         "the window stays where its person can read it"
