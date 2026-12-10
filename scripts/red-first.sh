@@ -385,7 +385,13 @@ fi
 # and the string after it plain, and so is one that follows a letter
 # outside ASCII, which is a name's or a suffix's letter: only a
 # space parts it from what came before, one of ASCII's six or of
-# Rust's five outside it. A
+# Rust's five outside it. A raw name opens only where its own `r`
+# is parted so: after a letter outside ASCII that `r` ends a name
+# or a suffix, and the `#r` after it opens a raw string. Until the
+# change after 10 December 2026's sixth that `r#` was read as a raw
+# name's opening, so a raw string after a suffix that ends outside
+# ASCII and `r#` was read plain and left a comment open that Rust
+# never opened. A
 # `'` with a character outside ASCII after it opens a character only
 # where its close stands straight after that one character, counted
 # as its bytes under an awk that counts bytes. Until the change after
@@ -398,6 +404,11 @@ fi
 # opens `#!` unless the first thing after it is `[`, spaces and
 # comments apart, a block comment that documents being a thing and
 # no comment there (`/**` or `/*!`, but neither `/**/` nor `/***`).
+# The spaces are Rust's own, ASCII's that a line may hold and the
+# five outside it, whatever a locale calls a space: until the change after 10
+# December 2026's sixth the five were no spaces there where awk
+# counts bytes, and a space that is none of Rust's was one where it
+# counts characters.
 # Such a line is read as empty, whatever it holds; where it ends
 # inside a comment with nothing before that but spaces and
 # comments, what Rust makes of it lies further down than a line is
@@ -426,11 +437,15 @@ reads_rust='
     }
     return 0
   }
-  function raw_before(text, shut,    last) {
+  function raw_before(text, shut,    last, lead) {
     if (text !~ /r$/) return 0
     sub(/[bc]?r$/, "", text)
     if (text == "") return 1
-    if (text ~ /(^|[^A-Za-z0-9_])r#$/ && shut != length(text) - 1) return 0
+    if (text ~ /(^|[^A-Za-z0-9_])r#$/ && shut != length(text) - 1) {
+      lead = substr(text, 1, length(text) - 2)
+      last = substr(lead, length(lead), 1)
+      if (lead == "" || last ~ /[\t\n\v\f\r -~]/ || spaced(lead)) return 0
+    }
     last = substr(text, length(text), 1)
     if (last ~ /[\t\n\v\f\r -~]/) return last !~ /[A-Za-z0-9_\047]/
     return spaced(text)
@@ -442,7 +457,7 @@ reads_rust='
     if (substr(line, 1, 2) != "#!") return line
     rest = substr(line, 3)
     for (;;) {
-      sub(/^[[:space:]]+/, "", rest)
+      sub("^([\t\v\f\r ]|'"${wide_spaces}"')+", "", rest)
       if (rest !~ /^\/\*/) break
       if (rest ~ /^\/\*(!|\*([^*\/]|$))/) return ""
       depth = 0
@@ -743,9 +758,17 @@ weighed() {
   '
 }
 # The tests a patch adds, a name a line, `?` for one no name can be
-# read for; asked as `named barred`, those of them that are barred.
+# read for; asked as `named barred`, those of them that either
+# reading says are barred, the plain reading's own said too: a bar
+# the reader of comments read its way past is one a pin may never
+# run under all the same. Until the change after 10 December 2026's
+# sixth a name the plain reading alone barred was dropped here with
+# nothing said.
 named() {
-  weighed "${1:-}" | awk -F '\t' '$1 == "N" { print $2 }'
+  weighed "${1:-}" | awk -F '\t' -v either="${1:-}" '
+    $1 == "N" { print $2 }
+    either != "" && $1 == "A" { print $3 }
+  '
 }
 # How git is asked for a patch: its own, of a file's lines, whatever
 # a writer's settings, the shell or an attribute in the tree would
