@@ -668,16 +668,17 @@ pub(super) mod on_a_machine {
         until(&mut guard, began + HOUR, &cleared);
         // Whichever measure comes after the clear, one the disk's own
         // movement began before it or not, the holder says no day once
-        // one walked the place.
+        // one walked the place, and that measure's line says none
+        // rested. The line is journalled a step after the status says
+        // the size, as the measure's thread is taken up, so a place a
+        // clear took from that rested all the same is never both.
+        let none_rested = || {
+            let walked = walks(&home, "holders");
+            walked.last().is_some_and(|walk| walk["rested"] == 0)
+        };
         until(&mut guard, began + 7.0 * HOUR, &|| {
-            scratch(&home)["as_of"].is_null()
+            scratch(&home)["as_of"].is_null() && none_rested()
         });
-        let walked = walks(&home, "holders");
-        assert_eq!(
-            walked.last().map(|walk| &walk["rested"]),
-            Some(&serde_json::json!(0)),
-            "a place a clear took from rested all the same: {walked:?}"
-        );
         let sized = scratch(&home);
         assert!(
             matches!(sized["bytes"].as_u64(), Some(bytes) if bytes < 1 << 20),
