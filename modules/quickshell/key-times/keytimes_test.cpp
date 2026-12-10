@@ -568,7 +568,10 @@ bool turnsAre(const char *what, const QByteArray &said, const QByteArray &wanted
 // clock's now, so none the loop itself told is among them; then one of
 // the loop's own, in which a handler holds the thread until the clock has
 // moved TURN_HELD_MS, which is all the time it judges: a turn that held it
-// can't have been shorter.
+// can't have been shorter. The loop is run once more after it, so the
+// turn is one the loop's own source ended and kept, and not the turn
+// still running, which heldTurns ends at a clock read after the one the
+// case took.
 constexpr double TURN_HELD_MS = 5;
 bool turnsKept(KeyTimes &times) {
     times.turnBegan(1000);
@@ -584,12 +587,26 @@ bool turnsKept(KeyTimes &times) {
                      turnsSaid(times, 1030, 1040), "") && holds;
     holds = turnsAre("a span inside one turn and into the next holds both",
                      turnsSaid(times, 1029, 1041), "1010-1030 1040-1042") && holds;
+    holds = turnsAre("while every turn is kept, none is said lost",
+                     QByteArray::number(times.turnsKeptSince(), 'f', 0), "0") && holds;
     for (std::size_t at = 0; at < KeyTimes::TURNS_KEPT; ++at) {
         times.turnBegan(2000 + 10 * static_cast<double>(at));
         times.turnEnded(2005 + 10 * static_cast<double>(at));
     }
     holds = turnsAre("only the last kept stay, the oldest of them first",
                      turnsSaid(times, 0, 2030), "2000-2005 2010-2015 2020-2025") && holds;
+    // The whole ring, read across where its writing wrapped.
+    const QVariantList ring = times.heldTurns(0, 5000);
+    bool rising = ring.size() == static_cast<qsizetype>(KeyTimes::TURNS_KEPT);
+    for (qsizetype at = 1; at < ring.size(); ++at)
+        rising = rising && ring.value(at).toList().value(0).toDouble()
+                               > ring.value(at - 1).toList().value(0).toDouble();
+    if (!rising)
+        std::fprintf(stderr, "FAIL the kept turns are told oldest first, all %zu of them: %lld"
+                     " told\n", KeyTimes::TURNS_KEPT, static_cast<long long>(ring.size()));
+    holds = rising && holds;
+    holds = turnsAre("once turns are written over, the oldest kept says when it began",
+                     QByteArray::number(times.turnsKeptSince(), 'f', 0), "2000") && holds;
     const double before = monotonicNow();
     QMetaObject::invokeMethod(
         &times,
@@ -600,10 +617,12 @@ bool turnsKept(KeyTimes &times) {
         },
         Qt::QueuedConnection);
     QCoreApplication::processEvents();
-    const QVariantList own = times.heldTurns(before, monotonicNow());
-    const bool held = std::any_of(own.cbegin(), own.cend(), [before](const QVariant &turn) {
+    QCoreApplication::processEvents();
+    const double after = monotonicNow();
+    const QVariantList own = times.heldTurns(before, after);
+    const bool held = std::any_of(own.cbegin(), own.cend(), [before, after](const QVariant &turn) {
         const QVariantList ends = turn.toList();
-        return ends.value(0).toDouble() >= before
+        return ends.value(0).toDouble() >= before && ends.value(1).toDouble() <= after
                && ends.value(1).toDouble() - ends.value(0).toDouble() >= TURN_HELD_MS;
     });
     if (!held)
