@@ -785,17 +785,21 @@ the session whose id sorts last.
 What a session has left is read from each presence's `at` alone, and
 that has four bounds, each a known wrong. A session's `at` is its
 harness's word, written anew at each start of its process and each
-change of what it says, and a far one reaches a worker up to ten
-minutes late (see `Presence`, below), and no later once its machine
+change of what it says, which one at work makes about each half
+minute and one that waits never, and a far one reaches a worker up
+to ten minutes late (see `Presence`, below), and no later once its machine
 is out of reach: a session that wrote anew in the minutes before its
 link dropped may read as having left a name it holds. A session that
 took a name up and ended on a machine in reach leaves no presence
 here, its link having said its end, so the name it took is lent
 again. A session out of reach that waited while one beside it
 listed its address and ended reads as having left that address,
-until its machine is in reach. And a session says its own `at`: by a
-late one a session that ended denies one out of reach the names it
-listed itself, and no more. At
+until its machine is in reach. And a session says its own `at`, by
+its own machine's clock: by a late one, or a clock that runs ahead,
+a session that ended takes from one out of reach the names it listed
+itself. A seat that says one of them is then lent none of that
+session's names, and news of one is read by the ended one's word of
+who leads it, in place of that session's. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
