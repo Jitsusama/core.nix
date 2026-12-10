@@ -151,10 +151,12 @@ async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
 // is chosen, and the first again once it says it does. Before the
 // look left such a room out it chose the first each time, so the
 // seat never reached the other for as long as the first stood so.
-// The two are one room made twice, alike to the byte but in name:
-// measured apart, as they were until 10 December 2026, the free
-// disk of whatever ran the test moved between the two measures on
-// a busy machine, and the look took the roomier of the two.
+// The two are one room, made once each minute and put under each
+// name, alike to the byte until a look's dress has one say
+// otherwise: measured apart, as they were until 10 December 2026,
+// the free disk of whatever ran the test moved between the two
+// measures on a busy machine, and the look took the roomier of the
+// two. Alike, the first of them by name is chosen.
 #[tokio::test]
 async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");

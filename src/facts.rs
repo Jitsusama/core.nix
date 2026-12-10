@@ -903,14 +903,16 @@ impl Sources {
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
-    /// reached networks or update, and the root's disk. A machine
-    /// measured from them still says its own processors and memory, but
-    /// not how busy those processors are, since a test's machine judged
-    /// by that would turn on whatever else its builder runs.
+    /// reached networks or update, and no disk. A machine measured
+    /// from them still says its own processors and memory, but not
+    /// how busy those processors are or how much of a disk is free,
+    /// since a test's machine judged by either would turn on whatever
+    /// else its builder runs: two measured a moment apart from the
+    /// root's disk differed by the bytes written between them.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
-            home: "/".into(),
+            home: "/nowhere".into(),
             queue: None,
             told_queue: None,
             found_queue: None,
@@ -2460,6 +2462,24 @@ mod tests {
         if cfg!(any(target_os = "linux", target_os = "macos")) {
             assert!(boot_id().is_some(), "this boot is named");
         }
+    }
+
+    // Our hunt for a test that chose between two rooms by chance (10
+    // December 2026): each room was measured from nowhere, which read
+    // the free disk of the root of whatever ran the test, and a byte
+    // written between the two measures left one a hair roomier. A
+    // test's machine says no disk and no room of its builder's, so
+    // two measured a moment apart differ in when they were measured
+    // and in nothing a builder's load moves.
+    #[test]
+    fn a_machine_measured_from_nowhere_says_no_disk_or_room_of_its_builder() {
+        let machine = measure("kestrel", &Sources::nowhere());
+        assert_eq!(
+            (machine.disk, machine.disk_free, machine.disk_band),
+            (None, None, None),
+            "no disk of the machine that runs the test"
+        );
+        assert_eq!(machine.room, None, "and no room, its free memory with it");
     }
 
     #[test]
