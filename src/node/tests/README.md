@@ -225,6 +225,15 @@ areas sharing one would hide one from a reader:
   the maker never named, and one of a seat beside another session of
   its quest are told and carried as they were; a room started as one
   no person works on refuses it before its seat is told.
+- `asked_carry.rs`: a carry of a room's one seat to a room beside
+  that a program on the machine that made the room asks, handed to the
+  node by its own end of that machine's link. The node tells the seat
+  under its own name, names the unit that asked in the reason and the
+  kept line, and carries it on; an asker that is no such end, a room
+  its maker didn't give the quest, a quest a person took back from
+  that room, a reason the room beside would not take, a strict hold
+  and a second session of the quest are each refused before the seat
+  is told.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of

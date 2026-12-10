@@ -30173,6 +30173,8 @@ mod tests {
     mod carries_itself;
     // And one the person asks of a room's seat, for the room beside.
     mod carried_beside;
+    // And one a program on the room's maker asks of that seat.
+    mod asked_carry;
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     // And the build a node says it runs.
