@@ -469,7 +469,9 @@ check 0 has "${log}" $'\n'"${why}, since this stands in; it is judged."$'\n' \
   "and its word of why a head isn't read as a taking back, a line of its own"
 check 0 lacks "${log}" "a hook said so" "and no line that holds those words further along"
 check 0 lacks "${log}" "RED_FIRST_MAIN was set" "a run asked with no main named says nothing of one"
-check 0 lacks "${log}" "WRITERS_GATE_FROM" "nor of where main is fetched from, where it is origin"
+check 0 lacks "${log}" "WRITERS_GATE_FROM" "nor of a place named for main, where it is origin"
+check 0 has "${log}" "main is fetched from ${work}/origin, as git reads origin by" \
+  "and it says the address git reads origin as"
 check 0 lacks "${log}" "RED_FIRST_CARGO" "nor of a cargo named to red-first"
 kept=$(sha256sum "${XDG_STATE_HOME}/nix-offload/passed/${tip}" | cut -d' ' -f1)
 carried="not carried"
@@ -1133,6 +1135,27 @@ rm -f "${work}/bin/git" "${work}/git-lists"
 check 2 has "${log}" "git lists PATH among the names it reads a repository by, which is no name" \
   "a git that lists a name that is none of git's ends the gate, saying so"
 check 2 lacks "${cargos}" "fmt" "with no lint run"
+# Where main is fetched from is said as git reads it: the address
+# is the checkout's and the account's settings' to say, one that
+# rewrites another among them, and a name or a key that stands
+# before the host in it is left out of the log.
+orders
+mac_fetched
+shell_says
+rm -rf "${work}/run" "${work}/out"
+git clone -q "${work}/origin" "${work}/run" 2> /dev/null
+git -C "${work}/run" checkout -q --detach
+git -C "${work}/run" config "url.${work}/later-origin.insteadOf" "${work}/origin"
+attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "main is fetched from ${work}/later-origin, as git reads origin by" \
+  "an address the checkout's settings rewrite is said as git reads it"
+git -C "${work}/run" config --unset "url.${work}/later-origin.insteadOf"
+git -C "${work}/run" config remote.origin.url "https://someone:a-key@127.0.0.1:1/main"
+orders
+attempt "${plain}" "${more_tip}"
+check 1 has "${log}" "main is fetched from https://127.0.0.1:1/main, as git reads origin by" \
+  "an address that names someone before its host is said without them"
+check 1 lacks "${log}" "a-key" "and the key that stood there is in no line of the log"
 # The file a checkout is held by is never a link: one laid under that
 # name is not opened, so what it names is neither emptied nor held,
 # and the run ends before it lays anything.
