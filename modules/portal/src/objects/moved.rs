@@ -31,6 +31,10 @@
 //! rests on the first letter of the first of them. `|` takes
 //! between the cursor and the square a count names, from either
 //! side of it, and never the line's last letter from before it.
+//! To a mark, `'` takes whole lines from the cursor's to the
+//! mark's, and the cursor rests on the earlier of where it stood
+//! and the first letter of the mark's line; a backtick takes from
+//! the earlier of the two squares up to the later.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
@@ -108,11 +112,7 @@ pub(super) fn moved<T>(
             } else {
                 to = Place::on(screen, first_letter(screen, cursor), word);
             }
-            if to.stands() < stood.stands() {
-                between(&to, stood, true)
-            } else {
-                between(&stood, to, true)
-            }
+            either(stood, to)
         }
         Motion::LineEnd => {
             let mut to = stood.lines_on(false, times.saturating_sub(1))?;
@@ -213,13 +213,51 @@ pub(super) fn to_line<T>(screen: &Term<T>, cursor: Point, count: u32) -> Took {
 /// along it as it stood, or to its last letter.
 fn whole<T>(stood: &Place<'_, T>, mut to: Place<'_, T>, back: bool) -> Took {
     to.at = stood.at.min(to.held.len().saturating_sub(1));
-    let (first, last) = if back { (&to, stood) } else { (stood, &to) };
+    if back {
+        spanned(&to, stood)
+    } else {
+        spanned(stood, &to)
+    }
+}
+
+/// The lines from a place's to a later one's, whole, the cursor
+/// going to the first of the two places.
+fn spanned<T>(first: &Place<'_, T>, last: &Place<'_, T>) -> Took {
     let goes = first.square();
     let last = Point::new(last.rows.0, Column(0));
     Took {
         held: Some(((goes, last), Span::Lines)),
         goes,
         ends_its_line: false,
+    }
+}
+
+/// What stands between two places, from whichever is the earlier
+/// up to the later, whose square is left out.
+fn either<T>(stood: Place<'_, T>, to: Place<'_, T>) -> Took {
+    if to.stands() < stood.stands() {
+        between(&to, stood, true)
+    } else {
+        between(&stood, to, true)
+    }
+}
+
+/// What's taken between the cursor and a square he marked or the
+/// cursor jumped from. By `lines` it's the whole lines from one to
+/// the other, and the cursor goes to the earlier of where it stood
+/// and the first letter of that square's line: `y'a`. Else it's
+/// what stands between the two squares, the later left out, as
+/// his editor takes a motion that stops before where it goes.
+pub(super) fn to_square<T>(screen: &Term<T>, cursor: Point, to: Point, lines: bool) -> Took {
+    let stood = Place::on(screen, cursor, Word::Big);
+    if !lines {
+        return either(stood, Place::on(screen, to, Word::Big));
+    }
+    let to = Place::on(screen, first_letter(screen, to), Word::Big);
+    if to.stands() < stood.stands() {
+        spanned(&to, &stood)
+    } else {
+        spanned(&stood, &to)
     }
 }
 
@@ -316,13 +354,42 @@ mod tests {
         Point::new(line + i32::from(column.0 >= 20), Column(column.0 % 20))
     }
 
+    /// What an ask to a mark has `y` take once Normal is pressed its
+    /// keys and a letter: the mark's own line and square are said
+    /// after an `@`, and are on the screen where `placed` reads one.
+    fn marked(keys: &str, placed: fn(&str) -> Point) -> (Taken, u32) {
+        let (keys, at) = keys.split_once('@').expect("a mark's square");
+        let mut modes = Modes::default();
+        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        let lines = match pressed(&mut modes, &typed(&format!("{keys}a")))[..] {
+            [Does::YanksTo(to)] => to.by_line(),
+            ref other => panic!("{keys} and a letter did {other:?}"),
+        };
+        let to = placed(at);
+        (Taken::To { to, lines }, 1)
+    }
+
+    fn to_a_mark(keys: &str) -> (Taken, u32) {
+        marked(keys, square)
+    }
+
+    fn to_a_mark_on_rows(keys: &str) -> (Taken, u32) {
+        marked(keys, rowed)
+    }
+
     /// How many asks each screen answered, all as Neovim did.
     fn answered(screens: &[&str], asked_of: &str) -> Vec<usize> {
         let asks: Vec<&str> = asked_of.split("\n\n").collect();
         assert_eq!(asks.len(), screens.len(), "a screen's asks are missing");
         let mut read = Vec::new();
         for (at, (lines, asks)) in screens.iter().zip(asks).enumerate() {
-            let placed = if *lines == SCREENS[3] { rowed } else { square };
+            let wraps = *lines == SCREENS[3];
+            let placed = if wraps { rowed } else { square };
+            let asked: fn(&str) -> (Taken, u32) = match (asks.contains('@'), wraps) {
+                (false, _) => asked,
+                (true, false) => to_a_mark,
+                (true, true) => to_a_mark_on_rows,
+            };
             let (differ, read_of) = differing(&mut screen(lines), asks, (asked, placed));
             assert!(read_of > 0, "screen {at} was asked nothing");
             assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
@@ -405,6 +472,19 @@ mod tests {
     fn y_takes_to_the_column_a_count_names_what_neovim_s_takes_from_every_square() {
         let screens = [SCREENS[0], SCREENS[1], SCREENS[3]];
         assert_eq!(answered(&screens, COLUMNS), [252, 108, 144]);
+    }
+
+    /// What it answered of `y` to a mark of his own, by its line
+    /// and by its square, with the mark on each square of the
+    /// first two, the fourth and the fifth and the cursor on each:
+    /// every third square of the fourth and every second of the
+    /// fifth. An ask says the mark's line and square after an `@`.
+    const MARKED: &str = include_str!("marked.neovim.txt");
+
+    #[test]
+    fn y_takes_to_a_mark_what_neovim_s_takes_from_every_square_with_it_on_each() {
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[3], SHORT];
+        assert_eq!(answered(&screens, MARKED), [1568, 288, 512, 338]);
     }
 
     /// The rows `y` took lines between and where its cursor went.

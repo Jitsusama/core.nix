@@ -1,13 +1,20 @@
 //! The portal's one line, under the cell. It says only what the cell's
 //! own program can't know: which cell this is and how it stands are
 //! the cell's own to say, as pi's status line does, and said again
-//! under it they made a second status line (Joel, 2026-12-06). While
-//! the keys are the cell's it is no bar at all, only words on the
-//! cell's own ground: at the left, muted, the chord that gives Normal,
+//! under it they made a second status line (Joel, 2026-12-06). It is a
+//! bar of its own whoever has the keys, on the theme's deepest shade,
+//! a tab bar's, from the window's first square to its last, its words
+//! a square inside it: as bare words on the cell's own ground, a
+//! square in from where the cell's line starts and ends, it read as
+//! part of that line and out of line with it (Joel, 2026-12-10: "it
+//! is indent from the pi status bar inwards and has no cleean visual
+//! distinction"), and the sunken shade it took once he had the keys
+//! is too near the background to bound a row. While the keys are the
+//! cell's it says at the left, muted, the chord that gives Normal,
 //! his Neovim's own over a terminal, and at the right how many cells
 //! need him, where this one stands among them, and the chord that opens
-//! the next, while any does. Once the keys are the window's it is the
-//! one bar on the sunken shade: the mode at the left, as his editor
+//! the next, while any does. Once the keys are the window's it says
+//! the mode at the left, as his editor
 //! names one, with how far back the cell is scrolled, and at the
 //! right, muted and before all else there as his editor's line has
 //! them, how much is selected or which match the cursor is on, then
@@ -469,12 +476,13 @@ fn held_to(right: Vec<Span>, room: usize) -> Vec<Span> {
 /// Draws the line on a row of the frame, and says the square the caret
 /// stands on while a command is typed.
 pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u16> {
-    // At rest it's no bar: its words lie on the cell's own ground, so
-    // the cell's status line is the one he sees.
-    let ground = match says.mode {
-        Mode::Cell => Color::Reset,
-        _ => theme.ink("sunken"),
-    };
+    // A bar whoever has the keys, so it's never taken for a line of
+    // the cell's: on the shade a tab bar has, the theme's darkest,
+    // since the sunken one is too near the background to bound one
+    // row. Its first and last squares are the cell's own, where the
+    // cell's line starts and ends, and its words keep a square of the
+    // shade round them, as a float's do.
+    let ground = theme.ink("deepest");
     let grounded = |style: Style| {
         if ground == Color::Reset {
             style
@@ -506,6 +514,7 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::Held;
 
     fn theme() -> Theme {
         Theme::of(
@@ -1365,38 +1374,57 @@ mod tests {
     }
 
     #[test]
-    fn the_line_is_a_bar_on_the_sunken_shade_only_once_the_keys_are_the_window_s() {
+    fn the_line_is_a_bar_on_the_deepest_shade_whoever_has_the_keys() {
+        let deepest = Color::Rgb {
+            r: 0x09,
+            g: 0x0f,
+            b: 0x0d,
+        };
         let sunken = Color::Rgb {
-            r: 0x0d,
+            r: 0x0c,
             g: 0x15,
             b: 0x12,
         };
-        let theme = Theme::of(&[("sunken", sunken)], &[]);
+        let theme = Theme::of(&[("deepest", deepest), ("sunken", sunken)], &[]);
         let grounds = |says: &Says| {
-            let mut frame = Frame::new(20, 1);
+            let mut frame = Frame::new(40, 1);
             draw(&mut frame, 0, says, &theme);
-            (0..20)
-                .filter(|column| frame.get(*column, 0).style.ground == sunken)
+            (0..40)
+                .filter(|column| frame.get(*column, 0).style.ground == deepest)
                 .count()
         };
-        for says in [standing_on(Standing::Moving), shown(Standing::Moving)] {
-            assert_eq!(
-                grounds(&says),
-                20,
-                "a square of the bar is on another ground"
-            );
-        }
         let command = Says {
             mode: Mode::Command("q"),
             ..shown(Standing::Moving)
         };
-        assert_eq!(grounds(&command), 20, "the command line is no bar");
-        // At rest its words lie on the cell's own ground, so it reads
-        // as no second status line under the cell's.
+        // At rest too: as bare words on the cell's own ground it read
+        // as part of the cell's status line, a square out of line.
+        for says in [
+            standing_on(Standing::Moving),
+            shown(Standing::Moving),
+            command,
+            resting(Standing::NeedsYou),
+        ] {
+            assert_eq!(
+                grounds(&says),
+                40,
+                "a square of the bar is on another ground while the keys go to {:?}",
+                says.mode
+            );
+        }
+    }
+
+    #[test]
+    fn the_bar_s_words_keep_a_square_of_its_shade_at_each_end() {
+        let says = resting(Standing::NeedsYou);
+        let mut frame = Frame::new(60, 1);
+        draw(&mut frame, 0, &says, &theme());
+        let held = |column: u16| frame.get(column, 0).held.clone();
         assert_eq!(
-            grounds(&resting(Standing::NeedsYou)),
-            0,
-            "the line at rest is a bar"
+            [held(0), held(1), held(58), held(59)],
+            [Held::Blank, Held::Char('S'), Held::Char('t'), Held::Blank],
+            "the words don't stand a square inside each end of the bar: {:?}",
+            frame.row_text(0)
         );
     }
 }

@@ -1,0 +1,56 @@
+Left	h	same
+Down	j	same
+Up	k	same
+Right	l	same
+3 Left	3 h	same
+3 Down	3 j	same
+3 Up	3 k	same
+3 Right	3 l	same
+y Left	y h	same
+y Down	y j	same
+y Up	y k	same
+y Right	y l	same
+2 y 3 Left	2 y 3 h	same
+2 y 3 Down	2 y 3 j	same
+2 y 3 Up	2 y 3 k	same
+2 y 3 Right	2 y 3 l	same
+y 2 Left	y 2 h	same
+y 2 Down	y 2 j	same
+y 2 Up	y 2 k	same
+y 2 Right	y 2 l	same
+v Left Left y	v h h y	same
+v Down Down y	v j j y	same
+v Up Up y	v k k y	same
+v Right Right y	v l l y	same
+V Left y	V h y	same
+V Down y	V j y	same
+V Up y	V k y	same
+V Right y	V l y	same
+v 2 Left y	v 2 h y	same
+v 2 Down y	v 2 j y	same
+v 2 Up y	v 2 k y	same
+v 2 Right y	v 2 l y	same
+Shift+Left	h	differs
+Shift+Down	j	differs
+Shift+Up	k	differs
+Shift+Right	l	differs
+Ctrl+Left	h	differs
+Ctrl+Down	j	same
+Ctrl+Up	k	same
+Ctrl+Right	l	differs
+f Left	f h	differs
+f Down	f j	differs
+f Up	f k	differs
+f Right	f l	differs
+t Left	t h	differs
+t Down	t j	differs
+t Up	t k	differs
+t Right	t l	differs
+m Left	m h	differs
+m Down	m j	differs
+m Up	m k	differs
+m Right	m l	differs
+y f Left	y f h	differs
+y f Down	y f j	differs
+y f Up	y f k	differs
+y f Right	y f l	differs

@@ -20,6 +20,8 @@
   one others write, or one such a page or a copy led to by a name however it leads since,
   asking only once he asks and only for those in the words it shows, each once, an ask a set
   of other words ended, or one of a page whose file is gone, opened by a link, ended by a set
-  that read none, kept with why to be said once, one ended as told keeping nothing,
+  that read none, kept with why to be said once, one ended as told keeping nothing, leaving
+  the page saying an ask standing ended there or why a set had ended it, kept no longer, a
+  set that fails saying the page could not be read whatever ended the ask,
   and a link written as a file's address set as words with nothing to follow
 ''

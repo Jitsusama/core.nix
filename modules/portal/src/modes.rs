@@ -304,6 +304,28 @@ pub enum Seek {
 /// The letters that move Normal's cursor, each Vim's own for it.
 const MOVES: &str = "hjklwbeWBE0^$}{%+-_|";
 
+/// The letter of a key that moves Normal's cursor: one of `MOVES`,
+/// or an arrow, which is its letter's motion wherever the letter
+/// moves, as Vim's is: Left is `h`, Down `j`, Up `k` and Right `l`,
+/// after a count, while he selects and after `y` alike. Joel types
+/// Colemak Mod-DH, where those four letters sit on no row of their
+/// own (2026-12-10: "hjkl really don't work for me"). An arrow held
+/// with any other key is none of them, as Vim's Shift and Ctrl with
+/// one go by words, and one typed where a letter is waited for, as
+/// after `f` or `m`, is no letter.
+fn moving(key: &KeyEvent) -> Option<char> {
+    let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+    let alone = key.modifiers.is_empty();
+    match key.code {
+        KeyCode::Char(letter) if plain && MOVES.contains(letter) => Some(letter),
+        KeyCode::Left if alone => Some('h'),
+        KeyCode::Down if alone => Some('j'),
+        KeyCode::Up if alone => Some('k'),
+        KeyCode::Right if alone => Some('l'),
+        _ => None,
+    }
+}
+
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
 const MOST: u32 = 99_999;
@@ -335,6 +357,10 @@ pub enum Does {
     /// What `y` takes from Normal's cursor is copied to his
     /// clipboard, that many of it, with nothing selected first.
     Yanks(Taken, u32),
+    /// What stands between Normal's cursor and a place it jumped
+    /// from, or one he marked, is copied to his clipboard, as his
+    /// editor's `y` and a key to a mark copy it.
+    YanksTo(Jump),
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,
@@ -1240,8 +1266,9 @@ impl Modes {
                 self.counts_on(figure, count);
                 vec![]
             }
-            (_, KeyCode::Char(letter)) if plain && MOVES.contains(letter) => {
-                vec![moves(letter, count)]
+            _ if moving(key).is_some() => {
+                let moved = moving(key).map(|letter| moves(letter, count));
+                moved.into_iter().collect()
             }
             (_, KeyCode::Char('v' | 'V')) if plain => {
                 self.selects = Span::begun_by(key);

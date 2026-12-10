@@ -31,5 +31,11 @@
   held, the journal saying so, while the node says his desktop marks him away, and rung as
   ever before that and once it marks him here, told as a change, that watch asking only
   for a mark's moves; and marked here, a call a session holds until he's back rings as
-  any want does
+  any want does; and the window with the keys shows a session where it is that session's own,
+  or a portal's whose file says it shows that session's cell now, the file found by the
+  address the launcher opened the portal on or by the pid of a kitty of his own, its line
+  believed only as a cell, a space, a pid and its end, and only while that pid is a program
+  named portal, a portal that wrote none showing none, and never by the sessions' kitty's
+  pid, nor for a window whose pid niri doesn't say, nor, once that kitty's pid is known, for
+  a window another program named as a portal's
 ''

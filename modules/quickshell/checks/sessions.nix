@@ -264,6 +264,11 @@ in
   # operation: one let go ends unheard, and a later write could cross it.
   a-session-is-known-by-its-own-record =
     let
+      # A program the kernel names `portal`, as the real one's is, for the
+      # lines a case writes of a portal running.
+      portalRunning = pkgs.writeShellScriptBin "portal" (
+        builtins.readFile ../tests/stand-ins/portal-running.sh
+      );
       # Three windows of the same title, one of kitty 500's and two of 600's,
       # the second opened as pi-session.7 and laid out in workspace 3's
       # second column, each with the app id it opened with kept, as Niri.qml
@@ -340,10 +345,14 @@ in
       cp ${notices} Notices.qml
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons \
-        $XDG_RUNTIME_DIR/pi-sessions
+        $XDG_RUNTIME_DIR/pi-sessions $XDG_RUNTIME_DIR/portal $XDG_RUNTIME_DIR/portal/shows
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
+      # It reads and writes nowhere, so the build's log isn't held open by it.
+      ${portalRunning}/bin/portal < /dev/null > /dev/null 2>&1 &
+      export PORTAL_PID=$!
       timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log
+      kill "$PORTAL_PID"
       ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
       KEPT=put timeout 30 ${qs} -p sessions-kept.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]

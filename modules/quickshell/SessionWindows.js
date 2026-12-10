@@ -49,3 +49,23 @@ function named(windows, pid) {
     const drawn = pid ? windows.filter(window => String(window.pid) === String(pid)) : [];
     return drawn.length === 1 ? drawn[0] : null;
 }
+
+// What a portal's file says its window shows (modules/portal writes one
+// line, whole: the cell it shows now, a space, its own pid and the line's
+// end), as `{ cell, pid }`, or null for anything else, two lines, a line
+// that doesn't end or a pid of no digits among them: a line cut short
+// names a low pid that nearly always runs, and a pid that is a word would
+// be read as a path. Whether the cell has an address's shape is its
+// reader's to say, where that shape is kept (Sessions.qml's focusCell).
+const LINE = /^(?<cell>\S+) (?<pid>[1-9]\d*)\n$/u;
+function shown(text) {
+    const said = LINE.exec(String(text ?? ""));
+    return said === null ? null : { cell: said[1], pid: said[2] };
+}
+
+// Whether `word` is a pid as niri and the kernel write one: digits alone,
+// so a file or a line of /proc named by it is the one meant.
+const PID = /^[1-9]\d*$/u;
+function aPid(word) {
+    return PID.test(String(word ?? ""));
+}
