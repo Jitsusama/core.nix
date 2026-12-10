@@ -2231,12 +2231,29 @@ fn a_window_that_stays_on_its_holds_own_join_closes_at_ctrl_d() {
 /// read by the line that takes its signals' keys and echoes: each
 /// of the three said as set, a word of its own, and none as unset.
 fn by_the_line(modes: &str) -> bool {
+    each_set(modes, &["icanon", "isig", "echo"])
+}
+
+/// Whether `modes` are of a terminal read by the line that takes
+/// its signals' keys, whatever its echo: what a holder's start
+/// after its hold's first leaves a join. A holder on Linux sets
+/// the echo off at such a start, since keys typed while a program
+/// started again begins were shown as stray words in the person's
+/// window (10 December 2026), and leaves the rest as opened; a
+/// Mac's sets none, so the echo isn't asked either way.
+fn by_the_line_at_a_start_again(modes: &str) -> bool {
+    each_set(modes, &["icanon", "isig"])
+}
+
+/// Whether `modes`, as `stty -a` says a terminal's, say each of
+/// `asked` as set, a word of its own, and none of them as unset.
+fn each_set(modes: &str, asked: &[&str]) -> bool {
     let said = |mode: &str| {
         modes
             .split(|at: char| at.is_whitespace() || at == ';')
             .any(|word| word == mode)
     };
-    ["icanon", "isig", "echo"]
+    asked
         .iter()
         .all(|mode| said(mode) && !said(&format!("-{mode}")))
 }
@@ -2440,7 +2457,8 @@ fn ssh_that_says_its_terminal_elsewhere(home: &Path) {
 // as typed is a wait on a carry: the join that follows the session
 // is started by the holder in this one's place, on the same
 // terminal, which is found as it was (3FF1KI's row on the change
-// that put it back, 10 December 2026).
+// that put it back, 10 December 2026) but for its echo, which a
+// holder's start again may have set off.
 #[test]
 fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was() {
     let home = short_home();
@@ -2483,7 +2501,7 @@ fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was()
     });
     let said = fs::read_to_string(&modes).expect("the modes are said");
     assert!(
-        by_the_line(&said),
+        by_the_line_at_a_start_again(&said),
         "the join on kestrel reads its terminal by the line: {said}"
     );
 }
@@ -2513,7 +2531,8 @@ fn ssh_that_quits_unasked_once(home: &Path) {
 // far side chose that end (our council 000133, 10 December 2026).
 // The terminal is put back as the command ends, by whichever end
 // it comes to itself; under a join that is killed, a holder on
-// Linux sets the terminal's modes before each start.
+// Linux sets the terminal's modes before each start, its echo off
+// at each after the first.
 #[test]
 fn a_join_started_again_by_its_holder_starts_its_words_on_the_terminal_as_it_was() {
     let home = short_home();
@@ -2540,7 +2559,7 @@ fn a_join_started_again_by_its_holder_starts_its_words_on_the_terminal_as_it_was
         "the first run reads its terminal by the line: {first_run}"
     );
     assert!(
-        by_the_line(again),
+        by_the_line_at_a_start_again(again),
         "and so does the run of the join its holder started again: {again}"
     );
 }
