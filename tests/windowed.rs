@@ -1013,6 +1013,9 @@ fn a_join_waiting_for_a_window_follows_its_session_to_the_machine_it_moved_to() 
         shown.contains("Joining it on kestrel."),
         "the window is told where it is joined: {shown:?}"
     );
+    // The node lists no session in the hold on kestrel here, so the
+    // join watches it for one while its window stays.
+    waits("the join, a window on it, watches for a session in its hold");
 
     // The holder starting its program again, as it does once the last
     // window goes, changes nothing of where the hold points.
@@ -1502,10 +1505,10 @@ fn a_window_opened_before_its_session_is_listed_is_told_it_once_it_is_and_follow
 
 // A hold a carry leaves here is given the join as its program while
 // the person's window is on it, so that join starts joined: it never
-// waits, watches nothing and sees no session in its hold. It asks
-// the node which session the hold lists, and keeps that: the last
-// listed there that hasn't ended, and none of another hold of that
-// machine or of a hold of that id on another.
+// waits and sees no session in its hold as one that waited does. It
+// watches the node until the hold lists a session, and keeps that:
+// the last listed there that hasn't ended, and none of another hold
+// of that machine or of a hold of that id on another.
 #[test]
 fn a_join_started_with_a_window_on_its_hold_keeps_the_session_the_node_lists_there() {
     let home = short_home();

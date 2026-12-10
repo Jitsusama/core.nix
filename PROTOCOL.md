@@ -10584,14 +10584,22 @@ whole under `.<id>.seat` first, and the join started in its place
 reads it as it begins to wait, so a session a carry took while a window was on the
 hold is followed once that window has closed (9 December 2026): the
 session the join knew as that window opened, since one the hold came
-to list after is not learnt while the window stays. A join keeps it
-as a wait ends in a window opening, where the session it saw is not
-the one kept already. A join that starts with a window on its hold,
-as one a carry leaves in a hold the person's window is on, never
-waited and so watched nothing: where it knows no session and none is
-kept, it asks the node `Sessions` as each try begins, on no clock and
-never twice at once, and keeps the last session listed in its hold,
-not as `ended` unless parked. What is kept is read from a plain file
+to list after another was known is not learnt while the window stays.
+A join keeps it as a wait ends in a window opening, where the session
+it saw is not the one kept already. A join that starts with a window
+on its hold, as one a carry leaves in a hold the person's window is
+on, never waited and so watched nothing, and one that waited may have
+seen no session before its window opened: where a try begins with no
+session known and none kept, the join watches the node (`Watch`)
+until it lists a session in its hold, not as `ended` unless parked,
+keeps that and lets the watch go, so a session listed only after the
+window opened is learnt as it is listed, on no clock. It keeps the
+last of those listed as the watch begins, or else the first said
+after. No two such watches stand at once; one that ends with none
+listed, as where the node goes, is made again only as the join's next
+try begins, so nothing is asked again of a node just started; and
+the watch is let go where the join comes to wait for a window, when
+the watch it waits by sees the same. What is kept is read from a plain file
 alone, its first 256 bytes, and only where it names the machine and
 the hold the join joins now, so one kept before the hold was pointed
 elsewhere is not read; words longer than that are not written. A
@@ -10600,13 +10608,14 @@ title, and nothing is kept of which machine was said to have no words
 that join it, so that line is said again by each join started. The
 holder takes the file away as it starts and as it ends, and an end
 asked of a hold whose holder was killed takes both names away. A join
-cut between its write and the rename, as one that ends while its
-node's answer is being kept, leaves `.<id>.seat`, which the holder
+cut between its write and the rename, as one that ends while what
+its node said is being kept, leaves `.<id>.seat`, which the holder
 does not take away as it ends: an end asked of the hold does, and
 the next session a join keeps there is written over it. A join
-that kept nothing, as one whose first try began before the node
-listed its session and whose window then stayed, leaves the join
-after it to follow nothing that left the hold before it began. A session
+that kept nothing, as one whose watch ended before the node listed
+its session and whose try then lasted as long as its window, leaves
+the join after it to follow nothing that left the hold before it
+began. A session
 that ended while no watch stood is never said to have left, and its
 join waits until a window opens. A watch that ends is asked again
 after 30 seconds, and a node that answers the ask otherwise is asked
