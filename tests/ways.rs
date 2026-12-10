@@ -628,6 +628,91 @@ fn an_end_let_in_by_a_key_from_a_way_a_sibling_passed_on_takes_no_record_that_si
     );
 }
 
+// A pin beside it, which holds with the rule and without: where the
+// line of the file of keys names the machine that made this one as
+// the one that passed the way on, that maker's word held the far end
+// to its name before it spoke, as the maker's own dial of a room
+// does, so the room's word of its own way is kept as its own.
+#[test]
+fn an_end_let_in_by_a_key_from_a_way_its_maker_passed_on_says_its_way_as_its_own_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("made-by"), "osprey\n").expect("the record laid as it was made");
+    let (_node, ways) = kestrel(home);
+    let mut far = linked_by_a_way(home, "tern", "osprey");
+    far.declares_as_it_does("tern");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[(way("tern", "10.0.0.10"), minute)]));
+
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("tern".to_owned(), way("tern", "10.0.0.10")),
+        "the way of a room its maker's word held to its name isn't kept as its own word"
+    );
+}
+
+// Two more pins, which hold with the rule and without. A link
+// nothing held to its name still keeps alive the very way already
+// held as its machine's own word, or as its maker's once that is
+// three hours old: the rule lets no name be taken and no way be
+// changed over such a link, and no pair of rooms lapse for their
+// maker's silence that kept each other by their own word before it
+// (the owner's order, 81ea86fd, 10 December 2026).
+#[test]
+fn an_end_no_maker_passed_on_still_moves_the_time_of_the_very_way_held_as_its_own_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let line = way("gull", "10.0.0.12");
+    heard(&ways, "gull", &line, "gull", SignedDuration::from_hours(2));
+    let laid = fs::read_to_string(ways.join("gull")).expect("the record laid is read");
+    let mut far = linked_by_a_way(home, "gull", "osprey");
+    far.declares_as_it_does("gull");
+
+    far.say(&saying(&[(line.clone(), SignedDuration::from_mins(1))]));
+
+    let log = far.ended();
+    assert_eq!(
+        kept(home, &ways.join("gull")),
+        ("gull".to_owned(), line),
+        "the way held as its own word is no longer so: {log}"
+    );
+    let now = fs::read_to_string(ways.join("gull")).expect("the record is read");
+    assert_ne!(
+        now, laid,
+        "its own word moved no time of the way held: {log}"
+    );
+}
+
+#[test]
+fn an_end_no_maker_passed_on_still_takes_the_very_way_its_maker_said_three_hours_before() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("made-by"), "skiff\n").expect("the record laid as it was made");
+    let (_node, ways) = kestrel(home);
+    let line = way("gull", "10.0.0.12");
+    heard(&ways, "gull", &line, "skiff", SignedDuration::from_hours(4));
+    let mut far = linked_by_a_way(home, "gull", "osprey");
+    far.declares_as_it_does("gull");
+
+    far.say(&saying(&[(line.clone(), SignedDuration::from_mins(1))]));
+
+    let log = far.ended();
+    assert_eq!(
+        kept(home, &ways.join("gull")),
+        ("gull".to_owned(), line),
+        "a way its maker said four hours before isn't taken as its machine's own word: {log}"
+    );
+}
+
 // Any end can say in its hello that it made this machine, and one
 // nobody made keeps the first that does as its maker. Every machine
 // made is a worker, so a maker's word of ways counts only on one, and
