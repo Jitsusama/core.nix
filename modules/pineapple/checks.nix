@@ -168,6 +168,12 @@ onLinux {
             + " one that is no status out of that file."
           )
           (
+            "Where node.rs is said to hold `/*`, write that comment as line comments, and a"
+            + " `/*` in a string or a line comment so the two characters don't meet;"
+            + " stop-endings.nix is not changed for it. Mend that first and read the check"
+            + " again, since a comment so written may be all that another line here says."
+          )
+          (
             "Where node.rs is said to give a status's constant no value, find what became"
             + " of the constant before writing anything. Where it was renamed, rename its key"
             + " in `decided`, and in `client` where that names it. Where node.rs tells that"
@@ -181,11 +187,6 @@ onLinux {
             + " path modules/pineapple/checks.nix reads the reader by and the name"
             + " stop-endings.nix and its cases say it by. A constant nothing in node.rs reads"
             + " is never written back."
-          )
-          (
-            "Where node.rs is said to hold `/*`, write that comment as line comments, and a"
-            + " `/*` in a string or a line comment so the two characters don't meet;"
-            + " stop-endings.nix is not changed for it."
           )
           (
             "Otherwise, and where node.rs is said to give a constant more than one value,"

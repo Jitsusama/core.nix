@@ -277,23 +277,26 @@ let
   # declared or declared as two things; an `i32` constant the reader
   # declares that is paired with no way and reads nothing of the
   # client's; a constant that reads how the client ends on words it
-  # can't read holding another status than that; a line of the reader that
-  # declares a static of `i32`s, or a constant of them that is neither
+  # can't read holding another status than that, or naming a status
+  # the program ends with outside the match; a line of the reader that
+  # spells a static of `i32`s, or a constant of them that is neither
   # one plain number nor, under a name the file declares as no number,
   # names alone that it declares as numbers, a line that ends at its
-  # equals sign or its bracket among them; a keep that doesn't end 0, or
-  # is said in another word than the reader takes it by; another way
-  # that ends 0 in the word the reader takes a keep by; an unknown
-  # ending with no status read; every way except a drop, be it a keep,
+  # equals sign or its bracket among them; each line of the reader
+  # holding `/*`; a keep that doesn't end 0, or is said in another
+  # word than the reader takes it by; another way that ends 0 in the
+  # word the reader takes a keep by; an unknown ending with no status
+  # read; every way except a drop, be it a keep,
   # the unknown, one pineapple names or one it has no name for, that
   # ends with a status a constant paired with another way holds, since
   # it would be read as that other, which also says two constants
   # holding one status, or with one a constant only `client` names
-  # holds, since it would be read as nothing asked; a way pineapple names that ends with a status
-  # the program ends with outside the match; and each line of either
-  # match that no arm can be read from. None where they agree. A way
-  # pineapple has no name for that ends with a status of its own is
-  # none of these: it is read as a give that may have landed.
+  # holds, since it would be read as nothing asked; a way pineapple
+  # names that ends with a status the program ends with outside the
+  # match; and each line of either match that no arm can be read
+  # from. None where they agree. A way pineapple has no name for that
+  # ends with a status of its own is none of these: it is read as a
+  # give that may have landed.
   reading =
     names: files:
     let
@@ -407,18 +410,20 @@ let
       # folds a long list or after its equals sign as it folds a long
       # value, or under a name the reading takes no constant by, led
       # by an underscore, in small letters, raw or in letters outside
-      # ASCII, so any run of what is neither a blank nor a colon,
-      # would be decided by and never weighed. A line that opens as a
-      # line comment is none, which holds only where the reader holds
-      # no block comment (`spans`); one that only ends in a comment
-      # spelling such a declaration, or holds one whole in a comment
-      # closed on its line, is said, where it isn't read as one: the
-      # line says what it spells, not that it declares.
+      # ASCII, so any run of what is neither a blank nor a colon, or
+      # spaced otherwise than rustfmt lays a declaration out, as one
+      # it is told to skip may be, would be decided by and never
+      # weighed. A line that opens as a line comment is none, which
+      # holds only where the reader holds no block comment (`spans`);
+      # one that only ends in a comment spelling such a declaration,
+      # or holds one whole in a comment closed on its line, is said,
+      # where it isn't read as one: the line says what it spells, not
+      # that it declares.
       opens = "[[:space:]]*(([^/[:space:]]|/[^/]).*)?";
       upper = "[A-Z][A-Z0-9_]*";
       called = "[^:[:space:]]+";
       int = "[^=]*i32[^=]*";
-      typed = "${opens}(const|static( mut)?) ${called}: ${int} =";
+      typed = "${opens}(const|static([[:space:]]+mut)?)[[:space:]]+${called}[[:space:]]*:${int}=";
       alone =
         line:
         let

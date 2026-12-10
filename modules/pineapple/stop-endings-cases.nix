@@ -500,6 +500,10 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const r#busy: i32 = 66;";
       must = [ (unseen "const r#busy: i32 = 66;") ];
     };
+    "a reader declaring a status spaced as rustfmt would not leave it" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const\tE2BIG :i32=66;";
+      must = [ (unseen "const\tE2BIG :i32=66;") ];
+    };
     "a reader declaring a status under a name with a letter outside ASCII" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const ${capital}TAT: i32 = 66;";
       must = [ (unseen "const ${capital}TAT: i32 = 66;") ];

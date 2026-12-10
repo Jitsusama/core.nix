@@ -52,8 +52,8 @@
   it with a constant, is said once, and a status declared after a comment that opens its line
   is said, with a blank after the comment or none and whatever the comment holds, as is one
   written whole in a comment closed on its line, one under a name led by an underscore, raw in
-  small letters or in a letter outside ASCII, and any `/*` the reader holds, closed on its
-  line or not, left open by a nested one, opened with two stars or in a line comment; names
-  that give the client's ending a status the node ends any failure with are said; and a case
-  whose change changes nothing says so
+  small letters or in a letter outside ASCII, one spaced as rustfmt would not leave it, and
+  any `/*` the reader holds, closed on its line or not, left open by a nested one, opened with
+  two stars or in a line comment; names that give the client's ending a status the node ends
+  any failure with are said; and a case whose change changes nothing says so
 ''
