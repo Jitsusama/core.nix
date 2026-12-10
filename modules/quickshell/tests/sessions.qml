@@ -477,6 +477,7 @@ ShellRoot {
             JSON.stringify(Niri.acted));
         expect("and keeps niri's token", !joined.includes("XDG_ACTIVATION_TOKEN"), joined);
         portals(far, out);
+        portalsShown(far, out, find("LIVE01"));
         const outWent = Sessions.goTo(out);
         expect("one out of reach isn't joined", root.unjoined === "OUTRCH", root.unjoined);
         // Said false, so a Go To from a link with the launcher shut opens it to say why, rather
@@ -651,6 +652,86 @@ ShellRoot {
         root.unjoined = "";
         Sessions.portalWords = null;
         Sessions.attaching = ({});
+    }
+
+    // Whether the window with the keys shows a session (Sessions' focusShows),
+    // read as `far`, `out` and `live` in turn, a 1 for each it shows: a
+    // session's own window as ever, and a portal's by the cell its file
+    // says it shows now, since he moves from cell to cell inside one. The
+    // portal's file is named by the address the launcher opened it on, or
+    // by the pid of the kitty he typed `portal` in, and its line is believed
+    // only whole, and only while the pid it names runs: this run's own first
+    // process stands for a portal running, and a pid no machine counts to for
+    // one gone.
+    function portalsShown(far, out, live) {
+        const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead,
+            windows: Sessions.windowsKept };
+        const named = Sessions.portalNamed("FARAWY");
+        Niri.windows = Object.assign({}, kept.listed, {
+            "77": { id: 77, pid: 4242, title: "Far", opened: named },
+            "78": { id: 78, pid: 880, title: "Far", opened: named },
+            "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" },
+            "91": { id: 91, pid: 4242, title: "zsh", opened: "kitty" },
+            "93": { id: 93, pid: 4242, title: "\u03c0", opened: "pi-session.4" }
+        });
+        const files = { far: shownOnFar, kitty: shownInKitty, ours: shownInOurs };
+        const shows = () => [far, out, live].map(one => Sessions.focusShows(one) ? 1 : 0).join("");
+        // Each row: what it holds, the sessions kitty's pid as read, the
+        // window with the keys, what each file says from then on, and who
+        // is shown.
+        const rows = [
+            ["no window has the keys", "4242", null, {}, "000"],
+            ["a session's own window shows it", "4242", live.window.id, {}, "001"],
+            ["a portal that wrote none shows the cell it was opened on", "4242", 77, {}, "100"],
+            ["one moved inside shows the cell it moved to", "4242", 77,
+                { far: "OUTRCH 1\n" }, "010"],
+            ["whatever the case its line spells it in", "4242", 77, { far: "outrch 1\n" }, "010"],
+            ["a line whose portal runs no longer shows none", "4242", 77,
+                { far: "OUTRCH 99999999\n" }, "000"],
+            ["nor a line with no pid", "4242", 77, { far: "OUTRCH\n" }, "000"],
+            ["nor two lines", "4242", 77, { far: "OUTRCH 1\nFARAWY 1\n" }, "000"],
+            ["nor a pid that is no number, though it names a file", "4242", 77,
+                { far: "OUTRCH self\n" }, "000"],
+            ["nor a cell that is no address", "4242", 77, { far: "OUT/CH 1\n" }, "000"],
+            ["a file emptied reads as none written", "4242", 77, { far: "" }, "100"],
+            ["a window another program named as a portal's shows none", "4242", 78,
+                { far: "FARAWY 1\n" }, "000"],
+            ["a terminal of his own with no portal's file shows none", "4242", 90, {}, "000"],
+            ["one he typed portal in shows its cell, by its kitty's pid", "4242", 90,
+                { kitty: "FARAWY 1\n" }, "100"],
+            ["and the next he moved to", "4242", 90, { kitty: "OUTRCH 1\n" }, "010"],
+            ["the sessions' kitty's pid names no file, its windows sharing it", "4242", 91,
+                { ours: "FARAWY 1\n" }, "000"],
+            ["that pid unknown, a plain window is read by its pid", "", 91, {}, "100"],
+            ["but never one opened under a session's class", "", 93, {}, "000"]
+        ];
+        const got = rows.map(([, pid, current, says]) => {
+            Sessions.kittyPidRead = pid;
+            Niri.current = current;
+            for (const [which, text] of Object.entries(says))
+                files[which].setText(text);
+            return shows();
+        });
+        rows.forEach(([what, , , , wanted], at) => expect(`the window with the keys: ${what}`,
+            got[at] === wanted, `${got[at]}, wanted ${wanted}`));
+        // The last row left a window with no portal's file in it.
+        expect("the window with the keys shows no session that has no address",
+            Sessions.focusShows({ address: "" }) === false, "shown");
+        // A window niri's own list lacks is read from the windows daemon's
+        // records, as a session's window is.
+        Niri.windows = kept.listed;
+        Niri.current = 90;
+        Sessions.kittyPidRead = "4242";
+        const unlisted = shows();
+        Sessions.windowsKept = Object.assign(Object.create(null), kept.windows,
+            { "window:90": { id: 90, pid: 900, opened: "kitty" } });
+        expect("the window with the keys is read from the daemon's records where niri lists none",
+            unlisted === "000" && shows() === "010", `${unlisted} ${shows()}`);
+        Sessions.windowsKept = kept.windows;
+        Niri.current = kept.current;
+        Sessions.kittyPidRead = kept.pid;
+        for (const file of Object.values(files))
+            file.setText("");
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that
@@ -1937,6 +2018,27 @@ ShellRoot {
         id: kittyPidFile
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/pi-sessions/kitty.pid`
         blockWrites: true
+    }
+    // What a portal writes of the cell its window shows (modules/portal), as
+    // a case writes it here: under the address the launcher opened it on,
+    // under the pid of a kitty of his own, and under the sessions' kitty's.
+    FileView {
+        id: shownOnFar
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/FARAWY`
+        blockWrites: true
+        printErrors: false
+    }
+    FileView {
+        id: shownInKitty
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/kitty-900`
+        blockWrites: true
+        printErrors: false
+    }
+    FileView {
+        id: shownInOurs
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/kitty-4242`
+        blockWrites: true
+        printErrors: false
     }
     property bool drawnAsked: false
     // Any program can give its window a viewer's app id, so once the
