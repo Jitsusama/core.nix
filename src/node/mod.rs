@@ -6076,7 +6076,8 @@ const HELD_HERE_WITHIN: Duration = through::HELD_ASKED;
 /// one whose start may have begun where it went
 /// ([`Self::none_left`]). A carry asks its starts one after another,
 /// on the one task it runs on.
-#[derive(Debug, Default)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(Default))]
 struct CarryStarts(Mutex<StartsCame>);
 
 /// What [`CarryStarts`] counts.
@@ -6115,11 +6116,22 @@ struct StartsCame {
     unkept: Option<String>,
 }
 
+/// Those of a carry that begins now, as a test's carry does. A
+/// carry this node carries on says when it began
+/// ([`CarryStarts::of_one_begun`]): one counted from now would read
+/// no line said since its sessions were told.
+#[cfg(test)]
 impl Default for StartsCame {
-    /// Those of a carry that begins now.
     fn default() -> Self {
+        Self::begun(jiff::Timestamp::now())
+    }
+}
+
+impl StartsCame {
+    /// Those of a carry that began at `began`, none asked yet.
+    fn begun(began: jiff::Timestamp) -> Self {
         Self {
-            since: jiff::Timestamp::now(),
+            since: began,
             asked: 0,
             nowhere: 0,
             nowhere_yet: false,
@@ -6133,11 +6145,7 @@ impl Default for StartsCame {
 impl CarryStarts {
     /// Those of a carry that began at `began`.
     fn of_one_begun(began: jiff::Timestamp) -> Self {
-        let came = StartsCame {
-            since: began,
-            ..StartsCame::default()
-        };
-        Self(Mutex::new(came))
+        Self(Mutex::new(StartsCame::begun(began)))
     }
 
     /// When the carry began.
@@ -6163,7 +6171,10 @@ impl CarryStarts {
     }
 
     /// The start being asked goes by `name`, which no line of the
-    /// record of carries keeps as left unanswered.
+    /// record of carries keeps as left unanswered. It is the name
+    /// of one start, the one asked now, as [`StartsCame::nowhere_yet`]
+    /// speaks of one: two out at once would share it, and the line
+    /// kept would name the later.
     fn goes_by(&self, name: &str) {
         self.came().unkept = Some(name.to_owned());
     }
@@ -6240,14 +6251,13 @@ impl CarryStarts {
     /// before this node last started is refused by its book of
     /// starts, with no nowhere ([`Shared::named`]). One sent and
     /// never answered is kept in the record of carries
-    /// ([`kept::unanswered`]), and a start asked under its name
-    /// within the week counts as gone to a link
+    /// ([`kept::unanswered`]), and a start asked under its name by
+    /// a carry that began before then counts as gone to a link
     /// ([`Shared::named_before`]). Until 10 December 2026 one sent
-    /// and never answered before this node last started, or over an
-    /// hour before, was in neither: a later carry answered nowhere
-    /// read as never sent though the first may run where it went.
-    /// A node stopped while that first ask is out keeps no line of
-    /// it.
+    /// and never answered over an hour before was in neither: a
+    /// carry told beside the first and answered nowhere read as
+    /// never sent though the first may run where it went. A node
+    /// stopped while that first ask is out keeps no line of it.
     fn none_left(&self) -> bool {
         let came = self.came();
         came.asked > 0 && came.asked == came.nowhere && !came.sent
@@ -22998,11 +23008,25 @@ impl<S: Store> Shared<S> {
     /// log says so: a guess there could start a session twice.
     ///
     /// A line said before this carry began counts for nothing. A
-    /// carry takes only a done file written since it began
-    /// ([`through::Through::since`]), so such a line speaks of an
-    /// older leaving, since which the session ran here again, and
-    /// bringing it back puts back only what stood before this
-    /// carry. Until 10 December 2026 any line of the week counted,
+    /// carry takes a session's done file only where it was written
+    /// since the carry began ([`through::Through::since`]), so such
+    /// a line under a session's name speaks of an older leaving,
+    /// since which the session ran here again, and bringing it back
+    /// puts back only what stood before this carry. A whole carry
+    /// takes the quest's own trees' done file wherever nothing
+    /// marks it started, whatever its age, so a line under the
+    /// trees' name may speak of the very file this carry asks of:
+    /// passed over, it leaves the trees' start asked of that
+    /// machine twice, which no pi takes up. Both times compared
+    /// are this node's clock, so one set back between a carry's
+    /// beginning and a line said beside it leaves that line
+    /// unread. And inside the hour the node's memory holds the
+    /// name, an ask under it by the asker and cell the first was
+    /// booked to is one asked again, whichever carry asks it, and
+    /// proves nothing either ([`once`]): the hour is for a first
+    /// ask that may land yet.
+    ///
+    /// Until 10 December 2026 any line of the week counted,
     /// by a node started again too, so one start left unanswered
     /// kept every later carry of that session to that machine from
     /// bringing it back, and a line under a quest's own trees'
@@ -23032,7 +23056,10 @@ impl<S: Store> Shared<S> {
     /// ([`kept::unanswered`]), once an ask and only where no line is
     /// known to keep it ([`Self::named_before`]). Where it can't be
     /// kept the log says so, and the name is held by this node's
-    /// memory alone.
+    /// memory alone: for an hour, and for an ask by the asker and
+    /// cell the first was booked to ([`once::Name`]), so a carry
+    /// told beside it that answers as another reads its ask as a
+    /// first.
     fn keep_unanswered(&self) {
         let unkept = |starts: &Arc<CarryStarts>| starts.unkept();
         let Some(name) = self.carry_starts.as_ref().and_then(unkept) else {
@@ -23041,8 +23068,8 @@ impl<S: Store> Shared<S> {
         let line = kept::unanswered(&name, jiff::Timestamp::now());
         if let Err(error) = ordered::keep(&self.carries, &line) {
             said!(
-                "that a carry's start went to a link unanswered couldn't be kept, so its \
-                 name is held by this node's memory alone, for an hour: {error}"
+                "that a carry's start went to a link unanswered couldn't be kept, so a \
+                 carry told beside it may read a later ask of it as a first: {error}"
             );
         }
     }
@@ -24763,7 +24790,8 @@ impl<S: Store> Shared<S> {
     /// that first ask may have begun it there, whatever this one is
     /// answered, so it proves nothing and is counted as no nowhere.
     /// Nor does one under a name the record of carries keeps so
-    /// prove anything ([`Self::named_before`]).
+    /// since this carry began prove anything
+    /// ([`Self::named_before`]).
     async fn admitted(
         &self,
         mut asked: starts::Kept,
