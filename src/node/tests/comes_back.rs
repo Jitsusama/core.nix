@@ -1155,7 +1155,7 @@ fn keeping_what_a_boot_left(dir: &Path, store: &Memory) -> (Shared<Memory>, Valu
 // what the node would bring back after it was told by nothing but
 // the files of a folder that on a room only the node's account
 // reads. Asked, the node says each session it keeps a line of and
-// how it stands, in one of four words a shell acts on.
+// how it stands, in one of five words a shell acts on.
 #[tokio::test]
 async fn a_node_asked_says_each_session_it_keeps_and_how_it_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
