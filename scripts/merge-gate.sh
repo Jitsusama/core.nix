@@ -68,7 +68,9 @@ trap '
 # with the release builds, named as a head merges, and --after
 # says whether main at SHA may be taken, by a lock in core.nix or by a
 # node: SHA is on main, and every Linux check passed there, those left
-# for main among them. Nothing takes a main
+# for main among them, by the lists the gate at SHA itself names where
+# it can say them (as said where a landing is judged, below) and by
+# the lists here otherwise. Nothing takes a main
 # before that, and a check red there is mended by the next change or
 # reverts the change it names. The yes
 # is for SHA and all it held, so it covers every landing before it, and
@@ -77,7 +79,7 @@ trap '
 # is what the gate can read, not where main stood: a train of several
 # leaves its inner merges on it, and each holds what the yes says only
 # if the checks were built there. Ask main's own copy, as a merge does,
-# so the lists are main's, and so that a copy git can't show asks
+# so the gate that judges is main's, and so that a copy git can't show asks
 # nothing, where a pipe into bash would end well having said nothing:
 #
 #   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
@@ -444,7 +446,8 @@ if ((after_landing)); then
   # a twelfth check wait no main before it could be taken by main's
   # own gate. A landing whose tree holds no gate, or a gate from before
   # one answered --asks, or one that answers with anything but checks
-  # named whole, is judged by the lists here, whole. Its gate is run
+  # named whole, or names a check both as one a merge waits for and as
+  # one left for main, is judged by the lists here, whole. Its gate is run
   # only here, once the landing is found on main's own line above, and
   # only where its words ask whether it was asked for its lists: one
   # from before that reads `--asks` as the commit to judge and fetches
@@ -458,7 +461,8 @@ if ((after_landing)); then
     grep -qF -- '== --asks' <<< "${its_gate}" &&
     its_waits=$(bash -s -- --asks <<< "${its_gate}" 2> /dev/null) &&
     its_left=$(bash -s -- --asks --after <<< "${its_gate}" 2> /dev/null) &&
-    [[ -n ${its_waits} && -n ${its_left} ]]; then
+    [[ -n ${its_waits} && -n ${its_left} ]] &&
+    ! grep -qxF -- "${its_waits}" <<< "${its_left}"; then
     named_there=()
     named_whole=1
     while IFS= read -r check; do

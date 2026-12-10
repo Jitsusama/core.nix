@@ -61,6 +61,14 @@ exit 0
 HALVED
 git add scripts
 halved=$(commit "a gate naming nothing left for main")
+# One that answers alike whichever list it is asked for, so the checks
+# left for main would be held to by none.
+cat > scripts/merge-gate.sh << 'ALIKE'
+[[ ${1-} == --asks ]] && echo checks.x86_64-linux.mycelium
+exit 0
+ALIKE
+git add scripts
+alike=$(commit "a gate naming one list for both")
 # And one whose words never ask whether it was asked for its lists, as
 # a gate from before one answered --asks: it is not run at all, since
 # such a gate would read `--asks` as the commit to judge. Run, this one
@@ -102,7 +110,7 @@ keep "${wider}" "" "${waited_for[@]}" "${left_for_main[@]}" told-apart
 gate_flag=--after expect merges "${wider}" \
   "passed each of the $((own + 2)) Linux checks its own gate names, those left for main among them" \
   "and may be taken with it, nothing said of a check it isn't held to where there is none"
-for unsaid in "${loose}" "${failing}" "${halved}" "${unasked}"; do
+for unsaid in "${loose}" "${failing}" "${halved}" "${alike}" "${unasked}"; do
   pass_as_main "${unsaid}" "${joined}"
   gate_flag=--after expect refuses "${unsaid}" \
     "passed at ${unsaid:0:12}: checks.x86_64-linux.${joined}. Build" \
