@@ -11733,8 +11733,9 @@ typed: read as keys were first heard, after an SSH that died
 putting nothing back, as one that is killed does, it was that
 SSH's own modes that were kept and put back, and the words run
 again started on a terminal that read no line. A put-back the
-terminal refused is made again as the next try begins or as the
-command ends. A join ended by a signal it does not
+terminal refused as a try begins is made again as the next begins
+or as the command ends; one it refused as the command ends is
+made no more. A join ended by a signal it does not
 take, or by a panic, puts nothing back itself. Where its hold
 ends with it, as after a panic, the terminal ends too; where its
 holder starts a program on that terminal again, as after a join
@@ -11865,31 +11866,35 @@ on any linked machine that said the id of a quiet session had that
 session's window hung up and joined to the seat's own hold (10
 December 2026). Nor does a carry of the id alone: the carries lead
 a session from `MACHINE` by what each says it is from and to and
-by when it was ordered, read as a time, never by how the node says
-each stands, which it judges from the listing itself. The newest
-of the session's from `MACHINE` begins them. Of the later ones
-from where the last led, the oldest that itself led on takes the
-session on: one that is to `MACHINE`, or that a later carry is
-from where it is to. Where none of them led on the newest does,
-since a carry ordered there whose step failed reads as carrying,
-and the one ordered again after it took the session. And so
-again, and they lead to where the last of those is to: nowhere
-where that is `MACHINE` again, where none is from `MACHINE`, or
-where the one that begins them says no machine it is to. One the
-session `refused` is left out, and a later one that says no
-machine it is from or to is passed over. So a carry ordered later
-from a machine that a later carry shows the session went on or
-back from moves no window unless the carries lead the session back
-there before it, as one a seat left there that says its id
-orders. The last machine the carries say it left is not so
-held: with no later carry from where it went, a carry ordered
-later from that machine is the newest there and leads. A seat
-left on it that says the id and orders a carry so has the window
-follow that carry where the node lists the session at its end,
-or, ordering one back to `MACHINE`, has the window stay. A carry
-back to `MACHINE` whose step failed reads as one that took the
-session back, so the carries lead nowhere though one ordered
-again after it took the session on. So a
+by when it was ordered, read as a time, one that says none, or
+none that reads as a time, counting as older than any, never by
+how the node says each stands, which it judges from the listing
+itself. The newest of the session's from `MACHINE` begins them,
+whatever the older ones showed. Of the later ones from where the
+last led, the oldest that itself led on takes the session on: one
+that is to `MACHINE`, or that a later carry is from where it is
+to. Where none of them led on, the one that is to the machine the
+node lists the session on does: of two ordered from one machine
+the session went by one, and the other reads as carrying for half
+an hour, as one whose step failed does. Where none is to that
+machine the newest does. And so again, and they lead to where the
+last of those is to: nowhere where that is `MACHINE` again, where
+none is from `MACHINE`, or where the one that begins them says no
+machine it is to. One the session `refused` is left out, and a
+later one that says no machine it is from or to is passed over.
+So a carry ordered later from another machine than `MACHINE` that
+a later carry shows the session went on or back from moves no
+window unless the carries lead the session back there before it,
+as one a seat left there that says its id orders. The last
+machine the carries say it left for another than `MACHINE` is not
+so held: with no later carry from where it went, a carry ordered
+later from that machine leads where the node lists the session at
+its end, so a seat left there that says the id, orders a carry of
+it and is listed at that carry's end has the window follow. One
+it orders back to `MACHINE` has the window stay, and a carry back
+to `MACHINE` whose step failed reads as one that took the session
+back, so the carries lead nowhere though one ordered again after
+it took the session on. So a
 carry between other machines that those don't lead to moves no
 window, as one a seat elsewhere ordered of an id it said; and no
 window is moved at once to a machine the carries only led its
