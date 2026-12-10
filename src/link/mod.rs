@@ -24696,6 +24696,16 @@ mod tests {
         (store.put_presence(session, machine, &seat)).expect("a session kept");
     }
 
+    /// Has tern01, living on tern, tick in `store` for the `nth` time:
+    /// it says a new time and nothing else, and a second passes, a
+    /// pass of presence within it.
+    async fn tern_ticks(store: &Memory, nth: usize) {
+        let at = format!("2026-12-08T05:00:0{nth}Z");
+        let seat = json!({"session": "tern01", "addresses": [], "groups": [], "at": at});
+        (store.put_presence("tern01", "tern", &seat)).expect("a session kept");
+        time_passes(Duration::from_secs(1)).await;
+    }
+
     // Home's node, sampled on 8 December 2026 with 73 links up and
     // some 450 sessions living through them, spent a twentieth of
     // itself choosing each link's stubs anew at every pass of every
@@ -24710,23 +24720,28 @@ mod tests {
             home_with_a_room(&skiff, dir.path(), "wren007").await;
         seated(&skiff, "gull01", "gull");
         heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
-        // The pass a second on, two beats of presence, tells nothing,
-        // and chooses once more: the room was told of one more session
-        // since the last.
-        time_passes(Duration::from_secs(1)).await;
+        // A session living elsewhere ticks once. A link forgets what
+        // it chose as it tells of a session new to the room, and
+        // chooses anew at its next pass of presence, whenever that
+        // comes: this tick is such a pass, so the choosing owed since
+        // the room was told of gull01 is made by the end of it. Until
+        // 10 December 2026 a second was waited here and every tick
+        // after held to no choosing. A pass of presence that follows
+        // this link's opening came after gull01's in most runs and made
+        // that choosing; in about one run in 2,000 it came before, the
+        // choosing fell to the first tick, and a writer's gate went red
+        // on a change that touched nothing here.
+        tern_ticks(&skiff, 0).await;
         let first = built::taken("chosen");
         assert!(
             first >= 1,
             "the link chose its stubs as they came to it, {first} times"
         );
 
-        // A session living elsewhere ticks, six times over: presence
-        // is read anew each time, and its stub says what it said.
-        for nth in 0..6 {
-            let at = format!("2026-12-08T05:00:0{nth}Z");
-            let seat = json!({"session": "tern01", "addresses": [], "groups": [], "at": at});
-            (skiff.put_presence("tern01", "tern", &seat)).expect("a session kept");
-            time_passes(Duration::from_secs(1)).await;
+        // It ticks six times more: presence is read anew each time,
+        // and its stub says what it said.
+        for nth in 1..7 {
+            tern_ticks(&skiff, nth).await;
         }
         let ticked = built::taken("chosen");
         assert_eq!(
