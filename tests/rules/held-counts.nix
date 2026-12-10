@@ -195,7 +195,7 @@
 # the launcher with no key of his and walks the same act again,
 # then by 1 that day, since only a real kernel's own lines show the day's
 # most of programs' memory, which a hibernation must hold, read from them,
-# then by 87 that day for a swap file cut down where it stands: only the
+# then by 89 that day for a swap file cut down where it stands: only the
 # kernel says whether a file whose header was written for less and whose
 # end was cut off is one it swaps to, and only a real Btrfs gives back
 # the room cut off and makes the file a start grows,
@@ -217,7 +217,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47289;
+    vm-test-lines = 47291;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

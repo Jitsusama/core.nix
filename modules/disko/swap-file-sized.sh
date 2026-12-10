@@ -10,11 +10,13 @@
 #
 # A bigger file is made smaller where it stands, never removed: its header
 # is written for the new size first, then its end is cut off, which gives
-# that room back to the disk. A start cut short between the two leaves a
+# that room back to the disk, less the part of an extent the new end lands
+# in, 256 MiB at most. A start cut short between the two leaves a
 # file that swaps at the new size with its end still there, and the next
-# start cuts it. One asked to be smaller than the memory stays as it is,
-# since a hibernation needs at least that, so a size mistyped can't take
-# hibernating away.
+# start cuts it. One asked to be smaller than the memory stays as it is
+# and the run fails, saying so, since a hibernation needs at least that:
+# a size mistyped can't take hibernating away, and a size the machine
+# won't make doesn't pass for one it made.
 #
 #   swap-file-sized FILE SIZE   SIZE as disko takes it, such as 128G
 #
@@ -31,9 +33,9 @@ swap-file-sized  make the swap file the size asked
 
   Run as the machine starts, before anything swaps. It
   grows a smaller one where the disk has room and cuts
-  a bigger one down, though never below the memory's
-  size. One in use or holding a hibernation stays as it
-  is. SIZE is as disko takes it.
+  a bigger one down. A size under the memory's cuts
+  nothing and fails. One in use or holding a hibernation
+  stays as it is. SIZE is as disko takes it.
 
 EXAMPLES
   swap-file-sized /swap/swapfile 128G
@@ -42,6 +44,7 @@ EXIT
   0   made the size asked, or left as it is
   1   it couldn't be made the size asked
   64  asked wrongly
+  78  asked to cut it to less than the memory's size
   else what failed: numfmt, df or stat
 EOF
   exit 0
@@ -74,6 +77,23 @@ if [ "$have" -lt "$want" ]; then
   next="grows to $size"
 else
   next="is cut down to $size"
+  memory=0
+  while read -r name kib _; do
+    if [ "$name" = MemTotal: ]; then
+      memory=$((kib * 1024))
+    fi
+  done < "$meminfo"
+  # Read as none, the memory would let any size through.
+  if [ "$memory" -eq 0 ]; then
+    echo "$meminfo doesn't say the memory's size, so $file stays at $have bytes"
+    exit 1
+  fi
+  # Said whether or not the file is in use: no start cuts it to this.
+  if [ "$want" -lt "$memory" ]; then
+    echo "$size is less than the memory's $memory bytes, which a hibernation needs," \
+      "so $file stays at $have bytes, whatever swapSize asks for"
+    exit 78
+  fi
 fi
 if grep -q "^$file " "$swaps"; then
   echo "$file is in use, so it stays at $have bytes until the next start, when it $next"
@@ -89,17 +109,6 @@ for variable in "$efivars"/HibernateLocation-*; do
 done
 
 if [ "$have" -gt "$want" ]; then
-  memory=0
-  while read -r name kib _; do
-    if [ "$name" = MemTotal: ]; then
-      memory=$((kib * 1024))
-    fi
-  done < "$meminfo"
-  if [ "$want" -lt "$memory" ]; then
-    echo "$size is less than the memory's $memory bytes, which a hibernation needs," \
-      "so $file stays at $have bytes"
-    exit 0
-  fi
   # mkswap counts a size in blocks of 1024 bytes.
   if ! mkswap --quiet "$file" $((want / 1024)); then
     echo "$file couldn't be given a header for $size, so it stays at $have bytes"
@@ -127,8 +136,12 @@ fi
 # Whatever the failed make left is in the way of making it again.
 rm -f "$file"
 if [ "$have" -gt 0 ]; then
-  echo "$file couldn't grow to $size, so it's made again at $have bytes"
-  btrfs filesystem mkswapfile --size "$have" "$file"
+  if btrfs filesystem mkswapfile --size "$have" "$file"; then
+    echo "$file couldn't grow to $size, so it was made again at $have bytes"
+  else
+    rm -f "$file"
+    echo "$file couldn't grow to $size or be made again at $have bytes, so there is none"
+  fi
 else
   echo "$file couldn't be made at $size, and there was none before"
 fi

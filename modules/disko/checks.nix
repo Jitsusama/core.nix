@@ -22,8 +22,9 @@
       '';
 
   # The machine's swap file is made its size by a unit that runs before
-  # anything swaps to it and is left alone by a switch, when the file is
-  # in use, with the program the VM test of it runs.
+  # anything swaps to it, with the program the VM test of it runs, built
+  # of the machine's own packages. A switch doesn't start it again; were
+  # it started by hand, the file in use would be left as it is.
   the-swap-file-is-sized-before-swap-starts =
     let
       machine = bareNixos [
@@ -36,10 +37,10 @@
         }
       ];
       unit = machine.config.systemd.services.swap-file-sized;
-      sized = pkgs.callPackage ./swap-file-sized.nix { };
+      sized = machine.pkgs.callPackage ./swap-file-sized.nix { };
     in
     holds "the-swap-file-is-sized-before-swap-starts"
-      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or a switch would run it."
+      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or a switch would start that again."
       (
         unit.serviceConfig.ExecStart == "${sized}/bin/swap-file-sized /swap/swapfile 4G"
         && unit.wantedBy == [ "swap-swapfile.swap" ]

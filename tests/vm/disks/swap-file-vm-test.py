@@ -20,6 +20,8 @@ SWAP = "/swap/swapfile"
 MIB = 1024 * 1024
 # What the kernel leaves out of a swap file's size for its header, a page.
 HEADER = 4096
+# How a run ends that was asked for what the machine's configuration can't have.
+CONFIG = 78
 
 
 @pytest.fixture(scope="module")
@@ -71,9 +73,11 @@ def test_a_file_cut_down_gives_its_room_back(disk: BaseMachine) -> None:
     """What's cut off a swap file is free on the disk again."""
     made(disk, "2G")
     before = free(disk)
-    disk.succeed(f"swap-file-sized {SWAP} 1536M")
+    # Btrfs keeps whole the extent the new end lands in, 256 MiB at most, so a
+    # size no extent ends on gives back what's cut less up to that much.
+    disk.succeed(f"swap-file-sized {SWAP} 1500M")
     gained = free(disk) - before
-    assert gained >= 500 * MIB, f"cutting 512 MiB off gave back {gained} bytes"
+    assert gained >= (548 - 256) * MIB, f"cutting 548 MiB off gave back {gained} bytes"
 
 
 def test_a_start_cut_short_leaves_swap_and_the_next_finishes(disk: BaseMachine) -> None:
@@ -101,9 +105,10 @@ def test_a_file_in_use_stays_as_it_is(disk: BaseMachine) -> None:
 
 
 def test_a_file_asked_to_be_smaller_than_the_memory_stays(disk: BaseMachine) -> None:
-    """A size under the machine's memory, which a hibernation needs, cuts nothing."""
+    """A size under the machine's memory, which a hibernation needs, cuts nothing and fails."""
     made(disk, "2G")
-    said = disk.succeed(f"swap-file-sized {SWAP} 512M")
+    ended, said = disk.execute(f"swap-file-sized {SWAP} 512M")
+    assert ended == CONFIG, f"it ended {ended}, saying: {said}"
     assert "less than the memory's" in said, f"it said: {said}"
     assert takes(disk) == 2048 * MIB
     assert swapped_to(disk) == 2048 * MIB - HEADER
