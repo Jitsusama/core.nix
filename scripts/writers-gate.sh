@@ -197,6 +197,10 @@ out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
 mkdir -p "${out}" || usage "${out} can't be made"
 out=$(cd "${out}" && pwd) || usage "${out} can't be read"
 L=${out}/gate-${H:0:8}.log
+# When this run began, to say the head's age by: how long a head
+# waits for its gate is counted nowhere else.
+began_at=$(date -u +%s)
+aged=
 {
   date -u +%FT%TZ
   uname -n
@@ -237,6 +241,7 @@ end() {
     date -u +%FT%TZ
     uptime
     echo "seconds=${SECONDS}"
+    [[ -z ${aged} ]] || echo "head-age=${aged}"
     echo "rc=$1"
   } >> "${L}" 2>&1
   echo "rc=$1" > "${out}/rc"
@@ -647,6 +652,19 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
   exit 1
 }
 echo "head ${H} base ${base} tip ${TIP} targets under ${K}" >> "${L}"
+# The head's age as this run began, by its last commit's own date: a
+# date a writer set by hand, or a clock that is wrong, says what it
+# says, and a date git can't read says nothing.
+if made=$(git log -1 --format=%ct "${H}" 2>> "${L}") && [[ ${made} =~ ^[0-9]+$ ]]; then
+  aged=$((began_at - made))
+  dated=$(TZ=UTC0 git log -1 --date=format-local:%FT%TZ --format=%cd "${H}" 2>> "${L}")
+  if ((aged < 0)); then
+    echo "the head's last commit is dated ${dated}, $((-aged)) seconds after this run began:" \
+      "its date or this machine's clock is wrong" >> "${L}"
+  else
+    echo "the head's last commit is dated ${dated}, ${aged} seconds before this run began" >> "${L}"
+  fi
+fi
 # A tip is the head as it lands, so it holds the head: the tests run
 # at any other would say nothing of this head, and its checks are
 # another head's.
