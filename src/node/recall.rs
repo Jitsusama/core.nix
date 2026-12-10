@@ -110,7 +110,7 @@ fn one_line(text: &str) -> bool {
 /// Whether `id` can name a session or a log's entry: letters, digits,
 /// `-` and `_`, so it is no path. A reader is handed one on its
 /// input alone, never as a word of its command.
-fn plain(id: &str) -> bool {
+pub(super) fn plain(id: &str) -> bool {
     let named = |one: u8| one.is_ascii_alphanumeric() || one == b'-' || one == b'_';
     !id.is_empty() && id.len() <= ID_LONGEST && id.bytes().all(named)
 }

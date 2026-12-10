@@ -83,6 +83,13 @@ mod cut;
 pub mod demand;
 mod ended;
 mod enters;
+mod entries;
+/// The bounds of an ask for a session's entries, as PROTOCOL.md says
+/// them in numbers laid by hand, for a test outside the crate to
+/// hold the document to.
+pub mod entries_bounds {
+    pub use super::entries::{HERE_AT_ONCE, LINE_LONGEST, LONGEST, SAID_MOST};
+}
 mod feeding;
 mod fences;
 mod formed;
@@ -2836,6 +2843,10 @@ pub struct Given {
     /// sessions on this machine wrote (`recall`); empty, it runs none
     /// and answers each session asked of this machine as unread.
     pub recalls: Vec<String>,
+    /// The command it runs, its words whole, to say the entries of a
+    /// session's log on this machine (`entries`); empty, it runs none
+    /// and refuses each ask for them.
+    pub entries: Vec<String>,
 }
 
 /// How long a machine made has to link: a provider's machine is ready in
@@ -7245,6 +7256,12 @@ struct Shared<S> {
     /// The turns of the recalls asked over links that this node
     /// reads at once, one each ([`recall::AFAR_AT_ONCE`]).
     recalls_afar: Arc<tokio::sync::Semaphore>,
+    /// The words this machine's reader is run by to say a session's
+    /// entries, none where it is given none (`entries`).
+    entries: Arc<[String]>,
+    /// The turns of the asks for entries this node answers at once,
+    /// one each ([`entries::HERE_AT_ONCE`]).
+    entries_here: Arc<tokio::sync::Semaphore>,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -10458,6 +10475,7 @@ impl<S: Store> Shared<S> {
             builds,
             secret_asks,
             recalls,
+            entries,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let relays = if worker.is_none() {
@@ -10636,6 +10654,8 @@ impl<S: Store> Shared<S> {
             secret_asks: secret_asks::Asking::new(secret_asks).map(Arc::new),
             recalls: recalls.into(),
             recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
+            entries: entries.into(),
+            entries_here: Arc::new(tokio::sync::Semaphore::new(entries::HERE_AT_ONCE)),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
@@ -15298,6 +15318,9 @@ impl<S: Store> Shared<S> {
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Recall(_) => {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
+            }
+            Request::Entries(_) => {
+                Err("a session's entries are answered by `entries::hand_on`".to_owned())
             }
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
@@ -30349,12 +30372,13 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Run(asked)) = request {
-            hand_on_run(&shared, asked, lines, writing).await;
-            return;
+            return hand_on_run(&shared, asked, lines, writing).await;
+        }
+        if let Ok(Request::Entries(asked)) = request {
+            return entries::hand_on(&shared, asked, lines, writing).await;
         }
         if let Ok(Request::Lend(lend)) = request {
-            hand_on_lend(&shared, lend, lines, writing).await;
-            return;
+            return hand_on_lend(&shared, lend, lines, writing).await;
         }
         if let Ok(Request::LendBeside { from, lend }) = request {
             lend_beside(&shared, (from, lend), lines, writing).await;
@@ -32570,6 +32594,7 @@ mod tests {
             builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
             secret_asks: Vec::new(),
             recalls: Vec::new(),
+            entries: Vec::new(),
         }
     }
 
@@ -33007,7 +33032,20 @@ mod tests {
             builds: builds_of(socket),
             secret_asks: asks_secrets_with(socket),
             recalls: recalls_with(socket),
+            entries: entries_with(socket),
         }
+    }
+
+    /// The command a node on `socket` runs as its machine's reader
+    /// of entries: the script a test of those leaves beside the
+    /// socket before its node starts, as `entries-with`, and none
+    /// where it left none.
+    fn entries_with(socket: &Path) -> Vec<String> {
+        let script = fs::read_to_string(socket.with_file_name("entries-with"));
+        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
+        script
+            .map(|script| run(script).to_vec())
+            .unwrap_or_default()
     }
 
     /// The command a node on `socket` runs as its machine's reader

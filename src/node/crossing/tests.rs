@@ -48,6 +48,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
     let log = dir.join(realm).join("crossings.jsonl");
     let realms = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     let given = Given {
+        entries: Vec::new(),
         sharing: None,
         rests: None,
         starter: None,
@@ -114,10 +115,8 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
     tokio::spawn({
         let store = store.clone();
         async move {
-            let stopped = async {
-                // A dropped sender stops the node as surely as a sent stop.
-                let _ = stopped.await;
-            };
+            // A dropped sender stops the node as surely as a sent stop.
+            let stopped = async { stopped.await.unwrap_or_default() };
             run(
                 store,
                 membership,
