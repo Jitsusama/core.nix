@@ -16973,6 +16973,7 @@ mod tests {
     // The tests past this file's, by area, a file each.
     mod copies_alone;
     mod copies_in;
+    mod copies_in_alone;
     mod copies_named;
     mod here_mark;
     mod node_away;

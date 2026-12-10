@@ -10,6 +10,10 @@ grow no further:
 - `copies_in.rs`: the machine that keeps copies where it dials this
   machine. A node told its name lets that name in by the one link
   whose key's line says it keeps copies, and keeps no record of it.
+- `copies_in_alone.rs`: what crosses the link of that machine where
+  it dials this one. This end says its hello, its machine and a
+  quest's open view it asks, and takes that machine's hello, what it
+  says of its machine and its answer to such an ask.
 - `copies_named.rs`: the name a node is told the machine that keeps
   copies says, held by the store. A link by any way but that machine's
   own dial whose far end says the name is refused, with nothing kept

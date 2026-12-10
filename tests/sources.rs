@@ -568,3 +568,79 @@ fn a_devices_numbers_are_read_off_the_systems_own_stat() {
          found {reads} such lines, so it looked at none"
     );
 }
+
+/// Whether `body` names the frame `kind`, and no longer kind that
+/// opens with its letters.
+fn names_the_kind(body: &str, kind: &str) -> bool {
+    let named = format!("Frame::{kind}");
+    body.match_indices(&named)
+        .any(|(at, found)| !body[at + found.len()..].starts_with(char::is_alphanumeric))
+}
+
+// The filter on what crosses a link with the machine that keeps
+// copies (10 December 2026), the lead's term on its design: what
+// crosses is an allow-list in the code as on the page, a kind of
+// frame added later crosses neither way, and one test fails when a
+// kind is laid where it would cross. The arms that answer anything
+// but no are held here letter for letter, every kind the link has
+// is named, and none is answered for unnamed.
+#[test]
+fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
+    let link = std::fs::read_to_string(src().join("link/mod.rs")).expect("the link");
+    let from = link
+        .find("\npub enum Frame {\n")
+        .expect("the link's frames");
+    let kinds: Vec<&str> = link[from..]
+        .lines()
+        .skip(2)
+        .take_while(|line| *line != "}")
+        .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
+        .map(str::trim)
+        .filter(|line| line.starts_with(char::is_uppercase))
+        .map(|line| line.split(['(', ' ', ',', '{']).next().unwrap_or_default())
+        .collect();
+    assert!(
+        kinds.len() > 30 && kinds.contains(&"Hello") && kinds.contains(&"Carries"),
+        "the link's kinds are read: {kinds:?}"
+    );
+    let copies = std::fs::read_to_string(src().join("link/copies.rs")).expect("the rule");
+    let code = before_its_tests(&copies);
+    let opening = "pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {";
+    let asked = code.find(opening).map(|from| &code[from..]);
+    let body = asked
+        .and_then(|rest| rest.find("\n}\n").map(|to| &rest[..to]))
+        .unwrap_or_default();
+    assert!(
+        !body.is_empty(),
+        "what crosses is asked by which end this is and which way a frame goes"
+    );
+    let unnamed: Vec<&&str> = (kinds.iter())
+        .filter(|kind| !names_the_kind(body, kind))
+        .collect();
+    assert!(unnamed.is_empty(), "each kind is named there: {unnamed:?}");
+    assert!(
+        !body.contains("_ =>"),
+        "and no arm answers for a kind it does not name: {body}"
+    );
+    let crossing = [
+        "Frame::Hello(_) | Frame::Machine(_) => true,",
+        "Frame::Share(_) => matches!(side, Side::Dialled),",
+        "Frame::Hypha { .. } => matches!((side, way), (Side::DialledIn, Way::Said)),",
+        "Frame::Started { .. } => matches!((side, way), (Side::DialledIn, Way::Heard)),",
+    ];
+    for arm in crossing {
+        assert!(
+            body.contains(arm),
+            "what crosses is said by this arm: {arm}"
+        );
+    }
+    assert_eq!(
+        body.matches("=>").count(),
+        crossing.len() + 1,
+        "and every other kind is in the one arm that answers no: {body}"
+    );
+    assert!(
+        body.trim_end().ends_with("=> false,\n    }"),
+        "which is the last: {body}"
+    );
+}

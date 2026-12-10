@@ -17,13 +17,13 @@ use super::*;
 /// Tells `store` its node is told `name` is what the machine that
 /// keeps copies says where it dials this node, as a node's store is
 /// as it is opened.
-fn told_dials_in(store: &Memory, name: &str) {
+pub(super) fn told_dials_in(store: &Memory, name: &str) {
     store.tell_copies_dial_in(Some(name));
 }
 
 /// The far end's halves of a pipe, and skiff's end of the link over
 /// it.
-type Ends = (
+pub(super) type Ends = (
     tokio::task::JoinHandle<io::Result<Ending>>,
     ReadHalf<DuplexStream>,
     WriteHalf<DuplexStream>,
@@ -55,7 +55,7 @@ fn skiff_keyed(store: Memory, far: &str, keeps: bool) -> Ends {
 }
 
 /// What `name` says its machine is, as measured now.
-fn machine_of(name: &str) -> Frame {
+pub(super) fn machine_of(name: &str) -> Frame {
     Frame::Machine(Box::new(facts::measure(name, &facts::Sources::nowhere())))
 }
 
@@ -68,7 +68,7 @@ fn machines_kept(store: &Memory) -> Vec<String> {
 /// `said`, then its machine, and goes once skiff has said its own
 /// or ended, by the kinds of its frames; and how skiff's end of the
 /// link ended.
-async fn heard_of(ends: Ends, said: &str) -> (Vec<String>, io::Result<Ending>) {
+pub(super) async fn heard_of(ends: Ends, said: &str) -> (Vec<String>, io::Result<Ending>) {
     let (skiff_end, far_reading, mut far_writing) = ends;
     let hello = Frame::Hello(realm(said).hello());
     says(&mut far_writing, &[hello, machine_of(said)]).await;
@@ -213,21 +213,6 @@ async fn a_machine_let_in_by_its_keys_word_at_a_node_told_no_name_is_kept_as_eve
     );
     let kept = machines_kept(&skiff);
     assert_eq!(kept, ["tern"], "and a record of it is kept, as of any");
-}
-
-// And all else an end does with such a machine goes on: no record
-// is put, and nothing after the put is passed over, so it is told
-// this machine's sessions as any machine is.
-#[tokio::test]
-async fn a_machine_told_to_dial_in_is_still_told_this_machines_sessions() {
-    let skiff = Memory::default();
-    told_dials_in(&skiff, "tern");
-    skiff.start_here("WALGIT", json!({"session": "WALGIT"}), true);
-    let (kinds, ended) = heard_of(skiff_keyed(skiff, "tern", true), "tern").await;
-    assert!(
-        ended.is_ok() && kinds.iter().any(|kind| kind == "Presence"),
-        "a session held here is told it: {kinds:?}, {ended:?}"
-    );
 }
 
 // A node that dials that machine itself is told its name by another
