@@ -12,10 +12,10 @@
 {
   # The machine's swap file is made its size by a unit that runs before
   # anything swaps to it, with the program the VM test of it runs, built
-  # of the machine's own packages. A switch doesn't start it again: it
-  # isn't restarted where it changed, and it stays active once it has
-  # run, so a switch that starts what swap wants finds it started. Were
-  # it started by hand, the file in use would be left as it is.
+  # of the machine's own packages. It stays active once it has run, so
+  # a switch that starts what swap wants finds it started, and one that
+  # changes it restarts it, which says at that switch what the next
+  # start does with the file, in use by then and left as it is.
   the-swap-file-is-sized-before-swap-starts =
     let
       machine = bareNixos [
@@ -31,13 +31,13 @@
       sized = machine.pkgs.callPackage ./swap-file-sized.nix { };
     in
     holds "the-swap-file-is-sized-before-swap-starts"
-      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or a switch would start that again."
+      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or every switch would start that again, or one that changes it wouldn't."
       (
         unit.serviceConfig.ExecStart == "${sized}/bin/swap-file-sized /swap/swapfile 4G"
         && unit.wantedBy == [ "swap-swapfile.swap" ]
         && lib.elem "swap-swapfile.swap" unit.before
         && unit.unitConfig.RequiresMountsFor == "/swap"
-        && !unit.restartIfChanged
+        && unit.restartIfChanged
         && unit.serviceConfig.RemainAfterExit
       );
 

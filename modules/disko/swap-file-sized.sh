@@ -7,10 +7,11 @@
 # A smaller file grows: a bigger one is made beside it, where the disk
 # has room for both, and takes its place whole, so a start cut short
 # anywhere leaves the machine the file it had, and one that can't be
-# made, or has no room, leaves it too and fails. Too little room fails
-# a run that finds the file in use as well, since no start grows it
-# then, and what a start cut short left beside the file is cleared by
-# the next run, whatever that one is asked.
+# made, or has no room, leaves it too and fails. The room is for both
+# files and 20 GiB beside. Too little fails a run that finds the file in
+# use as well, since no start grows it then, and what a start cut short
+# left beside the file is cleared by the next run, whatever that one is
+# asked.
 #
 # A bigger file is made smaller where it stands, never removed: its header
 # is written for the new size first, then its end is cut off, which gives
@@ -25,8 +26,9 @@
 # The kernel swaps to what the file's header says, not to its length, and
 # a cut stopped between the two, then undone, leaves a file as long as
 # asked whose header says less. So one is the size asked only where both
-# say so, the header in whole pages, and a header that says otherwise is
-# written again. The header is read where the kernel reads it, at the
+# say so, and a header that says otherwise is written again. A header
+# counts whole pages, so the size asked is taken down to a whole number
+# of them first. The header is read where the kernel reads it, at the
 # end of its first page, by the running kernel's page size: a kernel
 # that wrote a hibernation to the file keeps the mark it replaced ten
 # bytes before its own, for good, so the first mark in the page isn't it.
@@ -78,22 +80,22 @@ meminfo=${MEMINFO:-/proc/meminfo}
 
 file=$1
 size=$2
-want=$(numfmt --from=iec "$size")
 page=$(getconf PAGESIZE)
+# A header counts whole pages, so a size that ends inside one is the
+# pages under it: a file as long as asked would never match its header.
+want=$(numfmt --from=iec "$size")
+want=$((want / page * page))
 folder=$(dirname "$file")
-# One its folder lists that can't be read, as a link to nothing, ends the
-# run: taken as none, it would be made again over what is there. The
-# folder is asked for the name, since a test of the file asks the file.
+# A link is no swap file of ours: its length is the link's own while its
+# header and its cut are the file's it names, and one that names nothing
+# would read as no file and be made over.
+if [ -L "$file" ]; then
+  echo "$file is a link, which is never sized, so it stays as it is"
+  exit 1
+fi
 have=0
 if [ -e "$file" ]; then
   have=$(stat -c %s "$file")
-else
-  for listed in "${file%?}"?; do
-    if [ "$listed" = "$file" ]; then
-      echo "$file is there and can't be read, so it stays as it is"
-      exit 1
-    fi
-  done
 fi
 # Room left on the disk beside a bigger file, so the disk guard's line
 # still holds once it's made.
@@ -135,9 +137,7 @@ if [ "$have" -gt 0 ]; then
   swaps_at=$(headed "$file")
 fi
 
-# A header counts whole pages, so it says the size asked less what's
-# short of one.
-if [ "$have" -eq "$want" ] && [ "$swaps_at" -eq $((want / page * page)) ]; then
+if [ "$have" -eq "$want" ] && [ "$swaps_at" -eq "$want" ]; then
   exit 0
 fi
 if [ "$have" -lt "$want" ]; then
@@ -170,8 +170,8 @@ fi
 if [ "$have" -lt "$want" ]; then
   free=$(df --output=avail -B1 "$folder" | tail -n 1)
   if [ "$free" -lt $((want + spare)) ]; then
-    echo "the disk has $free bytes free, too few to make a $size file beside what's there," \
-      "so $file stays at $have bytes"
+    echo "the disk has $free bytes free, too few to make a $size file beside what's there" \
+      "and leave 20 GiB, so $file stays at $have bytes"
     exit 1
   fi
 fi
@@ -186,20 +186,27 @@ if [ "$used" -eq 0 ]; then
   echo "$file is in use, so it stays at $have bytes until the next start, when it $next"
   exit 0
 fi
-# The kernel marks the header of a file it wrote an image to, and swapon
-# puts the header back. Written again here, the image would be lost.
+# The kernel marks the header of a file it wrote an image to. A start
+# that finds the mark is one whose image wasn't read back, and swapon
+# writes the header afresh as it takes the file, so leaving it loses
+# nothing a start would keep; a run by hand mustn't be what throws an
+# image away.
 if [ "$swaps_at" -lt 0 ]; then
-  echo "$file holds a hibernation not yet read back, so it stays at $have bytes"
+  echo "$file may hold a hibernation not yet read back, by its header's mark," \
+    "so it stays at $have bytes"
   exit 0
 fi
 # systemd says where an image it wrote went in this variable, and clears
-# it once the image is read back or thrown away.
-for variable in "$efivars"/HibernateLocation-*; do
-  if [ -e "$variable" ]; then
-    echo "$file may hold a hibernation not yet read back, so it stays at $have bytes"
-    exit 0
-  fi
-done
+# it once the image is read back or thrown away. With no file there is
+# no image, and a start that left the machine none would pass for done.
+if [ "$have" -gt 0 ]; then
+  for variable in "$efivars"/HibernateLocation-*; do
+    if [ -e "$variable" ]; then
+      echo "$file may hold a hibernation not yet read back, so it stays at $have bytes"
+      exit 0
+    fi
+  done
+fi
 
 if [ "$have" -eq "$want" ]; then
   if ! mkswap --quiet "$file" $((want / 1024)); then
@@ -227,7 +234,7 @@ fi
 # Made beside the one there and put in its place whole, so the machine
 # is never without the file it had: a start cut short while the bigger
 # one is made leaves the old one.
-if btrfs filesystem mkswapfile --size "$size" "$file.new" && mv -f -- "$file.new" "$file"; then
+if btrfs filesystem mkswapfile --size "$want" "$file.new" && mv -f -- "$file.new" "$file"; then
   echo "$file grew from $have bytes to $size"
   exit 0
 fi

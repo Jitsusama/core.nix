@@ -82,6 +82,7 @@ def test_a_file_cut_down_gives_its_room_back(disk: BaseMachine) -> None:
     disk.succeed(f"{SIZED} {SWAP} 1500M")
     gained = free(disk) - before
     assert gained >= (548 - 256) * MIB, f"cutting 548 MiB off gave back {gained} bytes"
+    assert gained < 548 * MIB, "the new end fell on an extent's edge, not inside one"
     # The cut a used disk gets, its last extent held whole with part of it in the file.
     assert swapped_to(disk) == 1500 * MIB - HEADER
 

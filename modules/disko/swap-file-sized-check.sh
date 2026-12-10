@@ -7,9 +7,11 @@
 #
 # btrfs, mkswap, truncate and df are stand-ins, each as strict as its own:
 # btrfs makes the file at the size it's told and refuses a path that's
-# there, as mkswapfile does, and syncs at no cost; mkswap refuses a size
-# past the file's and then writes the header its own does, for this
-# machine's pages, which the script reads; truncate
+# there, as mkswapfile does, and its sync is what lets df say the room a
+# removed file gave back; mkswap refuses a size past the file's and then
+# writes the header its own does, for this machine's pages, which the
+# script reads; dd reads as its own does unless told the page can't be
+# read; getconf says this machine's page unless told another; truncate
 # cuts as its own does unless told to fail; df says the room it's given.
 # Each writes what it was asked to a list, so a case that must touch
 # nothing is held to an empty one. Whether a real Btrfs swaps to a file
@@ -26,12 +28,15 @@ PAGE=$(getconf PAGESIZE)
 # a header with.
 cuts=$(command -v truncate)
 heads=$(command -v mkswap)
+reads=$(command -v dd)
+pages=$(command -v getconf)
 
 # Told to fail, it leaves half a file behind, as a make cut short would.
 cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 echo "btrfs \$*" >>"$work/asked"
 if [ "\$2" = sync ]; then
+  rm -f "$work/unsynced"
   exit 0
 fi
 if [ -e "\$5" ]; then
@@ -62,18 +67,38 @@ if [ -e "$work/fails" ] || [ \$((\$3 * 1024)) -gt "\$(stat -c %s "\$2")" ]; then
 fi
 exec "$heads" "\$@" 2>/dev/null
 EOF
+# Until the disk is synced it has none of the room a removed file held.
 cat >"$work/bin/df" <<EOF
 #!$BASH
+if [ -e "$work/unsynced" ]; then
+  printf 'Avail\n0\n'
+  exit 0
+fi
 printf 'Avail\n%s\n' "\$FREE"
 EOF
-chmod +x "$work/bin/btrfs" "$work/bin/mkswap" "$work/bin/truncate" "$work/bin/df"
+cat >"$work/bin/dd" <<EOF
+#!$BASH
+if [ -e "$work/unread" ]; then
+  exit 1
+fi
+exec "$reads" "\$@"
+EOF
+cat >"$work/bin/getconf" <<EOF
+#!$BASH
+if [ -e "$work/pages" ]; then
+  exec cat "$work/pages"
+fi
+exec "$pages" "\$@"
+EOF
+chmod +x "$work/bin/btrfs" "$work/bin/mkswap" "$work/bin/truncate" "$work/bin/df" "$work/bin/dd" \
+  "$work/bin/getconf"
 
 # A swap file of 1 GiB, its header saying so, on a machine of 512 MiB, not
 # in use, with nothing hibernated to it and nothing yet asked of any
 # stand-in.
 fresh() {
   rm -rf "$work/fails" "$work/uncut" "$work/efivars" "$work/asked" "$work/swaps" \
-    "$work/swapfile" "$work/swapfile.new"
+    "$work/swapfile" "$work/swapfile.new" "$work/unsynced" "$work/unread" "$work/pages" "$work/real"
   mkdir "$work/efivars"
   : >"$work/swaps"
   : >"$work/asked"
@@ -161,24 +186,22 @@ cleared() {
 fresh
 size 2G
 expect "a smaller swap file grows" 2G 0 "grew from $GIB bytes to 2G"
-headed "a smaller swap file grows" 2G
 cleared "a smaller swap file grows"
-if ! grep -q "^btrfs filesystem mkswapfile --size 2G $work/swapfile.new\$" "$work/asked"; then
+beside="btrfs filesystem mkswapfile --size $((2 * GIB)) $work/swapfile.new"
+if ! grep -qxF "$beside" "$work/asked"; then
   echo "a smaller swap file grows by one made beside it, but it was made where the old one was"
   exit 1
 fi
 
-# What a start cut short while it made the bigger one left is cleared.
+# What a start cut short while it made the bigger one left is cleared,
+# and the disk synced before its room is read: Btrfs gives the room back
+# as it commits, and read before that the disk has none of it.
 fresh
 "$cuts" -s 4096 "$work/swapfile.new"
+touch "$work/unsynced"
 size 2G
 expect "a smaller one grows past what a start cut short left" 2G 0 "grew from"
 cleared "a smaller one grows past what a start cut short left"
-# Btrfs gives the room back as it commits, which the read of it waits on.
-if ! grep -q "^btrfs filesystem sync $work\$" "$work/asked"; then
-  echo "a smaller one grows past what a start cut short left, but the disk wasn't synced first"
-  exit 1
-fi
 
 fresh
 size 1G
@@ -224,11 +247,14 @@ fresh
 marked SWAPSPACE2 before
 marked S1SUSPEND
 size 1G
-expect "one the kernel marked as holding a hibernation stays" 1G 0 "holds a hibernation"
+expect "one the kernel marked as holding a hibernation stays" 1G 0 "by its header's mark"
 untouched "one the kernel marked as holding a hibernation stays"
 size 768M
-expect "one marked as holding a hibernation isn't cut down" 1G 0 "holds a hibernation"
+expect "one marked as holding a hibernation isn't cut down" 1G 0 "by its header's mark"
 untouched "one marked as holding a hibernation isn't cut down"
+size 2G
+expect "one marked as holding a hibernation isn't made over" 1G 0 "by its header's mark"
+untouched "one marked as holding a hibernation isn't made over"
 
 # Reading the image back puts the header's mark where it was and leaves
 # the one kept before it, for good: the first mark in the page isn't it.
@@ -238,15 +264,33 @@ size 1G
 expect "one a hibernation was read back from is the size it was" 1G 0 ""
 untouched "one a hibernation was read back from is the size it was"
 
-# A header counts whole pages, so a size short of one is met by the pages
-# under it, and a second run finds it done.
+# A header counts whole pages, so a size that ends inside one is taken
+# as the pages under it, and a second run finds it done.
 fresh
 size 1000001K
-expect "one cut to a size that ends inside a page" 1000001K 0 "was cut down"
+expect "one cut to a size that ends inside a page" 1024000000 0 "was cut down"
+headed "one cut to a size that ends inside a page" 1024000000
 : >"$work/asked"
 size 1000001K
-expect "one cut to a size that ends inside a page is then done" 1000001K 0 ""
+expect "one cut to a size that ends inside a page is then done" 1024000000 0 ""
 untouched "one cut to a size that ends inside a page is then done"
+
+# The header's mark ends a page of the running kernel's size, which on
+# some machines is 16 KiB: mkswap writes this one for such a kernel.
+fresh
+"$heads" --quiet --pagesize 16384 "$work/swapfile" 2>/dev/null
+echo 16384 >"$work/pages"
+size 1G
+expect "one headed for a kernel of bigger pages, on such a kernel" 1G 0 ""
+untouched "one headed for a kernel of bigger pages, on such a kernel"
+
+# A header's page that can't be read isn't taken for no header, which
+# would have it written again over whatever is there.
+fresh
+touch "$work/unread"
+size 1G
+expect "one whose header's page can't be read ends the run" 1G 1 ""
+untouched "one whose header's page can't be read ends the run"
 
 # What a start cut short left beside it goes whatever the next run is
 # asked: the size put back, or a smaller one.
@@ -261,21 +305,31 @@ size 768M
 expect "one cut down, with a bigger one's leavings beside it" 768M 0 "was cut down"
 cleared "one cut down, with a bigger one's leavings beside it"
 
-# One its folder lists that can't be read isn't taken for none.
+# A link is never sized: one to nothing would read as no file and be
+# made over, and one to a swap file would be measured by its own length.
+linked() {
+  local said
+  if [ "$ended" != 1 ] || ! grep -qF "is a link, which is never sized" "$work/said"; then
+    said=$(cat "$work/said")
+    echo "$1, but it ended $ended, saying: $said"
+    exit 1
+  fi
+  untouched "$1"
+  if [ ! -L "$work/swapfile" ]; then
+    echo "$1, but it was made over"
+    exit 1
+  fi
+}
 fresh
 rm "$work/swapfile"
 ln -s "$work/nothing" "$work/swapfile"
 size 2G
-if [ "$ended" != 1 ] || ! grep -qF "is there and can't be read" "$work/said"; then
-  said=$(cat "$work/said")
-  echo "a link to nothing where the file goes, but it ended $ended, saying: $said"
-  exit 1
-fi
-untouched "a link to nothing where the file goes"
-if [ ! -L "$work/swapfile" ]; then
-  echo "a link to nothing where the file goes, but it was made over"
-  exit 1
-fi
+linked "a link to nothing where the file goes"
+fresh
+mv "$work/swapfile" "$work/real"
+ln -s "$work/real" "$work/swapfile"
+size 2G
+linked "a link to a swap file where the file goes"
 
 # Too little room to grow by a byte, which cutting one down doesn't ask for.
 fresh
@@ -402,3 +456,10 @@ fresh
 rm "$work/swapfile"
 FREE=$((10 * GIB)) size 2G
 expect "one that isn't there and has no room fails" 0 1 "too few to make"
+
+# With no file there is no image to keep, whatever the firmware says.
+fresh
+rm "$work/swapfile"
+touch "$work/efivars/HibernateLocation-8cf3337e-9f1a-4a1b-8c3a-2f9a5d1e8c11"
+size 2G
+expect "one that isn't there is made though the firmware names an image" 2G 0 "grew from 0 bytes"

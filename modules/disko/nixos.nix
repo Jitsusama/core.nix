@@ -150,9 +150,11 @@ in
         first and the image is written beside it, so the file has to hold a
         memory full of programs and whatever is swapped already. A machine
         that changes it has its file made this size as it next starts: bigger
-        where the disk has room for it, and smaller where the size is still
-        at least the memory's. A smaller size than that cuts nothing: the
-        file stays as it was and the unit that sizes it fails, saying so.
+        where the disk has room for the new file beside the old one and
+        20 GiB more, and smaller where the size is still at least the
+        memory's. A smaller size than that, or too little room, changes
+        nothing: the file stays as it was and the unit that sizes it fails,
+        saying so, at the switch that set the size and at each start after.
       '';
     };
     installKey = lib.mkOption {
