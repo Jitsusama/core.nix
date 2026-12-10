@@ -5041,7 +5041,7 @@ struct End<S: Store> {
     /// node as [`asked_of`] says.
     handed_on: watch::Sender<Option<Hands>>,
     /// The sessions held here that the other end's word, refused for
-    /// as long as a word may take to move, says live there, as said
+    /// the while a link waits on a moving word, says live there, as said
     /// to this machine's node ([`twice`]).
     twice_on: watch::Sender<Vec<String>>,
     /// When the store first refused each word held among `unkept`.

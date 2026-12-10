@@ -33,4 +33,5 @@ grow no further:
   while anew.
 - `twice_said.rs`: a far machine's living word of a session this
   machine holds, living or parked here. One refused past the while a
-  word may take to move is said to the node, as a set, as it changes.
+  link waits on a moving word is said to the node, as a set, as it
+  changes.

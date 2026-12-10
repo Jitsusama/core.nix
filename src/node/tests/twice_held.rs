@@ -172,7 +172,7 @@ async fn a_link_that_takes_the_place_of_another_to_its_machine_takes_its_word_wi
     let shared = skiff_holding(dir.path());
     let first = kept_link_saying(&shared, dir.path(), "lane-7");
 
-    // Past the while a far word may take to move between machines.
+    // Past the while a link waits on a far word moving between machines.
     let seven = twice_by(&["lane-7"], &["kestrel"]);
     let held = held_twice_comes_to(&shared, &seven, Duration::from_secs(120)).await;
     assert_eq!(held, seven, "the first link's word, once its while is past");

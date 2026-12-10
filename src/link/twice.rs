@@ -4,13 +4,14 @@
 //! whose far machine keeps saying it lives there is one session held
 //! twice, and nothing said so. The store refuses that machine's word
 //! of it, and the end of that link holds the word among its unkept
-//! ([`Refused`]); one refused for as long as a word may take to move
-//! between machines, whose body says the session lives there, is held
-//! twice. Each end says its set as it changes, to the node's [`Held`],
-//! by the link it came over: an end the node keeps sets it there, and
-//! one another machine dialled says it on the line that carries its
-//! node's asks. Nothing acts on it; the node's record of each session
-//! names the machines that hold it twice.
+//! ([`Refused`]); one refused for the while a link waits on a word
+//! moving between machines, longer than the carries measured so far
+//! took but no bound on one, whose body says the session lives there,
+//! is held twice. Each end says its set as it changes, to the node's
+//! [`Held`], by the link it came over: an end the node keeps sets it
+//! there, and one another machine dialled says it on the line that
+//! carries its node's asks. Nothing acts on it; the node's record of
+//! each session names the machines that hold it twice.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Duration;
