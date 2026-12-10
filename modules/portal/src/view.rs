@@ -478,20 +478,22 @@ pub fn to<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, count: u32) {
     }
 }
 
-/// Takes the cursor to the line a count's percent of the way down
-/// the screen's lines names, as his editor's `%` does after a count:
-/// that many hundredths of them, a part of a line being a line more.
-/// Past a hundred it goes nowhere.
-pub fn percent<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, count: u32) {
+/// The line a count's percent of the way down the screen's lines
+/// names, as his editor's `%` reads a count: that many hundredths of
+/// them, a part of a line being a line more. Past a hundred it names
+/// none.
+pub fn hundredths<T>(screen: &Term<T>, count: u32) -> Option<u32> {
     let lines = u64::try_from(screen.total_lines()).unwrap_or(u64::MAX);
     let line = u64::from(count).saturating_mul(lines).div_ceil(100);
-    if count <= 100 {
-        to(
-            screen,
-            hidden,
-            bare,
-            u32::try_from(line).unwrap_or(u32::MAX),
-        );
+    (count <= 100).then(|| u32::try_from(line).unwrap_or(u32::MAX))
+}
+
+/// Takes the cursor to the line a count's percent of the way down
+/// the screen's lines names, as his editor's `%` does after a count.
+/// Past a hundred it goes nowhere.
+pub fn percent<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, count: u32) {
+    if let Some(line) = hundredths(screen, count) {
+        to(screen, hidden, bare, line);
     }
 }
 

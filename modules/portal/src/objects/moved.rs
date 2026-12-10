@@ -350,6 +350,18 @@ mod tests {
         assert_eq!(answered(&screens, ENDED), [112, 48, 188, 64, 88]);
     }
 
+    /// What it answered of `y` to the line a count's percent of the
+    /// way down names, from every square of the screens no line
+    /// wraps on: `y1%` to `y100%`, some of each, past a hundred,
+    /// and `2y25%`, `3y%` and `2y60%`, whose counts it multiplies.
+    const PERCENTS: &str = include_str!("percents.neovim.txt");
+
+    #[test]
+    fn y_takes_to_the_line_a_percent_names_what_neovim_s_takes_from_every_square() {
+        let asked = answered(&[SCREENS[0], SCREENS[1], SCREENS[2], SHORT], PERCENTS);
+        assert_eq!(asked, [476, 204, 799, 374]);
+    }
+
     /// What it answered of `y` to a line a count names, from every
     /// square of the screens no line wraps on: `y1G` to `y9G`,
     /// `y1gg` to `y9gg`, some of each, with `2yG`, `3ygg` and
