@@ -4,6 +4,9 @@
 //! the crate, so beside a build of the command's tests it adds seconds,
 //! and the checks a merge waits for run this file beside those tests
 //! (nix/checks.nix), where the library's own tests are left for main.
+//!
+//! Long because a test that lets files by names each of them in full,
+//! and one file is what those checks run.
 
 use std::path::{Path, PathBuf};
 
@@ -649,4 +652,206 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
         body.trim_end().ends_with("=> false,\n    }"),
         "which is the last: {body}"
     );
+}
+
+/// Whether `line` reads a field `at` or a key `"at"`: the letters
+/// `.at` where no longer name and no call goes on from them and no
+/// range ends in them, or `["at"]`, or `get("at")`.
+fn reads_an_at(line: &str) -> bool {
+    let goes_on = |next: char| next.is_ascii_alphanumeric() || next == '_' || next == '(';
+    let field = line.match_indices(".at").any(|(found, letters)| {
+        !line[..found].ends_with('.') && !line[found + letters.len()..].starts_with(goes_on)
+    });
+    field || line.contains("[\"at\"]") || line.contains("get(\"at\")")
+}
+
+/// Whether `code` names a `Session`, and no longer name that holds
+/// those letters.
+fn names_a_session(code: &str) -> bool {
+    let named = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
+    code.match_indices("Session").any(|(found, name)| {
+        !code[..found].ends_with(named) && !code[found + name.len()..].starts_with(named)
+    })
+}
+
+// Held as they read, so a change to either is seen: a call, a longer
+// name and the end of a range read no `at`, and a name that only
+// holds a session's letters names none.
+#[test]
+fn a_read_of_an_at_and_the_name_of_a_session_are_told_by_their_letters() {
+    let reads = [
+        "one.at.parse()",
+        "    .at",
+        "went_on(&one.at, now)",
+        "body[\"at\"]",
+        "said.get(\"at\")",
+    ];
+    for line in reads {
+        assert!(reads_an_at(line), "an `at` is read: {line}");
+    }
+    let reads_none = [
+        "shared.at(path)",
+        "one.attach()",
+        "line.at_most",
+        "words[..at]",
+        "let at = now;",
+    ];
+    for line in reads_none {
+        assert!(!reads_an_at(line), "no `at` is read: {line}");
+    }
+    assert!(
+        names_a_session("fn of(session: &Session) {}"),
+        "a session is named"
+    );
+    assert!(
+        !names_a_session("SessionEnded, a_Session, Sessions"),
+        "a longer name names none"
+    );
+}
+
+/// The files outside the tests that read when a session's presence
+/// says it was written, its `at`, each with what it reads it for. Where
+/// the session is another machine's that time is the far machine's
+/// word, held back as long as the link's note says (src/link/paced.rs),
+/// so PROTOCOL.md lists what is read by it, and our councils have
+/// found that list short. When this was written a build with
+/// `Session::at` named anew refused sixteen files, each named here; the
+/// seventeenth, the worker's seats, reads it off the presence's body.
+const READS_A_SESSIONS_AT: [(&str, &str); 17] = [
+    (
+        "carry/easing.rs",
+        "whether a parked lane was written since the boot a look names",
+    ),
+    (
+        "health.rs",
+        "whether a presence left saying it runs was written within a day",
+    ),
+    (
+        "mesh.rs",
+        "lays it on the session from what its presence says",
+    ),
+    (
+        "node/ended/asked.rs",
+        "an end is the one asked of while its time is the same",
+    ),
+    (
+        "node/ended/every.rs",
+        "how long a session that left for another machine may say nothing here",
+    ),
+    (
+        "node/ended/goings.rs",
+        "dates a going at a node's first look, and knows one going from the next",
+    ),
+    (
+        "node/ended/lost.rs",
+        "which of two words was written later, and whether a loss is a day old",
+    ),
+    (
+        "node/ended/mod.rs",
+        "whether an end is too old or ahead to tell, and the time its record keeps",
+    ),
+    (
+        "node/feeding.rs",
+        "which parked session at a desk was written last",
+    ),
+    (
+        "node/idle.rs",
+        "the one mark of a lane's idleness where it says no other",
+    ),
+    (
+        "node/mod.rs",
+        "when a session spoke last, what a going and a leaving are dated by, when it was heard",
+    ),
+    ("node/network.rs", "when an address was last heard"),
+    (
+        "node/standing.rs",
+        "whether a session elsewhere was written since this machine booted",
+    ),
+    ("node/team.rs", "when a team's members were last heard"),
+    (
+        "node/turns.rs",
+        "whether a session was heard from since its turn began",
+    ),
+    (
+        "node/worker/rouse/seat.rs",
+        "which end under a name was written last, and what it left",
+    ),
+    (
+        "state.rs",
+        "which of two sessions under one id was written last",
+    ),
+];
+
+/// The files that name a `Session` and read an `at`, by
+/// [`names_a_session`] and [`reads_an_at`], where the `at` is another
+/// record's: a message's, a carry's, an outcome's, a turn's, a
+/// steer's. The same build refused none of them.
+const READS_ANOTHERS_AT: [&str; 27] = [
+    "balance/mod.rs",
+    "balance/pack.rs",
+    "carry/ease.rs",
+    "carry/kept.rs",
+    "carry/sleep.rs",
+    "carry/through.rs",
+    "link/mod.rs",
+    "main.rs",
+    "networks/made.rs",
+    "networks/mod.rs",
+    "node/arrival.rs",
+    "node/asked_carry.rs",
+    "node/begins_again.rs",
+    "node/comes_back.rs",
+    "node/document/cells.rs",
+    "node/document/open.rs",
+    "node/ended/finding.rs",
+    "node/secret_asks.rs",
+    "node/sensing.rs",
+    "node/starts.rs",
+    "node/tie/mod.rs",
+    "node/worker/unsaid.rs",
+    "node/worker/unsaid/notice.rs",
+    "node/woven.rs",
+    "rejoin.rs",
+    "steer.rs",
+    "swarm/steers.rs",
+];
+
+// A lead's ruling of 10 December 2026: the places that read a
+// session's `at` are listed, and a new one fails until it is named
+// here with why. Read by the letters alone, so it sees a file, not a
+// line: a new read in a file named already goes unseen, as does one
+// in a file that never writes `Session`, and the store, which keeps
+// the time, is not among them. The command is read too.
+#[test]
+fn a_file_that_reads_a_sessions_at_is_named_here_with_what_it_reads_it_for() {
+    let src = src();
+    let mut found = Vec::new();
+    walk(&src, &["tests", "tests.rs"], &mut found);
+    let mut reads: Vec<String> = found
+        .into_iter()
+        .filter(|path| {
+            let text = std::fs::read_to_string(path).expect("a source");
+            let code = uncommented(&before_its_tests(&text));
+            names_a_session(&code) && code.lines().any(reads_an_at)
+        })
+        .map(|path| {
+            let under = path.strip_prefix(&src).expect("a source under src");
+            under.display().to_string()
+        })
+        .collect();
+    reads.sort();
+    let mut named: Vec<String> = (READS_A_SESSIONS_AT.iter())
+        .map(|(file, _)| (*file).to_owned())
+        .chain(READS_ANOTHERS_AT.iter().map(|file| (*file).to_owned()))
+        .collect();
+    named.sort();
+    assert_eq!(
+        reads, named,
+        "a file that newly names a session and reads an `at` is named here: with what it \
+         reads it for where the `at` is a session's, which PROTOCOL.md then lists where \
+         the session may be another machine's; among the others where it is not"
+    );
+    for (file, why) in READS_A_SESSIONS_AT {
+        assert!(!why.is_empty(), "{file} says what it reads the time for");
+    }
 }
