@@ -11894,6 +11894,19 @@ onLinux {
         # stands by it, counted too and not read: so whether
         # anything a worker sends is written under that
         # folder by them was not read.
+        # At 80696ff3, the lock core took after 346ed52c,
+        # the callers are eighteen and the lines that say
+        # `"siblings"` six. The two callers more, read:
+        # `keep_above` writes or takes away `above` under
+        # the folder of the machine and the quest, a name
+        # the file sets down, holding sixteen quests' ids
+        # at the most, which by its comment are this
+        # machine's own word (`kept_for` and `above_ours`,
+        # which make them, were not read), and
+        # `above_given` reads it. The two lines more, read
+        # in their runs, `kept_above` and
+        # `above_kept_for`: each lists a folder, `siblings`
+        # or a worker's under it, and writes nothing.
         # Read once in
         # `carry_back` of src/node/mod.rs and in
         # src/share/asked_back.rs above its tests, and held by
@@ -13357,6 +13370,34 @@ onLinux {
         # at most. The records of this list that
         # said 20a538cd were each read again in that
         # change, as each says.
+        # At 80696ff3, the lock core took after
+        # 346ed52c, 73 mains on: `Frame` of
+        # src/link/mod.rs and `Request` of src/wire.rs
+        # are the same line for line and this check
+        # passes with its list as it was, so it brings
+        # no frame, ask or share more. src/wire.rs
+        # gains seventeen lines and loses none: two
+        # fields of the person's own answer on their
+        # starts, said in the record over
+        # `frame StartsOf` with who sends that frame
+        # now. The secret's record was read again as
+        # it asks, and the four lines more of
+        # src/share/exchange.rs that
+        # mycelium-lends-from-the-store holds, as the
+        # record of `carry_from` above says. No other
+        # record of this list was read again at it,
+        # and 69 files of src change. Run whole at
+        # 0ee5fb7d, the commit that made the checks
+        # true for it, ahead of its merge:
+        # mycelium-lends-from-the-store,
+        # mycelium-takes-its-callers-words,
+        # a-reopen-reads-its-lock-s-words,
+        # every-call-to-mycelium-is-where-its-row-says
+        # and this check pass, and
+        # vm-desktop-moves-keep-their-window passed
+        # whole five times. This check builds for
+        # Linux alone, and no Mac had built that lock
+        # as it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -13943,6 +13984,37 @@ onLinux {
         # two runs read for `frame Stops`, and what they call was
         # not read. How many starts a list gives, and what a stop
         # of starts holds off, were not read.
+        # At 80696ff3, the lock core took after 346ed52c:
+        # src/link/starts_of.rs is unchanged, and `starts_of`
+        # of src/link/starts.rs and of src/node/starts_of.rs,
+        # `makers_word` of src/node/braked.rs and `Answered`
+        # and `Ended` of src/starts_of.rs, what the frame is
+        # answered, are the same line for line. What changes
+        # is who sends it. By the opening comment of
+        # src/node/rooms_stopped.rs, new and read no further,
+        # the node that takes the person's stop asks each
+        # machine a link there reaches to stop with it, and
+        # each that links while the stop stands; it keeps
+        # which it stopped and at the person's resume asks
+        # those and no other to start again. So a maker sends
+        # this frame with no word said of the room by name.
+        # `starts_there` of src/node/starts_of.rs, the ask by
+        # name, changes for it, read: it judges the asker the
+        # person as before, then takes the room's turn and
+        # hands on to `asked_of`, new, which by its comment
+        # puts the ask to the link and judges nobody, its
+        # other caller being the stop said at the node. The
+        # person's
+        # own answer, `Starts` of `Response` in src/wire.rs,
+        # gains `rooms` and `rooms_short`: each machine the
+        # stop has to do with, how it stands there and one
+        # word of how its last ask ended, never what the room
+        # said, and why they may be fewer than the machines
+        # the node made. The search of src finds that answer
+        # made in `starts_asked` of src/node/mod.rs alone,
+        # which by its comment answers the person's own login;
+        # what judges that asker was not read. A reader from
+        # before drops both fields unread, by their comments.
         "frame StartsOf"
         # A room beside this one asking whether the arrival of a
         # carried session would be let here, before its carry tells
@@ -14041,6 +14113,13 @@ onLinux {
         # a stop's record and a room's starts beside an arrival's
         # ask and a secret's value; the node's refusal of every
         # secret is as it was. So the command still runs nowhere.
+        # At 80696ff3, the lock core took after 346ed52c:
+        # src/link/secret.rs, src/node/secret.rs and
+        # src/hidden.rs are unchanged, `secret` of
+        # src/link/starts.rs and `Secret` of src/wire.rs are
+        # the same line for line, and the search of src finds
+        # the frame made nowhere outside tests still. So the
+        # command still runs nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
