@@ -14,7 +14,8 @@
 # built. A head that only takes back merges on main's own line, a
 # merge of this shape among them, owes nothing; one that does
 # anything more or says anything less, and one that lays down again
-# a change main took back, is judged as any change is.
+# a change main took back, is judged as any change is. Long because
+# each shape git lays a test's lines in is a branch of its own.
 #
 #   red-first-names-test.sh RED_FIRST
 set -euo pipefail
@@ -495,6 +496,66 @@ commit 'test(src): pin that it is spare'
 expect 0 guards pin-whole-free "Nothing judged" \
   "a pin alone, added whole under no attribute that stood, isn't built"
 
+# A comment of many lines is one whatever its lines open with, and
+# what is written inside it is no code: until the change after 10
+# December 2026's fourth a line inside one that opened no `*` let
+# the bar fall and ended the wait for a test's function, a function
+# whose line changed inside one read as a test cut and a test laid,
+# and a test attribute written inside one stood over what came
+# below, so a new test taking the name of a function cut there was
+# named by nothing.
+git checkout -q -b worded guards
+printf '%s\n' '#[cfg(unix)]' '/* why' '   it is so' '*/' '#[test]' 'fn kept() {}' '// then' \
+  '#[test]' '/* said' '   of it' '*/' 'fn spoken() {}' '// then' \
+  '#[test]' '/*' 'fn inside() {}' '*/' 'fn outside() {}' '// then' \
+  '/*' '#[test]' '*/' 'fn helper() {}' '// end' >> src/tests.rs
+commit 'test(src): comments of many lines'
+
+git checkout -q -b pin-worded worded
+relaid src/tests.rs 'fn kept() {}' 'fn spare() {}'
+commit 'test(src): pin that it is spare'
+expect 0 worded pin-worded "${barred}" \
+  "a pin alone, under a cfg that stood with a comment of plain lines below it, is built"
+
+git checkout -q -b spoken-over worded
+relaid src/tests.rs 'fn spoken() {}' 'fn holds() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded spoken-over "red: holds" \
+  "a test laid over a cut one's line under a comment of plain lines is named and judged"
+
+git checkout -q -b inside-out worded
+relaid src/tests.rs 'fn inside() {}' 'fn within() {}'
+relaid src/tests.rs 'fn calm() {}' 'fn inside() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare inside' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded inside-out "red: inside" \
+  "a new test of the name of a function cut inside a comment under a test attribute is named"
+expect 0 worded inside-out "1 red first, 0 pins that passed before." \
+  "and the function laid inside the comment is no test added"
+
+# Nor does a comment one file leaves open reach into the next.
+git checkout -q -b left-open worded
+echo '/* never closed' > src/ahead.rs
+relaid src/tests.rs 'fn spoken() {}' 'fn holds() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded left-open "red: holds" \
+  "a test laid in a file after one that ends inside a comment is named"
+
+git checkout -q -b helper-cut worded
+relaid src/tests.rs 'fn helper() {}' 'fn helped() {}'
+relaid src/tests.rs 'fn calm() {}' 'fn helper() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare helper' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded helper-cut "red: helper" \
+  "a new test of the name of a function cut under a test attribute a comment holds is named"
+expect 0 worded helper-cut "1 red first, 0 pins that passed before." "and no other is"
+
 # A comment of either kind may stand between a test attribute and
 # its function: a test laid over a cut one's line there is named,
 # and one whose line changed there and kept its name is none added.
@@ -630,6 +691,7 @@ printf '#!%s\n' "${BASH}" > "${work}/signer"
 cat >> "${work}/signer" << 'EOF'
 case " $* " in
   *" --verify "*)
+    cat > /dev/null
     echo "[GNUPG:] GOODSIG 0000000000000000 a signer"
     cat "${0%/*}/shown" >&2
     ;;
@@ -756,9 +818,10 @@ expect 0 "${taken}" back-ahead "HEAD adds no test over BASE" \
   "a head that says it takes back a merge main made after its base takes nothing back"
 
 # Main is the one the writers' gate fetches where nothing names
-# another, and a head is judged where neither names a commit.
-# Each is told the one name asked: until the change after 10
-# December 2026's third it was told neither name gave a commit.
+# another, and a head is judged where the one asked names no
+# commit. Each is told the one name asked and no other: until the
+# change after 10 December 2026's third it was told neither name
+# gave a commit.
 # Where both name one, the one named to the check is read.
 RED_FIRST_MAIN=nowhere judged "${taken}" back \
   "since nowhere names no commit to read as main; it is judged" \
@@ -773,6 +836,8 @@ RED_FIRST_MAIN="" expect 0 "${taken}" back \
 RED_FIRST_MAIN=nowhere judged "${taken}" back \
   "since nowhere names no commit to read as main; it is judged" \
   "and against no other where the name asked gives no commit, though the gate fetched one"
+RED_FIRST_MAIN=nowhere unsaid "${taken}" back "refs/remotes/origin/main" \
+  "and the one fetched, which wasn't asked, isn't said"
 git update-ref refs/remotes/origin/main over
 RED_FIRST_MAIN=lined expect 0 "${taken}" back "what main held, main read as lined at ${whole:0:12}:" \
   "a main named to the check is read before the one the gate fetched"
