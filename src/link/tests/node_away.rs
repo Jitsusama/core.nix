@@ -249,3 +249,52 @@ async fn eight_starts_are_held_at_once_and_handed_on_a_quarter_second_apart() {
          {heard:?}"
     );
 }
+
+// The owner's seat, 10 December 2026 (617ec9e9): the fifteen seconds
+// are to the handing and not to the node's return, since the five to
+// spare are counted from the handing. A node back a second before
+// the bound is handed, a quarter second apart, only the starts whose
+// turn comes by the bound, and the rest are refused at it.
+#[tokio::test(start_paused = true)]
+async fn a_held_start_whose_turn_comes_past_its_bound_is_refused_though_the_node_is_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_starts(&mut far, &[2, 3, 4, 5, 6, 7, 8, 9], false).await;
+    tokio::time::sleep_until(asked + Duration::from_secs(14)).await;
+    let (_node, mut relayed) = node_at(&dir.path().join("node.sock"));
+    let answers = answered(&mut lines, asked, 8).await;
+    let bound = Duration::from_secs(15);
+    let refused = no_node_at(&dir.path().join("node.sock"));
+    let mut started = 0;
+    for (ask, reply, after) in &answers {
+        match reply {
+            Ok(Response::Started(_)) => started += 1,
+            Err(why) => {
+                assert_eq!(why, &refused, "start {ask} in the words it always was");
+                assert!(
+                    (bound..bound + Duration::from_secs(1)).contains(after),
+                    "start {ask} is refused at the bound, not before: {after:?}"
+                );
+            }
+            Ok(other) => panic!("start {ask} is started or refused: {other:?}"),
+        }
+    }
+    assert!(
+        (1..=4).contains(&started),
+        "those whose turn came in the last second are started, four at the most: {answers:?}"
+    );
+    let mut heard = Vec::new();
+    while let Ok(at) = relayed.try_recv() {
+        heard.push(at.duration_since(asked));
+    }
+    assert_eq!(
+        heard.len(),
+        started,
+        "the node was handed those and no other"
+    );
+    assert!(
+        heard.iter().all(|after| *after <= bound),
+        "and none past the fifteen seconds: {heard:?}"
+    );
+}
