@@ -819,25 +819,43 @@ stops() {
   done
   wait "${group}" 2> /dev/null || :
 }
-# Reads main each `looks_every` seconds while cargo type-checks a tip
-# that holds main at `$1`, and says in merge-train-check/moved where
-# the remote's main is another commit. A read that fails, or answers
-# with no commit, says nothing: main is not taken for moved on it,
-# cargo runs on, and the push says whether main moved. It alone asks
-# the remote while cargo checks, and the landing reads only what it
-# says there, so a read that never answers holds no landing. It stops
-# looking once the landing is gone or has lasted as long as one may;
-# the landing ends it sooner, as cargo ends.
+# Reads main each `looks_every` seconds while cargo type-checks the
+# tip `$1`, and says in merge-train-check/moved.HOLDER, the holder
+# this landing, where the remote's main is a commit the tip doesn't
+# hold. The file is named for the landing so that it acts on its own
+# reader's word alone: until the change after 10 December 2026's
+# seventh every reader wrote the one file, and one left by a landing
+# ended outright stopped the next landing's cargo. Main is the line
+# whose ref is main's own name, since git lists every ref whose name
+# ends as the one asked does: until that change the first line was
+# taken, and a branch named `a/refs/heads/main` was read as main and
+# stopped every check. What the tip holds is asked of the tip: until
+# that change the remote's main was held against what this checkout
+# had read of main last, so an older main, answered by a copy of the
+# remote that lags, was taken for moved, and a main that a peer's
+# push from this checkout had moved as the tip was laid was not. A
+# commit this checkout doesn't have is one the tip doesn't hold. A
+# read that fails, or answers with no main, says nothing: main is
+# not taken for moved on it, cargo runs on, and the push says
+# whether main moved. It alone asks the remote while cargo checks,
+# and the landing reads only what it says there, so a read that
+# never answers holds no landing. It stops looking once the landing
+# is gone or has lasted as long as one may; the landing ends it
+# sooner, as cargo ends.
 looks() {
-  local held=$1 line="" looked=0
+  local tip=$1 answer="" sha="" ref="" main_at="" looked=0
   while kill -0 "$$" 2> /dev/null && ((looked * looks_every < lasts_at_most)); do
     sleep "${looks_every}"
     looked=$((looked + 1))
-    line=$(git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
+    answer=$(git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
       ls-remote origin refs/heads/main 2> /dev/null) || continue
-    line=${line%%[[:space:]]*}
-    [[ ${line} =~ ^[0-9a-f]{40,64}$ ]] || continue
-    [[ ${line} == "${held}" ]] || : > "${checks_laid}/moved"
+    main_at=""
+    while read -r sha ref; do
+      [[ ${ref} != refs/heads/main ]] || main_at=${sha}
+    done <<< "${answer}"
+    [[ ${main_at} =~ ^[0-9a-f]{40,64}$ ]] || continue
+    git merge-base --is-ancestor "${main_at}" "${tip}" 2> /dev/null ||
+      : > "${checks_laid}/moved.${holds_as}"
   done
 }
 # Ends a landing whose tip `$2`, the passed tip `$1` made again,
@@ -886,7 +904,7 @@ lets_go() {
   [[ -z ${looking} ]] || stops "${looking}"
   checking=""
   looking=""
-  rm -f "${checks_laid}/moved" 2> /dev/null || :
+  rm -f "${checks_laid}/moved.${holds_as}" 2> /dev/null || :
   by=$(readlink "${checks_laid}/held" 2> /dev/null) || by=""
   [[ ${by} != "${holds_as}" ]] || rm -f "${checks_laid}/held"
   trap - EXIT
@@ -922,7 +940,7 @@ lets_go() {
 main_moved=""
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
-  local heard="${checks_laid}/said" held=""
+  local heard="${checks_laid}/said"
   main_moved=""
   holds_check
   if [[ -n ${waited_turn} ]] && git fetch -q --no-tags origin "${main_fetched}" &&
@@ -936,18 +954,19 @@ type_checks() {
     "up to five minutes where no build is kept here yet, fewer where one is." >&2
   mkdir -p "${checks_laid}/target"
   lays "${passed_at}" "${tip}" "${tree}"
-  held=$(git rev-parse "${main_ref}")
-  rm -f "${checks_laid}/moved"
+  # What any reader said before this check, this landing's own or one
+  # left by a landing that is gone, is of no tip asked now.
+  rm -f "${checks_laid}/moved" "${checks_laid}"/moved.*
   set -m
   (cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
     exec nix develop "path:${tree}" -c cargo check --color never --locked --all-targets \
     > "${heard}" 2>&1 < /dev/null) &
   checking=$!
-  looks "${held}" &
+  looks "${tip}" &
   looking=$!
   set +m
   while kill -0 "${checking}" 2> /dev/null; do
-    if [[ -e ${checks_laid}/moved ]]; then
+    if [[ -e ${checks_laid}/moved.${holds_as} ]]; then
       lets_go
       echo "merge-train: main moved under ${tip:0:12} as it was type-checked," \
         "so cargo was stopped, with all it had started." >&2
