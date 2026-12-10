@@ -1,15 +1,19 @@
 //! What a disk's account is held to: the most its machine says the
-//! disk may have in use, each class and each folder of a class may hold
-//! of its own, the classes may share, and no class may have counted.
+//! disk may have in use, which is the guard's own `budget`, and the
+//! most each class and each folder of a class may hold of its own, the
+//! classes may share, and no class may have counted.
 //!
 //! Judged where the account is read, against the count kept and the
 //! disk as it is, so a budget changed holds from the next reading with
-//! no count between. A disk the machine's guard hasn't counted is held
-//! to none: with no class counted, all it stores would read as what no
-//! class has.
+//! no count between. The disk's use needs no count, so it is judged on
+//! any disk. The rest are judged only once the machine's guard has
+//! counted the disk: with no class counted, all it stores would read
+//! as what no class has. What is written after a count reads as not
+//! yet counted until the next, and what is cleared stays in its class.
 
 use crate::accounting::Account;
 use crate::config::Budgets;
+use crate::units::Size;
 use serde_json::{Value, json};
 
 /// What a budget is on.
@@ -20,7 +24,8 @@ pub enum What {
     /// What a class holds of its own.
     Class(String),
     /// The folder holding most of its own in a class that counts each
-    /// apart: the one every other is within its budget if it is.
+    /// apart, where none is past what each may hold: every other is
+    /// within it too.
     Largest(String),
     /// One folder that holds more of its own than each of its class
     /// may.
@@ -69,22 +74,33 @@ impl Held {
     }
 }
 
-/// Everything `budgets` holds `account` to, with what each holds: the
-/// disk's use first, then each class by name with the largest of its
-/// folders and each folder past what one may hold, the one holding
-/// most first, then what the classes share and what none has counted.
-/// A class with a budget that the count kept doesn't hold, declared
-/// since, is judged once it's counted.
+/// Whether `budgets` holds anything a count is needed to judge.
 #[must_use]
-pub fn held(account: &Account, budgets: &Budgets) -> Vec<Held> {
-    if account.counted_at.is_none() {
-        return Vec::new();
-    }
-    let of = |size: &crate::units::Size| size.of(account.size);
+pub fn need_a_count(budgets: &Budgets) -> bool {
+    budgets != &Budgets::default()
+}
+
+/// Everything `account` is held to, with what each holds: the disk's
+/// use against `used`, the guard's own budget, first; then, from
+/// `budgets` and on a disk that was counted, each class as the account
+/// lists them with
+/// each folder past what one may hold, the one holding most first, or
+/// the largest of its folders where none is; then what the classes
+/// share and what none has counted. The count's own rows, for swap
+/// files and for what lies in no class, are held as classes are. A
+/// class with a budget that the count kept doesn't hold, declared
+/// since, is judged once it's counted, and one that counted no folder
+/// apart has none to hold to what each may.
+#[must_use]
+pub fn held(account: &Account, budgets: &Budgets, used: Option<&Size>) -> Vec<Held> {
+    let of = |size: &Size| size.of(account.size);
     let mut all = Vec::new();
     let mut hold = |what: What, holds: u64, may: u64| all.push(Held { what, holds, may });
-    if let Some(may) = &budgets.used {
+    if let Some(may) = used {
         hold(What::Used, account.used(), of(may));
+    }
+    if account.counted_at.is_none() {
+        return all;
     }
     for class in &account.classes {
         if let Some(may) = budgets.classes.get(&class.name) {
@@ -93,9 +109,13 @@ pub fn held(account: &Account, budgets: &Budgets) -> Vec<Held> {
         let Some(may) = budgets.each.get(&class.name).map(of) else {
             continue;
         };
-        let most = class.items.iter().map(|item| item.own).max().unwrap_or(0);
-        hold(What::Largest(class.name.clone()), most, may);
         let mut past: Vec<_> = class.items.iter().filter(|item| item.own > may).collect();
+        if let (true, Some(most)) = (
+            past.is_empty(),
+            class.items.iter().map(|item| item.own).max(),
+        ) {
+            hold(What::Largest(class.name.clone()), most, may);
+        }
         past.sort_by(|one, other| other.own.cmp(&one.own).then(one.name.cmp(&other.name)));
         for item in past {
             let what = What::Item {

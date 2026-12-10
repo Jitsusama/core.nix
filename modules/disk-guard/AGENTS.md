@@ -1279,20 +1279,38 @@ or launchd, and [`home.nix`][2] the account's.
   tally, `src/tree_search.rs` the searches.
   A machine holds the account to budgets, said apart from the classes
   as `account.budgets` so a class another module declares is held to
-  one without being declared again: `used` for all of the disk in use,
-  `classes` and `each` by a class's name for what it and each folder
-  straight in its roots may hold of their own, `shared_between_classes`
-  and `uncounted`. Each is a size or a share of the disk's size. A
-  budget on a class the account doesn't declare, or on each folder of
-  one that counts none apart, fails the build, so a class renamed takes
-  its budget with it or says so. They're judged where the account is
-  read (`src/budgets.rs`), against the count kept and the disk as it is
-  now, so a budget changed holds from the next reading: `disk-guard
-  account` lists what is held, what it holds, what it may and how far
-  past that it is, naming each folder past what one may hold, and its
-  JSON has them as `budgets`. A disk the guard hasn't counted is held
-  to none, and nothing is cleared for being past one: a budget says,
-  and what to delete stays its owner's to judge.
+  one without being declared again: `classes` and `each` by a class's
+  name for what it and each folder straight in its roots may hold of
+  their own, `shared_between_classes` and `uncounted`. Each is a size
+  or a share of the disk's size, and one set to null is dropped as a
+  class is. The most of the disk that may be in use is no setting of
+  the account's: it is the guard's own `budget`, the one line for it,
+  which the account reads beside these. `classes` takes the count's
+  own rows too, `swap files` and `in no class`: what lies under no
+  class's root is counted, so `uncounted` never holds it. A budget on
+  a class the account doesn't declare, or on each folder of one that
+  counts none apart, fails the build, so a class renamed takes its
+  budget with it or says so; a class of every home counts each folder
+  apart only on a machine of one ordinary account, so `each` on one
+  fails the build of a machine that gains a second. They're judged
+  where the account is read (`src/budgets.rs`), against the count kept
+  and the disk as it is now, so a budget changed holds from the next
+  reading: `disk-guard account` lists what is held, what it holds,
+  what it may and how far past that it is, naming each folder past
+  what one may hold or, while none is, the largest of them, and its
+  JSON has them as `budgets`. The disk's use is judged on any disk.
+  The rest wait on a count, and the account says so of a disk with
+  none. They are judged on a folder's and a class's own bytes, what
+  deleting it gives back: two folders that share their runs are each
+  within what one may hold, and their class holds what they share.
+  The classes are as last counted, up to thirty days before, so what
+  was written since reads as not yet counted and what was cleared
+  still as held until the next count, which the account says wherever
+  something counted is past its budget. A config that won't read is
+  said as that, with `budgets` null and why as `budgets_unread`: only
+  a machine with no config is held to nothing. Nothing is cleared for
+  being past one: a budget says, and what to delete stays its owner's
+  to judge.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and

@@ -176,9 +176,9 @@
     let
       name = "disk-account-is-held-to-a-machines-budgets";
       budgets = {
-        used = "70%";
         uncounted = "5%";
         classes."agents' work trees" = "40GiB";
+        classes."in no class" = "1GiB";
         each."quests' scratch" = "2GiB";
       };
       given =
@@ -187,7 +187,14 @@
           self.nixosModules.workstation
           { jitsusama.disk-guard.settings.account = { inherit budgets; }; }
         ]).config.jitsusama.disk-guard.configFile;
-      held = given budgets;
+      # One set to null is dropped, as a class is, so a budget another
+      # module set on a class this machine drops goes with it.
+      held = given (
+        lib.recursiveUpdate budgets {
+          shared_between_classes = null;
+          classes.caches = null;
+        }
+      );
       # The text names store paths, which reading it as JSON refuses.
       said = (builtins.fromJSON (builtins.unsafeDiscardStringContext held.text)).account;
       refused = pkgs.testers.testBuildFailure (given {

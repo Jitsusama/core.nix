@@ -3,8 +3,8 @@
 //! account` says of them from the machine's config and the count kept.
 
 use crate::accounting::{GIB, trees};
-use disk_guard::accounting::Account;
-use disk_guard::budgets::{Held, What, held};
+use disk_guard::accounting::{Account, Class, NO_CLASS, SWAP};
+use disk_guard::budgets::{Held, What, held, need_a_count};
 use disk_guard::config::Budgets;
 use disk_guard::units::Size;
 use std::path::PathBuf;
@@ -26,11 +26,10 @@ fn account() -> Account {
     }
 }
 
-/// Budgets on the disk's use, on the work trees and on each of them.
-fn budgets(used: Size, trees: u64, each: u64) -> Budgets {
+/// Budgets on the work trees and on each of them.
+fn budgets(trees: u64, each: u64) -> Budgets {
     let on = |bytes: u64| [("work trees".to_owned(), Size::Bytes(bytes))].into();
     Budgets {
-        used: Some(used),
         classes: on(trees),
         each: on(each),
         ..Budgets::default()
@@ -51,7 +50,8 @@ fn item(name: &str) -> What {
 #[test]
 fn each_budget_is_read_beside_what_it_is_on_holds_and_a_share_is_of_the_disk() {
     let trees = || "work trees".to_owned();
-    let within = held(&account(), &budgets(Size::Percent(70.0), 40 * GIB, 7 * GIB));
+    let most = Size::Percent(70.0);
+    let within = held(&account(), &budgets(40 * GIB, 7 * GIB), Some(&most));
     let all = [
         one(What::Used, 700 * GIB, 700 * GIB),
         one(What::Class(trees()), 40 * GIB, 40 * GIB),
@@ -62,17 +62,40 @@ fn each_budget_is_read_beside_what_it_is_on_holds_and_a_share_is_of_the_disk() {
         within.iter().all(|held| held.over() == 0),
         "none is past its budget: {within:?}"
     );
-    let past = held(&account(), &budgets(Size::Percent(60.0), 30 * GIB, 5 * GIB));
+    let most = Size::Percent(60.0);
+    let past = held(&account(), &budgets(30 * GIB, 5 * GIB), Some(&most));
     let all = [
         one(What::Used, 700 * GIB, 600 * GIB),
         one(What::Class(trees()), 40 * GIB, 30 * GIB),
-        one(What::Largest(trees()), 7 * GIB, 5 * GIB),
         one(item("tree-1"), 7 * GIB, 5 * GIB),
         one(item("tree-2"), 6 * GIB, 5 * GIB),
     ];
-    assert_eq!(past, all, "each folder past what one may hold is named");
+    assert_eq!(
+        past, all,
+        "each folder past what one may hold is named, in place of the largest"
+    );
     let over: Vec<u64> = past.iter().map(Held::over).collect();
-    assert_eq!(over, [100 * GIB, 10 * GIB, 2 * GIB, 2 * GIB, GIB]);
+    assert_eq!(over, [100 * GIB, 10 * GIB, 2 * GIB, GIB]);
+}
+
+#[test]
+fn folders_past_what_one_may_hold_are_named_the_one_holding_most_first() {
+    let mut kept_otherwise = account();
+    kept_otherwise.classes[0].items.reverse();
+    kept_otherwise.classes[0].items[5].own = 3 * GIB;
+    let past = held(&kept_otherwise, &budgets(40 * GIB, 2 * GIB), None);
+    let named: Vec<(What, u64)> = past[1..]
+        .iter()
+        .map(|held| (held.what.clone(), held.holds / GIB))
+        .collect();
+    let all = [
+        (item("tree-1"), 7),
+        (item("tree-3"), 5),
+        (item("tree-4"), 4),
+        (item("tree-2"), 3),
+        (item("tree-5"), 3),
+    ];
+    assert_eq!(named, all, "by what each holds, then by name: {past:?}");
 }
 
 #[test]
@@ -86,53 +109,96 @@ fn what_classes_share_and_what_none_counted_are_held_to_budgets_of_their_own() {
         one(What::Between, 2 * GIB, GIB),
         one(What::Uncounted, 658 * GIB, 700 * GIB),
     ];
-    assert_eq!(held(&account(), &budgets), all);
+    assert_eq!(held(&account(), &budgets, None), all);
     assert_eq!(
-        held(&account(), &Budgets::default()),
+        held(&account(), &Budgets::default(), None),
         [],
         "with no budget, nothing is held to one"
+    );
+    assert!(need_a_count(&budgets), "these are judged against a count");
+    assert!(
+        !need_a_count(&Budgets::default()),
+        "the disk's use alone needs none"
     );
 }
 
 #[test]
-fn a_disk_not_counted_or_a_class_the_count_doesnt_hold_is_held_to_nothing() {
+fn the_counts_own_rows_are_held_to_a_budget_as_a_class_is() {
+    let mut account = account();
+    for (name, own) in [(NO_CLASS, 9 * GIB), (SWAP, 128 * GIB)] {
+        account.classes.push(Class {
+            name: name.to_owned(),
+            own,
+            ..Class::default()
+        });
+    }
+    let on = |name: &str, bytes: u64| (name.to_owned(), Size::Bytes(bytes));
+    let budgets = Budgets {
+        classes: [on(NO_CLASS, 5 * GIB), on(SWAP, 128 * GIB)].into(),
+        ..Budgets::default()
+    };
+    let all = [
+        one(What::Class(NO_CLASS.to_owned()), 9 * GIB, 5 * GIB),
+        one(What::Class(SWAP.to_owned()), 128 * GIB, 128 * GIB),
+    ];
+    assert_eq!(
+        held(&account, &budgets, None),
+        all,
+        "what lies under no class's root is counted, and so no part of what none has counted"
+    );
+}
+
+#[test]
+fn a_disk_not_counted_is_held_to_its_use_alone_and_a_class_not_counted_to_nothing() {
     let mut uncounted = account();
     uncounted.counted_at = None;
     uncounted.classes.clear();
     let all = Budgets {
         uncounted: Some(Size::Bytes(GIB)),
-        ..budgets(Size::Percent(10.0), GIB, GIB)
+        shared_between_classes: Some(Size::Bytes(GIB)),
+        ..budgets(GIB, GIB)
     };
     assert_eq!(
-        held(&uncounted, &all),
-        [],
-        "all it stores would read as what no class has"
+        held(&uncounted, &all, Some(&Size::Percent(10.0))),
+        [one(What::Used, 700 * GIB, 100 * GIB)],
+        "its use needs no count; all it stores would read as what no class has"
     );
-    let mut since = budgets(Size::Percent(70.0), 40 * GIB, 7 * GIB);
+    assert_eq!(held(&uncounted, &all, None), [], "and with none on its use");
+    let mut since = budgets(40 * GIB, 7 * GIB);
     since.classes = [("caches".to_owned(), Size::Bytes(GIB))].into();
     since.each = [("caches".to_owned(), Size::Bytes(GIB))].into();
-    let judged = held(&account(), &since);
     assert_eq!(
-        judged,
-        [one(What::Used, 700 * GIB, 700 * GIB)],
+        held(&account(), &since, None),
+        [],
         "a class declared since the count is judged once it's counted"
     );
 }
 
 #[test]
-fn a_class_that_counts_each_apart_and_holds_none_has_a_largest_of_nothing() {
-    let mut empty = account();
-    empty.classes[0].items.clear();
-    let judged = held(&empty, &budgets(Size::Percent(70.0), 40 * GIB, GIB));
-    let largest = one(What::Largest("work trees".to_owned()), 0, GIB);
-    assert_eq!(judged[2], largest, "{judged:?}");
-    assert_eq!(judged.len(), 3, "and no folder is past it: {judged:?}");
+fn a_class_that_counted_no_folder_apart_has_none_to_hold_to_what_each_may() {
+    let mut whole = account();
+    whole.classes[0].items.clear();
+    let judged = held(&whole, &budgets(40 * GIB, GIB), None);
+    assert_eq!(
+        judged,
+        [one(
+            What::Class("work trees".to_owned()),
+            40 * GIB,
+            40 * GIB
+        )],
+        "no largest of nothing is said as within it"
+    );
 }
 
 #[test]
 fn a_budget_is_said_as_what_it_is_on_what_that_holds_what_it_may_and_how_far_past() {
-    let past = held(&account(), &budgets(Size::Percent(60.0), 30 * GIB, 6 * GIB));
-    let said: Vec<serde_json::Value> = past.iter().map(Held::json).collect();
+    let most = Size::Percent(60.0);
+    let said = |budgets: &Budgets, used: Option<&Size>| -> Vec<serde_json::Value> {
+        held(&account(), budgets, used)
+            .iter()
+            .map(Held::json)
+            .collect()
+    };
     let row = |on: &str, class: Option<&str>, item: Option<&str>, holds: u64, may: u64| {
         serde_json::json!({
             "on": on, "class": class, "item": item, "bytes": holds * GIB,
@@ -143,21 +209,28 @@ fn a_budget_is_said_as_what_it_is_on_what_that_holds_what_it_may_and_how_far_pas
     let all = [
         row("used", None, None, 700, 600),
         row("class", trees, None, 40, 30),
-        row("largest", trees, None, 7, 6),
         row("item", trees, Some("tree-1"), 7, 6),
     ];
-    assert_eq!(said, all);
+    assert_eq!(said(&budgets(30 * GIB, 6 * GIB), Some(&most)), all);
+    let all = [
+        row("class", trees, None, 40, 50),
+        row("largest", trees, None, 7, 8),
+    ];
+    assert_eq!(
+        said(&budgets(50 * GIB, 8 * GIB), None),
+        all,
+        "one row for a class's folders while each is within it, so no figure is said twice"
+    );
     let others = Budgets {
         shared_between_classes: Some(Size::Bytes(3 * GIB)),
         uncounted: Some(Size::Bytes(GIB)),
         ..Budgets::default()
     };
-    let said: Vec<serde_json::Value> = held(&account(), &others).iter().map(Held::json).collect();
     let all = [
         row("shared_between_classes", None, None, 2, 3),
         row("uncounted", None, None, 658, 1),
     ];
-    assert_eq!(said, all);
+    assert_eq!(said(&others, None), all);
 }
 
 #[cfg(target_os = "linux")]
@@ -168,94 +241,222 @@ mod said {
     use std::fs;
 
     /// A machine whose guard counted its disk: seven work trees, the
-    /// largest holding 7 GiB of its own, and whose config holds the
-    /// account to `budgets`.
-    fn held_to(budgets: &str) -> Machine {
+    /// largest holding 7 GiB of its own, and three quests' scratch,
+    /// the largest holding 3; and whose config holds the account to
+    /// `budgets` and the disk's use to `used`.
+    fn held_to(budgets: &str, used: &str) -> Machine {
         let machine = Machine::new();
         let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
-        let state = &machine.env.system_state;
-        disk_guard::accounting::keep(state, counted(disk, 1_796_850_000.0)).unwrap();
-        let config = format!(
-            r#"{{"version": 1, "scope": "system", "boot": "/boot",
+        let mut counted = counted(disk, 1_796_850_000.0);
+        let mut scratch = crate::accounting::trees(3);
+        "scratch".clone_into(&mut scratch.name);
+        for item in &mut scratch.items {
+            item.name = item.name.replace("tree", "quest");
+        }
+        counted.classes.push(scratch);
+        disk_guard::accounting::keep(&machine.env.system_state, counted).unwrap();
+        write_file(&machine.env.system_config, &config(budgets, used));
+        machine
+    }
+
+    /// A machine's config holding its account to `budgets` and its
+    /// disks' use to `used`.
+    fn config(budgets: &str, used: &str) -> String {
+        format!(
+            r#"{{"version": 1, "scope": "system", "boot": "/boot", "budget": {used},
                  "account": {{"budgets": {budgets}, "classes": {{
-                   "work trees": {{"roots": ["/home/u/trees"], "each": true}}}}}},
+                   "work trees": {{"roots": ["/home/u/trees"], "each": true}},
+                   "scratch": {{"roots": ["/home/u/scratch"], "each": true}}}}}},
                  "sources": {{"cores": {{"kind": "coredumps",
                                         "path": "/var/lib/systemd/coredump"}}}}}}"#
-        );
-        write_file(&machine.env.system_config, &config);
-        machine
+        )
+    }
+
+    /// What `disk-guard account` says of the machine's disk, with
+    /// `flags`, having ended well and said nothing amiss.
+    fn account(machine: &Machine, flags: &str) -> String {
+        let (code, out, err) = machine.run(&format!("account {flags}{}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        out
+    }
+
+    /// The rows of the table of budgets in what an account said in
+    /// words, each as its cells: no row of another table among them.
+    fn table(out: &str) -> Vec<Vec<String>> {
+        let from = out.find("HELD TO A BUDGET").expect("the table of budgets");
+        let rows = out[from..].lines().skip(1);
+        rows.take_while(|line| !line.trim().is_empty())
+            .map(|line| line.split("  ").filter(|cell| !cell.is_empty()))
+            .map(|cells| cells.map(|cell| cell.trim().to_owned()).collect())
+            .collect()
     }
 
     #[test]
     fn an_account_as_json_says_each_budget_and_each_folder_past_what_one_may_hold() {
-        let machine =
-            held_to(r#"{"classes": {"work trees": "50GiB"}, "each": {"work trees": "5GiB"}}"#);
-        let (code, out, err) = machine.run(&format!("account --json {}", machine.root.display()));
-        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let machine = held_to(
+            r#"{"classes": {"work trees": "50GiB"},
+                "each": {"work trees": "5GiB", "scratch": "3GiB"}}"#,
+            "null",
+        );
+        let out = account(&machine, "--json ");
         let said: Value = serde_json::from_str(&out).unwrap();
         let rows = said["budgets"].as_array().unwrap();
-        let on: Vec<(&str, u64)> = rows
+        let on: Vec<(&str, &str, u64)> = rows
             .iter()
             .map(|row| {
                 let over = row["over_bytes"].as_u64().unwrap();
-                (row["item"].as_str().or(row["on"].as_str()).unwrap(), over)
+                let class = row["class"].as_str().unwrap();
+                (
+                    class,
+                    row["item"].as_str().or(row["on"].as_str()).unwrap(),
+                    over,
+                )
             })
             .collect();
         let all = [
-            ("class", 0),
-            ("largest", 2 * GIB),
-            ("tree-1", 2 * GIB),
-            ("tree-2", GIB),
+            ("work trees", "class", 0),
+            ("work trees", "tree-1", 2 * GIB),
+            ("work trees", "tree-2", GIB),
+            ("scratch", "largest", 0),
         ];
         assert_eq!(on, all, "{out}");
+        assert_eq!(said["budgets_unread"], Value::Null, "{out}");
     }
 
     #[test]
     fn an_account_in_words_lists_what_is_held_to_a_budget_and_says_how_many_are_past() {
-        let machine =
-            held_to(r#"{"classes": {"work trees": "30GiB"}, "each": {"work trees": "5GiB"}}"#);
-        let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
-        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let machine = held_to(
+            r#"{"classes": {"work trees": "30GiB"}, "shared_between_classes": "3GiB",
+                "uncounted": "1KiB",
+                "each": {"work trees": "5GiB", "scratch": "2GiB"}}"#,
+            r#""1KiB""#,
+        );
+        let out = account(&machine, "");
+        let rows = table(&out);
+        let said: Vec<Vec<&str>> = rows
+            .iter()
+            .map(|row| row.iter().map(String::as_str).collect())
+            .collect();
+        assert_eq!(said[0][0], "the disk, in use", "{out}");
+        assert_eq!(said[0][2], "1.0 KiB", "what it may hold: {out}");
+        let rest = [
+            vec!["work trees", "40.0 GiB", "30.0 GiB", "10.0 GiB"],
+            vec!["work trees: tree-1", "7.0 GiB", "5.0 GiB", "2.0 GiB"],
+            vec!["work trees: tree-2", "6.0 GiB", "5.0 GiB", "1.0 GiB"],
+            vec!["scratch: quest-1", "3.0 GiB", "2.0 GiB", "1.0 GiB"],
+            vec!["shared between classes", "2.0 GiB", "3.0 GiB"],
+        ];
+        assert_eq!(said[1..6], rest, "{out}");
+        assert_eq!(said[6][0], "not yet counted", "{out}");
+        assert_eq!(
+            said.len(),
+            7,
+            "and no row for a largest that is listed: {out}"
+        );
         for said in [
-            "HELD TO A BUDGET",
             "MAY HOLD",
             "OVER BY",
-            "work trees: tree-1",
-            "work trees: tree-2",
-            "3 hold more than their machine says they may.",
-        ] {
-            assert!(out.contains(said), "{said:?} isn't said: {out}");
-        }
-        assert!(
-            !out.contains("the largest"),
-            "the largest is the first folder listed: {out}"
-        );
-        let machine = held_to(r#"{"each": {"work trees": "1024"}}"#);
-        let (_, out, _) = machine.run(&format!("account {}", machine.root.display()));
-        assert!(
-            out.contains("work trees: 2 more past it"),
-            "those past the first five are counted: {out}"
-        );
-        let within = held_to(r#"{"each": {"work trees": "7GiB"}}"#);
-        let (_, out, _) = within.run(&format!("account {}", within.root.display()));
-        for said in [
-            "work trees: the largest",
-            "Each is within what its machine says it may hold.",
+            "5 hold more than their machine says they may.",
+            "The classes are as last counted",
         ] {
             assert!(out.contains(said), "{said:?} isn't said: {out}");
         }
     }
 
     #[test]
+    fn folders_past_the_first_five_of_each_class_are_counted_class_by_class() {
+        let machine = held_to(
+            r#"{"each": {"work trees": "1024", "scratch": "1024"}}"#,
+            "null",
+        );
+        let rows = table(&account(&machine, ""));
+        let named: Vec<&str> = rows.iter().map(|row| row[0].as_str()).collect();
+        let all = [
+            "work trees: tree-1",
+            "work trees: tree-2",
+            "work trees: tree-3",
+            "work trees: tree-4",
+            "work trees: tree-5",
+            "work trees: 2 more past it",
+            "scratch: quest-1",
+            "scratch: quest-2",
+            "scratch: quest-3",
+        ];
+        assert_eq!(named, all, "one class's count doesn't run on into the next");
+    }
+
+    #[test]
+    fn folders_within_what_each_may_hold_are_said_as_the_largest_of_them() {
+        let within = held_to(r#"{"each": {"work trees": "7GiB"}}"#, "null");
+        let out = account(&within, "");
+        let all = [vec!["work trees: the largest", "7.0 GiB", "7.0 GiB"]];
+        assert_eq!(table(&out), all, "{out}");
+        assert!(
+            out.contains("Each is within what its machine says it may hold."),
+            "{out}"
+        );
+        assert!(
+            !out.contains("as last counted"),
+            "nothing waits on a count: {out}"
+        );
+    }
+
+    #[test]
     fn a_machine_with_no_budget_or_no_config_of_its_own_has_none_said() {
-        let none = held_to("{}");
-        let (_, out, _) = none.run(&format!("account {}", none.root.display()));
+        let none = held_to("{}", "null");
+        let out = account(&none, "");
         assert!(!out.contains("HELD TO A BUDGET"), "{out}");
+        assert!(!out.contains("judged"), "{out}");
         fs::remove_file(&none.env.system_config).unwrap();
-        let (code, out, err) = none.run(&format!("account --json {}", none.root.display()));
-        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let out = account(&none, "--json ");
         let said: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(said["budgets"], serde_json::json!([]), "{out}");
+    }
+
+    #[test]
+    fn a_config_that_wont_read_is_said_as_that_and_not_as_a_machine_within_its_means() {
+        let machine = held_to(r#"{"classes": {"work trees": "1GiB"}}"#, "null");
+        write_file(&machine.env.system_config, "{ not a config");
+        let out = account(&machine, "");
+        assert!(!out.contains("HELD TO A BUDGET"), "{out}");
+        assert!(
+            out.contains("couldn't be read, so nothing here is judged against it"),
+            "{out}"
+        );
+        let out = account(&machine, "--json ");
+        let said: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(said["budgets"], Value::Null, "not an empty list: {out}");
+        let why = said["budgets_unread"].as_str().unwrap();
+        let config = machine.env.system_config.display().to_string();
+        assert!(why.starts_with(&config), "it names the file: {why}");
+        fs::remove_file(&machine.env.system_config).unwrap();
+        fs::create_dir(&machine.env.system_config).unwrap();
+        let out = account(&machine, "--json ");
+        let said: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(said["budgets"], Value::Null, "one that isn't a file: {out}");
+    }
+
+    #[test]
+    fn a_disk_not_counted_is_held_to_its_use_and_says_its_classes_wait_on_a_count() {
+        let machine = held_to(r#"{"classes": {"work trees": "1GiB"}}"#, r#""1KiB""#);
+        fs::remove_file(machine.env.system_state.join("account.json")).unwrap();
+        let out = account(&machine, "");
+        let rows = table(&out);
+        assert_eq!(rows.len(), 1, "{out}");
+        assert_eq!(rows[0][0], "the disk, in use", "{out}");
+        for said in [
+            "One holds more than its machine says it may.",
+            "What its classes may hold isn't judged until the machine's guard has counted",
+        ] {
+            assert!(out.contains(said), "{said:?} isn't said: {out}");
+        }
+        assert!(
+            !out.contains("as last counted"),
+            "its use is as it is now: {out}"
+        );
+        write_file(&machine.env.system_config, &config("{}", r#""1KiB""#));
+        let out = account(&machine, "");
+        assert!(!out.contains("isn't judged"), "nothing of its waits: {out}");
     }
 }

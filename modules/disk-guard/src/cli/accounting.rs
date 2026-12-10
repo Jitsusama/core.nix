@@ -243,8 +243,7 @@ pub(super) fn account(
     if context.format().is_json() {
         let mut answer = account.json();
         answer["swap_peaks"] = peaks_said(&peaks).into();
-        let budgets = super::budgets::of(env, &account);
-        answer["budgets"] = budgets.iter().map(crate::budgets::Held::json).collect();
+        super::budgets::json(env, &account, &mut answer);
         return context.answer_to(out, &answer).map_err(failed);
     }
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();

@@ -4,8 +4,10 @@
 
 use super::Env;
 use crate::accounting::Account;
-use crate::budgets::{Held, What, held};
+use crate::budgets::{Held, What, held, need_a_count};
+use crate::config::Config;
 use crate::units::shown as size;
+use serde_json::Value;
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
 
@@ -21,14 +23,55 @@ const BUDGETS: [(&str, Align); 4] = [
 /// account's JSON holds all.
 const LISTED: usize = 5;
 
-/// What the machine's config holds `account` to, with what each holds.
-pub(super) fn of(env: &Env, account: &Account) -> Vec<Held> {
-    // A machine with no guard of its own has no config, and so no
-    // budget: its disks are held to nothing, as before there were any.
-    let Ok(config) = super::read_config(&env.system_config) else {
-        return Vec::new();
+/// What a machine holds a disk's account to, as its config says.
+pub(super) struct Judged {
+    /// Each thing held to a budget, with what it holds.
+    held: Vec<Held>,
+    /// Whether budgets wait on a count the disk hasn't had.
+    uncounted: bool,
+}
+
+/// What the machine's config holds `account` to, with what each holds,
+/// or why the config can't say.
+///
+/// # Errors
+///
+/// When the machine has a config that can't be read, or isn't one the
+/// guard reads: what it holds the disk to is then not known, which is
+/// another thing than holding it to nothing.
+pub(super) fn of(env: &Env, account: &Account) -> Result<Judged, String> {
+    let text = match std::fs::read_to_string(&env.system_config) {
+        Ok(text) => text,
+        // A machine with no guard of its own has no config, and so no
+        // budget: its disks are held to nothing, as before there were any.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Judged {
+                held: Vec::new(),
+                uncounted: false,
+            });
+        }
+        Err(error) => return Err(format!("{}: {error}", env.system_config.display())),
     };
-    held(account, &config.account.budgets)
+    let config =
+        Config::parse(&text).map_err(|why| format!("{}: {why}", env.system_config.display()))?;
+    let budgets = &config.account.budgets;
+    Ok(Judged {
+        held: held(account, budgets, config.budget.as_ref()),
+        uncounted: account.counted_at.is_none() && need_a_count(budgets),
+    })
+}
+
+/// What the account's JSON says of its budgets: each thing held to
+/// one as `budgets`, or null there and why as `budgets_unread` where
+/// the machine's config can't say.
+pub(super) fn json(env: &Env, account: &Account, answer: &mut Value) {
+    match of(env, account) {
+        Ok(judged) => answer["budgets"] = judged.held.iter().map(Held::json).collect(),
+        Err(why) => {
+            answer["budgets"] = Value::Null;
+            answer["budgets_unread"] = why.into();
+        }
+    }
 }
 
 /// What one thing held is called in the table.
@@ -53,9 +96,8 @@ fn row(name: String, one: &Held) -> Vec<String> {
     vec![name, size(one.holds), size(one.may), over]
 }
 
-/// The table's rows. A class's largest folder is left out where
-/// folders past their budget are listed, the first of which it is, and
-/// those past the first few are said as how many more.
+/// The table's rows. Of a class's folders past their budget, those
+/// past the first few are said as how many more.
 fn rows(held: &[Held]) -> Vec<Vec<String>> {
     let past = |class: &String| {
         let of_it =
@@ -63,44 +105,79 @@ fn rows(held: &[Held]) -> Vec<Vec<String>> {
         held.iter().filter(of_it).count()
     };
     let mut rows = Vec::new();
-    let mut listed = 0;
+    // How many of the class being listed are, and which class that is.
+    let mut listed = (0, None);
     for one in held {
-        match &one.what {
-            What::Largest(class) if past(class) > 0 => listed = 0,
-            What::Item { class, .. } => {
-                listed += 1;
-                if listed <= LISTED {
-                    rows.push(row(named(&one.what), one));
-                } else if listed == past(class) {
-                    let more = format!("{class}: {} more past it", listed - LISTED);
-                    rows.push(vec![more, String::new(), size(one.may), String::new()]);
-                }
-            }
-            _ => rows.push(row(named(&one.what), one)),
+        let What::Item { class, .. } = &one.what else {
+            rows.push(row(named(&one.what), one));
+            continue;
+        };
+        if listed.1 != Some(class) {
+            listed = (0, Some(class));
+        }
+        listed.0 += 1;
+        if listed.0 <= LISTED {
+            rows.push(row(named(&one.what), one));
+        } else if listed.0 == past(class) {
+            let more = format!("{class}: {} more past it", listed.0 - LISTED);
+            rows.push(vec![more, String::new(), size(one.may), String::new()]);
         }
     }
     rows
 }
 
-/// Whether anything is past its budget, in a sentence.
+/// Whether anything is past its budget, in a sentence, and where
+/// something counted is, that a count is what shows it mended: the
+/// classes are as last counted, so what was cleared since still reads
+/// as held, and what was written since as not yet counted.
 fn said(held: &[Held]) -> String {
-    let largest = |one: &&Held| matches!(one.what, What::Largest(_));
-    let over = held.iter().filter(|one| one.over() > 0 && !largest(one));
-    match over.count() {
-        0 => "Each is within what its machine says it may hold.".to_owned(),
+    let over = || held.iter().filter(|one| one.over() > 0);
+    let said = match over().count() {
+        0 => return "Each is within what its machine says it may hold.".to_owned(),
         1 => "One holds more than its machine says it may.".to_owned(),
         over => format!("{over} hold more than their machine says they may."),
+    };
+    if over().all(|one| one.what == What::Used) {
+        return said;
     }
+    format!(
+        "{said} The classes are as last counted: what was cleared since shows once the \
+         disk is counted again, which root can ask with --count."
+    )
 }
 
 /// What the account says of its budgets in words: the table and the
-/// sentence under it, or nothing where the machine holds it to none.
+/// sentence under it, nothing where the machine holds it to none, and
+/// why where its config can't say what it holds it to.
 pub(super) fn blocks(env: &Env, account: &Account, context: &Context) -> Vec<Vec<String>> {
-    let held = of(env, account);
-    if held.is_empty() {
-        return Vec::new();
+    let prose = |said: &str| layout::paragraph(said, 0, context.room.for_prose());
+    let judged = match of(env, account) {
+        Ok(judged) => judged,
+        Err(why) => {
+            let unread = format!(
+                "What this machine holds the disk to couldn't be read, so nothing here is \
+                 judged against it: {why}"
+            );
+            return vec![prose(&unread)];
+        }
+    };
+    let mut blocks = Vec::new();
+    if !judged.held.is_empty() {
+        let rows = rows(&judged.held);
+        blocks.push(layout::table_in(
+            &BUDGETS,
+            &rows,
+            &context.out,
+            context.room,
+            &[],
+        ));
+        blocks.push(prose(&said(&judged.held)));
     }
-    let table = layout::table_in(&BUDGETS, &rows(&held), &context.out, context.room, &[]);
-    let said = layout::paragraph(&said(&held), 0, context.room.for_prose());
-    vec![table, said]
+    if judged.uncounted {
+        blocks.push(prose(
+            "What its classes may hold isn't judged until the machine's guard has counted \
+             this disk.",
+        ));
+    }
+    blocks
 }
