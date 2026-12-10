@@ -665,8 +665,9 @@ pub struct Windows {
     /// kept across the watches it makes of the node.
     seat: Option<Seat>,
     /// The node's being watched for a session listed in the hold,
-    /// where it is or was ([`Self::learns`]).
-    learning: Option<tokio::task::JoinHandle<()>>,
+    /// or a session's being written again, where either is or was
+    /// ([`Self::learns`]).
+    learning: Option<Learning>,
     /// Where the node listed that session instead at the last ask
     /// made after a try dropped, if it did ([`Self::notes`]).
     elsewhere: Option<Elsewhere>,
@@ -832,7 +833,7 @@ impl Windows {
     /// Has the session of the hold `target` on `on` kept beside
     /// this hold, by a task nothing waits for, where none is kept,
     /// or another than the one known here, and no such task still
-    /// stands. Where none is known and none kept, the node at
+    /// stands for it. Where none is known and none kept, the node at
     /// `node` is watched until it lists one there: a join
     /// that starts with a terminal already joined never waited, so
     /// it watched nothing and saw no session there. The session the
@@ -851,10 +852,14 @@ impl Windows {
     /// of its try before heard ([`Over::runs_watched`]), is written
     /// again after the same wait, and so on until it is kept or the task
     /// is let go, of the id in hand: the node, which answered
-    /// already, is asked nothing for it. Nothing is said of any of
-    /// it: a join's only voice is its
-    /// person's window. What the node never says takes nothing away
-    /// that is kept.
+    /// already, is asked nothing for it. A task still to write
+    /// another session than the one known here is let go first,
+    /// and one made for the one known: left standing it wrote its
+    /// older session once the seat could be written, and nothing
+    /// wrote the newer before a try after that (our council
+    /// 000153). Nothing is said of any of it: a join's only voice
+    /// is its person's window. What the node never says takes
+    /// nothing away that is kept.
     fn learns(&mut self, node: &Path, on: &str, target: &Target, again: Duration) {
         // One known here with none kept, or another than is kept,
         // was seen as its seat could not be written, or is of words
@@ -864,13 +869,19 @@ impl Windows {
         if kept.is_some() && (known.is_none() || known == kept) {
             return;
         }
-        let stands = |learning: &tokio::task::JoinHandle<()>| !learning.is_finished();
+        let stands = |learning: &Learning| {
+            let (of, known) = (learning.of.as_ref(), known.as_ref());
+            let other = of.zip(known).is_some_and(|(of, known)| of != known);
+            !other && !learning.task.is_finished()
+        };
         if self.learning.as_ref().is_some_and(stands) {
             return;
         }
+        self.learns_no_more();
         let (node, on, target) = (node.to_owned(), on.to_owned(), target.clone());
         let (dir, id) = (self.dir.clone(), self.id.clone());
-        self.learning = Some(tokio::spawn(async move {
+        let of = known.clone();
+        let task = tokio::spawn(async move {
             let wait = again + spread(again);
             let session = if let Some(session) = known {
                 tokio::time::sleep(wait).await;
@@ -887,7 +898,8 @@ impl Windows {
             while keeps(&dir, &id, &session, &on, target.id()).is_err() {
                 tokio::time::sleep(wait).await;
             }
-        }));
+        });
+        self.learning = Some(Learning { of, task });
     }
 
     /// Lets go the watch [`Self::learns`] made, where it still
@@ -898,7 +910,7 @@ impl Windows {
     /// nothing once this has answered.
     fn learns_no_more(&mut self) {
         if let Some(learning) = self.learning.take() {
-            learning.abort();
+            learning.task.abort();
         }
     }
 
@@ -942,6 +954,15 @@ impl Windows {
             }
         }
     }
+}
+
+/// A task [`Windows::learns`] made, which nothing waits for.
+struct Learning {
+    /// The session whose seat it is to write again, none where it
+    /// watches the node for one.
+    of: Option<String>,
+    /// The task itself.
+    task: tokio::task::JoinHandle<()>,
 }
 
 /// What a watch made to learn a hold's session came to.
@@ -1302,8 +1323,10 @@ async fn watched(
     }
 }
 
-/// Told a session a watch came to see, by a join that keeps what
-/// it saw once its wait ends and nothing before ([`watched`]).
+/// Told a session a watch came to see, by a join that keeps
+/// nothing as it is heard ([`watched`]): one that waits for a
+/// window keeps what it saw as a window opens, and one that waits
+/// on a carry keeps nothing, the try after knowing what it saw.
 fn keeps_none_yet(_: &Seat) {}
 
 /// What one watch keeps of the hold it watches.
@@ -2541,7 +2564,10 @@ impl Over {
     /// stayed, to whatever join was started in this one's place
     /// (KP0L6A's row of 10 December 2026). One that can't be
     /// written then is written by the try that follows, after its
-    /// wait ([`Windows::learns`]).
+    /// wait ([`Windows::learns`]). A task still to write the
+    /// session this try began with is let go as another is heard:
+    /// it slept on, and woke to write its older session over the
+    /// one just kept (our council 000153).
     /// Where the join knows no session and none is kept, the watch
     /// that learns one stands already ([`Windows::learns`]), and
     /// this one begins once that has kept what it listed and ended,
@@ -2563,13 +2589,19 @@ impl Over {
         let kept = windows.kept(&on, &target);
         let mut seat = windows.seat.take().or(kept);
         let (dir, hold) = (windows.dir.clone(), windows.id.clone());
-        let mut keeps_seen = |seen: &Seat| {
-            let _ = keeps(&dir, &hold, &seen.id, &on, target.id());
-        };
         let mut learning = if seat.is_none() {
             windows.learning.take()
         } else {
             None
+        };
+        // What is still to write the session this try began with.
+        let older = windows.learning.as_ref();
+        let older = older.map(|learning| learning.task.abort_handle());
+        let mut keeps_seen = |seen: &Seat| {
+            if let Some(older) = &older {
+                older.abort();
+            }
+            let _ = keeps(&dir, &hold, &seen.id, &on, target.id());
         };
         // When the node is watched next: not while the session is
         // still learnt, nor once the hold couldn't be pointed.
@@ -2592,7 +2624,7 @@ impl Over {
                     match learning.as_mut() {
                         // However it ended, it watches no more.
                         Some(learning) => {
-                            let _ = learning.await;
+                            let _ = (&mut learning.task).await;
                         }
                         None => std::future::pending().await,
                     }
@@ -6252,6 +6284,112 @@ mod tests {
             seen.map(|seat| (seat.id.as_str(), seat.unreached.as_deref())),
             Some(("0e50", Some("kestrel"))),
             "the move was taken as due, to a machine it can't follow to"
+        );
+    }
+
+    // 10 December 2026 (our council 000153): what writes a seat
+    // again that couldn't be written went on for the session it
+    // began with, whatever the join came to know since, and a try
+    // that began knowing another made nothing of its own to write
+    // that while the older stood. So the older session was the one
+    // written once the seat could be, and nothing wrote the newer
+    // before a try after that. Here a session's seat can't be
+    // written, the join comes to know another, the seat can be
+    // written again, and a try begins.
+    #[tokio::test(start_paused = true)]
+    async fn a_seat_unwritten_is_written_as_the_session_known_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut over, _tell) = join_of_a_hold(dir.path());
+        let mut windows = over.windows.take().expect("the hold's windows");
+        let (node, target) = (over.node.clone(), over.target.clone());
+        let seat = hold::named::seat(dir.path(), "win1");
+        // A folder under the name a seat is written by first, so no
+        // write of it lands.
+        let writing = dir.path().join(".win1.seat");
+        std::fs::create_dir(&writing).expect("the seat's first name is taken");
+        // What writes it again tries each 30 to 59 seconds.
+        let again = Duration::from_secs(30);
+        windows.seat = Some(Seat::of("0e50", "Harbour work".to_owned()));
+        windows.learns(&node, "skiff", &target, again);
+        tokio::time::sleep(again * 5 / 2).await;
+        assert!(!seat.exists(), "the seat couldn't be written");
+
+        windows.seat = Some(Seat::of("0e51", "Harbour work".to_owned()));
+        std::fs::remove_dir(&writing).expect("the name is free again");
+        windows.learns(&node, "skiff", &target, again);
+        tokio::time::sleep(again * 5 / 2).await;
+
+        let kept = std::fs::read_to_string(&seat);
+        assert_eq!(
+            kept.ok().as_deref(),
+            Some("0e51 skiff 5e55\n"),
+            "the session known since is the one kept"
+        );
+    }
+
+    // The same loss while a join's words run (our council 000153):
+    // what was still to write the session the try began with slept
+    // on while the try's watch heard another in the hold and kept
+    // that, then woke and wrote its older one over it. Here the
+    // join knows a session whose seat wasn't written as its window
+    // opened, its node lists another in the hold while its words
+    // run, which it keeps, and the last window on the hold then
+    // closes. The clock is stopped after that and moved past the
+    // hour and more the older one was to be written after, so the
+    // case waits out no time.
+    #[test]
+    fn a_session_heard_as_words_run_is_not_written_over_by_an_older_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        recorded_as(dir.path(), 1);
+        let listed = listing_it_as("idle").replace("0e50", "0e51");
+        let mut watch = node_of_one_watch(dir.path(), Some(listed));
+        let (mut over, tell) = join_of_a_hold(dir.path());
+        let mut windows = over.windows.take().expect("the hold's windows");
+        windows.seat = Some(Seat::of("0e50", "Harbour work".to_owned()));
+        let (node, target) = (over.node.clone(), over.target.clone());
+        let seat = hold::named::seat(dir.path(), "win1");
+        let hour = Duration::from_secs(3600);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let stopped = runtime.block_on(async {
+            windows.learns(&node, "skiff", &target, hour);
+            let mut words = tokio::process::Command::new("sleep");
+            let words = words.arg("1000").kill_on_drop(true).spawn();
+            let mut words = words.expect("words that run");
+            let closes = async {
+                watch.asked.recv().await.expect("the node is asked");
+                watch.goes.send(()).expect("the node goes on");
+                let kept = watch.went.recv().expect("the node went on");
+                let heard = Some("0e51 skiff 5e55\n");
+                while std::fs::read_to_string(&seat).ok().as_deref() != heard {
+                    tokio::task::yield_now().await;
+                }
+                recorded_as(dir.path(), 0);
+                tell.send(()).expect("the join is told");
+                kept
+            };
+            let runs = over.runs_watched(&mut words, &mut windows);
+            let both = async { tokio::join!(closes, runs) };
+            let ended = tokio::time::timeout(Duration::from_secs(20), both).await;
+            // The node's end of the watch, open until the words' wait ended.
+            let (_kept, stopped) = ended.expect("the session is kept and the wait ends");
+            tokio::time::pause();
+            tokio::time::sleep(hour * 3).await;
+            stopped
+        });
+
+        assert!(
+            matches!(stopped, Ok(Stopped::Closed)),
+            "the last window closed"
+        );
+        let kept = std::fs::read_to_string(&seat);
+        assert_eq!(
+            kept.ok().as_deref(),
+            Some("0e51 skiff 5e55\n"),
+            "the session heard is still the one kept"
         );
     }
 }
