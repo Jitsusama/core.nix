@@ -193,6 +193,8 @@
 # then by 15 that day for a yes walked on a shut launcher: only a drawn
 # shell shows a walk's refusal left for no opening where a program shuts
 # the launcher with no key of his and walks the same act again,
+# then by 1 that day, since only a real kernel's own lines show the day's
+# most of what a hibernation would hold read from them at all,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -211,7 +213,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47201;
+    vm-test-lines = 47202;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

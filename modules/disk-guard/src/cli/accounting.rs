@@ -78,13 +78,17 @@ fn peaks_said(peaks: &Peaks) -> Vec<Value> {
     peaks
         .iter()
         .map(|(day, peak)| {
-            json!({"day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk})
+            json!({
+                "day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk,
+                "to_hibernate_bytes": peak.to_hibernate,
+            })
         })
         .collect()
 }
 
 /// The most swap in use and the most written to the disk over the days
-/// kept, each with its day, or nothing where no day is kept.
+/// kept, each with its day, or nothing where no day is kept; and the most
+/// a hibernation would have had to hold, where a day kept says.
 fn peaks_in_words(peaks: &Peaks) -> Option<String> {
     let (used_on, used) = peaks.iter().max_by_key(|(_, peak)| peak.used)?;
     let (disk_on, disk) = peaks.iter().max_by_key(|(_, peak)| peak.on_disk)?;
@@ -92,9 +96,20 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
         1 => "On the one day kept".to_owned(),
         days => format!("Over the {days} days kept"),
     };
+    let held = peaks
+        .iter()
+        .filter_map(|(day, peak)| Some((peak.to_hibernate?, day)))
+        .max();
+    let held = held.map_or_else(String::new, |(held, on)| {
+        format!(
+            " The most a hibernation would have had to hold, programs' memory and what \
+             was swapped at one moment, was {} ({on}).",
+            size(held)
+        )
+    });
     Some(format!(
         "{over}, the most swap in use was {} ({used_on}) and the most written to the \
-         disk was {} ({disk_on}).",
+         disk was {} ({disk_on}).{held}",
         size(used.used),
         size(disk.on_disk),
     ))

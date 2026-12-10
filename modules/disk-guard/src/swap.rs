@@ -7,6 +7,12 @@
 //! account's guard reads it at each heartbeat and keeps each day's most,
 //! both of swap in use and of the part truly written to the disk, which
 //! leaves out what zswap still holds compressed in memory.
+//!
+//! What a swap file must hold at its most is a hibernation: every page
+//! of programs' memory that isn't in the image is swapped first and the
+//! image is written beside it, so the file takes programs' memory in RAM
+//! and what is swapped already, together. So each day's most of that
+//! sum, at one moment, is kept beside the other two.
 
 use crate::state;
 use serde::{Deserialize, Serialize};
@@ -32,6 +38,10 @@ pub struct Reading {
     /// The part of that written to the disk: zswap keeps the rest
     /// compressed in memory, though each page of it has its place in swap.
     pub on_disk: u64,
+    /// What a hibernation begun now would have to hold: programs' memory
+    /// in RAM, which the kernel lists as anonymous and tmpfs's is among,
+    /// and swap in use. None where the kernel doesn't say both lists.
+    pub to_hibernate: Option<u64>,
 }
 
 /// What `/proc/meminfo` says of swap, or none where it has none, or isn't
@@ -51,9 +61,12 @@ pub fn reading(meminfo: &str) -> Option<Reading> {
     let used = total.checked_sub(bytes("SwapFree")?)?;
     // A kernel without zswap says nothing of it, and writes all it swaps.
     let held = bytes("Zswapped").unwrap_or(0);
+    let in_memory = bytes("Active(anon)").zip(bytes("Inactive(anon)"));
     Some(Reading {
         used,
         on_disk: used.saturating_sub(held),
+        to_hibernate: in_memory
+            .and_then(|(active, inactive)| active.checked_add(inactive)?.checked_add(used)),
     })
 }
 
@@ -62,6 +75,9 @@ pub fn reading(meminfo: &str) -> Option<Reading> {
 pub struct Peak {
     pub used: u64,
     pub on_disk: u64,
+    /// None for a day a guard from before it was read kept.
+    #[serde(default)]
+    pub to_hibernate: Option<u64>,
 }
 
 /// Each day's most, by the day in UTC as `2026-12-09`.
@@ -107,6 +123,14 @@ pub fn note(peaks: &mut Peaks, now: f64, reading: Reading) -> bool {
             *kept = read;
             changed = true;
         }
+    }
+    if let Some(read) = reading.to_hibernate
+        && peak
+            .to_hibernate
+            .is_none_or(|kept| read >= kept.saturating_add(STEP))
+    {
+        peak.to_hibernate = Some(read);
+        changed = true;
     }
     changed
 }

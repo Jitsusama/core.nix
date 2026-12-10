@@ -1439,10 +1439,18 @@ or launchd, and [`home.nix`][2] the account's.
   keeps each day's most in its state folder's `swap.json`, thirty days of
   them by the day in UTC: swap in use (`SwapTotal` less `SwapFree`) and
   the part written to the disk (that less `Zswapped`, which zswap still
-  holds compressed in memory). A day keeps its first reading and then
-  only one 64 MiB past its most, so a slow climb writes a few times.
-  `disk-guard account` says the most of each over the days kept, and its
-  JSON holds every day as `swap_peaks`. `src/swap.rs` holds it.
+  holds compressed in memory). Beside them it keeps the day's most of
+  what a hibernation begun then would have had to hold, since that is
+  what decides how small the file may be: programs' memory in RAM
+  (`Active(anon)` and `Inactive(anon)`, tmpfs's pages among them) and
+  swap in use, summed at one reading, as every page not in the image is
+  swapped first and the image is written beside it. The figure is read
+  against the file's size less the machine's memory. A day keeps its
+  first reading and then only one 64 MiB past its most, so a slow climb
+  writes a few times. `disk-guard account` says the most of each over
+  the days kept, and its JSON holds every day as `swap_peaks`, a day
+  from before the sum was read holding none for it (`to_hibernate_bytes`
+  null). `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
   desktop and `disk-guard status` read. A thread of its own writes it

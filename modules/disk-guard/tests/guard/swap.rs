@@ -12,8 +12,12 @@ const DAY: f64 = 86_400.0;
 const DECEMBER_9: f64 = 1_796_774_400.0;
 
 /// What a kernel with a 128 GiB swap file says, 32 GiB of it in use and
-/// 8 GiB of that still compressed in memory.
+/// 8 GiB of that still compressed in memory, beside 48 GiB of programs'
+/// memory in RAM.
 const MEMINFO: &str = "MemTotal:       130903140 kB\n\
+                       Active(anon):    41943040 kB\n\
+                       Inactive(anon):   8388608 kB\n\
+                       Active(file):    20971520 kB\n\
                        SwapCached:       1203392 kB\n\
                        SwapTotal:      134217724 kB\n\
                        SwapFree:       100663292 kB\n\
@@ -26,9 +30,20 @@ fn swap_in_use_is_its_total_less_whats_free_and_zswaps_share_isnt_on_the_disk() 
         reading(MEMINFO),
         Some(Reading {
             used: 32 * GIB,
-            on_disk: 24 * GIB
+            on_disk: 24 * GIB,
+            to_hibernate: Some(80 * GIB),
         }),
-        "in bytes, from the kernel's KiB"
+        "in bytes, from the kernel's KiB, with programs' memory beside what's swapped"
+    );
+    let unsaid = MEMINFO.replace("Inactive(anon):   8388608 kB\n", "");
+    assert_eq!(
+        reading(&unsaid),
+        Some(Reading {
+            used: 32 * GIB,
+            on_disk: 24 * GIB,
+            to_hibernate: None,
+        }),
+        "a part of programs' memory unsaid leaves no sum, and swap as it reads"
     );
     let without = MEMINFO.replace("Zswapped:         8388608 kB\n", "");
     assert_eq!(
@@ -47,7 +62,55 @@ fn a_machine_with_no_swap_or_no_such_lines_has_no_reading() {
 }
 
 fn read(used: u64, on_disk: u64) -> Reading {
-    Reading { used, on_disk }
+    Reading {
+        used,
+        on_disk,
+        to_hibernate: None,
+    }
+}
+
+/// A reading with `held` to hibernate, and little swap in use.
+fn holding(held: u64) -> Reading {
+    Reading {
+        to_hibernate: Some(held),
+        ..read(GIB, 0)
+    }
+}
+
+#[test]
+fn a_day_keeps_the_most_a_hibernation_would_have_held_at_one_moment() {
+    let mut peaks = Peaks::new();
+    let noon = DECEMBER_9 + DAY / 2.0;
+    // Kept by a guard from before the sum was read: the day has none.
+    assert!(note(&mut peaks, noon, read(GIB, 0)), "a day's first");
+    assert_eq!(peaks["2026-12-09"].to_hibernate, None, "none was read");
+    assert!(
+        note(&mut peaks, noon + 30.0, holding(60 * GIB)),
+        "the first read of a day begun without one is kept"
+    );
+    assert!(
+        !note(&mut peaks, noon + 60.0, holding(60 * GIB + STEP - 1)),
+        "a climb under a step isn't written"
+    );
+    assert!(
+        !note(&mut peaks, noon + 90.0, read(GIB, 0)),
+        "a reading without the sum leaves the day's most standing"
+    );
+    assert!(
+        note(&mut peaks, noon + 120.0, holding(60 * GIB + STEP)),
+        "a whole step past the most is the new most"
+    );
+    assert_eq!(
+        peaks["2026-12-09"].to_hibernate,
+        Some(60 * GIB + STEP),
+        "the day's most"
+    );
+    assert!(note(&mut peaks, noon + DAY, holding(GIB)), "the next day");
+    assert_eq!(
+        peaks["2026-12-10"].to_hibernate,
+        Some(GIB),
+        "a day of its own, though less than the day before"
+    );
 }
 
 #[test]
@@ -74,6 +137,7 @@ fn a_day_keeps_its_first_reading_and_then_only_one_that_passes_its_most_by_a_ste
     let kept = Peak {
         used: 4 * GIB + STEP,
         on_disk: GIB + STEP,
+        to_hibernate: None,
     };
     assert_eq!(
         peaks,
@@ -119,6 +183,7 @@ fn a_keeper_writes_a_days_most_and_the_next_guard_goes_on_from_it() {
     let most = Peak {
         used: 32 * GIB,
         on_disk: 24 * GIB,
+        to_hibernate: Some(80 * GIB),
     };
     assert_eq!(load(&state)["2026-12-09"], most, "kept in the state folder");
     // A guard started again reads less in use, then more the next day.
@@ -207,8 +272,11 @@ mod said {
         let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
         assert_eq!((code, err.as_str()), (0, ""), "{out}");
         let most = "Over the 2 days kept, the most swap in use was 32.0 GiB (2026-12-09) and the \
-                    most written to the disk was 24.0 GiB (2026-12-09).";
-        assert!(out.contains(most), "{out}");
+                    most written to the disk was 24.0 GiB (2026-12-09). The most a hibernation \
+                    would have had to hold, programs' memory and what was swapped at one \
+                    moment, was 80.0 GiB (2026-12-09).";
+        let prose = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(prose.contains(most), "{out}");
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
         let said: Value = serde_json::from_str(&out).unwrap();
         let peaks = said["swap_peaks"].as_array().unwrap();
@@ -216,6 +284,26 @@ mod said {
         assert_eq!(peaks[1]["day"], "2026-12-10", "oldest first: {out}");
         assert_eq!(peaks[1]["used_bytes"], 16_u64 << 30, "{out}");
         assert_eq!(peaks[1]["on_disk_bytes"], 8_u64 << 30, "{out}");
+        assert_eq!(peaks[1]["to_hibernate_bytes"], 64_u64 << 30, "{out}");
+    }
+
+    #[test]
+    fn days_kept_before_a_hibernations_sum_was_read_say_swaps_most_alone() {
+        let machine = kept();
+        // As a guard from before the sum was read kept them.
+        let before = r#"{"2026-12-08": {"used": 1073741824, "on_disk": 0}}"#;
+        write_file(&machine.env.state.join("swap.json"), before);
+        let (code, out, _) = machine.run(&format!("account {}", machine.root.display()));
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("On the one day kept"), "{out}");
+        assert!(!out.contains("hibernation"), "no day holds one: {out}");
+        let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
+        let said: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(
+            said["swap_peaks"][0]["to_hibernate_bytes"],
+            Value::Null,
+            "{out}"
+        );
     }
 
     #[test]

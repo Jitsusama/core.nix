@@ -487,6 +487,8 @@ def test_the_accounts_guard_keeps_the_days_most_swap_in_use(laid_out: BaseMachin
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     assert len(said["swap_peaks"]) == 1, said
     assert said["swap_peaks"][0]["day"] == laid_out.succeed("date -u +%F").strip(), said
+    # Programs' memory is never nothing, so the sum passes swap in use.
+    assert said["swap_peaks"][0]["to_hibernate_bytes"] > said["swap_peaks"][0]["used_bytes"], said
     assert said["swap_files"][0]["bytes"] == 64 * MIB - 4096, said
 
 
