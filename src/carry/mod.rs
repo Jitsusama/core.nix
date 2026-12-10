@@ -3260,6 +3260,8 @@ mod tests {
         /// Whether the node carries on, with the last session told, every
         /// session its steer names `with`, as one new enough to does.
         carrying_with: bool,
+        /// The session, by address, the node refuses to tell, and why.
+        untold: Option<(String, String)>,
         /// The sessions, by id, no quest's record holds; the record of
         /// the quest holds every other.
         unheld: BTreeSet<String>,
@@ -3467,6 +3469,9 @@ mod tests {
             self.boot.clone()
         }
         fn steer(&mut self, address: &str, steer: Value) -> Result<Told, String> {
+            if let Some((_, why)) = self.untold.as_ref().filter(|(one, _)| one == address) {
+                return Err(why.clone());
+            }
             // A session's carry of itself is proved as its own, by the
             // address it is put to, as the node proves the asker.
             let by = if steer["act"] == "self-carry" {
@@ -6702,6 +6707,36 @@ mod tests {
              it carries on never twice, and the quest's trees left to it: {lines:?}"
         );
     }
+
+    // A node that refuses to tell the first session of a carry has
+    // told none, so the carry ends there and nothing has left.
+    #[test]
+    fn a_carry_refused_its_first_session_tells_none_and_ends_there() {
+        let mut realm = Realm {
+            by: Some("WCJQSG".to_owned()),
+            untold: Some(("BUSY01".to_owned(), STOPPED.to_owned())),
+            ..realm()
+        };
+        let (done, lines) = ordered(&mut realm);
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails at the push: {lines:?}"
+        );
+        assert_eq!(
+            last_said(&lines),
+            format!("BUSY01 wasn't told: {STOPPED}"),
+            "naming the one not told and why, and no other"
+        );
+        assert!(
+            realm.steered.is_empty() && realm.shared.is_empty() && realm.started.is_empty(),
+            "no session after it is told, and nothing is shared or started: {lines:?}"
+        );
+    }
+
+    /// Why a node refuses an agent's order under the person's stop,
+    /// as a stand-in says it here.
+    const STOPPED: &str = "the person stopped agents' starts on skiff";
 
     #[test]
     fn a_carry_waiting_names_each_session_and_its_done_file_once() {
