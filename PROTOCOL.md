@@ -4531,12 +4531,15 @@ Three seams shape a link:
   whose far end says another has why it is refused kept
   under no name. Nor is a machine this node made under
   that name, or finds made in its book under it, linked,
-  started again or named a room: a start whose make a
-  provider names so is refused and the provider asked to
+  started again or named a room, and one the book holds
+  that was a room before is one no longer as the node
+  starts, or the log says it stays one: a start whose make
+  a provider names so is refused and the provider asked to
   release the machine, and one it doesn't release, which
   the log alone says, or the book holds from before, ends
   at its time; each is let go in the book alone, which the
-  log says, whatever the realm lists under the name, with
+  log says, of one that ends at its time only once the
+  book does, whatever the realm lists under the name, with
   no leaving said, no way's name moved under the name and
   no ledger letting go of the name as the node was told it.
   The node's own dials

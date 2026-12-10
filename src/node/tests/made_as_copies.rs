@@ -9,9 +9,13 @@
 //! the name, since what stands under that name is that one
 //! machine's. One its provider doesn't release still stands, so
 //! the book keeps it until its time, when it is let go in the book
-//! whatever the realm lists under the name. The name is named no
-//! room, and only the name as the node was told it, letter for
-//! letter, is one the ledgers never let go of.
+//! whatever the realm lists under the name, which the log says
+//! once the book does. The name is named no room, which the log
+//! says as it does of any ask refused, one that stood among the
+//! rooms from before is taken out as the node finds its make, or
+//! said to stay where the rooms can't be written again, and
+//! only the name as the node was told it, letter for letter, is one
+//! the ledgers never let go of.
 //!
 //! The row of our own review of the change that guarded that name
 //! by the node's word of it (8 December 2026): the page said nothing
@@ -451,9 +455,20 @@ async fn a_start_refused_for_that_name_is_answered_before_its_make_is_released()
     let asking = ask(socket.clone(), start_reaching_basin());
     let started = tokio::time::timeout(PATIENCE, asking).await;
 
+    let Ok(Err(why)) = started else {
+        panic!("the start is refused as the make answers: {started:?}");
+    };
     assert!(
-        matches!(started, Ok(Err(_))),
-        "the start is refused as the make answers: {started:?}"
+        why.contains("names wren") && why.contains("keeps copies"),
+        "and is told why: {why}"
+    );
+    // An answer that waited the release out comes only once the
+    // release was given up on, which the log says first. The node
+    // runs on this test's one thread, so what it says is read here.
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains("wasn't released")),
+        "its release was not waited for: {said:?}"
     );
     let book = Book::at(socket.with_file_name("made.jsonl"));
     let stands = || {
@@ -474,4 +489,223 @@ async fn a_start_refused_for_that_name_is_answered_before_its_make_is_released()
         .await
         .expect("the book says it was let go once it was released");
     assert!(released.exists(), "which its provider was asked for");
+}
+
+// A make named a room before its node was told that name: every
+// agent's work would else be sent to a machine this node links no
+// more, until its time.
+#[test]
+fn a_make_under_that_name_that_was_a_room_is_one_no_longer_as_the_node_finds_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    // Named in other letters, as a provider may say it. The make
+    // beside it names no asker, so no start names it a room anew:
+    // it stays one only where it was left one.
+    for name in ["Wren", "tern"] {
+        book.made(&made_by(LENDER, name, a_day_out()))
+            .expect("the make is kept");
+        book.name_room(name).expect("it is named a room");
+    }
+    let store = told_wren_keeps_copies();
+    let (to_dial, _dials) = mpsc::unbounded_channel();
+
+    // A second start finds it a room no more, and says nothing again.
+    for _start in 0..2 {
+        redial_standing(&book, &[LENDER.to_owned()], &store, &to_dial);
+    }
+
+    assert_eq!(
+        book.agent_rooms(),
+        std::collections::BTreeSet::from(["tern".to_owned()]),
+        "the make under that name is a room no longer, and one of another name stays one"
+    );
+    let said = crate::lines::said();
+    let told = said
+        .iter()
+        .filter(|line| line.starts_with("Wren is a room no longer, since it was made under"));
+    assert_eq!(told.count(), 1, "which the log says, once: {said:?}");
+}
+
+// A rooms file that reads and can't be written again, as a link to
+// one is: the name stays, and the log says so, since nothing else
+// would.
+#[test]
+fn a_make_under_that_name_that_cant_be_taken_out_of_the_rooms_is_said_to_stay_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    book.made(&made_by(LENDER, "wren", a_day_out()))
+        .expect("the make is kept");
+    fs::write(dir.path().join("rooms-kept"), "wren\n").expect("the rooms are written");
+    std::os::unix::fs::symlink(
+        dir.path().join("rooms-kept"),
+        dir.path().join(made::AGENT_ROOMS),
+    )
+    .expect("the rooms file is a link");
+    let store = told_wren_keeps_copies();
+    let (to_dial, _dials) = mpsc::unbounded_channel();
+
+    redial_standing(&book, &[LENDER.to_owned()], &store, &to_dial);
+
+    assert!(
+        book.agent_rooms().contains("wren"),
+        "the name is read a room still"
+    );
+    let said = crate::lines::said();
+    assert!(
+        said.iter()
+            .any(|line| line.starts_with("wren stays named a room, though made under")),
+        "which the log says: {said:?}"
+    );
+}
+
+// The bound is the one any make is let go by, and the book's reason
+// is the make's own: no link was ever asked to reach it.
+#[test]
+fn a_make_under_that_name_is_booked_let_go_past_the_bound_alone_and_for_what_it_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    let now = jiff::Timestamp::now();
+    let minute = jiff::SignedDuration::from_mins(1);
+    let wren = made_by(LENDER, "wren", now - ENDED_LET_GO_AFTER + minute);
+    // A make of another name beside it, which no link reached.
+    let osprey = made_by(LENDER, "osprey", now - ENDED_LET_GO_AFTER + minute);
+    for made in [&wren, &osprey] {
+        book.made(made).expect("the make is kept");
+    }
+    let store = told_wren_keeps_copies();
+
+    let early = let_go_ended(&book, &store, now, |_| false);
+
+    assert!(
+        early.is_empty() && book.standing().expect("the book reads").made.len() == 2,
+        "a minute short of the bound both still stand: {early:?}"
+    );
+    assert!(
+        !crate::lines::said()
+            .iter()
+            .any(|line| line.starts_with("wren, made under the name")),
+        "and nothing is said of it"
+    );
+
+    let late = let_go_ended(&book, &store, now + minute + minute, |_| false);
+
+    assert_eq!(
+        late,
+        vec![wren, osprey],
+        "a minute past it, each is booked as let go"
+    );
+    let kept = fs::read_to_string(dir.path().join("made.jsonl")).expect("the book's lines");
+    let why = |name: &str| {
+        kept.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|line| line["released"]["machine"] == name)
+            .and_then(|line| line["released"]["why"].as_str().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    assert!(
+        why("wren").contains("made under the name of the machine that keeps copies")
+            && !why("wren").contains("no link reached it"),
+        "the one under that name for what it was, and not as one no link reached: {kept}"
+    );
+    assert_eq!(
+        why("osprey"),
+        "its time was up and no link reached it",
+        "and the other as any make no link reached"
+    );
+}
+
+// Said before the book was written, the line told of a book that
+// said no such thing, each minute anew.
+#[test]
+fn a_make_under_that_name_is_said_let_go_in_the_book_only_once_the_book_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    let now = jiff::Timestamp::now();
+    let wren = made_by(LENDER, "wren", now - jiff::SignedDuration::from_hours(1));
+    book.made(&wren).expect("the make is kept");
+    let kept = dir.path().join("made.jsonl");
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o400)).expect("made read-only");
+    if fs::OpenOptions::new().append(true).open(&kept).is_ok() {
+        println!("skipped: this user writes a file whatever its mode");
+        return;
+    }
+    let store = told_wren_keeps_copies();
+
+    let_go_ended(&book, &store, now, |_| false);
+
+    let said = crate::lines::said();
+    assert!(
+        said.iter()
+            .any(|line| line.starts_with("wren at ") && line.contains("the book doesn't say so")),
+        "that the book couldn't be written is said: {said:?}"
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|line| line.contains("was let go in the book alone")),
+        "and not that the make was let go in it: {said:?}"
+    );
+    assert_eq!(
+        book.standing().expect("the book reads").made.len(),
+        1,
+        "so it stands for the next minute to try"
+    );
+}
+
+#[tokio::test]
+async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
+    use crate::wire::RoomsAct;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = made_for(dir.path(), &[]);
+    shared.store.tell_copies(Some("tern"));
+    // One its provider didn't release, which so stands in the book.
+    let mut tern = made_by(LENDER, "tern", a_day_out());
+    tern.asker = Some("ASKER1".to_owned());
+    shared.book.made(&tern).expect("the make is kept");
+
+    let refused = shared
+        .rooms_asked_by(RoomsAct::Add, Some("tern".to_owned()), "ASKER1")
+        .await;
+
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|said| said.contains("keeps copies")),
+        "the name as the node was told it is named no room: {refused:?}"
+    );
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| {
+            line.starts_with("ASKER1 asked to name tern a room, refused: ")
+                && line.contains("keeps copies")
+        }),
+        "which the log says, with who asked and why: {said:?}"
+    );
+}
+
+// Only naming is refused: taking a name out sends work back to the
+// machines it would go to anyway, so that name is taken out as any.
+#[tokio::test]
+async fn that_name_is_taken_out_of_the_rooms_as_any_is() {
+    use crate::wire::RoomsAct;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = made_for(dir.path(), &[]);
+    shared.store.tell_copies(Some("tern"));
+    for name in ["tern", "wren"] {
+        shared.book.name_room(name).expect("it is named a room");
+    }
+
+    let left = shared
+        .rooms_asked_by(RoomsAct::Remove, Some("tern".to_owned()), "ASKER1")
+        .await;
+
+    assert!(
+        matches!(left, Ok(Response::Rooms { ref rooms }) if rooms == &["wren"]),
+        "it is a room no longer, as asked: {left:?}"
+    );
+    assert_eq!(
+        shared.book.agent_rooms(),
+        std::collections::BTreeSet::from(["wren".to_owned()]),
+        "and the file says so"
+    );
 }
