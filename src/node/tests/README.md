@@ -446,6 +446,13 @@ areas sharing one would hide one from a reader:
   A carry's line keeps the steps its session's harness says it
   believes, over any word handed it, and of them only those this
   node knows.
+- `stop_let_go.rs`: a carry a node carried on whose start the
+  person's stop of agents' starts refused on the node's own
+  machine. The start began nowhere, so the carry is kept failed
+  with no start sent; the stop refuses the start that brings its
+  session back too, which is told and kept as owed; and the first
+  look once the stop is let go brings it back, asks it to go on and
+  tells of it, once.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

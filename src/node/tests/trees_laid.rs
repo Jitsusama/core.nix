@@ -100,9 +100,11 @@ async fn a_room_holding_all_it_may_starts_the_quests_own_trees_a_proved_end_rela
 // the room may fill meanwhile. The room's node then refuses the
 // session's arrival in the words it refuses any start with before
 // it begins it, which the node that asked reads as nothing begun
-// there: so it keeps the carry as failed with no start sent and
-// runs the session again where it was, as it does where the machine
-// a start went to declined it in those words. The room's maker is
+// there: so, where no other start of the carry began, which a
+// whole carry's start of its quest's own trees may, it keeps the
+// carry as failed with no start sent and runs the session again
+// where it was, as it does where the machine a start went to
+// declined it in those words. The room's maker is
 // answered them bare; a room beside, whose relay a room no person
 // works on takes as an agent's, is answered them behind why it was
 // taken so, and they read the same. Either way the room's holder
