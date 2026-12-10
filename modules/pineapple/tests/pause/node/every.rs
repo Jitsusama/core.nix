@@ -6,23 +6,23 @@ use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, WAITS, unreached};
+use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, unreached};
 use pineapple::pause::{self, AT_ONCE};
 use serde_json::json;
 
 use super::super::ahead::Peeking;
 use super::super::carry::{gave, heard, keep};
-use super::super::realms::{ANSWER_LOST, LINK_DOWN, NO_LINKS};
+use super::super::realms::{ANSWER_LOST, LINK_DOWN};
 use super::super::{Machine, asked_with, json, machine, resumed, scratch};
 use super::sent::{Ticking, noted_at_first_put};
 use super::{NAME, OLDER_HERE, look, naming, runs_on, sent_to};
 
 /// The id Joel's stop on everything goes by in these cases.
-const ALL: &str = "stop-all-1";
+pub(super) const ALL: &str = "stop-all-1";
 
 /// How many times `machine`'s node was asked to keep a copy of the
 /// stop on everything.
-fn keeps_at(here: &Machine, machine: &str) -> usize {
+pub(super) fn keeps_at(here: &Machine, machine: &str) -> usize {
     asked_with(here, &format!("mycelium stops keep -- {machine} "))
         .iter()
         .filter(|asked| asked.contains(ALL))
@@ -31,7 +31,7 @@ fn keeps_at(here: &Machine, machine: &str) -> usize {
 
 /// Whether the room's node holds the stop on everything as standing,
 /// and when its copy says it was sent; nothing where it holds none.
-fn at_room(here: &Machine) -> Option<(bool, u64)> {
+pub(super) fn at_room(here: &Machine) -> Option<(bool, u64)> {
     let held = here.kept.get(&("room".to_owned(), ALL.to_owned()))?;
     Some((held["resumed"].is_null(), held["sent"].as_u64()?))
 }
@@ -167,42 +167,6 @@ fn a_room_given_a_stop_on_everything_by_the_carrier_is_given_its_resume_and_its_
 }
 
 #[test]
-fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_once_and_never_run() {
-    let state = scratch("node-every-unkept");
-    let mut here = machine();
-    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
-    let named = naming(&["bare", "odd"]);
-    let mut carrier = Carrier::default();
-
-    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
-
-    assert_eq!(
-        (
-            gives,
-            keeps_at(&here, "bare"),
-            keeps_at(&here, "odd"),
-            runs_on(&here, "bare"),
-            runs_on(&here, "odd"),
-            state.join(format!("carried/{ALL}.json")).exists(),
-            unreached(&state, ALL),
-        ),
-        (vec![], 1, 1, 0, 0, false, Vec::<String>::new()),
-        "a machine whose node keeps no stops, and one that takes no word of this \
-         machine's, are each asked once and run nothing: the press's run is the \
-         press's own, so neither is noted, told of or named as lacking the stop"
-    );
-
-    let again = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
-
-    assert_eq!(
-        (again, keeps_at(&here, "bare"), keeps_at(&here, "odd")),
-        (vec![], 1, 1),
-        "and neither is asked again while this daemon runs"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
 fn a_machine_the_press_says_holds_the_stop_is_left_to_it_though_the_carrier_lists_it() {
     let state = scratch("node-every-pressed");
     let named = naming(&["room"]);
@@ -307,34 +271,6 @@ fn a_machine_known_to_take_a_run_is_asked_nothing_of_a_stop_on_everything() {
         (gives, keeps_at(&here, "bare"), runs_on(&here, "bare")),
         (vec![], 0, 1),
         "its node isn't asked for the stop on everything, and nothing more is run"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_noted_machine_whose_node_takes_no_act_at_a_stop_on_everythings_end_is_forgotten() {
-    let state = scratch("node-every-end-unkept");
-    let note = state.join(format!("carried/{ALL}.json"));
-    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
-    let held = json!({"machines": [
-        {"machine": "bare", "realm": null, "asked": false, "holds": {"id": ALL}},
-    ], "sent": 5});
-    fs::write(&note, held.to_string()).expect("a note of a stop kept here no longer");
-    let (mut here, unnamed) = (machine(), naming(&[]));
-
-    let told = look(&mut Carrier::default(), &unnamed, &state, 9_000, &mut here);
-
-    assert_eq!(
-        (
-            told,
-            keeps_at(&here, "bare"),
-            runs_on(&here, "bare"),
-            note.exists()
-        ),
-        (vec![], 1, 0, false),
-        "its node is asked the end once and nothing is run there: the machine itself \
-         now says the act isn't for it, as one made anew under the name does, so it \
-         is forgotten with nothing told"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -704,75 +640,4 @@ fn a_room_is_given_a_stop_on_everything_whose_press_couldnt_write_what_it_pauses
         );
         let _ = fs::remove_dir_all(&state);
     }
-}
-
-#[test]
-fn a_machine_out_of_reach_that_then_says_the_act_isnt_for_it_waits_on_nothing() {
-    let state = scratch("node-every-woke");
-    let mut here = machine();
-    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
-    let named = naming(&["odd"]);
-    let mut carrier = Carrier::default();
-    here.unreached = Some(NO_LINKS);
-    look(&mut carrier, &named, &state, 1_000, &mut here);
-    carrier.keep(&state).expect("keeps who waits");
-    let waits = || fs::read_to_string(state.join(WAITS)).unwrap_or_default();
-    assert_eq!(
-        (unreached(&state, ALL), waits().contains("\"odd\"")),
-        (vec!["odd".to_owned()], true),
-        "with no link, the machine is named as lacking the stop and waits a minute"
-    );
-    here.unreached = None;
-
-    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
-    carrier.keep(&state).expect("keeps who waits");
-
-    assert_eq!(
-        (
-            gives,
-            unreached(&state, ALL),
-            state.join(format!("carried/{ALL}.json")).exists(),
-            waits().contains("\"odd\""),
-        ),
-        (vec![], vec![], false, false),
-        "once it answers that the act isn't for it, it is left out, named no longer, \
-         and, having answered, waits on nothing: {}",
-        waits()
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_noted_machine_out_of_reach_at_its_end_that_then_says_the_act_isnt_for_it_waits_on_nothing() {
-    let state = scratch("node-every-end-woke");
-    let note = state.join(format!("carried/{ALL}.json"));
-    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
-    let held = json!({"machines": [
-        {"machine": "odd", "realm": null, "asked": false, "holds": {"id": ALL}},
-    ], "sent": 5});
-    fs::write(&note, held.to_string()).expect("a note of a stop kept here no longer");
-    let (mut here, unnamed) = (machine(), naming(&[]));
-    let mut carrier = Carrier::default();
-    here.unreached = Some(NO_LINKS);
-    look(&mut carrier, &unnamed, &state, 1_000, &mut here);
-    carrier.keep(&state).expect("keeps who waits");
-    let waits = || fs::read_to_string(state.join(WAITS)).unwrap_or_default();
-    assert_eq!(
-        (note.exists(), waits().contains("\"odd\"")),
-        (true, true),
-        "with no link its end stays owed and the machine waits"
-    );
-    here.unreached = None;
-
-    let told = look(&mut carrier, &unnamed, &state, 1_000 + AGAIN_MS, &mut here);
-    carrier.keep(&state).expect("keeps who waits");
-
-    assert_eq!(
-        (told, note.exists(), waits().contains("\"odd\"")),
-        (vec![], false, false),
-        "once it answers that the act isn't for it, it is forgotten and, having \
-         answered, waits on nothing: {}",
-        waits()
-    );
-    let _ = fs::remove_dir_all(&state);
 }

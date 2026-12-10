@@ -11,10 +11,17 @@
 //! machines it writes the record, refuses agents' starts and leaves
 //! the marks its resume reads (src/pause/stop.sh), which only the
 //! press's steps ask and undo. So a machine whose node says the act
-//! isn't for it is asked no run: it is noted as holding nothing and
-//! asked nothing more of that stop while this daemon runs. One of Joel's
-//! own that the press didn't reach is stopped by nothing here, as
-//! before, until a resume and a new stop.
+//! isn't for it is asked no run: it is noted as holding nothing,
+//! told of in one line ([`LeftOut`]) and asked nothing more of that
+//! stop for an hour, when it is asked once more, since a name can be
+//! made again as a machine for agents. One of Joel's own that the
+//! press didn't reach is stopped by nothing here, as before, until a
+//! resume and a new stop; the line says it was left out. One noted as
+//! holding a copy it took from here that then answers so, at the
+//! stop's resume or end, is forgotten as well, and its line warns
+//! that the copy may stand and names the drop a person ends it by:
+//! whether a node that kept a copy can come to answer so is
+//! mycelium's to say, and nothing else here would tell of it.
 //!
 //! Each machine the press's record names as holding the stop
 //! (`held`, src/pause/beyond.rs) is left to the press, and to its
@@ -30,6 +37,21 @@
 //! which each try of the resume notes back: a resume by either road
 //! follows whatever the other put before it, and a node asked by both
 //! keeps the same record twice.
+//!
+//! The press keeps the stop's record first and notes whom it reached
+//! last, holding the pause folder's lock from before the one to after
+//! the other, and a resume typed holds it while it asks each machine.
+//! A look that gave a room the stop in between would stamp its copy
+//! after the press's, whose own keep the room's node would then
+//! refuse, and Joel would be told a stopped room couldn't be stopped.
+//! So a look leaves a stop on everything alone while that lock is
+//! held (`under_way`), but for one that stands whose press has noted
+//! whom it reached, which is given through any holder: the daemon's
+//! own look holds the lock for a moment every few seconds. What that
+//! costs is a look, five seconds, for a stop pressed elsewhere or cut
+//! off, or a resume, that meets a holder. A look that read the stop
+//! as standing just before its resume was typed may still put its
+//! copy after the resume's, which the next look mends.
 //!
 //! An answer that the act isn't for the machine leaves it out for good
 //! only where the machine itself said so, of what it is from ask to
@@ -68,10 +90,10 @@ use serde_json::Value;
 
 use super::super::beyond::HELD;
 use super::super::reach::{self, Reached};
-use super::super::{AT_ONCE, PAUSED, Runs, unstarted};
+use super::super::{AT_ONCE, PAUSED, Runs, held_now, unstarted};
 use super::node::{self, Act, Answer};
 use super::note::Note;
-use super::{Carrier, Failed, Here};
+use super::{AGAIN_MOST_MS, Carrier, Failed, Gift, Here, LeftOut, stands};
 
 /// How the ids Joel's stop on everything goes by begin
 /// (src/pause/mod.rs).
@@ -79,12 +101,37 @@ const STOP_ALL: &str = "stop-all-";
 
 /// What is told of an answer that the act isn't for a machine which
 /// says nothing lasting of it and came with no words of whose it was.
+/// No status mycelium gives reaches this today: each that says the
+/// act isn't for the machine either lasts or comes with words.
 const UNSAID: &str = "the act wasn't put to its node, by an answer that says nothing lasting \
                       of the machine";
+
+/// What a machine that answered made of what was put to it.
+pub(super) enum Put {
+    /// It holds what was asked.
+    Kept,
+    /// The act isn't for it, by its own answer, in its node's words
+    /// where it came with any.
+    NotForIt(Option<String>),
+}
 
 /// Whether the stop kept under `name` is one of Joel's on everything.
 pub(super) fn is(name: &str) -> bool {
     name.starts_with(STOP_ALL)
+}
+
+/// Whether `record`, kept under `name`, is a stop on everything to
+/// leave alone this look, its press or its resume being under way
+/// for all that can be told (the file's header): the pause folder
+/// under `state` is held, and the stop is resumed, or stands with no
+/// note yet of whom its press reached. The lock is asked last, so a
+/// press that ended since its record was read is seen as ended.
+pub(super) fn under_way(state: &Path, name: &str, record: &Value) -> bool {
+    if !is(name) {
+        return false;
+    }
+    let noted = pressed(state, name).is_some_and(|pressed| pressed.get(HELD).is_some());
+    !(stands(record) && noted) && held_now(state)
 }
 
 /// What the press of the stop kept under `name` noted of it under
@@ -121,7 +168,7 @@ pub(super) fn floor(state: &Path, name: &str) -> u64 {
 /// Asks the node of each machine `at` names, through `mycelium`, for
 /// `act` on the stop on everything kept under `name`, [`AT_ONCE`] at a
 /// time, and runs nothing: answers, in the order named, whether each
-/// kept the copy, false where the machine itself said the act isn't
+/// kept the copy, or the machine itself said the act isn't
 /// for it; an answer so that says nothing lasting of the machine
 /// ([`Answer::Unkept`]) is a failure of this stop alone that sent
 /// nothing, as where the client here couldn't start. The
@@ -136,7 +183,7 @@ fn give(
     at: &[Reached],
     (name, act): (&str, Act<'_>),
     sent: &mut u64,
-) -> Vec<Result<bool, Failed>> {
+) -> Vec<Result<Put, Failed>> {
     let unstarted = unstarted(mycelium);
     let mut answers = Vec::new();
     for (before, lot) in at.chunks(AT_ONCE).enumerate() {
@@ -149,8 +196,8 @@ fn give(
             .collect();
         let read = node::all(runs, mycelium, &acts).into_iter().map(|answer| {
             match node::read(answer, &unstarted) {
-                Answer::Done => Ok(true),
-                Answer::Unkept(_, true) => Ok(false),
+                Answer::Done => Ok(Put::Kept),
+                Answer::Unkept(said, true) => Ok(Put::NotForIt(said)),
                 Answer::Unkept(said, false) => Err(Failed {
                     why: said.unwrap_or_else(|| UNSAID.to_owned()),
                     never_ran: false,
@@ -168,8 +215,8 @@ fn give(
 impl Carrier {
     /// Those of `machines` a standing stop kept under `name` goes to:
     /// each, but for Joel's stop on everything, which goes to none its
-    /// press holds as asked, none whose node said the act isn't for it
-    /// and none known to take a run.
+    /// press names as holding it, none whose node said the act isn't
+    /// for it within the hour and none known to take a run.
     pub(super) fn reached(&self, state: &Path, name: &str, machines: &[Reached]) -> Vec<Reached> {
         if !is(name) {
             return machines.to_vec();
@@ -182,7 +229,7 @@ impl Carrier {
                 !pressed.contains(&one.machine)
                     && !self
                         .unasked
-                        .contains(&(one.machine.clone(), name.to_owned()))
+                        .contains_key(&(one.machine.clone(), name.to_owned()))
                     && !runs(&one.machine)
             })
             .cloned()
@@ -192,8 +239,8 @@ impl Carrier {
     /// Asks each machine `at` names for `act` on the stop kept under
     /// `name`, of its node and then by a run where the act isn't for
     /// it (`node.rs`), and answers whether each holds what was asked:
-    /// false only of Joel's stop on everything, which is run nowhere,
-    /// where the act isn't for the machine.
+    /// only of Joel's stop on everything, which is run nowhere, that
+    /// the act isn't for the machine.
     pub(super) fn put(
         &mut self,
         here: Here<'_>,
@@ -201,26 +248,74 @@ impl Carrier {
         at: &[Reached],
         (name, act): (&str, Act<'_>),
         sent: &mut u64,
-    ) -> Vec<Result<bool, Failed>> {
+    ) -> Vec<Result<Put, Failed>> {
         match &here.plan.mycelium {
             Some(mycelium) if is(name) => give(here, runs, mycelium, at, (name, act), sent),
             _ => node::give(here, runs, at, name, act, &mut self.takers, sent)
                 .into_iter()
-                .map(|answer| answer.map(|()| true))
+                .map(|answer| answer.map(|()| Put::Kept))
                 .collect(),
         }
     }
 
-    /// Leaves `machine` out of what is noted in `note` of Joel's stop
-    /// on everything kept under `name`, and asks it nothing more of
-    /// it: the machine itself answered that the act isn't for it, as
-    /// one made anew under a name that held a copy does, so it holds
-    /// nothing of the stop and takes none by a run. It answered, so it
-    /// waits on nothing either.
-    pub(super) fn left_out(&mut self, note: &mut Note, machine: &str, name: &str) {
+    /// Leaves `target` out of what is noted in `note` of Joel's stop
+    /// on everything kept under `name`, as [`Carrier::leave_out`]
+    /// does, its node having said so, in `said`, of `gift`.
+    pub(super) fn left_out(
+        &mut self,
+        (here, note): (Here<'_>, &mut Note),
+        target: &Reached,
+        (name, gift): (&str, Gift),
+        said: Option<String>,
+    ) {
+        let held = note.holds(&target.machine).is_some_and(Value::is_object);
         note.machines
-            .retain(|(reached, _)| reached.machine != machine);
-        self.unasked.insert((machine.to_owned(), name.to_owned()));
-        self.again.remove(machine);
+            .retain(|(reached, _)| reached.machine != target.machine);
+        self.leave_out(here.at, target, (name, gift), said, held);
+    }
+
+    /// Asks `target` nothing more, for an hour from `at`, of Joel's
+    /// stop on everything kept under `name`: the machine itself
+    /// answered that `gift` of it isn't for it, in `said`, as one
+    /// made anew under a name that held a copy does, so it is taken
+    /// as holding nothing of the stop, and it takes none by a run. It
+    /// answered, so it waits on nothing either. It is kept for the
+    /// journal ([`Carrier::take_left_out`]), with whether it was
+    /// noted as holding a copy it took from here (`held`).
+    pub(super) fn leave_out(
+        &mut self,
+        at: u64,
+        target: &Reached,
+        (name, gift): (&str, Gift),
+        said: Option<String>,
+        held: bool,
+    ) {
+        let asked = (target.machine.clone(), name.to_owned());
+        self.unasked.insert(asked, at);
+        self.again.remove(&target.machine);
+        self.left_out.push(LeftOut {
+            name: name.to_owned(),
+            machine: target.machine.clone(),
+            realm: target.realm.clone(),
+            gift,
+            said,
+            held,
+        });
+    }
+
+    /// Each machine left out of a stop on everything since this was
+    /// last asked, for the journal to tell once.
+    pub fn take_left_out(&mut self) -> Vec<LeftOut> {
+        std::mem::take(&mut self.left_out)
+    }
+
+    /// Lets each machine left out be asked again: of a stop kept here
+    /// no longer, `stops` being those that are, and an hour after it
+    /// was left out, read at `at` and no later than that.
+    pub(super) fn ask_again(&mut self, stops: &[(String, Value)], at: u64) {
+        self.unasked.retain(|(_, name), left_at| {
+            *left_at = (*left_at).min(at);
+            stops.iter().any(|(kept, _)| kept == name) && at < left_at.saturating_add(AGAIN_MOST_MS)
+        });
     }
 }

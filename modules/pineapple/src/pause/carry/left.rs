@@ -1,0 +1,167 @@
+//! A machine left out of one of Joel's stops on everything, and the
+//! one journal line that tells of it. The carrier leaves a machine out
+//! where its node answers that the act isn't for it (carry/every.rs):
+//! nothing is run there in the act's place, since the press's run is
+//! the press's own, so the line is the only word anywhere that the
+//! machine was passed over. It is a warning in the two cases where
+//! agents' work may then run on or stay stopped with nothing here to
+//! change that.
+
+use super::Gift;
+use super::look::BROKE;
+use crate::pause::{one_line, typed};
+
+/// A machine left out of one of Joel's stops on everything, its node
+/// having answered that the act isn't for it: asked nothing more of
+/// the stop for an hour, and noted as holding nothing of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    /// The stop's file name here, without `.json`.
+    pub name: String,
+    /// The machine, by mycelium's name.
+    pub machine: String,
+    /// The realm it was asked in; none for mycelium's own default.
+    pub realm: Option<String>,
+    /// What was asked of it.
+    pub gift: Gift,
+    /// What its node said, where the answer came with words of whose
+    /// it was.
+    pub said: Option<String>,
+    /// Whether it was noted as holding a copy it took from here,
+    /// which may stand there still.
+    pub held: bool,
+}
+
+impl LeftOut {
+    /// The journal line for this, each part made plain as a line of
+    /// a give makes its own. It is told each time the machine is left
+    /// out, which for a stop is once an hour at most. It is a warning
+    /// where the machine's node said, of a stop, that it was told no
+    /// folder to keep one in, since a machine that takes this one's
+    /// word and keeps no stop runs its agents on, and where the
+    /// machine is noted as holding a copy it took from here: nothing
+    /// here resumes or ends that copy now, so the line names the drop
+    /// a person ends it by, each word as a shell takes it. Any other
+    /// is told plainly: one of Joel's own machines answers so each
+    /// time it is asked.
+    pub(super) fn line(&self) -> String {
+        let what = self.gift.said();
+        let machine = one_line(&self.machine, " ");
+        let name = one_line(&self.name, " ");
+        let said = self.said.as_deref().map_or_else(
+            || "its node takes no word of this machine's".to_owned(),
+            |said| one_line(said, BROKE),
+        );
+        let then = match self.gift {
+            Gift::Stop => {
+                "so no copy is given it from here, and it is asked again in an hour while \
+                 the stop stands"
+            }
+            Gift::Resume | Gift::Removal => "so it is asked nothing more of it",
+        };
+        let left = format!("left {machine} out of {what} {name}: {said}, {then}");
+        if !self.held {
+            let warned = self.gift == Gift::Stop && self.said.is_some();
+            return format!("{}{left}", if warned { "<4>" } else { "" });
+        }
+        let realm = self.realm.as_deref().map_or_else(String::new, |realm| {
+            format!(" --realm {}", typed(&one_line(realm, " ")))
+        });
+        format!(
+            "<4>{left}, though it is noted as holding a copy it took from here, which may \
+             stand there with nothing here to end it; a person ends such a copy by \
+             mycelium{realm} stops drop -- {} {}, from a machine whose mycelium has the act",
+            typed(&machine),
+            typed(&name)
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ASKED_AGAIN: &str = "so no copy is given it from here, and it is asked again in an \
+                               hour while the stop stands";
+    const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder";
+
+    fn left(machine: &str, gift: Gift, said: Option<&str>) -> LeftOut {
+        LeftOut {
+            name: "stop-all-1".to_owned(),
+            machine: machine.to_owned(),
+            realm: None,
+            gift,
+            said: said.map(str::to_owned),
+            held: false,
+        }
+    }
+
+    #[test]
+    fn a_machine_left_out_of_a_stop_is_told_plainly_unless_its_node_keeps_no_stops() {
+        assert_eq!(
+            left("mac", Gift::Stop, None).line(),
+            format!(
+                "left mac out of the stop stop-all-1: its node takes no word of this \
+                 machine's, {ASKED_AGAIN}"
+            ),
+            "a machine that takes no word of this one's, as each of Joel's own answers, \
+             is told plainly"
+        );
+        assert_eq!(
+            left("bare", Gift::Stop, Some(NO_FOLDER)).line(),
+            format!("<4>left bare out of the stop stop-all-1: {NO_FOLDER}, {ASKED_AGAIN}"),
+            "one that takes this machine's word and keeps no stop runs its agents on, \
+             so it is a warning, with its node's words"
+        );
+    }
+
+    #[test]
+    fn a_machine_left_out_of_a_resume_or_an_end_is_told_plainly_unless_it_held_a_copy() {
+        for (gift, what) in [
+            (Gift::Resume, "the resume of"),
+            (Gift::Removal, "the end of"),
+        ] {
+            assert_eq!(
+                left("bare", gift, Some("its node\nsaid no")).line(),
+                format!(
+                    "left bare out of {what} stop-all-1: its node; said no, so it is asked \
+                     nothing more of it"
+                ),
+                "with no copy noted there nothing is left standing, so it is told \
+                 plainly, its node's words on the one line"
+            );
+        }
+    }
+
+    #[test]
+    fn a_machine_left_out_while_noted_as_holding_a_copy_is_warned_of_with_its_drop() {
+        let held = LeftOut {
+            held: true,
+            ..left("room", Gift::Resume, None)
+        };
+        assert_eq!(
+            held.line(),
+            "<4>left room out of the resume of stop-all-1: its node takes no word of this \
+             machine's, so it is asked nothing more of it, though it is noted as holding a \
+             copy it took from here, which may stand there with nothing here to end it; a \
+             person ends such a copy by mycelium stops drop -- room stop-all-1, from a \
+             machine whose mycelium has the act",
+            "a copy that may stand with nothing here to end it is a warning that names \
+             the drop, in mycelium's own realm where none was asked"
+        );
+        let odd = LeftOut {
+            name: "it's all".to_owned(),
+            realm: Some("my realm".to_owned()),
+            held: true,
+            ..left("a room", Gift::Removal, None)
+        };
+        let line = odd.line();
+        assert!(
+            line.ends_with(
+                "by mycelium --realm 'my realm' stops drop -- 'a room' 'it'\\''s all', \
+                 from a machine whose mycelium has the act"
+            ),
+            "the realm asked in is named, and each word is as a shell takes it: {line}"
+        );
+    }
+}

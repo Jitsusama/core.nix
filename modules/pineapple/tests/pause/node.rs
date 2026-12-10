@@ -21,6 +21,8 @@ use super::{Machine, asked_with, json, machine, plan, scratch};
 mod all;
 mod ended;
 mod every;
+mod left_out;
+mod pressing;
 mod refused;
 mod sent;
 mod takers;
