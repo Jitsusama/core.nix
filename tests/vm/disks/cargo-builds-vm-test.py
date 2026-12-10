@@ -19,9 +19,11 @@ if TYPE_CHECKING:
 SERVICE = "cargo-builds.service"
 IMAGE = "/var/cache/cargo-builds.img"
 FOLDER = "/var/cache/cargo-builds"
-# The clock the nightly unit's asking reads, in its hours and out of them.
-NIGHT = "faketime '2026-12-10 03:00:00'"
-NOON = "faketime '2026-12-10 12:00:00'"
+# The clock the nightly unit's asking reads, which runs on from where it's
+# set: its hours' last minute, the minute before them and the one after.
+NIGHT = "faketime '2026-12-10 05:59:00'"
+EARLY = "faketime '2026-12-10 00:59:00'"
+NOON = "faketime '2026-12-10 06:00:00'"
 # A wait a unit's own program starts, which finds no command by its name alone.
 FOR_GOOD = "$(command -v sleep) infinity"
 
@@ -174,7 +176,7 @@ def test_an_image_using_over_a_quarter_of_its_size_waits_for_fewer_builds(up: Ba
     up.succeed(f"test -e {folder}/built && {script} detach {folder} && rm {image}")
 
 
-def test_a_mounted_image_is_copied_afresh_only_at_its_next_attach(up: BaseMachine) -> None:
+def test_an_attach_leaves_a_mounted_image_the_file_a_build_writes_to(up: BaseMachine) -> None:
     """Attached again while mounted, as a switch does, an image stays the file a build writes to."""
     script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
     image, folder = "/var/cache/held.img", "/mnt/held"
@@ -209,9 +211,11 @@ def test_a_mounted_image_nothing_holds_is_copied_afresh_where_it_stands(up: Base
     assert "left mounted" in held, f"under a build, it said: {held}"
     assert up.succeed(f"stat -c %i {image}") == file, "under a build, the image was copied"
     up.succeed(f"mountpoint -q {folder} && systemctl stop holder")
-    # By day, as when a laptop asleep at the timer's hour wakes, it's left for the night.
-    by_day = up.succeed(f"exec 7<{folder}/joel/kept; {NOON} {ask}")
-    assert by_day == "", f"by day, it said: {by_day}"
+    # By day, as when a laptop asleep at the timer's hour wakes, it says it waits for night.
+    for clock in (EARLY, NOON):
+        by_day = up.succeed(f"exec 7<{folder}/joel/kept; {clock} {ask}")
+        assert "only from 01:00 to 06:00" in by_day, f"at {clock}, it said: {by_day}"
+        assert "left mounted" not in by_day, f"at {clock}, it unmounted: {by_day}"
     said = up.succeed(f"{NIGHT} {ask}")
     assert "copied afresh" in said, f"with nothing holding it, it said: {said}"
     assert up.succeed(f"stat -c %i {image}") != file, "it's the file it was"
@@ -231,9 +235,10 @@ def test_a_let_go_takes_its_turn_and_mounts_what_one_cut_short_left(up: BaseMach
     beside = f"/run/cargo-builds{folder.replace('/', '-')}"
     up.succeed(f"systemd-run --unit=turn -p Type=exec flock {beside}.lock {FOR_GOOD}")
     up.wait_until_succeeds(f"! flock -n {beside}.lock true")
-    # Stopped by timeout, it ends 124: it was still waiting, having said so.
-    waiting = up.succeed(f"timeout 3 {ask} || test $? = 124")
-    assert "waits for another" in waiting, f"behind another verb, it said: {waiting}"
+    # Stopped by timeout, each ends 124: it was still waiting, having said so.
+    for verb in (ask, f"{script_of(up)} attach {image} 300M {folder} joel:users 2>&1"):
+        waiting = up.succeed(f"timeout 3 {verb} || test $? = 124")
+        assert "waits for another" in waiting, f"behind another verb, it said: {waiting}"
     up.succeed("systemctl stop turn")
     # As a let-go killed while it copied leaves things: unmounted, its note standing.
     up.succeed(f"loop=$(findmnt -n -o SOURCE {folder}) && umount {folder} && losetup -d $loop")
@@ -260,7 +265,46 @@ def test_an_image_open_under_another_mount_is_mounted_as_it_was(up: BaseMachine)
     assert up.succeed(f"losetup -n -O NAME -j {image} | wc -l").strip() == "1"
     assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
     up.succeed("systemctl stop elsewhere")
-    up.succeed(f"{script_of(up)} detach {folder} && rm {image} {image}.left")
+    up.succeed(f"{script_of(up)} detach {folder} && rm {image} {image}.put-off")
+
+
+def test_a_let_go_ended_while_it_copies_mounts_the_folder_as_it_was(up: BaseMachine) -> None:
+    """Ended with the folder unmounted, as a unit stopped is, it mounts it and no copy lands."""
+    image, folder = "/var/cache/ended.img", "/mnt/ended"
+    file = mounted_whole(up, image, folder)
+    ask = f"{script_of(up)} let-go {image} 300M {folder} joel:users"
+    # Ended at its first word of copying, which it says once the folder is unmounted.
+    said_by = "timeout 30 sh -c 'until grep -q copying /tmp/ended; do :; done'"
+    up.succeed(f"{ask} >/tmp/ended 2>&1 & {said_by}; kill $!; wait $! || test $? = 143")
+    said = up.succeed("cat /tmp/ended")
+    assert "mounted again as it was" in said, f"ended as it copied, it said: {said}"
+    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
+    assert up.succeed(f"stat -c %i {image}") == file, "a copy cut short took the image's place"
+    assert up.succeed(f"losetup -n -O NAME -j {image} | wc -l").strip() == "1"
+    up.succeed(f"test ! -e /run/cargo-builds{folder.replace('/', '-')}.unmounted")
+    up.succeed(f"{script_of(up)} detach {folder} && rm -f {image} {image}.new")
+
+
+def test_a_let_go_that_copied_nothing_waits_a_week_and_a_start_does_not(up: BaseMachine) -> None:
+    """Unmounted for a copy that wasn't made, the folder isn't unmounted again night after night."""
+    image, folder = "/var/cache/put-off.img", "/mnt/put-off"
+    file = mounted_whole(up, image, folder)
+    ask = f"{NIGHT} {nightly(up)} {image} 300M {folder} joel:users 2>&1"
+    # A folder where the copy is made, which the run can't clear away.
+    up.succeed(f"mkdir -p {image}.new/in-the-way")
+    said = up.succeed(ask)
+    assert "not copied" in said, f"its copy in the way, it said: {said}"
+    # The way cleared and the failed copy's own mark gone, the let-go's mark still holds it:
+    # a file open in the folder would have an unmounting say it was left mounted.
+    up.succeed(f"mountpoint -q {folder} && rm -r {image}.new {image}.left")
+    again = up.succeed(f"exec 7<{folder}/joel/kept; {ask}")
+    assert again == "", f"asked the next night, it said: {again}"
+    assert up.succeed(f"stat -c %i {image}") == file, "it was copied within the week"
+    # A start reads no mark of a let-go's, so nothing done while the machine is up stops it.
+    up.succeed(f"{script_of(up)} detach {folder}")
+    start = up.succeed(f"{script_of(up)} attach {image} 300M {folder} joel:users")
+    assert "copied afresh" in start, f"at a start within the week, it said: {start}"
+    up.succeed(f"{script_of(up)} detach {folder} && rm {image} {image}.put-off")
 
 
 def test_the_nightly_unit_starts_and_its_timer_waits(up: BaseMachine) -> None:

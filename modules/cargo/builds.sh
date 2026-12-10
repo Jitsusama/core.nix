@@ -120,6 +120,15 @@ left() {
     "$1" "$2" "$3" "and is left as it was: $4" >&2
 }
 
+# The loop device IMAGE is attached to, or nothing where it's attached to
+# none. It fails where losetup can't say, so no failure reads as none.
+attached_to() {
+  local listing loop
+  listing=$(losetup -n -O NAME -j "$1")
+  read -r loop _ <<<"$listing"
+  echo "$loop"
+}
+
 # Whether IMAGE, holding HELD bytes of a Btrfs disk for the USED its
 # filesystem uses, is to be copied afresh, said as yes or no: yes where
 # it holds over a sixteenth of its size more than it uses, uses a quarter
@@ -127,10 +136,17 @@ left() {
 # twice what it uses free, since the copy stands beside the image until
 # it's whole. One rule, so a mounted image is never unmounted for a copy
 # the attaching then declines. Why not is said where it's worth a line.
+# Any MARK after USED puts it off a week from when it was last written,
+# as a failed copy's does: a let-go's own, which a start never reads, so
+# nothing an account does while the machine is up stops a start's copy.
 wanted() {
-  local image=$1 held=$2 used=$3 disk recent size holds uses most blocks block
+  local image=$1 held=$2 used=$3 disk mark young recent="" size holds uses most blocks block
+  shift 3
   disk=$(dirname "$image")
-  recent=$(find "$image.left" -mtime -7 2>/dev/null) || recent=""
+  for mark in "$image.left" "$@"; do
+    young=$(find "$mark" -mtime -7 2>/dev/null) || young=""
+    recent=$recent$young
+  done
   size=$(stat -c %s "$image") || size=0
   # A filesystem that uses nothing is one that couldn't be read.
   if [ -n "$recent" ] || [ "$used" -le 0 ] || [ $((held - used)) -le $((size / 16)) ]; then
@@ -215,7 +231,9 @@ let_go() {
   # Raw and with its files' blocks, so the copy is the filesystem itself,
   # made as the image was: without copy-on-write, its mode and owner the
   # image's, and never smaller than it, whose size the unit grows only. The
-  # image takes the copy's place only once e2fsck finds no fault in it.
+  # image takes the copy's place only once e2fsck finds no fault in it,
+  # and by this shell's own hand: one ended while the copy is made, whose
+  # folder is then mounted as it was, leaves a copy that takes no place.
   if why=$({
     (umask 077 && touch "$image.new") && chattr +C "$image.new" &&
       chmod --reference="$image" "$image.new" &&
@@ -223,9 +241,8 @@ let_go() {
       timeout 300 e2image -ra "$image" "$image.new" &&
       truncate -s "$size" "$image.new" &&
       e2fsck -fn "$image.new" &&
-      sync "$image.new" &&
-      mv "$image.new" "$image"
-  } 2>&1); then
+      sync "$image.new"
+  } 2>&1) && why=$(mv "$image.new" "$image" 2>&1); then
     rm -f -- "$image.left" || true
     printf 'cargo-builds: %s copied afresh: it held %s of the disk for the %s %s\n' \
       "$image" "$holds" "$uses" "its filesystem uses"
@@ -241,6 +258,19 @@ attach() {
   local image=$1 size=$2 folder=$3
   shift 3
   mkdir -p "$(dirname "$image")" "$folder"
+  # An image still attached while its folder is unmounted has a filesystem
+  # that may be live, as under a container's own mount of it, so it's
+  # mounted through the loop device it has: a check of its file, or a
+  # second device, would give one filesystem two writers.
+  local open=""
+  if [ -e "$image" ] && ! mountpoint -q "$folder"; then
+    open=$(attached_to "$image")
+  fi
+  if [ -n "$open" ]; then
+    printf 'cargo-builds: %s is open elsewhere while unmounted, %s, %s %s\n' "$image" \
+      "as under a mount of its own" "so it's mounted as it is, through" "$open" >&2
+    mount -o noatime,discard "$open" "$folder"
+  fi
   # A machine stopped mid-build leaves the image as a crash would. What it
   # holds is only cache, so one past repairing is made again.
   if [ -e "$image" ] && ! mountpoint -q "$folder" && ! sound "$image"; then
@@ -345,12 +375,12 @@ unmounted=()
 # Mounts the folder a let-go unmounted, where it ends before it has, as
 # when a step of attaching fails or the unit is stopped: through the loop
 # device the image is still attached to, or a new one, as it was. Its note
-# stays where that fails, for the next let-go to attach it.
+# stays where that fails, for the next let-go to attach it. One still
+# mounted, as where the let-go ended as it unmounted, is left so.
 back() {
-  local image=${unmounted[0]} folder=${unmounted[1]} listing loop note
+  local image=${unmounted[0]} folder=${unmounted[1]} loop note
   if ! mountpoint -q "$folder"; then
-    listing=$(losetup -n -O NAME -j "$image")
-    read -r loop <<<"$listing"
+    loop=$(attached_to "$image")
     if [ -z "$loop" ]; then
       loop=$(losetup --find --show --direct-io=on "$image")
     fi
@@ -371,19 +401,20 @@ back() {
 # build begun in those seconds fails to make its own in it, where one
 # begun before holds the mount and stops the unmounting. So its unit asks
 # by night, which the script holds to itself, from 01:00 to 06:00, since
-# a laptop asleep at the timer's hour fires it on waking; and it's asked
-# only of an image the attaching will copy, by the same rule (wanted).
+# a laptop asleep at the timer's hour fires it on waking, when it says
+# what it would copy and waits; and it's asked only of an image the
+# attaching will copy, by the same rule (wanted).
 #
 # A let-go that ends with the folder unmounted, as when it's killed,
 # leaves a note, and the next one, at any hour, attaches the folder
 # again. One whose unmounting leaves the filesystem open elsewhere, as
-# under a container's own mount of it, mounts it back through the same
-# loop device, since a second one would give one filesystem two writers.
-# Either that or an attaching that copied nothing puts it off a week.
+# under a container's own mount of it, has the attaching mount it back
+# through the same loop device. That, or any attaching that copied
+# nothing, puts the next let-go off a week, by a mark of its own.
 idle() {
   local night=$1
   shift
-  local image=$1 folder=$3 note disk kind held used copy loop why before after still hour
+  local image=$1 folder=$3 note disk kind held used copy loop why before after hour holds uses
   note=$(beside "$folder" unmounted)
   if ! mountpoint -q "$folder"; then
     if [ -e "$note" ]; then
@@ -398,12 +429,6 @@ idle() {
   if [ ! -e "$image" ]; then
     return 0
   fi
-  if [ "$night" = by-night ]; then
-    hour=$(date +%-H)
-    if [ "$hour" -lt 1 ] || [ "$hour" -ge 6 ]; then
-      return 0
-    fi
-  fi
   disk=$(dirname "$image")
   kind=$(stat -f -c %T "$disk") || return 0
   if [ "$kind" != btrfs ]; then
@@ -413,35 +438,41 @@ idle() {
   sync -f "$disk" || return 0
   held=$(held_on_disk "$image")
   used=$(used_mounted "$image" "$folder")
-  copy=$(wanted "$image" "$held" "$used")
+  copy=$(wanted "$image" "$held" "$used" "$image.put-off")
   if [ "$copy" != yes ]; then
     return 0
   fi
+  if [ "$night" = by-night ]; then
+    hour=$(date +%-H)
+    if [ "$hour" -lt 1 ] || [ "$hour" -ge 6 ]; then
+      holds=$(numfmt --to=iec "$held") || holds=$held
+      uses=$(numfmt --to=iec "$used") || uses=$used
+      left "$image" "$holds" "$uses" \
+        "it's copied afresh only from 01:00 to 06:00, with the machine awake"
+      return 0
+    fi
+  fi
   loop=$(findmnt -n -o SOURCE --target "$folder") || return 0
   before=$(stat -c %i "$image") || return 0
+  # From before the unmounting, so one ended as it unmounts is mended too.
   touch "$note"
+  unmounted=("$image" "$folder")
+  trap back EXIT
   if ! why=$(umount "$folder" 2>&1); then
+    trap - EXIT
     rm -f -- "$note"
     printf 'cargo-builds: %s is left mounted, and its image as it was: %s\n' "$folder" "$why"
     return 0
   fi
-  unmounted=("$image" "$folder")
-  trap back EXIT
   losetup -d "$loop" || true
-  still=$(losetup -n -O NAME -j "$image" 2>/dev/null) || still=""
-  if [ -n "$still" ]; then
-    mount -o noatime,discard "$loop" "$folder"
-    touch "$image.left" || true
-    printf 'cargo-builds: %s is open elsewhere once unmounted, as under a mount of its own, %s\n' \
-      "$image" "so it's mounted as it was and not asked again for a week" >&2
+  attach "$@"
+  after=$(stat -c %i "$image") || after=$before
+  if [ "$after" = "$before" ]; then
+    touch "$image.put-off" || true
+    printf 'cargo-builds: %s was unmounted and not copied, %s\n' \
+      "$image" "so it is not asked again for a week" >&2
   else
-    attach "$@"
-    after=$(stat -c %i "$image") || after=$before
-    if [ "$after" = "$before" ]; then
-      touch "$image.left" || true
-      printf 'cargo-builds: %s was unmounted and not copied, %s\n' \
-        "$image" "so it is not asked again for a week" >&2
-    fi
+    rm -f -- "$image.put-off" || true
   fi
   trap - EXIT
   rm -f -- "$note"
@@ -450,19 +481,21 @@ idle() {
 # One at a time, by a lock in /run that root alone opens: a switch's
 # reload arriving while an image is copied would otherwise clear the copy
 # away as one cut short. A verb that finds another at work says it waits,
-# for a copy's fifteen minutes at most, and then ends 75 rather than hang
-# a switch for good.
+# for SECONDS at most, a copy's fifteen minutes unless it's told, and then
+# ends 75 rather than hang a switch for good. A detach is told a minute,
+# under the minute and a half its unit's stop is given, so a shutdown
+# behind a copy ends by its own word.
 alone() {
-  local file lock mask
+  local wait=${2-900} file lock mask
   file=$(beside "$1" lock)
   mask=$(umask)
   umask 077
   exec {lock}>>"$file"
   umask "$mask"
   if ! flock -n "$lock"; then
-    echo "cargo-builds: waits for another of its verbs to end, a copy's minutes at most" >&2
-    if ! flock -w 900 "$lock"; then
-      echo "cargo-builds: another of its verbs still holds $file after 15 minutes" >&2
+    echo "cargo-builds: waits for another of its verbs to end, $wait seconds at most" >&2
+    if ! flock -w "$wait" "$lock"; then
+      echo "cargo-builds: another of its verbs still holds $file after $wait seconds" >&2
       exit 75
     fi
   fi
@@ -501,7 +534,7 @@ EXAMPLES
 EXIT
   0   attached or detached, or left as it was, saying why
   64  asked wrongly
-  75  another of its verbs held its lock for 15 minutes
+  75  another of its verbs kept its lock past its wait
   else what failed: losetup, mkfs, e2fsck or mount
 EOF
     ;;
@@ -525,7 +558,7 @@ EOF
   detach)
     shift
     asked 1 $#
-    alone "$1"
+    alone "$1" 60
     detach "$@"
     ;;
   *) asked 1 0 ;;

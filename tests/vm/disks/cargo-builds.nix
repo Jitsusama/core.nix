@@ -6,8 +6,10 @@
 # though at an attach never while mounted, nor while it holds many builds,
 # and left as it was for a week where a copy fails; a mounted one copied
 # where it stands when asked to let go, under no build and by night, one
-# verb at a time, a folder a let-go left unmounted attached again, and an
-# image still open under another mount given no second loop device; the
+# verb at a time, a folder a let-go left unmounted attached again, one
+# ended while it copies mounting the folder as it was, one that copied
+# nothing put off a week where a start isn't, and an image still open
+# under another mount given no second loop device; the
 # nightly unit starting as written; root's alone; kept
 # across a detach and attach, and across a switch's reload with a file
 # open in it; made again when it's past repairing; and made at half what's

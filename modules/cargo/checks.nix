@@ -89,7 +89,7 @@ onLinux {
       asked = builtins.replaceStrings [ " attach " ] [ " let-go --by-night " ] attach;
     in
     holds "cargos-image-lets-go-each-night"
-      "A workstation doesn't ask cargo's mounted image to let go each night at 04:15 and by night only, asks it of another image or folder than it attaches, catches up a night missed, lets a switch end a run, or doesn't start again a run that failed with the folder unmounted."
+      "A workstation doesn't ask cargo's mounted image to let go each night at 04:15 and by night only, asks it of another image or folder than it attaches, catches up a night missed, lets a switch end a run, or doesn't start again, half a minute on and four times in half an hour at most, a run that failed with the folder unmounted."
       (
         timer.timerConfig.OnCalendar == "*-*-* 04:15"
         && !(timer.timerConfig.Persistent or false)
@@ -97,8 +97,10 @@ onLinux {
         && nightly.serviceConfig.ExecStart == asked
         && !nightly.restartIfChanged
         && nightly.serviceConfig.Restart == "on-failure"
+        && nightly.serviceConfig.RestartSec == "30s"
         && nightly.serviceConfig.RestartPreventExitStatus == 75
         && nightly.unitConfig.StartLimitBurst == 4
+        && nightly.unitConfig.StartLimitIntervalSec == "30min"
         && !(nightly.unitConfig ? ConditionPathIsMountPoint)
         && !(nightly.serviceConfig ? ExecCondition)
       );

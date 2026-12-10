@@ -132,8 +132,9 @@ in
   # all, and mounted again (builds.sh). In the small hours, since a build
   # begun in the seconds it takes finds no folder of its own and fails:
   # the program itself copies only from 01:00 to 06:00, since a laptop
-  # asleep at 04:15 fires the timer as it wakes; and not caught up after
-  # a night missed, since the next start copies it. It's given no lower
+  # asleep at 04:15 fires the timer as it wakes, when it says what it
+  # would copy and waits; and not caught up after a night missed, since
+  # the next start copies it. It's given no lower
   # weight, since the folder is away for as long as the copy takes. A
   # switch leaves a run alone, and one that fails or is killed is started
   # again, three times at most, since the program then mounts the folder
