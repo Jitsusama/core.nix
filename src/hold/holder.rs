@@ -3909,11 +3909,12 @@ mod tests {
 
     // A program ended by a signal puts nothing back: one that had its
     // terminal hand each key over as typed, as a join does while it
-    // hears keys, left the next start a terminal that echoes nothing
-    // and reads no line (our council 000135 of 10 December 2026).
+    // hears keys, left the next start a terminal that reads no line
+    // (our council 000135 of 10 December 2026). Whether it echoes is
+    // held apart, by the cases after this one.
     #[cfg(target_os = "linux")]
     #[tokio::test]
-    async fn a_program_started_again_finds_its_terminal_as_its_first_start_did() {
+    async fn a_program_started_again_reads_by_the_line_though_the_last_read_each_key() {
         let root = tempfile::tempdir().expect("a temporary folder");
         let (dir, held, _holder) = holding_sh(root.path()).await;
         let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
@@ -3923,7 +3924,7 @@ mod tests {
             .await;
         window.sees("set 42").await;
         runs_anew(&dir, &mut changes, held.pid).await;
-        let modes = "case \"$(stty -a)\" in *-icanon*|*-isig*|*\"-echo \"*) m=typed;; \
+        let modes = "case \"$(stty -a)\" in *-icanon*|*-isig*) m=typed;; \
                      *icanon*) m=lined;; *) m=unread;; esac";
         window
             .types(&format!("{modes}; echo modes $m $((3 + 4))\r"))
@@ -3931,7 +3932,30 @@ mod tests {
         window.sees(" 7").await;
         assert!(
             window.seen.contains("modes lined 7"),
-            "the second start reads by the line, echoing, as the first did: {:?}",
+            "the second start reads by the line, and takes its signals' keys, as \
+             the first did: {:?}",
+            window.seen
+        );
+    }
+
+    // A program that ended with its terminal echoing leaves the next
+    // start one that echoes: a line typed to the program started
+    // again is shown as it is typed, as a line reader that sets no
+    // modes of its own needs.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn keys_typed_to_a_program_started_again_are_shown_where_the_last_showed_them() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("kill -USR2 $$\r").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        window.types("echo across $((5 + 6))\r").await;
+        window.sees("across 11").await;
+        assert!(
+            window.seen.contains("$((5 + 6))"),
+            "the line typed is shown by the terminal, as well as what it ran: {:?}",
             window.seen
         );
     }
