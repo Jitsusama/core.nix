@@ -11322,11 +11322,12 @@ Once that says the session `ended` and not parked it says `TITLE has
 ended.` and exits 0. Once it lists the session no more, having listed
 it, and has not listed it again for ten minutes, it asks the node's
 daemon interface for its `carry` records, given 5 seconds. Where the
-newest carry of that session, from whichever machine, is from
-`MACHINE` and stands `ordered`, `carrying` or `arrived` (one from
-another machine that came after, as the carry that brought it back,
-says none takes it from `MACHINE`; 10 December 2026), or the node
-says no records in that time, as one that
+newest carry of that session, from whichever machine, stands
+`ordered`, `carrying` or `arrived` and is to another machine than
+`MACHINE` (one that came after and brought it back says none takes
+it from `MACHINE`; one from another machine to a third, as of a
+session carried on from where it went, takes it still; 10 December
+2026), or the node says no records in that time, as one that
 refuses the ask does, it waits ten minutes more and asks again;
 otherwise it says `TITLE is listed on MACHINE no more, so it is
 taken to have ended.` and exits 0. A node
@@ -11370,19 +11371,51 @@ before, so a session a carry took while a window stood open was
 followed only once that window had closed, and until then the window
 stayed on the machine the session had left. Once the node lists the
 session the join saw last on another machine, as above, the join
-names its hold the words that join it there first, then hangs up its
-own process group and waits for `WORDS` as it does when `joined`
-falls to 0, puts the terminal back, says `TITLE moved to THERE.` and
-exits 75: its holder runs those words in its place, and the window,
-still open, is joined where the session went. A hold that can't be
-named them says so as above and is watched no more, `WORDS` running
-on; where the node says no words, or another account's does, the
-lines above are said and the watch kept or let go as above. What
-the watch says of a session that ended or is listed no more is not
-acted on while `WORDS` run, which end by it themselves. A watch that
-ended, the node or the watch gone, is made again 30 seconds on and
-as many seconds more, none to 29, as the join's process number sets,
-mixed as below.
+asks the node's `carry` records, given 5 seconds, `WORDS` running
+on. Only where the newest carry of that session takes it from
+`MACHINE`, as above, the watch answered as the join's own account
+and the node said words that join it there, the join names its hold
+those words first, then hangs up its own process group and waits
+for `WORDS` as it does when `joined` falls to 0, puts the terminal
+back, says `TITLE moved to THERE.` and exits 75: its holder runs
+those words in its place, and the window, still open, is joined
+where the session went. A listing alone moves no window whose
+`WORDS` run: a session's id is its own presence's word, so a seat
+on any linked machine that said the id of a quiet session had that
+session's window hung up and joined to the seat's own hold (10
+December 2026). Nothing is said of a move not followed, `WORDS`
+owning the terminal, and the node is watched again 30 seconds on
+and as many seconds more, none to 29, as the join's process number
+sets, then after twice as long each time, ten minutes at the most:
+a carry recorded later is followed then. A hold that can't be named
+the words says so as above and is watched no more, `WORDS` running
+on. What the watch says of a session that ended or is listed no
+more ends nothing while `WORDS` run, which end by it themselves,
+and the node is watched again the same way: a carry may have its
+source say the session ended a moment before the node lists it
+where it went. A watch that ended, the node or the watch gone, is
+made again 30 seconds on and as many seconds more, none to 29, as
+the join's process number sets, mixed as below.
+
+Where `WORDS` end with 255, a window on its hold, the ask of the
+node's sessions the join makes before it tries again is read for
+the session it saw last. Where the node lists none running in the
+hold joined and lists that session on another machine, as above,
+the next try begins by asking the node's `carry` records once, given
+5 seconds. Where the newest carry takes the session from `MACHINE`
+the join follows it then, as one that waits follows it: it says
+`TITLE moved to THERE.`, names its hold those words, writes its wake
+and exits 75. With no such carry on record it follows only once two
+such asks in a row, each after a drop, found no session running in
+the hold joined: a carry's record may be gone, or the node started
+again since, but one listing read amiss moves no window. A move
+that may not be followed is said why once, by the lines above, and
+tried for no more until the node lists another. Before, a machine
+turned down once its sessions were carried off dropped every try at
+once, the watch a try keeps stood only while `WORDS` ran, and a move
+stood 2 seconds before it was followed, so a window on such a
+machine tried it for good and never went where its session had (10
+December 2026).
 
 The far program of a session a carry takes may end before this node
 lists the session where it went, and a join whose `WORDS` ended well
@@ -11390,9 +11423,8 @@ then ended its hold and closed its window on a session that ran on.
 Where `WORDS` end otherwise than with 255 or with 130, a join that
 is its hold's own asks the node's daemon interface once for its
 `carry` records, given 5 seconds, before it ends or stays as above.
-Where the newest carry of the session it saw, from whichever
-machine, is from `MACHINE` and stands `ordered`, `carrying` or
-`arrived`, it puts the terminal back, says `TITLE is being carried
+Where the newest carry of the session it saw takes it from `MACHINE`,
+as above, it puts the terminal back, says `TITLE is being carried
 from MACHINE. This window follows it once this machine's node lists
 it.` and `Ctrl+C or Ctrl+D closes this window.`, and watches the
 node, its window open. It hears those keys from before it says so,

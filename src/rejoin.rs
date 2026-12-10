@@ -665,11 +665,40 @@ pub struct Windows {
     /// The node's being watched for a session listed in the hold,
     /// where it is or was ([`Self::learns`]).
     learning: Option<tokio::task::JoinHandle<()>>,
+    /// Where the node listed that session instead at the last ask
+    /// made after a try dropped, if it did ([`Self::notes`]).
+    elsewhere: Option<Elsewhere>,
+    /// How many such asks in a row the node answered with no session
+    /// running in the hold joined.
+    gone: u32,
+    /// The move this join last said it does not follow, said once.
+    refused: Option<Moved>,
+    /// Whether the try that ended last dropped, until the ask made
+    /// after it is noted.
+    dropped: bool,
     /// Told each time anything of the hold's own changes in `dir`.
     changed: mpsc::UnboundedReceiver<()>,
     /// The watch, which lasts as long as this is kept.
     _watching: notify::RecommendedWatcher,
 }
+
+/// Where this machine's node listed the session a join's try
+/// dropped from, at the ask made after the drop.
+struct Elsewhere {
+    /// The session's id, which its carries are asked for by.
+    id: String,
+    /// Where it is listed.
+    moved: Moved,
+    /// The account the system says what answered runs as.
+    by: Option<u32>,
+}
+
+/// How many asks in a row, each after a try that dropped, the node
+/// answers with no session running in the hold joined before a
+/// session it lists on another machine with no carry on record is
+/// followed there: two, so one listing read between a session's
+/// going and its coming back moves no window.
+const GONE_AT: u32 = 2;
 
 /// How long a join waits for the record of the hold it is named to
 /// be written: a holder writes it once its first program has
@@ -746,9 +775,40 @@ impl Windows {
             judged: false,
             seat: None,
             learning: None,
+            elsewhere: None,
+            gone: 0,
+            refused: None,
+            dropped: false,
             changed,
             _watching: watching,
         })
+    }
+
+    /// Notes what the node answered, as `by`, an ask of its
+    /// sessions: `sessions`, all it lists, the hold joined being
+    /// `target` on `on`. Where one runs in that hold nothing is
+    /// kept, whatever the ask came after. Otherwise only the ask
+    /// made after a try dropped counts, and the others, made while a
+    /// window stays after its words ended otherwise, say nothing of
+    /// a way gone: it is counted, and where the session last seen
+    /// there is listed on another machine, that is kept for the try
+    /// that follows ([`Over::follows_from_a_drop`]).
+    fn notes(&mut self, sessions: &[Session], on: &str, target: &Target, by: Option<u32>) {
+        let dropped = std::mem::take(&mut self.dropped);
+        if matches!(still(sessions, on, target), Still::Runs(_)) {
+            (self.gone, self.elsewhere, self.refused) = (0, None, None);
+            return;
+        }
+        if !dropped {
+            return;
+        }
+        self.gone = self.gone.saturating_add(1);
+        let seat = self.seat.clone().or_else(|| self.kept(on, target));
+        self.elsewhere = seat.and_then(|seat| {
+            let moved = seat.moved(sessions, on)?;
+            let id = seat.id;
+            Some(Elsewhere { id, moved, by })
+        });
     }
 
     /// The session kept beside this hold as the one last seen in the
@@ -1458,29 +1518,27 @@ fn unstarted_line(program: &str, error: &io::Error) -> String {
     format!("{program} can't be started here ({error}), so this join runs the words it ran last.")
 }
 
-/// What this machine's node says of a carry of one session from one
-/// machine.
+/// What this machine's node says of a carry of one session away
+/// from one machine.
 enum Carried {
-    /// One takes it: the newest of the session's is from that
-    /// machine and stands ordered, carrying or arrived.
+    /// One takes it: the newest of the session's stands ordered,
+    /// carrying or arrived, and is to another machine than the one
+    /// asked of.
     Taken,
-    /// None does: there is none, the newest is from another machine,
-    /// or it failed, came back, was refused or stands stuck.
+    /// None does: there is none, or the newest failed, was refused,
+    /// stands stuck or is to the machine asked of, as one that
+    /// brought the session back is.
     Nowhere,
     /// The node didn't say: it answered nothing within
     /// [`ASKED_WITHIN`], or no records.
     Unheard,
 }
 
-/// Whether a carry takes the session `id` from the machine `on`, as
-/// the node at `node` says of the carries it keeps and those other
-/// machines' nodes told it of (the `carry` records of its daemon
-/// interface), by the newest of that session from any machine. One
-/// from another machine, as the carry that brought the session back
-/// is, says none takes it from `on`, whatever an older one from
-/// `on` says: read by that machine's alone, a session carried away
-/// and back read as taken for good (our council 000130 of 10
-/// December 2026). A node that answers the ask with records, none
+/// Whether a carry takes the session `id` away from the machine
+/// `on`, as the node at `node` says of the carries it keeps and
+/// those other machines' nodes told it of (the `carry` records of
+/// its daemon interface), by the newest of that session from any
+/// machine ([`taken_away`]). A node that answers the ask with records, none
 /// of them such a carry, has said there is none. One that can't be asked, answers
 /// with no records, as one that refuses the ask does, or answers
 /// nothing within [`ASKED_WITHIN`] has said nothing: a node that
@@ -1508,21 +1566,39 @@ async fn carried(node: &Path, id: &str, on: &str) -> Carried {
     let Ok(Some(carries)) = tokio::time::timeout(ASKED_WITHIN, asked).await else {
         return Carried::Unheard;
     };
-    let said =
-        |carry: &Value, field: &str| carry.get(field).and_then(Value::as_str).map(str::to_owned);
-    let newest = carries
-        .iter()
-        .filter(|carry| said(carry, "session").as_deref() == Some(id))
-        .max_by_key(|carry| said(carry, "at"))
-        .filter(|carry| said(carry, "from").as_deref() == Some(on));
-    let takes = newest
-        .and_then(|carry| said(carry, "state"))
-        .is_some_and(|state| matches!(state.as_str(), "ordered" | "carrying" | "arrived"));
-    if takes {
+    if taken_away(&carries, id, on) {
         Carried::Taken
     } else {
         Carried::Nowhere
     }
+}
+
+/// Whether the newest of `carries` of the session `id`, by when
+/// each was ordered, takes it away from `on`: it stands ordered,
+/// carrying or arrived and is to another machine. The newest decides
+/// whichever machine it is from. One that is to `on`, as the carry
+/// that brought the session back is, says none takes it away,
+/// whatever an older one from `on` says: read by that machine's
+/// alone, a session carried away and back read as taken for good
+/// (our council 000130 of 10 December 2026). And one from another
+/// machine to a third, as of a session carried on from where it
+/// went, takes it away still: read as no carry, it ended the hold
+/// of a window that waited for the session (our council 000131).
+fn taken_away(carries: &[Value], id: &str, on: &str) -> bool {
+    fn said<'a>(carry: &'a Value, field: &str) -> Option<&'a str> {
+        carry.get(field).and_then(Value::as_str)
+    }
+    let newest = carries
+        .iter()
+        .filter(|carry| said(carry, "session") == Some(id))
+        .max_by_key(|carry| said(carry, "at"));
+    newest.is_some_and(|carry| {
+        let stands = matches!(
+            said(carry, "state"),
+            Some("ordered" | "carrying" | "arrived")
+        );
+        stands && said(carry, "to").is_some_and(|to| to != on)
+    })
 }
 
 /// What a join whose words ended says of the session `name`, which
@@ -2167,20 +2243,32 @@ impl Over {
     /// until this machine's node lists the session on another
     /// machine too. It watches the node meanwhile as a join that
     /// waits for a window does ([`leaves`]), which costs no ask
-    /// while nothing changes, and where the session moved and may
-    /// be followed ([`Self::may_follow`]) it names the hold the
-    /// words that join it there, ends the words it ran
+    /// while nothing changes. Where the session is listed
+    /// elsewhere it asks the node's carries, and only where one
+    /// takes the session away ([`carried`]), the node said so as
+    /// this join's account and gave words that join it there, it
+    /// names the hold those words, ends the words it ran
     /// ([`hung_up`]), puts the terminal back and says where the
     /// session went, so its holder starts those words in this
-    /// join's place with the window still open. A hold that can't
-    /// be named them says so and is watched no more, its words
-    /// running on; one the node says no words for is watched on.
+    /// join's place with the window still open. A listing alone
+    /// moves no window whose words run: a session's id is its own
+    /// presence's word, so a seat on any linked machine that said
+    /// the id of a quiet session had that session's live window
+    /// hung up and started on the seat's own hold (HBZALA's row of
+    /// 10 December 2026). A move not followed is said nothing of,
+    /// the words that run owning the terminal, and the node is
+    /// watched again after the join's wait, then after twice as
+    /// long each time up to as long as a session is given to
+    /// return: a carry recorded later is followed then, and so is a
+    /// session the node said had left that it lists elsewhere after
+    /// (our council 000130). A hold that can't be named the words
+    /// says so and is watched no more, its words running on.
     /// Where the join knows no session and none is kept, the watch
     /// that learns one stands already ([`Windows::learns`]), and
     /// this one begins once that has kept what it listed and ended,
     /// so no join keeps two at once; it begins not at all where
     /// that one kept nothing, as of a node that serves no watch.
-    /// What the node says of a session that left is not acted on
+    /// What the node says of a session that left ends nothing
     /// here: the words end by it themselves. A watch that ended is
     /// made again after the join's wait and a part of it more that
     /// this process's number sets ([`spread`]), so the windows one
@@ -2200,14 +2288,21 @@ impl Over {
         } else {
             None
         };
-        let mut watches = learning.is_none();
+        // When the node is watched next: not while the session is
+        // still learnt, nor once the hold couldn't be pointed.
+        let mut watches_at = learning.is_none().then(tokio::time::Instant::now);
+        // How long it is left unwatched after a watch that ended
+        // in nothing followed.
+        let mut pause = again;
         let stopped = loop {
             let left = {
                 let leaving = async {
-                    if watches {
-                        leaves(&node, &on, &target, &mut seat, waits).await
-                    } else {
-                        std::future::pending().await
+                    match watches_at {
+                        Some(at) => {
+                            tokio::time::sleep_until(at).await;
+                            leaves(&node, &on, &target, &mut seat, waits).await
+                        }
+                        None => std::future::pending().await,
                     }
                 };
                 let learnt = async {
@@ -2232,24 +2327,35 @@ impl Over {
             let Some(left) = left else {
                 learning = None;
                 seat = windows.kept(&on, &target);
-                watches = seat.is_some();
+                watches_at = seat.is_some().then(tokio::time::Instant::now);
                 continue;
             };
+            watches_at = Some(tokio::time::Instant::now() + pause);
+            pause = (pause * 2).min(self.returns_within.max(again));
             let Leaves::Moved(moved, by) = left else {
-                watches = false;
                 continue;
             };
-            let Some(words) = self.may_follow(&moved, by) else {
-                watches = moved.words.is_none();
+            let Some(id) = seat.as_ref().map(|seat| seat.id.clone()) else {
                 continue;
             };
-            if self.points(&moved, &words) {
+            let takes = tokio::select! {
+                biased;
+                ended = joined.wait() => break ended.map(Stopped::Ended),
+                () = windows.turns(false) => break Ok(Stopped::Closed),
+                () = terminal_hung_up() => break Ok(Stopped::HungUp),
+                takes = carried(&node, &id, &on) => takes,
+            };
+            let words = moved.words.as_ref().filter(|_| by == Some(self.account));
+            let (Carried::Taken, Some(words)) = (takes, words) else {
+                continue;
+            };
+            if self.points(&moved, words) {
                 hung_up(joined).await;
                 self.reset();
                 self.say(&format!("{} moved to {}.", moved.name, moved.to));
                 break Ok(Stopped::Followed);
             }
-            watches = false;
+            watches_at = None;
         };
         windows.seat = seat;
         if learning.is_some() {
@@ -2431,6 +2537,46 @@ impl Over {
         }
     }
 
+    /// Follows the session, a window on this hold, to where this
+    /// machine's node listed it at the ask made after the try
+    /// before dropped ([`Windows::notes`]), answering what the join
+    /// ends with where it does: as a parked program does, its
+    /// holder starting the words that join the session there in
+    /// this join's place ([`Self::follows`]). A machine turned down
+    /// once its sessions were carried off drops every try at once,
+    /// and the watch a try keeps stands only while its words run,
+    /// so a window on such a machine tried it for good and never
+    /// went where its session had (our council 000130 of 10
+    /// December 2026; Joel, 9 December 2026: "as long as we move
+    /// sessions before turning down cloud machines it shouldn't
+    /// matter"). It follows at once where the node's carries say
+    /// one takes the session away ([`carried`]), asked once a try.
+    /// With none on record it follows only once [`GONE_AT`] such
+    /// asks in a row found no session running in the hold joined:
+    /// a carry's record may be gone, or the node started again
+    /// since, but one listing read amiss moves no window. A move
+    /// that may not be followed is said why once ([`Self::may_follow`])
+    /// and tried for no more until the node lists another.
+    async fn follows_from_a_drop(&mut self) -> Option<i32> {
+        let windows = self.windows.as_mut()?;
+        let Elsewhere { id, moved, by } = windows.elsewhere.take()?;
+        if windows.refused.as_ref() == Some(&moved) {
+            return None;
+        }
+        let gone = windows.gone;
+        let recorded = matches!(carried(&self.node, &id, &self.on).await, Carried::Taken);
+        if !recorded && gone < GONE_AT {
+            return None;
+        }
+        if self.follows(&moved, by) {
+            return Some(hold::holder::PARKED);
+        }
+        if let Some(windows) = self.windows.as_mut() {
+            windows.refused = Some(moved);
+        }
+        None
+    }
+
     /// What a wait at a window that still waits on a carry, its
     /// join's words ended with `code`, ends the command with, the
     /// wait `ended` so ([`came`]): where the last window went the
@@ -2496,6 +2642,9 @@ impl Joining for Over {
         if terminal_has_hung_up() {
             return Ok(HUNG_UP);
         }
+        if let Some(ended) = self.follows_from_a_drop().await {
+            return Ok(ended);
+        }
         if let Some(windows) = self.windows.as_mut() {
             windows.learns(&self.node, &self.on, &self.target, self.watches_again);
         }
@@ -2545,6 +2694,11 @@ impl Joining for Over {
             .code()
             .or_else(|| ended.signal().map(|signal| 128 + signal))
             .unwrap_or(1);
+        if code == DROPPED
+            && let Some(windows) = self.windows.as_mut()
+        {
+            windows.dropped = true;
+        }
         if code == DROPPED || code == i32::from(INTERRUPTED) {
             return Ok(code);
         }
@@ -2574,6 +2728,9 @@ impl Joining for Over {
                     && let Some(reached) = reached_now(&sessions, &self.on, &self.target)
                 {
                     self.reached = Some(reached);
+                }
+                if let Some(windows) = self.windows.as_mut() {
+                    windows.notes(&sessions, &self.on, &self.target, by);
                 }
                 still(&sessions, &self.on, &self.target)
             }
