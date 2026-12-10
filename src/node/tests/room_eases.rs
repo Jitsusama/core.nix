@@ -290,8 +290,8 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
     );
     let refused = room.carry_to_ease(&its_seat_to_tern(), None).await;
     assert!(
-        matches!(&refused, Err(why) if why.starts_with(SAID_FIRST)
-            && why.ends_with(", so 7WRKR1 isn't carried")),
+        matches!(&refused, Err(why) if why.strip_prefix("7WRKR1 isn't carried: ")
+            .is_some_and(|why| why.starts_with(SAID_FIRST) && why.ends_with("the node stopped"))),
         "and its carry refuses before its seat is told: {refused:?}"
     );
     assert_eq!(
@@ -328,7 +328,47 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
     );
     assert_eq!(
         room.carry_to_ease(&its_seat_to_tern(), None).await,
-        Err(format!("{OWN_ACCOUNT}, so 7WRKR1 isn't carried")),
+        Err(format!("7WRKR1 isn't carried: {OWN_ACCOUNT}")),
+        "and its carry refuses before its seat is told"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "which is told nothing"
+    );
+}
+
+// What its machine declares is the third thing a node reads its
+// maker by: a made node whose machine doesn't declare a worker's is
+// no room either, and its look and its carry say so. The carry's
+// words name the seat first, then why.
+#[tokio::test]
+async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
+    const NO_WORKERS: &str = "this node serves no quests' record, and what this machine \
+                              declares wasn't read as a worker's";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    // Tern beside it still declares what a room does.
+    let beside = as_a_room_beside(dir.path());
+    let declared = dir.path().join("declared.json");
+    let mut said = crate::declared::read(&declared).expect("it declares");
+    said.costs_money = false;
+    fs::write(&declared, serde_json::to_vec(&said).expect("it is JSON"))
+        .expect("what it declares is written");
+    let line = last_look_beside(&room, &[], beside).await;
+    assert_eq!(
+        (
+            &line["choice"],
+            &line["orchestrators_unknown"],
+            &line["orchestrators_by"]
+        ),
+        (&json!("nothing"), &json!(NO_WORKERS), &Value::Null),
+        "its look can't tell who orchestrates, and says why: {line}"
+    );
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(format!("7WRKR1 isn't carried: {NO_WORKERS}")),
         "and its carry refuses before its seat is told"
     );
     assert_eq!(
