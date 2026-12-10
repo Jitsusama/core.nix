@@ -717,11 +717,29 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "the list put away hadn't left Normal")
 
 
+def said_shown() -> list[str]:
+    """Give the cell each running portal says its window shows, under a terminal's name."""
+    folder = Path(os.environ["XDG_RUNTIME_DIR"]) / "portal" / "shows"
+    cells = []
+    for file in folder.glob("kitty-*"):
+        # As the shell reads one: two words and a newline, the second a
+        # process whose program is the portal.
+        said = file.read_text() if re.fullmatch(r"kitty-\d+", file.name) else ""
+        cell, _, pid = said.removesuffix("\n").partition(" ")
+        program = Path("/proc") / pid / "comm"
+        if pid.isdigit() and program.exists() and program.read_text() == "portal\n":
+            cells.append(cell)
+    return cells
+
+
 def away_and_back(desk: Desk, pictures: Path) -> None:
     """Take the desktop's focus from the window and give it back, which names its cell again."""
     held, opens, shows = desk.held, desk.opens, desk.shows
+    held(lambda: len(said_shown()) == 1, "the portal with the focus said no cell shown")
     niri("action", "focus-workspace-down")
+    held(lambda: not said_shown(), "the portal still said its cell with the focus gone")
     niri("action", "focus-workspace-up")
+    held(lambda: len(said_shown()) == 1, "the portal come back to said no cell shown")
     glimpsed(desk, pictures, "29-focus-come-back", LARGE)
     held(lambda: not shows(LARGE), "the cell's name was still over it once he had come back")
     held(lambda: opens(CELL), "the keys weren't the cell's once he had come back to its window")
