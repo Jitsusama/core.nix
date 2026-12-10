@@ -1235,6 +1235,19 @@ onLinux {
   a-reopen-reads-its-lock-s-words =
     let
       lacking = lib.filter (one: !(lib.hasInfix one.holds one.text));
+      # "led" where `text` makes the being-reopened refusal, and what fills
+      # its first place each time is a session as it was asked: a format
+      # string kept word for word may yet be led by another thing.
+      being = "\"{}{BEING_REOPENED}{} already\",";
+      leads =
+        text:
+        let
+          after = lib.tail (lib.splitString being text);
+          first = piece: lib.trim (lib.head (lib.splitString "," (builtins.substring 0 120 piece)));
+        in
+        lib.optionalString (
+          after != [ ] && lib.all (piece: lib.hasSuffix ".escape_debug()" (first piece)) after
+        ) "led";
       shell = builtins.readFile ../quickshell/SessionStarts.js;
       said = map (one: one.said) (lacking (locked self.inputs.mycelium ++ read));
       locked =
@@ -1266,8 +1279,8 @@ onLinux {
           }
           {
             said = "src/node/mod.rs no longer leads its being-reopened refusal with the session";
-            text = read "src/node/mod.rs";
-            holds = "\"{}{BEING_REOPENED}{} already\",";
+            text = leads (read "src/node/mod.rs");
+            holds = "led";
           }
           {
             said = "src/node/mod.rs no longer says a refused session as it was asked";
@@ -1297,8 +1310,14 @@ onLinux {
       ./tests/stale-mycelium/without
       ./tests/stale-mycelium/reworded-reopen
     ]) "a-reopen-reads-its-lock-s-words: a source with none of the seven was read as holding one";
+    assert lib.assertMsg
+      (
+        leads "x ${being}\n    session.escape_debug(),\n y ${being} word.escape_debug(), z" == "led"
+        && leads "x ${being}\n    session.escape_debug(),\n y ${being}\n self.machine, z" == ""
+      )
+      "a-reopen-reads-its-lock-s-words: a being-reopened refusal led by another thing was read as led by its session";
     holds "a-reopen-reads-its-lock-s-words"
-      "A Reopen reads words core's locked mycelium no longer says, so it would begin a second pi on a session's log or open a window at each press: ${lib.concatStringsSep "; " said}. Change SessionStarts.js and this check to the lock's words together."
+      "A Reopen reads words core's locked mycelium no longer says, so it would begin a second pi on a session's log or open a window at each press: ${lib.concatStringsSep "; " said}. Each is held as a line of the lock's source, so one may be lacking for its layout alone: compare the refusal's words first, and where they still stand move this check's line; where they changed, change SessionStarts.js with it."
       (said == [ ]);
 
   # A machine's node carries only from a mycelium that keeps the person's

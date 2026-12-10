@@ -268,15 +268,16 @@ const SCRIPT_PIECE = /'(?<single>[^']*)'|\\(?<escaped>.)|"|\$\{?(?<at>\d+)\}?/gu
 // the id alone would have passed each unseen. A line that's no record is
 // passed over, and so is a hold where `here` says the session doesn't sit
 // (sits). One whose own id is no plain word (holdNamed) is a hold all
-// the same, said `unnamed` with no id: nothing is begun beside it, and
-// nothing may join it.
+// the same, said `unnamed` with no id to join, its own kept as `said`
+// for the journal alone: nothing is begun beside it, and nothing may
+// join it.
 function holdResuming(listed, id, here) {
     for (const line of String(listed ?? "").split("\n")) {
         const held = recordOf(line);
         const its = typeof held?.id === "string" && held.id !== "" && resumes(held.command, id);
         if (its && sits(held, id, here)) {
             return holdNamed(held.id) ? { id: held.id, windowed: Number(held.joined) > 0 }
-                : { id: "", windowed: false, unnamed: true };
+                : { id: "", windowed: false, unnamed: true, said: held.id };
         }
     }
     return { id: "", windowed: false };
@@ -406,6 +407,25 @@ const RACING = / is being reopened on /u;
 function askSaid(command) {
     const own = command.indexOf("--");
     return command.slice(0, own < 0 ? command.length : own).join(" ");
+}
+
+// How long a start whose ask was ended unanswered is waited on before
+// a holder of its own begins it: the node's minute for room (WT3NC4,
+// 2026-12-10 [a019d27a]) and its holder's start, from the end of that
+// ask, since the shell can't know when within it its words reached the
+// node.
+const LATE = 75000;
+
+// What such a start has waited by its next look, or -1 where its wait is
+// over at this one, which found no hold of it: `waited` so far, an ask's
+// `patience` more where this look's listing was ended `unanswered` too,
+// which it lasted at the least, and the `pace` until the next. Counted in
+// the shell's own timers and never by the clock, which is stepped in the
+// minutes after a boot: back, and a wait by it would run on; forward, and
+// it would end with the node's minute still running.
+function lateWait(waited, unanswered, spans) {
+    const now = waited + (unanswered ? spans.patience : 0);
+    return now < LATE ? now + spans.pace : -1;
 }
 
 // What the node said of a start of the session `id` asked through it

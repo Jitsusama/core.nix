@@ -2245,7 +2245,8 @@ QtObject {
                 { id: "h-8", windowed: false }, { id: "h-11", windowed: false },
                 { id: "h-13", windowed: false }]
                 .concat(Array(5).fill({ id: "", windowed: false }),
-                    [{ id: "", windowed: false, unnamed: true }, { id: "", windowed: false }]));
+                    [{ id: "", windowed: false, unnamed: true, said: "--host" },
+                        { id: "", windowed: false }]));
         expect("only a shell's script is read by its words: a person's words, and pi's own "
             + "-c, name none",
             ["s-said", "s-pis-own"].map(id => SessionStarts.holdResuming(holdsListed, id).id),
@@ -2334,6 +2335,13 @@ QtObject {
                     ? { failed: "its node didn't answer", unread: true }
                     : { failed: "its node didn't answer" }),
                     [{ failed: "its node gave no answer in time", late: true }]));
+        const spans = { pace: 2000, patience: 15000 };
+        expect("a start ended unanswered is waited on for 75 s of the shell's own timers, "
+            + "a listing ended unanswered counting its patience, and no longer",
+            [[0, false], [72000, false], [74999, false], [75000, false], [76000, false],
+                [0, true], [58000, true], [59999, true], [60000, true], [90000, true]]
+                .map(([waited, unanswered]) => SessionStarts.lateWait(waited, unanswered, spans)),
+            [2000, 74000, 76999, -1, -1, 17000, 75000, 76999, -1, -1]);
         expect("an ask is said by its words up to the program's own",
             [["mycelium", "--realm", "harbour", "start", "--folder", "/a b", "--", "pi", "--",
                 "told"], ["mycelium", "--realm", "harbour", "holds"]]

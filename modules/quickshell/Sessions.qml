@@ -595,9 +595,10 @@ Singleton {
     }
     // Read by its case, that an ask never answered ends.
     readonly property alias askTimer: askPatience
+    readonly property int askSpan: 15000
     Timer {
         id: askPatience
-        interval: 15000
+        interval: root.askSpan
         repeat: true
         onTriggered: {
             // Those standing as this look began: an ask made as one ends
@@ -605,7 +606,7 @@ Singleton {
             const standing = root.nodeAsking;
             for (const ask of standing.filter(one => one.looked)) {
                 console.warn("sessions: an ask of the node had no answer in two looks, "
-                    + `${askPatience.interval / 1000} s apart, so it is ended and taken as `
+                    + `${root.askSpan / 1000} s apart, so it is ended and taken as `
                     + `unanswered: ${Viewers.wordsSaid(SessionStarts.askSaid(ask.command),
                         folderShown)}`);
                 // Told null, not the nothing a mycelium that can't run
@@ -652,7 +653,6 @@ Singleton {
             // Here as the node names this machine, which the kernel's
             // name needn't be; a name it doesn't know begins none, said.
             const here = PiSource.machineByNode() || machine;
-            opens.asked = Date.now();
             root.nodeAsked(SessionStarts.throughNode(realm, here, opens.cwd,
                 env.concat(words, telling ? ["--", opens.told] : [])),
                 text => root.begunSaid(one, opens, SessionStarts.begunSaid(text, one.id)));
@@ -666,7 +666,8 @@ Singleton {
         return holding.id !== "" || holding.unnamed === true;
     }
     function holdSaid(holding) {
-        return holding.unnamed === true ? "a hold whose id is no plain word"
+        return holding.unnamed === true ? "a hold whose id is no plain word "
+            + `(${Viewers.wordsSaid(String(holding.said), folderShown)})`
             : `the hold ${holding.id}`;
     }
     // What the node's sessions say of this machine: which session sits in
@@ -716,13 +717,12 @@ Singleton {
     // another and told nothing (untold). Where the start's ask was ended
     // unanswered (`said.late`) the node may begin it yet, as one that
     // waits up to a minute for room does (WT3NC4, 2026-12-10 [a019d27a]),
-    // so the holds are listed again at the walk's pace until `lateSpan`
-    // has passed since the start was asked (`opens.asked`): the node's
-    // minute and its holder's start. It is counted from the asking, an
-    // ask being ended fifteen to thirty seconds after it, and a listing
-    // ended unanswered is one more look within the span, not its end.
-    // Its cases set it, so none of them waits on a clock.
-    property int lateSpan: 75000
+    // so the holds are listed again at the walk's pace for as long as
+    // SessionStarts.lateWait says: the node's minute and its holder's
+    // start, counted from the end of the start's ask in this shell's own
+    // timers (`opens.waited`), never by the clock, which is stepped in
+    // the minutes after a boot. A listing ended unanswered is one more
+    // look within that wait, not its end.
     function ownedUnless(one, opens, said) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
@@ -736,19 +736,22 @@ Singleton {
                 root.joinsHeld(one.id, holding, opens);
                 return;
             }
-            if (said.late === true && Date.now() - (opens.asked ?? 0) < lateSpan) {
-                if (opens.lateSaid !== true)
+            const waited = said.late !== true ? -1 : SessionStarts.lateWait(
+                opens.waited ?? 0, listed === null, { pace: reopenPace, patience: askSpan });
+            if (waited >= 0) {
+                if (opens.waited === undefined)
                     console.info(`sessions: ${one.id}'s start had no answer, so the holds `
-                        + `here are listed until ${lateSpan / 1000} s after it was asked, in `
+                        + "here are listed for its node's minute and its holder's start, in "
                         + "case its node begins it yet, before a holder of its own");
-                opens.lateSaid = true;
+                opens.waited = waited;
                 root.relisting = root.relisting.concat([
                     () => root.ownedUnless(one, opens, said)]);
                 relists.start();
                 return;
             }
             console.warn(`sessions: ${one.id} begun by a holder of its own, since its node `
-                + `began none: ${Viewers.wordsSaid(said.failed, folderShown)}`);
+                + `began none: ${Viewers.wordsSaid(said.failed, folderShown)}`
+                + (listed === null ? "; the last listing of its holds had no answer either" : ""));
             if (opens.window)
                 root.begunInWindow(one, opens);
             else
@@ -799,8 +802,8 @@ Singleton {
         if (!opens.window)
             return;
         if (holding.unnamed === true) {
-            console.warn(`sessions: ${id} opens no window, since the hold that resumes it has `
-                + "an id that is no plain word, which nothing may join");
+            console.warn(`sessions: ${id} opens no window, since ${root.holdSaid(holding)} `
+                + "resumes it, which nothing may join");
             root.noWindowComes(id);
             return;
         }
@@ -4191,9 +4194,7 @@ Singleton {
         } else if (session.kitty) {
             Niri.spawn(["kitten", "@", "--to", session.kitty.socket, "focus-window",
                 "--match", `id:${session.kitty.window}`]);
-        } else if (session.held) {
-            attach(session.held, root.goesTo(session));
-        } else {
+        } else if (!session.held || !attach(session.held, root.goesTo(session))) {
             unopened(session);
             return false;
         }
@@ -5213,7 +5214,8 @@ Singleton {
                     + (asked ? `opened to wait for its host, on ${on}`
                         : `kept, since ${root.unaskedSaid(one.place.named)}`));
             } else if (one.session.held && !one.session.presence?.hosted) {
-                attach(one.session.held, one.into);
+                if (!attach(one.session.held, one.into))
+                    kept[one.id] = one.place;
             } else if (root.refusedOwn(viewerOf(one.session.presence))) {
                 const id = String(one.session.presence?.session ?? "");
                 kept[id] = keptPlaces[id];
@@ -5428,20 +5430,22 @@ Singleton {
     // window within moments of its joining; until it does, asking again
     // opens nothing more. An id that is no plain word joins nothing, said:
     // it comes from a session's record, and one led by a dash would pass
-    // to mycelium as a flag.
+    // to mycelium as a flag. It answers whether a window joins it, now or
+    // by an ask of moments ago, so what called it can say it didn't.
     readonly property int attachPatience: 5000
     property var attaching: ({})
     function attach(id, into) {
         if (!SessionStarts.holdNamed(id)) {
             console.warn("sessions: no window joins a hold whose id is no plain word: "
                 + Viewers.wordsSaid(String(id), folderShown));
-            return;
+            return false;
         }
         if (!holds || Date.now() - (attaching[id] ?? 0) < attachPatience)
-            return;
+            return true;
         attaching = Object.assign({}, attaching, { [id]: Date.now() });
         root.inSessions("pi-session", SessionStarts.joining(realm, id), into ?? null);
         Report.say(`attached session ${id}`);
+        return true;
     }
 
     // Where a session may start: each machine the realm's node places work
