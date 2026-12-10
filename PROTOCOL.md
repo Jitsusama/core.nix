@@ -3422,8 +3422,10 @@ The lines are:
     maker kept on an end's own first word (the mark
     `said-made-by`), or whose mark can't be looked for, is such
     another end: a way heard from it stands as it said it and
-    lapses a day after it last did, and the log names the mark
-    and what mends it. A way
+    lapses as any way heard does. The log says which maker's
+    word such a way is kept as, and names neither the machine
+    the record holds nor its mark: the end let go may read it.
+    A way
     kept as heard from its own machine is one its maker says on to
     every machine it made, so no end takes that standing by being
     first to say a name, nor by saying a way it passed on itself;

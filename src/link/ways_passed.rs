@@ -651,7 +651,7 @@ impl Passing {
         }
         let file = self.folder.join(&name);
         if !self.named_ahead && !self.stands_already(&way, now, maker) {
-            return Err(self.let_go(&way, now, maker));
+            return Err(self.let_go());
         }
         let heard = Heard {
             way,
@@ -661,42 +661,27 @@ impl Passing {
         keep_one(&file, &heard).map_err(|error| cant_be_kept(&name, &error))
     }
 
-    /// Why the other end's own word of `way`, said as of `now`
-    /// over a link nothing held to its name, is let go
-    /// ([`Self::hear_its_own`]). Where the very way is held as
-    /// heard from `maker`, one kept on an end's own first word,
-    /// the words say that the mark is why, what becomes of the way,
-    /// what mends it and whose hand does, which is no session's on
-    /// this machine: taking the mark away is the one act that makes
-    /// such a maker read as laid (the security desk's read of
-    /// these words, 10 December 2026). The words any other gets say
-    /// such a word
-    /// keeps the very way held as its maker's, which read false
-    /// beside a way held as heard from the machine the record
-    /// names (our council on the first-word maker, 000052: F2,
-    /// F14, F18).
-    fn let_go(&self, way: &Way, now: Timestamp, maker: &Maker) -> String {
-        let (name, here) = (&self.other, &self.machine);
-        let held = kept(&self.folder.join(name), name, now).ok().flatten();
-        if let Maker::OnItsWord(made) = maker
-            && held.is_some_and(|held| held.way == *way && held.from == *made)
-        {
-            return format!(
-                "it is {name}'s own, said over a link nothing held to its name before it \
-                 said one, and the very way is held as heard from {made}, which is kept as \
-                 having made this one only on its own first word, or by a record whose mark \
-                 of that can't be looked for: a machine's own word takes no way heard from \
-                 such a maker, so it stands as {made} said it and lapses a day after {made} \
-                 last did; where the provider's own record says {made} made {here}, the \
-                 mark `said-made-by` beside `made-by` in {here}'s state is removed, with the \
-                 node stopped, by the person or by whoever made {here}, and by no session \
-                 on {here}"
-            );
-        }
+    /// Why the other end's own word of its way, said over a link
+    /// nothing held to its name, is let go
+    /// ([`Self::hear_its_own`]). The words say which maker's word
+    /// such a way is kept as, one a record laid as this machine was
+    /// made names: said as «its maker's», they read false beside a
+    /// way held as heard from a maker kept on an end's own first
+    /// word (our council on the first-word maker, 000052: F2, F14,
+    /// F18). They name neither the machine the record holds nor its
+    /// mark, whatever the way is held as: an end's lines go to the
+    /// log of the machine that dialled it, so over a link dialled
+    /// in the end let go reads them, and words that named either
+    /// told an end nothing held to its name which machine this one
+    /// keeps as its maker and on what, which no other line says to
+    /// it (our council on these words, 000054: F1, F13, F18).
+    fn let_go(&self) -> String {
+        let name = &self.other;
         format!(
             "it is {name}'s own, and a machine's own word of its way, said over a link \
              nothing held to its name before it said one, keeps only the very way already \
-             held as its own word or its maker's"
+             held as its own word, or as the word of the maker a record laid as this \
+             machine was made names"
         )
     }
 
