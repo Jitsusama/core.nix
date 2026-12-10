@@ -1088,9 +1088,11 @@ chord = "y {"
 does = "Copy back to the line that holds nothing before"
 group = "copying/motions"
 
+# After a count it's another key, as in his editor: whole lines to the
+# line that percent of the way down, and none past a hundred.
 [[key]]
 chord = "y %"
-does = "Copy to the bracket's other end, both brackets too"
+does = "Copy to the bracket's other end; after a count, lines to that percent"
 group = "copying/motions"
 
 [[key]]
