@@ -386,14 +386,11 @@ impl Telling {
 
 /// Whether `session` says a home node relayed it: a stub of a
 /// session that lives on another machine, where it isn't under this
-/// node's own ([`own_word`]). One whose presence says nothing is
-/// read so too: it names the machine reading it and is listed with
-/// an empty presence ([`crate::mesh::session`]), so it is no
-/// machine's word and says nothing of where its session went,
-/// whatever it said.
+/// node's own ([`own_word`]). One listed with none of its body is
+/// read so too ([`names_its_reader`]): it is no machine's word and
+/// says nothing of where its session went, whatever it said.
 pub(super) fn stub(session: &Session) -> bool {
-    let presence = session.presence.as_object();
-    presence.is_none_or(|says| says.is_empty() || says.contains_key(RELAYED_FROM))
+    names_its_reader(session) || session.presence.get(RELAYED_FROM).is_some()
 }
 
 /// Whether `other` shows that `gone`, a session its machine said
@@ -430,9 +427,29 @@ fn went_on_to(gone: &Session, other: &Session, here: &str) -> bool {
 /// December 2026 a session that landed here and said
 /// `relayedFrom`, as whatever writes its presence may have it say,
 /// read as a stub, so its move on was never kept and its end here
-/// was told as a loss on the machine it had left.
+/// was told as a loss on the machine it had left. Not one under
+/// `here` that is listed with none of its body, though: its
+/// presence names the machine reading it
+/// ([`crate::mesh::session`]), which no session of this machine's
+/// own does, so it is no machine's word of where a session went.
+/// Until it was read so, one look at such a word while it stood
+/// kept a lane's going from another machine as a move on for good.
 fn own_word(session: &Session, here: &str) -> bool {
-    session.machine == here || !stub(session)
+    if session.machine == here {
+        !names_its_reader(session)
+    } else {
+        !stub(session)
+    }
+}
+
+/// Whether `session` is listed with none of its body, as only one
+/// whose presence names the machine reading it is
+/// ([`crate::mesh::session`]): its presence names no session, which
+/// every body listed whole does. It is read by that and not by an
+/// empty presence, since a session that arrived under another
+/// cell's name has the name it came by put among what it lists.
+fn names_its_reader(session: &Session) -> bool {
+    session.presence.get("session").is_none()
 }
 
 /// What this node's book says of a hold: the cells to tell of it, its
@@ -633,7 +650,8 @@ pub fn elsewhere(
     // store that holds one all the same, as a machine renamed may,
     // is trusted for nothing: it is listed with an empty presence and read
     // as any stub is, whatever it said, which tells of a loss rather
-    // than keeps it, and it is left out below.
+    // than keeps it, and it is left out below. While it stands it is
+    // no word of a move on either ([`own_word`]).
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
     for (one, _) in gone.iter().filter(|(one, _)| !stub(one)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {

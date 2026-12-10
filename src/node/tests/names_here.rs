@@ -283,3 +283,49 @@ async fn a_word_gone_under_this_machines_own_name_carries_no_lane_on() {
     assert_eq!(told.len(), 1, "its going from tern is told once: {told:?}");
     assert!(told[0].contains("on tern, held m1,"), "of tern: {told:?}");
 }
+
+// Our council on that mend (000260, 10 December 2026): it read a
+// word already gone as a stub, but one that still stood at a look
+// was asked first whose machine it stood under, and under skiff's
+// own it read as skiff's own word of the lane moved on. So the
+// going from tern was kept as a move on, for good, by one look at a
+// file that named skiff, and the loss was never told though the
+// file went a minute later. It was so before that mend too. One
+// listed with none of its body is no machine's word while it stands
+// either: it only holds the telling back, as any presence of the
+// lane's id does, until it goes.
+#[tokio::test]
+async fn a_word_standing_under_this_machines_own_name_keeps_no_move_on() {
+    use super::told_lost::{booked, lane_saying, looks_in, runs_here, started, told_lost};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "m1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let went = jiff::Timestamp::now();
+    let at = json!({"at": went.to_string()});
+    lane_saying(&store, ("0m01", "LANE01"), ("tern", "m1"), 0, &at);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0m01", "tern").expect("let go");
+    let later = went + jiff::SignedDuration::from_mins(2);
+    let word = json!({"session": "0m01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "at": later.to_string()});
+    store.start_elsewhere("0m01", "skiff", word);
+    looks_in(&skiff, 1);
+    let kept = fs::read_to_string(dir.path().join("lost-asked-work.jsonl")).expect("its file");
+    assert!(
+        !kept.contains("\"session\""),
+        "a look at it standing keeps no going as a move on: {kept}"
+    );
+    assert_eq!(
+        told_lost(&store),
+        [""; 0],
+        "and tells nothing while it stands"
+    );
+    store.remove_presence("0m01", "skiff").expect("let go");
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 13);
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "gone, tern's loss is told once: {told:?}");
+    assert!(told[0].contains("on tern, held m1,"), "of tern: {told:?}");
+}
