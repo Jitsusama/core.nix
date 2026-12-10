@@ -689,7 +689,7 @@ if ((real_flock)); then
   orders
   mac_fetched
   shell_says
-  HELD_ASKED="${first_kept}.held" attempt "${plain}" "${more_tip}"
+  HELD_ASKED="${work}/run/.git/writers-gate.held" attempt "${plain}" "${more_tip}"
   found_held=$(grep -c '^held test ' "${STUB}/cargo-held") || found_held=0
   found_free=$(grep -c '^free ' "${STUB}/cargo-held") || found_free=0
   if [[ "${found_held} ${found_free}" != "5 0" ]]; then
@@ -803,27 +803,35 @@ if [[ ${stood} != "${plain}" || ! -d ${work}/run/target/gate ]]; then
   echo "FAIL the run's own checkout stays at the head with its folders: ${stood}" >&2
   failed=1
 fi
-# A run that finds the tip's checkout held by another moves nothing
-# and ends with no test run; once the other lets go, it runs.
+# A run that finds its checkout held by another run with a tip moves
+# nothing and ends with no test run, wherever it keeps its targets:
+# the hold is the checkout's, in its git folder, not the targets'.
+# Once the other lets go, it runs.
 orders
 mac_fetched
 shell_says
 ran "${work}/later-origin" "${plain}" "${more_tip}"
-holds "${kept_tip}.held"
-orders
-mac_fetched
-shell_says
+run_top=$(git -C "${work}/run" rev-parse --show-toplevel)
+holds "${work}/run/.git/writers-gate.held"
 git -C "${work}/run" checkout -q --detach "${main}"
-attempt "${plain}" "${tip}"
-check 1 has "${log}" "the tip's checkout ${kept_tip} is held by another run" \
-  "a run that finds the tip's checkout held ends, saying so"
-check 1 lacks "${cargos}" "--no-run" "with no test built"
-check 1 lacks "${cargos}" "fmt" "and no lint run"
-stood=$(git -C "${work}/run" rev-parse HEAD)
-if [[ ${stood} != "${main}" ]]; then
-  echo "FAIL a run that finds the hold taken lays no head in the checkout: ${stood}" >&2
-  failed=1
-fi
+for kept_in in "${work}/target" "${work}/apart"; do
+  orders
+  mac_fetched
+  shell_says
+  target=${kept_in}
+  attempt "${plain}" "${tip}"
+  target=${work}/target
+  check 1 has "${log}" "this checkout ${run_top} is held by another run with a tip" \
+    "a run that finds its checkout held ends, saying so (targets in ${kept_in##*/})"
+  check 1 lacks "${cargos}" "--no-run" "with no test built"
+  check 1 lacks "${cargos}" "fmt" "and no lint run"
+  stood=$(git -C "${work}/run" rev-parse HEAD)
+  if [[ ${stood} != "${main}" ]]; then
+    echo "FAIL a run that finds the hold taken lays no head in the checkout" \
+      "(targets in ${kept_in##*/}): ${stood}" >&2
+    failed=1
+  fi
+done
 stands=$(git -C "${kept_tip}" rev-parse HEAD 2> /dev/null) || stands="no checkout"
 if [[ ${stands} != "${more_tip}" ]]; then
   echo "FAIL a held checkout is left at the tip its holder laid: ${stands}" >&2
@@ -838,7 +846,7 @@ tests_at "${tip}" "and once the holder lets go the run moves the checkout and te
 # A run in another checkout, told to keep its targets in the same
 # folder, has a tip's checkout of its own and leaves the first run's
 # where it stood, held or not.
-((real_flock == 0)) || holds "${kept_tip}.held"
+((real_flock == 0)) || holds "${work}/run/.git/writers-gate.held"
 git clone -q "${work}/later-origin" "${work}/run2" 2> /dev/null
 git -C "${work}/run2" checkout -q --detach
 orders
@@ -861,46 +869,106 @@ if [[ "${code} ${stands}" != "0 ${tip}" || ${other} == "${kept_tip}" ]]; then
     "it ended ${code}, the first's stands at ${stands}, kept as ${other##*/} and ${kept_tip##*/}" >&2
   failed=1
 fi
+# Another repository, to see that no run moves it: where it stands,
+# on which branch, and that nothing is written where git would read
+# borrowed objects from.
+git clone -q "${work}/later-origin" "${work}/theirs" 2> /dev/null
+theirs_on=$(git -C "${work}/theirs" symbolic-ref -q HEAD) || theirs_on=detached
+theirs_stood=$(git -C "${work}/theirs" rev-parse HEAD)
+theirs_as_made() {
+  local on at
+  on=$(git -C "${work}/theirs" symbolic-ref -q HEAD) || on=detached
+  at=$(git -C "${work}/theirs" rev-parse HEAD)
+  if [[ "${on} ${at}" != "${theirs_on} ${theirs_stood}" ||
+    -e ${work}/theirs/.git/objects/info/alternates ]]; then
+    echo "FAIL $1: it stands ${on} at ${at}" >&2
+    failed=1
+  fi
+}
+# A folder kept where the tip's checkout goes, whose `.git` is a link
+# to another repository's, is not moved: git asked there would move
+# that repository. It is removed, the link alone with it, and the
+# tip's checkout made anew.
+orders
+mac_fetched
+shell_says
+ran "${work}/later-origin" "${plain}" "${more_tip}"
+rm -rf "${kept_tip}"
+mkdir -p "${kept_tip}"
+ln -s "${work}/theirs/.git" "${kept_tip}/.git"
+orders
+mac_fetched
+shell_says
+attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
+  "a kept folder whose .git is a link to another repository is made the tip's checkout anew"
+tests_at "${more_tip}" "and every test and the count run at the tip there"
+theirs_as_made "a repository a kept folder's .git linked to is left as it was"
+# What git reads from the asking shell in place of the folder it is
+# asked in is unset: a run asked with GIT_DIR naming another
+# repository lays its head and its tip in its own all the same, and
+# says which it found set.
+orders
+mac_fetched
+shell_says
+GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "set where this was asked, and unset here: GIT_DIR: git answers" \
+  "a run asked with GIT_DIR set says so and runs in its own checkout"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+theirs_as_made "a repository GIT_DIR named where the run was asked is left as it was"
+# The file a checkout is held by is never a link: one laid under that
+# name is not opened, so what it names is neither emptied nor held,
+# and the run ends before it lays anything.
+orders
+mac_fetched
+shell_says
+rm -rf "${work}/run" "${work}/out"
+git clone -q "${work}/later-origin" "${work}/run" 2> /dev/null
+git -C "${work}/run" checkout -q --detach "${main}"
+echo "another's" > "${work}/named"
+ln -s "${work}/named" "${work}/run/.git/writers-gate.held"
+attempt "${plain}" "${more_tip}"
+check 1 has "${log}" "can't be opened or is a link: nothing is laid and no step run" \
+  "a run whose hold's file is a link ends, saying so"
+check 1 lacks "${cargos}" "fmt" "with no lint run"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+named=$(< "${work}/named")
+said_rc=$(< "${work}/out/rc")
+if [[ "${stood} ${named} ${said_rc}" != "${main} another's rc=no-tip" ]]; then
+  echo "FAIL a hold's file that is a link leaves the checkout and what it names as they were:" \
+    "the checkout at ${stood}, the file reads «${named}», ${said_rc}" >&2
+  failed=1
+fi
+rm -f "${work}/run/.git/writers-gate.held"
 # A tip that can't be laid ends the run with no test run, said so: the
-# folder its checkout is kept under can't be written. Where the file
-# it is held by can't be made either, nothing is laid and no step
-# run; where that file is there, the run holds it, the quick lints
-# run, and it ends as the tip's checkout can't be made. Root writes
-# where it likes, so the cases are another user's alone.
+# folder its checkout is kept under can't be written. The run holds
+# its checkout, the quick lints run, and it ends as the tip's
+# checkout can't be made. Root writes where it likes, so the case is
+# another user's alone.
 if ((EUID != 0)); then
-  for held_made in no yes; do
-    orders
-    mac_fetched
-    shell_says
-    target=${work}/sealed-${held_made}
-    mkdir -p "${target}/gate"
-    sealed_kept=$(kept_for "${work}/run" "${target}")
-    [[ ${held_made} == no ]] || : > "${sealed_kept}.held"
-    chmod 555 "${target}/gate"
-    ran "${work}/later-origin" "${plain}" "${more_tip}"
-    chmod 755 "${target}/gate"
-    target=${work}/target
-    check 1 has "${log}" \
-      "TIP NOT LAID: the tip ${more_tip:0:12} could not be laid in a checkout of its own" \
-      "a tip that can't be laid ends the run (the file it is held by made: ${held_made})"
-    if [[ ${held_made} == no ]]; then
-      check 1 has "${log}" "where no file to hold it by can be written: nothing is laid" \
-        "a tip whose checkout can't be held ends the run before anything is laid"
-      check 1 lacks "${cargos}" "fmt" "with no lint run"
-    else
-      check 1 has "${log}" "so no test was run at what lands: the quick lints ran, nothing after" \
-        "a tip held and not laid ends the run after the quick lints, said so"
-      check 1 has "${cargos}" "fmt" "with the quick lints run"
-      check 1 lacks "${cargos}" "clippy" "and nothing after them"
-    fi
-    check 1 lacks "${cargos}" "--no-run" "with no test built"
-    check 1 lacks "${asked}" "mycelium" "and nothing built at the tip"
-    said_rc=$(< "${work}/out/rc")
-    if [[ ${said_rc} != rc=no-tip ]]; then
-      echo "FAIL a run whose tip can't be laid says rc=no-tip in its rc file: ${said_rc}" >&2
-      failed=1
-    fi
-  done
+  orders
+  mac_fetched
+  shell_says
+  target=${work}/sealed
+  mkdir -p "${target}/gate"
+  chmod 555 "${target}/gate"
+  ran "${work}/later-origin" "${plain}" "${more_tip}"
+  chmod 755 "${target}/gate"
+  target=${work}/target
+  check 1 has "${log}" \
+    "TIP NOT LAID: the tip ${more_tip:0:12} could not be laid in a checkout of its own" \
+    "a tip that can't be laid ends the run"
+  check 1 has "${log}" "so no test was run at what lands: the quick lints ran, nothing after" \
+    "after the quick lints, said so"
+  check 1 has "${cargos}" "fmt" "with the quick lints run"
+  check 1 lacks "${cargos}" "clippy" "and nothing after them"
+  check 1 lacks "${cargos}" "--no-run" "with no test built"
+  check 1 lacks "${asked}" "mycelium" "and nothing built at the tip"
+  said_rc=$(< "${work}/out/rc")
+  if [[ ${said_rc} != rc=no-tip ]]; then
+    echo "FAIL a run whose tip can't be laid says rc=no-tip in its rc file: ${said_rc}" >&2
+    failed=1
+  fi
 fi
 
 # What it refuses: a sha that isn't whole, a word too many, and a

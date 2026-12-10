@@ -41,14 +41,18 @@
 # tree's build would have that tree's programs run as its own. Git moves it from one run's tip to the next's, so a file the
 # two share keeps its date and cargo builds only what differs, and
 # what a run left there, changed or untracked, is removed first. One
-# run at a time holds that checkout, by a lock on a file beside it
-# of the same name with `.held`, taken before the head is laid, kept
+# run with a tip at a time holds the run's own checkout, by a lock
+# on `writers-gate.held` in that checkout's git folder, wherever
+# either keeps its targets: taken before the head is laid, kept
 # until the run ends and handed to no program a step starts, so one
-# a test left running holds nothing. A second run with a tip in the
-# same checkout would lay its head and its tip from under the first
-# one's steps, so it ends `no-tip` before it lays either or runs a
-# step, and is laid again; a run with no tip takes no hold and lays
-# its head as it always did. Two checkouts that keep their targets
+# a test left running holds nothing; the Mac's own asks of nix,
+# which are no step, are handed it and end with the ask. The file is
+# opened without emptying it, and a link of that name is refused. A
+# second run with a tip in the same checkout would lay its head and
+# its tip from under the first one's steps, so it ends `no-tip`
+# before it lays either or runs a step, and is laid again; a run
+# with no tip takes no hold and lays its head as it always did,
+# under a run with a tip too. Two checkouts that keep their targets
 # in one folder still share the head's folders there, clippy's, the
 # Mac's and a no-tip run's tests', where cargo may take one's build
 # as the other's as it could before this; a land is judged by
@@ -144,6 +148,16 @@
 # under tests/ run while the library's test program still builds beside
 # them, so a test holding a bar of time may fail here and nowhere else.
 set -uo pipefail
+# What git reads from the shell that asked this in place of the
+# folder it is asked in is taken from it: with GIT_DIR or one of its
+# kin set, each asking of git here, those that move the tip's
+# checkout among them, would be answered for another repository.
+git_named=
+for name in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+  GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR; do
+  [[ -z ${!name+set} ]] || git_named+=" ${name}"
+  unset "${name}"
+done
 
 usage() {
   echo "writers-gate: $1" >&2
@@ -179,6 +193,10 @@ if [[ ${from} != origin ]]; then
 fi
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
+fi
+if [[ -n ${git_named} ]]; then
+  echo "set where this was asked, and unset here:${git_named}: git answers for the" \
+    "checkout this is run in" >> "${L}"
 fi
 # RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's
 # run hands it none: red-first reads main as this run fetches it. A
@@ -509,25 +527,32 @@ tests_keep=${K}
 # is written and whatever else lies there, ignored or not, removed.
 # A folder that is no checkout of its own, as one inside the run's
 # when the target folders lie there, is never moved: git asked there
-# would move the run's own.
+# would move the run's own. Nor is one whose `.git` is a link, or a
+# file naming another repository's: git asked there would move that.
 tip_moved() {
   local at=$1 objects=$2 top
   top=$(git -C "${at}" rev-parse --show-toplevel 2> /dev/null) || return 1
   [[ ${top} == "${at}" ]] || return 1
+  [[ -d ${at}/.git && ! -L ${at}/.git ]] || return 1
   printf '%s\n' "${objects}" > "${at}/.git/objects/info/alternates" || return 1
   git -C "${at}" checkout -q -f --detach "${TIP}" || return 1
   git -C "${at}" clean -q -f -f -d -x
 }
 # Where the tip's checkout is kept, named for the run's own, and the
-# file beside it a run holds it by, opened here as descriptor 9: it
-# stays open for as long as this shell or one of its own runs, and
-# each program a step starts is handed it closed.
+# file a run with a tip holds the run's own checkout by, in that
+# checkout's git folder, opened here as descriptor 9 and never
+# emptied: it stays open for as long as this shell or one of its own
+# runs, and each program a step starts is handed it closed. A link
+# of that name is not opened: the run would hold what it names.
 tip_at=
 hold_tip() {
-  local named
+  local named held
   named=$(printf '%s' "${work}" | sha256sum) || return 1
   tip_at=$(cd "${K}" && pwd -P)/tip-${named:0:12} || return 1
-  exec 9> "${tip_at}.held"
+  held=$(git -C "${work}" rev-parse --absolute-git-dir 2>> "${L}") || return 1
+  held+=/writers-gate.held
+  [[ ! -L ${held} ]] || return 1
+  exec 9>> "${held}"
 }
 # The tip laid for the tests, in the checkout kept for it or, where
 # that can't be moved to it, in one made anew. The run holds it by
@@ -570,15 +595,16 @@ rest() {
 # one that finds it held lays nothing and runs no step.
 if [[ ${TIP} != none ]]; then
   hold_tip || {
-    echo "TIP NOT LAID: the tip ${TIP:0:12} could not be laid in a checkout of its own under" \
-      "${K}, where no file to hold it by can be written: nothing is laid and no step run" >> "${L}"
+    echo "TIP NOT LAID: the tip ${TIP:0:12} was not laid, since writers-gate.held in the git" \
+      "folder of ${work}, which a run with a tip holds this checkout by, can't be opened" \
+      "or is a link: nothing is laid and no step run" >> "${L}"
     end no-tip
     exit 1
   }
   flock -n 9 2>> "${L}" || {
-    echo "the tip's checkout ${tip_at} is held by another run, whose head and tip this one" \
-      "would lay from under it, or this room has no flock to hold it with: nothing is" \
-      "laid and no step is run; lay this run again" >> "${L}"
+    echo "this checkout ${work} is held by another run with a tip, whose head this one" \
+      "would lay from under its steps, or this room has no flock to hold it with: nothing" \
+      "is laid and no step is run; lay this run again" >> "${L}"
     end no-tip
     exit 1
   }
