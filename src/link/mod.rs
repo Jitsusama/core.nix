@@ -16721,6 +16721,7 @@ fn begins(command: &[String]) -> String {
 mod tests {
     // The tests past this file's, by area, a file each.
     mod copies_alone;
+    mod copies_in;
     mod copies_named;
     mod here_mark;
     mod node_away;

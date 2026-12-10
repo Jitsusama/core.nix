@@ -1,0 +1,199 @@
+//! The machine that keeps copies of the quests shared with this
+//! machine, where it dials this one: a node told its name lets that
+//! name in by the one link whose key's line says it keeps copies,
+//! and keeps no record of it.
+//!
+//! The security seat's row on a room (10 December 2026): that
+//! machine dials a room, let in by a line of the room's file of
+//! keys, and the room's end kept what it said of its machine as a
+//! machine ready for work, so a start asked on a room could be
+//! placed on a machine that takes none, and what that machine said
+//! of itself steered the room's placing. The leave-out goes by the
+//! node's own start line and the key's line both: the link's word
+//! alone is the word of whoever starts that end.
+
+use super::*;
+
+/// Tells `store` its node is told `name` is what the machine that
+/// keeps copies says where it dials this node, as a node's store is
+/// as it is opened.
+fn told_dials_in(store: &Memory, name: &str) {
+    let _ = (store, name);
+}
+
+/// The far end's halves of a pipe, and skiff's end of the link over
+/// it.
+type Ends = (
+    tokio::task::JoinHandle<io::Result<Ending>>,
+    ReadHalf<DuplexStream>,
+    WriteHalf<DuplexStream>,
+);
+
+/// What makes skiff's end of a link on a store, and a pipe to it.
+type Linked<'made> = &'made dyn Fn(Memory) -> Ends;
+
+/// Skiff's end of a link that came in by a key a hand pinned to
+/// `far`, on `store`, started with the word that `far` keeps copies
+/// of the quests shared with it where `keeps`.
+fn skiff_keyed(store: Memory, far: &str, keeps: bool) -> Ends {
+    let (near, far_end) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let proven = Proven {
+        by: member("skiff"),
+        far: far.to_owned(),
+    };
+    let skiff_end = tokio::spawn(async move {
+        let end = connection(reading, writing);
+        if keeps {
+            run(store, &membership::KeepsCopies(proven), end, None, None).await
+        } else {
+            run(store, &proven, end, None, None).await
+        }
+    });
+    let (far_reading, far_writing) = tokio::io::split(far_end);
+    (skiff_end, far_reading, far_writing)
+}
+
+/// What `name` says its machine is, as measured now.
+fn machine_of(name: &str) -> Frame {
+    Frame::Machine(Box::new(facts::measure(name, &facts::Sources::nowhere())))
+}
+
+/// The machines `store` holds a record of, by name.
+fn machines_kept(store: &Memory) -> Vec<String> {
+    (store.machines().into_iter()).map(|one| one.name).collect()
+}
+
+/// What skiff says over `ends` to a far end that says hello as
+/// `said`, then its machine, and goes once skiff has said its own
+/// or ended, by the kinds of its frames; and how skiff's end of the
+/// link ended.
+async fn heard_of(ends: Ends, said: &str) -> (Vec<String>, io::Result<Ending>) {
+    let (skiff_end, far_reading, mut far_writing) = ends;
+    let hello = Frame::Hello(realm(said).hello());
+    says(&mut far_writing, &[hello, machine_of(said)]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    // A link let in says this machine; one refused ends, which this
+    // reads as the pipe's end.
+    let mut heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    heard.extend(heard_until(&mut lines, |_| false).await);
+    let kinds = (heard.iter())
+        .map(|frame| tally::kind(frame).to_owned())
+        .collect();
+    (kinds, skiff_end.await.expect("skiff's end ran"))
+}
+
+#[tokio::test]
+async fn a_machine_told_to_dial_in_and_let_in_by_its_keys_word_is_kept_in_no_record() {
+    for left in [None, Some(Readiness::Ready), Some(Readiness::Unreachable)] {
+        let skiff = Memory::default();
+        told_dials_in(&skiff, "tern");
+        if let Some(left) = left {
+            let mut before = facts::measure("tern", &facts::Sources::nowhere());
+            before.state = left;
+            skiff
+                .put_machine(&before)
+                .expect("kept as an earlier link left it");
+        }
+        let said = crate::lines::said().len();
+        let (kinds, ended) = heard_of(skiff_keyed(skiff.clone(), "tern", true), "tern").await;
+        assert!(
+            ended.is_ok() && kinds.iter().any(|kind| kind == "Machine"),
+            "the link is let in and skiff says its machine: {kinds:?}, {ended:?}"
+        );
+        assert!(
+            skiff.admitted_at("tern").is_some(),
+            "let in under the name the node was told"
+        );
+        let kept = machines_kept(&skiff);
+        assert!(
+            !kept.iter().any(|name| name == "tern"),
+            "no record of it is kept for placement or a carry to judge, one an earlier \
+             link left ({left:?}) among them: {kept:?}"
+        );
+        let lines = crate::lines::said();
+        let taken: Vec<&String> = (lines[said..].iter())
+            .filter(|line| line.starts_with("the record an earlier link left of tern"))
+            .collect();
+        assert_eq!(
+            taken.len(),
+            usize::from(left.is_some()),
+            "a record that was taken away is said once: {taken:?}"
+        );
+        assert!(
+            (lines[said..].iter()).any(|line| {
+                line.starts_with("tern is linked as the machine this node is told keeps copies")
+            }),
+            "and the log says what the link is let in as: {:?}",
+            &lines[said..]
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_far_end_that_says_the_name_told_to_dial_in_is_let_in_by_its_keys_word_alone() {
+    let plain = |store: Memory| skiff_over(store, |made| made, None);
+    let keyed = |store: Memory| skiff_keyed(store, "tern", false);
+    let other_letters = |store: Memory| skiff_keyed(store, "TERN", true);
+    let another = |store: Memory| skiff_keyed(store, "osprey", true);
+    let long = "n".repeat(5000);
+    let lengthy = |store: Memory| skiff_keyed(store, &long, true);
+    let ways: [(&str, Linked, &str, &str); 5] = [
+        ("a plain dial", &plain, "tern", "let in by such a key alone"),
+        (
+            "a key with no word",
+            &keyed,
+            "tern",
+            "let in by such a key alone",
+        ),
+        (
+            "its key's word in other letters",
+            &other_letters,
+            "TERN",
+            "letter for letter",
+        ),
+        (
+            "the word given another name",
+            &another,
+            "osprey",
+            "letter for letter",
+        ),
+        (
+            "the word given a long name",
+            &lengthy,
+            &long,
+            "letter for letter",
+        ),
+    ];
+    for (way, linked, said, why) in ways {
+        let skiff = Memory::default();
+        told_dials_in(&skiff, "tern");
+        let (kinds, ended) = heard_of(linked(skiff.clone()), said).await;
+        assert_eq!(
+            kinds,
+            ["Hello"],
+            "{way}: it is said skiff's hello and nothing more"
+        );
+        let refused = ended.err().map(|refused| refused.to_string());
+        let refused = refused.unwrap_or_else(|| panic!("{way}: the link is refused"));
+        assert!(
+            refused.contains(why) && refused.contains("this node is told"),
+            "{way}: saying why: {refused}"
+        );
+        assert!(
+            refused.chars().count() < 1000,
+            "{way}: in words no longer for the name the far end chose: {}",
+            refused.chars().count()
+        );
+        assert_eq!(
+            (skiff.admitted_at(said), skiff.admitted_at("tern")),
+            (None, None),
+            "{way}: no link is let in under either name"
+        );
+        assert!(
+            machines_kept(&skiff).is_empty() && skiff.link_refused("tern").is_none(),
+            "{way}: and nothing is kept under the name"
+        );
+    }
+}

@@ -7,6 +7,9 @@ grow no further:
 - `copies_alone.rs`: a link with the machine that keeps copies of the
   quests this machine shares. Nothing crosses it either way but a
   hello, what an end says of its machine and what it says of a quest.
+- `copies_in.rs`: the machine that keeps copies where it dials this
+  machine. A node told its name lets that name in by the one link
+  whose key's line says it keeps copies, and keeps no record of it.
 - `copies_named.rs`: the name a node is told the machine that keeps
   copies says, held by the store. A link by any way but that machine's
   own dial whose far end says the name is refused, with nothing kept

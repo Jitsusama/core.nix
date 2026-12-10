@@ -11516,6 +11516,69 @@ mod tests {
         );
     }
 
+    /// What the node `told` goes by for the machine that keeps
+    /// copies: the name where it dials that machine, and the name
+    /// where that machine dials it.
+    fn copies_told(told: &super::Node) -> (Option<String>, Option<String>) {
+        (told.copies(), None)
+    }
+
+    // The security seat's row on a room (10 December 2026): the
+    // machine that keeps copies dials a room, so the room's node is
+    // told its name alone, and a node that dials that machine
+    // itself takes no second word of it.
+    #[test]
+    fn a_node_is_told_the_name_of_a_machine_that_keeps_copies_and_dials_it() {
+        let node = |words: &[&str]| {
+            let line = ["mycelium", "node", "--ssh", "mycelium@192.0.2.7"];
+            match Command::try_parse_from([line.as_slice(), words].concat()) {
+                Ok(asked) => match asked.action {
+                    Some(Action::Node(told)) => Ok(told),
+                    _ => panic!("a node's line asks for a node"),
+                },
+                Err(refused) => Err(refused),
+            }
+        };
+        let told = node(&["--copies-link-in", "tern"]).expect("the word names a machine");
+        told.keeper_held().expect("a plain name is held");
+        assert_eq!(
+            copies_told(&told),
+            (None, Some("tern".to_owned())),
+            "the name is the one that machine says where it dials this node"
+        );
+        let both = [
+            "--ssh-keeps-copies",
+            "kestrel=mycelium@192.0.2.7=/keys/known",
+            "--copies-link-in",
+            "tern",
+        ];
+        let told = node(&both).expect("both words are read");
+        assert_eq!(
+            copies_told(&told),
+            (Some("kestrel".to_owned()), None),
+            "a node that dials that machine goes by its own dial's word alone"
+        );
+        let long = "n".repeat(201);
+        for name in ["tern.local", "a tern", "", long.as_str()] {
+            let told = node(&["--copies-link-in", name]).expect("a name is read as it is given");
+            let refused = told
+                .keeper_held()
+                .expect_err("a name no record is kept under");
+            assert!(
+                is_asked_wrongly(&refused)
+                    && (refused.to_string())
+                        .contains("is no name a machine's record is kept under"),
+                "{name:?} is a wrong start line, saying why: {refused}"
+            );
+        }
+        let twice = node(&["--copies-link-in", "tern", "--copies-link-in", "tern"]);
+        assert_eq!(
+            twice.err().map(|error| error.kind()),
+            Some(clap::error::ErrorKind::ArgumentConflict),
+            "the word is given once"
+        );
+    }
+
     // The security seat's rows on the machine that keeps copies (9
     // December 2026): its dial pinned no name, so whoever held a key
     // in its file said whichever name it chose, and a record let go

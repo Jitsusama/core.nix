@@ -2870,6 +2870,24 @@ mod tests {
         );
     }
 
+    // A node that the machine that keeps copies dials says that
+    // name apart, so a link that comes in lets it in by a key whose
+    // line says so and keeps no record of it (the security seat's
+    // row on a room, 10 December 2026).
+    #[test]
+    fn a_nodes_folders_carry_the_name_of_a_machine_that_keeps_copies_and_dials_it() {
+        let told = serde_json::json!({"Ok": {"Keeps": {
+            "steers": "/s", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": "/st", "copies_in": "tern",
+        }}});
+        let read: Answer = serde_json::from_value(told.clone()).expect("its answer reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            told,
+            "the name is read, and written again as it was said"
+        );
+    }
+
     // KP0L6A's 93b90d67, 6 December 2026: a room's node started where
     // no person works can't tell what the machine that made it relays
     // from a room beside it's, so it takes each as an agent's or not at

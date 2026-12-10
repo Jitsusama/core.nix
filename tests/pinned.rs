@@ -1280,3 +1280,215 @@ fn a_far_end_refused_the_name_for_copies_again_is_kept_one_line_an_hour() {
         "and one more for the two by osprey's key: {by_a_key}"
     );
 }
+
+// The security seat's row on a room (10 December 2026): the machine
+// that keeps copies dials a room, let in by a line of the room's
+// file of keys, and the room kept what it said of its machine as a
+// machine ready for work. A node told that machine's name keeps no
+// record of it, lets the name in by such a line alone, and goes by
+// its own start line and the key's line both.
+
+/// A node serving in `home` as kestrel, started with `words`, once
+/// it answers on its socket.
+fn kestrel_serving(home: &Path, words: &[&str]) -> Running {
+    let (node, _) = dialling(home, words);
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(home, &socket, PATIENCE);
+    // A socket an earlier node left there answers nothing.
+    let asked = Instant::now();
+    while UnixStream::connect(&socket).is_err() {
+        assert!(asked.elapsed() < PATIENCE, "the node never served");
+        std::thread::yield_now();
+    }
+    node
+}
+
+/// How `home`'s node says `machine` stands, if it lists it.
+fn stands(home: &Path, machine: &str) -> Option<String> {
+    let said = mycelium(home, &["machines", "-o", "json"])
+        .output()
+        .expect("the word runs");
+    let said = String::from_utf8_lossy(&said.stdout);
+    let answer: Value = serde_json::from_str(said.lines().next().unwrap_or_default())
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {said}"));
+    let machines = answer["Ok"]["Machines"].as_array()?;
+    let listed = machines.iter().find(|listed| listed["name"] == machine)?;
+    listed["state"].as_str().map(str::to_owned)
+}
+
+/// A link that comes in beside `home`'s node by `words`, whose far
+/// end said hello as `far` and then what the link said of its own
+/// machine, under `far`'s name. It stands until what its far end
+/// says to it is dropped.
+fn linked_as(
+    home: &Path,
+    words: &[&str],
+    far: &str,
+) -> (Running, mpsc::Receiver<String>, ChildStdin) {
+    let (mut end, told, mut hears) = greeted(home, words, far);
+    loop {
+        let Ok(line) = told.recv_timeout(PATIENCE) else {
+            panic!("the link said no machine: {}", ended(&mut end));
+        };
+        let Ok(mut said) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if said["Machine"].is_object() {
+            said["Machine"]["name"] = json!(far);
+            writeln!(hears, "{said}").expect("the far end says its machine");
+            return (end, told, hears);
+        }
+    }
+}
+
+/// A link as [`linked_as`] makes one, whose far end then went, once
+/// the link has ended.
+fn linked_and_left(home: &Path, words: &[&str], far: &str) {
+    let (mut end, told, hears) = linked_as(home, words, far);
+    drop(hears);
+    loop {
+        match told.recv_timeout(PATIENCE) {
+            Ok(_) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Timeout) => panic!("the link never ended"),
+        }
+    }
+    let _ = end.0.wait();
+}
+
+#[test]
+fn a_node_told_the_machine_that_keeps_copies_dials_it_keeps_no_record_of_it() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    assert_eq!(
+        keeps(home)["copies_in"],
+        json!("tern"),
+        "the node says the name to a link that asks where it keeps its folders"
+    );
+    // Seen to keep a machine that links: the same over a key's line
+    // that says no such word, for another name.
+    linked_and_left(home, &["ssh", "--from", "osprey"], "osprey");
+    assert_eq!(
+        stands(home, "osprey").as_deref(),
+        Some("unreachable"),
+        "a machine that linked and left is kept, out of reach"
+    );
+    linked_and_left(home, &["ssh", "--from", "tern", "--keeps-copies"], "tern");
+    assert_eq!(
+        stands(home, "tern"),
+        None,
+        "no record is kept of the machine the node is told keeps copies"
+    );
+}
+
+#[test]
+fn a_node_told_the_machine_that_keeps_copies_dials_it_lets_the_name_in_by_its_keys_word_alone() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let ways: [(&[&str], &str, &str); 4] = [
+        (&["link"], "tern", "let in by such a key alone"),
+        (
+            &["ssh", "--from", "tern"],
+            "tern",
+            "let in by such a key alone",
+        ),
+        (
+            &["ssh", "--from", "TERN", "--keeps-copies"],
+            "TERN",
+            "letter for letter",
+        ),
+        (
+            &["ssh", "--from", "osprey", "--keeps-copies"],
+            "osprey",
+            "letter for letter",
+        ),
+    ];
+    for (words, far, why) in ways {
+        let said = came_by(home, words, far).expect_err("a far end no such line let in");
+        assert!(
+            said.contains(why) && said.contains("this node is told"),
+            "{words:?} as {far} is refused in words that say why: {said}"
+        );
+    }
+    let kept = refusals(home, ways.len());
+    let said: Vec<&Value> = kept.iter().map(|line| &line["said"]).collect();
+    assert_eq!(
+        said,
+        ["tern", "tern", "TERN", "osprey"],
+        "each refusal is kept, a line a name and a key: {kept:?}"
+    );
+    came_by(home, &["ssh", "--from", "tern", "--keeps-copies"], "tern")
+        .unwrap_or_else(|why| panic!("the name was refused by its own key's line: {why}"));
+    came_by(home, &["ssh", "--from", "osprey"], "osprey")
+        .unwrap_or_else(|why| panic!("another name was refused by its key: {why}"));
+}
+
+#[test]
+fn a_record_an_earlier_link_left_of_the_machine_that_dials_in_goes_as_the_node_starts() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    {
+        let _before = kestrel_serving(home, &[]);
+        linked_and_left(home, &["ssh", "--from", "tern", "--keeps-copies"], "tern");
+        assert_eq!(
+            stands(home, "tern").as_deref(),
+            Some("unreachable"),
+            "a node told no name keeps what that machine said"
+        );
+    }
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let said = says(
+        home,
+        "the record an earlier link left of tern is taken away",
+    );
+    assert!(
+        said.contains("of which no record is kept"),
+        "the node says what it took away and why: {said}"
+    );
+    assert_eq!(stands(home, "tern"), None, "and the record is gone");
+}
+
+#[test]
+fn a_node_given_both_words_of_copies_or_its_own_name_starts_and_takes_no_name_to_dial_in() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let known = keys(home, "known", A_KEY);
+    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
+    let both = [
+        "--ssh",
+        "mycelium@192.0.2.7",
+        "--ssh-keeps-copies",
+        word.as_str(),
+        "--copies-link-in",
+        "tern",
+    ];
+    let (_node, bin) = dialling(home, &both);
+    let _ = asked(home, &bin, "mycelium@192.0.2.7");
+    let said = says(home, "--copies-link-in tern is not taken");
+    assert!(
+        said.contains("goes by that word alone"),
+        "it says which word it goes by: {said}"
+    );
+    let kept = keeps(home);
+    assert_eq!(
+        (&kept["copies"], &kept["copies_in"]),
+        (&json!("tern"), &Value::Null),
+        "and its links are told the name of its own dial alone"
+    );
+
+    let own = tempfile::tempdir().expect("another node's home");
+    let own = own.path();
+    let _node = kestrel_serving(own, &["--copies-link-in", "KESTREL"]);
+    let said = says(own, "--copies-link-in KESTREL is not taken");
+    assert!(
+        said.contains("this machine's own name"),
+        "its own name is no other machine's: {said}"
+    );
+    assert_eq!(
+        keeps(own)["copies_in"],
+        Value::Null,
+        "and its links are told none"
+    );
+}
