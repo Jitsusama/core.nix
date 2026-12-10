@@ -40,7 +40,9 @@ helpers:
   names this machine itself as where its session runs: no machine's
   word, so a lead only such a file lists, or its id names, is one
   no session answers to: the book is told alone, or the log where
-  the book names nobody. Under another machine's name it is told.
+  the book names nobody. Under another machine's name it is told,
+  by its id as by a name it lists, and a name a session here lists
+  too is answered whatever such a file says beside it.
 - `told_why.rs`: what that telling left its reader to guess: a
   presence that reads as no session's answers no lead, a notice
   names a lead passed over for the book and says a lead told alone
