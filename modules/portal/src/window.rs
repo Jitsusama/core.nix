@@ -596,6 +596,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
+                        Does::YanksTo(to) => self.yanks_to(to)?,
                         Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
@@ -8113,6 +8114,56 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(at_left(&opened.rows()[7]), " NOR");
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
+    }
+
+    #[test]
+    fn y_and_a_mark_s_key_copies_up_to_the_mark_and_says_why_where_there_s_none() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let wrote = |opened: &Opened, before: usize| {
+            String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
+        };
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        // With no such place nothing is copied and why is said.
+        let before = opened.window.aside.len();
+        opened.type_in("y'a");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "mark not set"));
+        opened.type_in("y``");
+        assert_eq!(at_right(&opened.rows()[7]), "no jump made here yet");
+        let nothing = wrote(&opened, before);
+        assert!(!nothing.contains("\u{1b}]52;"), "copied: {nothing:?}");
+        // The keys from the second line's second letter, with the
+        // last line's third marked, and what the clipboard is handed
+        // after them in OSC 52: "hree four", a line's end and "fi"
+        // by a backtick, the last two lines whole by a quote, and
+        // from the first line to where `gg` jumped from the first
+        // two. Before the mark the cursor stays where it is.
+        opened.type_in("0llmak0l");
+        let copies = [
+            ("y`a", "aHJlZSBmb3VyCmZp", (1, 1)),
+            ("y'a", "dGhyZWUgZm91cgpmaXZlCg==", (1, 1)),
+            ("ggy''", "b25lIHR3bwp0aHJlZSBmb3VyCg==", (1, 0)),
+        ];
+        for (keys, copied, rests) in copies {
+            let before = opened.window.aside.len();
+            opened.type_in(keys);
+            let wrote = wrote(&opened, before);
+            let asked = format!("\u{1b}]52;c;{copied}\u{1b}\\");
+            assert!(wrote.contains(&asked), "{keys} wrote {wrote:?}");
+            assert_eq!(stands(&opened), rests, "after {keys}");
+            assert!(!lit(&opened).is_empty(), "{keys} lit nothing");
+            assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after {keys}");
+        }
+        // Up to the square he stands on there's nothing, which is said.
+        let before = opened.window.aside.len();
+        opened.type_in("mby`b");
+        let nothing = wrote(&opened, before);
+        assert!(!nothing.contains("\u{1b}]52;"), "copied: {nothing:?}");
+        assert_eq!(at_right(&opened.rows()[7]), "nothing there to yank");
     }
 
     /// The row the cursor is on, by the line a V lights.
