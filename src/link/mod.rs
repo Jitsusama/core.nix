@@ -68649,4 +68649,74 @@ mod tests {
             "a line that gives no address says so"
         );
     }
+
+    // The dial held to the one name this node was told asks that
+    // name ahead of whether a hello's name is a mesh name: its far
+    // end's hello under any other is refused in that dial's own
+    // words, kept under the told name, as the page says. Asking the
+    // shape first left every test passing (our council on the
+    // refusal of a hello under no mesh name, 000084: F30, F42).
+    #[tokio::test]
+    async fn the_dial_held_to_a_told_name_asks_it_ahead_of_a_hellos_names_shape() {
+        let skiff = Memory::default();
+        let held = |made: Connection| Connection {
+            worker: true,
+            keeps_copies: Some(dial::Held {
+                keys: PathBuf::from("/keys/known"),
+                name: "kestrel".to_owned(),
+            }),
+            ..made
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("ter\nn\u{202e}").hello())],
+        )
+        .await;
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under another name ends the held dial's link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under another name than the one told is refused");
+        let why = refused.to_string();
+        assert!(
+            why.contains("this node is told that the machine that keeps copies"),
+            "the held dial refuses by the name it was told, ahead of the name's shape: {why}"
+        );
+        assert_eq!(
+            skiff.link_refused("kestrel"),
+            Some(why),
+            "and why is kept under the name this node was told"
+        );
+    }
+
+    // And a way whose pin held no name holds none after such a
+    // hello, so a far end that says a mesh name over that way next
+    // is not refused as another machine (the same council, 000083:
+    // F19).
+    #[tokio::test]
+    async fn a_hello_under_no_mesh_name_leaves_its_ways_empty_pin_empty() {
+        let pin = Arc::<OnceLock<String>>::default();
+        let named = Arc::clone(&pin);
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(
+            Memory::default(),
+            |connection| Connection {
+                named: Some(named),
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("ter\nn\u{202e}").hello())],
+        )
+        .await;
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under no mesh name ends its link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under no mesh name is refused");
+        assert!(never_stood(&refused), "its link never stood: {refused}");
+        assert_eq!(pin.get(), None, "its way's pin holds no name");
+    }
 }
