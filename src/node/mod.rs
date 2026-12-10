@@ -5450,8 +5450,10 @@ const COPIES_MAKE_ENDED: &str = "its time was up, and it was made under the name
 /// would else be sent to a machine this node links no more.
 fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
     let ended = made.until <= now;
+    // What this read, and no more: the node may have been up as the
+    // time ran out, and started over before the minute's look.
     let ends = if ended {
-        "its time was up while its node was down"
+        "its time was up as this node found it in its book"
     } else {
         "it ends at its time"
     };
