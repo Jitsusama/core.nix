@@ -256,10 +256,13 @@ areas sharing one would hide one from a reader:
   node no machine made eases nobody, as before, and nor does one
   whose record of its maker was kept on an end's first word, whose
   machine declares no worker's or whose sessions run as its own
-  account; its carry's refusal names the seat first. What a room's
-  carry refuses of
-  itself is pinned: a hold not its node's word, a quest that is no
-  plain name, a room beside that is full.
+  account; its carry's refusal names the seat first. Its look
+  passes over, and its carry refuses, a room beside that its maker
+  never said was given the seat's quest, and every room where what
+  its maker said can't be read. What a room's carry refuses of
+  itself is pinned, each with nobody told and no carry kept: a hold
+  not its node's word, a quest that is no plain name, a room beside
+  that is full.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
