@@ -1153,6 +1153,33 @@ async fn leaves(
     }
 }
 
+/// What `watching`, a watch of the node that has not ended, comes
+/// to by what its node has said already, none where that ends
+/// nothing: the watch is read once more, after the runtime has
+/// looked at what came. The runtime a join runs on, of one thread,
+/// marks a socket as holding something between a task's turns and
+/// never within one, and a socket not so marked is not read, while
+/// a hold's record is read as it stands: a join held up inside one
+/// turn, its node answering and its window opening meanwhile,
+/// found the window open with the listing unread in the socket,
+/// and went on knowing no session (2 of 1800 runs of the window
+/// cases, 10 December 2026). Yielding ends the turn
+/// ([`tokio::task::yield_now`]), and that runtime, as built here,
+/// looks at its sockets before this task has another: it promises
+/// no such thing, so a case holds it to it
+/// (`a_window_found_open_finds_the_session_its_node_listed_already`).
+/// It waits on nothing: what lies in the socket by then is read,
+/// and a node that has not said its listing yet, having said
+/// nothing or its answer alone, is not waited for.
+async fn said_already<T>(watching: std::pin::Pin<&mut impl Future<Output = T>>) -> Option<T> {
+    tokio::task::yield_now().await;
+    tokio::select! {
+        biased;
+        ended = watching => Some(ended),
+        () = std::future::ready(()) => None,
+    }
+}
+
 /// How a watch of the node ended.
 enum Watched {
     /// The session left: what to say of it, by its title or else its
@@ -2310,17 +2337,24 @@ impl Over {
                             std::future::pending().await
                         }
                     };
+                    tokio::pin!(leaving);
                     tokio::select! {
                         // What the node has already said is read
-                        // before a window is looked for: a window
-                        // that opens once the node's listing has
-                        // come finds its session seen. One that
-                        // opens before it finds a join that knows
-                        // none, which the try that follows watches
-                        // for ([`Windows::learns`]).
+                        // before a window is looked for, and once
+                        // more as one is found open, the runtime
+                        // having looked at what came since
+                        // ([`said_already`]): a window that opens
+                        // once the node's listing has come finds
+                        // its session seen. One that opens before
+                        // it finds a join that knows none, which
+                        // the try that follows watches for
+                        // ([`Windows::learns`]).
                         biased;
-                        left = leaving => Waited::Left(left),
-                        () = windows.turns(true) => Waited::Opened,
+                        left = &mut leaving => Waited::Left(left),
+                        () = windows.turns(true) => match said_already(leaving).await {
+                            Some(left) => Waited::Left(left),
+                            None => Waited::Opened,
+                        },
                         () = terminal_hung_up() => Waited::HungUp,
                     }
                 };
