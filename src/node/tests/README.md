@@ -167,7 +167,9 @@ areas sharing one would hide one from a reader:
   person's next word and not as another machine links; their
   resume lets go the rooms it stopped, one out of reach as it links
   again, and leaves a room found stopped, or said by name meanwhile,
-  as it is.
+  as it is. The person's answer names each machine the stop has to
+  do with and how it stands there, one not known stopped among
+  them, and an answer holding a word of tomorrow is read whole.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only

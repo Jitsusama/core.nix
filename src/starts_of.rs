@@ -174,6 +174,67 @@ impl Ended {
     }
 }
 
+/// How the person's stop of agents' starts, said at a node, or
+/// its resume, stands with one machine that node's links reach, as
+/// the node's own answer names it
+/// ([`crate::wire::Response::Starts`]). Until 10 December 2026 that
+/// answer said how the node's own starts stand and no more, so the
+/// person was told `stopped` while a room the stop hadn't reached
+/// went on starting sessions, and only the node's log named it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reached {
+    /// The machine.
+    pub machine: String,
+    /// How the stop, or its resume, stands with it.
+    pub stands: Stands,
+    /// The word the last ask put to it ended in ([`Ended::word`]),
+    /// where that ask didn't say how its starts stand. Never the
+    /// why the machine gave, which the node's log keeps: what a
+    /// room says at any length rides no answer of the node's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<String>,
+}
+
+/// How a stop said at a node, or its resume, stands with one machine
+/// ([`Reached`]). Agents there may start sessions still wherever
+/// this is [`Self::Untold`], [`Self::Asking`] or a word this build
+/// doesn't know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Stands {
+    /// Its starts are stopped with the node's own, by the stop said
+    /// there, as it last said: the resume said there lets them go.
+    Stopped,
+    /// Its starts stood stopped already, by another word, as it
+    /// last said, and are left to that word: the resume said at the
+    /// node leaves them stopped.
+    Left,
+    /// The person said a word of its starts by name while the stop
+    /// stood, so they stand as that word left them, stopped or
+    /// allowed, and neither the stop nor its resume asks it more.
+    ByName,
+    /// It is asked and hasn't answered, or is about to be asked: a
+    /// machine a link reaches reads so in the stop's own answer,
+    /// which waits on none, and after the node starts again until
+    /// it has answered.
+    Asking,
+    /// Its starts aren't known stopped: the ask ended without its
+    /// saying so ([`Reached::ended`]), as one unanswered, or one to
+    /// a machine that takes no such word from this one, or no link
+    /// reaches it to ask.
+    Untold,
+    /// No stop stands at the node, and its starts are stopped by
+    /// that stop still: the resume hasn't reached it, or its ask
+    /// ended without its saying they are let go
+    /// ([`Reached::ended`]).
+    StoppedStill,
+    /// A word a later build says, kept as it was said, so an answer
+    /// that holds one is read whole: it tells nothing here, so the
+    /// machine's starts aren't known stopped by it.
+    #[serde(untagged)]
+    Other(Value),
+}
+
 /// The word `act` is asked in, as a log and a command say it.
 #[must_use]
 pub const fn word(act: StartsAct) -> &'static str {

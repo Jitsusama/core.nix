@@ -19436,6 +19436,7 @@ impl<S: Store> Shared<S> {
         Ok(Response::Starts {
             stopped: self.starts.stopped(),
             newest,
+            rooms: self.rooms_listed(),
         })
     }
 
@@ -57322,7 +57323,10 @@ esac
             unstarted(),
             "the person's starts are never limited"
         );
-        let Ok(Response::Starts { stopped, newest }) = starts(StartsAct::Stop).await else {
+        let Ok(Response::Starts {
+            stopped, newest, ..
+        }) = starts(StartsAct::Stop).await
+        else {
             panic!("the person stops agents' starts");
         };
         assert!(stopped);

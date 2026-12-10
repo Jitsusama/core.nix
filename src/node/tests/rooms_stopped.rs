@@ -67,14 +67,60 @@ fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
 }
 
 /// What the node answers the person's own login asking `act` of the
-/// starts agents ask of it.
-async fn starts(person: &Shared<Memory>, act: &str) -> Value {
+/// starts agents ask of it, whole.
+async fn answered(person: &Shared<Memory>, act: &str) -> Value {
     tokio::time::timeout(
         PATIENCE,
         asks_to_carry(person, &json!({"Starts": {"act": act}})),
     )
     .await
     .expect("the person is answered in time")
+}
+
+/// What the node answers the person's own login asking `act` of the
+/// starts agents ask of it, of its own starts: the rooms it names
+/// beside them are taken out, which [`lists`] reads.
+async fn starts(person: &Shared<Memory>, act: &str) -> Value {
+    let mut answer = answered(person, act).await;
+    if let Some(own) = (answer.pointer_mut("/Ok/Starts")).and_then(Value::as_object_mut) {
+        own.remove("rooms");
+    }
+    answer
+}
+
+/// Holds that the node's list comes to name `rooms`, each as its
+/// stop stands with it: asked until it does, since a room's answer
+/// is taken on a task of its own, and failing at once where the
+/// list names no room at all.
+async fn lists(person: &Shared<Memory>, rooms: &Value) {
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = answered(person, "list").await;
+        let named = &answer["Ok"]["Starts"]["rooms"];
+        assert!(
+            !named.is_null(),
+            "the list names each room the stop has to do with: {answer}"
+        );
+        if named == rooms {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < until,
+            "the list names each room as it stands: {named}, not {rooms}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+/// Wren, as the list names it standing so.
+fn wren(stands: &str) -> Value {
+    json!([{"machine": "wren", "stands": stands}])
+}
+
+/// Wren, as the list names it standing so after an ask of it that
+/// ended in the word `ended`.
+fn wren_ended(stands: &str, ended: &str) -> Value {
+    json!([{"machine": "wren", "stands": stands, "ended": ended}])
 }
 
 /// How the node says its own starts stand.
@@ -334,4 +380,204 @@ async fn the_persons_stop_is_answered_whatever_a_room_answers() {
             "the node says how its own starts stand, and waits for no room"
         );
     }
+}
+
+#[tokio::test]
+async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let _wren = carried(&shared, &carries()).await;
+    let finch =
+        json!({"Carry": {"machine": "finch", "reopens": true, "starts_of": true, "stops": true}});
+    let _finch = carried(&shared, &finch).await;
+    // Neither has answered, and the person's answer waits on none:
+    // it says the stop is on its way to each.
+    assert_eq!(
+        answered(&person, "stop").await,
+        json!({"Ok": {"Starts": {"stopped": true, "newest": [], "rooms": [
+            {"machine": "finch", "stands": "asking"},
+            {"machine": "wren", "stands": "asking"},
+        ]}}}),
+    );
+}
+
+#[tokio::test]
+async fn the_list_names_a_room_stopped_with_the_stop() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    lists(&person, &wren("stopped")).await;
+}
+
+#[tokio::test]
+async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    asked_and_answers(&mut link, (0, "list"), "stopped").await;
+    lists(&person, &wren("left")).await;
+}
+
+#[tokio::test]
+async fn the_list_names_a_room_whose_answer_told_nothing_as_not_known_stopped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    asked_and_tells_nothing(&mut link, 0).await;
+    lists(&person, &wren_ended("untold", "unknown")).await;
+}
+
+#[tokio::test]
+async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stopped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let (mut lines, mut writing) = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"ask": 0, "asked": {"StartsOf": "list"}}),
+        "the link that reaches wren is handed it"
+    );
+    // The person's other machine, say: this one didn't make it.
+    let ended = json!({"not-its-maker": {"why": "skiff didn't make wren"}});
+    let there = json!({"Ok": {"StartsOf": {"machine": "wren", "ended": ended}}});
+    said(&mut writing, &json!({"ask": 0, "reply": there})).await;
+    // The word the ask ended with is named, and never the why the
+    // machine gave, which stays in the log.
+    lists(&person, &wren_ended("untold", "not-its-maker")).await;
+}
+
+#[tokio::test]
+async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    let by_name = json!({"StartsOf": {"machine": "wren", "act": "resume"}});
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &by_name));
+    assert_eq!(
+        handed(&mut link.0, &mut asking).await,
+        json!({"ask": 2, "asked": {"StartsOf": "resume"}}),
+    );
+    let there =
+        json!({"Ok": {"StartsOf": {"machine": "wren", "ended": {"allowed": {"newest": []}}}}});
+    said(&mut link.1, &json!({"ask": 2, "reply": there.clone()})).await;
+    assert_eq!(tokio::time::timeout(PATIENCE, asking).await, Ok(there));
+    lists(&person, &wren("by-name")).await;
+}
+
+#[tokio::test]
+async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    // Asked to start again and not answered yet: stopped still.
+    lists(&person, &wren("stopped-still")).await;
+    assert_eq!(
+        heard(&mut link.0).await,
+        json!({"ask": 2, "asked": {"StartsOf": "resume"}}),
+        "the link that reaches wren is handed it"
+    );
+    // And answered by what says nothing of its starts: stopped
+    // still, with the word that ask ended in.
+    said(&mut link.1, &json!({"ask": 2, "reply": stand(false)})).await;
+    lists(&person, &wren_ended("stopped-still", "unknown")).await;
+}
+
+#[tokio::test]
+async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = works_here(dir.path());
+    let mut link = carried(&before, &carries()).await;
+    assert_eq!(starts(&persons(&before), "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    drop(link);
+    // Another node on the same state folder, as after a restart: it
+    // reads that the one before asked wren to stop, and not how that
+    // ended, and no link reaches wren to ask.
+    let shared = works_here(dir.path());
+    lists(&persons(&shared), &wren_ended("untold", "unreached")).await;
+}
+
+#[test]
+fn an_answer_naming_a_room_by_a_word_of_tomorrow_is_read_whole_and_said_as_given() {
+    // What a later node may answer: a word this build knows none
+    // of, and one that is no word at all.
+    let answer = json!({"Starts": {"stopped": true, "newest": [], "rooms": [
+        {"machine": "finch", "stands": {"frozen": {"since": 7}}},
+        {"machine": "wren", "stands": "thawing", "ended": "melted"},
+    ]}});
+    let read: Response = serde_json::from_value(answer.clone()).expect("the answer is read whole");
+    assert_eq!(
+        serde_json::to_value(&read).expect("it is said again"),
+        answer,
+        "each word is said as it was given"
+    );
+}
+
+/// Holds that the node's list comes to name no room: asked until
+/// it does, since a room's answer is taken on a task of its own.
+async fn lists_none(person: &Shared<Memory>, stopped: bool) {
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = answered(person, "list").await;
+        if answer == stand(stopped) {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < until,
+            "the list names no room: {answer}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+#[tokio::test]
+async fn the_list_names_no_room_where_no_stop_was_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let _link = carried(&shared, &carries()).await;
+    // Letter for letter what a node from before the list named any
+    // room answers.
+    assert_eq!(answered(&person, "list").await, stand(false));
+    assert_eq!(answered(&person, "resume").await, stand(false));
+}
+
+#[tokio::test]
+async fn the_list_names_no_room_once_each_is_let_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_and_answers(&mut link, (2, "resume"), "allowed").await;
+    lists_none(&person, false).await;
+}
+
+#[test]
+fn an_answer_that_names_no_room_is_read_as_one_from_before_any_was_named() {
+    let answer = json!({"Starts": {"stopped": true, "newest": []}});
+    let read: Response = serde_json::from_value(answer.clone()).expect("the answer is read");
+    assert_eq!(
+        serde_json::to_value(&read).expect("it is said again"),
+        answer
+    );
 }
