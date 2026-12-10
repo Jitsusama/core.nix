@@ -333,6 +333,49 @@ fn ssh_that_ends_well_once_told(home: &Path) {
     );
 }
 
+/// Tells the `ssh` [`ssh_that_ends_well_once_told`] made in `home` to
+/// end, from a thread nothing waits for: a write to its pipe waits
+/// for a reader, and where none comes the case fails at what it
+/// waits for next, by its patience.
+fn ends_far(home: &Path) {
+    let ends = home.join("ends");
+    std::thread::spawn(move || fs::write(ends, "ended\n"));
+}
+
+/// A hold `id` in `home` of the shell's words `words`, a join of
+/// skiff whose far program ends well once told ([`ends_far`]), with
+/// one window on it that has shown `far joined`, the session its
+/// node lists kept beside it: the node, the holder and the window.
+fn open_on_skiff(home: &Path, id: &str, words: &str) -> (Node, Running, UnixStream) {
+    ssh_that_ends_well_once_told(home);
+    let node = node_saying(&home.join("node.sock"));
+    let holder = holder_told(home, id, &["--never-joined"], words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.join("r/mycelium/harbour.held");
+    let mut first = window(&held, id);
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join(format!("{id}.seat")).exists().then_some(())
+    });
+    (node, holder, first)
+}
+
+/// A carry of `session` from `from` to `to`, ordered at `at` and
+/// standing as `state`, as a node lists one.
+fn carry_of(at: &str, session: &str, from: &str, to: &str, state: &str) -> serde_json::Value {
+    serde_json::json!({
+        "kind": "carry",
+        "at": at,
+        "by": "person",
+        "session": session,
+        "from": from,
+        "to": to,
+        "machine": from,
+        "state": state,
+    })
+}
+
 /// An `ssh` in `home` that says each run in `asked` and ends at
 /// once as a dropped way does.
 fn ssh_that_drops(home: &Path) {
@@ -689,8 +732,10 @@ fn node_saying(socket: &Path) -> Node {
                 } else {
                     REFUSED.to_owned()
                 };
-                let _ = (&client).write_all(format!("{answer}\n").as_bytes());
+                // Counted before it is answered, so a count read
+                // once the answer was acted on is never behind.
                 count.fetch_add(1, Ordering::SeqCst);
+                let _ = (&client).write_all(format!("{answer}\n").as_bytes());
                 continue;
             }
             let listed = begins.lock().expect("no thread panicked").clone();
@@ -1686,16 +1731,12 @@ fn a_join_whose_words_ended_as_a_carry_took_its_session_waits_and_follows_it() {
     *node.carries.lock().expect("no thread panicked") = listing(&carry);
     let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
     *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
-    fs::write(home.path().join("ends"), "ended\n").expect("the far program is told to end");
+    ends_far(home.path());
 
     let said = home.path().join("said");
     until("the join says it waits for where its session went", || {
         (lines_of(&said, "Harbour work is being carried from skiff.") == 1).then_some(())
     });
-    assert!(
-        node.asked.load(Ordering::SeqCst) >= 1,
-        "having asked its node whether a carry takes it"
-    );
     assert!(
         holder.0.try_wait().ok().flatten().is_none(),
         "the hold stands while the carry does"
@@ -1724,6 +1765,52 @@ fn a_join_whose_words_ended_as_a_carry_took_its_session_waits_and_follows_it() {
         (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
         (1, 1),
         "the one window was joined on skiff and then on kestrel"
+    );
+}
+
+// A join whose words ended otherwise than as a dropped way does asks
+// its node once whether a carry takes the session it saw, and ends
+// as it did before where none does: one of another session, and one
+// of its own that stood carrying before a later one failed, hold no
+// window (3FF1KI's rows on the change that brought the ask, 10
+// December 2026).
+#[test]
+fn a_join_whose_words_ended_ends_its_hold_where_no_carry_takes_its_session() {
+    let home = short_home();
+    let words = join_words(home.path(), true);
+    let (node, mut holder, _first) = open_on_skiff(home.path(), "plain1", &words);
+    let carries = serde_json::json!([
+        carry_of("2026-11-16T10:06:00Z", "0e50", "skiff", "kestrel", "failed"),
+        carry_of(
+            "2026-11-16T10:04:00Z",
+            "0e50",
+            "skiff",
+            "kestrel",
+            "carrying"
+        ),
+        carry_of(
+            "2026-11-16T10:07:00Z",
+            "a771",
+            "skiff",
+            "kestrel",
+            "carrying"
+        ),
+    ]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    ends_far(home.path());
+
+    until("the hold ends as its program does", || {
+        holder.0.try_wait().ok().flatten()
+    });
+    assert_eq!(
+        lines_of(&home.path().join("said"), "is being carried"),
+        0,
+        "nothing is said of a carry"
+    );
+    assert_eq!(
+        node.asked.load(Ordering::SeqCst),
+        1,
+        "and the node was asked for its carries once"
     );
 }
 
@@ -1768,6 +1855,7 @@ fn a_window_opened_before_its_session_is_listed_is_told_it_once_it_is_and_follow
             .filter(|kept| kept.ends_with('\n'))
     });
     assert_eq!(kept, "0e50 skiff 5e55\n", "the session, where it was seen");
+    waits("the join, its session known, watches the node as its words run");
 
     // The carry: from here on the node lists the session on kestrel
     // alone, to whoever asks or watches.
