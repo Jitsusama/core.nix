@@ -228,8 +228,9 @@ How this repository keeps Joel's repository standard:
   clashes with what main
   gained, or an older tip or pass, leaves the tip made again to build
   the checks at. Where main moves once more as it lands, or under a
-  tip that held it when asked, `land` lays the heads again, three
-  times more at most. Nothing built a main
+  tip that held it when asked, `land` lays the heads again: three
+  times more at most after a push main refused, and otherwise for
+  as long as the pass carries. Nothing built a main
   landed so, so every check is built there, and `--after` refuses it
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.
