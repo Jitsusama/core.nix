@@ -534,8 +534,9 @@ pub const CLEAN_LEFT_OUT_MOST: f64 = 0.0;
 /// says so, and each of the day's later starts reads every repository
 /// again for it (modules/code-health's due.rs), three reads a day while
 /// it stays out. They're named in the line's own words: a clean
-/// measure's lines are files said with their owners, which neither the
-/// card nor the ask of a whole measure reads. Only names are counted,
+/// measure's lines are files said with their owners, which the card
+/// doesn't name and the hour asks of each file's owner, and a
+/// repository left out is no file of anyone's. Only names are counted,
 /// as only names make a read due again. There's no line where the hour
 /// can't be read or was written before a read named what it left out.
 #[must_use]
