@@ -201,6 +201,34 @@ function shutSaid({ outright, state, offered }, saying, showing, kept) {
     return still.length === 0 ? kept : kept.reduce((all, one) => waiting(all, one), still);
 }
 
+// What waits once `given` ({keys, loose}) is said at `at` while the launcher
+// is shut, given what waits, `kept`; null where the launcher is `up`, open or
+// opening, or the words are none, when the foot takes them itself. Shut, no
+// key comes to let a word go, so one said then, as an answer heard after its
+// Return shut the launcher, stood on whichever opening came next, however
+// late (a council, 2026-12-10): it waits as a tell does, about the mark its
+// words open with, and lapses as any tell does.
+function saidShut(kept, up, given, at) {
+    if (up || given.keys.length === 0) {
+        return null;
+    }
+    return waiting(kept, tell(given.keys, given.loose, null, at));
+}
+
+// What the foot says once a row is clicked: null where it's `showing` no
+// word, so nothing changes, else `offered`, the foot a page's offer said,
+// which stays while its line is held, or no words where no offer stands. A
+// click on a row is his answer to what the foot says as a key is, and no
+// key moved for it: a refusal he read and then clicked past stood until the
+// shutting, and waited again for the next opening as one unread (a council,
+// 2026-12-10).
+function clickedSays(showing, offered) {
+    if (!showing) {
+        return null;
+    }
+    return offered ?? [];
+}
+
 // Whether the foot, saying `saying`, says the tell whose words are `told`
 // among what the opening said, `state`, as an offer's foot is said beside
 // the tells that waited with it (#7116's stack round, 20 and 21).
