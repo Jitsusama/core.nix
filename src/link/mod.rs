@@ -7949,8 +7949,9 @@ impl<S: Store> End<S> {
     /// Whether `from`, which signs a worker's message `id`, is the
     /// name the worker's own node says its lines under, letter for
     /// letter as a node writes it (`mycelium@` and its machine, each
-    /// `-` an `_`), where more than its hello names the worker
-    /// ([`Self::named_past_its_hello`]). A node holds no presence
+    /// `-` an `_`), where something held the worker to that name
+    /// before it said one ([`Self::held_to_its_name_ahead`]). A node
+    /// holds no presence
     /// and says lines of its own, as how a carry it took on ended, to
     /// the session that ordered it; held to a presence, each waited
     /// its two minutes and was let go, 97 in an hour at the owner's
@@ -7965,13 +7966,13 @@ impl<S: Store> End<S> {
     /// The log says the first such line of a link.
     fn said_by_its_node(&mut self, id: &str, from: &str) -> bool {
         let its_nodes = format!("mycelium@{}", self.other.replace('-', "_"));
-        if !(self.named_past_its_hello() && from == its_nodes) {
+        if !(self.held_to_its_name_ahead() && from == its_nodes) {
             return false;
         }
         if std::mem::replace(&mut self.its_node, ItsNode::Heard) == ItsNode::Unheard {
             said!(
                 "{} said {} as {}, the name its own node speaks as, which holds no \
-                 presence, over a link that holds its other end to that machine's name, \
+                 presence, over a link held to that machine's name before it said one, \
                  so it is taken as that node's, as each more it signs so over this link \
                  is, unsaid",
                 self.other,
@@ -9536,18 +9537,31 @@ impl<S: Store> End<S> {
         self.proven || matches!(self.dialled, Dialled::Line)
     }
 
-    /// Whether more than its hello's word names the other end: it is
-    /// proved ([`Self::proved`]), or a provider's program this node
-    /// runs reached it ([`Dialled::Program`], [`Dialled::Placed`]),
-    /// as the machine that made a room reaches it. That dial pins a
-    /// name before or at the first hello, the one the node booked
-    /// the machine under or the first said over its way, and turns
-    /// away any other from then ([`pinned`]). It proves no sibling
-    /// and lets in nothing the far end asks: it says only which
-    /// machine this node holds the far end to be, the name all the
-    /// far end says here is kept under.
-    const fn named_past_its_hello(&self) -> bool {
-        self.proved() || matches!(self.dialled, Dialled::Program | Dialled::Placed)
+    /// Whether something held the other end to its name before it
+    /// said one, so what it says as that machine's own word may be
+    /// read so, as the rule for a take's word has it
+    /// ([`Self::takes_no_word_because`]):
+    ///
+    /// - the key its link came in by, pinned to that name by a hand,
+    ///   never from a way passed on to this machine, which is the
+    ///   word of whichever machine passed it on;
+    /// - this node's own dial by a provider's program of a machine a
+    ///   make of its booked under that name
+    ///   ([`Connection::booked`]), as the machine that made a room
+    ///   reaches it, or at a place that is the name
+    ///   ([`Dialled::Placed`]).
+    ///
+    /// A line of the SSH file and a program's way no make booked pin
+    /// the first name said over them and nothing before it, so over
+    /// either the far end's own hello chose the name (our council on
+    /// a node's own voice, 000015, 10 December 2026). It proves no
+    /// sibling and lets in nothing the far end asks.
+    fn held_to_its_name_ahead(&self) -> bool {
+        if self.proven {
+            return self.pinned == membership::Pinned::ByAHand;
+        }
+        self.carrying_back.booked
+            || (self.housed == Housed::InItsNode && self.dialled == Dialled::Placed)
     }
 
     /// Whether the other end is a sibling a pinned key proved: both
