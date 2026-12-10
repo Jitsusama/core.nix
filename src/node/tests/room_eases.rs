@@ -1,6 +1,7 @@
 //! A room's node easing its machine. It serves no quests' record, as
-//! a room's node is started serving none, and keeps the machine that
-//! made it: so its look tells who orchestrates by its own record of
+//! a room's node is started serving none, reads for itself the
+//! machine that made it and runs its sessions as another account: so
+//! its look tells who orchestrates by its own record of
 //! claims and its lanes' words alone, and says so on each line, and
 //! its carry takes a seat's quest as the seat itself says it, where
 //! the seat's hold is the node's own word, as a carry a program asks
@@ -10,7 +11,7 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
-use super::carries_itself::{skiff_room, skiff_seated, told_its_seat};
+use super::carries_itself::{listed, skiff_room, skiff_seated, told_its_seat};
 use super::seated::QUEST;
 use super::*;
 
@@ -211,8 +212,8 @@ async fn a_rooms_node_carries_its_seat_by_the_quest_the_seat_says_it_runs() {
     );
 }
 
-// What a room is told by is the name of the machine that made it.
-// A node that keeps none and serves no quests' record is one set up
+// A room reads for itself the machine that made it. A node that
+// keeps no name of one and serves no quests' record is one set up
 // short: its look tells nobody as orchestrating and its carry
 // refuses, both as they did.
 #[tokio::test]
@@ -408,10 +409,16 @@ async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
         ),
         "one in no hold its node started isn't carried by what it says"
     );
+    // Its steers would be kept under its own address, not the seat's.
+    let inbox = dir.path().join("steer").join("8WRKR2");
+    assert!(
+        fs::read_dir(&inbox).map_or(true, |mut told| told.next().is_none()),
+        "and nothing is told it"
+    );
     assert_eq!(
         told_its_seat(dir.path()),
         Vec::<Value>::new(),
-        "and nothing is told"
+        "nor the seat"
     );
 }
 
@@ -437,6 +444,11 @@ async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
     .await
     .expect("it presents again");
     room.read_sessions();
+    assert_eq!(
+        listed(&room, "01b2").quest.as_deref(),
+        Some("QEST-20261120-DOCK/../QEST-20261007-QUAY"),
+        "its node lists it under the quest it says"
+    );
     assert_eq!(
         room.carry_to_ease(&its_seat_to_tern(), None).await,
         Err(
