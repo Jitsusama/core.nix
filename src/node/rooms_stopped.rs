@@ -16,9 +16,9 @@
 //! resume asks those and no other to start again, one out of reach
 //! then as it links again. A room found stopped already, and one the
 //! person says a word of by name while the stop stands, is left as
-//! it is by both. The person is answered before any room is: a room
-//! unreached, or kept for later, never turns their answer into a
-//! failure. Nothing is asked by time: a room is asked as the person
+//! it is by both. The person's answer waits on no room, though the
+//! asks are begun before it goes: a room unreached, or kept for
+//! later, never turns their answer into a failure. Nothing is asked by time: a room is asked as the person
 //! says their word and as a link takes its asks, and never else.
 
 use std::collections::{BTreeMap, HashMap};

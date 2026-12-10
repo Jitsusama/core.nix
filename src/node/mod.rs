@@ -19299,7 +19299,7 @@ impl<S: Store> Shared<S> {
     /// Stops, resumes or lists agents' starts, where the person's own
     /// login asks: a list too, since it names the person's own folders.
     /// A stop and a resume done here go on to each room a link here
-    /// reaches ([`Self::rooms_reached`]), and answer before any does.
+    /// reaches ([`Self::rooms_reached`]), and answer waiting on none.
     async fn starts_asked(&self, act: crate::wire::StartsAct) -> Reply {
         use crate::wire::StartsAct;
         let (client, processes) = (self.client, self.processes.clone());
