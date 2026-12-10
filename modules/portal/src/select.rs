@@ -44,10 +44,7 @@ impl Picked {
 /// stands on, or makes the one standing that kind, kept from where it
 /// began, as `v` pressed over a selection by lines does in his editor.
 pub fn begin<T>(screen: &mut Term<T>, span: Span) {
-    let kind = match span {
-        Span::Letters => SelectionType::Simple,
-        Span::Lines => SelectionType::Lines,
-    };
+    let kind = kind(span);
     let stands = screen.vi_mode_cursor.point;
     let mut selection = screen
         .selection
@@ -56,6 +53,14 @@ pub fn begin<T>(screen: &mut Term<T>, span: Span) {
     selection.ty = kind;
     screen.selection = Some(selection);
     follow(screen);
+}
+
+/// What the screen calls a selection of a kind.
+fn kind(span: Span) -> SelectionType {
+    match span {
+        Span::Letters => SelectionType::Simple,
+        Span::Lines => SelectionType::Lines,
+    }
 }
 
 /// Takes the selection's end to where the window's own cursor now
@@ -101,20 +106,21 @@ fn between<T>(screen: &Term<T>) -> Option<(Point, Point)> {
 /// Takes one of Vim's objects into the selection, `times` over, as
 /// `iw` and `aw` take a word in his editor's visual mode
 /// (objects.rs): the selection is then by letters whatever it was,
-/// its two ends where Vim's would be, and the window's own cursor on
-/// the one the keys then move. Whether it took one: nothing changes
+/// or by lines where it took a paragraph, its two ends where Vim's
+/// would be, and the window's own cursor on the one the keys then
+/// move. The kind it then is, where it took one: nothing changes
 /// where the screen holds no selection, or nothing of the object
 /// where Vim would look for it, as brackets with none round the
 /// cursor or after it.
-pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) -> bool {
-    let taken = between(screen).and_then(|ends| objects::taken(screen, ends, object, times));
-    let Some((begins, goes)) = taken else {
-        return false;
-    };
-    screen.selection = Some(Selection::new(SelectionType::Simple, begins, Side::Left));
+pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) -> Option<Span> {
+    let lines = screen.selection.as_ref()?.ty == SelectionType::Lines;
+    let was = if lines { Span::Lines } else { Span::Letters };
+    let ends = between(screen)?;
+    let ((begins, goes), span) = objects::taken(screen, ends, was, object, times)?;
+    screen.selection = Some(Selection::new(kind(span), begins, Side::Left));
     screen.vi_mode_cursor.point = goes;
     follow(screen);
-    true
+    Some(span)
 }
 
 /// Whether the screen holds a selection: the cell takes one away by

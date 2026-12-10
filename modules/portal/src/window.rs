@@ -7928,10 +7928,10 @@ mod tests {
         );
         // A key that names no object is said not to be here, both
         // keys, and the selection stands.
-        opened.type_in("vip");
+        opened.type_in("vis");
         let line = opened.rows().swap_remove(7);
         assert_eq!(at_left(&line), " VIS", "it ended");
-        assert!(line.contains("i p not here"), "{line}");
+        assert!(line.contains("i s not here"), "{line}");
     }
 
     #[test]
@@ -7970,6 +7970,32 @@ mod tests {
         assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
         opened.type_in("i)");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+    }
+
+    #[test]
+    fn vip_selects_the_paragraph_by_lines_and_asked_too_many_leaves_it_be() {
+        let mut opened = opened("printf 'one\\ntwo\\n\\nthree\\nend'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // From the first line its paragraph is two lines, and the
+        // selection is by lines once it's taken; the p is typed to
+        // no cell.
+        opened.type_in("4kvip");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "the cell has the keys"
+        );
+        // Over two lines, `ap` goes on over the line that holds
+        // nothing and the paragraph after it.
+        opened.type_in("ap");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "5 lines"));
+        // Asked more paragraphs than the screen holds, a selection
+        // stays what it was, by letters still.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("v9ap");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"));
     }
 
     #[test]
