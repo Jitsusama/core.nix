@@ -19436,7 +19436,7 @@ impl<S: Store> Shared<S> {
         Ok(Response::Starts {
             stopped: self.starts.stopped(),
             newest,
-            rooms: self.rooms_listed(),
+            rooms: self.rooms_listed().await,
         })
     }
 
