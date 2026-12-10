@@ -49,14 +49,15 @@
 # on `writers-gate.held` in that checkout's git folder, wherever
 # either keeps its targets: taken before the head is laid, kept
 # until the run ends and handed to no program a step starts, so one
-# a test left running holds nothing. What is no step is handed it
-# and ends with the ask: each asking of git, of main's gate, of
-# `nix log` and the Mac's own of nix; a fetch's tidying, which git
-# may leave running, can so hold a checkout past its run's end, and
-# the next run there ends `no-tip` and is laid again. The file is
-# opened without emptying it, and a link or a pipe of that name is
-# refused: a pipe's open would wait without end, and did until the
-# change after 10 December 2026's fifth. A
+# a test left running holds nothing. A fetch is handed it closed as
+# well: git may leave a fetch's tidying running, which until the
+# change after 10 December 2026's sixth could so hold a checkout past
+# its run's end. What else is no step is handed it and ends with the
+# ask: each asking of git but a fetch, of main's gate, of `nix log`
+# and the Mac's own of nix. The file is opened without emptying it,
+# and a link or a pipe of that name is refused: a pipe's open would
+# wait without end, and did until the change after 10 December
+# 2026's fifth. A
 # second run with a tip in the same checkout would lay its head and
 # its tip from under the first one's steps, so it ends `no-tip`
 # before it lays either or runs a step, and is laid again; a run
@@ -90,7 +91,8 @@
 # couldn't be fetched, where the head, its base or main's gate
 # couldn't be read, or where the tip couldn't be had or laid or
 # doesn't hold the head, 2 where it was asked for nothing it could
-# run.
+# run, or where git's list of its own names is empty or holds a
+# line that is no name of git's.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -162,15 +164,20 @@ set -uo pipefail
 # from it: with GIT_DIR or one of its kin set, each asking of git
 # here, those that move the tip's checkout among them, would be
 # answered for another repository, and a setting handed as to a
-# hook's child could turn a checkout's work tree elsewhere. Git
-# itself lists the names that are one repository's own, so a name it
-# learns later is set aside as well: until the change after 10
-# December 2026's fifth six were named here by hand, and a shell's
-# grafts, its shallow file, its replaced objects and the settings it
-# hands went through. GIT_NAMESPACE is not on git's list and turns
-# what an address that is a folder answers, so it goes with them,
-# and objects are read as they are, none replaced. The settings file
-# an account signs in by, GIT_CONFIG_GLOBAL, is left: it is the
+# hook's child could name a folder of hooks, whose programs would
+# run at each laying of a checkout here. (Git reads no work tree
+# from a handed setting, which this said until the change after 10
+# December 2026's sixth.) Git itself lists the names that are one
+# repository's own, so a name it learns later is set aside as well:
+# until the change after 10 December 2026's fifth six were named
+# here by hand, and a shell's grafts, its shallow file, its replaced
+# objects and the settings it hands went through. GIT_NAMESPACE is
+# not on git's list and turns what an address that is a folder
+# answers, so it goes with them, and objects are read as they are,
+# none replaced. The six named by hand go with them too, whatever
+# git lists, and a line of its list that is no name of git's ends
+# the run: nothing is unset on such a word. The settings file an
+# account signs in by, GIT_CONFIG_GLOBAL, is left: it is the
 # account's own, and a room's seats fetch by it.
 git_named=
 git_own=$(git rev-parse --local-env-vars 2> /dev/null) || git_own=
@@ -179,11 +186,18 @@ if [[ -z ${git_own} ]]; then
     "can be set aside and nothing is run" >&2
   exit 2
 fi
+by_hand=$'GIT_NAMESPACE\nGIT_DIR\nGIT_WORK_TREE\nGIT_INDEX_FILE\nGIT_OBJECT_DIRECTORY'
+by_hand+=$'\nGIT_ALTERNATE_OBJECT_DIRECTORIES\nGIT_COMMON_DIR'
 while IFS= read -r name; do
   [[ -n ${name} ]] || continue
+  if [[ ! ${name} =~ ^GIT_[A-Z0-9_]+$ ]]; then
+    echo "writers-gate.sh: git lists ${name:0:80} among the names it reads a repository by," \
+      "which is no name of its own: nothing is unset on that word and nothing is run" >&2
+    exit 2
+  fi
   [[ -z ${!name+set} || ${name} == GIT_NO_REPLACE_OBJECTS ]] || git_named+=" ${name}"
   unset "${name}"
-done <<< "${git_own}"$'\n'GIT_NAMESPACE
+done <<< "${git_own}"$'\n'"${by_hand}"
 export GIT_NO_REPLACE_OBJECTS=1
 
 usage() {
@@ -219,9 +233,33 @@ aged=
 # after 10 December 2026's fourth neither stood in the log, so a
 # head read against another place's main, or tested by another
 # program, showed nowhere.
+# An address that opens with a scheme is said without whoever it
+# names before its host, who may be a key: a log is carried to other
+# rooms. The host is read where curl reads it, after the last `@`
+# before the first slash, question mark or hash: cut at an earlier
+# `@`, the tail of a key that holds one would be said, and cut past
+# a question mark, the log would name a host main was never asked
+# of. An address in ssh's short form, `who@host:path`, is said as
+# handed, as is a key in a path or after a question mark; and what
+# git itself says of a fetch is git's, which says the tail of a key
+# that holds an `@`. Until the change after 10 December 2026's sixth
+# an address handed with a key was said as handed.
+hostward() {
+  sed -E 's~^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@~\1~'
+}
+named=$(hostward <<< "${from}")
+named=${named:0:200}
 if [[ ${from} != origin ]]; then
-  echo "WRITERS_GATE_FROM names ${from:0:200}: main is fetched from there" >> "${L}"
+  echo "WRITERS_GATE_FROM names ${named}: main is fetched from there" >> "${L}"
 fi
+# The address itself is said as git reads it, whatever names it:
+# what `origin` or a name handed stands for is the checkout's and
+# the account's settings' to say, one that rewrites another among
+# them, and until the change after 10 December 2026's sixth a main
+# fetched from another repository by such a setting showed nowhere.
+reads=$(git ls-remote --get-url "${from}" 2>> "${L}" | hostward) || reads=
+echo "main is fetched from ${reads:0:200}, as git reads ${named} by this checkout's" \
+  "and this account's settings" >> "${L}"
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
 fi
@@ -274,13 +312,13 @@ mkdir -p "${K}"
 # already.
 export WORK_RUNS_ELSEWHERE=1
 fetched() {
-  git fetch -q --no-tags "${from}" "$@" >> "${L}" 2>&1
+  git fetch -q --no-tags "${from}" "$@" >> "${L}" 2>&1 9>&-
 }
 # A main that can't be fetched is read by nothing: until the change
 # after 10 December 2026's fourth the run went on with whatever main
 # the checkout last held, and red-first read the head against that.
 fetched +refs/heads/main:refs/remotes/origin/main || {
-  echo "main can't be fetched from ${from:0:200}, so nothing here says what main holds" >> "${L}"
+  echo "main can't be fetched from ${named}, so nothing here says what main holds" >> "${L}"
   end no-main
   exit 1
 }
@@ -362,7 +400,11 @@ record() {
 }
 # The Rust files of the head's diff that hold tests: each under tests/,
 # each in a tests folder or named tests.rs under src/, and any other
-# under src/ that holds a test module of its own.
+# under src/ that holds a test module of its own. The module's mark
+# is looked for letter for letter: until the change after 10 December
+# 2026's sixth it was a pattern, which a checkout or an account whose
+# settings name another way of reading patterns for git's grep
+# matched to no line, so a src file's own tests were passed over.
 test_files() {
   local base=$1 sha=$2 f changed
   changed=$(git diff --name-only --diff-filter=d "${base}" "${sha}" -- tests src)
@@ -373,7 +415,7 @@ test_files() {
     esac
     case ${f} in
       tests/* | src/tests/* | src/*/tests/* | src/tests.rs | src/*/tests.rs) echo "${f}" ;;
-      src/*) ! git grep -q '#\[cfg(test)\]' "${sha}" -- "${f}" || echo "${f}" ;;
+      src/*) ! git grep -q -F '#[cfg(test)]' "${sha}" -- "${f}" || echo "${f}" ;;
       *) ;;
     esac
   done <<< "${changed}"
@@ -575,7 +617,8 @@ tip_moved() {
 # checkout's git folder, opened here as descriptor 9 and never
 # emptied: it stays open for as long as this shell or one of its own
 # runs, and each program a step starts is handed it closed. A link
-# of that name is not opened: the run would hold what it names.
+# of that name is not opened: the run would hold what it names. Nor
+# is a pipe: its open waits for a reader that never comes.
 tip_at=
 unheld=
 hold_tip() {
@@ -683,7 +726,7 @@ fi
 # another head's.
 if [[ ${TIP} != none ]]; then
   had "${TIP}" || {
-    echo "the tip ${TIP} can't be had from ${from:0:200}, so nothing is run at it" >> "${L}"
+    echo "the tip ${TIP} can't be had from ${named}, so nothing is run at it" >> "${L}"
     end no-tip
     exit 1
   }

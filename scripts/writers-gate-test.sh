@@ -293,6 +293,12 @@ cut_at says "${main}"
 echo '// README.md says the same' >> tests/held.rs
 git add tests
 says=$(commit "a head whose test names a file in a comment")
+# One whose test of that kind is a src file's own.
+cut_at within "${main}"
+printf '%s\n' '#[cfg(test)]' \
+  'mod tests { #[test] fn reads() { let _ = include_str!("../README.md"); } }' >> src/lib.rs
+git add src
+within=$(commit "a head whose src file's own test reads a file outside")
 # One a quick lint is red at.
 cut_at unkempt "${main}"
 printf '%s\n' 'exit 1' > nix/counts.sh
@@ -463,7 +469,9 @@ check 0 has "${log}" $'\n'"${why}, since this stands in; it is judged."$'\n' \
   "and its word of why a head isn't read as a taking back, a line of its own"
 check 0 lacks "${log}" "a hook said so" "and no line that holds those words further along"
 check 0 lacks "${log}" "RED_FIRST_MAIN was set" "a run asked with no main named says nothing of one"
-check 0 lacks "${log}" "WRITERS_GATE_FROM" "nor of where main is fetched from, where it is origin"
+check 0 lacks "${log}" "WRITERS_GATE_FROM" "nor of a place named for main, where it is origin"
+check 0 has "${log}" "main is fetched from ${work}/origin, as git reads origin by" \
+  "and it says the address git reads origin as"
 check 0 lacks "${log}" "RED_FIRST_CARGO" "nor of a cargo named to red-first"
 kept=$(sha256sum "${XDG_STATE_HOME}/nix-offload/passed/${tip}" | cut -d' ' -f1)
 carried="not carried"
@@ -546,6 +554,32 @@ if [[ ${said_rc} != rc=no-main ]]; then
   echo "FAIL a run that couldn't fetch main says so in its rc file: ${said_rc}" >&2
   failed=1
 fi
+# An address handed for main that names someone and a key before its
+# host is said without them, in each line that says it.
+orders
+WRITERS_GATE_FROM="https://someone:a-key@127.0.0.1:1/main" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "main can't be fetched from https://127.0.0.1:1/main, so nothing here says" \
+  "a main that can't be fetched from an address handed with a key ends the run"
+check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1/main: main is fetched from there" \
+  "and the address is said without who it names"
+check 1 lacks "${log}" "a-key" "and the key is in no line of the log"
+# The host is read where curl reads it: after the last @ before the
+# first slash, question mark or hash. A key that holds an @ is so
+# left out whole by each line the gate itself says, and an address
+# whose @ stands past a question mark names no one before its host:
+# cut there, the log would name a host main was never asked of.
+orders
+WRITERS_GATE_FROM="https://someone:a-k@ey@127.0.0.1:1/main" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "main can't be fetched from https://127.0.0.1:1/main, so nothing here says" \
+  "a key that holds an @ is left out whole where the gate says main can't be fetched"
+check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1/main: main is fetched from there" \
+  "and where it says what the asking shell named"
+orders
+WRITERS_GATE_FROM="https://127.0.0.1:1?@host.invalid/main" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1?@host.invalid/main: main is" \
+  "an address whose @ stands past a question mark is said as handed, with the host it asks"
+check 1 lacks "${log}" "WRITERS_GATE_FROM names https://host.invalid/main" \
+  "and no line says main is fetched from a host it wasn't asked of"
 
 # With no tip the head's own gate names what is built at the head, but
 # clippy and the Mac's type-check, which cargo runs.
@@ -627,6 +661,42 @@ if [[ -e ${work}/out/gate-${aged:0:8}.log ]]; then
   echo "FAIL a git that lists no names of its own ends the gate before its log is begun" >&2
   failed=1
 fi
+# A fetch made while the checkout is held is handed the file it is
+# held by closed, as each step's program is: git may leave a fetch's
+# tidying running past the run, and one that had the file open would
+# keep the next run there out until it ended. The tip here is one
+# only the repository main is fetched from holds, so it is fetched
+# once the checkout is held.
+cd "${work}/later-origin"
+git checkout -q -b far-tip "${more_tip}"
+far_tip=$(commit "a tip only where main is fetched from")
+git checkout -q main
+cd "${work}"
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << GIT
+case " \$* " in
+  *" fetch "*)
+    if { true >&9; } 2> /dev/null; then echo "open \$*"; else echo "closed \$*"; fi >> "${work}/git-fd"
+    ;;
+  *) ;;
+esac
+exec "${real_git}" "\$@"
+GIT
+chmod +x "${work}/bin/git"
+orders
+mac_fetched
+shell_says
+rm -f "${work}/git-fd"
+WRITERS_GATE_FROM="${work}/later-origin" ran "${work}/origin" "${plain}" "${far_tip}"
+rm -f "${work}/bin/git"
+tests_at "${far_tip}" "a tip fetched from where main is has its tests run"
+fetches=$(grep -c . "${work}/git-fd") || fetches=0
+handed=$(grep -c '^open ' "${work}/git-fd") || handed=0
+if [[ ${fetches} -lt 2 || ${handed} != 0 ]]; then
+  echo "FAIL a fetch made under the hold is handed its file closed: ${handed} of ${fetches} had it" >&2
+  cut -c1-120 "${work}/git-fd" >&2
+  failed=1
+fi
 # One whose gate can't say its list is asked for main's.
 orders
 ran "${work}/origin" "${mute}"
@@ -649,6 +719,24 @@ check 0 has "${asked}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" "and owe
 orders
 ran "${work}/origin" "${says}"
 check 0 lacks "${asked}" "mycelium-tests-pass-in-dev" "a comment's line owes none"
+# A src file that holds its own tests is read for such a line as a
+# file of tests is, and whatever way of reading a pattern the
+# checkout's settings name for git's grep: the mark is looked for
+# letter for letter.
+orders
+ran "${work}/origin" "${within}"
+check 0 has "${log}" "src/lib.rs: +mod tests { #[test] fn reads()" \
+  "a src file's own test naming a file outside the sandbox is said"
+check 0 has "${asked}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" "and owes the tests in nix"
+orders
+rm -rf "${work}/run" "${work}/out"
+git clone -q "${work}/origin" "${work}/run" 2> /dev/null
+git -C "${work}/run" checkout -q --detach
+git -C "${work}/run" config grep.patternType fixed
+attempt "${within}"
+check 0 has "${log}" "src/lib.rs: +mod tests { #[test] fn reads()" \
+  "and is said where the checkout's settings read a pattern letter for letter"
+check 0 has "${asked}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" "and owes the tests in nix there"
 
 # A red lint ends the run before anything else is asked.
 orders
@@ -1004,22 +1092,96 @@ check 0 lacks "${log}" "GIT_NO_REPLACE_OBJECTS" \
   "and the one of git's names the run sets itself is not said as unset"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
 theirs_as_made "a repository GIT_DIR named where the run was asked is left as it was"
-# So is a setting the shell hands git, and a namespace it names: with
-# a work tree handed by GIT_CONFIG_COUNT the run would be asked of
-# another repository, and with a namespace named, main as fetched
-# from a folder would not be found. The names are git's own list,
-# not one kept here by hand.
+# So is a setting the shell hands git: with a folder of hooks handed
+# by GIT_CONFIG_COUNT, a program of the shell's choosing would run at
+# each laying of a checkout. Git reads no work tree from a handed
+# setting, so none is handed here. The hook is run once by hand first,
+# so the case can't pass by a hook that never runs.
 orders
 mac_fetched
 shell_says
-GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0="${work}/theirs" \
-  GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
-check 0 has "${log}" " GIT_NAMESPACE: git answers for the checkout this is run in" \
-  "a run asked with a namespace named says so and runs in its own checkout"
-check 0 has "${log}" "and unset here: GIT_CONFIG_COUNT GIT_NAMESPACE: git answers" \
-  "and with a setting handed git says that too"
+mkdir -p "${work}/hooks"
+printf '#!/bin/sh\necho ran >> "%s/hooked"\n' "${work}" > "${work}/hooks/post-checkout"
+chmod +x "${work}/hooks/post-checkout"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="${work}/hooks" \
+  git clone -q "${work}/theirs" "${work}/shown" 2> /dev/null
+rm -rf "${work}/shown"
+if [[ ! -e ${work}/hooked ]]; then
+  echo "FAIL a folder of hooks handed as a setting runs its hook where git is asked plainly" >&2
+  failed=1
+fi
+rm -f "${work}/hooked"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="${work}/hooks" \
+  attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "and unset here: GIT_CONFIG_COUNT: git answers" \
+  "a run asked with a setting handed git says so and runs in its own checkout"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
-theirs_as_made "a repository a handed setting named as the work tree is left as it was"
+if [[ -e ${work}/hooked ]]; then
+  echo "FAIL a folder of hooks a handed setting named runs no hook as the run lays a checkout" >&2
+  failed=1
+fi
+# And a namespace the shell names, by itself: with one named, main as
+# fetched from a folder would not be found. The names are git's own
+# list, not one kept here by hand.
+orders
+mac_fetched
+shell_says
+GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "and unset here: GIT_NAMESPACE: git answers for the checkout this is run in" \
+  "a run asked with a namespace named says so and runs in its own checkout"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+# The six names the gate set aside by hand before it asked git for
+# its list are set aside still, whatever git lists: one that listed
+# fewer would hand GIT_DIR through. The git here lists what
+# `git-lists` holds.
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << GIT
+if [[ "\$*" == "rev-parse --local-env-vars" ]]; then
+  cat "${work}/git-lists"
+  exit 0
+fi
+exec "${real_git}" "\$@"
+GIT
+chmod +x "${work}/bin/git"
+echo GIT_CONFIG_COUNT > "${work}/git-lists"
+orders
+mac_fetched
+shell_says
+GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "set where this was asked, and unset here: GIT_DIR: git answers" \
+  "a run asked with GIT_DIR set, of a git that doesn't list it, says so and runs in its own checkout"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+theirs_as_made "and the repository GIT_DIR named is left as it was"
+# A line of git's list that is no name of git's is unset on nobody's
+# word: the run ends before it reads a thing, saying which.
+printf '%s\n' GIT_DIR PATH > "${work}/git-lists"
+orders
+attempt "${plain}" "${more_tip}"
+rm -f "${work}/bin/git" "${work}/git-lists"
+check 2 has "${log}" "git lists PATH among the names it reads a repository by, which is no name" \
+  "a git that lists a name that is none of git's ends the gate, saying so"
+check 2 lacks "${cargos}" "fmt" "with no lint run"
+# Where main is fetched from is said as git reads it: the address
+# is the checkout's and the account's settings' to say, one that
+# rewrites another among them, and a name or a key that stands
+# before the host in it is left out of the log.
+orders
+mac_fetched
+shell_says
+rm -rf "${work}/run" "${work}/out"
+git clone -q "${work}/origin" "${work}/run" 2> /dev/null
+git -C "${work}/run" checkout -q --detach
+git -C "${work}/run" config "url.${work}/later-origin.insteadOf" "${work}/origin"
+attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "main is fetched from ${work}/later-origin, as git reads origin by" \
+  "an address the checkout's settings rewrite is said as git reads it"
+git -C "${work}/run" config --unset "url.${work}/later-origin.insteadOf"
+git -C "${work}/run" config remote.origin.url "https://someone:a-key@127.0.0.1:1/main"
+orders
+attempt "${plain}" "${more_tip}"
+check 1 has "${log}" "main is fetched from https://127.0.0.1:1/main, as git reads origin by" \
+  "an address that names someone before its host is said without them"
+check 1 lacks "${log}" "a-key" "and the key that stood there is in no line of the log"
 # The file a checkout is held by is never a link: one laid under that
 # name is not opened, so what it names is neither emptied nor held,
 # and the run ends before it lays anything.
@@ -1090,6 +1252,16 @@ log=$(< "${work}/said")
 check 1 has "${log}" \
   "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, is a pipe:" \
   "a run whose hold's file is a pipe ends, saying so, and waits for no reader of it"
+cargos=
+[[ ! -f ${STUB}/cargo ]] || cargos=$(< "${STUB}/cargo")
+check 1 lacks "${cargos}" "fmt" "with no lint run"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+said_rc=$(< "${work}/out/rc")
+if [[ "${stood} ${said_rc}" != "${main} rc=no-tip" || ! -p ${work}/run/.git/writers-gate.held ]]; then
+  echo "FAIL a hold's file that is a pipe leaves the checkout and the pipe as they were:" \
+    "the checkout at ${stood}, ${said_rc}" >&2
+  failed=1
+fi
 rm -f "${work}/run/.git/writers-gate.held"
 # The file is opened without emptying it: what one left there before
 # a run reads the same after it.
