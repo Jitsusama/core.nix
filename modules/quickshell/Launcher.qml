@@ -1796,6 +1796,7 @@ Scope {
         prompt.linked(true);
         // The foot itself, to say again with its colours, and as words, to know it's said.
         offerHeld = { depth: held.length, foot: told, told: JSON.stringify(told) };
+        offerFoot = told;
         return { done: true, said: `${offer.act.name} \u203a ${offer.words}`,
             from: offer.from?.address ?? null };
     }
@@ -4045,6 +4046,11 @@ Scope {
     // again (sayOffer), and the line left (onHeldChanged) or its words given (give) ends it,
     // so it never stands over a line it didn't offer.
     property var offerHeld: null
+    // What the last page's offer said of where its words came from, kept to
+    // the closing past the line's leaving, which ends offerHeld: left by a
+    // place's chord with no key, the foot said it still, and shut on, it
+    // waited for the next opening as a tell unread (a council, 2026-12-10).
+    property var offerFoot: null
     // Said alone or among the tells an opening said with it (ToldShut.among).
     readonly property bool offerSaid: offerHeld !== null && held.length === offerHeld.depth
         && (JSON.stringify(saying) === offerHeld.told
@@ -4059,11 +4065,28 @@ Scope {
         if (offerHeld !== null && held.length === offerHeld.depth)
             say(offerHeld.foot, true);
     }
+    // Said while the launcher is shut, as an answer heard after its Return
+    // shut it, the word waits for the next opening as a tell does, to lapse
+    // as one (ToldShut.saidShut): kept in the foot, it stood on whichever
+    // opening came next, since no key comes to a shut launcher to let it go.
     function say(keys, loose) {
+        const waits = ToldShut.saidShut(toldOnOpen, open || opening, { keys, loose }, Date.now());
+        if (waits !== null) {
+            toldOnOpen = waits;
+            return;
+        }
         saying = keys;
         sayingLoose = loose === true;
         sayingKeys = prompt.keysTaken;
         toldOutright = null;
+    }
+    // Lets go of what the foot says as a row is clicked, as a key would, but
+    // for where a page's words came from, said again alone while its line is
+    // held (ToldShut.clickedSays).
+    function clickLetsGo() {
+        const left = ToldShut.clickedSays(sayingNow, offerSaid ? offerHeld.foot : null);
+        if (left !== null)
+            say(left, left.length > 0);
     }
     // The tell said outright while the launcher was open (tellOnOpen), null
     // once anything else is said: kept whole, so one the launcher shuts
@@ -12819,7 +12842,8 @@ Scope {
             // tell does, as do the tells this opening said that no key let
             // go (ToldShut.shutSaid).
             toldOnOpen = ToldShut.shutSaid({ outright: toldOutright, state: toldSaid,
-                offered: offerHeld?.foot ?? null }, saying, sayingNow, toldOnOpen);
+                offered: offerFoot }, saying, sayingNow, toldOnOpen);
+            offerFoot = null;
             toldSaid = { tells: [], said: null };
             say([]);
             drafts.flush();
@@ -18295,6 +18319,7 @@ Scope {
                                     // A click chose its row, so no Return
                                     // after it is one a leave guessed.
                                     onClicked: {
+                                        root.clickLetsGo();
                                         root.cursorTaken();
                                         root.guessed = Held.unguessed();
                                         if (root.arms(entry.modelData))
