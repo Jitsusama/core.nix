@@ -2894,11 +2894,14 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
     place and his words (ISXEG8, 2026-11-15 [dd375f5e]): what he's typed and where he is stay
     as they are, and the link is told the launcher's in use. A machine no node lists is asked
     too, since its miss opens Machines and says why, and must not do so over him either; so
-    are a carry step's two misses, which open Agents to say why.
+    are a carry step's two misses, which open Agents to say why, and a go step for a session
+    here and for one gone, whose word no longer asks what is up for itself (#9482's round).
     """
     in_use = {"done": False, "said": "the launcher is in use, so the link opened nothing"}
     links = (
         ("talkTo", "LISTEN"),
+        ("goTo", "LISTEN"),
+        ("goTo", "GONE42"),
         ("carryTo", "LISTEN"),
         ("carryTo", "GONE42"),
         ("network", "repo.core-nix"),
@@ -7140,23 +7143,32 @@ def stepped_into_its_acts(shell: Shell, name: str) -> None:
     shell.launcher_until(lambda shown: "Go To" in shown["rows"])
 
 
+def journal_says(shell: Shell, since: int, words: str) -> None:
+    """Wait for the shell's journal to say the words since the mark, which bounds no act."""
+    deadline = time.monotonic() + 30
+    while words not in launcher_on_niri.logged_since(shell, since):
+        assert time.monotonic() < deadline, f"the journal never said {words!r}: {shell.tail()}"
+        time.sleep(0.2)
+
+
+NOWHERE = 'Go To found no session at "EARLYQ", the sessions here not heard yet, heard by: '
+
+
 def walked_go_to_unheard_stays_shut(shell: Shell, name: str) -> None:
     """Walk the Go To of a session not heard yet from outside, the launcher shut: it stays so.
 
     The act waits for the launcher to be gone and runs as walked, so its why is told to its
     walk, answered by then, and the journal alone says it was refused. Opened to say it, as
     his own Go To is, the launcher came up over what he typed in, its first keys held back
-    and its foot empty, the why dropped as a walk's is (a council, 2026-12-10).
+    and its foot empty, the why dropped as a walk's is (a council, 2026-12-10). Agents'
+    own line says who heard, so a report of a Go To that did nothing reads why.
     """
     since = shell.mark()
     asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
     did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
     assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
-    refused = "run once the launcher was gone, was refused as it ran"
-    deadline = time.monotonic() + 30
-    while refused not in launcher_on_niri.logged_since(shell, since):
-        assert time.monotonic() < deadline, f"the journal never said it refused: {shell.tail()}"
-        time.sleep(0.2)
+    journal_says(shell, since, "run once the launcher was gone, was refused as it ran")
+    journal_says(shell, since, f"{NOWHERE}late")
     shown = shell.showing()
     up = shown["open"] or shown["opening"]
     assert not up, f"a walked Go To's refusal opened the launcher, saying {shown['saying']}"
@@ -7191,6 +7203,7 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
             launcher_on_niri.warmed(shell)
             stepped_into_its_acts(shell, "Early Quest")
             shell.down_to("Go To")
+            pressed = shell.mark()
             shell.send_key("ret")
             # Judged on the reading the wait passed on, not on a later one.
             seen: list[str] = []
@@ -7207,6 +7220,7 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
                 f"a Go To pressed before any session was heard wasn't said as not heard: {early}"
             )
             assert "ended" not in early, f"it was said ended on no evidence: {early}"
+            journal_says(shell, pressed, f"{NOWHERE}opened")
             shell.close_launcher()
             walked_go_to_unheard_stays_shut(shell, "Early Quest")
             # A link's Go To and its carry, asked meanwhile of a session nothing names, say the
