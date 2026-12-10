@@ -45,8 +45,12 @@ fn share() -> link::Frame {
 }
 
 /// Returns once the store keeps tern's machine as linking `links`
-/// and no others: the facts that say so were heard in their turn,
-/// and each said before them was heard or left out for them.
+/// and no others. Its record gains a link as facts that say it are
+/// heard and is written whole only where facts say something else
+/// of the machine too (`link::stubs::Written::more`), so this
+/// waits for facts only where `links` holds a name the record did
+/// not hold before them: a case that ends on fewer would return at
+/// once, or never.
 async fn terns_links_kept(store: &Memory, links: &[&str]) {
     let kept = async {
         loop {
@@ -150,10 +154,16 @@ async fn one_said_in_a_breath_with_facts_of_another_machines_name_is_let_go() {
 
     let all = skiff.lists().await;
     assert!(!names(&all, "s-gull"), "it is listed nowhere: {all:?}");
-    // The list alone says nothing of the weighing: facts heard after
-    // take a row of a room they don't name off it either way.
+    // Facts under another machine's name are refused before any
+    // row is taken off the list, so a row they lent would stand:
+    // the list is what says they lent none, and the log how the
+    // word was let go.
     let said = said_of(before, "s-gull");
     assert_eq!(said.len(), 1, "and the log says so once: {said:?}");
+    assert!(
+        said[0].contains("as living on gull, which it never said it links itself"),
+        "in the words of a room it never said it links: {said:?}"
+    );
 }
 
 // Facts say more rooms than an end keeps of them
@@ -279,12 +289,15 @@ async fn each_said_in_a_breath_after_the_facts_that_name_its_room_is_listed() {
 // that wait: with «links wren», a share, «links wren and gull», a
 // word of a session on gull and «links wren and heron» in one
 // breath, the last facts are heard in the second's place, and
-// once they are heard no row of gull's stands.
+// once they are heard no row of gull's stands. The word itself was
+// let go by nothing: it was listed by the facts it was said after,
+// and its row went with the facts that name no gull.
 #[tokio::test]
 async fn one_whose_room_the_last_facts_heard_dont_name_is_listed_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
+    let before = crate::lines::said().len();
 
     let breath = [
         tern.links(&["wren"]),
@@ -299,6 +312,11 @@ async fn one_whose_room_the_last_facts_heard_dont_name_is_listed_no_more() {
     let all = skiff.lists().await;
     assert!(!names(&all, "s-gull"), "it is listed no more: {all:?}");
     assert!(names(&all, "s-wren"), "wren's row stands: {all:?}");
+    let said = said_of(before, "s-gull");
+    assert!(
+        said.is_empty(),
+        "the word was weighed by the facts it was said after: {said:?}"
+    );
 }
 
 // Facts an end says under another machine's name say nothing of
@@ -406,4 +424,92 @@ async fn one_said_after_facts_that_wait_behind_a_share_stays_listed_through_the_
     assert!(said.is_empty(), "nothing of it is let go: {said:?}");
     let all = skiff.lists().await;
     assert!(names(&all, "s-gull"), "it is listed still: {all:?}");
+}
+
+// The same, with two facts heard before the ones that name gull,
+// a share after each: «links wren», a share, «links wren» again, a
+// share, «links wren and gull» and a word of a session on gull in
+// one breath. Each of the first two takes rows as it is heard, and
+// the facts that name gull wait behind both: the row stands through
+// each. The case above has one facts waiting when the first is
+// heard, so a sweep lent the links of the first one waiting alone
+// passed it.
+#[tokio::test]
+async fn one_said_after_facts_that_wait_behind_two_shares_stays_listed_through_each_before_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
+    let before = crate::lines::said().len();
+
+    let breath = [
+        tern.links(&["wren"]),
+        share(),
+        tern.links(&["wren"]),
+        share(),
+        tern.links(&["wren", "gull"]),
+        tells("s-gull", "GULLAA", "gull"),
+    ];
+    tern.breathes(&breath).await;
+    terns_links_kept(&store, &["wren", "gull"]).await;
+
+    let said = said_of(before, "s-gull");
+    assert!(said.is_empty(), "nothing of it is let go: {said:?}");
+    let all = skiff.lists().await;
+    assert!(names(&all, "s-gull"), "it is listed still: {all:?}");
+}
+
+/// How many words of sessions [`those_said_before_facts_that_wait`]
+/// says: more than a link hears ahead of facts before the facts
+/// take their turn (sixteen, `HEARD_AHEAD_MOST` in `link`), so the
+/// last of them are heard after the facts they were said after.
+const SAID_PAST_THE_TURN: usize = 20;
+
+/// A breath of «links wren», [`SAID_PAST_THE_TURN`] words of
+/// sessions on gull, a share and «links wren and gull».
+fn those_said_before_facts_that_wait(tern: &Room) -> Vec<link::Frame> {
+    let words = (0..SAID_PAST_THE_TURN).map(|nth| {
+        tells(
+            &format!("s-gull-{nth:02}"),
+            &format!("GULL{nth:02}"),
+            "gull",
+        )
+    });
+    std::iter::once(tern.links(&["wren"]))
+        .chain(words)
+        .chain([share(), tern.links(&["wren", "gull"])])
+        .collect()
+}
+
+// Facts that wait lend a sweep the rooms they name, and a word
+// nothing: one said before them is weighed by the facts it was
+// said after, heard or passed. Of «links wren», twenty words of
+// sessions on gull, a share and «links wren and gull» in one
+// breath, the first sixteen words pass the first facts and the
+// rest are heard after them, while the facts that name gull still
+// wait behind the share: each is let go, and none is listed once
+// those facts are heard.
+#[tokio::test]
+async fn those_said_before_facts_that_wait_are_lent_no_room_those_facts_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
+    let before = crate::lines::said().len();
+
+    let breath = those_said_before_facts_that_wait(&tern);
+    tern.breathes(&breath).await;
+    terns_links_kept(&store, &["wren", "gull"]).await;
+
+    let all = skiff.lists().await;
+    let listed: Vec<_> = (all.iter().map(|one| one.id.as_str()))
+        .filter(|id| id.starts_with("s-gull-"))
+        .collect();
+    assert!(listed.is_empty(), "none of them is listed: {listed:?}");
+    for nth in 0..SAID_PAST_THE_TURN {
+        let said = said_of(before, &format!("s-gull-{nth:02}"));
+        assert_eq!(said.len(), 1, "the log says once it is let go: {said:?}");
+        assert!(
+            said[0].contains("as living on gull, which it never said it links itself"),
+            "in the words of a room it never said it links: {said:?}"
+        );
+    }
 }
