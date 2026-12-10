@@ -314,12 +314,18 @@ fn ended_early(id: &str, how: &str, after: Duration) -> String {
 /// says no time a last one left until one joins it and leaves
 /// (`--never-joined`). Only a node says the second, of a session it
 /// can prove it of; a hold started from a terminal is joined from it.
+/// And whether its program's first start finds the echo off
+/// (`--no-echo`), which whoever asks the start says of a program
+/// that draws each key itself: the holder reads no command for it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct How {
     /// Whether the folder is entered only as it was judged.
     pub exactly: bool,
     /// Whether no terminal was joined to its session before this hold.
     pub never_joined: bool,
+    /// Whether its program's first start finds the echo off, as each
+    /// start after it does.
+    pub no_echo: bool,
 }
 
 impl Starter {
@@ -354,6 +360,7 @@ impl Starter {
         let how = How {
             exactly,
             never_joined: false,
+            no_echo: false,
         };
         self.start_telling(realm, folder, told, login, how, |_| ())
             .map(|(id, _)| id)
@@ -395,6 +402,9 @@ impl Starter {
         }
         if how.never_joined {
             holder.arg("--never-joined");
+        }
+        if how.no_echo {
+            holder.arg("--no-echo");
         }
         if !within.is_empty() {
             // One word, so none of the launcher's is read as the holder's.

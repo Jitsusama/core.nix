@@ -321,6 +321,21 @@ pub struct Holding<'a> {
     pub never_joined: bool,
 }
 
+/// What whoever starts a holder says of the echo its program's first
+/// start finds. The holder reads no command for it: only the one
+/// that made the command knows what it starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Echo {
+    /// On, as a terminal is opened: what a program reading by the
+    /// line wants, a shell held from a terminal among them.
+    AsOpened,
+    /// Off at the first start as at each after it: for a program
+    /// that draws each key itself, which takes a while to set the
+    /// echo off, each key typed in that while showing meanwhile as
+    /// stray words in the person's window (`holder --no-echo`).
+    Off,
+}
+
 /// Where a holder keeps how long each resume of its program took: a
 /// parked one woken, or one waiting its turn given it, each timed from
 /// then to its first drawing.
@@ -626,7 +641,8 @@ fn on_end(
 }
 
 /// Holds the program until it ends, answering its exit code, if it gave
-/// one. `ready` is told what is held once a terminal can join it. Each
+/// one. Its `first` start finds the terminal's echo as whoever started
+/// the holder said ([`Echo`]). `ready` is told what is held once a terminal can join it. Each
 /// start of the program has the person's environment as it is then, over
 /// the one the holder was started with. The program is told its realm in `MYCELIUM_REALM`, whatever realm the
 /// environment it was held from said, its id in `MYCELIUM_HELD`, the file that wakes it once
@@ -658,6 +674,7 @@ fn on_end(
 )]
 pub async fn hold(
     holding: &Holding<'_>,
+    first: Echo,
     ready: impl FnOnce(&Held) -> io::Result<()>,
 ) -> io::Result<Option<i32>> {
     if holding.command.is_empty() {
@@ -673,7 +690,7 @@ pub async fn hold(
     // How an earlier hold as this id ended says nothing of this one.
     outcome::forget(holding.dir, holding.id);
     let files = Files::fresh(holding.dir, holding.id);
-    let (pty, end, starts) = ChildEnd::open(FIRST_SIZE)?;
+    let (pty, end, starts) = ChildEnd::open(FIRST_SIZE, first)?;
     // The holder keeps the terminal's other end, so a parked program's
     // terminal outlives it and the program starts again on the same one.
     let start = |command: &[String], size: Size| {
@@ -2261,7 +2278,7 @@ mod kept {
     use std::os::fd::AsFd;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use super::{Again, Size, on_end, size_of};
+    use super::{Again, Echo, Size, on_end, size_of};
 
     /// The terminal's child end, open for as long as the holder holds it.
     pub(super) struct ChildEnd {
@@ -2269,20 +2286,34 @@ mod kept {
         /// The modes the end had as it was opened, none where they
         /// could not be read.
         modes: Option<rustix::termios::Termios>,
-        /// Whether a start was made on the end before, so the one
-        /// being made starts its program again.
+        /// Whether the start being made sets the echo off: a start
+        /// was made on the end before, so this one starts its
+        /// program again, or the holder was told the echo is off
+        /// from the first.
         started: AtomicBool,
     }
 
     impl ChildEnd {
         /// Opens a terminal at `size`, answering its parent end, its child
         /// end kept open for every start, and that output never comes once
-        /// it has read as ended.
-        pub(super) fn open(size: Size) -> io::Result<(pty_process::Pty, Self, Never)> {
+        /// it has read as ended. Its `first` start finds the echo as
+        /// whoever started the holder said, and told it is off the
+        /// end has it off from here, so nothing typed while that
+        /// start waits is shown either.
+        pub(super) fn open(size: Size, first: Echo) -> io::Result<(pty_process::Pty, Self, Never)> {
+            use rustix::termios::{LocalModes, OptionalActions, tcsetattr};
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
             pty.resize(size_of(size)).map_err(io::Error::other)?;
             let modes = rustix::termios::tcgetattr(&pts).ok();
-            let started = AtomicBool::new(false);
+            if let (Echo::Off, Some(opened)) = (first, &modes) {
+                let mut quiet = opened.clone();
+                quiet
+                    .local_modes
+                    .remove(LocalModes::ECHO | LocalModes::ECHONL);
+                // One that takes no modes is left as it is, as at a start.
+                let _ = tcsetattr(&pts, OptionalActions::Now, &quiet);
+            }
+            let started = AtomicBool::new(first == Echo::Off);
             let end = Self {
                 pts,
                 modes,
@@ -2300,8 +2331,9 @@ mod kept {
         /// 2026). What was typed and not read is kept, as it was
         /// before: a person types on while a program starts again.
         ///
-        /// Its echo alone is set off at every start after the first.
-        /// A program that draws each key itself, ended and started
+        /// Its echo alone is set off at every start after the first,
+        /// and at the first where the holder was told so
+        /// ([`Echo::Off`]). A program that draws each key itself, ended and started
         /// again as a session moved in place is, takes a while to
         /// turn the echo off again, and a terminal set echoing
         /// meanwhile showed every key typed in that while as stray
@@ -2390,7 +2422,7 @@ mod reopened {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use super::{Again, Size, on_end, size_of};
+    use super::{Again, Echo, Size, on_end, size_of};
 
     /// The terminal's child end by its name, opened anew at each start.
     pub(super) struct ChildEnd {
@@ -2401,8 +2433,13 @@ mod reopened {
     impl ChildEnd {
         /// Opens a terminal at `size`, answering its parent end, its child
         /// end by name, closed until a start opens it anew, and each start
-        /// as the reader of its output is told of it.
-        pub(super) fn open(size: Size) -> io::Result<(pty_process::Pty, Self, Arc<Starts>)> {
+        /// as the reader of its output is told of it. No modes are
+        /// set on it at any start, so what was said of its `first`
+        /// start's echo changes nothing here.
+        pub(super) fn open(
+            size: Size,
+            _first: Echo,
+        ) -> io::Result<(pty_process::Pty, Self, Arc<Starts>)> {
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
             // Sized while its child end is still open, as a start opens it
             // anew at its own size.
@@ -2760,6 +2797,15 @@ mod tests {
     /// Linux and drew the flood test's window past 20 s three times
     /// (2026-11-16).
     const PATIENCE: Duration = Duration::from_secs(60);
+
+    /// Holds as [`super::hold`] does a program whose first start is
+    /// on the echo as opened, as a holder told nothing of it is.
+    async fn hold(
+        holding: &Holding<'_>,
+        ready: impl FnOnce(&Held) -> io::Result<()>,
+    ) -> io::Result<Option<i32>> {
+        super::hold(holding, Echo::AsOpened, ready).await
+    }
 
     /// The size of the window each test joins with. The tests that ask
     /// `stty size` look for its "30 100", so change them with it.

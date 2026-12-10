@@ -1116,6 +1116,11 @@ enum Action {
         /// left.
         #[arg(long)]
         never_joined: bool,
+        /// Says its program draws each key itself, as whoever asks
+        /// its start says and the holder reads of no command, so
+        /// its first start finds the echo off, as each after does.
+        #[arg(long)]
+        no_echo: bool,
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
@@ -4656,6 +4661,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             kit,
             within,
             never_joined,
+            no_echo,
             command,
         } => {
             if exactly {
@@ -4669,7 +4675,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 &folder,
                 &through,
                 &command,
-                never_joined,
+                (never_joined, no_echo),
                 &socket,
             )
         }
@@ -9694,21 +9700,27 @@ fn enter_exactly(folder: &Path) -> io::Result<()> {
 /// stop tells it to end, asking the node at `node` for a turn
 /// first when it resumes a session, and keeping how long each resume
 /// took in the node's timings, where the machine's name reads. Where
-/// `never_joined`, its record says no time a last terminal left.
+/// `never_joined`, its record says no time a last terminal left;
+/// where `no_echo`, its first start finds the echo off.
 fn hold_here(
     realm: &str,
     id: &str,
     folder: &Path,
     through: &[String],
     command: &[String],
-    never_joined: bool,
+    (never_joined, no_echo): (bool, bool),
     node: &Path,
 ) -> io::Result<()> {
     let state = place::state();
+    let first = if no_echo {
+        hold::holder::Echo::Off
+    } else {
+        hold::holder::Echo::AsOpened
+    };
     let timings = mycelium::timings::Log::at(state.join(mycelium::timings::FOLDER));
     // A timing lost costs a number, never the hold.
     let machine = place::machine(None, &state).ok();
-    be_holder(&hold::holder::Holding {
+    let holding = hold::holder::Holding {
         dir: &place::held(realm),
         realm,
         id,
@@ -9724,7 +9736,8 @@ fn hold_here(
             log: &timings,
             machine,
         }),
-    })
+    };
+    be_holder(&holding, first)
 }
 
 /// The words a held program starts inside: a login shell, for a hold a
@@ -9757,10 +9770,11 @@ fn within(said: &str) -> Result<Within, String> {
 
 /// Is the holder `hold` starts: in a session of its own, so the window it
 /// was started from never hangs up on it, saying `held` once a terminal
-/// can join, or why it can't.
-fn be_holder(holding: &hold::holder::Holding<'_>) -> io::Result<()> {
+/// can join, or why it can't. Its program's `first` start finds the
+/// echo as it was told.
+fn be_holder(holding: &hold::holder::Holding<'_>, first: hold::holder::Echo) -> io::Result<()> {
     rustix::process::setsid()?;
-    let held = runtime()?.block_on(hold::holder::hold(holding, |_| {
+    let held = runtime()?.block_on(hold::holder::hold(holding, first, |_| {
         let mut out = io::stdout();
         writeln!(out, "held")?;
         out.flush()?;
