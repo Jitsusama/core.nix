@@ -662,9 +662,9 @@ pub struct Windows {
     /// The session this join last saw listed in the hold it joins,
     /// kept across the watches it makes of the node.
     seat: Option<Seat>,
-    /// Whether the node is being asked which session the hold lists
-    /// ([`Self::learns`]).
-    asking: Arc<AtomicBool>,
+    /// The node's being watched for a session listed in the hold,
+    /// where it is or was ([`Self::learns`]).
+    learning: Option<tokio::task::JoinHandle<()>>,
     /// Told each time anything of the hold's own changes in `dir`.
     changed: mpsc::UnboundedReceiver<()>,
     /// The watch, which lasts as long as this is kept.
@@ -740,7 +740,7 @@ impl Windows {
             parent: u32::try_from(parent).ok()?,
             judged: false,
             seat: None,
-            asking: Arc::new(AtomicBool::new(false)),
+            learning: None,
             changed,
             _watching: watching,
         })
@@ -762,36 +762,42 @@ impl Windows {
         (whole && here).then(|| Seat::of(id, target.id().to_owned()))
     }
 
-    /// Has the node at `node` asked, on a thread nothing waits for,
-    /// which session it lists in the hold `target` on `on`, where
-    /// none is known or kept and no such ask is still out: a join
+    /// Has the node at `node` watched, by a task nothing waits for,
+    /// until it lists a session in the hold `target` on `on`, where
+    /// none is known or kept and no such watch still stands: a join
     /// that starts with a terminal already joined never waited, so
     /// it watched nothing and saw no session there. The session the
-    /// node answers is kept beside this hold ([`keeps`]), the last of
-    /// them as a watch keeps the last.
+    /// node comes to list is kept beside this hold ([`keeps`]) and
+    /// the watch let go ([`listed_in`]): one not listed yet as the
+    /// try begins is so learnt as it is, on no clock and by no
+    /// second ask. A watch that ends with none listed, as where the
+    /// node goes, is made again only as the join's next try begins,
+    /// so a node started again is not met by every such join at
+    /// once; and what it never says takes nothing away that is kept.
     fn learns(&mut self, node: &Path, on: &str, target: &Target) {
         if self.seat.is_some() || self.kept(on, target).is_some() {
             return;
         }
-        if self.asking.swap(true, Ordering::SeqCst) {
+        let stands = |learning: &tokio::task::JoinHandle<()>| !learning.is_finished();
+        if self.learning.as_ref().is_some_and(stands) {
             return;
         }
         let (node, on, target) = (node.to_owned(), on.to_owned(), target.clone());
-        let (dir, id, asking) = (self.dir.clone(), self.id.clone(), Arc::clone(&self.asking));
-        std::thread::spawn(move || {
-            let asked = Client::connect_within(&node, ASKED_WITHIN)
-                .and_then(|mut client| client.ask(&Request::Sessions));
-            if let Ok(Ok(Response::Sessions(sessions))) = asked {
-                let listed = |session: &Session| {
-                    let one = std::slice::from_ref(session);
-                    matches!(still(one, &on, &target), Still::Runs(_))
-                };
-                if let Some(session) = sessions.iter().rev().find(|session| listed(session)) {
-                    keeps(&dir, &id, &session.id, &on, target.id());
-                }
+        let (dir, id) = (self.dir.clone(), self.id.clone());
+        self.learning = Some(tokio::spawn(async move {
+            if let Some(session) = listed_in(&node, &on, &target).await {
+                keeps(&dir, &id, &session, &on, target.id());
             }
-            asking.store(false, Ordering::SeqCst);
-        });
+        }));
+    }
+
+    /// Lets go the watch [`Self::learns`] made, where it still
+    /// stands: a join that waits for a window watches the node
+    /// itself, and keeps what it sees.
+    fn learns_no_more(&mut self) {
+        if let Some(learning) = self.learning.take() {
+            learning.abort();
+        }
     }
 
     /// Whether the hold is this process's own and counts the
@@ -834,6 +840,43 @@ impl Windows {
             }
         }
     }
+}
+
+/// The id of the session the node at `node` lists in the hold
+/// `target` on `on`, once it lists one there that hasn't ended: the
+/// last of those it lists as the watch begins, as a watch keeps the
+/// last, or else the first it says after. The node says each change
+/// as it comes, so this costs it no ask while it waits, and the
+/// watch is let go as this answers. None where the node serves no
+/// watch, or where it or the watch goes first.
+async fn listed_in(node: &Path, on: &str, target: &Target) -> Option<String> {
+    // The half written to is kept: letting it go would end the watch.
+    let (mut lines, _asks) = watch_of(node).await.ok()?;
+    let runs = |session: &Session| {
+        let one = std::slice::from_ref(session);
+        matches!(still(one, on, target), Still::Runs(_))
+    };
+    while let Ok(Some(line)) = lines.next_line().await {
+        // An event this build can't read is of nothing it waits for.
+        let Ok(event) = serde_json::from_str::<Event>(&line) else {
+            continue;
+        };
+        let seen = match event {
+            Event::SessionsChanged { sessions } => sessions
+                .iter()
+                .rev()
+                .find(|session| runs(session))
+                .map(|session| session.id.clone()),
+            Event::SessionChanged { session } => runs(&session).then(|| session.id.clone()),
+            Event::SessionForgotten { .. }
+            | Event::MessagesChanged { .. }
+            | Event::Message { .. } => None,
+        };
+        if seen.is_some() {
+            return seen;
+        }
+    }
+    None
 }
 
 /// Whether `word` is one word: something, with no space in it.
@@ -1590,6 +1633,7 @@ impl Over {
             None
         } else {
             let on = self.on.clone();
+            windows.learns_no_more();
             self.reset();
             self.say(&waits_line(&on));
             // The join this one was started in place of may have seen
