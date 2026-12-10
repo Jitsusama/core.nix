@@ -1399,7 +1399,7 @@ impl Listed {
             self.leaves_at = None;
             return None;
         };
-        match carried(node, &left.id, on).await {
+        match carried(node, &left.id, on, None).await {
             Carried::Nowhere => Some(Watched::Left(listed_no_more(&left.name, on))),
             Carried::Taken { .. } | Carried::Unheard => {
                 self.leaves_at = Some(tokio::time::Instant::now() + returns);
@@ -1526,8 +1526,9 @@ enum Carried {
     /// asked of.
     Taken {
         /// Where the carries lead the session from the machine
-        /// asked of ([`led_from`]), none where they lead it nowhere
-        /// from there.
+        /// asked of, read beside the machine the node lists it on
+        /// where one was given ([`led_from`]), none where they lead
+        /// it nowhere from there.
         to: Option<String>,
         /// The account the system says what answered runs as, none
         /// where it says none.
@@ -1562,15 +1563,16 @@ impl Carried {
 /// `on`, as the node at `node` says of the carries it keeps and
 /// those other machines' nodes told it of (the `carry` records of
 /// its daemon interface), by the newest of that session from any
-/// machine ([`taken_away`]), with where they lead it from `on`
-/// ([`led_from`]) and the account the system says what answered
-/// runs as. A node that answers the ask with records, none
+/// machine ([`taken_away`]), with where they lead it from `on`,
+/// read beside `listed`, the machine the node lists the session
+/// on, where the asker has one ([`led_from`]), and the account the
+/// system says what answered runs as. A node that answers the ask with records, none
 /// of them such a carry, has said there is none. One that can't be asked, answers
 /// with no records, as one that refuses the ask does, or answers
 /// nothing within [`ASKED_WITHIN`] has said nothing: a node that
 /// fails at that one ask must not end a hold under a session a carry
 /// is taking, and where the node is gone its watch ends too.
-async fn carried(node: &Path, id: &str, on: &str) -> Carried {
+async fn carried(node: &Path, id: &str, on: &str, listed: Option<&str>) -> Carried {
     const ASKS: &[u8] = b"{\"id\":0,\"ask\":\"hello\"}\n\
                           {\"id\":1,\"ask\":\"list\",\"kind\":\"carry\"}\n";
     let asked = async {
@@ -1594,7 +1596,7 @@ async fn carried(node: &Path, id: &str, on: &str) -> Carried {
         return Carried::Unheard;
     };
     if taken_away(&carries, id, on) {
-        let to = led_from(&carries, id, on).map(str::to_owned);
+        let to = led_from(&carries, id, on, listed).map(str::to_owned);
         Carried::Taken { to, by }
     } else {
         Carried::Nowhere
@@ -1624,21 +1626,26 @@ fn ordered_at(carry: &Value) -> Option<jiff::Timestamp> {
 /// ones from where the last led, the oldest that itself led on
 /// takes the session on: one that is to `on`, or that a later
 /// carry is from where it is to. Where none of them led on, the
-/// newest does: a carry ordered there whose step failed reads to
-/// a node that sees the session elsewhere as carrying, never as
-/// failed, and the one ordered again after it is the one that
-/// took the session (our council 000139). And so again, and they
-/// lead to where the last of those is to, nowhere where that is
-/// `on` again. So a carry ordered later from a machine that a
-/// later carry shows the session went on or back from, as by a
-/// seat left there that says its id, is passed over unless the
-/// carries lead the session back there before it (our council
-/// 000140). The last machine the carries say it left is not so
-/// held: with no later carry from where it went, one ordered
-/// later from that machine is the newest there and leads, so a
-/// seat left on it that orders a carry of the id is followed
-/// where the node lists the session at that carry's end, and one
-/// that orders it back to `on` leads nowhere (our council 000142).
+/// one that is to `listed`, the machine the node lists the
+/// session on, does: of two ordered from one machine the session
+/// went by one, and the other reads to a node that sees the
+/// session elsewhere as carrying, never as failed or unused, so
+/// the newest of them led a window two machines behind away from
+/// where its session was listed (our council 000144). Where none
+/// is to `listed`, or none was given, the newest does: the one
+/// ordered again after a step that failed is the one that took
+/// the session (our council 000139). And so again, and they lead
+/// to where the last of those is to, nowhere where that is `on`
+/// again. So a carry ordered later from another machine than `on`
+/// that a later carry shows the session went on or back from, as
+/// by a seat left there that says its id, is passed over unless
+/// the carries lead the session back there before it (our council
+/// 000140). The last machine the carries say it left for another
+/// than `on` is not so held: with no later carry from where it
+/// went, one ordered later from that machine leads where it is to
+/// `listed`, so a seat left on it that orders a carry of the id
+/// and is listed at that carry's end is followed, and one that
+/// orders it back to `on` leads nowhere (our council 000142).
 /// A carry back to `on` whose step failed reads as one that took
 /// the session back, as it did to the walk before this one: they
 /// lead nowhere though one ordered again after it took the
@@ -1651,7 +1658,12 @@ fn ordered_at(carry: &Value) -> Option<jiff::Timestamp> {
 /// where the one that begins them says none it is to they lead
 /// nowhere. When each was ordered is read as a time
 /// ([`ordered_at`]).
-fn led_from<'carries>(carries: &'carries [Value], id: &str, on: &str) -> Option<&'carries str> {
+fn led_from<'carries>(
+    carries: &'carries [Value],
+    id: &str,
+    on: &str,
+    listed: Option<&str>,
+) -> Option<&'carries str> {
     fn said<'carry>(carry: &'carry Value, field: &str) -> Option<&'carry str> {
         carry.get(field).and_then(Value::as_str)
     }
@@ -1682,7 +1694,10 @@ fn led_from<'carries>(carries: &'carries [Value], id: &str, on: &str) -> Option<
             .filter(|(_, (from, _))| *from == led)
             .map(|(at, (_, to))| (at, *to))
             .collect();
-        let next = from_there.iter().find(|leg| led_on(leg));
+        let next = from_there
+            .iter()
+            .find(|leg| led_on(leg))
+            .or_else(|| from_there.iter().rfind(|(_, to)| Some(*to) == listed));
         let Some(&(at, to)) = next.or(from_there.last()) else {
             break;
         };
@@ -2495,7 +2510,7 @@ impl Over {
                 ended = joined.wait() => break ended.map(Stopped::Ended),
                 () = windows.turns(false) => break Ok(Stopped::Closed),
                 () = terminal_hung_up() => break Ok(Stopped::HungUp),
-                takes = carried(&node, &id, &on) => takes,
+                takes = carried(&node, &id, &on, Some(&moved.to)) => takes,
             };
             let words = moved.words.as_ref().filter(|_| by == Some(self.account));
             let (true, Some(words)) = (takes.leads_to(&moved.to, self.account), words) else {
@@ -2533,7 +2548,10 @@ impl Over {
         let mut seat = windows.seat.take().or(kept);
         let mut taken = None;
         if let Some(saw) = &seat
-            && matches!(carried(&node, &saw.id, &on).await, Carried::Taken { .. })
+            && matches!(
+                carried(&node, &saw.id, &on, None).await,
+                Carried::Taken { .. }
+            )
         {
             taken = Some(saw.clone());
         }
@@ -2640,7 +2658,7 @@ impl Over {
                 }
                 None => {
                     let now = tokio::time::Instant::now();
-                    let asked = carried(&node, &saw.id, &on);
+                    let asked = carried(&node, &saw.id, &on, None);
                     let asked = heard_or(&mut pressed, windows, asked).await;
                     let takes = match came(asked, code) {
                         Ok(takes) => takes,
@@ -2724,7 +2742,7 @@ impl Over {
         }
         let gone = windows.gone;
         tokio::time::sleep(spread(Waits::default().first)).await;
-        let recorded = carried(&self.node, &id, &self.on)
+        let recorded = carried(&self.node, &id, &self.on, Some(&moved.to))
             .await
             .leads_to(&moved.to, self.account);
         if !recorded && gone < GONE_AT {
@@ -5069,7 +5087,10 @@ mod tests {
         for (name, records) in taken {
             let node = says(name, records);
             assert!(
-                matches!(carried(&node, "0e50", "skiff").await, Carried::Taken { .. }),
+                matches!(
+                    carried(&node, "0e50", "skiff", None).await,
+                    Carried::Taken { .. }
+                ),
                 "{name}: a carry takes it from skiff"
             );
         }
@@ -5101,7 +5122,10 @@ mod tests {
         for (name, records) in nowhere {
             let node = says(name, records);
             assert!(
-                matches!(carried(&node, "0e50", "skiff").await, Carried::Nowhere),
+                matches!(
+                    carried(&node, "0e50", "skiff", None).await,
+                    Carried::Nowhere
+                ),
                 "{name}: no carry takes it from skiff"
             );
         }
@@ -5114,7 +5138,7 @@ mod tests {
         let at = dir.join(name);
         std::fs::create_dir(&at).expect("a folder of its own");
         let node = carries_said(&at, &records);
-        match carried(&node, "0e50", "skiff").await {
+        match carried(&node, "0e50", "skiff", None).await {
             Carried::Taken { to, by } => (to, by),
             Carried::Nowhere => panic!("{name}: no carry takes it from skiff"),
             Carried::Unheard => panic!("{name}: its node was never heard"),
