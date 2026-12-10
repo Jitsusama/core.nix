@@ -651,8 +651,8 @@ pub fn asked_as_stopped(shares: &Places) {
 /// sharing ([`Places::names_handover_anew`]), it is looked through
 /// for a file that names a secret ([`secrets::first_in`]), as a
 /// carry made from here and a seat given look through it, and
-/// named on that one reading, before the mark: named, the whole of
-/// it is served to each worker given the quest to write.
+/// named on that one reading, before the mark: named, any file of
+/// it may be served to a worker given the quest to write.
 ///
 /// # Errors
 ///
@@ -680,9 +680,9 @@ pub fn takes_home(
             Ok(Some(secret)) => {
                 return Err(format!(
                     "{quest} isn't asked back from {asked}: {} names a secret, and taking \
-                     what {asked} hands over shares the quest's whole handover here, which \
-                     a worker given the quest to write is then sent. {runs_on}; take the \
-                     secret out and ask again",
+                     what {asked} hands over shares the quest's handover here, of which a \
+                     worker given the quest to write may then be sent any file. {runs_on}; \
+                     take the secret out and ask again",
                     secret.display()
                 ));
             }
@@ -1244,7 +1244,7 @@ impl Hands for Through {
                     "a worker as this machine is"
                 };
                 // The whole handover, every machine's, since a worker's
-                // link serves all of it. Found only once the sessions have
+                // link may serve any of it. Found only once the sessions have
                 // carried into it, so the refusal says where they wait.
                 let handover = self.shares.scratch.join(quest).join("handover");
                 let found = secrets::first_in(&handover).map_err(|error| {
