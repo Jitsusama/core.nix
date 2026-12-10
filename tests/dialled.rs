@@ -2321,3 +2321,28 @@ fn a_room_says_nothing_of_the_name_a_hello_gives_that_is_no_mesh_name() {
         "its hello is refused by its length alone: {refused}"
     );
 }
+
+// And a link that opens with its line's name borne out is never
+// said first to be proved by the place alone: the count is of the
+// last said of a name and an address, and a link said both ways as
+// it opened would be counted by whichever the log ended on (our
+// council on this line, 000080: F25, F29).
+#[test]
+fn a_room_says_of_no_link_opened_borne_out_that_its_place_alone_proves_it() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    let said = log.through(&format!("{PLACED}, its name borne out by a way kept"));
+
+    let alone = format!("{PLACED} alone");
+    assert!(
+        !said.iter().any(|line| line.contains(&alone)),
+        "a link opened with its name borne out was said first to be proved by its line's \
+         place alone: {said:?}"
+    );
+}
