@@ -336,7 +336,7 @@ fn open(
         leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
         waits,
         last,
-        shows: portal::shows::Shows::of(|name| context.environment.var(name)),
+        shows: portal::shows::Shows::of(|name| std::env::var(name).ok()),
         seen,
         logs: asked.logs,
     };

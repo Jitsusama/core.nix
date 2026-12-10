@@ -31,7 +31,7 @@
 //! of one terminal.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::last::write_whole;
 use crate::node;
@@ -55,16 +55,16 @@ impl Shows {
     /// and never the agents' own, and the terminal's process. A
     /// folder that isn't a whole path, and a process that isn't
     /// figures alone, name nothing.
-    pub fn of<'a>(var: impl Fn(&str) -> Option<&'a str>) -> Self {
+    pub fn of<Value: AsRef<str>>(var: impl Fn(&str) -> Option<Value>) -> Self {
         let folder = var("XDG_RUNTIME_DIR")
-            .map(Path::new)
+            .map(|folder| PathBuf::from(folder.as_ref()))
             .filter(|folder| folder.is_absolute());
-        let figures = |pid: &&str| pid.chars().all(|figure| figure.is_ascii_digit());
+        let figures = |pid: &Value| pid.as_ref().chars().all(|figure| figure.is_ascii_digit());
         let terminal = var("KITTY_PID").filter(figures);
         Self {
             folder: folder.map(|folder| folder.join("portal/shows")),
             names: terminal
-                .map(|pid| format!("kitty-{pid}"))
+                .map(|pid| format!("kitty-{}", pid.as_ref()))
                 .into_iter()
                 .collect(),
             said: None,
