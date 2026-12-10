@@ -2267,8 +2267,15 @@ The lines are:
    reasons at most, as `the link to M is not judged at this move of
    this machine's own addresses, and ends only as any link does:
    WHY`.
-8. `{"Start": {"ask", "start"}}`: start a session held on the other
-   end's machine, as a `"Start"` request says it. The other end hands it
+8. `{"Start": {"ask", "start", "within"}}`: start a session held on
+   the other end's machine, as a `"Start"` request says it. `within`,
+   left out where the asker says no wait and by an end built before
+   10 December 2026, is how many milliseconds more the start's asker
+   waits for its answer as the frame is written; an end that doesn't
+   know the word drops it unread. The other end reads it only where
+   no node is at its socket to take the start: it holds the start
+   until one is, no later than ten seconds before its asker gives up
+   (RETRIES.md, section 9). The other end hands the start
    to its own node's socket as `{"Relayed": {"from", "start",
    "proven", "made"}}`, `from` the machine that asked, with a need for
    its own machine added, and `proven` true only once its link is
@@ -10260,7 +10267,11 @@ is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
 asked to lay or lift, `{"Unbegun": {"session", "held"?}}` for an
 arrival that machine is asked after, or `"Update"`, and the link
-writes back `{"ask", "reply"}` with the other end's reply.
+writes back `{"ask", "reply"}` with the other end's reply. Beside a
+`Start` whose asker waits only so long the node writes `"within"` too,
+how many milliseconds more that asker waits as the line is written,
+which the link says on the start's frame (A Link, line 8); a link
+built before 10 December 2026 drops it unread.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
 the node takes as `Hands` from that machine (Borrowing a Lend); a
