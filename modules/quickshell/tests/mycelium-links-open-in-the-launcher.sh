@@ -201,6 +201,16 @@ only_calls() {
 only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
 only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
 only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
+# toldGone, which carryTo asks for a session no longer here, is held the
+# same way: it words that the session is gone, tells it and asks the
+# launcher's one rule who hears (heardNothing), and asks nothing else. It
+# asked inUse itself once, and so threw away the word of a Go To Joel
+# pressed himself where he had opened the launcher again by the time it
+# ran (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). No check runs that press:
+# it lands within a motion's length of the launcher shutting, so a case
+# of it would judge a time.
+gone_by='goneSaid heardNothing toldGone toldThat'
+only_calls 'toldGone(moved)' "$launcher" toldGone "$gone_by"
 shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
 # On the row that offers the act, only his first keys being held stands
 # between a page's click and a Return meant for another window, and no VM
