@@ -116,6 +116,7 @@ pub mod recall_bounds {
 mod dial_turn;
 mod rested;
 mod rests;
+mod rooms_made;
 mod rooms_stopped;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
@@ -19433,10 +19434,12 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|start| serde_json::to_value(start).ok())
             .collect();
+        let (rooms, rooms_short) = self.rooms_listed().await;
         Ok(Response::Starts {
             stopped: self.starts.stopped(),
             newest,
-            rooms: self.rooms_listed().await,
+            rooms,
+            rooms_short,
         })
     }
 

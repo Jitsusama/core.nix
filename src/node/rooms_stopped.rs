@@ -28,16 +28,17 @@
 //! stop's own answer says each is asked, and their list says how
 //! each ask ended. A room this machine made that no link reaches is
 //! asked nothing, and is named too, from the book of its makes, as
-//! not known stopped.
+//! not known stopped ([`super::rooms_made`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use super::Shared;
-use crate::starts_of::{Ended, Reached, Stands};
+use crate::starts_of::{Ended, Reached, Short, Stands};
 use crate::store::Store;
 use crate::take::told;
 use crate::wire::StartsAct;
@@ -186,6 +187,9 @@ pub(super) struct Rooms {
     turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// What asks each room as it links, once it is begun.
     watching: OnceLock<tokio::task::AbortHandle>,
+    /// Whether a read of the book of the machines made here, begun
+    /// for the person's answer, is out ([`Shared::made_standing`]).
+    pub(super) reading: Arc<AtomicBool>,
 }
 
 /// Whether `machine` can be a line's last word: no room is named
@@ -233,6 +237,7 @@ impl Rooms {
             kept: Mutex::new(kept),
             turns: Mutex::default(),
             watching: OnceLock::new(),
+            reading: Arc::default(),
         }
     }
 
@@ -492,41 +497,19 @@ impl<S: Store> Shared<S> {
     /// answer names them: while the stop stands, the machines this
     /// node made among them, as its book holds them standing, since
     /// one no link has reached is asked nothing and known nowhere
-    /// else. Where the book can't be read the answer names the rest
-    /// and the log says so: the person's word is done and answered
-    /// whatever the book is.
-    pub(super) async fn rooms_listed(&self) -> Vec<Reached> {
-        let made = if self.rooms.reaching() {
+    /// else. Where the book can't be read, or not in the time the
+    /// answer is held for it, or not whole, the answer names the
+    /// rest and says in one word that they may be fewer than the
+    /// machines made ([`Shared::made_standing`]): the person's word
+    /// is done and answered whatever the book is. No stop standing,
+    /// the book isn't read and no such word is said.
+    pub(super) async fn rooms_listed(&self) -> (Vec<Reached>, Option<Short>) {
+        let (made, short) = if self.rooms.reaching() {
             self.made_standing().await
         } else {
-            Vec::new()
+            (Vec::new(), None)
         };
-        self.rooms.listed(&self.asks.reached_by(), &made)
-    }
-
-    /// The machines this node made that its book holds standing,
-    /// ended or not; none, said to the log, where the book can't be
-    /// read.
-    async fn made_standing(&self) -> Vec<String> {
-        let book = self.book.clone();
-        let read = tokio::task::spawn_blocking(move || book.standing())
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(|read| read.map_err(|error| error.to_string()));
-        match read {
-            Ok(standing) => (standing.made.into_iter())
-                .map(|made| made.machine)
-                .collect(),
-            Err(why) => {
-                said!(
-                    "the machines {} made couldn't be read from its book, so the answer to \
-                     the person's stop of agents' starts names none of them that no link \
-                     reaches: {why}",
-                    self.machine
-                );
-                Vec::new()
-            }
-        }
+        (self.rooms.listed(&self.asks.reached_by(), &made), short)
     }
 
     /// Asks each machine a link here reaches now what it is owed,

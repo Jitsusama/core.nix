@@ -235,6 +235,37 @@ pub enum Stands {
     Other(Value),
 }
 
+/// Why the machines a node's answer names beside its own starts
+/// ([`crate::wire::Response::Starts`]) may be fewer than the
+/// machines it made, so a room it made that no link reaches may be
+/// missing from them. The node reads those from its book of makes
+/// while the person's stop stands, and as that read first landed,
+/// on 10 December 2026, an answer made from a book it couldn't read
+/// named the rest and said nothing. One word, and never the why, which
+/// the node's log keeps. Where more than one holds, the first of
+/// these in this order is said, so one word may stand for more: a
+/// book not read in time may be unreadable or torn too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Short {
+    /// The book couldn't be read, so no machine it made that no
+    /// link reaches is named.
+    BookUnread,
+    /// The book wasn't read in the time the answer is held for it,
+    /// or a read begun at an earlier answer is out still, so no
+    /// machine it made that no link reaches is named.
+    BookSlow,
+    /// A line of the book was passed over, as one cut short by a
+    /// crash, so a make it kept may be hidden: each make the book
+    /// could say is named.
+    BookTorn,
+    /// A word a later build says, kept as it was said, so an answer
+    /// that holds one is read whole: the names may be too few by
+    /// it, for a cause this build doesn't know.
+    #[serde(untagged)]
+    Other(Value),
+}
+
 /// The word `act` is asked in, as a log and a command say it.
 #[must_use]
 pub const fn word(act: StartsAct) -> &'static str {

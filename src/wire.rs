@@ -2461,13 +2461,22 @@ pub enum Response {
         /// The newest starts.
         newest: Vec<serde_json::Value>,
         /// How that stop, or its resume, stands with each machine a
-        /// link there reaches and each room a word is kept of, in
-        /// the order of their names ([`crate::starts_of::Reached`]).
-        /// Left out where there is none, so a node told no stop
-        /// answers as one from before 10 December 2026 does, which
-        /// names none; a reader from before then drops it unread.
+        /// link there reaches, each room a word is kept of and,
+        /// while the stop stands, each machine the node made that
+        /// its book holds standing, in the order of their names
+        /// ([`crate::starts_of::Reached`]). Left out where there is
+        /// none, so a node told no stop answers as one from before
+        /// 10 December 2026 does, which names none; a reader from
+        /// before then drops it unread.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         rooms: Vec<crate::starts_of::Reached>,
+        /// Why `rooms` may name fewer machines than the node made
+        /// ([`crate::starts_of::Short`]). Left out where the book of
+        /// its makes read whole, and always where no stop stands,
+        /// since the book isn't read then; a reader from before it
+        /// drops it unread.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rooms_short: Option<crate::starts_of::Short>,
     },
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
