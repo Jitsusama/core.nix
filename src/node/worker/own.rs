@@ -10,6 +10,7 @@ use std::path::Path;
 use rustix::fs::{Mode, OFlags};
 use tokio::net::unix::OwnedWriteHalf;
 
+use super::super::ended::seats;
 use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
@@ -241,30 +242,57 @@ fn reopens_a_session(command: &[String]) -> bool {
             .all(|[flag, word]| MODEL_FLAGS.contains(&flag.as_str()) && named(flag, word))
 }
 
-/// Whether `command` starts again a session of `seated`, those the
-/// node itself seated in the hold it is named for
-/// ([`crate::node::ended::seats`]), and nothing more: pi reopening
-/// that session ([`reopens_a_session`]) with each flag of its model
+/// Whether `command` starts the own session of the hold `held` again
+/// ([`is_its_own`]), and nothing more: pi reopening that session
+/// ([`reopens_a_session`]) with each flag of its model
 /// ([`MODEL_FLAGS`]) said at most once, which is word for word what
 /// a room's seat names as its harness starts it again. Such a naming
 /// begins no other program, so it leaves its hold unmarked
 /// ([`named`]): until 9 December 2026 a seat's own restart marked
 /// its hold for good, and every seat so started again was told of no
 /// asker from then on (the owner's ruling of that day, on the desk's
-/// read). The session is held to the node's own seating and never to
-/// what a presence says, since a held program says a presence of any
-/// id it likes; a conversation a host runs there is no seat of the
-/// hold's. What runs is not the node's to hold here: the holder
+/// read). What runs is not the node's to hold here: the holder
 /// starts the bare `pi` in its own environment, as it started the
 /// hold's first program, whatever its asker's.
-fn resumes_its_own(command: &[String], seated: &[String]) -> bool {
+fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &str, command: &[String]) -> bool {
     let [_, _, session, model @ ..] = command else {
         return false;
     };
     let said = |flag: &str| model.iter().step_by(2).filter(|one| *one == flag).count();
     reopens_a_session(command)
-        && seated.contains(session)
         && MODEL_FLAGS.iter().all(|flag| said(flag) <= 1)
+        && is_its_own(shared, held, session)
+}
+
+/// Whether `session` is the own session of the hold `held`: the one
+/// the command its holder keeps names ([`seats::names`]), seated or
+/// not. That command is its starter's word while the hold is
+/// unmarked, and a naming that marked nothing leaves it naming the
+/// same session, so no presence, seat or look is asked. The first
+/// rule held a session to the node's seating, which is taken of
+/// what a presence says, and a held program says a presence of any
+/// id it likes: one it minted and said there was seated beside the
+/// hold's own, and passed as it (our council 000105 of 9 December
+/// 2026, and the seat that reads risk). Only where that command
+/// names no session at all, as a sprout's, whose pi makes its own
+/// id, it is the seat the node took first in that hold
+/// ([`seats::Seats::first_of`]). That still rests on a presence, so
+/// three ends of it stay open, each said in PROTOCOL.md: a seat
+/// named again before a look seated it marks its hold; where a
+/// hold's first seat was moved to another hold, the one seated next
+/// is first; and a host's conversation seated first that says
+/// `hosted` no more is taken as a seat. A hold whose record isn't
+/// read has no session of its own.
+fn is_its_own<S: Store>(shared: &Shared<S>, held: &str, session: &str) -> bool {
+    let kept = crate::hold::held(&shared.held);
+    let Some(record) = kept.iter().find(|one| one.id == held) else {
+        return false;
+    };
+    if seats::names_none(&record.command) {
+        shared.seats.first_of(held).as_deref() == Some(session)
+    } else {
+        seats::names(&record.command, session)
+    }
 }
 
 /// Writes the node's mark ([`OWN`]) at `path`, whole, for the hold
@@ -329,7 +357,7 @@ pub(super) fn named<S: Store>(
             // program ([`resumes_its_own`]).
             let said = |held: &str| {
                 let fence = reads::nodes_word(shared, held);
-                let its_own = || resumes_its_own(&naming.command, &shared.seats.of(held));
+                let its_own = || resumes_its_own(shared, held, &naming.command);
                 if matches!(fence, Ok(Some(Kind::Fence))) && !its_own() {
                     shared.named_own(held);
                 }

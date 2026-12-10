@@ -90,7 +90,7 @@ fn says(what: &str) -> usize {
 /// Has the record of the hold at `hold` say `field` is `value`, put
 /// in place whole, so the node reads the record before or after and
 /// never cut short.
-fn records(hold: &Path, field: &str, value: serde_json::Value) {
+pub(super) fn records(hold: &Path, field: &str, value: serde_json::Value) {
     let was = fs::read(hold).expect("the hold's record reads");
     let mut record: serde_json::Value = serde_json::from_slice(&was).expect("a record");
     record[field] = value;

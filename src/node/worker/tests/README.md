@@ -91,7 +91,8 @@ area, each a module of `tests.rs` that shares its helpers:
   of starts says: the cell an agent's start counted toward, and of
   no start that the person asked it. And the record its holder keeps
   of that hold, read by the session in it whatever its fence, and no
-  other hold's.
+  other hold's. `park/` holds its tests of which session a hold's
+  own is, where its program names the command the hold starts next.
 - `reads.rs`: the realm a room's session reads. A hold the node started
   looser than strict reads every session and machine, where work would
   go and what a read of the cells lists, each as the node's own socket
