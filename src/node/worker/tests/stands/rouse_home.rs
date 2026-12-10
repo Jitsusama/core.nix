@@ -663,3 +663,63 @@ async fn news_of_one_of_two_sessions_that_each_name_a_leader_is_the_leaders_the_
         );
     }
 }
+
+// Our council on the change that read a standing session's word
+// over an ended one's (000119, 10 December 2026), a wake that
+// change lost: it read the word of one that stands also where it
+// said none, and so over another standing session's word too, by
+// whichever the node read last. Two sessions that stand may list
+// one address, and one that names no leader says nothing of who
+// leads the other: news a session puts to the seat it says leads
+// it wakes that seat, whether the one beside it is read after it
+// or, by its other id, before it.
+#[tokio::test]
+async fn news_of_a_session_is_its_leaders_though_one_that_stands_beside_it_names_none() {
+    for beside in ["0b22", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut led = presence("0a11", "7WRKR1");
+        led["orchestratedBy"] = json!("3WRKR5");
+        shared.store.start_elsewhere("0a11", "tern", led);
+        shared
+            .store
+            .start_elsewhere(beside, "tern", presence(beside, "7WRKR1"));
+        shared.read_sessions();
+        let sent = jiff::Timestamp::now().as_millisecond() - 60_000;
+        let told = lands(&shared, &message(sent, &["@3WRKR5"], "fyi")).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news of the session that names the seat, read beside {beside} that names none"
+        );
+    }
+}
+
+// The same council: of two sessions that ended listing one address
+// the word kept was that of the first the node read, also where it
+// said none. Word of a session's end is judged after its news, so
+// what it last said of who leads it stands: its news wakes that
+// leader, whichever of the two is read first.
+#[tokio::test]
+async fn news_of_a_session_that_ended_is_its_leaders_though_an_ended_one_beside_it_named_none() {
+    for beside in ["0b22", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut led = presence("0a11", "7WRKR1");
+        led["orchestratedBy"] = json!("3WRKR5");
+        shared.store.start_here("0a11", led, false);
+        shared
+            .store
+            .start_here(beside, presence(beside, "7WRKR1"), false);
+        shared.read_sessions();
+        let sent = jiff::Timestamp::now().as_millisecond() - 60_000;
+        let told = lands(&shared, &message(sent, &["@3WRKR5"], "fyi")).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news of the ended session that named the seat, read beside the ended {beside}"
+        );
+    }
+}
