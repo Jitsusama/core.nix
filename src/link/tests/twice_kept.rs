@@ -13,7 +13,11 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::link::twice::{Held, MOST, Refused};
+use crate::link::twice::{Held, Refused};
+
+/// The most sessions a link's word keeps, as it is ruled, spelt here
+/// so a bound moved in the code is a case that fails.
+const MOST: usize = 64;
 
 /// The while an end holds a refused word before it is held twice, as
 /// it is ruled, spelt here so these tests name nothing that came
@@ -86,6 +90,42 @@ fn a_session_two_machines_hold_twice_names_both_least_first() {
     assert_eq!(
         held.by_session().remove("LANE7"),
         Some(vec!["wren".to_owned()])
+    );
+}
+
+// A test lead's row of 10 December 2026: what moves the watch the
+// node wakes on is a link's set of sessions changing, and nothing
+// else: neither the count past the bound nor a link let go that
+// said none.
+#[test]
+fn only_a_links_set_changing_moves_what_the_node_wakes_on() {
+    let mut held = Held::default();
+    let mut moved = held.moved();
+    held.open("tern", 1);
+    held.open("wren", 2);
+    held.set(("tern", 1), sessions(MOST + 1));
+    assert!(
+        moved.has_changed().expect("the word is held"),
+        "a set that changes moves it"
+    );
+
+    moved.mark_unchanged();
+    held.set(("tern", 1), sessions(MOST + 2));
+    assert!(
+        !moved.has_changed().expect("the word is held"),
+        "one more past the bound counts, and keeps the same set"
+    );
+    held.set(("tern", 1), sessions(MOST + 2));
+    held.close("wren", 2);
+    assert!(
+        !moved.has_changed().expect("the word is held"),
+        "the same word again, or a link let go that said none, moves nothing"
+    );
+
+    held.set(("tern", 1), sessions(1));
+    assert!(
+        moved.has_changed().expect("the word is held"),
+        "a set that shrinks moves it"
     );
 }
 
