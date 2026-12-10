@@ -762,9 +762,11 @@ impl Windows {
         (whole && here).then(|| Seat::of(id, target.id().to_owned()))
     }
 
-    /// Has the node at `node` watched, by a task nothing waits for,
-    /// until it lists a session in the hold `target` on `on`, where
-    /// none is known or kept and no such watch still stands: a join
+    /// Has the session of the hold `target` on `on` kept beside
+    /// this hold, by a task nothing waits for, where none is kept,
+    /// or another than the one known here, and no such task still
+    /// stands. Where none is known and none kept, the node at
+    /// `node` is watched until it lists one there: a join
     /// that starts with a terminal already joined never waited, so
     /// it watched nothing and saw no session there. The session the
     /// node comes to list is kept beside this hold ([`keeps`]) and
@@ -777,11 +779,21 @@ impl Windows {
     /// watches of come back over that long and not at once, each no
     /// oftener than once in `again` while the node stays away. A node
     /// that serves no watch is asked no more before the join's next
-    /// try. Nothing is said of any of it: a join's only voice is its
+    /// try. A session whose seat can't be written, one so listed or
+    /// one this join saw as it waited for a window, is written again
+    /// after the same wait, and so on until it is kept or the task
+    /// is let go, of the id in hand: the node, which answered
+    /// already, is asked nothing for it. Nothing is said of any of
+    /// it: a join's only voice is its
     /// person's window. What the node never says takes nothing away
     /// that is kept.
     fn learns(&mut self, node: &Path, on: &str, target: &Target, again: Duration) {
-        if self.seat.is_some() || self.kept(on, target).is_some() {
+        // One known here with none kept, or another than is kept,
+        // was seen as its seat could not be written, or is of words
+        // that are never kept.
+        let known = self.seat.as_ref().map(|seat| seat.id.clone());
+        let kept = self.kept(on, target).map(|seat| seat.id);
+        if kept.is_some() && (known.is_none() || known == kept) {
             return;
         }
         let stands = |learning: &tokio::task::JoinHandle<()>| !learning.is_finished();
@@ -791,15 +803,21 @@ impl Windows {
         let (node, on, target) = (node.to_owned(), on.to_owned(), target.clone());
         let (dir, id) = (self.dir.clone(), self.id.clone());
         self.learning = Some(tokio::spawn(async move {
-            loop {
-                match listed_in(&node, &on, &target).await {
-                    Learnt::Session(session) => {
-                        keeps(&dir, &id, &session, &on, target.id());
-                        return;
+            let wait = again + spread(again);
+            let session = if let Some(session) = known {
+                tokio::time::sleep(wait).await;
+                session
+            } else {
+                loop {
+                    match listed_in(&node, &on, &target).await {
+                        Learnt::Session(session) => break session,
+                        Learnt::Unserved => return,
+                        Learnt::Went => tokio::time::sleep(wait).await,
                     }
-                    Learnt::Unserved => return,
-                    Learnt::Went => tokio::time::sleep(again + spread(again)).await,
                 }
+            };
+            while keeps(&dir, &id, &session, &on, target.id()).is_err() {
+                tokio::time::sleep(wait).await;
             }
         }));
     }
@@ -938,14 +956,15 @@ fn one_word(word: &str) -> bool {
 /// session last seen in the hold `held` on `on`, which its program
 /// joins ([`hold::named::seat`]): three words and a new line, written
 /// whole under another name first, so a join never reads half of
-/// it. Where one of them is no one word, where they are more than
-/// is read of the file, or where it can't be written, nothing is
-/// kept: the join started next then knows no session until it sees
-/// one.
-fn keeps(dir: &Path, id: &str, seat: &str, on: &str, held: &str) {
+/// it. Where one of them is no one word, or where they are more
+/// than is read of the file, nothing is kept and nothing is there
+/// to keep; where it can't be written, nothing is kept and the
+/// fault is answered. The join started next then knows no session
+/// until it sees one.
+fn keeps(dir: &Path, id: &str, seat: &str, on: &str, held: &str) -> io::Result<()> {
     let said = format!("{seat} {on} {held}\n");
     if ![seat, on, held].into_iter().all(one_word) || said.len() > KEPT_MOST {
-        return;
+        return Ok(());
     }
     let writing = dir.join(format!(".{id}.seat"));
     let written = std::fs::write(&writing, said)
@@ -953,6 +972,7 @@ fn keeps(dir: &Path, id: &str, seat: &str, on: &str, held: &str) {
     if written.is_err() {
         let _ = std::fs::remove_file(&writing);
     }
+    written
 }
 
 /// Whether the file at `path` is named as one of the hold whose files
@@ -1766,7 +1786,10 @@ impl Over {
             if let Some(seen) =
                 seen.filter(|seen| ended.is_none() && before.as_ref() != Some(*seen))
             {
-                keeps(&windows.dir, &windows.id, seen, &on, self.target.id());
+                // One that can't be written is written again
+                // after the join's wait, by the task the try that
+                // follows begins ([`Windows::learns`]).
+                let _ = keeps(&windows.dir, &windows.id, seen, &on, self.target.id());
             }
             windows.seat = seat;
             ended
