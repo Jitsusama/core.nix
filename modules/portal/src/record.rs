@@ -24,7 +24,15 @@
 //! it (`wrote::own`): what a peer, a job or the harness said to the
 //! session in his place is a line of another kind, one for each, and
 //! only where pi shows it on the cell's screen. What the model
-//! thought and what a tool printed are no line, by the megabyte.
+//! thought and what a tool printed are no line, by the megabyte:
+//! a call that failed is one, of what it printed first, since the
+//! turns after it answer that.
+//!
+//! Where the model was given a summary in place of the talk so far,
+//! the page says so in the words pi's screen does and goes on: the
+//! talk before it is still above. Where the talk's start is in a
+//! log that wasn't read, the page's first line says that, so a
+//! page that starts later than the talk did never reads as whole.
 //! Each line is one printable line, shown as text and never acted on.
 
 use std::collections::HashMap;
@@ -40,6 +48,9 @@ use crate::wrote;
 /// may be a script of a thousand lines, and its start says which.
 const CALL: usize = 200;
 
+/// What a page that starts later than the talk did says first.
+const MISSING: &str = "The talk before this is in a log that wasn't read here.";
+
 /// What a line of the page is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -52,6 +63,14 @@ pub enum Kind {
     /// Something said to the session that Joel didn't type: a peer's
     /// message, a job's report, the harness's word.
     Heard,
+    /// A call that failed: its tool's name, and what it printed.
+    Failed,
+    /// Where the model was given a summary in place of the talk
+    /// before, which the page still holds above it.
+    Compacted,
+    /// That the talk began before the page does, in a log that
+    /// wasn't read: the page's first line, of no entry.
+    Missing,
 }
 
 /// One line of the page.
@@ -59,7 +78,7 @@ pub enum Kind {
 pub struct Line {
     pub kind: Kind,
     /// The record's entry it is a line of, by its id, which a mark
-    /// or a jump can name it by.
+    /// or a jump can name it by: empty for a line of no entry.
     pub at: String,
     pub text: String,
 }
@@ -93,6 +112,8 @@ pub struct Page {
     newest: Option<String>,
     /// The lines of the branch shown.
     lines: Vec<Line>,
+    /// Whether the talk began before the first entry given.
+    later: bool,
 }
 
 impl Page {
@@ -140,6 +161,14 @@ impl Page {
         adds || !carries_on
     }
 
+    /// Says that the talk began before the first entry given, in a
+    /// log nobody could give: the page's first line says so from
+    /// here on, whichever branch it shows.
+    pub fn starts_later(&mut self) {
+        self.later = true;
+        self.lines = self.branch();
+    }
+
     /// The lines of the branch the newest entry ends, from the first
     /// entry it leads back to: the record's first, or one that
     /// follows an entry never given.
@@ -155,8 +184,14 @@ impl Page {
             back.push((id, entry));
             at = entry.follows.as_deref();
         }
+        let missing = self.later.then(|| Line {
+            kind: Kind::Missing,
+            at: String::new(),
+            text: MISSING.to_owned(),
+        });
         let back = back.iter().rev();
-        back.flat_map(|(id, entry)| entry.lines(id)).collect()
+        let held = back.flat_map(|(id, entry)| entry.lines(id));
+        missing.into_iter().chain(held).collect()
     }
 
     pub fn lines(&self) -> &[Line] {
@@ -179,7 +214,7 @@ impl Log {
     /// from, the oldest first: a long session's log holds only what
     /// its model still saw when pi started it, and the talk before
     /// that is in the one it names. A log before it that is gone or
-    /// can't be read is where the page starts later.
+    /// can't be read is where the page starts later, and says so.
     ///
     /// # Errors
     ///
@@ -192,10 +227,17 @@ impl Log {
         let none = || io::Error::new(io::ErrorKind::NotFound, "no log of the session here");
         let path = by.get(session).cloned().ok_or_else(none)?;
         let mut page = Page::default();
-        for older in before(&by, &path).iter().rev() {
-            let _ = wrote::read(older, 0, |entry| {
+        let (older, mut later) = before(&by, &path);
+        for older in older.iter().rev() {
+            // One that can't be read after all leaves the next to
+            // start the page, as it would had it been gone.
+            later |= wrote::read(older, 0, |entry| {
                 page.take(entry);
-            });
+            })
+            .is_err();
+        }
+        if later {
+            page.starts_later();
         }
         let mut log = Self { path, to: 0, page };
         log.more()?;
@@ -222,37 +264,50 @@ impl Log {
 
 /// The logs the log at `path` rolled over from, the nearest first,
 /// as far back as the search across cells follows them: each names
-/// the one before it in its newest rollover's record.
-fn before(by: &HashMap<String, PathBuf>, path: &Path) -> Vec<PathBuf> {
+/// the one before it in its newest rollover's record. With them,
+/// whether the oldest names one more that isn't among them, gone
+/// from here or further back than is followed: pi rolls a log over
+/// only to drop entries, so that one holds talk these don't.
+fn before(by: &HashMap<String, PathBuf>, path: &Path) -> (Vec<PathBuf>, bool) {
     let mut logs: Vec<PathBuf> = Vec::new();
     let mut at = path;
-    while logs.len() < wrote::ROLLED {
+    loop {
         let mut from = None;
         // A log read part of the way names what it did by there.
         let _ = wrote::read(at, 0, |line| {
             from = wrote::rolled_from(line).or(from.take());
         });
-        let older = from.and_then(|session| by.get(&session));
-        // One met before is a ring of logs, followed once round.
-        let Some(older) = older.filter(|older| *older != path && !logs.contains(older)) else {
-            break;
+        let Some(session) = from else {
+            return (logs, false);
         };
+        let older = by.get(&session).filter(|_| logs.len() < wrote::ROLLED);
+        let Some(older) = older else {
+            return (logs, true);
+        };
+        // One met before is a ring of logs, followed once round.
+        if older == path || logs.contains(older) {
+            return (logs, false);
+        }
         logs.push(older.clone());
         at = older;
     }
-    logs
 }
 
 /// The lines an entry holds: none unless it is something said to
-/// the session or something its model said.
+/// the session, something its model said, a call that failed or a
+/// summary the model was given in place of the talk.
 fn held(entry: &Value) -> Vec<(Kind, String)> {
     let message = &entry["message"];
     match (entry["type"].as_str(), message["role"].as_str()) {
         (Some("message"), Some("user")) => typed(&message["content"]),
         (Some("message"), Some("assistant")) => answered(&message["content"]),
+        (Some("message"), Some("toolResult")) if message["isError"] == true => failed(message),
         // What an extension said to the model is on his screen only
         // where it says so: the rest is the model's alone to read.
-        (Some("custom_message"), _) if entry["display"] == true => heard(&text(&entry["content"])),
+        (Some("custom_message"), _) if entry["display"] == true => {
+            line(Kind::Heard, &text(&entry["content"]))
+        }
+        (Some("compaction"), _) => vec![(Kind::Compacted, compacted(entry))],
         _ => Vec::new(),
     }
 }
@@ -296,19 +351,47 @@ fn text(content: &Value) -> String {
 fn typed(content: &Value) -> Vec<(Kind, String)> {
     let text = text(content);
     if !wrote::own(&text) {
-        return heard(&text);
+        return line(Kind::Heard, &text);
     }
     let text = wrote::skill_typed(&text).unwrap_or(text);
     said(Kind::Person, &text)
 }
 
-/// What another said to a session as one line, cut as a call is: a
-/// peer's message is a wall of words, a job's report what a command
+/// Words as the one line of an entry, cut as a call is: a peer's
+/// message is a wall of them, a job's report what a command
 /// printed, and its start says which. None for one that says nothing.
-fn heard(text: &str) -> Vec<(Kind, String)> {
-    let line = one(text);
-    let line = (!line.is_empty()).then_some((Kind::Heard, line));
+fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
+    let line = one(words);
+    let line = (!line.is_empty()).then_some((kind, line));
     line.into_iter().collect()
+}
+
+/// A call that failed as one line: its tool's name and the start of
+/// what it printed, which is a gate's refusal or a command's first
+/// output.
+fn failed(message: &Value) -> Vec<(Kind, String)> {
+    let name = message["toolName"].as_str().unwrap_or_default();
+    let printed = text(&message["content"]);
+    line(Kind::Failed, &format!("{name} {printed}"))
+}
+
+/// A summary given in place of the talk, as pi's screen says one:
+/// by how much of the talk the model held before it, its thousands
+/// set apart. The summary itself is the model's to read, and opens
+/// the same way every time.
+fn compacted(entry: &Value) -> String {
+    let Some(tokens) = entry["tokensBefore"].as_u64() else {
+        return "Compacted".to_owned();
+    };
+    let digits = tokens.to_string();
+    let mut counted = String::new();
+    for (place, digit) in digits.chars().enumerate() {
+        if place > 0 && (digits.len() - place) % 3 == 0 {
+            counted.push(',');
+        }
+        counted.push(digit);
+    }
+    format!("Compacted from {counted} tokens")
 }
 
 /// Words as one line of the page, cut at a word: each run of spaces
@@ -381,6 +464,67 @@ mod tests {
         json!({"type": "message", "id": id, "message": {"role": "toolResult",
             "toolCallId": call, "toolName": "bash", "isError": false,
             "content": [{"type": "text", "text": text}]}})
+    }
+
+    /// What a tool printed for a call that failed.
+    fn refused(id: &str, text: &str) -> Value {
+        let mut printed = printed(id, "c1", text);
+        printed["message"]["isError"] = Value::from(true);
+        printed
+    }
+
+    #[test]
+    fn a_call_that_failed_is_one_line_of_its_tool_and_what_it_printed_first() {
+        let wall = format!("error: {}", "a line of the build's log\n".repeat(400));
+        let mut silent = refused("e4", "");
+        silent["message"]["toolName"] = Value::Null;
+        let entries = [
+            printed("e1", "c1", "checked"),
+            refused(
+                "e2",
+                "NOW 10:58:15Z\nmycelium\n\n\nCommand exited with code 1",
+            ),
+            refused("e3", &wall),
+            silent,
+        ];
+        let read = page(&entries);
+        let short = "Failed e2: bash NOW 10:58:15Z mycelium Command exited with code 1";
+        assert_eq!(read[0], short, "a failed call's line");
+        let long = read[1].strip_prefix("Failed e3: ").expect("a wall's line");
+        assert!(long.starts_with("bash error: a line of"), "a wall: {long}");
+        assert!(long.chars().count() <= CALL, "a wall is cut: {long}");
+        assert_eq!(
+            read.len(),
+            2,
+            "a call that passed, and one that says nothing"
+        );
+    }
+
+    #[test]
+    fn a_summary_given_in_place_of_the_talk_is_said_as_pi_s_screen_says_it() {
+        let summed = |id: &str, tokens: Value| {
+            json!({"type": "compaction", "id": id, "tokensBefore": tokens,
+                "summary": "## Goal\n\nHe wants the gate run.", "firstKeptEntryId": "e1"})
+        };
+        let entries = [
+            typed("e1", "Run the gate"),
+            summed("e2", json!(398_013)),
+            replied("e3", "It passed."),
+            summed("e4", json!(1_000)),
+            summed("e5", json!(999)),
+            summed("e6", json!(12_000_000)),
+            summed("e7", Value::Null),
+        ];
+        let read = [
+            "Person e1: Run the gate",
+            "Compacted e2: Compacted from 398,013 tokens",
+            "Model e3: It passed.",
+            "Compacted e4: Compacted from 1,000 tokens",
+            "Compacted e5: Compacted from 999 tokens",
+            "Compacted e6: Compacted from 12,000,000 tokens",
+            "Compacted e7: Compacted",
+        ];
+        assert_eq!(page(&entries), read, "the talk before a summary stays");
     }
 
     #[test]
@@ -517,15 +661,46 @@ mod tests {
         ];
         assert_eq!(read("s3").as_deref(), Some(&whole.map(str::to_owned)[..]));
         // A log before it that is gone is where the page starts
-        // later: at what the next one kept of it.
+        // later, at what the next one kept of it, and says so.
         fs::remove_file(folder.0.join(&second)).expect("a log is swept");
-        let later = ["Model e4: Four", "Person e5: Five"];
+        let missing = format!("Missing : {MISSING}");
+        let later = [&missing, "Model e4: Four", "Person e5: Five"];
         assert_eq!(read("s3").as_deref(), Some(&later.map(str::to_owned)[..]));
         // One that says it rolled over from itself is read once.
         let own = log(11, "s4");
         folder.log(&own, Some(&at(&own)), &[typed("e1", "Round")]);
         let once = ["Person e1: Round".to_owned()];
         assert_eq!(read("s4").as_deref(), Some(&once[..]));
+        // Logs further back than are followed are talk the page
+        // lacks as much as one that is gone.
+        let far = Folder::of("record-rolled-far");
+        let at = |named: &str| far.0.join(named).to_string_lossy().into_owned();
+        let mut parent = None;
+        for day in 0..=wrote::ROLLED + 1 {
+            let named = format!("--src--/2026-11-{:02}T10-00-00-000Z_f{day}.jsonl", day + 1);
+            let wrote = [typed(&format!("e{day}"), "More")];
+            far.log(&named, parent.as_deref(), &wrote);
+            parent = Some(at(&named));
+        }
+        let newest = format!("f{}", wrote::ROLLED + 1);
+        let read = Log::of(&far.0, &newest).map(|log| said(log.page()));
+        let read = read.expect("the newest log is read");
+        let starts = [missing.as_str(), "Person e1: More"];
+        assert_eq!(read[..2], starts, "a tenth log back");
+        assert_eq!(read.len(), wrote::ROLLED + 2, "the logs followed, and so");
+    }
+
+    #[test]
+    fn a_page_that_starts_later_than_the_talk_says_so_first_on_any_branch() {
+        let mut page = Page::default();
+        page.take(&follows("e1", None, "user", "One").to_string());
+        page.starts_later();
+        let missing = format!("Missing : {MISSING}");
+        assert_eq!(said(&page), [&missing, "Person e1: One"], "once said");
+        page.take(&follows("e2", Some("e1"), "assistant", "Two").to_string());
+        page.take(&follows("e3", Some("e1"), "assistant", "Three").to_string());
+        let held = [&missing, "Person e1: One", "Model e3: Three"];
+        assert_eq!(said(&page), held, "after he went back and carried on");
     }
 
     #[test]
@@ -677,7 +852,7 @@ mod tests {
         let entries = [
             json!({"type": "custom_message", "id": "e1", "customType": "mesh",
                 "content": "a peer wrote \"role\":\"user\""}),
-            json!({"type": "compaction", "id": "e2", "summary": "\"role\":\"assistant\""}),
+            json!({"type": "label", "id": "e2", "label": "\"role\":\"assistant\""}),
             // Only an entry pi calls a message is one, whatever else
             // one may come to hold.
             json!({"type": "custom", "id": "e3",
