@@ -9,6 +9,15 @@
 # emptiest data chunks, a step fuller each time, until enough is free or
 # the chunks left are half full.
 #
+# A step moves ten chunks at the most, four of metadata, and a fullness
+# is gone over again while its step moved as many as it may and left
+# more room than there was: so balancing stops within a step of enough,
+# where a whole fullness at once rewrote every chunk it found, and each
+# step says the chunks it moved and the room it left. A step that moved
+# its most and left no more room, as one chunk moved into a new one
+# does, is passed for the next fullness, so no fullness is gone over
+# for ever. Words of btrfs's that give no count are taken as fewer.
+#
 # A metadata chunk emptied by deletes stays a metadata chunk too, and the
 # room it holds empty is counted as used, by df as by anything that asks
 # the disk how full it is: on 9 December a laptop that had held builds of
@@ -60,6 +69,14 @@
 # night doesn't keep the disk from ever being mended. What a mark that
 # never comes down costs is said each night, with what is in no chunk.
 #
+# Under a fifth of the room wanted in no chunk (10 GiB of 50), data
+# chunks are balanced with someone there all the same, since metadata
+# out of room fails every write: a chunk a step, ten seconds between
+# steps, until that fifth is in no chunk, and the rest waits for them
+# to go. Such a step is ended at 06:00 only. A night that did so says
+# what was in no chunk as it began and after. Metadata chunks are
+# packed only with nobody there, whatever is in no chunk.
+#
 # CHUNKS_GIVEN_BACK_RUNTIME names the folder of the accounts' runtime
 # folders, /run/user unless its check says another, and
 # RUNTIME_DIRECTORY the folder a step's words are kept in, as its unit
@@ -79,7 +96,9 @@ chunks-given-back  give Btrfs room for its metadata
   than half of what's in them, and more than 8 GiB,
   until a quarter of it, 4 GiB at least, is empty or
   the chunks left are 70% full. Only from 01:00 to
-  06:00, and only while nobody is at the machine.
+  06:00, and only while nobody is at the machine,
+  but data chunks a chunk at a time once under a
+  fifth of that room is in no chunk.
 
 EXAMPLES
   chunks-given-back /
@@ -116,7 +135,21 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # as running is signalled, never a number it has let go.
 heard=$(mktemp -p "${RUNTIME_DIRECTORY:-/run}" chunks-given-back.XXXXXX)
 trap 'kill -TERM %% 2>/dev/null || true
-  rm -f "$heard"' EXIT
+  rm -f "$heard"
+  say_under' EXIT
+
+# What was in no chunk as data chunks began to be balanced with someone
+# at the machine, and nothing while they aren't. Says what that gave,
+# once, as it is over or the night is: with someone gone, enough in no
+# chunk, or the script ending however it does.
+began=""
+say_under() {
+  if [ -n "$began" ]; then
+    echo "data chunks were balanced with someone at the machine, since under" \
+      "$((floor / gib)) GiB was in no chunk: $((began / gib)) GiB then, $((free / gib)) GiB now"
+    began=""
+  fi
+}
 
 # The bytes Btrfs says of the line named, from its usage in bytes. awk
 # reads to the end, so btrfs never writes into a closed pipe.
@@ -193,10 +226,14 @@ read_someone() {
 # nobody there, or with left 0 once 06:00 came. It reads into waited
 # whether it waited at all, and into came what ended the night at
 # 06:00, that alone or someone there until it. That it waits is said
-# once a night.
+# once a night. With under UNDER bytes in no chunk, read into free at
+# each ask since someone's writes take room as it waits, it comes back
+# with someone there, and paced 1; an UNDER of 0 waits whatever is there.
 waits=0
-await_nobody() {
+await_turn() {
+  local under=$1
   waited=0
+  paced=0
   came="it's past 06:00"
   while :; do
     read_clock
@@ -210,6 +247,13 @@ await_nobody() {
     if [ "$there" -eq 0 ]; then
       return
     fi
+    if [ "$under" -gt 0 ]; then
+      free=$(usage "Device unallocated")
+      if [ "$free" -lt "$under" ]; then
+        paced=1
+        return
+      fi
+    fi
     if [ "$waits" -eq 0 ]; then
       echo "someone is at the machine, so balancing waits for them to go"
       waits=1
@@ -219,22 +263,26 @@ await_nobody() {
   done
 }
 
-# Balances the chunks of KIND, data or metadata, up to FULL% full, for
-# the seconds read into left at the longest, and reads into went how it
-# went: finished, ended at 06:00, yielded to someone who came to the
-# machine, killed by something else, room for a failure for want of it,
-# or failed. ONWARD is said after a step that didn't finish and that
-# another follows.
+# Balances MOST chunks of KIND at the most, data or metadata, up to
+# FULL% full, for the seconds read into left at the longest, and reads
+# into went how it went: finished, ended at 06:00, yielded to someone
+# who came to the machine, killed by something else, room for a failure
+# for want of it, or failed; and into moved the chunks btrfs says it
+# moved, 0 where it says none. ONWARD is said after a step that didn't
+# finish and that another follows. YIELDS is 1 for a step someone who
+# comes ends, and 0 for one run with them there.
 balance_step() {
-  local kind=$1 full=$2 onward=$3 filter=-dusage said status=0 running yielded=0
+  local kind=$1 full=$2 onward=$3 most=$4 yields=$5
+  local filter=-dusage said status=0 running yielded=0
   if [ "$kind" = metadata ]; then
     filter=-musage
   fi
+  moved=0
   # What btrfs says is kept to tell a step that failed for want of room,
   # the one failure that shows the chunks are full, and said after it. In
   # the C locale, so the error reads the same whatever the machine's.
-  LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start "$filter=$full" \
-    "$mount" >"$heard" 2>&1 &
+  LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start \
+    "$filter=$full,limit=$most" "$mount" >"$heard" 2>&1 &
   # Someone who comes to the machine ends the step under way, by the
   # signal timeout itself sends at 06:00: timeout passes it on, and
   # kills a minute later a step that outlives it. Asked every two
@@ -247,11 +295,13 @@ balance_step() {
     if [ -z "$running" ]; then
       break
     fi
-    read_someone
-    if [ "$there" -eq 1 ]; then
-      yielded=1
-      kill -TERM %% 2>/dev/null || true
-      break
+    if [ "$yields" -eq 1 ]; then
+      read_someone
+      if [ "$there" -eq 1 ]; then
+        yielded=1
+        kill -TERM %% 2>/dev/null || true
+        break
+      fi
     fi
     sleep 2
   done
@@ -263,6 +313,9 @@ balance_step() {
   if [ "$status" -eq 0 ]; then
     # One that finished as someone came finished all the same.
     went=finished
+    if [[ $said =~ had\ to\ relocate\ ([0-9]+)\ out\ of ]]; then
+      moved=${BASH_REMATCH[1]}
+    fi
   elif [ "$yielded" -eq 1 ] && { [ "$status" -eq 143 ] || [ "$status" -eq 137 ]; }; then
     # Ended by the signal, or killed the minute after it: a step that
     # failed by itself as someone came is said as failed, below.
@@ -300,7 +353,7 @@ gib=$((1024 * 1024 * 1024))
 # came, and failed when no step finished or the last didn't. It comes
 # back only where a wait for someone left too little in no chunk.
 pack_metadata() {
-  local empty spare keep full onward ran=0 last=finished
+  local empty spare keep full onward again before ran=0 last=finished
   read_metadata
   empty=$((held - filled))
   spare=$((filled / 2))
@@ -322,10 +375,12 @@ pack_metadata() {
       onward=""
     fi
     # A step ended for someone who came is run again once they have
-    # gone: it finished nothing a fuller step should follow.
-    went=yielded
-    while [ "$went" = yielded ]; do
-      await_nobody
+    # gone: it finished nothing a fuller step should follow. So is one
+    # that moved its most and left less empty: more may be as full.
+    again=1
+    while [ "$again" -eq 1 ]; do
+      again=0
+      await_turn 0
       if [ "$left" -eq 0 ]; then
         echo "$came with $((empty / gib)) GiB empty in metadata chunks," \
           "so the rest waits for the next night"
@@ -339,19 +394,27 @@ pack_metadata() {
           return
         fi
       fi
-      balance_step metadata "$full" "$onward"
+      before=$empty
+      balance_step metadata "$full" "$onward" 4 1
       read_metadata
       empty=$((held - filled))
+      if [ "$went" = finished ]; then
+        ran=$((ran + 1))
+        echo "balancing metadata chunks up to $full% full moved $moved of them," \
+          "leaving $((empty / gib)) GiB empty in metadata chunks"
+      fi
       if [ "$empty" -le "$keep" ]; then
         echo "$((empty / gib)) GiB is empty in metadata chunks now, after chunks up to" \
           "$full% full"
         exit 0
       fi
+      if [ "$went" = yielded ]; then
+        again=1
+      elif [ "$went" = finished ] && [ "$moved" -ge 4 ] && [ "$empty" -lt "$before" ]; then
+        again=1
+      fi
     done
     last=$went
-    if [ "$went" = finished ]; then
-      ran=$((ran + 1))
-    fi
     if [ "$went" = ended ]; then
       echo "it's past 06:00 with $((empty / gib)) GiB empty in metadata chunks," \
         "so the rest waits for the next night"
@@ -387,6 +450,9 @@ if [ "$want" -gt "$cap" ]; then
   want=$cap
 fi
 
+# Under a fifth of it, data chunks don't wait for someone to go.
+floor=$((want / 5))
+
 free=$(usage "Device unallocated")
 if [ "$free" -ge "$want" ]; then
   pack_metadata
@@ -404,24 +470,56 @@ for full in 0 5 10 20 30 40 50; do
     onward=""
   fi
   # A step ended for someone who came is run again once they have gone,
-  # as a metadata step is.
-  went=yielded
-  while [ "$went" = yielded ]; do
-    await_nobody
+  # and one that moved its most and left more in no chunk is followed by
+  # another as full, as a metadata step is.
+  again=1
+  while [ "$again" -eq 1 ]; do
+    again=0
+    await_turn "$floor"
     if [ "$left" -eq 0 ]; then
       echo "$came with $((free / gib)) GiB in no chunk," \
         "so the rest waits for the next night"
       exit 0
     fi
-    balance_step data "$full" "$onward"
+    most=10
+    if [ "$paced" -eq 0 ]; then
+      say_under
+    else
+      most=1
+      if [ -z "$began" ]; then
+        began=$free
+        echo "someone is at the machine with $((free / gib)) GiB in no chunk, under the" \
+          "$((floor / gib)) that can't wait for them, so data chunks are balanced a chunk at a time"
+      fi
+    fi
+    before=$free
+    balance_step data "$full" "$onward" "$most" $((1 - paced))
     free=$(usage "Device unallocated")
+    if [ "$went" = finished ]; then
+      ran=$((ran + 1))
+      echo "balancing data chunks up to $full% full moved $moved of them," \
+        "leaving $((free / gib)) GiB in no chunk"
+    fi
     if [ "$free" -ge "$want" ]; then
       echo "$((free / gib)) GiB is in no chunk now, after chunks up to $full% full"
       exit 0
     fi
+    if [ "$went" = yielded ]; then
+      again=1
+    elif [ "$went" = finished ] && [ "$moved" -ge "$most" ] && [ "$free" -gt "$before" ]; then
+      again=1
+    fi
+    if [ "$paced" -eq 1 ]; then
+      if [ "$free" -ge "$floor" ]; then
+        say_under
+      fi
+      # At most a chunk each ten seconds under someone's hands.
+      if [ "$went" != ended ]; then
+        sleep 10
+      fi
+    fi
   done
   case "$went" in
-  finished) ran=$((ran + 1)) ;;
   killed) killed=1 ;;
   failed) failed=1 ;;
   *) ;;

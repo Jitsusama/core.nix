@@ -52,9 +52,12 @@
   # Data chunks are balanced only while too little of the disk is in no
   # chunk, a step fuller each time, stopping as soon as enough is free,
   # and metadata chunks are packed only with enough in no chunk and while
-  # they hold empty more than half of what's in them. Neither is while
-  # someone is at the machine: a step under way is ended as they come,
-  # and run again once they have gone.
+  # they hold empty more than half of what's in them. A step moves a
+  # few chunks and is gone over again while it gives more. Neither is
+  # balanced while someone is at the machine: a step under way is ended
+  # as they come, and run again once they have gone. Only data chunks
+  # with under a fifth of the room wanted in no chunk don't wait: they
+  # are balanced a chunk at a time with someone there, up to that fifth.
   chunks-are-given-back-only-while-short =
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''

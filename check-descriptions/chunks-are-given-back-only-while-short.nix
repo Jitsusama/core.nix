@@ -15,5 +15,11 @@
   after unless it freed enough, one that finished or failed by itself as they came is said as
   it went, packing that waited goes on only with enough still in no chunk, a night they stay
   until 06:00 says so and ends well, and a script ended with a step under way ends the step
-  and leaves none of its words behind
+  and leaves none of its words behind; a step moves ten data chunks or four of metadata at the
+  most, says what it moved and left, and is gone over again only while it moved that many and
+  left more room; and with under a fifth of the room wanted in no chunk, read again at each
+  ask, data chunks are balanced with someone there, a chunk a step that isn't ended for them,
+  with a rest after each, until that fifth is in no chunk, saying once as each such stretch
+  begins and once what was in no chunk before and after it, while metadata chunks are never
+  packed with someone there
 ''
