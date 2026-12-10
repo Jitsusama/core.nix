@@ -8,15 +8,19 @@
 // CPU, read while it spins alone and then beside another thread held to
 // the same CPU. And the wall timer's cases, which walltimer_test.cpp
 // holds, are run from here. And that the thread's
-// major page faults are read, leaving out its minor ones. It exits 0
+// major page faults are read, leaving out its minor ones. And that the
+// event loop's turns are kept: those told by hand, by their times, and one
+// of the loop's own, which a handler held. It exits 0
 // once all hold, and otherwise 1, saying which didn't.
 #include "keytimes.h"
 #include "walltimer_test.h"
 
+#include <QByteArrayList>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -541,6 +545,74 @@ bool faultsCounted(const KeyTimes &times) {
     return holds;
 }
 
+// The turns kept that overlap a span, as `began-ended` in whole ms, a
+// space between each.
+QByteArray turnsSaid(const KeyTimes &times, double from, double to) {
+    QByteArrayList said;
+    for (const QVariant &turn : times.heldTurns(from, to)) {
+        const QVariantList ends = turn.toList();
+        said.append(QByteArray::number(ends.value(0).toDouble(), 'f', 0) + '-'
+                    + QByteArray::number(ends.value(1).toDouble(), 'f', 0));
+    }
+    return said.join(' ');
+}
+
+bool turnsAre(const char *what, const QByteArray &said, const QByteArray &wanted) {
+    if (said != wanted)
+        std::fprintf(stderr, "FAIL %s: kept \"%s\", wanted \"%s\"\n", what, said.constData(),
+                     wanted.constData());
+    return said == wanted;
+}
+
+// The loop's turns as they're kept: told by hand, at times long before the
+// clock's now, so none the loop itself told is among them; then one of
+// the loop's own, in which a handler holds the thread until the clock has
+// moved TURN_HELD_MS, which is all the time it judges: a turn that held it
+// can't have been shorter.
+constexpr double TURN_HELD_MS = 5;
+bool turnsKept(KeyTimes &times) {
+    times.turnBegan(1000);
+    times.turnEnded(1001);
+    times.turnBegan(1010);
+    times.turnEnded(1030);
+    times.turnEnded(1035);
+    times.turnBegan(1040);
+    times.turnEnded(1042);
+    bool holds = turnsAre("a turn is kept from 2 ms, and an end with no beginning ends none",
+                          turnsSaid(times, 0, 2000), "1010-1030 1040-1042");
+    holds = turnsAre("a span between two turns, touching both, holds neither",
+                     turnsSaid(times, 1030, 1040), "") && holds;
+    holds = turnsAre("a span inside one turn and into the next holds both",
+                     turnsSaid(times, 1029, 1041), "1010-1030 1040-1042") && holds;
+    for (std::size_t at = 0; at < KeyTimes::TURNS_KEPT; ++at) {
+        times.turnBegan(2000 + 10 * static_cast<double>(at));
+        times.turnEnded(2005 + 10 * static_cast<double>(at));
+    }
+    holds = turnsAre("only the last kept stay, the oldest of them first",
+                     turnsSaid(times, 0, 2030), "2000-2005 2010-2015 2020-2025") && holds;
+    const double before = monotonicNow();
+    QMetaObject::invokeMethod(
+        &times,
+        [] {
+            const double from = monotonicNow();
+            while (monotonicNow() - from < TURN_HELD_MS) {
+            }
+        },
+        Qt::QueuedConnection);
+    QCoreApplication::processEvents();
+    const QVariantList own = times.heldTurns(before, monotonicNow());
+    const bool held = std::any_of(own.cbegin(), own.cend(), [before](const QVariant &turn) {
+        const QVariantList ends = turn.toList();
+        return ends.value(0).toDouble() >= before
+               && ends.value(1).toDouble() - ends.value(0).toDouble() >= TURN_HELD_MS;
+    });
+    if (!held)
+        std::fprintf(stderr, "FAIL a turn of the loop's own that a handler held %.0f ms is"
+                     " kept: \"%s\" since %.0f\n", TURN_HELD_MS,
+                     turnsSaid(times, before, monotonicNow()).constData(), before);
+    return holds && held;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -561,5 +633,6 @@ int main(int argc, char **argv) {
     const bool walled = wallTimed();
     const bool timed = threadTimed(times);
     const bool faults = faultsCounted(times);
-    return fromPress && fromRepeat && heard && arrive && timed && walled && faults ? 0 : 1;
+    const bool turns = turnsKept(times);
+    return fromPress && fromRepeat && heard && arrive && timed && walled && faults && turns ? 0 : 1;
 }

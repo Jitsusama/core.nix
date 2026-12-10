@@ -11,7 +11,8 @@
 //! They are built on the machine `ready` is asked on, by the checkout's
 //! own flake at that commit: a builder elsewhere couldn't fetch a commit
 //! nothing has pushed. The list holds only checks that read the tree's
-//! text, or the names of the flake's checks, so each builds in seconds,
+//! text, the names of the flake's checks, or the text of a locked input,
+//! so each builds in seconds once that input is in the store,
 //! and one already built at the same
 //! tree on this machine builds nothing. On 7 December the five took
 //! under three seconds at a commit nix hadn't read, the evaluation

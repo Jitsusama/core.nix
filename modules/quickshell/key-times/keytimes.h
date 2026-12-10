@@ -3,12 +3,18 @@
 // its press to its frame. QML's KeyEvent carries no time, and QML's
 // JavaScript has only the realtime clock, so neither is reachable from the
 // shell's own code. Beside them, how long the shell's thread has run and
-// waited for a CPU, which neither reaches either. keytimes.cpp says how the
-// times are read.
+// waited for a CPU, which neither reaches either, and which turns of its
+// event loop held it. keytimes.cpp says how the times are read.
 #pragma once
 
 #include <QObject>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
+#include <array>
+#include <cstddef>
+
+// glib's own name for a source of its loop, so its header stays out of this one.
+struct _GSource;
 
 class KeyTimes : public QObject {
     Q_OBJECT
@@ -17,6 +23,7 @@ class KeyTimes : public QObject {
 
 public:
     explicit KeyTimes(QObject *parent = nullptr);
+    ~KeyTimes() override;
 
     // When the key or button the shell is handling now was pressed, in
     // milliseconds of the monotonic clock, or 0 when it's handling none, as
@@ -56,6 +63,28 @@ public:
     // fault of its own, so none doesn't clear memory.
     Q_INVOKABLE double faulted() const;
 
+    // The turns of the shell's event loop that held its thread `HELD_LEAST_MS`
+    // or more and overlap the span `from` to `to`, oldest first, each as
+    // `[began, ended]` in milliseconds of the monotonic clock, the turn
+    // running now among them as ended now. A turn is what the loop does
+    // between waking and looking for more: every event, socket and timer
+    // that was ready, one after the other, and a key that comes meanwhile is
+    // heard only at the next. An opening's stall is the gap between two
+    // ticks 16 ms apart, which can't say whether one turn held the thread
+    // for all of it or three did with a key's turn between them: 12 of
+    // Joel's 20 openings past 30 ms on 9 and 10 Dec 2026 were held 34 to
+    // 45 ms by some thirty pieces of a few ms each. Only the last
+    // `TURNS_KEPT` are kept, and none where Qt's loop isn't glib's.
+    Q_INVOKABLE QVariantList heldTurns(double from, double to) const;
+    static constexpr double HELD_LEAST_MS = 2;
+    static constexpr std::size_t TURNS_KEPT = 256;
+
+    // A turn began as the loop found what was ready, or ended as it went to
+    // look again: the loop's own source says each (keytimes.cpp), and a
+    // test, with times of its own. An end with no beginning ends nothing.
+    void turnBegan(double at);
+    void turnEnded(double at);
+
 signals:
     // A key, a button or the wheel has just been heard, as lastInputHeard
     // says, and Qt has yet to hand it on, so what's connected runs before
@@ -74,4 +103,14 @@ private:
     // Which press is being handled, so the one after it isn't let go of
     // when the one before is.
     quint64 presses = 0;
+    // The loop's turns kept, written round and round, with how many were
+    // ever kept and when the one running now began, 0 between turns.
+    struct Turn {
+        double began = 0;
+        double ended = 0;
+    };
+    std::array<Turn, TURNS_KEPT> turns{};
+    std::size_t turnsKept = 0;
+    double turning = 0;
+    _GSource *loop = nullptr;
 };

@@ -251,7 +251,7 @@ pub fn waits(wants: &Wants, sessions: &[Value]) -> Waits {
 /// days are counted by the civil calendar with each year begun in
 /// March, so a leap day is a year's last and no month's length is
 /// looked up.
-fn seconds(instant: &str) -> Option<i64> {
+pub fn seconds(instant: &str) -> Option<i64> {
     let figure = |from: usize| instant.get(from..from + 2)?.parse::<i64>().ok();
     let year = instant.get(..4)?.parse::<i64>().ok()?;
     let (month, day) = (figure(5)?, figure(8)?);

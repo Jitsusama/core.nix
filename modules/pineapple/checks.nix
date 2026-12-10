@@ -65,7 +65,9 @@ onLinux {
   # lock: a machine running a mycelium ahead of this lock is asked by a
   # pineapple with every check here green. And it weighs one tree: a
   # lock's move and a constant's, each passing in its own change, can
-  # still meet on main, where only a run on main shows it.
+  # still meet on main, so `merge-net ready` builds it at what a head
+  # lands as (tools/merge-net/at-the-merge.txt); a merge ready wasn't
+  # asked of, or was asked of on a Mac, is shown only by a run on main.
   pineapple-reads-an-ending-as-its-node-gives-it =
     let
       inherit (import ./stop-endings.nix { inherit lib; }) reading shorts;
