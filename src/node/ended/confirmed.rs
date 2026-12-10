@@ -196,19 +196,30 @@ fn read_as(stands: &Stands) -> Result<There, String> {
 
 /// Asks `machine`'s node, through `asks`, how the sessions of
 /// `lanes` stand there, each a session's id and its lane's stretch,
-/// and keeps what it answers in `telling` for the next look.
+/// and keeps what it answers in `telling` for the next look. `shut`
+/// of them are shut out ([`Lost::shut_out`]): where that node says
+/// nothing they are told to nobody, and the log's line counts them
+/// apart from those told as before.
 async fn ask(
     asks: Asks,
     telling: std::sync::Arc<super::lost::Telling>,
     machine: String,
     lanes: Vec<(String, Stretch)>,
+    shut: usize,
 ) {
     let sessions: BTreeSet<String> = lanes.iter().map(|(session, _)| session.clone()).collect();
     let answered = asks.stands(&machine, sessions.into_iter().collect()).await;
     if let Some(why) = telling.there.answered(&machine, &lanes, answered) {
+        let but = match shut {
+            0 => String::new(),
+            shut => format!(
+                ", but the {shut} of them a presence that names this machine shuts out, told \
+                 to nobody"
+            ),
+        };
         said!(
             "{}'s node said nothing of how the sessions of {} lanes stand there, so each is \
-             told as before it was asked, saying so: {}",
+             told as before it was asked, saying so{but}: {}",
             machine.escape_debug(),
             lanes.len(),
             crate::forage::one_line(&why)
@@ -255,6 +266,7 @@ impl<S: Store> Shared<S> {
         asking.keep_only(&lanes);
         let mut told = Vec::new();
         let mut asked: BTreeMap<String, Vec<(String, Stretch)>> = BTreeMap::new();
+        let mut shut = BTreeSet::new();
         for mut lane in lanes {
             let Some((session, _)) = lane.session.clone() else {
                 told.push(lane);
@@ -272,6 +284,9 @@ impl<S: Store> Shared<S> {
                 None if !Stands::named_within(std::slice::from_ref(&session)) => There::Unasked,
                 None => {
                     asking.keep(stretch.clone(), Asked::Out);
+                    if lane.shut_out {
+                        shut.insert(stretch.clone());
+                    }
                     let of_machine = asked.entry(lane.machine.clone()).or_default();
                     of_machine.push((session, stretch));
                     continue;
@@ -318,7 +333,9 @@ impl<S: Store> Shared<S> {
         for (machine, lanes) in asked {
             for lanes in lanes.chunks(Stands::MOST) {
                 let (asks, telling) = (self.asks.clone(), self.lost.clone());
-                drop(runtime.spawn(ask(asks, telling, machine.clone(), lanes.to_vec())));
+                let shut = lanes.iter().filter(|(_, lane)| shut.contains(lane)).count();
+                let put = ask(asks, telling, machine.clone(), lanes.to_vec(), shut);
+                drop(runtime.spawn(put));
             }
         }
         told
