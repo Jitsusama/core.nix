@@ -1,8 +1,10 @@
 //! The tests of a start that names a folder this machine hasn't: one
 //! that resumes a session is refused that folder, since pi would open
 //! the session's log in home and ask whether to fork it there; one
-//! that brings a session back naming no folder is refused nothing; and
-//! a fresh one begins at home as it did, the log saying so.
+//! that brings a session back naming no folder is refused nothing; a
+//! cell's fresh one begun under another account's home, as a room
+//! begins it, is refused that folder too; and any other fresh one
+//! begins at home as it did, the log saying so.
 
 use super::*;
 
@@ -132,4 +134,117 @@ async fn a_resume_naming_a_folder_here_or_none_is_refused_nothing() {
         back.folder, home,
         "one whose own folder is gone begins at home, as before"
     );
+}
+
+/// A cell's start of `command` on skiff, naming `folder`: in the agent
+/// fence the node it was asked of placed it in, as only a cell's start
+/// comes.
+fn a_cells(command: &[&str], folder: Option<&Path>) -> Start {
+    Start {
+        work: Work {
+            fence: Some(DeclaredFence {
+                kind: FenceKind::Fence,
+                from: FenceFrom::Default,
+            }),
+            ..work(vec![Need::Machine("skiff".to_owned())])
+        },
+        ..on_skiff(command, folder)
+    }
+}
+
+/// How many lines the log gained since it held `before` that say a
+/// start naming `named` fell to a home.
+fn fell_home_since(before: usize, named: &Path) -> usize {
+    let told = format!("skiff has no folder {named:?}, which a start names, so it begins in ");
+    crate::lines::said()[before..]
+        .iter()
+        .filter(|line| line.contains(&told))
+        .count()
+}
+
+// A lead's order of 10 December 2026: a cell's start on a room named a
+// folder the room hadn't, was answered as started in the worker's
+// home, and ran there with nothing saying so to its asker. Home stands
+// in for a folder a start names because a checkout kept at the same
+// place under its asker's home on each machine is found on either;
+// under another account's home there is none of the asker's, so that
+// reason never held there. Such a start is refused the folder it
+// names, as a strict one is, with nothing begun; one naming a folder
+// the room has, or none, begins as it did.
+#[tokio::test]
+async fn a_cells_start_begun_under_another_accounts_home_is_refused_a_folder_it_lacks() {
+    for fences_held in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, theirs) = skiff_apart(dir.path(), fences_held);
+        declares_agent_fence(&link.declared, |_| {});
+        let before = crate::lines::said().len();
+        let elsewhere = dir.path().join("gone");
+        for gone in [Path::new("src/gone"), elsewhere.as_path()] {
+            match link.relayed("tern", a_cells(&["pi"], Some(gone))).await {
+                Err(why) => assert!(
+                    start::lacks_folder(&why, "skiff", gone),
+                    "it is refused the folder it names: {fences_held} {why}"
+                ),
+                other => panic!("a cell's start naming {gone:?} is refused: {other:?}"),
+            }
+            assert_eq!(
+                fell_home_since(before, gone),
+                0,
+                "and the log says of none that it fell to a home: {fences_held} {gone:?}"
+            );
+        }
+        assert!(
+            !dir.path().join("given").exists(),
+            "and no holder was started for either: {fences_held}"
+        );
+        for (folder, began) in [
+            (Some(Path::new("src/reef")), theirs.join("src").join("reef")),
+            (None, theirs.clone()),
+        ] {
+            match link.relayed("tern", a_cells(&["pi"], folder)).await {
+                Ok(Response::Started(started)) => assert_eq!(
+                    started.folder, began,
+                    "one naming a folder the room has, or none, begins as it did: {folder:?}"
+                ),
+                other => panic!("a cell's start naming {folder:?} starts: {other:?}"),
+            }
+        }
+    }
+}
+
+// What stays as it was on a machine that begins sessions under another
+// account's home. The person's own start comes there in no fence, and
+// their launcher's start of a session on a machine names their quest's
+// folder, which no room has, leaning on home: it begins in the
+// worker's home as it did, the log saying so, until that caller names
+// none. And a session brought back carries the folder a node pinned
+// as where it ran, never one its asker named, so it isn't strict:
+// where that folder is gone it begins at home there too, since a
+// rescue that is refused leaves its seat closed.
+#[tokio::test]
+async fn the_persons_start_and_a_session_brought_back_still_begin_in_a_rooms_home() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_apart(dir.path(), false);
+    declares_agent_fence(&link.declared, |_| {});
+    let gone = Path::new("quests/shoal-gone");
+    let before = crate::lines::said().len();
+    match link.relayed("tern", on_skiff(&["pi"], Some(gone))).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder, theirs,
+            "the person's own, in no fence, begins in the worker's home"
+        ),
+        other => panic!("the person's start naming a folder skiff lacks starts: {other:?}"),
+    }
+    assert_eq!(fell_home_since(before, gone), 1, "and the log says so once");
+    // Asked of the start itself, as its node pinned it: a relayed one
+    // is judged a step sooner by whether its session ended here.
+    let back = a_cells(&["pi", "--session", SESSION], Some(gone));
+    let fence = Some(crate::declared::Kind::Fence);
+    match link.start_here("skiff".to_owned(), back, fence, true).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder, theirs,
+            "a session brought back to a folder that is gone begins there too"
+        ),
+        other => panic!("a session brought back, held to no folder, starts: {other:?}"),
+    }
 }

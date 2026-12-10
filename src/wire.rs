@@ -886,8 +886,11 @@ pub struct Start {
     pub work: Work,
     /// The folder it starts in on that machine: a full path, or a path
     /// within its home, since only that machine knows where its home is.
-    /// It starts in its home when this names none or names no folder
-    /// there, unless `strict`.
+    /// It starts in its home when this names none. Naming a folder that
+    /// machine hasn't, it is refused where `strict`, and where it came
+    /// in a fence to a machine that begins it under another account's
+    /// home; any other still starts in that machine's home, until the
+    /// callers that lean on that name none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<PathBuf>,
     /// Whether a `folder` named that the machine hasn't refuses the start
