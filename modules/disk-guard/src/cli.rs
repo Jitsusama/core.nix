@@ -21,6 +21,7 @@ mod daemons;
 mod entries;
 mod keeps;
 mod reads;
+mod store;
 mod written;
 
 use crate::band::Band;

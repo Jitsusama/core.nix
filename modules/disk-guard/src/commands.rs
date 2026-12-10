@@ -2,8 +2,9 @@
 //! predicates. None can hang it: a command runs without a shell or input,
 //! in a process group of its own that a timeout kills whole, and its
 //! output is read against the same deadline, capped, the rest drained so
-//! it never blocks writing. Its priority is the guard's own, from its
-//! unit, which children inherit.
+//! it never blocks writing; or, for output too long to hold, handed on
+//! a piece at a time as it comes. Its priority is the guard's own, from
+//! its unit, which children inherit.
 
 use std::ffi::OsString;
 use std::io::{self, Read};
@@ -138,6 +139,19 @@ pub fn run(job: &Job) -> io::Result<Ran> {
     running(job, None, &[])
 }
 
+/// What takes a command's standard output a piece at a time, in the
+/// order it came.
+pub type Sink<'a> = &'a mut dyn FnMut(&[u8]) -> io::Result<()>;
+
+/// Runs `job` as `run` does, handing what it prints to `sink` as it
+/// comes in place of keeping it: for a listing too long to hold, which
+/// the job's limit doesn't bound. Its error stream is kept as `run`
+/// keeps it. A sink that fails ends the command, and its failure is
+/// what this gives. As `stoppable` does, it ends once `stop` is set.
+pub fn streamed(job: &Job, stop: &AtomicBool, grace: Duration, sink: Sink) -> io::Result<Ran> {
+    spawned(job, Some((stop, grace)), &[], Some(sink))
+}
+
 /// Runs `job` as `run` does, with `input` on its standard input, for what
 /// is too long for a command line; no input reads as none at all, as
 /// `run` gives.
@@ -168,6 +182,15 @@ fn feed(child: &mut Child, input: &[u8]) -> io::Result<()> {
 }
 
 fn running(job: &Job, stop: Option<(&AtomicBool, Duration)>, input: &[u8]) -> io::Result<Ran> {
+    spawned(job, stop, input, None)
+}
+
+fn spawned(
+    job: &Job,
+    stop: Option<(&AtomicBool, Duration)>,
+    input: &[u8],
+    sink: Option<Sink>,
+) -> io::Result<Ran> {
     let Some((program, args)) = job.argv.split_first() else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "no program"));
     };
@@ -204,19 +227,11 @@ fn running(job: &Job, stop: Option<(&AtomicBool, Duration)>, input: &[u8]) -> io
     let mut child = command.spawn()?;
     feed(&mut child, input)?;
     let deadline = Instant::now() + job.timeout;
+    let printed = child.stdout.take();
+    let erred = child.stderr.take();
     let mut streams = [
-        Stream::new(
-            child
-                .stdout
-                .take()
-                .map(|out| Box::new(out) as Box<dyn ReadFd>),
-        )?,
-        Stream::new(
-            child
-                .stderr
-                .take()
-                .map(|err| Box::new(err) as Box<dyn ReadFd>),
-        )?,
+        Stream::new(printed.map(|out| Box::new(out) as Box<dyn ReadFd>), sink)?,
+        Stream::new(erred.map(|err| Box::new(err) as Box<dyn ReadFd>), None)?,
     ];
     let mut exited = None;
     let mut truncated = false;
@@ -268,12 +283,21 @@ fn running(job: &Job, stop: Option<(&AtomicBool, Duration)>, input: &[u8]) -> io
         let wait = TICK.min(deadline.saturating_duration_since(now));
         wait_readable(&streams, wait)?;
         for stream in &mut streams {
-            truncated |= stream.drain(job.limit)?;
+            match stream.drain(job.limit) {
+                Ok(dropped) => truncated |= dropped,
+                // A sink that failed, or a stream that won't read: what
+                // the command still has to say goes nowhere, so it ends.
+                Err(error) => {
+                    signal(&child, libc::SIGKILL);
+                    child.wait()?;
+                    return Err(error);
+                }
+            }
         }
     }
 }
 
-fn finish(status: std::process::ExitStatus, streams: [Stream; 2], truncated: bool) -> Output {
+fn finish(status: std::process::ExitStatus, streams: [Stream<'_>; 2], truncated: bool) -> Output {
     let [stdout, stderr] = streams;
     Output {
         status: status.code(),
@@ -299,13 +323,19 @@ fn signal(child: &Child, signal: libc::c_int) {
 trait ReadFd: Read + AsRawFd {}
 impl<T: Read + AsRawFd> ReadFd for T {}
 
-struct Stream {
+/// How many pieces of a stream are read before its command's stop and
+/// deadline are looked at again: a mebibyte, at 64 KiB a piece.
+const PIECES: usize = 16;
+
+struct Stream<'a> {
     reader: Option<Box<dyn ReadFd>>,
     kept: Vec<u8>,
+    /// What takes each piece read in place of its being kept.
+    sink: Option<Sink<'a>>,
 }
 
-impl Stream {
-    fn new(reader: Option<Box<dyn ReadFd>>) -> io::Result<Stream> {
+impl<'a> Stream<'a> {
+    fn new(reader: Option<Box<dyn ReadFd>>, sink: Option<Sink<'a>>) -> io::Result<Stream<'a>> {
         if let Some(reader) = &reader {
             let fd = reader.as_raw_fd();
             let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
@@ -317,37 +347,46 @@ impl Stream {
         Ok(Stream {
             reader,
             kept: Vec::new(),
+            sink,
         })
     }
 
-    /// Reads whatever is waiting, keeping up to `limit`: true if some had
-    /// to be dropped.
+    /// Reads what is waiting, keeping up to `limit`: true if some had
+    /// to be dropped. With a sink, each piece goes to it and none is
+    /// kept or dropped. At most [`PIECES`] a call, so a command that
+    /// writes as fast as it is read, as one whose sink is slow, never
+    /// keeps its runner from its stop and its deadline.
     fn drain(&mut self, limit: usize) -> io::Result<bool> {
         let Some(reader) = &mut self.reader else {
             return Ok(false);
         };
         let mut dropped = false;
         let mut buffer = vec![0; 64 << 10];
-        loop {
+        for _ in 0..PIECES {
             match reader.read(&mut buffer) {
                 Ok(0) => {
                     self.reader = None;
                     return Ok(dropped);
                 }
                 Ok(read) => {
-                    let room = limit.saturating_sub(self.kept.len()).min(read);
-                    self.kept.extend_from_slice(&buffer[..room]);
-                    dropped |= room < read;
+                    if let Some(sink) = &mut self.sink {
+                        sink(&buffer[..read])?;
+                    } else {
+                        let room = limit.saturating_sub(self.kept.len()).min(read);
+                        self.kept.extend_from_slice(&buffer[..room]);
+                        dropped |= room < read;
+                    }
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(dropped),
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
         }
+        Ok(dropped)
     }
 }
 
-fn wait_readable(streams: &[Stream], wait: Duration) -> io::Result<()> {
+fn wait_readable(streams: &[Stream<'_>], wait: Duration) -> io::Result<()> {
     let mut fds: Vec<libc::pollfd> = streams
         .iter()
         .filter_map(|stream| stream.reader.as_ref())

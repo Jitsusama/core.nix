@@ -287,10 +287,15 @@ pub(super) fn account(
     // What the machine's guard kept of its disks' writes each day: the
     // machine's, whichever disk was asked about.
     let written = crate::written::load(&env.system_state);
+    // What the machine's guard kept of what keeps the store, if it
+    // read it.
+    let store = crate::store_kept::load(&env.system_state);
     if context.format().is_json() {
         let mut answer = account.json();
         answer["swap_peaks"] = peaks_said(&peaks).into();
         answer["written"] = super::written::json(&written).into();
+        // None kept is said as null, as one that won't be said is.
+        answer["store"] = serde_json::to_value(&store).unwrap_or_default();
         super::budgets::json(env, &account, &mut answer);
         return context.answer_to(out, &answer).map_err(failed);
     }
@@ -366,6 +371,7 @@ pub(super) fn account(
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }
     blocks.extend(super::written::blocks(&written, context));
+    blocks.extend(super::store::blocks(store.as_ref(), context));
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
 }
