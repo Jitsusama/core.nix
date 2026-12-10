@@ -2051,7 +2051,14 @@ fn a_carry_that_lists_its_session_once_the_wait_is_over_is_followed_all_the_same
     let seat = seat_on("kestrel", "0e50", "idle", &there);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
-    node.hangs_up();
+    // A watch asked as this is said may have been answered with the
+    // old listing and not yet be among those hung up, and a window
+    // that stays makes no other: each is hung up until one that
+    // began after has said the move (our council 000132).
+    until("the join says where its session went", || {
+        node.hangs_up();
+        (lines_of(&said, "Harbour work moved to kestrel.") == 1).then_some(())
+    });
 
     sees(&mut first, "far joined");
     let held = home.path().join("r/mycelium/harbour.held");
@@ -2166,6 +2173,30 @@ fn a_window_that_stays_on_its_holds_own_join_closes_at_ctrl_c() {
     sees(&mut first, CLOSES);
     interrupts(&mut first);
     until("the hold ends at Ctrl+C", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
+// Ctrl+D closes such a window too, as it did where the terminal was
+// read by the line: handed over as typed, it is the one byte 4
+// (3FF1KI's row on the change that had the terminal hand keys over,
+// 10 December 2026).
+#[test]
+fn a_window_that_stays_on_its_holds_own_join_closes_at_ctrl_d() {
+    let home = short_home();
+    ssh_that_ends(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "ctrld1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "ctrld1");
+
+    sees(&mut first, CLOSES);
+    closes_by_key(&mut first);
+    until("the hold ends at Ctrl+D", || {
         holder.0.try_wait().ok().flatten()
     });
 }
