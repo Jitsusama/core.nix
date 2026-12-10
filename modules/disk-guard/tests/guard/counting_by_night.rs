@@ -537,7 +537,8 @@ fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_ot
     let began = test_pace::Timed::start();
     while begins(&mut guard, NIGHT) {
         assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        std::thread::yield_now();
+        // As `until` lets go of the core, for the count's thread.
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(
         asked.load(Ordering::Relaxed),

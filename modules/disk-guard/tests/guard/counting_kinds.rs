@@ -349,7 +349,9 @@ pub(crate) fn taken_up_at(guard: &mut Guard, wall: f64) {
     let began = test_pace::Timed::start();
     while begins(guard, wall) {
         assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        std::thread::yield_now();
+        // Lets go of the core, as `until` does: the count's thread is
+        // at idle priority, and a wait that spins starves it.
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
