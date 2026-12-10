@@ -76,6 +76,10 @@ let
     "--ssh"
     "two"
   ];
+  # The harness's here-or-away file in an account's own state folder,
+  # which each node is told of unless its machine says otherwise
+  # (here.nix).
+  hereOf = home: "${home.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark";
   # home-manager keeps ExecStart as a list of its lines.
   linuxNode = toString (linux links).systemd.user.services.mycelium.Service.ExecStart;
   # The agent a unit's environment names, apart from the rest of it.
@@ -640,7 +644,7 @@ onLinux {
       "A machine's links, over SSH or through a provider's program, don't each get dialled in its realm, its providers' programs aren't each asked, a via or a provider naming its program by no path or a place it could misread evaluates, Linux's node signs in with a key that may ask for a PIN or not the one its realm names, or through an agent the account's SSH config names, a Mac's node starts sessions whose commits wait on its sensor or finds the system's ssh after the account's programs or none of them, Linux's node isn't given a soft 65536 and a hard 524288 open files, or a Mac's a soft 10240 and no hard limit of its own, the home realm's node doesn't write how it would ease the machine or a further realm's does, it doesn't name each machine lent for agents it may ease onto, or names one where none is set, in a further realm's node, or by a name it could misread, it asks the harness to park sessions or makes its carries though its machine doesn't say to or doesn't where it does, on Linux or a Mac, it isn't told the most it carries in a day as its machine set it, whether or not it carries, is told one where none is set or in a further realm's node, takes a count that is no whole number from 0 up, isn't warned and told all the same where its source names no such count, is warned where core's lock does, or the lock's own count a day isn't the 48 the option says, a machine in a realm naming none runs no node, or one in none runs one."
       (
         lib.hasInfix "--realm personal node --ssh one --ssh two" linuxNode
-        && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares ${(linux links).xdg.configHome}/mycelium/pace-shares.json --eases" linuxNode
+        && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares ${(linux links).xdg.configHome}/mycelium/pace-shares.json --here-mark ${hereOf (linux links)} --eases" linuxNode
         && !(lib.hasInfix "--eases" otherNode)
         && !(lib.hasInfix "--eases" (
           toString
@@ -765,6 +769,8 @@ onLinux {
             "${(mac links).xdg.stateHome}/daemons/system.sock"
             "--pace-shares"
             "${(mac links).xdg.configHome}/mycelium/pace-shares.json"
+            "--here-mark"
+            (hereOf (mac links))
             "--eases"
           ]
         && (mac links).launchd.agents.mycelium.enable
@@ -1540,24 +1546,30 @@ onLinux {
       );
 
   # A machine's nodes say whether the person is at it only from a file
-  # (here.nix), and only where the machine names it: the file is then
+  # (here.nix): by default the one the harness keeps in its own state,
   # handed to the home realm's node and to each further realm's, since
   # the word is of the machine, on Linux and on a Mac. A machine that
-  # names none hands none, and a node built from a source without the
-  # flag is handed none and the switch warns of it. A name that is no
-  # whole path of plain words is refused, one a unit would rewrite among
-  # them. It proves what a node is handed, not who writes the file nor
-  # what a node reads of it.
-  mycelium-says-here-only-where-told =
-    holds "mycelium-says-here-only-where-told"
-      "A machine that names the file saying whether the person is at it doesn't hand each of its nodes --here-mark with it; or one that names none, or a node built from a source without the flag, is handed one; or a name that is no whole path of plain words is taken."
+  # names another file is handed that one, and one told to say none is
+  # handed none; a node built from a source without the flag is handed
+  # none, and the switch warns only where the machine named a file. A
+  # name that is no whole path of plain words is refused, one a unit
+  # would rewrite among them. It proves what a node is handed, not who
+  # writes the file nor what a node reads of it.
+  mycelium-says-here-by-the-harness-s-file =
+    holds "mycelium-says-here-by-the-harness-s-file"
+      "A machine doesn't hand each of its nodes --here-mark with the harness's own file, or with the file it names in its place; or one told to say none, or a node built from a source without the flag, is handed one; or a name that is no whole path of plain words is taken."
       (
         let
           hands = lib.hasInfix " --here-mark ";
           file = "/a/state/here";
-          # Whether a node's words hand it the file, wherever among them.
-          handed = words: lib.hasInfix " --here-mark ${file} " "${words} ";
+          # Whether a node's words hand it `file`, wherever among them.
+          handedThe = file: words: lib.hasInfix " --here-mark ${file} " " ${words} ";
+          handed = handedThe file;
+          # The harness's file, as a Linux account's node is told it.
+          atHome = "/home/someone/.local/state/pi/agentic-harness.pi/away-workflow/here-mark";
+          macWords = home: agent: toString home.launchd.agents.${agent}.config.ProgramArguments;
           start = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          unsaid = linux (both // { hereMark = null; });
           named = both // {
             hereMark = file;
           };
@@ -1574,12 +1586,18 @@ onLinux {
         in
         handed (start namedOn "mycelium")
         && handed (start namedOn "mycelium-other")
-        && handed " ${namedMac}"
+        && handed namedMac
         && warned namedOn == [ ]
-        && !(hands (start bothOn "mycelium"))
-        && !(hands otherNode)
-        && !(lib.elem "--here-mark" macNode)
+        && handedThe atHome (start bothOn "mycelium")
+        && handedThe atHome otherNode
+        && handedThe (hereOf (mac links)) (toString macNode)
+        && handedThe (hereOf (mac both)) (macWords (mac both) "mycelium-other")
+        && !(hands (macWords (mac (both // { hereMark = null; })) "mycelium"))
+        && !(hands (macWords (mac (both // { hereMark = null; })) "mycelium-other"))
+        && !(hands (start unsaid "mycelium"))
+        && !(hands (start unsaid "mycelium-other"))
         && !(hands (start without "mycelium"))
+        && !(hands (start (withoutAs both) "mycelium"))
         && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
         && warned (withoutAs both) == [ ]
         && lib.elem "    here_mark: Option<PathBuf>," (lockedLines "main.rs")
@@ -2377,10 +2395,6 @@ onLinux {
           )
           # The node of a machine told to pack, which reads its loop's file.
           (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
-          # The node of a machine told the file that says the person is here.
-          (toString
-            (linux (links // { hereMark = "/a/state/here"; })).systemd.user.services.mycelium.Service.ExecStart
-          )
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
@@ -11634,8 +11648,8 @@ onLinux {
         # pass it, and no check holds it. That was so
         # at that lock and at each since, as their
         # records say; core hands it from here.nix on,
-        # only where a machine names the file, held
-        # by mycelium-says-here-only-where-told.
+        # with the harness's own file by default, held
+        # by mycelium-says-here-by-the-harness-s-file.
         # An end keeps it
         # only of the machine that made its own, as the
         # record of who a link lends to says of

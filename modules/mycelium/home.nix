@@ -356,12 +356,12 @@ let
       "--health-socket"
       cfg.healthSocket
     ]
-    # Every realm's node says whether the person is at the machine, where
-    # the machine names the file that holds the word (here.nix): the
-    # word is of the machine.
-    ++ here.args
     # Every realm's node paces what it shares (pace.nix).
-    ++ pace.args;
+    ++ pace.args
+    # Every realm's node says whether the person is at the machine, from
+    # the file that holds the word (here.nix): the word is of the
+    # machine.
+    ++ here.args;
   # The harness's files a realm's node serves, and on the home realm's the
   # machine's own and the balance's latest reading (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
