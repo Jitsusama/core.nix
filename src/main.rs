@@ -16829,13 +16829,18 @@ mod tests {
             assert!(kept_asked_of(by(0), 0, false).is_ok(), "root of root");
             assert!(kept_asked_of(by(7001), 0, true).is_ok(), "root chose");
 
+            // Each refusal is one of permission, which is what a
+            // caller reading the kind takes for «not asked».
+            let denied = std::io::ErrorKind::PermissionDenied;
             let found = kept_asked_of(by(7001), 0, false).expect_err("root only found it");
             assert_eq!(found.to_string(), another(0));
+            assert_eq!(found.kind(), denied, "root only found it");
             let named = kept_asked_of(by(7001), 7000, true).expect_err("named by no root");
             assert_eq!(named.to_string(), another(7000));
-            assert_eq!(named.kind(), std::io::ErrorKind::PermissionDenied);
+            assert_eq!(named.kind(), denied, "named by no root");
             let looked = kept_asked_of(by(7001), 7000, false).expect_err("another's");
             assert_eq!(looked.to_string(), another(7000));
+            assert_eq!(looked.kind(), denied, "another's");
             for (this, placed) in [(0, true), (0, false), (7000, true), (7000, false)] {
                 let refused = kept_asked_of(unsaid(), this, placed).expect_err("no account");
                 assert_eq!(
@@ -16844,6 +16849,7 @@ mod tests {
                      here), so it isn't asked",
                     "asked as {this}, chosen {placed}"
                 );
+                assert_eq!(refused.kind(), denied, "asked as {this}, chosen {placed}");
             }
         }
     }

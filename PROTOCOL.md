@@ -26846,15 +26846,16 @@ a place it chose, a socket named with `--socket` or one in a runtime
 folder it was given, never one looked for in the temporary folder:
 so a hand of root's asks as the node's own account, or names the
 place. A runtime folder is given wherever the asker's environment
-names one, its own or one it was started with, and on macOS always,
-the cache folder standing for it: so root asks whatever answers
-there, which is known. Only an end of 0 says what is kept: a caller takes 69, 77
-and 1 each as not known, never as nothing kept. Until 10 December
-2026 a socket another account laid where a node's was looked for
-was asked and believed. A build from before the word reads `kept`
-as a hold's id and
-ends 1 saying `nothing is held as kept`, which says nothing of what
-is kept.
+names one, its own or one it was started with, and on macOS with
+none named the cache folder stands for it, wherever the system
+says which that is: so root asks whatever answers there, which is
+known. A Mac that won't say its cache folder gives none, and root
+there is refused as on Linux. Only an end of 0 says what is kept:
+a caller takes 69, 77 and 1 each as not known, never as nothing
+kept. Until 10 December 2026 a socket another account laid where
+a node's was looked for was asked and believed. A build from
+before the word reads `kept` as a hold's id and ends 1 saying
+`nothing is held as kept`, which says nothing of what is kept.
 
 ## Coming Next
 
