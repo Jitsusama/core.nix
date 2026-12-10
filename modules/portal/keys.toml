@@ -215,6 +215,45 @@ chord = "E"
 does = "To an end before a blank"
 group = "moving/words"
 
+# To a letter of the cursor's line, as his editor's go to one: the key
+# waits for the letter, a count before it is that many of the letter on,
+# and where the line holds fewer the cursor stays. A line is one the
+# screen wrapped, whole. ; and , go to the letter last typed again, and
+# after t or T pass the one the cursor stands beside.
+[[key]]
+chord = "f"
+does = "On to the letter typed after it, on the line"
+act = "to-letter"
+group = "moving/letters"
+
+[[key]]
+chord = "F"
+does = "Back to the letter typed after it, on the line"
+act = "to-letter-backward"
+group = "moving/letters"
+
+[[key]]
+chord = "t"
+does = "On to the square before the letter typed after it"
+group = "moving/letters"
+
+[[key]]
+chord = "T"
+does = "Back to the square after the letter typed after it"
+group = "moving/letters"
+
+[[key]]
+chord = ";"
+does = "To that letter again, the same way"
+act = "letter-again"
+group = "moving/letters"
+
+[[key]]
+chord = ","
+does = "To that letter again, the other way"
+act = "letter-again-backward"
+group = "moving/letters"
+
 [[key]]
 chord = "0"
 does = "To the line's start"

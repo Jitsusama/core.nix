@@ -35,6 +35,7 @@ use crossterm::style::Color;
 
 use crate::folds::{self, Folds, Hidden, Row};
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
+use crate::letters;
 use crate::modes::{Fold, Motion, Move, Seek, Span};
 use crate::outline::{self, Part};
 use crate::pty::Patient;
@@ -386,10 +387,12 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
-        // A line has one start and one end, however many are asked.
-        let times = match motion {
-            Motion::LineStart | Motion::LineEnd => 1,
-            _ => times,
+        // A line has one start and one end, however many are asked,
+        // and a count before a letter of it says which, gone to at once.
+        let (times, which) = match motion {
+            Motion::LineStart | Motion::LineEnd => (1, 1),
+            Motion::Letter(_) => (1, times),
+            _ => (times, 1),
         };
         // Up or down a line the cursor goes back to the column a run
         // of the two began in, wherever a shorter line left it.
@@ -423,7 +426,7 @@ impl Joined {
                 screen.vi_mode_cursor.point.line = if up { first } else { last };
             }
             if !blocks {
-                step(&mut screen, motion);
+                step(&mut screen, motion, which);
             } else if !paragraph(&mut screen, motion, nth + 1 == times) {
                 screen.vi_mode_cursor.point = began;
                 break;
@@ -1332,8 +1335,9 @@ fn seat(screen: &mut Term<Listener>) {
 /// Moves the window's own cursor once, as Vim's key for the motion
 /// moves one. By a square or a line the screen's own key is Vim's; a
 /// word and a line's ends are found here, since the screen's own keys
-/// for them stop where Vim's don't.
-fn step(screen: &mut Term<Listener>, motion: Motion) {
+/// for them stop where Vim's don't, as is a letter of the line, the
+/// one of them that `which` counts to.
+fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
     let stands = screen.vi_mode_cursor.point;
     let moved = match motion {
         Motion::Left => return screen.vi_motion(ViMotion::Left),
@@ -1365,6 +1369,7 @@ fn step(screen: &mut Term<Listener>, motion: Motion) {
         // The screen's own key to a line's end goes on to its last
         // square once there, which Vim's never does.
         Motion::LineEnd => line_end(screen),
+        Motion::Letter(to) => letters::to(screen, stands, to, which),
         // Gone by `paragraph`, which is told whether an end will do.
         Motion::ParagraphOn | Motion::ParagraphBack => return,
     };
@@ -1548,7 +1553,7 @@ mod tests {
     use test_pace::Timed;
 
     use super::*;
-    use crate::modes::Put;
+    use crate::modes::{Letter, Put};
     use crate::seek::End;
 
     const SIZE: Size = Size {
@@ -3689,6 +3694,51 @@ mod tests {
         };
         assert_eq!(joined.seek(&picked), Some(Found::Lines));
         assert_eq!(read(&joined)[1], CLOSED, "the search opened the fold");
+    }
+
+    /// A key to a letter of the line: `f`, `F`, `t` or `T` and the
+    /// letter after, or `;` where it's gone to `again`.
+    fn to_letter(way: char, letter: char, again: bool) -> Motion {
+        Motion::Letter(Letter {
+            letter,
+            back: way.is_uppercase(),
+            till: way.eq_ignore_ascii_case(&'t'),
+            again,
+        })
+    }
+
+    #[test]
+    fn a_key_to_a_letter_takes_the_cursor_along_its_line_and_a_selection_s_end_with_it() {
+        let (joined, _, _) = shown("printf 'one two one\\na.b.c x'; sleep 30", "x");
+        joined.stand(true);
+        joined.go(Motion::Up, 1);
+        joined.go(Motion::LineStart, 1);
+        // A count is that many of the letter on, at once.
+        joined.go(to_letter('f', 'o', false), 2);
+        assert_eq!(stood(&joined).0, (8, 0));
+        joined.go(to_letter('F', 'o', true), 1);
+        assert_eq!(stood(&joined).0, (6, 0));
+        // Fewer on the line than asked, and the cursor stays; the
+        // line under it is no part of this one.
+        joined.go(to_letter('f', 'o', false), 2);
+        assert_eq!(stood(&joined).0, (6, 0));
+        joined.go(to_letter('f', 'x', false), 1);
+        assert_eq!(stood(&joined).0, (6, 0));
+        // A selection's end goes with the cursor, as with any key
+        // that moves it.
+        joined.select(Span::Letters);
+        joined.go(to_letter('t', 'e', false), 1);
+        assert_eq!(stood(&joined).0, (9, 0));
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!((text.as_str(), picked), ("o on", Picked::Characters(4)));
+    }
+
+    #[test]
+    fn a_key_to_a_letter_opens_a_closed_fold_the_cursor_is_on_as_the_others_along_a_line_do() {
+        let joined = on_the_first_run_closed();
+        assert_eq!(read(&joined)[1], CLOSED, "the run wasn't closed");
+        joined.go(to_letter('f', 'x', false), 1);
+        assert_ne!(read(&joined)[1], CLOSED, "the fold stayed closed");
     }
 
     #[test]

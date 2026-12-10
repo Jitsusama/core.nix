@@ -62,7 +62,7 @@ pub(crate) fn spilt<T>(screen: &Term<T>, point: Point) -> bool {
 
 /// The square after one, and whether a line ended between the two;
 /// none after the last the screen holds.
-fn after<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
+pub(crate) fn after<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
     let mut point = from;
     let mut ended = false;
     loop {
@@ -82,7 +82,7 @@ fn after<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
 
 /// The square before one, and whether a line ended between the two;
 /// none before the first the screen holds.
-fn before<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
+pub(crate) fn before<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
     let mut point = from;
     let mut ended = false;
     loop {
