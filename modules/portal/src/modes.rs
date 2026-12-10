@@ -1327,10 +1327,11 @@ impl Modes {
     /// where one is typed, and the keys that begin typing there go
     /// back to the prompt. Every row answers what was typed, so `n`
     /// and `N` go to the next and the one before, round the ends.
-    /// `dd`, and `d` over rows selected, have the window ask whether
-    /// to close the cells among them. Escape closes nothing here
-    /// either: `:q` and `Z Z` close the finder, as they close a
-    /// window of his editor's.
+    /// `yy` and `Y` copy the chosen row, or a count of them, and
+    /// `y` or `Y` the rows selected. `dd`, and `d` over them, have
+    /// the window ask whether to close the cells among them. Escape
+    /// closes nothing here either: `:q` and `Z Z` close the finder,
+    /// as they close a window of his editor's.
     fn listed(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         let count = self.count.take();
@@ -1386,9 +1387,12 @@ impl Modes {
                 return vec![];
             }
             // Over rows selected `y` copies them at once, as it
-            // copies a selection of his editor's, and Ctrl+C does as
-            // it does over a selection anywhere.
-            (_, KeyCode::Char('y')) if plain && self.rows => return self.copies(now, None),
+            // copies a selection of his editor's, `Y` the same, a
+            // row being whole already, and Ctrl+C does as it does
+            // over a selection anywhere. With none selected `Y` is
+            // `y y`: a row has no letters for it to stop short of.
+            (_, KeyCode::Char('y' | 'Y')) if plain && self.rows => return self.copies(now, None),
+            (_, KeyCode::Char('Y')) if plain => return self.copies(now, count),
             (_, KeyCode::Char('c')) if control && self.rows => return self.copies(now, None),
             (_, KeyCode::Char('d')) if plain && self.rows => return self.ends(None),
             // As many changes taken back as were counted, one where
