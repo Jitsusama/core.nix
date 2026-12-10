@@ -66,16 +66,56 @@ def test_the_image_holds_only_what_its_builds_use(up: BaseMachine) -> None:
     )
 
 
+def stored(machine: BaseMachine) -> int:
+    """Say how many bytes of data the system's disk stores, as the disk itself counts them."""
+    machine.succeed("btrfs filesystem sync /var/cache")
+    used = "s/^Data,[^:]*: .*Used:\\([0-9]*\\).*/\\1/p"
+    return int(machine.succeed(f"btrfs filesystem usage -b /var/cache | sed -n '{used}'"))
+
+
 def test_an_image_made_whole_hands_back_what_is_free_once_attached(up: BaseMachine) -> None:
-    """An image made before, every byte reserved, is trimmed down to what it holds when attached."""
+    """An image made before, every byte reserved, lets go of all but what it holds when attached.
+
+    Read from the disk, not the file: Btrfs keeps whole a run a hole was punched in while any
+    part of it is named, so a trim alone leaves the file's blocks few and the disk's as they were.
+    On 10 December a laptop's image held 1.3 GB by its blocks and 45.3 GiB of its disk.
+    """
     script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
     image, folder = "/var/cache/whole.img", "/mnt/whole"
+    before = stored(up)
     up.succeed(f"touch {image} && chattr +C {image} && fallocate -l 300M {image}")
     up.succeed(f"mkfs.ext4 -q -E nodiscard {image}")
     assert allocated(up, image) >= 300 * 1024 * 1024
-    up.succeed(f"{script} attach {image} 300M {folder} joel:users")
+    assert stored(up) - before >= 250 * 1024 * 1024, "reserved whole, the disk stores no more"
+    said = up.succeed(f"{script} attach {image} 300M {folder} joel:users")
     held = allocated(up, image)
     assert held < 300 * 1024 * 1024 / 4, f"attached, it still holds {held} bytes"
+    kept = stored(up) - before
+    assert kept < 300 * 1024 * 1024 / 4, f"attached, the disk still stores {kept} bytes for it"
+    assert "copied afresh" in said, f"it said: {said}"
+    assert "C" in up.succeed(f"lsattr {image}").split()[0], "the copy copies on write"
+    up.succeed(f"mountpoint -q {folder} && test -d {folder}/joel")
+    up.succeed(f"{script} detach {folder} && rm {image}")
+
+
+def test_a_mounted_image_is_copied_afresh_only_at_its_next_attach(up: BaseMachine) -> None:
+    """Attached again while mounted, as a switch does, an image stays the file a build writes to."""
+    script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
+    image, folder = "/var/cache/held.img", "/mnt/held"
+    # Made whole and mounted as an older machine's was, with nothing trimmed yet.
+    up.succeed(f"touch {image} && chattr +C {image} && fallocate -l 300M {image}")
+    up.succeed(f"mkfs.ext4 -q -E nodiscard {image} && mkdir -p {folder}")
+    up.succeed(f"mount $(losetup --find --show --direct-io=on {image}) {folder}")
+    up.succeed(f"install -d -o joel -g users -m 0700 {folder}/joel")
+    as_account(up, f"echo kept > {folder}/joel/kept")
+    file = up.succeed(f"stat -c %i {image}")
+    said = up.succeed(f"{script} attach {image} 300M {folder} joel:users")
+    assert "copied afresh" not in said, f"mounted, it said: {said}"
+    assert up.succeed(f"stat -c %i {image}") == file, "mounted, the image became another file"
+    up.succeed(f"{script} detach {folder}")
+    again = up.succeed(f"{script} attach {image} 300M {folder} joel:users")
+    assert "copied afresh" in again, f"attached anew, it said: {again}"
+    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
     up.succeed(f"{script} detach {folder} && rm {image}")
 
 
