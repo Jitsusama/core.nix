@@ -607,6 +607,36 @@ mod tests {
         assert_eq!(asked(&began), "", "and nothing is asked of its node");
     }
 
+    // What stays as it was: a start with nowhere else to begin heeds
+    // no mark, since at home it may run nothing whatever its hold is
+    // told; and a mark said empty is none.
+    #[test]
+    fn one_with_nowhere_else_to_begin_heeds_no_mark_and_an_empty_mark_is_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let failing = began.join("failing");
+        crate::stand_in::program(&failing, "#!/bin/sh\nexit 3\n");
+        let zone = Path::new("areas/rows");
+        let ends = cut_by(
+            CUTS_OR_ENDS,
+            (&failing, "sprout-1-0a1b2c3d", zone),
+            &["pwd".to_owned()],
+        );
+        let (well, out, err) = held(&began, &ends, Some("1"));
+        assert_eq!(
+            (well, out.as_str(), err.lines().next_back()),
+            (false, "", Some(NOWHERE)),
+            "one with nowhere else runs nothing, marked or not: {err}"
+        );
+        let (well, out, err) = held(&began, &cutting(&failing, &RESUMES), Some(""));
+        assert_eq!(
+            (well, out.as_str(), err.lines().next_back()),
+            (false, "", Some(RESUMES_NOWHERE)),
+            "a resume told an empty mark is refused as one told none: {err}"
+        );
+        assert_eq!(asked(&began), "", "and neither asks anything of its node");
+    }
+
     // A cut that asks something on its terminal would hold the session
     // back with nobody there to answer, so it reads nothing there.
     #[test]

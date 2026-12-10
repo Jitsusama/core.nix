@@ -242,4 +242,29 @@ mod tests {
             "the output the build reads from closes within 5 s, its holders all killed"
         );
     }
+
+    // A session's own run of the tests is within a hold: its
+    // environment names that hold's node and marks, which the words
+    // that cut a tree would ask and heed as the test's own.
+    #[test]
+    fn a_test_runs_the_cuts_words_told_of_no_hold_it_runs_in() {
+        let mut running = Command::new("true");
+        running
+            .env("MYCELIUM_STOOD", "1")
+            .env("MYCELIUM_WORKER_SOCKET", "/run/held/worker.sock")
+            .env("MYCELIUM_PARKED", "/run/held/h-1.parked");
+        let told: Vec<_> = in_no_hold(&mut running)
+            .get_envs()
+            .map(|(name, said)| (name.to_string_lossy().into_owned(), said.is_some()))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("MYCELIUM_PARKED".to_owned(), false),
+                ("MYCELIUM_STOOD".to_owned(), false),
+                ("MYCELIUM_WORKER_SOCKET".to_owned(), false),
+            ],
+            "each is taken from what the words are told, said by this test or its runner"
+        );
+    }
 }
