@@ -78,7 +78,7 @@ const KEPT: usize = 512 * 1024;
 
 /// How many logs back a session's words are read from, where its log
 /// rolled over from another and that one from one more.
-const ROLLED: usize = 8;
+pub(crate) const ROLLED: usize = 8;
 
 /// How many of a cell's lines that hold what's typed are rows, the
 /// newest: a word a cell wrote a thousand times would bury every
@@ -249,7 +249,7 @@ fn session_of(name: &str) -> Option<&str> {
 /// session its name is of: the record names it by its path, of which
 /// the name alone is read. None for any other line of a log, its
 /// first too, which names a parent for a fork as for a rollover.
-fn rolled_from(line: &str) -> Option<String> {
+pub(crate) fn rolled_from(line: &str) -> Option<String> {
     if !line.contains(RECORD) {
         return None;
     }

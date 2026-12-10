@@ -171,7 +171,11 @@ pub struct Log {
 
 impl Log {
     /// Reads the log of `session` whole, found by its name under
-    /// `folder`, pi's sessions folder.
+    /// `folder`, pi's sessions folder, after the logs it rolled over
+    /// from, the oldest first: a long session's log holds only what
+    /// its model still saw when pi started it, and the talk before
+    /// that is in the one it names. A log before it that is gone or
+    /// can't be read is where the page starts later.
     ///
     /// # Errors
     ///
@@ -182,12 +186,14 @@ impl Log {
         let mut by = HashMap::new();
         wrote::logs(folder, true, &mut by);
         let none = || io::Error::new(io::ErrorKind::NotFound, "no log of the session here");
-        let path = by.remove(session).ok_or_else(none)?;
-        let mut log = Self {
-            path,
-            to: 0,
-            page: Page::default(),
-        };
+        let path = by.get(session).cloned().ok_or_else(none)?;
+        let mut page = Page::default();
+        for older in before(&by, &path).iter().rev() {
+            let _ = wrote::read(older, 0, |entry| {
+                page.take(entry);
+            });
+        }
+        let mut log = Self { path, to: 0, page };
         log.more()?;
         Ok(log)
     }
@@ -208,6 +214,29 @@ impl Log {
     pub fn page(&self) -> &Page {
         &self.page
     }
+}
+
+/// The logs the log at `path` rolled over from, the nearest first,
+/// as far back as the search across cells follows them: each names
+/// the one before it in its newest rollover's record.
+fn before(by: &HashMap<String, PathBuf>, path: &Path) -> Vec<PathBuf> {
+    let mut logs: Vec<PathBuf> = Vec::new();
+    let mut at = path;
+    while logs.len() < wrote::ROLLED {
+        let mut from = None;
+        // A log read part of the way names what it did by there.
+        let _ = wrote::read(at, 0, |line| {
+            from = wrote::rolled_from(line).or(from.take());
+        });
+        let older = from.and_then(|session| by.get(&session));
+        // One met before is a ring of logs, followed once round.
+        let Some(older) = older.filter(|older| *older != path && !logs.contains(older)) else {
+            break;
+        };
+        logs.push(older.clone());
+        at = older;
+    }
+    logs
 }
 
 /// The lines an entry holds: none unless it is something typed or
@@ -430,6 +459,47 @@ mod tests {
         assert_eq!(log.more().ok(), Some(false), "an entry read twice");
         let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
         assert_eq!(said(log.page()), held, "what was added, after the rest");
+    }
+
+    #[test]
+    fn a_session_that_rolled_over_is_read_from_the_logs_before_it_the_oldest_first() {
+        let folder = Folder::of("record-rolled");
+        let log = |day: u8, session: &str| {
+            format!("--src--/2026-12-{day:02}T10-00-00-000Z_{session}.jsonl")
+        };
+        let at = |named: &str| folder.0.join(named).to_string_lossy().into_owned();
+        let (first, second, third) = (log(8, "s1"), log(9, "s2"), log(10, "s3"));
+        let wrote = [
+            typed("e1", "One"),
+            replied("e2", "Two"),
+            typed("e3", "Three"),
+        ];
+        folder.log(&first, None, &wrote);
+        // A log rolled over to starts with what the model still saw
+        // of the one before, each entry by the id it had there.
+        let path = folder.log(&second, Some(&at(&first)), &[typed("e3", "Three")]);
+        add(&path, &[replied("e4", "Four")]);
+        let path = folder.log(&third, Some(&at(&second)), &[replied("e4", "Four")]);
+        add(&path, &[typed("e5", "Five")]);
+        let read = |session| Log::of(&folder.0, session).map(|log| said(log.page())).ok();
+        let whole = [
+            "Person e1: One",
+            "Model e2: Two",
+            "Person e3: Three",
+            "Model e4: Four",
+            "Person e5: Five",
+        ];
+        assert_eq!(read("s3").as_deref(), Some(&whole.map(str::to_owned)[..]));
+        // A log before it that is gone is where the page starts
+        // later: at what the next one kept of it.
+        fs::remove_file(folder.0.join(&second)).expect("a log is swept");
+        let later = ["Model e4: Four", "Person e5: Five"];
+        assert_eq!(read("s3").as_deref(), Some(&later.map(str::to_owned)[..]));
+        // One that says it rolled over from itself is read once.
+        let own = log(11, "s4");
+        folder.log(&own, Some(&at(&own)), &[typed("e1", "Round")]);
+        let once = ["Person e1: Round".to_owned()];
+        assert_eq!(read("s4").as_deref(), Some(&once[..]));
     }
 
     #[test]
