@@ -1352,13 +1352,21 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
-        } else if (one.want !== undefined && one.kind === "file") {
+        } else if (LookWants.opensCopy(one)) {
             // A room's file, its words carried by its want (LookWants.js's carried): the
             // room's path names nothing here, so they're written to a file of this
-            // machine's own and that is opened, once it's whole (lookCopy).
-            lookCopyAt = `${Quickshell.env("XDG_RUNTIME_DIR")}/${LookWants.filedAs(one)}`;
-            lookCopy.path = lookCopyAt;
-            lookCopy.setText(one.text);
+            // machine's own and that is opened, once it's whole (lookCopied). One that
+            // couldn't be written opened nothing, so it's answered nothing and stays his
+            // to open: answered as seen, its session was told he read words that never
+            // reached his screen, and the look left his list (#9420's round). His foot
+            // says so, as an act's word is said once the launcher is gone (tellOnOpen).
+            const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${LookWants.filedAs(one)}`;
+            if (!lookCopied(one, at)) {
+                provider.launcher?.tellOnOpen([[waitingSaid("copyUnwritten", {}), ""]], true,
+                    one.id);
+                return false;
+            }
+            Niri.spawn(["xdg-open", at]);
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
@@ -1377,21 +1385,40 @@ Provider {
         return true;
     }
 
-    // The copy of a room's file a carried look opens, in the shell's runtime folder,
-    // which is his alone and emptied as he logs out, so a room's words are kept no
-    // longer than the sitting he read them in. Written whole before it's opened, the
-    // shell waiting on it, so what opens it never reads half and a second look opened
-    // at once never has its name changed under the first's write; one that couldn't be
-    // written opens nothing and says so in the journal.
-    property string lookCopyAt: ""
-    FileView {
-        id: lookCopy
-        preload: false
-        blockWrites: true
-        printErrors: false
-        onSaved: Niri.spawn(["xdg-open", provider.lookCopyAt])
-        onSaveFailed: error => console.warn("Now: a room's file wasn't written to open here"
-            + ` (${FileViewError.toString(error)})`)
+    // Writes the copy of a room's file that carried look `one` opens to `at`, in the
+    // shell's runtime folder, which is his alone. Whether it was written: whole before
+    // it's opened, the shell waiting on it, so what opens it never reads half. Each
+    // copy is written by a FileView of its own. One kept for them all wrote nothing,
+    // and said nothing, where the words were those it last wrote, whatever its path:
+    // a second Open of one look opened nothing, nor did a look carrying the same words
+    // as the last, whose file was never made; and both its words, written or not, come
+    // before setText returns (Quickshell 0.3.2, tried 2026-12-10). One that couldn't
+    // be written is said in the journal with the look it was of and where.
+    function lookCopied(one, at) {
+        const copy = lookCopying.createObject(provider, { path: at });
+        let failed = null;
+        let wrote = false;
+        copy.saved.connect(() => {
+            wrote = true;
+        });
+        copy.saveFailed.connect(error => {
+            failed = FileViewError.toString(error);
+        });
+        copy.setText(one.text);
+        copy.destroy();
+        if (!wrote)
+            console.warn(`Now: the copy of look ${Presented.quoted(one.id)}'s file wasn't `
+                + `written to ${Presented.quoted(at)} (${failed ?? "no word of the write"}),`
+                + " so nothing opened and the look stays unanswered");
+        return wrote;
+    }
+    Component {
+        id: lookCopying
+        FileView {
+            preload: false
+            blockWrites: true
+            printErrors: false
+        }
     }
 
     // Which live session each cell is now, as the agents daemon serves it
@@ -1990,8 +2017,9 @@ Provider {
             // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12). A
             // room's file carried by its want points at nothing here, so
             // it says what its Open opens: a copy, or only its start.
-            fact("target", one.text === undefined ? ForYou.pointsAt(one.kind, target, say)
-                : waitingSaid(one.cut ? "opensStart" : "opensCopy", {}))
+            fact("target", LookWants.opensSaid(one) === ""
+                ? ForYou.pointsAt(one.kind, target, say)
+                : waitingSaid(LookWants.opensSaid(one), {}))
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
             title: one.title,

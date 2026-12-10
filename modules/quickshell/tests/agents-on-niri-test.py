@@ -3442,7 +3442,9 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
     held the choices with nothing to read them against, since the room's path names nothing
     here (WCJQSG, 2026-12-10). The want carries the file's words now, and Open writes them
     to a file in the shell's runtime folder, named from the look's id alone, and opens
-    that; opening it answers nothing, so its choices still wait on him.
+    that; opening it answers nothing, so its choices still wait on him. Its drawer says a
+    copy opens, and Open pressed again opens it again: the copy was opened only as its
+    write was said, and nothing is said of words already written (#9420's round).
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     words = "# Two Replies\n\n\tFirst: yes.\nSecond: not yet.\n"
@@ -3461,16 +3463,7 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
     before = opened_before()
     copies: list[Path] = []
     try:
-        in_for_you(shell)
-        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
-        shell.down_to("To Look At")
-        shell.step_in()
-        shell.launcher_until(lambda shown: "Two Replies" in shown["rows"])
-        shell.down_to("Two Replies")
-        shell.step_in("ctrl-bracketright")
-        shell.launcher_until(lambda shown: "Post Both" in shown["rows"])
-        shell.normal()
-        shell.down_to("Open")
+        on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
         shell.send_key("ret")
         copies = [Path(one) for one in opened_since(before)]
         runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -3483,6 +3476,17 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
         )
         written = copies[0].read_text()
         assert written == words, f"the copy of a room's file reads {written!r}, not {words!r}"
+        # Still waiting with its choices is that it was answered nothing: its walk ends on
+        # a look in To Look At that offers Post Both.
+        shell.launcher_closed()
+        once = opened_before()
+        on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
+        assert "Post Both" in shell.showing()["rows"], shell.showing()["rows"]
+        shell.send_key("ret")
+        again = opened_since(once)
+        assert again == [str(copies[0])], (
+            f"Open pressed again on a room's file look opened {again}, not its copy again"
+        )
         assert not answers(inbox), f"opening a look with choices answered it: {answers(inbox)}"
     finally:
         (PRESENCE / "filer.json").unlink(missing_ok=True)
@@ -3490,6 +3494,110 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
             one.unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-filer")
+
+
+def on_a_looks_open(shell: Shell, group: str, title: str, opens: str) -> None:
+    """Walk For You to the look `title` under `group` and rest on its Open, among its acts.
+
+    On the way its drawer says `opens` of what its Open opens.
+    """
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: group in shown["rows"])
+    shell.down_to(group)
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+    shell.down_to(title)
+    shell.launcher_until(
+        lambda shown: (
+            opens
+            in [
+                str(value).replace("\xa0", " ")
+                for value in (shown["drawer"] or {}).get("values", [])
+            ]
+        )
+    )
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: "Open" in shown["rows"])
+    shell.normal()
+    shell.down_to("Open")
+
+
+def steers(address: str) -> set[Path]:
+    """Give every steer in a session's inbox, made where it has none yet."""
+    inbox = STEER / address
+    inbox.mkdir(parents=True, exist_ok=True)
+    return set(inbox.glob("*.json"))
+
+
+def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
+    shell: Shell,
+) -> None:
+    """A room's file look whose copy couldn't be written opens nothing, and isn't seen.
+
+    One that only shows him its file was answered as seen the moment Open was pressed,
+    whatever became of the write: its session was told he read words that never reached
+    his screen (#9420's round). Its foot says nothing opened now, no answer goes, and once
+    the copy can be written its Open opens it and says he saw it. A second look carrying
+    the same words opens a copy of its own: one writer kept for every copy wrote nothing
+    for words it had just written, whatever the file's name.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    words = "The same words, twice.\n"
+    just = [{"value": "seen", "label": "Just See"}]
+    for address, title in (("SHOWER", "First Showing"), ("SHOWN2", "Second Showing")):
+        look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
+        wants = {
+            "kind": "approval",
+            "since": since,
+            "said": f"Look: {title}",
+            "asked": "Open: /home/room/notes.txt",
+            "ask": {"look": look, "choices": just},
+        }
+        lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    stamp = since.replace(":", "-")
+    first = runtime / f"quickshell-look-want-SHOWER-approval-{stamp}.txt"
+    second = runtime / f"quickshell-look-want-SHOWN2-approval-{stamp}.txt"
+    # A folder where its copy goes is a file that can't be written.
+    first.mkdir()
+    steered = steers("SHOWER")
+    before = opened_before()
+    unwritten = "its file's copy couldn't be written here, so nothing opened"
+    try:
+        on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        shell.send_key("ret")
+        # Said as the launcher shut, so its next opening says it, before any key of his.
+        shell.launcher_closed()
+        shell.as_account(shell.ipc("collection", "on"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: unwritten in foot(shown))
+        shell.close_launcher()
+        assert opened_before() == before, f"an unwritten copy opened {opened_before()}"
+        assert steers("SHOWER") == steered, f"an unopened look was answered: {steers('SHOWER')}"
+        first.rmdir()
+        on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        shell.send_key("ret")
+        assert opened_since(before) == [str(first)], opened_before()
+        deadline = time.monotonic() + 10
+        while steers("SHOWER") == steered:
+            assert time.monotonic() < deadline, "a look whose copy opened was never said seen"
+            time.sleep(0.1)
+        shell.launcher_closed()
+        once = opened_before()
+        on_a_looks_open(shell, "To Read", "Second Showing", "a copy of its file, written here")
+        shell.send_key("ret")
+        assert opened_since(once) == [str(second)], opened_before()
+        assert second.read_text() == words, f"the second copy reads {second.read_text()!r}"
+    finally:
+        for address in ("shower", "shown2"):
+            (PRESENCE / f"{address}.json").unlink(missing_ok=True)
+        if first.is_dir():
+            first.rmdir()
+        first.unlink(missing_ok=True)
+        second.unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-shower")
+        left_the_node("s-shown2")
 
 
 def talks(inbox: Path) -> list[Path]:
