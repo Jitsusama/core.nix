@@ -11070,9 +11070,12 @@ and closed at nothing but Ctrl+C). A join that is its hold's own
 program is sent no signal by its terminal, and a terminal an SSH
 that ended put back took Ctrl+C as its signal's key and handed
 nothing on: there the join has the terminal hand each key over as
-it is typed, none echoed and none taken for a signal's, and leaves
-it so, the next SSH setting it as it needs (10 December 2026, when
-Ctrl+C closed no such window). It hears
+it is typed, none echoed and none taken for a signal's (10 December
+2026, when Ctrl+C closed no such window), and puts it back as it
+was, what was typed and not read dropped, before `WORDS` run again
+and as a wait on a carry ends: left so, a Ctrl+C typed between
+tries was kept for the next SSH and reached the far session, and
+the far terminal began with the same modes. It hears
 keys from the
 moment the join has ended, dropping what was typed before, so
 Ctrl+C or Ctrl+D closes it in the 2 seconds before it says it stays
@@ -11231,7 +11234,9 @@ nothing to say which session it had been (9 December 2026). One
 that said the session is still listed nowhere watches the node on
 as it stays, asking nothing more, and follows the session whenever
 it is listed on another machine, since a carry may land later than
-the wait stood (10 December 2026). A node
+the wait stood (10 December 2026); once the node says it `ended`
+and not parked the join says so as above and ends, as while it
+waited. A node
 that says no records at an ask after the first is asked again as
 above. As its last window goes while it still waits, the join is
 handed back to its holder, to wait there as above, and its own
