@@ -19727,7 +19727,11 @@ too change while a cell lives),
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
 receptor's `counts` and how many units are `wanted` of it, the
-`networks` it joined, and a session's `woven`: the name of the network
+`networks` it joined, a session's `doubles` (only where there are
+any, the other living sessions working on its quest, by id, the least
+first, as [Doubles](#doubles) says; they move as presences do, so
+they too change while a cell lives), and a session's `woven`: the
+name of the network
 of ties this node's weaving names it among, as that `woven` record is
 keyed, said whether or not a `ties.<name>` network formed of it here,
 and left out for a session tied closely to nobody. It moves as the
@@ -20498,7 +20502,8 @@ source it senses, as [Receptors](#receptors) says; its live fields are
 
 The `forage` kind holds each forage of this machine's cells, keyed by
 the cell's address, as [Forages](#forages) says; its live fields are
-`purpose`, `status`, `documents`, `waits` and `lineage`.
+`purpose`, `status`, `documents`, `waits`, `lineage`, `serves`,
+`relies`, `doubles` and `borrows`.
 
 The `hypha` kind holds each quest this machine's quest store holds,
 keyed by the quest's id, as [Hyphae](#hyphae) says; its live fields
@@ -22306,11 +22311,13 @@ does.
 | --- | --- |
 | `cell`, `session`, `machine` | the cell, by its address, its session's id, and the machine it runs on |
 | `quest` | the quest its purpose is written in, by id |
-| `purpose` | the first sentence of the quest's Summary in its own words, at most 280 characters, or null |
+| `purpose` | the first sentence of the quest's Summary in its own words, at most 280 characters, or null; left out where `borrows` is said |
 | `status` | the quest's status, such as `active` |
 | `documents` | each of its documents: `id`, `kind`, `title`, `stage`, and how many steps are `ticked` and `open` |
 | `waits` | only when there are any, what the quest waits on its person for: `id`, `title`, `why`, `minutes`, `when`, whether it's `ready`, and when it was `raised` |
 | `lineage` | `started_by`, the cell this node's book of starts names as its hold's starter, else the orchestrator its presence names; beside one, `started_by_from`, `book` when this node's book of starts holds that start, else `presence`; `split_from`, the cell its presence says it split from, kept only as an address; only when there are any, `split_into`, the cells its presence says it split into; and `parent`, the quest its own sits under |
+| `doubles` | only when there are any, the other living sessions working on its quest now, of any machine, by id, the least first, as [Doubles](#doubles) says |
+| `borrows` | only where another of its quest's living sessions holds it, that one's cell, by address, whose forage says the quest's `purpose` in its place |
 | `serves`, `relies` | only when there are any, the needs its presence says it took from other cells, and handed them: each `cell`, by address, `need`, what it was about, and `since`, an ISO time. A `need` is drawn on one line and cleaned as `for` is, its joiners capped at three in a run alike, though it keeps any noncharacter and is trimmed only of whitespace, then cut to its first 280 characters and cleaned and trimmed again, so it ends in no space, no joiner or non-joiner left joining nothing and no Khmer coeng with no letter to subscript, cut or not; a need left with nothing then passes its join over |
 
 The node works out `started_by` and `started_by_from` itself and never
@@ -22326,6 +22333,29 @@ reads `presence` or has no starter. Of `split_into`, `serves` and
 `relies`, an entry that names no cell by address, says no need or
 dates it at no ISO time is passed over alone, and at most 64 of each
 are kept.
+
+#### Doubles
+
+Every cell is meant to have a purpose of its own, so where more than
+one living session works on one quest the node flags it and refuses
+none. A session lives while it runs, busy or idle, and its presence
+doesn't say it parked; one ended or parked is no double. Identity is
+the session's id, so one id on two machines, as a carry's two places
+are, is one cell moving and never a double. Each of the living cells
+says the others' ids as `doubles`, on its forage and on its `cell`
+record. A forage is served by its cell's own node alone, but the
+`cell` record is made of every session a node holds, whatever machine
+runs it, so home's node, which holds every session of the realm, says
+every double in it. The quest's `purpose` is said on one forage alone,
+its holder's: of the living sessions, one that declares a subject,
+else any, and of several the least by its machine and then its id.
+Each other forage says the holder's cell as `borrows` in its place.
+Each node judges by the sessions it holds, so a room that hears no
+room beside it says fewer doubles than home, and two nodes may name
+different holders: home's reading is the whole one. Both fields move
+as presences do, with nothing asked of anyone. A reader from before
+them passes them over, as it does any field it doesn't know, and draws
+a forage that borrows as one whose quest says no purpose yet.
 
 A quest's id names a folder in the store, so one that isn't a plain
 name of letters, digits, `-` and `_` is read as nothing, and a file is

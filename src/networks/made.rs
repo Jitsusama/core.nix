@@ -281,6 +281,7 @@ impl Mycelium {
             cell.networks.truncate(kept);
         }
         sessions.sort_by(|one, other| one.since.cmp(&other.since).then(one.name.cmp(&other.name)));
+        super::doubled::flag(&mut sessions);
         let mut networks = joined(teams, &sessions, &quests, &formed);
         networks.push(machines_network(machines, &sessions));
         let names: BTreeSet<&str> = networks.iter().map(|each| each.name.as_str()).collect();
@@ -376,6 +377,7 @@ fn bare(name: String, is: Is) -> Cell {
         machine: None,
         since: None,
         quest: None,
+        doubles: None,
         started_by: None,
         started_by_from: None,
         made_by: None,
@@ -954,6 +956,7 @@ fn session_cell(session: &Value) -> Option<Cell> {
             None => text("since"),
         },
         quest: text("quest"),
+        doubles: None,
         started_by_from: started_by.as_ref().map(|(_, from)| *from),
         started_by: started_by.map(|(by, _)| by),
         made_by: made_by(session),

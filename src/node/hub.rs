@@ -222,6 +222,78 @@ pub fn talked<S: BuildHasher>(
     Some(talked).filter(|talked| !talked.is_empty())
 }
 
+/// A quest more than one living session works on at once, as the
+/// sessions a node holds say ([`doubles`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Doubled {
+    /// The living sessions working on it, by id, the least first.
+    pub ids: Vec<String>,
+    /// The one of them that holds it, by id: its forage alone says the
+    /// quest's purpose.
+    pub holder: String,
+    /// The one that holds it, by its address, which the others' forages
+    /// name as whose purpose they borrow.
+    pub holder_address: String,
+}
+
+impl Doubled {
+    /// The others of `id`'s double, by id, the least first.
+    #[must_use]
+    pub fn others(&self, id: &str) -> Vec<String> {
+        self.ids
+            .iter()
+            .filter(|each| *each != id)
+            .cloned()
+            .collect()
+    }
+}
+
+/// The quests among `sessions`, by id, that more than one living
+/// session works on: each is flagged, and none refused. A session lives
+/// while it runs, busy or idle, and its presence doesn't say it parked.
+/// One id is one session wherever it runs, so the two places of a carry
+/// make no double. Its holder is one that declares a subject, as
+/// [`holds`] reads, else any; of several, the least by its machine and
+/// then its id, as [`one_each`] keeps one of a name. Each node judges by
+/// the sessions it holds, so a room that hears no room beside it says
+/// fewer doubles than home, and two nodes may name different holders.
+#[must_use]
+pub fn doubles(sessions: &[Session]) -> HashMap<String, Doubled> {
+    let mut living: HashMap<&str, Vec<&Session>> = HashMap::new();
+    for session in sessions.iter().filter(|session| lives(session)) {
+        if let Some(quest) = session.quest.as_deref() {
+            living.entry(quest).or_default().push(session);
+        }
+    }
+    living
+        .into_iter()
+        .filter(|(_, sessions)| sessions.len() > 1)
+        .filter_map(|(quest, sessions)| {
+            let holder = sessions.iter().min_by(|one, other| {
+                (!holds(one), &one.machine, &one.id).cmp(&(
+                    !holds(other),
+                    &other.machine,
+                    &other.id,
+                ))
+            })?;
+            let mut ids: Vec<String> = sessions.iter().map(|session| session.id.clone()).collect();
+            ids.sort();
+            let doubled = Doubled {
+                ids,
+                holder: holder.id.clone(),
+                holder_address: holder.address.clone(),
+            };
+            Some((quest.to_owned(), doubled))
+        })
+        .collect()
+}
+
+/// Whether `session` runs, busy or idle, and its presence doesn't say
+/// it parked: what makes it one of a double.
+fn lives(session: &Session) -> bool {
+    matches!(session.state, State::Busy | State::Idle) && session.presence["state"] != "parked"
+}
+
 /// Each declared subject's hubs, by key, a subject read by
 /// [`networks::subject_key`] so two cells saying it differently hold the
 /// same one, as the cap counts it. Holders at one address, in any case,

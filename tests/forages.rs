@@ -145,6 +145,8 @@ fn cell(n: usize) -> Cell {
         split_into: Vec::new(),
         serves: Vec::new(),
         relies: Vec::new(),
+        doubles: Vec::new(),
+        borrows: None,
     }
 }
 

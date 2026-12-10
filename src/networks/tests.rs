@@ -1881,8 +1881,9 @@ fn json_lines_say_each_network_then_each_cell() {
                "window": "π - Kelp's q… - skiff", "standing": "needs-you",
                "doing": "Which tide?", "asks": "Which tide?", "machine": "skiff",
                "since": "2026-11-12T15:00:00.002Z", "quest": "QEST-20261112-HARBOR",
+               "doubles": ["01a1d045-d581-7000-8000-000000000000"],
                "networks": ["orchestration.kelp01", "repo.skiff"]}),
-        "a session cell whole"
+        "a session cell whole, the busy one living on its quest too"
     );
     assert_eq!(
         lines[9],

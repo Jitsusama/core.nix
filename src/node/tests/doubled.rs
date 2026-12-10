@@ -1,0 +1,280 @@
+//! The tests of a quest that more than one living session works on at
+//! once: the node flags the double on each of their cells and their
+//! forages, never refusing either, and serves the quest's purpose on
+//! one forage alone, the others saying whose they borrow. A lead's word
+//! of 9 December 2026, on the person's that every cell has a purpose of
+//! its own.
+
+use super::*;
+
+/// The quest each session here works on.
+const QUEST: &str = "QEST-20261209-OARSMN";
+
+/// What its README's Summary says first.
+const PURPOSE: &str = "Oars row the harbour.";
+
+/// Skiff holding `here`, each a session id, its address, more of its
+/// presence and whether it lives, and `kestrel`'s living sessions as a
+/// link carried them, each working on [`QUEST`], whose README is
+/// written under `dir` and read onto the node's shelf.
+fn skiff_rowing(
+    dir: &Path,
+    here: &[(&str, &str, Value, bool)],
+    kestrel: &[(&str, &str)],
+) -> (Shared<Memory>, Memory) {
+    let store = Memory::default();
+    let at = jiff::Timestamp::now().to_string();
+    for (session, address, more, lives) in here {
+        let mut said = json!({"session": session, "addresses": [address], "groups": [],
+               "busy": true, "state": "working", "quest": QUEST, "at": at});
+        for (field, value) in more.as_object().into_iter().flatten() {
+            said[field] = value.clone();
+        }
+        store.start_here(session, said, *lives);
+    }
+    for (session, address) in kestrel {
+        let said = json!({"session": session, "addresses": [address], "groups": [],
+               "busy": true, "state": "working", "quest": QUEST, "at": at});
+        store.start_elsewhere(session, "kestrel", said);
+    }
+    let quests = dir.join("quests");
+    let folder = quests.join(QUEST);
+    fs::create_dir_all(folder.join("plans")).expect("its folders");
+    fs::write(
+        folder.join("README.md"),
+        format!(
+            "---\nid: {QUEST}\nstatus: active\n---\n# Row\n\n## Summary\n\n{PURPOSE} Then back.\n"
+        ),
+    )
+    .expect("its README");
+    let processes = Processes::Folder("/nowhere/proc".into());
+    let shared = holding_skiff(dir, store.clone(), None, processes);
+    assert!(
+        shared
+            .forages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .read(&quests, QUEST),
+        "the quest is read onto the shelf"
+    );
+    shared.read_sessions();
+    (shared, store)
+}
+
+/// The records of `kind` the node at `shared` holds, each as it says it.
+fn said(shared: &Shared<Memory>, kind: &str) -> BTreeMap<String, Value> {
+    daemon::Holds::records(shared, kind)
+        .expect("its records")
+        .into_iter()
+        .map(|(key, record)| (key, record.value().clone()))
+        .collect()
+}
+
+// Two living sessions of one quest: each says the other's id, and the
+// one that declares a subject, the holder the hubs judge, is served
+// the purpose; the other borrows it, though its id is the least.
+#[tokio::test]
+async fn two_living_sessions_of_one_quest_each_say_the_other_and_the_holder_keeps_the_purpose() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = [
+        ("s-oar1", "OAR001", json!({}), true),
+        (
+            "s-oar2",
+            "OAR002",
+            json!({"subjects": ["harbour:tides"]}),
+            true,
+        ),
+    ];
+    let (shared, _store) = skiff_rowing(dir.path(), &here, &[]);
+    let forages = said(&shared, forage::KIND);
+    let (holder, borrower) = (&forages["forage:OAR002"], &forages["forage:OAR001"]);
+    assert_eq!(
+        (
+            &holder["purpose"],
+            holder.get("borrows"),
+            &holder["doubles"]
+        ),
+        (&json!(PURPOSE), None, &json!(["s-oar1"])),
+        "the holder keeps the purpose and says its double: {holder}"
+    );
+    assert_eq!(
+        (
+            borrower.get("purpose"),
+            &borrower["borrows"],
+            &borrower["doubles"]
+        ),
+        (None, &json!("OAR002"), &json!(["s-oar2"])),
+        "the other borrows the holder's and says its double: {borrower}"
+    );
+    let cells = said(&shared, cell::KIND);
+    assert_eq!(
+        (
+            &cells["cell:OAR001"]["doubles"],
+            &cells["cell:OAR002"]["doubles"]
+        ),
+        (&json!(["s-oar2"]), &json!(["s-oar1"])),
+        "each cell says its double too"
+    );
+}
+
+// Where none declares a subject, the holder is the least by its machine
+// and then its id, as the hubs keep one of a name.
+#[tokio::test]
+async fn where_none_holds_a_subject_the_least_by_machine_and_id_keeps_the_purpose() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = [
+        ("s-oar2", "OAR002", json!({}), true),
+        ("s-oar1", "OAR001", json!({}), true),
+    ];
+    let (shared, _store) = skiff_rowing(dir.path(), &here, &[]);
+    let forages = said(&shared, forage::KIND);
+    assert_eq!(
+        (
+            &forages["forage:OAR001"]["purpose"],
+            &forages["forage:OAR002"]["borrows"],
+        ),
+        (&json!(PURPOSE), &json!("OAR001")),
+        "the least id keeps it: {forages:?}"
+    );
+}
+
+// A session that ended, or parked, is no double, nor the holder though
+// it declares a subject and has the least id: of the two left living,
+// each says the other alone, and the one that declares keeps the
+// purpose.
+#[tokio::test]
+async fn a_session_ended_or_parked_makes_no_double() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = [
+        ("s-oar1", "OAR001", json!({}), false),
+        (
+            "s-oar2",
+            "OAR002",
+            json!({"subjects": ["harbour:tides"]}),
+            false,
+        ),
+        ("s-oar3", "OAR003", json!({"state": "parked"}), true),
+        ("s-oar4", "OAR004", json!({}), true),
+        (
+            "s-oar5",
+            "OAR005",
+            json!({"subjects": ["harbour:oars"]}),
+            true,
+        ),
+    ];
+    let (shared, _store) = skiff_rowing(dir.path(), &here, &[]);
+    let forages = said(&shared, forage::KIND);
+    let living = &forages["forage:OAR004"];
+    assert_eq!(
+        (
+            living.get("purpose"),
+            &living["borrows"],
+            &living["doubles"]
+        ),
+        (None, &json!("OAR005"), &json!(["s-oar5"])),
+        "only the living are doubles, and only they hold: {living}"
+    );
+    let cells = said(&shared, cell::KIND);
+    assert_eq!(
+        &cells["cell:OAR004"]["doubles"],
+        &json!(["s-oar5"]),
+        "nor does its cell name one gone: {}",
+        cells["cell:OAR004"]
+    );
+    let parked = &forages["forage:OAR003"];
+    assert_eq!(
+        (
+            &parked["purpose"],
+            parked.get("borrows"),
+            parked.get("doubles")
+        ),
+        (&json!(PURPOSE), None, None),
+        "one parked keeps its own purpose and names no double: {parked}"
+    );
+    // Where one gone is still served a forage or said as a cell, it
+    // names no double there either.
+    for gone in ["OAR001", "OAR002", "OAR003"] {
+        if let Some(forage) = forages.get(&format!("forage:{gone}")) {
+            assert!(
+                forage.get("doubles").is_none() && forage.get("borrows").is_none(),
+                "{gone} is no double: {forage}"
+            );
+        }
+        if let Some(cell) = cells.get(&format!("cell:{gone}")) {
+            assert!(
+                cell.get("doubles").is_none(),
+                "{gone}'s cell names no double: {cell}"
+            );
+        }
+    }
+}
+
+// A double whose other half runs on another machine is said on both
+// cells by the node that holds both, which is how home says every
+// double of the realm; the forage here borrows from the cell there,
+// the least by machine.
+#[tokio::test]
+async fn a_double_elsewhere_is_said_on_both_cells_and_borrowed_from_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = [("s-oar1", "OAR001", json!({}), true)];
+    let (shared, _store) = skiff_rowing(dir.path(), &here, &[("s-oar2", "OAR002")]);
+    let cells = said(&shared, cell::KIND);
+    assert_eq!(
+        (
+            &cells["cell:OAR001"]["doubles"],
+            &cells["cell:OAR002"]["doubles"]
+        ),
+        (&json!(["s-oar2"]), &json!(["s-oar1"])),
+        "both cells say the double"
+    );
+    let forages = said(&shared, forage::KIND);
+    let here = &forages["forage:OAR001"];
+    assert_eq!(
+        (here.get("purpose"), &here["borrows"], &here["doubles"]),
+        (None, &json!("OAR002"), &json!(["s-oar2"])),
+        "the forage here borrows kestrel's: {here}"
+    );
+}
+
+// The flag moves as presence moves: once one of the two ends, the
+// other says no double and is served the purpose again, with nothing
+// asked of anyone.
+#[tokio::test]
+async fn a_double_goes_once_one_of_its_two_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = [
+        ("s-oar1", "OAR001", json!({}), true),
+        (
+            "s-oar2",
+            "OAR002",
+            json!({"subjects": ["harbour:tides"]}),
+            true,
+        ),
+    ];
+    let (shared, store) = skiff_rowing(dir.path(), &here, &[]);
+    assert_eq!(
+        said(&shared, forage::KIND)["forage:OAR001"]["borrows"],
+        json!("OAR002"),
+        "it borrows while both live"
+    );
+    let ended = json!({"session": "s-oar2", "addresses": ["OAR002"], "groups": [],
+           "busy": false, "state": "working", "quest": QUEST,
+           "at": jiff::Timestamp::now().to_string()});
+    store.start_here("s-oar2", ended, false);
+    shared.read_sessions();
+    let forage = &said(&shared, forage::KIND)["forage:OAR001"];
+    assert_eq!(
+        (
+            &forage["purpose"],
+            forage.get("borrows"),
+            forage.get("doubles")
+        ),
+        (&json!(PURPOSE), None, None),
+        "the one left keeps its own: {forage}"
+    );
+    assert_eq!(
+        said(&shared, cell::KIND)["cell:OAR001"].get("doubles"),
+        None,
+        "and its cell says no double"
+    );
+}
