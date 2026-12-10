@@ -16633,11 +16633,11 @@ the machines its last read that read the book named, a read that
 ended past its time or passed over a torn line among them, and
 names those where the book isn't read as the answer is made: none
 where it has read none since it started, one released since among
-them still, and one made since not. The why stays in the node's log, said once a cause
-and again once the book has read whole between. A later node may say
-another word: a reader shows it as it was given and fails no
-answer for one. A make kept before makes named their realm is
-named with the realm's own.
+them still, and one made since not. The why stays in the node's
+log, said once a cause and again once the book has read whole
+between. A later node may say another word: a reader shows it as
+it was given and fails no answer for one. A make kept before makes
+named their realm is named with the realm's own.
 
 Known wrong: the `list` and the `stop` are two asks, so a room
 stopped by name between them is kept as stopped by the node; a
