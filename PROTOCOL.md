@@ -10826,13 +10826,22 @@ last of those listed as the watch begins, or else the first said
 after. No two such watches stand at once. One that ended with none
 listed, the node or the watch gone, as each time the node is
 replaced, is made again 30 seconds on and as many seconds more, none
-to 29, as are left of the join's process number divided by 30: the
-joins whose watches a node's going ended come back over half a
-minute and not at once, each no oftener than once in 30 seconds
-while the node stays away, and a node that serves no watch is asked
-no more before the join's next try. Nothing is said of a watch that
-ended: what shows it is the window opened next joining where the
-session went. The watch is let
+to 29, as are left of the join's process number, mixed, divided by
+30: the joins whose watches a node's going ended come back over half
+a minute and not at once, each such watch asked no oftener than once
+in 30 seconds while the node stays away. The number is mixed first
+since joins opened in one go have numbers a like stride apart, which
+can put plain remainders on a few instants; mixed, they fall as
+chance would have them, some still sharing one. A node that serves
+no watch is asked no more before the join's next try. A session
+whose seat can't be written, one this watch listed or one the join
+saw as it waited for a window, is written again after the same wait
+and seconds more, and so on while a window stays on the hold, of the
+id the join has in hand: the node is asked nothing for it. Until it
+is written the join started next knows the session kept before it,
+or none, as below. Nothing is said of a watch that ended or a seat
+unwritten: what shows it is the window opened next joining the
+machine its session has left. The watch is let
 go where the join comes to wait for a window, when the watch it
 waits by sees the same, and that watch reads what the node has
 already said before the join looks whether a window opened: a
@@ -10855,9 +10864,9 @@ that kept nothing, as one whose window closed before the node listed
 its session, or whose node serves no watch, leaves the join after it
 to follow nothing that left the hold before it began. A session
 that ended while no watch stood is never said to have left, and its
-join waits until a window opens. A watch that ends is asked again
-after 30 seconds, and a node that answers the ask otherwise is asked
-no more. The holder
+join waits until a window opens. The watch a waiting join keeps,
+once it ends, is asked again after 30 seconds, and a node that
+answers that ask otherwise is asked no more. The holder
 there counts each join as a terminal: on 9 December 2026 a session
 no terminal ever joined read as joined once it was carried, and as a
 window lost once its hold here ended. A record that says no `joined`
