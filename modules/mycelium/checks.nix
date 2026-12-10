@@ -9022,6 +9022,8 @@ onLinux {
                       "        let kept = match fs::read_to_string(self.carry_from(from, id).join(TAKEN_BACK)) {"
                       "            let since = self.carry_from(&name, id).join(GIVEN_SINCE);"
                       "        let pair = self.carry_from(worker, id);"
+                      "        let kept = fs::read_to_string(self.carry_from(worker, id).join(ABOVE));"
+                      "        let pair = self.carry_from(worker, id);"
                       "        let noted = || fs::read(self.carry_from(worker, id).join(CARRYS_GIFT));"
                       "        let pair = self.carry_from(worker, id);"
                       "        let mark = skiff.places.carry_from(\"tern\", QUEST).join(CARRY_HOME);"
@@ -9068,6 +9070,8 @@ onLinux {
                     says = "\"siblings\"";
                     lines = [
                       "        self.state.join(\"siblings\").join(machine).join(id)"
+                      "        let workers = match fs::read_dir(self.state.join(\"siblings\")) {"
+                      "        let pairs = match fs::read_dir(self.state.join(\"siblings\").join(worker)) {"
                       "        let siblings = self.state.join(\"siblings\");"
                       "        let quests = match fs::read_dir(self.state.join(\"siblings\").join(machine)) {"
                       "        let siblings = self.state.join(\"siblings\");"
