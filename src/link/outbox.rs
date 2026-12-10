@@ -849,7 +849,11 @@ mod tests {
             "command": ["pi-carry", "arrive", QUEST],
         }))
         .expect("a start");
-        Frame::Start { ask, start }
+        Frame::Start {
+            ask,
+            start,
+            within: None,
+        }
     }
 
     /// A carry of `quest`, which must find that quest's files written.

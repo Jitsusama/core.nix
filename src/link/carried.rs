@@ -349,6 +349,14 @@ impl Carried {
 struct Handed {
     ask: u64,
     asked: Carried,
+    /// How many milliseconds more a start's asker waits for its
+    /// answer, as the node hands it, where it waits only so long:
+    /// the link says what is left of it on the start's frame
+    /// ([`Ask::until`]). Left out of any other ask, and where the
+    /// asker says no wait; a link built before 10 December 2026
+    /// drops it unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    within: Option<u64>,
 }
 
 /// The link's answer to the ask of that number, as the other end gave it.
@@ -653,7 +661,12 @@ impl Handing<'_> {
     /// Hands the link `ask` under the next number, or answers it here
     /// where the link is too old to read it.
     async fn hand(&mut self, ask: Ask, writing: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
-        let Ask { asked, answer, .. } = ask;
+        let Ask {
+            asked,
+            answer,
+            until,
+            ..
+        } = ask;
         let machine = self.machine;
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
@@ -667,7 +680,12 @@ impl Handing<'_> {
         if matches!(asked, Carried::Take { .. } | Carried::Carry { .. }) {
             self.run_on.insert(ask);
         }
-        write(writing, &ToLink::Handed(Box::new(Handed { ask, asked }))).await?;
+        // Only a start's frame says the wait, so only a start's
+        // line does.
+        let starts = matches!(asked, Carried::Start(_) | Carried::Reopen(_));
+        let within = until.filter(|_| starts).map(Ask::left);
+        let handed = Handed { ask, asked, within };
+        write(writing, &ToLink::Handed(Box::new(handed))).await?;
         self.unanswered.insert(ask, answer);
         match askers {
             Some(Askers::Lent(lent)) => {
@@ -1082,10 +1100,11 @@ async fn carry(
                 let Some(Some(line)) = line.transpose()? else { return Ok(()) };
                 let said = serde_json::from_str(&line)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-                let Some(Handed { ask, asked }) = readers.told(said) else { continue };
+                let Some(Handed { ask, asked, within }) = readers.told(said) else { continue };
                 let (asked, pieces) = asked.asked();
                 let (answer, answered) = oneshot::channel();
-                if asks.send(Ask::of(asked, answer)).is_err() {
+                let asking = Ask::waited_on(asked, answer, within);
+                if asks.send(asking).is_err() {
                     // The link has ended, and its asking ends with it.
                     return Ok(());
                 }
@@ -2108,6 +2127,7 @@ mod tests {
             let Handed {
                 ask,
                 asked: Carried::Lend(asked),
+                ..
             } = *handed
             else {
                 panic!("the node handed what isn't a lend: {line}");
@@ -2247,6 +2267,7 @@ mod tests {
         let handed = ToLink::Handed(Box::new(Handed {
             ask: 7,
             asked: Carried::Lend(lend()),
+            within: None,
         }));
         write(&mut writing, &handed)
             .await
@@ -2625,6 +2646,7 @@ mod tests {
         let Handed {
             ask,
             asked: Carried::Run(asked),
+            ..
         } = *handed
         else {
             panic!("the node handed what isn't a run: {crossed}");
@@ -2987,6 +3009,7 @@ mod tests {
         let handed = ToLink::Handed(Box::new(Handed {
             ask: 7,
             asked: Carried::Run(a_run()),
+            within: None,
         }));
         write(&mut writing, &handed)
             .await
@@ -3169,6 +3192,7 @@ mod tests {
         let handed = ToLink::Handed(Box::new(Handed {
             ask,
             asked: asked_of,
+            within: None,
         }));
         write(writing, &handed).await.expect("the node hands it");
         let Some(Ask { answer, .. }) = tokio::time::timeout(PATIENCE, asked.recv())
@@ -3208,7 +3232,13 @@ mod tests {
         write(&mut writing, &Reply::Ok(Response::Carrying))
             .await
             .expect("the node answers");
-        let handed = |ask, asked| ToLink::Handed(Box::new(Handed { ask, asked }));
+        let handed = |ask, asked| {
+            ToLink::Handed(Box::new(Handed {
+                ask,
+                asked,
+                within: None,
+            }))
+        };
         write(&mut writing, &handed(7, Carried::Run(a_run())))
             .await
             .expect("the node hands it");
