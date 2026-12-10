@@ -788,8 +788,9 @@ areas sharing one would hide one from a reader:
   by and its filesystem makes one though a boot numbered its device
   anew, and on a filesystem a boot makes anew by the number and the
   kind alone; another number, another kind, another filesystem's id
-  or only part of those makes nothing; the session is told when; and
-  a folder unmade for another cause is said again with that cause.
+  or only part of those makes nothing, each said in its own words;
+  the session is told when; and a folder unmade for another cause is
+  said again with that cause.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,

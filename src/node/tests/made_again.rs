@@ -356,3 +356,71 @@ async fn a_gone_folder_left_unmade_for_another_cause_is_said_again_with_that_cau
         "the new why is said: {said}"
     );
 }
+
+// A hand that finds a session left for want of its folder reads the
+// log for why none was made. Each cause the folder's place is not
+// vouched for by is said in its own words, so the hand knows whether
+// a disk is yet to be laid or the line is one to take away.
+#[tokio::test]
+async fn each_cause_a_gone_folders_place_is_not_vouched_for_by_is_said_in_its_own_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path().canonicalize().expect("its whole path");
+    let skiff = booted(&dir);
+    let before = crate::lines::said().len();
+    let here = stood_whole(&dir);
+    let anew = [TMPFS, RAMFS].contains(&here["kind"].as_i64().expect("a kind"));
+    let mut another = here.clone();
+    another["inode"] = json!(here["inode"].as_u64().expect("a number") + 1);
+    let mut part = here.clone();
+    part.as_object_mut().expect("words").remove("kind");
+    let mut melted = here.clone();
+    melted["kind"] = json!(if here["kind"] == json!(TMPFS) {
+        RAMFS
+    } else {
+        TMPFS
+    });
+    let mut causes = vec![
+        (
+            "w01",
+            another,
+            "the folder it lay in is another folder than when its line was kept, by the \
+             number it goes by, so the disk it was on may yet be laid there",
+        ),
+        (
+            "w02",
+            part,
+            "its line keeps only part of where the folder it lay in stood",
+        ),
+        (
+            "w03",
+            melted,
+            "the folder it lay in is on another kind of filesystem than when its line was \
+             kept, so the one it was on may yet be laid there",
+        ),
+    ];
+    if !anew && here["filesystem"] != json!(0) {
+        let mut elsewhere = here.clone();
+        elsewhere["filesystem"] = json!(here["filesystem"].as_u64().expect("an id") ^ 1);
+        causes.push((
+            "w04",
+            elsewhere,
+            "the folder it lay in is on another filesystem than when its line was kept, so \
+             the disk it was on may yet be laid there",
+        ));
+    }
+    for (id, stood, why) in causes {
+        let gone = dir.join(id);
+        let line = json!({"ran": "none", "folder": gone, "cwd": gone, "stood": stood});
+        assert!(
+            refused_unmade(&skiff, &dir, id, &line).await,
+            "nothing is made: {why}"
+        );
+        let said = crate::lines::said()[before..].join("\n");
+        let told = format!(
+            "the folder {} of s-{id}, which the boot before this one ended in the hold {id}, \
+             is gone and isn't made again: {why}",
+            gone.display()
+        );
+        assert_eq!(said.matches(&told).count(), 1, "said once with why: {said}");
+    }
+}
