@@ -166,6 +166,26 @@ async fn what_a_dialled_link_says_held_twice_the_record_says_until_the_link_goes
     assert_eq!(held, none, "what the link said goes with it");
 }
 
+// A test lead's row of 10 December 2026: a link's word names what
+// it likes, and the record says it only of sessions held here.
+#[tokio::test(start_paused = true)]
+async fn a_session_a_link_says_held_twice_that_isnt_held_here_is_on_no_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7", "lane-9"]})).await;
+
+    let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &seven, PATIENCE).await;
+    assert_eq!(held, seven, "lane-7 alone, since skiff holds no lane-9");
+    assert_eq!(
+        shared.asks.twice().remove("lane-9"),
+        Some(vec!["kestrel".to_owned()]),
+        "though the link's word of it is kept as it was said"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_link_that_takes_the_place_of_another_to_its_machine_takes_its_word_with_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
