@@ -11,7 +11,8 @@
   its kind and where, never its message, and the rest run still; and a row asked to run once
   the launcher is gone waits with the rows asked before it, one asked with the launcher shut
   joining a closed frame or a moment waited for already and beginning neither again, one
-  asked with it up waiting for a closed frame afresh, the launcher's source held to ask that
+  asked with it up waiting for a closed frame afresh, rows held by a case left due to run
+  only by a row that joins their wait, the launcher's source held to ask that
   rule and to begin the moment again nowhere but at the frame's swap and at the end of the
   second a frame is waited for; and an opening says what its
   own work went on slowest first, and weighs the foot's room for Return's verbs again only once

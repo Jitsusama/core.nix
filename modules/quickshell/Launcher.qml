@@ -10011,6 +10011,7 @@ Scope {
     function runOnceGone(choice, shown, walkedAs) {
         pending = pending.concat([{ choice, walkedAs: walkedAs ?? null }]);
         const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);
+        goneDue = OnceGone.dueStill(waits, goneDue);
         if (waits === "frame") {
             closedFrame = false;
             later.stop();
@@ -10519,12 +10520,6 @@ Scope {
             root.idleHeld = held;
         }
 
-        // Have every arrow's move say what it spent, however quick, or
-        // only one that took long again (Arrowed.js's SAID_FROM), so a case
-        // reads the launcher's own sentence without making a move slow;
-        // only a shell that reports takes it, and another says it didn't.
-        // It answers with how long a move now takes to be said, so a case
-        // holds that it was set and set back without judging a move's time.
         // Holds the rows waiting for the launcher to be gone from running,
         // or lets them run, at once where their moment ended while they
         // were held; only a shell that reports takes it, and another says
@@ -10543,6 +10538,12 @@ Scope {
             return `${hold ? "held" : "let go"}, ${waiting}`;
         }
 
+        // Have every arrow's move say what it spent, however quick, or
+        // only one that took long again (Arrowed.js's SAID_FROM), so a case
+        // reads the launcher's own sentence without making a move slow;
+        // only a shell that reports takes it, and another says it didn't.
+        // It answers with how long a move now takes to be said, so a case
+        // holds that it was set and set back without judging a move's time.
         function arrowsSayEachMove(each: bool): string {
             if (!Options.reports) {
                 console.info("launcher: arrowsSayEachMove refused, as this shell doesn't report");
