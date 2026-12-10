@@ -2254,6 +2254,7 @@ trait Again: Send + 'static {
 mod kept {
     use std::io;
     use std::os::fd::AsFd;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::{Again, Size, on_end, size_of};
 
@@ -2263,6 +2264,9 @@ mod kept {
         /// The modes the end had as it was opened, none where they
         /// could not be read.
         modes: Option<rustix::termios::Termios>,
+        /// Whether a start was made on the end before, so the one
+        /// being made starts its program again.
+        started: AtomicBool,
     }
 
     impl ChildEnd {
@@ -2273,7 +2277,13 @@ mod kept {
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
             pty.resize(size_of(size)).map_err(io::Error::other)?;
             let modes = rustix::termios::tcgetattr(&pts).ok();
-            Ok((pty, Self { pts, modes }, Never))
+            let started = AtomicBool::new(false);
+            let end = Self {
+                pts,
+                modes,
+                started,
+            };
+            Ok((pty, end, Never))
         }
 
         /// Starts `command` on the end at `size`, which the end, never
@@ -2285,28 +2295,37 @@ mod kept {
         /// 2026). What was typed and not read is kept, as it was
         /// before: a person types on while a program starts again.
         ///
-        /// Its echo alone is left off where the last program left it
-        /// off. A program that draws each key itself, ended and
-        /// started again as a session moved in place is, takes a
-        /// while to turn the echo off again, and a terminal set
-        /// echoing meanwhile showed every key typed in that while as
-        /// stray words in the person's window, which nothing draws
-        /// over. The cost: a program that reads by the line and sets
-        /// no modes of its own, started after one that left the echo
-        /// off, reads each line and shows none of it, as it did
-        /// before the modes were set at all.
+        /// Its echo alone is set off at every start after the first.
+        /// A program that draws each key itself, ended and started
+        /// again as a session moved in place is, takes a while to
+        /// turn the echo off again, and a terminal set echoing
+        /// meanwhile showed every key typed in that while as stray
+        /// words in the person's window, which nothing draws over.
+        /// What the last run left says nothing of it: the runtime
+        /// under a pi sets the modes it found at its own start again
+        /// as it exits, so one that drew its own keys throughout left
+        /// the echo on (a run of 10 December 2026), and until then
+        /// the echo was kept off only where it was left off. A start
+        /// after the first is most often the same hold's program
+        /// coming back, since a holder starts again only after an
+        /// end it starts again on ([`super::hold`]); but it runs the
+        /// command its program named, or one named for it, where
+        /// there is one, and that one starts with the echo off too.
+        /// The cost: a program that reads by the line and sets no
+        /// modes of its own, started after the first, a shell named
+        /// to run next among them, reads each line and shows none of
+        /// it. Where the modes couldn't be read as the terminal was
+        /// opened none is set at any start.
         pub(super) fn start(
             &self,
             command: tokio::process::Command,
             _size: Size,
         ) -> io::Result<tokio::process::Child> {
-            use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+            use rustix::termios::{LocalModes, OptionalActions, tcsetattr};
+            let again = self.started.swap(true, Ordering::SeqCst);
             if let Some(opened) = &self.modes {
                 let mut modes = opened.clone();
-                // Unread, it is set echoing as it was opened.
-                let silent = tcgetattr(&self.pts)
-                    .is_ok_and(|now| !now.local_modes.contains(LocalModes::ECHO));
-                if silent {
+                if again {
                     modes
                         .local_modes
                         .remove(LocalModes::ECHO | LocalModes::ECHONL);
@@ -3957,24 +3976,33 @@ mod tests {
         );
     }
 
-    // A program that ended with its terminal echoing leaves the next
-    // start one that echoes: a line typed to the program started
-    // again is shown as it is typed, as a line reader that sets no
-    // modes of its own needs.
+    // A program that draws each key itself may put the terminal's
+    // echo back as it ends: the runtime under a pi sets the modes it
+    // found at its own start again as it exits, by code or by a
+    // signal it handles (a run of 10 December 2026). Started again,
+    // it takes a while to turn the echo off, and a holder that kept
+    // the echo off only where the last run left it off showed every
+    // key typed in that while as stray words in the person's window.
+    // So the stand-in ends as unkindly: it reads each key and shows
+    // none, then puts both back and ends by the signal.
     #[cfg(target_os = "linux")]
     #[tokio::test]
-    async fn keys_typed_to_a_program_started_again_are_shown_where_the_last_showed_them() {
+    async fn keys_typed_to_a_program_started_again_are_not_shown_though_the_last_put_its_echo_back()
+    {
         let root = tempfile::tempdir().expect("a temporary folder");
         let (dir, held, _holder) = holding_sh(root.path()).await;
         let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
         let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-        window.types("kill -USR2 $$\r").await;
+        window
+            .types("stty -icanon -echo; echo set $((40 + 2)); stty icanon echo; kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
         runs_anew(&dir, &mut changes, held.pid).await;
-        window.types("echo across $((5 + 6))\r").await;
-        window.sees("across 11").await;
+        window.types("echo across $((3 + 4))\r").await;
+        window.sees("across 7").await;
         assert!(
-            window.seen.contains("$((5 + 6))"),
-            "the line typed is shown by the terminal, as well as what it ran: {:?}",
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read and run, and the terminal shows none of it: {:?}",
             window.seen
         );
     }
@@ -4000,6 +4028,82 @@ mod tests {
         runs_anew(&dir, &mut changes, held.pid).await;
         window.types("echo across $((3 + 4))\r").await;
         window.sees("across 7").await;
+        assert!(
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read and run, and the terminal shows none of it: {:?}",
+            window.seen
+        );
+    }
+
+    // A hold's first start is on the terminal as it was opened: a
+    // line typed to it is shown by the terminal as it is typed.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn keys_typed_to_a_holds_first_program_are_shown() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("echo first $((5 + 6))\r").await;
+        window.sees("first 11").await;
+        assert!(
+            window.seen.contains("$((5 + 6))"),
+            "the line typed is shown by the terminal, as well as what it ran: {:?}",
+            window.seen
+        );
+    }
+
+    // A program killed while it read each key itself and showed none
+    // leaves both to the one started again, which reads by the line
+    // and has none of it shown: the echo alone stays off.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_line_typed_after_a_program_killed_reading_each_key_is_read_whole_and_not_shown() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -icanon -isig -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        let modes = "case \"$(stty -a)\" in *-icanon*|*-isig*) m=typed;; \
+                     *icanon*) m=lined;; *) m=unread;; esac";
+        window
+            .types(&format!("{modes}; echo modes $m $((3 + 4))\r"))
+            .await;
+        window.sees("modes lined 7").await;
+        assert!(
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read whole and run, and the terminal shows none of \
+             it: {:?}",
+            window.seen
+        );
+    }
+
+    // The echo stays off at every start after the first, not at the
+    // second alone: a run that set no modes of its own, started
+    // after one that turned the echo off, leaves the third start
+    // one that shows nothing typed either.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn keys_typed_at_a_third_start_are_not_shown_though_the_second_run_set_no_modes() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        let second = runs_anew(&dir, &mut changes, held.pid).await;
+        window
+            .types("echo second $((8 + 9)); kill -USR2 $$\r")
+            .await;
+        window.sees("second 17").await;
+        runs_anew(&dir, &mut changes, second).await;
+        window.types("echo third $((3 + 4))\r").await;
+        window.sees("third 7").await;
         assert!(
             !window.seen.contains("$((3 + 4))"),
             "the line typed is read and run, and the terminal shows none of it: {:?}",
