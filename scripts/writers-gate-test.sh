@@ -22,6 +22,11 @@
 # the shell that asked named for it, and that red-first's own word of
 # why a head isn't read as a taking back is kept, and no other's.
 #
+# Long because each case runs in the one repository and with the one
+# set of stand-ins made at the top, and the cases of the tip's
+# checkout lean on what the run before them left there: split, each
+# half would make them again.
+#
 #   writers-gate-test.sh RUN
 set -euo pipefail
 
