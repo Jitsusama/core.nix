@@ -18370,9 +18370,11 @@ impl<S: Store> Shared<S> {
     /// anything is kept where this machine shares no quest, as a
     /// session's own carry is, since no handover is read here then,
     /// and while the person's stop of agents' starts stands on this
-    /// machine or can't be told ([`Self::starts_as_an_agent`]): what
-    /// each gives is that no session is told to leave for a start
-    /// nothing would ask, or one the person stopped. The carry itself
+    /// machine or can't be told ([`Self::starts_as_an_agent`]), which
+    /// the carry reads at each of its judgings, so a stop made while
+    /// a room beside was asked is seen: what each gives is that no
+    /// session is told to leave for a start nothing would ask, or
+    /// one the person stopped. The carry itself
     /// refuses, before its keep too, a quest bound for a machine a
     /// person took it back from ([`Self::taken_back_from`]).
     async fn carry_and_on(
@@ -18381,7 +18383,6 @@ impl<S: Store> Shared<S> {
         reading: Option<&serde_json::Value>,
     ) -> Result<(), Unmade> {
         let shares = self.shares_to_carry()?;
-        self.starts_as_an_agent()?;
         let eased = self.carry_to_ease_or(chosen, reading).await?;
         self.carry_eased_on(eased, shares);
         Ok(())
@@ -21691,6 +21692,9 @@ impl<S: Store> Shared<S> {
         // Its sessions are read once the lock is held, so one carried or
         // in a turn since is seen.
         let _carrying = self.carrying.lock().await;
+        // Read at each judging, before anything is kept: the person
+        // may have stopped agents' starts while a room was asked.
+        self.starts_as_an_agent()?;
         let sessions = self.lock().state.sessions();
         let session = &chosen.session;
         let found = sessions

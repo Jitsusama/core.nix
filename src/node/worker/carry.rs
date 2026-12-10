@@ -39,7 +39,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -129,6 +129,12 @@ impl Going {
         }
         one.going = true;
         Ok(Self(key))
+    }
+
+    /// Whether this counts the carry of the seat in `hold`, a hold
+    /// of the node keeping its holds in `folder`.
+    fn counts(&self, folder: &Path, hold: &str) -> bool {
+        self.0.0 == folder && self.0.1 == hold
     }
 
     /// Keeps that the seat in `hold` was told to carry itself at
@@ -327,11 +333,17 @@ async fn answer<S: Store>(
     asked: Carrying,
 ) -> Reply {
     let mut first = Owing::default();
-    let came = judged(shared, by, &asked, &mut first).await;
+    // What counts its hold's one carry, from its first judging until
+    // this answers, and on until its carry ends where one is made:
+    // so across the ask of its room, which no lock is held for. A
+    // seat asking again meanwhile is refused here and costs that
+    // room no second ask, however many connections it opens.
+    let mut counted = None;
+    let came = judged(shared, by, &asked, (&mut first, &mut counted)).await;
     if !shared.asks_first(&mut first).await? {
         return came;
     }
-    judged(shared, by, &asked, &mut first).await
+    judged(shared, by, &asked, (&mut first, &mut counted)).await
 }
 
 /// [`answer`], judged once from its beginning under the lock carries
@@ -339,11 +351,14 @@ async fn answer<S: Store>(
 /// to: `first` says what is, and what that room said yes to
 /// ([`Shared::let_first`]). So the room is asked with no lock held,
 /// and the seat's carry is judged again from here with its yes.
+/// `counted` is what counts its hold's one carry ([`Going::only`]):
+/// taken at its first judging and left there, so its second finds
+/// the hold counted still and counts it no second time.
 async fn judged<S: Store>(
     shared: &Shared<S>,
     (client, holdings): ((i32, Option<u64>), &Holdings),
     asked: &Carrying,
-    first: &mut Owing,
+    (first, counted): (&mut Owing, &mut Option<Arc<Going>>),
 ) -> Reply {
     let Carrying { quest, to, why } = asked;
     let (quest, to, why) = (quest.clone(), to.clone(), why.clone());
@@ -395,7 +410,14 @@ async fn judged<S: Store>(
         ));
     }
     given(shared, places, (&to, &quest), &address)?;
-    let going = Going::only(&shared.held, &hold, Instant::now())?;
+    // One a judging before this counted is kept where it is this
+    // hold's still; any other is let go and the hold counted anew.
+    let earlier = counted.take();
+    let going = match earlier.filter(|one| one.counts(&shared.held, &hold)) {
+        Some(one) => one,
+        None => Arc::new(Going::only(&shared.held, &hold, Instant::now())?),
+    };
+    *counted = Some(going.clone());
     let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
     // Asked as the node, vouched for as the session the kernel named,
     // as a sprout and a run beside are.
