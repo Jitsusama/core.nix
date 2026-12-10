@@ -172,7 +172,7 @@ fn kept(word: &str) -> String {
     let more = word.chars().count().saturating_sub(MOST);
     if more > 0 {
         // Writing to a string can't fail.
-        let _ = write!(kept, " (and {more} more characters)");
+        let _ = write!(kept, " (cut here, {more} left out)");
     }
     kept
 }
@@ -188,7 +188,7 @@ fn unseen(character: char) -> bool {
                 | '\u{61c}'
                 | '\u{200b}'..='\u{200f}'
                 | '\u{2028}'..='\u{202e}'
-                | '\u{2060}'..='\u{2069}'
+                | '\u{2060}'..='\u{206f}'
                 | '\u{feff}'
         )
 }
@@ -338,33 +338,69 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn no_word_of_a_cell_s_ends_its_field_or_runs_past_its_length() {
+    fn no_word_of_a_cell_s_ends_its_field_or_draws_nothing() {
         let (heard, mut journal, folder) = listening("kept");
-        let name = "Gate\nPRIORITY=0\r\u{1b}[2J\u{7}\u{85}\u{2028}\u{202e}\u{feff}on a Room";
-        journal.opened(&cell("GATE01", name));
+        // Controls, both ends of each run of characters that only
+        // order or join what is beside them, and then the character
+        // on each side of each run, left as it is.
+        let name = "Gate\nPRIORITY=0\r\u{1b}[2J\u{7}\u{85}\u{ad}\u{61c}\u{200b}\u{200f}\
+                    \u{2028}\u{202e}\u{2060}\u{206f}\u{feff}\
+                    \u{200a}\u{2010}\u{2027}\u{202f}\u{205f}\u{2070}on";
+        let written = "Gate\\u{a}PRIORITY=0\\u{d}\\u{1b}[2J\\u{7}\\u{85}\\u{ad}\\u{61c}\
+                       \\u{200b}\\u{200f}\\u{2028}\\u{202e}\\u{2060}\\u{206f}\\u{feff}\
+                       \u{200a}\u{2010}\u{2027}\u{202f}\u{205f}\u{2070}on";
+        let odd = cell("GA\nTE", name);
+        journal.opened(&odd);
         let entry = next(&heard).expect("an entry");
         let lines: Vec<&str> = entry.lines().collect();
-        assert_eq!(lines.len(), 5, "a field was started by a name: {entry:?}");
         assert_eq!(
-            lines[4],
-            "PORTAL_NAME=Gate\\u{a}PRIORITY=0\\u{d}\\u{1b}[2J\\u{7}\\u{85}\\u{2028}\\u{202e}\
-             \\u{feff}on a Room",
-            "each such character written out"
+            lines,
+            [
+                &format!("MESSAGE=opened on GA\\u{{a}}TE ({written})"),
+                "PRIORITY=6",
+                "SYSLOG_IDENTIFIER=portal",
+                "PORTAL_CELL=GA\\u{a}TE",
+                &format!("PORTAL_NAME={written}"),
+            ],
+            "a name or an address started a field of its own"
         );
-        // A word is kept to its length, counted in characters, and
-        // says how many it left out.
-        let long = "\u{e9}".repeat(MOST + 3);
-        journal.ended("GATE01", Weight::Odd, &long);
+        // A note's words are a cell's as often as the portal's.
+        journal.drawn(&odd, Some(&note(&["no cell: Gate\nPRIORITY=0"])));
         let entry = next(&heard).expect("an entry");
-        let ended = entry.lines().last().expect("a last field");
-        let kept = format!(
-            "PORTAL_ENDED={} (and 3 more characters)",
-            "\u{e9}".repeat(MOST)
+        let lines: Vec<&str> = entry.lines().collect();
+        assert_eq!(
+            (lines.len(), lines[5]),
+            (6, "PORTAL_SAID=no cell: Gate\\u{a}PRIORITY=0"),
+            "a note started a field of its own: {entry:?}"
         );
-        assert_eq!(ended, kept, "a long word");
-        // One exactly as long is whole.
-        assert_eq!(super::kept(&"x".repeat(MOST)), "x".repeat(MOST));
+        assert!(
+            lines[0].ends_with("the line said: no cell: Gate\\u{a}PRIORITY=0"),
+            "a note broke its message: {entry:?}"
+        );
+        // And so is the address a window ended over.
+        journal.ended("GA\nTE", Weight::Said, "he closed\nit");
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=ended over GA\\u{a}TE: he closed\\u{a}it\nPRIORITY=6\n\
+                 SYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GA\\u{a}TE\n\
+                 PORTAL_ENDED=he closed\\u{a}it\n"
+            ),
+            "an end's words"
+        );
         gone(&folder);
+    }
+
+    #[test]
+    fn a_word_is_kept_to_its_length_in_characters_and_says_how_many_it_left_out() {
+        let long = "\u{e9}".repeat(MOST + 3);
+        let cut = format!("{} (cut here, 3 left out)", "\u{e9}".repeat(MOST));
+        assert_eq!(kept(&long), cut, "a long word");
+        let longer = "x".repeat(MOST + 1);
+        let cut = format!("{} (cut here, 1 left out)", "x".repeat(MOST));
+        assert_eq!(kept(&longer), cut, "one character too long");
+        // One exactly as long is whole.
+        assert_eq!(kept(&"x".repeat(MOST)), "x".repeat(MOST), "as long");
     }
 
     #[test]
