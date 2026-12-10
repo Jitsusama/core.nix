@@ -4111,6 +4111,57 @@ mod tests {
         );
     }
 
+    // A program that draws each key itself may put the echo back as
+    // it ends, and its holder set the echo off only as the next
+    // start began. Whatever reached the terminal between the two,
+    // as what is typed behind the key that wakes a parked program,
+    // was shown in the person's window as stray words. So the echo
+    // is off from the end on, and every other mode as the program
+    // left it. No key is typed here: a parked program is given
+    // none, and what follows the key that wakes it races its
+    // start, so the terminal's modes are read by its name while
+    // its program is parked. The stand-in leaves a mode of each
+    // kind behind: the line's echo on, and no key taken for a
+    // signal.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_parked_programs_terminal_has_its_echo_off_and_its_other_modes_as_left() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        let named = root.path().join("terminal");
+        window
+            .types(&format!(
+                "tty > {}; echo first $((40 + 2)); stty -isig echonl; exit 75\r",
+                named.display()
+            ))
+            .await;
+        window.sees("first 42").await;
+        listed_parked(&dir, &mut changes, true).await;
+        let terminal = fs::read_to_string(&named).expect("the program named its terminal");
+        let read = tokio::process::Command::new("stty")
+            .args(["-a", "-F", terminal.trim()])
+            .output()
+            .await
+            .expect("stty runs");
+        assert!(
+            read.status.success(),
+            "the terminal named {terminal:?} is read: {}",
+            String::from_utf8_lossy(&read.stderr)
+        );
+        let modes = String::from_utf8_lossy(&read.stdout);
+        let set = |asked: &str| modes.split([' ', ';', '\n']).any(|mode| mode == asked);
+        assert!(
+            set("-echo") && set("-echonl"),
+            "its echo is off while it is parked, the line's among it: {modes:?}"
+        );
+        assert!(
+            set("-isig"),
+            "every other mode is as its program left it: {modes:?}"
+        );
+    }
+
     // The modes are set before a start by a set that drops nothing
     // typed and not yet read, since a person types on while a
     // program starts again, and no case held that: a set that
