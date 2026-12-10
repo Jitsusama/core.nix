@@ -310,12 +310,12 @@ impl Tray {
     /// than it did before records rested. Answers the line to say
     /// once every record that rested was taken up or let go, of how
     /// they went. One kept under another key by the same cell as the
-    /// same sense moves whole, at its count ([`rekeyed`]). Each
-    /// record newly held wakes the cells that wait to look, since one
-    /// taken up may be past the count its cell waits after. What its
-    /// changes hold stays, until no receptor has said it for a
-    /// [`SAID_WITHIN`], which is judged here too so it goes where
-    /// every receptor has stopped.
+    /// same sense moves whole, at its count, to rest so ([`rekeyed`]).
+    /// Each record newly held, or moved unread, wakes the cells that
+    /// wait to look: one may be past the count its cell waits after.
+    /// What its changes hold stays, until no receptor has said it for
+    /// a [`SAID_WITHIN`], judged here too so it goes where every
+    /// receptor has stopped.
     pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) -> Option<String> {
         self.stand_asked(cells, &BTreeSet::new(), now)
     }
@@ -414,6 +414,7 @@ impl Tray {
                 standing.insert(key);
             }
         }
+        (*unrested, held_anew) = (*unrested || left.moved, held_anew || left.unread);
         aside.keep(records, &standing, asked, *seq);
         records.retain(|key, _| standing.contains(key));
         // The count rests too, so a node that starts again counts on,
