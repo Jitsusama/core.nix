@@ -134,7 +134,12 @@ Programs run beside the repository rather than built into the command:
   runs the added tests there, and fails naming any that pass. It fails
   too, saying why, where it can't judge: a merge in the range, a commit
   that won't revert cleanly, a tree that won't compile, or a test the run
-  never names. It reads only tests added whole, not tests changed.
+  never names. It reads only tests added whole, not tests changed;
+  a test whose function's line alone is new, under a test attribute
+  that stands, is one added whole, as git lays a new test over one
+  cut beside it, unless the file's patch cuts a function of its
+  name. So a test given a new name is a test added, and where it
+  passes on main's code it goes in a commit that says it pins.
   Tests added by a `test` commit whose subject says it pins
   (`test(scope): pin that ...`) and which touches tests alone are
   pins: each is run on main's code with the rest and must pass there,
@@ -283,6 +288,9 @@ Programs run beside the repository rather than built into the command:
   which `merge-gate-holds` runs
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
+- `red-first-names-test.sh`: its cases of a test whose function's line
+  alone is new, in a repository and with a stand-in cargo of their
+  own, run beside them under both awks
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-train-test.sh`: the train's cases, in a repository of its own,

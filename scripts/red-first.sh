@@ -11,7 +11,9 @@
 #
 # The tests HEAD adds over BASE are named from the diff: a function added
 # under an added `#[test]` or `#[tokio::test]`, other added attributes,
-# however many lines each spans, between them. Main's code alone is HEAD
+# however many lines each spans, between them; and a function whose
+# line is added under such an attribute that stands, where no function
+# of its name is cut from the file. Main's code alone is HEAD
 # with every commit in BASE..HEAD reverted but its tests' own, each a
 # `test` commit (`test(scope): ...`), as a change here lands its test
 # first. That tree is laid in a clone of its own and the named tests run
@@ -272,8 +274,39 @@ fi
 # them (more attributes, each over as many lines as it takes) skipped. A
 # test attribute reaching an unchanged line, another test attribute or the
 # end before any function is printed as `?`, as no test can be named.
+# And the first function under a test attribute that stands unchanged,
+# where that function's line is added and the file's patch cuts no
+# function of its name: git lays a new test's lines over those of one
+# cut beside it, so the attribute reads as unchanged and only the
+# name as new. Until 10 December 2026 such a test was named by
+# nothing and judged by nobody: 61 tests in 43 of main's last 500
+# merges, one of seven in a change of that day. A name the file's
+# patch cuts anywhere is a test that stood, its line laid over a
+# neighbour's, and is no test added. A test given a new name under
+# its attribute is added by that name, since results are read by
+# name. Between the attribute and its function stand only what was
+# cut, more attributes, each over as many lines as it takes, lines
+# of comment and empty ones: any other line ends the wait, as the
+# end of a file's patch does, so a line of a string that reads as a
+# test attribute names no function further down. These are said
+# once a file's patch ends, after the rest.
 named() {
   awk '
+  function of(line) {
+    line = substr(line, 2)
+    sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+    sub(/[^A-Za-z0-9_].*$/, "", line)
+    return line
+  }
+  function told(  at) {
+    for (at = 1; at <= laid; at++) if (!(over[at] in cut)) print over[at]
+    laid = 0
+    split("", cut)
+  }
+  function spans(line,  opened) {
+    opened = gsub(/\[/, "", line)
+    return opened - gsub(/\]/, "", line)
+  }
   /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
     if (armed) print "?"
     armed = 1
@@ -289,7 +322,29 @@ named() {
   }
   armed && /^\+/ { next }
   armed { print "?"; armed = 0 }
-  END { if (armed) print "?" }
+  /^diff / {
+    told()
+    held = 0
+  }
+  /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ { cut[of($0)] = 1 }
+  /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    held = 1
+    deep = spans($0)
+    next
+  }
+  held && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    over[++laid] = of($0)
+    held = 0
+    next
+  }
+  held && /^[+ ]/ {
+    if (deep > 0 || $0 ~ /^.[[:space:]]*#/) deep += spans($0)
+    else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) held = 0
+  }
+  END {
+    if (armed) print "?"
+    told()
+  }
 '
 }
 # How git is asked for a patch: its own, of a file's lines, whatever
@@ -300,7 +355,13 @@ named() {
 # was renamed from, as git does unasked, and never with one it
 # copies, whatever a writer's settings say of either: a copy's tests
 # are new by name.
-own_patch=(--no-color --no-ext-diff --no-textconv --text --find-renames --unified=0)
+patch_as=(--no-color --no-ext-diff --no-textconv --text --find-renames)
+own_patch=("${patch_as[@]}" --unified=0)
+# And for a patch tests are named from: the same with every line
+# that stands kept, a million being more than any file here holds,
+# so a test attribute that stands is seen however far above the
+# function laid under it.
+names_patch=("${patch_as[@]}" --unified=1000000)
 
 # A git that failed listing or showing what changed from `$1` to `$2`
 # has said nothing of it, so nothing is judged: the run ends 2 from
@@ -323,7 +384,7 @@ held_in() {
     exit 2
   fi
 }
-shown=$(git diff "${own_patch[@]}" "${base}" "${head}" -- '*.rs') ||
+shown=$(git diff "${names_patch[@]}" "${base}" "${head}" -- '*.rs') ||
   unlisted "${base}" "${head}"
 found=$(named <<< "${shown}")
 if grep -qx '?' <<< "${found}"; then
@@ -731,7 +792,7 @@ changed_since() {
     unlisted "${sha}^" "${sha}"
   while IFS= read -r file; do
     [[ -n ${file} ]] || continue
-    shown=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- ":(literal)${file}") ||
+    shown=$(git diff "${names_patch[@]}" "${sha}^" "${sha}" -- ":(literal)${file}") ||
       unlisted "${sha}^" "${sha}"
     added=$(named <<< "${shown}")
     while read -r name; do
@@ -1080,7 +1141,7 @@ names_read
 pinned="" others="" stands=""
 while read -r sha subject; do
   [[ -n ${sha} ]] || continue
-  shown=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- '*.rs') ||
+  shown=$(git diff "${names_patch[@]}" "${sha}^" "${sha}" -- '*.rs') ||
     unlisted "${sha}^" "${sha}"
   adds=$(named <<< "${shown}")
   if [[ ${subject} == test\(* || ${subject} == test:* ]]; then
@@ -1267,7 +1328,7 @@ holders=$(git -c core.quotePath=false diff --no-color --no-ext-diff --find-renam
   --name-only "${base}" "${head}" -- '*.rs') || every=1
 while IFS= read -r file; do
   [[ -n ${file} && -z ${every} ]] || continue
-  in_file=$(git diff "${own_patch[@]}" "${base}" "${head}" -- ":(literal)${file}") || every=1
+  in_file=$(git diff "${names_patch[@]}" "${base}" "${head}" -- ":(literal)${file}") || every=1
   in_file=$(named <<< "${in_file}")
   [[ -n ${in_file} ]] || continue
   held_names+=${in_file}$'\n'
