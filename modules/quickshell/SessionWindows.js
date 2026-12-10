@@ -50,7 +50,7 @@ function named(windows, pid) {
     return drawn.length === 1 ? drawn[0] : null;
 }
 
-// What a portal's file says its window shows (modules/portal writes one
+// What a portal's file says its window shows (the portal is asked for one
 // line, whole: the cell it shows now, a space, its own pid and the line's
 // end), as `{ cell, pid }`, or null for anything else, two lines, a line
 // that doesn't end or a pid of no digits among them: a line cut short
@@ -61,6 +61,24 @@ const LINE = /^(?<cell>\S+) (?<pid>[1-9]\d*)\n$/u;
 function shown(text) {
     const said = LINE.exec(String(text ?? ""));
     return said === null ? null : { cell: said[1], pid: said[2] };
+}
+
+// Why a portal's file that says something isn't believed, for the journal:
+// `said` its line as shown reads it, `comm` what the kernel names the
+// program under its pid, or "" for none, and `portals` whether that is a
+// portal's name. The line's own words are any program's, so none is
+// repeated but a pid, which is digits, and the kernel's name with all but
+// plain characters as question marks.
+const UNPLAIN = /[^A-Za-z0-9._-]/gu;
+function disbelieved(said, comm, portals) {
+    if (said === null) {
+        return "its line being no cell, a space, a pid and its end";
+    }
+    if (comm === "") {
+        return `pid ${said.pid} running no program`;
+    }
+    return portals ? "its cell being no address"
+        : `pid ${said.pid} running ${comm.trim().replace(UNPLAIN, "?")}, no portal`;
 }
 
 // Whether `word` is a pid as niri and the kernel write one: digits alone,

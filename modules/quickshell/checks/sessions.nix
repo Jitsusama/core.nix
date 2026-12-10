@@ -269,6 +269,11 @@ in
       portalRunning = pkgs.writeShellScriptBin "portal" (
         builtins.readFile ../tests/stand-ins/portal-running.sh
       );
+      # And one the kernel names by a longer word that holds the portal's,
+      # as a wrapper round it would be: no portal, by its whole name.
+      portalLike = pkgs.writeShellScriptBin "portal-wrapped" (
+        builtins.readFile ../tests/stand-ins/portal-running.sh
+      );
       # Three windows of the same title, one of kitty 500's and two of 600's,
       # the second opened as pi-session.7 and laid out in workspace 3's
       # second column, each with the app id it opened with kept, as Niri.qml
@@ -351,8 +356,10 @@ in
       # It reads and writes nowhere, so the build's log isn't held open by it.
       ${portalRunning}/bin/portal < /dev/null > /dev/null 2>&1 &
       export PORTAL_PID=$!
+      ${portalLike}/bin/portal-wrapped < /dev/null > /dev/null 2>&1 &
+      export PORTAL_LIKE_PID=$!
       timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log
-      kill "$PORTAL_PID"
+      kill "$PORTAL_PID" "$PORTAL_LIKE_PID"
       ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
       KEPT=put timeout 30 ${qs} -p sessions-kept.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]

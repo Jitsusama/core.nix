@@ -663,7 +663,8 @@ ShellRoot {
     // believed only whole, and only while the pid it names is a portal's:
     // the check runs a program named so (stand-ins/portal-running.sh) and
     // says its pid, this run's own first process stands for a program that
-    // runs and is no portal, and a pid no machine counts to for one gone.
+    // runs and is no portal, as does one the check runs under a longer name
+    // holding the portal's, and a pid no machine counts to for one gone.
     // Each row says every file it reads, the rest emptied, so none leans
     // on the row before.
     function portalsShown(far, out, live) {
@@ -671,6 +672,13 @@ ShellRoot {
             windows: Sessions.windowsKept };
         const named = Sessions.portalNamed("FARAWY");
         const p = Quickshell.env("PORTAL_PID");
+        const like = Quickshell.env("PORTAL_LIKE_PID");
+        // Asked before any row, so a stand-in that died, or isn't named yet, is said as
+        // that and not as a row's reader gone wrong.
+        expect("the check's own portal runs under the portal's name, and its like under another",
+            Sessions.readNow(`/proc/${p}/comm`) === "portal\n"
+                && Sessions.readNow(`/proc/${like}/comm`) === "portal-wrapped\n",
+            `${Sessions.readNow(`/proc/${p}/comm`)} ${Sessions.readNow(`/proc/${like}/comm`)}`);
         Niri.windows = Object.assign({}, kept.listed, {
             "77": { id: 77, pid: 4242, title: "Far", opened: named },
             "78": { id: 78, pid: 880, title: "Far", opened: named },
@@ -678,7 +686,8 @@ ShellRoot {
             "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" },
             "91": { id: 91, pid: 4242, title: "zsh", opened: "kitty" },
             "93": { id: 93, pid: 4242, title: "\u03c0", opened: "pi-session.4" },
-            "94": { id: 94, pid: null, title: "zsh", opened: "kitty" }
+            "94": { id: 94, pid: null, title: "zsh", opened: "kitty" },
+            "95": { id: 95, pid: 901, title: "zsh", opened: "kitty" }
         });
         const files = { far: shownOnFar, kitty: shownInKitty, ours: shownInOurs,
             unnamed: shownUnnamed, outside: shownOutside };
@@ -705,6 +714,8 @@ ShellRoot {
                 { far: "OUTRCH 99999999\n" }, "000"],
             ["nor one whose pid runs and is no portal's", "4242", 77,
                 { far: "OUTRCH 1\n" }, "000"],
+            ["nor one whose program's name only holds the portal's", "4242", 77,
+                { far: `OUTRCH ${like}\n` }, "000"],
             ["nor a line with no pid", "4242", 77, { far: "OUTRCH\n" }, "000"],
             ["nor two lines", "4242", 77, { far: `OUTRCH ${p}\nFARAWY ${p}\n` }, "000"],
             ["nor a cell and a pid on a line each", "4242", 77, { far: `OUTRCH\n${p}\n` }, "000"],
@@ -715,11 +726,14 @@ ShellRoot {
                 { far: `L\u0131VE01 ${p}\n` }, "000"],
             ["a window another program named as a portal's shows none", "4242", 78,
                 { far: `FARAWY ${p}\n` }, "000"],
-            ["but is read as a portal's while the sessions kitty's pid isn't known", "", 78,
-                { far: `FARAWY ${p}\n` }, "100"],
+            ["nor is it read as a portal's while the sessions kitty's pid isn't known", "", 78,
+                { far: `FARAWY ${p}\n` }, "000"],
+            ["nor is the launcher's own, until that pid is read", "", 77,
+                { far: `FARAWY ${p}\n` }, "000"],
             ["a portal's name whose letters make no address reads no file", "4242", 79,
                 { outside: `FARAWY ${p}\n` }, "000"],
             ["a terminal of his own with no portal's file shows none", "4242", 90, {}, "000"],
+            ["nor one whose file isn't there, no row having written it", "4242", 95, {}, "000"],
             ["one he typed portal in shows its cell, by its kitty's pid", "4242", 90,
                 { kitty: `FARAWY ${p}\n` }, "100"],
             ["and the next he moved to", "4242", 90, { kitty: `OUTRCH ${p}\n` }, "010"],
@@ -739,10 +753,12 @@ ShellRoot {
         });
         rows.forEach(([what, , , , wanted], at) => expect(`the window with the keys: ${what}`,
             got[at] === wanted, `${got[at]}, wanted ${wanted}`));
-        expect("the check's own portal runs, so a row that wants none isn't one it never read",
-            /^[1-9]\d*$/.test(p), p);
         expect("the window with the keys shows no session that has no address",
             Sessions.focusShows({ address: "" }, "") === false, "shown");
+        expect("no file is named for no window, or for one whose pid niri doesn't say",
+            Sessions.portalFile(undefined) === ""
+                && Sessions.portalFile({ pid: null, opened: "kitty" }) === "",
+            `${Sessions.portalFile(undefined)} ${Sessions.portalFile({ pid: null })}`);
         // A window niri's own list lacks is read from the windows daemon's
         // records, as a session's window is.
         Niri.windows = kept.listed;
@@ -754,6 +770,9 @@ ShellRoot {
             { "window:90": { id: 90, pid: 900, opened: "kitty" } });
         expect("the window with the keys is read from the daemon's records where niri lists none",
             unlisted === "000" && shows() === "010", `${unlisted} ${shows()}`);
+        expect("asked with no cell read for the pass, it reads the cell itself",
+            Sessions.focusShows(out) && !Sessions.focusShows(far),
+            `${Sessions.focusShows(out)} ${Sessions.focusShows(far)}`);
         Sessions.windowsKept = kept.windows;
         Niri.current = kept.current;
         Sessions.kittyPidRead = kept.pid;
