@@ -31019,6 +31019,8 @@ mod tests {
     mod secret;
     // And the holds a node keeps word of past a boot.
     mod comes_back;
+    // And the sessions a boot ended, begun again.
+    mod begins_again;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
