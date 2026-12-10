@@ -14,6 +14,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | A room's link to a room beside | 20JEF4 (EBA482F1 read it) | plain ssh, the first-sorting name dials | 2 s doubling to 60 s | none | NONE | an sshd child through a public-key login, then a `mycelium link` standing up to 20 s where no node serves yet |
 | «My address moved» hurry | 20JEF4 | wakes EVERY waiting way together | at once or 2 s | none | the 4 above | all of the above, together |
 | A room's link home | 20JEF4 | nothing: it ends with its connection | none | n/a | n/a | nothing |
+| A start asked of a room whose node is away (section 9) | 20JEF4 | nothing: the room's own node's socket | no retry: held once until the node takes the link's asks anew, 25 s at the most where the start names itself and 15 s where it names nothing, then handed on once | none; handed on 250 ms apart | 8 held at once a link; a ninth is refused at once | nothing far; one ask of the room's own node a start |
 | A window's join | 3FF1KI | one ssh child a window | 1 s doubling to 30 s; back to 1 s after a 10 s try | none | NONE | TCP, sshd fork, key exchange, login shell, attach |
 | A join waiting for a window | EBA482F1 | home's own node only | fixed 30 s | none | none | nothing far; N asks of home's node in one instant |
 | A join with a window on its hold that knows no session (since the 1010th by one `Sessions` ask a try; by a watch from the head after the 1036th) | EBA482F1 | home's own node only | no retry of its own: one `Watch` as a try of the window's join begins, while it knows no session and none is kept, held until the node lists one in its hold and then let go; never two at once; one that ends with none listed, as at a node's restart, is made again only as the join's next try begins; no bound of time on it | none | none | nothing far; one watch of home's node, held only while no session is known |
@@ -334,9 +335,19 @@ case, and none of it by knowing who asks:
    9R6RA6 34ab0aa0: past every honest run of its program, reasoned and
    not measured). So where every tunnel wedges for good on a node just
    started, the 28 that waited start as the fifth minute ends and all
-   sixty are alive from the sixth minute to the fifteenth, when the
-   first are ended and dialled afresh; until 9 December 2026 such a
-   program had no bound and its machine was never dialled again. The
+   sixty are alive from the sixth minute on. That is a standing state
+   and no window: each is ended at its fifteenth minute and dialled
+   afresh 2 to 14 s later, so about sixty stay alive until the wedge
+   itself ends. Until 9 December 2026 such a program had no bound and
+   its machine was never dialled again. A redial rides the ssh master
+   its tunnel already keeps only where that master carries one word
+   through to the place within 6 s; one that does not is ended and
+   dialled afresh, so a wedged master is not ridden again (9R6RA6
+   911d974f: the provider's program's own bound, live at home since 9
+   December 2026). A machine this node made is named ahead, so its first
+   dial has the five minutes; its program waits for the machine's key
+   first, about eight minutes at the most on a slow boot, so that dial
+   may be ended once and dialled again, which loses nothing. The
    2 GiB is the worst
    where a hung dial ends inside five minutes. WHAT ENDS IT is a
    bound on the dial itself: a provider's program that gives up a tunnel
@@ -357,3 +368,45 @@ case, and none of it by knowing who asks:
    so the five minutes bite for a provider's program alone.
    A turn asked at the socket is not counted, since the node can't see a
    window's program; ending a dial early is a rule of its own, not made.
+
+## 9. A Start Asked While a Room's Node Restarts
+
+A take of a build restarts a room's node, and for those seconds no node
+is at its socket. The room's end of a link another machine dialled runs
+apart from its node and outlives the restart. Until this rule a start
+that reached it then was refused at once, though nothing of it had left
+the link, and its asker lost the session to a restart it could not see
+(KP0L6A 82e4f99f, ruled ce94ba22; PUR3W9 d9338c43 read it on a room).
+
+1. WHAT WAITS. A start the other end asks, where connecting to the
+   node's socket finds no node: the socket is gone, or nothing listens
+   at it (`NoNode`). A start the node was asked is never held, whatever
+   came of it, since it may have begun. Nothing else waits: an end, a
+   steer, a carry and a take are answered as before.
+2. HOW LONG. A start that names itself (`once`) is held 25 s at the
+   most (`NAMED_HELD`), and one that names nothing 15 s
+   (`UNNAMED_HELD`). Its asker is not told of the hold and waits 30 s
+   at the least (`RELAYED_ANSWERED_LEAST`). A named start may land
+   after its asker gave up, and the same start asked again joins it. An
+   unnamed one landing late is a session nobody knows of, so it leaves
+   the node the 10 s a holder has to hold and 5 s to spare.
+3. HOW MANY. Eight a link (`HELD_MOST`); a ninth is refused at once, in
+   the words a start with no node always was. The eight are handed on
+   250 ms apart (`HANDED_APART`), the last 2 s after the node came
+   back, so a node seconds old is not handed all at once. The count is
+   a link's: a room of several links may be handed one from each in the
+   same instant.
+4. WHAT ENDS IT. The node taking this link's asks anew, which the link
+   asks for every 500 ms while its node is away (`ASKED_AGAIN_AFTER`);
+   the bound; or the link's end. HELD ONCE: a start handed on that
+   finds no node again is refused in those same words. The hold dials
+   nothing and asks the node nothing by itself.
+5. WHERE IT DOES NOT HOLD. A link a node keeps in its own process holds
+   nothing, since it ends with its node. An end built before this rule
+   answers at once, as before. A node away longer than the bound loses
+   the start as before, in the same words.
+
+Proved in `src/link/tests/node_away.rs`: a start asked with the node
+three seconds away is started once it is back; each kind is refused at
+its bound in the old words; of nine asked at once, one is refused and
+eight are handed on, no two in the same quarter second.
