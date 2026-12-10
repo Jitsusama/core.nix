@@ -844,20 +844,21 @@ more a room beside is told, or to fewer (`Presence`,
 below), is no relayed stub: the cut leaves out any `relayedFrom`
 it says, so it keeps its `at`, and it carries no `ended` field.
 One told whole that says `relayedFrom` is kept as a stub is, with
-no `at`, by a node that hears its machine as no worker (A Link,
-below). The end of a session is told by an
+no `at`, by a node that hears its machine as no worker (The
+Socket, below). The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
 hearer reads a session whose body says no `ended`, or says it
 null, as out of reach, not ended, until a link with that machine
-says otherwise or the node lets it go. It lets it go once it has
-been out of reach over a day, where its machine's record is gone
-and no link claims that machine: the day is counted from when it
-went out of reach, and the record's going starts no count (A
-Link, below). It lets it go, too, with every session of a
-machine made for work that the node lets go, and of a machine
-it was given whose line went or whose way in says it stopped,
-those two only where no link claims the machine. One told whole
+says otherwise or the node lets it go. One way it does is by the
+day: once the session has been out of reach over a day, where
+the node reads no record of its machine and no link claims that
+machine. The day is counted from when it went out of reach, and
+the record's going starts no count (below). That is not the one
+way, and these words list not every one: a machine that the
+node lets go, that is said stopped or whose line goes may take
+its sessions with it, as is said where that machine's own
+leaving is (A Link, below). One told whole
 whose body says any other `ended` keeps the state `unreachable`
 all the same, as a node's list reads it, and is ended to the
 rank above, which lends none
@@ -2135,14 +2136,21 @@ The lines are:
    link takes the names it lists from a worker's session that
    says them, and a worker's socket counts them among the names
    other sessions go by, so a worker's `Presence` is refused
-   each of them, and that presence's id, while it reads as
-   living or parked (The Socket, below). A name such a presence
-   lists is so in doubt, neither free nor answered. The listing
-   shows it and a worker is refused it, so no worker's session
-   stands beside it under one name; and it vouches for no
-   session answering to it, so where a node weighs whether the
-   orchestrator a seat names is answered, such a presence is
-   passed over, its id and its names both. The
+   each of them, and that presence's id (The Socket, below),
+   for as long as the store keeps it: a presence that names a
+   machine reads as living in every reading. A name such a
+   presence lists is so in doubt, neither free nor answered.
+   The listing shows its session under its id and the first
+   address it lists, and a worker is refused those and each
+   other address it lists. The refusal is made as a worker
+   says its presence, so a worker that held a name before such
+   a presence was laid may stand beside it until it next says
+   one. That presence is refused; and where the presence laid
+   is of the worker's own session, its hold of that session
+   ends with the refusal. And such a
+   presence vouches for no session answering to it, so where a
+   node weighs whether the orchestrator a seat names is
+   answered, it is passed over, its id and its names both. The
    end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
    work, sending each presence with the starters known
